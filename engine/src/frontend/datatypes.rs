@@ -1048,6 +1048,9 @@ enum DRange {
     Time(time::TimeRange),
     /// explicit enumeration
     OneOf(Vec<Val>),
+    /// A regular language of untagged strings: a pattern or length facet
+    /// over `xsd:string`, or a cell of such ranges (`strlang`).
+    Lang(std::sync::Arc<strlang::Lang>),
     /// Complement in the data-value universe, with unknown decisions retained.
     Complement(Box<DRange>),
     /// `DataUnionOf`: a value is in the union iff it is in some member.
@@ -1090,10 +1093,41 @@ fn range_of_internal_name(name: &str) -> DRange {
 /// Parse the canonical text of a complex range (`__dt__c__…`) back into a
 /// structured `DRange`.  The text is the s-expression the frontend serialised.
 fn parse_complex(text: &str) -> DRange {
+    // Only texts with a string facet are cached: their languages are costly
+    // to build, and every other range parses in time linear in its text.
+    let cached = text.contains("attern") || text.contains("ength");
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, DRange>>> =
+        std::sync::OnceLock::new();
+    if cached {
+        if let Some(found) = CACHE.get_or_init(Default::default).lock().unwrap().get(text) {
+            return found.clone();
+        }
+    }
     let mut p = Parser::new(text);
-    match p.parse() {
+    let mut range = match p.parse() {
         Ok(node) => range_from_node(&node),
         Err(_) => DRange::Unknown,
+    };
+    // A Boolean combination that holds untagged strings only and has a
+    // language operand is that language (the string cells are named so).
+    if !matches!(range, DRange::Lang(_)) && has_language(&range) {
+        if let Some((lang, false)) = string_side(&range) {
+            range = DRange::Lang(lang);
+        }
+    }
+    if cached {
+        CACHE.get_or_init(Default::default).lock().unwrap().insert(text.to_string(), range.clone());
+    }
+    range
+}
+
+/// `d` has a string language among its operands.
+fn has_language(d: &DRange) -> bool {
+    match d {
+        DRange::Lang(_) => true,
+        DRange::Union(members) | DRange::Intersection(members) => members.iter().any(has_language),
+        DRange::Complement(inner) => has_language(inner),
+        _ => false,
     }
 }
 
@@ -1227,6 +1261,9 @@ fn range_from_node(node: &Node) -> DRange {
                     }
                     return DRange::Float(range);
                 }
+                if named_dt(base).is_some_and(|d| d.kind == "string") {
+                    return string_facets(&toks[1..]).map_or(DRange::Unknown, DRange::Lang);
+                }
                 let bd = match named_dt(base) {
                     // Facet restrictions over IEEE float/double need a
                     // representability-aware interval domain; `NumRange` is a
@@ -1295,6 +1332,135 @@ fn range_from_node(node: &Node) -> DRange {
             _ => DRange::Unknown, // complement / unions: opaque (sound)
         },
     }
+}
+
+/// The language of `xsd:string` under `facets` (facet and literal tokens in
+/// turn): the conjunction of its pattern and length facets. `None` for any
+/// other facet, an ill-typed facet value, or a pattern or length outside
+/// the bounds of `strlang`.
+fn string_facets(facets: &[String]) -> Option<std::sync::Arc<strlang::Lang>> {
+    if facets.len() % 2 != 0 {
+        return None;
+    }
+    let mut langs: Vec<std::sync::Arc<strlang::Lang>> = Vec::new();
+    for pair in facets.chunks_exact(2) {
+        let raw = unwrapped_iri(&pair[0]);
+        let facet = raw.strip_prefix("xsd:").or_else(|| raw.strip_prefix(XSD_NS))?;
+        let (value, _) = parse_literal(&pair[1])?;
+        let count = |value: &Val| match value {
+            Val::Num(n) if n.is_integer() => u32::try_from(n.num).ok(),
+            _ => None,
+        };
+        langs.push(match (facet, &value) {
+            ("pattern", Val::Str(pattern, None)) => strlang::Lang::pattern(&unescaped(pattern))?,
+            ("length", value) => { let n = count(value)?; strlang::Lang::length(n, Some(n))? }
+            ("minLength", value) => strlang::Lang::length(count(value)?, None)?,
+            ("maxLength", value) => strlang::Lang::length(0, Some(count(value)?))?,
+            _ => return None,
+        });
+    }
+    match langs.len() {
+        0 => Some(strlang::Lang::all()),
+        1 => langs.pop(),
+        _ => {
+            let members: Vec<&strlang::Lang> = langs.iter().map(|lang| lang.as_ref()).collect();
+            strlang::Lang::combine(&members, |inside| inside.iter().all(|&inside| inside))
+        }
+    }
+}
+
+/// The untagged strings of `d` as a language, and whether `d` has a value
+/// that is not an untagged string. `None` when either is not decided.
+fn string_side(d: &DRange) -> Option<(std::sync::Arc<strlang::Lang>, bool)> {
+    let none = || strlang::Lang::words(&[]);
+    match d {
+        DRange::Lang(lang) => Some((lang.clone(), false)),
+        DRange::Top => Some((strlang::Lang::all(), true)),
+        DRange::Named(datatype) if datatype.part == Partition::Strings => match datatype.kind {
+            "PlainLiteral" => Some((strlang::Lang::all(), true)),
+            "string" => Some((strlang::Lang::all(), false)),
+            "normalizedString" => Some((strlang::Lang::pattern("[^\t\n\r]*")?, false)),
+            "token" => Some((strlang::Lang::pattern("([^ \t\n\r]+( [^ \t\n\r]+)*)?")?, false)),
+            _ => None,
+        },
+        // Every other named type of the map has values, none of them a string.
+        DRange::Named(_) => Some((none()?, true)),
+        DRange::OneOf(values) => {
+            let mut words: Vec<String> = Vec::new();
+            let mut other = false;
+            for value in values {
+                match value {
+                    Val::Str(word, None) => words.push(unescaped(word)),
+                    Val::Opaque(_) => return None,
+                    _ => other = true,
+                }
+            }
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            Some((strlang::Lang::words(&words)?, other))
+        }
+        // No string is a number, an IEEE value or a time instant. Whether
+        // such a range has a value at all is not decided here; `true` is
+        // read below only as "may have".
+        DRange::Num(_) | DRange::Float(_) | DRange::Time(_) => Some((none()?, true)),
+        DRange::Complement(inner) => {
+            let (lang, _) = string_side(inner)?;
+            // The complement of a range of the map always has a value
+            // outside the untagged strings or is `rdfs:Literal`'s, which
+            // has none: only the latter is decided as string-free.
+            let other = !matches!(inner.as_ref(), DRange::Top);
+            Some((strlang::Lang::combine(&[&lang], |inside| !inside[0])?, other))
+        }
+        DRange::Intersection(members) | DRange::Union(members) => {
+            let all = matches!(d, DRange::Intersection(_));
+            let sides: Option<Vec<_>> = members.iter().map(string_side).collect();
+            let sides = sides?;
+            let langs: Vec<&strlang::Lang> = sides.iter().map(|(lang, _)| lang.as_ref()).collect();
+            let lang = strlang::Lang::combine(&langs, |inside| if all {
+                inside.iter().all(|&inside| inside)
+            } else {
+                inside.iter().any(|&inside| inside)
+            })?;
+            let other = if all { sides.iter().all(|(_, other)| *other) } else { sides.iter().any(|(_, other)| *other) };
+            Some((lang, other))
+        }
+        DRange::Unknown => None,
+    }
+}
+
+/// `d1 ⊑ d2` when one of them is a string language.
+fn lang_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
+    let disjoint_partition = |d: &DRange| matches!(d, DRange::Num(_) | DRange::Float(_) | DRange::Time(_));
+    if disjoint_partition(d2) {
+        // No string is a number, an IEEE value or a time instant.
+        return match d1 { DRange::Lang(lang) => Some(lang.is_empty()), _ => None };
+    }
+    if disjoint_partition(d1) {
+        return None; // below a language only when empty, which the caller's own tests decide
+    }
+    let (left, left_other) = string_side(d1)?;
+    let (right, right_other) = string_side(d2)?;
+    if left_other && !right_other {
+        return Some(false);
+    }
+    if left_other {
+        // Both reach outside the strings (`d2` is `rdfs:Literal` or
+        // `rdf:PlainLiteral`, `d1` is not a language): not decided here.
+        return None;
+    }
+    left.subset_of(&right)
+}
+
+/// `d1 ⊓ d2 = ∅` when one of them is a string language.
+fn lang_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
+    if matches!(d1, DRange::Num(_) | DRange::Float(_) | DRange::Time(_))
+        || matches!(d2, DRange::Num(_) | DRange::Float(_) | DRange::Time(_))
+    {
+        return Some(true);
+    }
+    let (left, _) = string_side(d1)?;
+    let (right, _) = string_side(d2)?;
+    // One of the two is a language, so a common value is a common string.
+    left.disjoint_from(&right)
 }
 
 /// The two axes of a named type of the dateTime family.
@@ -1551,6 +1717,11 @@ fn val_in_range(v: &Val, d: &DRange) -> Option<bool> {
         },
         DRange::Top => Some(true),
         DRange::Unknown => None,
+        DRange::Lang(lang) => match v {
+            Val::Str(word, None) => Some(lang.contains(&unescaped(word))),
+            Val::Opaque(_) => None,
+            _ => Some(false),
+        },
         DRange::Complement(inner) => val_in_range(v, inner).map(|member| !member),
         DRange::OneOf(vals) => {
             let mut any_unknown = false;
@@ -1641,6 +1812,12 @@ fn range_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
     }
     if let DRange::Complement(inner) = d2 {
         if let DRange::Complement(x) = inner.as_ref() { return range_subsumed(d1, x); }
+    }
+    if matches!(d1, DRange::Lang(_)) || matches!(d2, DRange::Lang(_)) {
+        let structured = |d: &DRange| matches!(d, DRange::Union(_) | DRange::Intersection(_) | DRange::Complement(_));
+        if !structured(d1) && !structured(d2) {
+            return lang_subsumed(d1, d2);
+        }
     }
     match (d1, d2) {
         (DRange::Float(a), _) if a.empty() => Some(true),
@@ -1905,6 +2082,8 @@ fn range_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
             }
         }
         (DRange::Top, _) => None,
+        // A language next to a structured range: decided on the operands.
+        (DRange::Lang(_), _) | (_, DRange::Lang(_)) => None,
     }
 }
 
@@ -1916,6 +2095,12 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
     }
     if let DRange::Complement(inner) = d2 {
         if let DRange::Complement(x) = inner.as_ref() { return range_disjoint(d1, x); }
+    }
+    if matches!(d1, DRange::Lang(_)) || matches!(d2, DRange::Lang(_)) {
+        let structured = |d: &DRange| matches!(d, DRange::Union(_) | DRange::Intersection(_) | DRange::Complement(_));
+        if !structured(d1) && !structured(d2) {
+            return lang_disjoint(d1, d2);
+        }
     }
     match (d1, d2) {
         (DRange::Float(a), _) | (_, DRange::Float(a)) if a.empty() => Some(true),
@@ -2035,6 +2220,8 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
             }
             None
         }
+        // A language next to a structured range: decided on the operands.
+        (DRange::Lang(_), _) | (_, DRange::Lang(_)) => None,
     }
 }
 
@@ -2107,8 +2294,31 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
         // An empty dateTime interval, or one untimezoned value.
         DRange::Time(r) if r.is_empty() => Some(vec![]),
         DRange::Time(r) => r.single_value().map(|lexical| vec![format!("\"{lexical}\"^^xsd:dateTime")]),
+        DRange::Lang(lang) => lang.enumerate(cap)?.iter().map(|word| string_literal(word)).collect(),
         _ => None,
     }
+}
+
+/// The string a lexical form denotes: `Val::Str` keeps the form as the
+/// functional syntax spells it, with `\"` and `\\` escaped.
+fn unescaped(lexical: &str) -> String {
+    let mut out = String::with_capacity(lexical.len());
+    let mut chars = lexical.chars();
+    while let Some(c) = chars.next() {
+        out.push(if c == '\\' { chars.next().unwrap_or(c) } else { c });
+    }
+    out
+}
+
+/// The value of the untagged string `word`.
+fn string_value(word: &str) -> Val {
+    Val::Str(word.replace('\\', "\\\\").replace('"', "\\\""), None)
+}
+
+/// The plain literal token of the string `word`.
+fn string_literal(word: &str) -> Option<String> {
+    let token = format!("\"{}\"", word.replace('\\', "\\\\").replace('"', "\\\""));
+    matches!(parse_literal(&token), Some((Val::Str(parsed, None), _)) if unescaped(&parsed) == word).then_some(token)
 }
 
 /// Lexical form of a finite or infinite IEEE value in the `xsd:float` /
@@ -2156,6 +2366,7 @@ fn range_size(d: &DRange) -> Option<u128> {
             _ => Some(u128::MAX),
         },
         DRange::Time(r) => Some(r.size()),
+        DRange::Lang(lang) => Some(lang.size()),
         DRange::Float(r) => Some(if r.empty() { 0 } else {
             (r.hi.saturating_sub(r.lo) as u128 + 1) + u128::from(r.nan)
         }),
@@ -5083,7 +5294,7 @@ mod tests {
         let zero = range("__dt__c__DatatypeRestriction(xsd:double xsd:minInclusive \"0.0\"^^xsd:double xsd:maxInclusive \"0.0\"^^xsd:double)");
         assert_eq!(enumerate_range(&zero, 8).unwrap().len(), 2);
         assert_eq!(enumerate_range(&range("__dt__xsd:unsignedByte"), 300).unwrap().len(), 256);
-        let ns = names(&["__dt__xsd:unsignedByte", "__dt__c__DatatypeRestriction(xsd:string xsd:pattern \"a\")"]);
+        let ns = names(&["__dt__xsd:unsignedByte", "__dt__c__DatatypeRestriction(xsd:token xsd:pattern \"a\")"]);
         assert_eq!(ranges_beyond_cover(&ns, 8, 1), Vec::<String>::new());
         assert_eq!(ranges_beyond_cover(&ns, 8, 300).len(), 2);
         assert_eq!(ranges_beyond_cover(&ns, 300, 300).len(), 1, "the pattern range has no size");
@@ -5416,9 +5627,10 @@ mod tests {
     #[test]
     fn unknown_emits_nothing_wrong() {
         let _test_env = crate::test_env::read();
-        // a pattern-restricted range stays opaque: no relations with string
+        // a pattern over a base other than xsd:string stays opaque: no
+        // relations with string
         let ns = names(&[
-            "__dt__c__DatatypeRestriction(xsd:string xsd:pattern \"[a-z]+\")",
+            "__dt__c__DatatypeRestriction(xsd:token xsd:pattern \"[a-z]+\")",
             "__dt__xsd:string",
         ]);
         let cls = datatype_relation_clauses(&ns, 8);
@@ -6023,3 +6235,4 @@ pub(crate) mod numeric_cells;
 pub(crate) mod time;
 pub(crate) mod extent;
 pub(crate) mod vocabulary;
+pub(crate) mod strlang;

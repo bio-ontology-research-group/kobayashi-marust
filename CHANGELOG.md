@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Text patterns and length limits.** `xsd:pattern`, `xsd:length`,
+  `xsd:minLength` and `xsd:maxLength` over `xsd:string` are reasoned with
+  exactly: KM decides whether such restrictions are empty, overlap or
+  include each other, which literals they hold, and how many values they
+  allow. 2.0.2 refused ontologies that use them (GENEPIO, 8 restrictions);
+  GENEPIO now classifies in about 25 s. Facets over other string types
+  are still refused.
+- **Property chains that end in the property they define.** Chains of
+  three or more properties such as `S∘T∘R ⊑ R` are handled in every axiom
+  that uses `R`. 2.0.2 refused ontologies with such chains (HSO, 59 axioms).
+
 ## [2.0.2] - 2026-12-09
 
 Tolerant input (`km classify --lenient`) now classifies more of the ontologies

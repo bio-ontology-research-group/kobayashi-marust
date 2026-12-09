@@ -1,0 +1,13 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://e.org/p/chain_left3>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:F)) Declaration(Class(:G)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t))
+SubObjectPropertyOf(ObjectPropertyChain(:r :s) :r)
+SubObjectPropertyOf(ObjectPropertyChain(:r :s :t) :r)
+SubClassOf(:A ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(:s ObjectSomeValuesFrom(:s ObjectSomeValuesFrom(:t :B)))))
+EquivalentClasses(:C ObjectSomeValuesFrom(:r :B))
+SubClassOf(:D ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(:t :B)))
+SubClassOf(:E ObjectAllValuesFrom(:r :F))
+SubClassOf(:E ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(:s ObjectSomeValuesFrom(:t ObjectSomeValuesFrom(:s :B)))))
+EquivalentClasses(:G ObjectIntersectionOf(:E ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(:s ObjectSomeValuesFrom(:t ObjectSomeValuesFrom(:s ObjectIntersectionOf(:B :F)))))))
+)

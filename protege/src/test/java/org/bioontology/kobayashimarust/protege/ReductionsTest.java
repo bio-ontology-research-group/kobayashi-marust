@@ -509,7 +509,8 @@ public class ReductionsTest {
     @Test
     public void refusedRunsAreRememberedUntilFlush() throws Exception {
         // Under unknown_datatypes=free, an undeclared custom datatype is accepted;
-        // a pattern facet restriction is outside the decided datatype fragment
+        // a pattern facet restriction over xsd:token (km decides patterns over
+        // xsd:string only) is outside the decided datatype fragment
         // (dropped > 0), so km refuses the reduction and remembers the failure.
         OWLOntology o = load(DATA);
         KMReasoner k = km(o);
@@ -522,13 +523,13 @@ public class ReductionsTest {
         OWLClassExpression ce = df().getOWLDataSomeValuesFrom(
                 d("age"),
                 df().getOWLDatatypeRestriction(
-                        df().getOWLDatatype(org.semanticweb.owlapi.vocab.OWL2Datatype.XSD_STRING.getIRI()),
+                        df().getOWLDatatype(org.semanticweb.owlapi.vocab.OWL2Datatype.XSD_TOKEN.getIRI()),
                         org.semanticweb.owlapi.vocab.OWLFacet.PATTERN,
                         df().getOWLLiteral("a*")));
         RuntimeException first = null;
         try {
             k.getSuperClasses(ce, false);
-            fail("km refuses a pattern facet restriction outside the decided datatype fragment");
+            fail("km refuses a pattern facet restriction over xsd:token");
         } catch (RuntimeException e) {
             first = e;
         }

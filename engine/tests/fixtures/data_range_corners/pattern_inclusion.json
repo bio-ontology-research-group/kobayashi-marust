@@ -1,0 +1,1 @@
+{"ontology": "pattern_inclusion.ofn", "consistent": true, "subsumptions": [["A", "B"], ["A", "C"]], "unsatisfiable": []}

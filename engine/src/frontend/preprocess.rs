@@ -1011,6 +1011,9 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
         // Some unfolding met a role of the stack again (through a chain
         // operand, see `build`); the automaton may then miss words.
         recursive: bool,
+        // Side conditions of the linear recursions closed so far.
+        exits: Vec<usize>,
+        entries: Vec<usize>,
     }
     // Each unfolding gets its own entry and exit states, joined to its
     // context by ε-transitions, so loops of a sub-language stay local to it.
@@ -1020,7 +1023,7 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
         from: usize,
         to: usize,
         nfa: &mut Nfa<'a>,
-        stack: &mut Vec<&'a str>,
+        stack: &mut Vec<Unfolding<&'a str>>,
         sub_roles: &HashMap<&'a str, Vec<&'a str>>,
         chains_into: &HashMap<&'a str, Vec<(&'a str, &'a str)>>,
         non_simple: &HashSet<&'a str>,
@@ -1031,7 +1034,10 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
         nfa.epsilon.push((from, a));
         nfa.epsilon.push((b, to));
         nfa.moves.push((a, role, b));
-        if stack.contains(&role) {
+        if let Some(index) = stack.iter().position(|unfolding| unfolding.role == role) {
+            if close_linear_recursion(stack, index, from, to, &mut nfa.epsilon, &mut nfa.exits, &mut nfa.entries) {
+                return;
+            }
             // Over representatives of equivalent roles (C10) a role is met
             // again only through a chain operand (possible under the OWL 2
             // order, e.g. `a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a`): the
@@ -1042,7 +1048,8 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
             nfa.recursive = true;
             return;
         }
-        stack.push(role);
+        let (head, tail) = stack.last().map_or((false, false), |top| (from == top.entry, to == top.exit));
+        stack.push(Unfolding { role, entry: a, exit: b, head, tail });
         for &sub in sub_roles.get(role).map(Vec::as_slice).unwrap_or(&[]) {
             if non_simple.contains(sub) {
                 build(sub, a, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
@@ -1100,17 +1107,24 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
             continue;
         }
         let nfa = automata.entry(t).or_insert_with(|| {
-            let mut nfa = Nfa { states: 2, moves: Vec::new(), epsilon: Vec::new(), recursive: false };
+            let mut nfa = Nfa { states: 2, moves: Vec::new(), epsilon: Vec::new(), recursive: false,
+                exits: Vec::new(), entries: Vec::new() };
             let mut stack = Vec::new();
             build(rep_ref(&rep, t), 0, 1, &mut nfa, &mut stack, &c_sub_roles, &c_chains_into, &non_simple, &c_trans);
             nfa.moves.sort_unstable();
             nfa.moves.dedup();
             nfa.epsilon.sort_unstable();
             nfa.epsilon.dedup();
+            if !linear_recursion_holds(&nfa.exits, &nfa.entries, &nfa.epsilon,
+                nfa.moves.iter().map(|&(source, _, target)| (source, target)))
+            {
+                nfa.recursive = true;
+            }
             nfa
         });
         if nfa.recursive {
             // Fail closed: the consumer would be read without some chain words.
+            debug_unencoded("recursive role language (backward automaton)", c);
             unencoded += 1;
             continue;
         }
@@ -1397,6 +1411,77 @@ impl MarkerAutomaton {
     }
 }
 
+/// One unfolding on the stack of a role-automaton builder: its role (or
+/// letter class), its entry and exit states, and whether it was entered
+/// with nothing before it (`head`: its `from` is the parent's entry) or
+/// nothing after it (`tail`: its `to` is the parent's exit).
+struct Unfolding<R> {
+    role: R,
+    entry: usize,
+    exit: usize,
+    head: bool,
+    tail: bool,
+}
+
+/// A role met again while its own unfolding is open (`stack[index]`), at
+/// `from → to` inside the innermost unfolding.
+///
+/// When nothing follows the occurrence in any unfolding above
+/// `stack[index]`, the words from `from` are the role's own words, so an
+/// ε-move to its entry reads them (a right-linear recursion, `S∘R ⊑ R` split
+/// into `S∘G ⊑ R`, `G ≡ …∘R`). When nothing precedes it, an ε-move from its
+/// exit to `to` does (left-linear). Both are exact only if the unfoldings in
+/// between have no other move out of their exits (into their entries), which
+/// `linear_recursion_holds` verifies once the automaton is complete.
+/// Returns whether the occurrence was closed; otherwise the caller fails
+/// closed.
+fn close_linear_recursion<R>(
+    stack: &[Unfolding<R>],
+    index: usize,
+    from: usize,
+    to: usize,
+    epsilon: &mut Vec<(usize, usize)>,
+    exits: &mut Vec<usize>,
+    entries: &mut Vec<usize>,
+) -> bool {
+    let Some(top) = stack.last() else { return false };
+    let above = &stack[index + 1..];
+    if to == top.exit && above.iter().all(|unfolding| unfolding.tail) {
+        epsilon.push((from, stack[index].entry));
+        exits.extend(above.iter().map(|unfolding| unfolding.exit));
+        true
+    } else if from == top.entry && above.iter().all(|unfolding| unfolding.head) {
+        epsilon.push((stack[index].exit, to));
+        entries.extend(above.iter().map(|unfolding| unfolding.entry));
+        true
+    } else {
+        false
+    }
+}
+
+/// The side condition of `close_linear_recursion`: every state of `exits`
+/// has exactly one move out, an ε-move, and every state of `entries`
+/// exactly one move in, an ε-move.
+fn linear_recursion_holds(
+    exits: &[usize],
+    entries: &[usize],
+    epsilon: &[(usize, usize)],
+    move_ends: impl Iterator<Item = (usize, usize)> + Clone,
+) -> bool {
+    exits.iter().all(|&state| epsilon.iter().filter(|&&(source, _)| source == state).count() == 1
+        && !move_ends.clone().any(|(source, _)| source == state))
+        && entries.iter().all(|&state| epsilon.iter().filter(|&&(_, target)| target == state).count() == 1
+            && !move_ends.clone().any(|(_, target)| target == state))
+}
+
+/// `KM_DEBUG_CHAIN_CONSUMERS`: print each chain consumer that is counted as
+/// not encoded, with the reason.
+fn debug_unencoded(reason: &str, consumer: &DLClause) {
+    if std::env::var_os("KM_DEBUG_CHAIN_CONSUMERS").is_some() {
+        eprintln!("KM_DEBUG_CHAIN_CONSUMERS unencoded ({reason}): {consumer:?}");
+    }
+}
+
 /// Which consumer family a [`chain_consumer_automaton_clauses`] call scans.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ChainConsumerPass {
@@ -1594,6 +1679,9 @@ pub fn chain_consumer_automaton_clauses(
         // language recursive through that occurrence, C8), and the
         // automaton may then miss words.
         recursive: bool,
+        // Side conditions of the linear recursions closed so far.
+        exits: Vec<usize>,
+        entries: Vec<usize>,
     }
     struct Graph<'g, 'a> {
         same_into: &'g HashMap<&'a str, Vec<&'a str>>,
@@ -1712,7 +1800,7 @@ pub fn chain_consumer_automaton_clauses(
         from: usize,
         to: usize,
         nfa: &mut Nfa<'a>,
-        stack: &mut Vec<Letter<'a>>,
+        stack: &mut Vec<Unfolding<Letter<'a>>>,
         g: &Graph<'_, 'a>,
         reps: &mut HashMap<Letter<'a>, Letter<'a>>,
         classes: &mut HashMap<Letter<'a>, std::rc::Rc<Class<'a>>>,
@@ -1728,7 +1816,10 @@ pub fn chain_consumer_automaton_clauses(
                 nfa.inverted = true;
             }
         }
-        if stack.contains(&rep) {
+        if let Some(index) = stack.iter().position(|unfolding| unfolding.role == rep) {
+            if close_linear_recursion(stack, index, from, to, &mut nfa.epsilon, &mut nfa.exits, &mut nfa.entries) {
+                return;
+            }
             // Sub-letter cycles are collapsed into the class, so this is a
             // cut-off through a chain operand (C8): fail closed. Without any
             // cut-off the automaton reads exactly the letter words of the
@@ -1736,7 +1827,8 @@ pub fn chain_consumer_automaton_clauses(
             nfa.recursive = true;
             return;
         }
-        stack.push(rep);
+        let (head, tail) = stack.last().map_or((false, false), |top| (from == top.entry, to == top.exit));
+        stack.push(Unfolding { role: rep, entry: a, exit: b, head, tail });
         for &sub in &class.subs {
             build(sub, a, b, nfa, stack, g, reps, classes);
         }
@@ -1761,7 +1853,8 @@ pub fn chain_consumer_automaton_clauses(
     // Classes are cached per graph (`ClassCache`), across consumer roles.
     type ClassCache<'a> = (HashMap<Letter<'a>, Letter<'a>>, HashMap<Letter<'a>, std::rc::Rc<Class<'a>>>);
     fn root_nfa<'a>(p: &'a str, g: &Graph<'_, 'a>, cache: &mut ClassCache<'a>) -> Nfa<'a> {
-        let mut nfa = Nfa { states: 2, moves: Vec::new(), epsilon: Vec::new(), inverted: false, recursive: false };
+        let mut nfa = Nfa { states: 2, moves: Vec::new(), epsilon: Vec::new(), inverted: false, recursive: false,
+            exits: Vec::new(), entries: Vec::new() };
         let (reps, classes) = cache;
         let root = rep_of((p, true), g, reps);
         build(root, 0, 1, &mut nfa, &mut Vec::new(), g, reps, classes);
@@ -1769,6 +1862,11 @@ pub fn chain_consumer_automaton_clauses(
         nfa.moves.dedup();
         nfa.epsilon.sort_unstable();
         nfa.epsilon.dedup();
+        if !linear_recursion_holds(&nfa.exits, &nfa.entries, &nfa.epsilon,
+            nfa.moves.iter().map(|&(source, _, target)| (source, target)))
+        {
+            nfa.recursive = true;
+        }
         nfa
     }
     let graph = Graph {
@@ -1909,6 +2007,7 @@ pub fn chain_consumer_automaton_clauses(
             })
             && c.head.iter().all(|atom| matches!(atom, Atom::Concept(_, t) if t == a || t == b));
         if !representable {
+            debug_unencoded("consumer shape", c);
             unencoded += 1;
             continue;
         }
@@ -1920,6 +2019,7 @@ pub fn chain_consumer_automaton_clauses(
         let nfa = nfas.entry(p).or_insert_with(|| root_nfa(p, &graph, &mut main_classes));
         if nfa.recursive {
             // Fail closed, as for an unrepresentable consumer.
+            debug_unencoded("recursive role language", c);
             unencoded += 1;
             continue;
         }
@@ -3125,12 +3225,15 @@ mod tests {
     }
 
     /// C8 (docs/EL-ALGORITHM-PROOF.md): `a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`,
-    /// `y ⊑ a` passes the OWL 2 order check, but `L(x)` contains
-    /// `a b (d b)*`, which the unfolding with its stack cut-off misses
-    /// (`∃a.∃b.∃d.∃b.C ⊑ ∃x.C` was lost). Both automaton encodings must
-    /// count the consumer of `x` as unencoded rather than emit markers.
+    /// `y ⊑ a` passes the OWL 2 order check, and `L(x)` contains
+    /// `a b (d b)*`, which the unfolding with a plain stack cut-off missed
+    /// (`∃a.∃b.∃d.∃b.C ⊑ ∃x.C` was lost). `x` recurs at the start of
+    /// everything unfolded above it (`x → a b`, `a → y`, `y → c d`,
+    /// `c → x`), a left-linear recursion, which `close_linear_recursion`
+    /// closes: both encodings carry `D` back over `a b d b` and not over
+    /// the near misses.
     #[test]
-    fn chain_recursion_through_operands_fails_closed() {
+    fn chain_recursion_at_the_start_is_closed() {
         let _test_env = crate::test_env::read();
         let x = var_x();
         let y = var_y();
@@ -3146,9 +3249,32 @@ mod tests {
         let tbox = vec![chain("a", "b", "x"), sub("x", "c"), chain("c", "d", "y"), sub("y", "a"), consumer];
         let info = detect_role_chains(&tbox);
         let (ria, unencoded) = regular_role_automaton_clauses(&tbox, &info);
+        assert_eq!(unencoded, 0, "{ria:?}");
+        let (consumers, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+        assert_eq!(unencoded, 0, "{consumers:?}");
+        let rules: Vec<DLClause> = ria.iter().chain(&consumers).cloned()
+            .chain([sub("x", "c"), sub("y", "a"), tbox[4].clone()]).collect();
+        let reaches = |path: &[&str]| {
+            let edges: Vec<(&str, usize, usize)> =
+                path.iter().enumerate().map(|(index, role)| (*role, index, index + 1)).collect();
+            least_model(&rules, path.len() + 1, &[("C", path.len())], &edges).contains(&("D".to_string(), 0))
+        };
+        for word in [&["x"][..], &["a", "b"], &["y", "b"], &["c", "d", "b"], &["a", "b", "d", "b"],
+            &["x", "d", "b", "d", "b"]]
+        {
+            assert!(reaches(word), "{word:?} is a word of x: {rules:?}");
+        }
+        for word in [&["a", "b", "d"][..], &["a", "d", "b"], &["d", "b"], &["a", "b", "b"], &["c", "d"]] {
+            assert!(!reaches(word), "{word:?} is no word of x: {rules:?}");
+        }
+        // A recursion in the middle (`a∘g ⊑ x`, `x∘b ⊑ g`: the words
+        // `aⁿ x bⁿ`) is at neither end and stays refused.
+        let middle = vec![chain("a", "g", "x"), chain("x", "b", "g"), tbox[4].clone()];
+        let info = detect_role_chains(&middle);
+        let (ria, unencoded) = regular_role_automaton_clauses(&middle, &info);
         assert_eq!(unencoded, 1, "the recursive consumer must be counted: {ria:?}");
         assert!(ria.is_empty(), "no markers for a recursive language: {ria:?}");
-        let (_, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+        let (_, unencoded) = chain_consumer_automaton_clauses(&middle, &info, ChainConsumerPass::Tbox);
         assert!(unencoded >= 1);
         // Equivalent roles cut off through sub-roles only stay encoded.
         let tbox = vec![
@@ -3372,11 +3498,13 @@ mod tests {
         assert!(!model.contains(&("C4".to_string(), 0)), "{out:?}");
     }
 
-    /// C8 through inverse letters still fails closed: the chain cycle
-    /// `a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a` read through `∀x⁻` (the
-    /// inverse copy `ix` of `x`) meets `x` again through a chain operand.
+    /// C8 through inverse letters: the chain cycle `a∘b ⊑ x`, `x ⊑ c`,
+    /// `c∘d ⊑ y`, `y ⊑ a` read through `∀x⁻` (the inverse copy `ix` of
+    /// `x`) meets `x` again at one end of the unfolding, and the linear
+    /// recursion is closed: `C4` reaches the start of `a b d b` from `C1`
+    /// at its end, and not the start of `a b d`.
     #[test]
-    fn chain_consumer_recursion_through_operands_fails_closed_over_inverses() {
+    fn chain_consumer_recursion_at_one_end_is_closed_over_inverses() {
         let _test_env = crate::test_env::read();
         let x = var_x();
         let y = var_y();
@@ -3400,7 +3528,13 @@ mod tests {
         ];
         let info = detect_role_chains(&tbox);
         let (out, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
-        assert!(unencoded >= 1, "{out:?}");
+        assert_eq!(unencoded, 0, "{out:?}");
+        let rules: Vec<DLClause> = out.iter().cloned()
+            .chain([sub("x", "c"), sub("y", "a"), inv("x", "ix"), inv("ix", "x")]).collect();
+        let model = least_model(&rules, 5, &[("C1", 4)], &[("a", 0, 1), ("b", 1, 2), ("d", 2, 3), ("b", 3, 4)]);
+        assert!(model.contains(&("C4".to_string(), 0)), "C4 at the start of a b d b: {out:?}");
+        let model = least_model(&rules, 4, &[("C1", 3)], &[("a", 0, 1), ("b", 1, 2), ("d", 2, 3)]);
+        assert!(!model.contains(&("C4".to_string(), 0)), "a b d is no word of x: {out:?}");
     }
 
     #[test]

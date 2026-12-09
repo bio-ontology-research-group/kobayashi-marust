@@ -45,6 +45,24 @@ through a chain operand (C8). `lossy_cut` and `sub_cut` are gone.
 | `regular_role_automaton_clauses` | the unfolding over role representatives meets its stack (only through a chain operand) | `FrontRIARep.km_rep_lang` (unchanged) |
 | `chain_consumer_automaton_clauses` | the unfolding over **letter** representatives meets its stack (only through a chain operand), or the consumer is not representable (unchanged) | `FrontRIAConsumer.km_consumer_lang` (new) |
 
+**Linear recursion (2026-12-09, v2.1.0).** Both builders no longer refuse
+when the role that is met again stands at the end of everything unfolded
+above its open unfolding, or at the start of it. A chain of three or more
+roles is split in two (`S∘T∘R ⊑ R` becomes `S∘G ⊑ R` with `G` for `T∘R`),
+so a chain that OWL 2 allows, with `R` last, recurs through `G`. At the
+end, the words from the occurrence are the words of `R` itself, and an
+ε-move to the entry of the open unfolding reads them (right-linear); at the
+start, an ε-move from its exit to the state after the occurrence does
+(left-linear). `close_linear_recursion` adds the move. It is exact when the
+unfoldings between the two have no other move out of their exits (into
+their entries, for the left-linear case): a transitive role or a loop
+there would be skipped. `linear_recursion_holds` checks this on the
+finished automaton, and the builder refuses as before when it fails or when
+the occurrence is at neither end. The Lean statements below cover the
+automaton without such a move; the linear closure is not proved. Tests:
+`tests/linear_chain_recursion.rs` (answers of HermiT, and of ELK where
+HermiT 1.4.5 misses an entailment under an inverse property).
+
 The exact condition under which the consumer automaton loses no word: the
 unfolding of the representative of the consumer letter over the letter RBox
 meets no stack (`nc`; the Rust flag `recursive` unset implies it,

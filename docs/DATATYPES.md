@@ -1475,6 +1475,71 @@ its answer. HermiT's reading is otherwise the one above: distinct literals are n
 functional property stay consistent), a literal is not known to lie in its
 datatype, and the datatypes are unrelated.
 
+### Pattern and length facets (2026-12-09, v2.1.0)
+
+`DatatypeRestriction(xsd:string …)` with `xsd:pattern`, `xsd:length`,
+`xsd:minLength` and `xsd:maxLength` is decided. Its value set is a regular
+language of untagged strings, and the oracle represents it as a minimal
+deterministic automaton over the Unicode code points
+(`frontend/datatypes/strlang.rs`, `DRange::Lang`).
+
+**Automata.** A pattern is parsed with the XSD grammar (branches, pieces,
+quantities, groups). The characters of a class atom (`[...]`, `\d`,
+`\p{Lu}`, `\i`, …) are read off the regex matcher that validates the
+pattern, one code point at a time, so the two cannot differ on a class. The
+compiled automaton is then compared with the matcher on sample words (short
+words of the language and their one-character edits); a difference leaves
+the pattern undecided. A length facet counts characters. Words with a code
+point outside the XML `Char` production lead to a sink that stays rejecting
+under complement, so a complement is taken within the `xsd:string` values.
+Automata are minimal and numbered canonically: equal languages have equal
+automata. Bounds: 60,000 states before and 30,000 after determinisation,
+and 30,000 for a product; beyond them the range is undecided.
+
+**Decisions.** Membership of a value runs the automaton on the string.
+Inclusion and disjointness of two ranges, one of them a language, are
+emptiness of a product (`lang_subsumed`, `lang_disjoint`); `xsd:string`,
+`xsd:normalizedString`, `xsd:token` and enumerations of plain strings are
+languages for this purpose, and every numeric, IEEE and dateTime range is
+disjoint from a language. The size of a language is the number of accepted
+words (infinite when a cycle lies on an accepting path), and a finite
+language is enumerated for its exhaustion cover, as for a finite integer
+interval.
+
+**Cells.** Regular languages have no Helly property: three languages can
+overlap pairwise and have no common word (`pattern_helly`). In a role
+group with two or more string ranges, one of them a language, the cells
+are the non-empty atoms of the Boolean algebra the ranges generate
+(`Lang::atoms`, one product). An atom that is one of the ranges keeps its
+name. Every other atom is named as the intersection that defines it,
+`DataIntersectionOf(R₁ … DataComplementOf(S₁) …)`, with the ranges that
+hold it and the complements of those that meet their common part; the name
+reads back as the same automaton in every process (the frontend and the
+engine are separate processes, so nothing is interned). `parse_complex`
+turns any Boolean combination that holds untagged strings only and has a
+language operand into that language. Cell clauses are those of the ordered
+cells: a cell lies inside or outside each range, the cells are disjoint,
+and each range is covered by its cells.
+
+A range that holds every cell and has a large cell of its own (typically
+`xsd:string` next to patterns) gets no cover. A data node with another
+string range gets a cell from that range's cover, and the cell clauses
+decide the large range on it; a node without one is realised in the large
+cell, which lies outside every other range. The cover would add a case
+split to every string-valued node (GENEPIO: 17 cases, and the
+consequence-based worker did not finish).
+
+**Not decided.** A pattern or length facet over a base other than
+`xsd:string`; a language next to `xsd:language`, `xsd:Name`, `xsd:NCName`
+or `xsd:NMTOKEN` in one role group; a pattern beyond the bounds. These are
+published as not represented, as before.
+
+**Tests.** `strlang` unit tests; `tests/data_range_corners.rs`
+(`length_*`, `pattern_*`, fifteen fixtures with HermiT's answers, on the
+automatic route and both nominal routes). The Lean development covers a
+smaller pattern fragment (docs/BOOLEAN-PATTERN-CELLS.md); the automata of
+this section are not proved.
+
 ## Open corners (status 2026-10-30, after `data-values-3`; dateTime and XMLLiteral rows 2026-11-01)
 
 Every corner now has one of two behaviours: an exact answer, or an input
@@ -1489,7 +1554,8 @@ gold: `results/agents/2026-10-30/data-values-3/`; integration test
 | float/double vs decimal cross-tower | exact (disjoint value spaces; decimal values outside IEEE types) | `float_decimal`, `float_value_decimal`, `integer_double_sub` |
 | string types, `rdf:PlainLiteral`, `dateTimeStamp`, binary types | exact (chain inclusions, PlainLiteral values, disjoint binary types) | `string_chain` (HermiT differs, see the fixture), `plain_literal`, `datetime_stamp`, `binary_disjoint` |
 | dateTime identity | exact (timezone kept, as HermiT) | `datetime_offset` |
-| pattern and length facets | DROPPED on the automatic route, refused on the forced nominal routes | `length_empty`, `length_exhaust`, `length_value`, `pattern_value`, `pattern_subsumption` |
+| pattern and length facets over `xsd:string` | exact (regular languages, string cells; "Pattern and length facets") | `length_*`, `pattern_*` |
+| pattern and length facets over any other base, `totalDigits`, `fractionDigits`, `langRange` | DROPPED on the automatic route, refused on the forced nominal routes | none |
 | dateTime facets (ordering) | exact (two axes, XSD 1.1 order with the fourteen-hour rule, ordered cells) | `datetime_empty`, `datetime_value`, `datetime_subsumption`, `datetime_zone_*`, `datetime_point_cells`, `datetime_cells_helly`, `datetime_untimezoned` |
 | `rdf:XMLLiteral` literals | exact for text and elements without attributes (lexical identity of canonical forms); non-canonical forms rejected (exit 2); attributes, prefixes, comments, processing instructions DROPPED | `xml_literal_identity`, `xml_literal_distinct`, `xml_literal_string` |
 | `xsd:duration`, `xsd:date`, `g*`, custom datatypes | outside the OWL 2 map: free abstraction (HermiT rejects such inputs) | none |

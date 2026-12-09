@@ -162,8 +162,12 @@ exact!(datetime_empty, datetime_value, datetime_subsumption, datetime_zone_mix_o
     datetime_zone_mix_in, datetime_zone_subsumption, datetime_zone_empty, datetime_point_cells,
     datetime_cells_helly, datetime_untimezoned, xml_literal_identity, xml_literal_distinct,
     xml_literal_string);
-// Pattern and length facets: outside the decided fragment.
-declined!(length_empty, length_exhaust, length_value, pattern_value, pattern_subsumption);
+// Pattern and length facets over `xsd:string`: regular languages, with the
+// cells of overlapping languages (docs/DATATYPES.md, "Pattern and length
+// facets").
+exact!(length_empty, length_exhaust, length_value, pattern_value, pattern_subsumption,
+    pattern_helly, pattern_disjoint, pattern_inclusion, pattern_count, pattern_complement,
+    pattern_length_exhaust, pattern_oneof, pattern_partition, pattern_escapes, pattern_abox);
 // HasKey over data properties: refused (lowered to rules whose data atoms
 // fail closed).
 declined!(haskey_data);

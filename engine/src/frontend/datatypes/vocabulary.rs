@@ -22,7 +22,8 @@
 //!    range of the partition carries a cell, which fixes its membership in
 //!    every range.
 //! 3. *The decided fragment.* A name whose structure or value the datatype
-//!    map defines but the oracle does not decide (a pattern or length facet,
+//!    map defines but the oracle does not decide (a pattern or length facet
+//!    over a base other than `xsd:string`,
 //!    an ill-typed literal, an `rdf:XMLLiteral` with markup outside the
 //!    canonical fragment, a literal whose membership in a range is
 //!    undecided) is reported, and the frontend publishes the input
@@ -32,7 +33,8 @@
 use super::{
     builtin_datatype_key, cx, datatype_concept_key, glued_atoms, integral_cell_name, parse_literal,
     range_disjoint, range_from_node, range_of_internal_name, range_subsumed, rat_cmp, rat_midpoint,
-    time_axes, val_in_range, FloatRange, Node, Parser, Partition, Rat, Val, DRange,
+    string_side, string_value, strlang, time_axes, val_in_range, FloatRange, Node, Parser, Partition, Rat, Val,
+    DRange,
 };
 use super::time::{self, Axis, TimePoint, TimeRange};
 use crate::frontend::clauses::{clause, DLClause};
@@ -184,7 +186,7 @@ fn name_status(name: &str) -> Result<(), &'static str> {
 
 /// An atomic range of the decided map (not an enumeration).
 fn ordered_or_named(range: &DRange) -> bool {
-    matches!(range, DRange::Named(_) | DRange::Num(_) | DRange::Float(_) | DRange::Time(_))
+    matches!(range, DRange::Named(_) | DRange::Num(_) | DRange::Float(_) | DRange::Time(_) | DRange::Lang(_))
 }
 
 /// Expand `names` (and `groups`) as described in the module comment.
@@ -309,7 +311,7 @@ pub(crate) fn expand(names: &BTreeSet<String>, groups: Option<&[BTreeSet<String>
             .map(|(name, range)| (name, range))
             .collect();
         let mut group_cells: Vec<String> = Vec::new();
-        for partition in [Partition::Numeric, Partition::Float32, Partition::Float64, Partition::Time] {
+        for partition in [Partition::Numeric, Partition::Float32, Partition::Float64, Partition::Time, Partition::Strings] {
             match partition_cells(partition, &ranges) {
                 Ok(None) => {}
                 Ok(Some(cells)) => {
@@ -361,6 +363,7 @@ fn partition_of(range: &DRange) -> Option<Partition> {
         DRange::Num(_) => Some(Partition::Numeric),
         DRange::Float(range) => Some(range.part),
         DRange::Time(_) => Some(Partition::Time),
+        DRange::Lang(_) => Some(Partition::Strings),
         _ => None,
     }
 }
@@ -371,6 +374,11 @@ fn partition_of(range: &DRange) -> Option<Partition> {
 fn in_partition(range: &DRange, partition: Partition) -> bool {
     if partition == Partition::Time {
         return time_axes(range).is_some();
+    }
+    // `rdf:PlainLiteral` holds every string and the tagged literals, which
+    // no other range of the partition holds: it needs no cell.
+    if matches!(range, DRange::Named(datatype) if datatype.kind == "PlainLiteral") {
+        return false;
     }
     partition_of(range) == Some(partition)
 }
@@ -395,6 +403,9 @@ fn partition_cells(partition: Partition, ranges: &[(&String, &DRange)]) -> Resul
         return Ok(None);
     }
     let cells = match partition {
+        // The string types alone form a chain with infinite differences.
+        Partition::Strings if !members.iter().any(|range| matches!(range, DRange::Lang(_))) => return Ok(None),
+        Partition::Strings => string_cells(ranges)?,
         // `xsd:dateTime` and `xsd:dateTimeStamp` alone form a chain with an
         // infinite difference and need no cells.
         Partition::Time if !members.iter().any(|range| matches!(range, DRange::Time(_))) => return Ok(None),
@@ -464,6 +475,64 @@ fn laminar_with_large_residues(members: &[&DRange], cells: &[Cell]) -> bool {
         cells.iter().any(|cell| large(cell) && cell_member(cell, outer) == Some(true)
             && inner.iter().all(|inner| cell_member(cell, inner) == Some(false)))
     })
+}
+
+/// Cells of the untagged strings: the non-empty atoms of the Boolean
+/// algebra that the languages of the group generate (`strlang::Lang::atoms`).
+/// An atom that is one of the ranges keeps that range's name; every other
+/// atom is named as the intersection that defines it.
+fn string_cells(ranges: &[(&String, &DRange)]) -> Result<Vec<Cell>, &'static str> {
+    const UNDECIDED: &str = "a pattern or length facet next to a string datatype whose language is not decided";
+    const LARGE: &str = "string languages whose product is too large";
+    let mut named: Vec<(&String, std::sync::Arc<strlang::Lang>)> = Vec::new();
+    for (name, range) in ranges {
+        if !in_partition(range, Partition::Strings) {
+            continue;
+        }
+        match string_side(range) {
+            Some((lang, false)) => named.push((name, lang)),
+            _ => return Err(UNDECIDED),
+        }
+    }
+    let langs: Vec<&strlang::Lang> = named.iter().map(|(_, lang)| lang.as_ref()).collect();
+    // The source text of a range name, as an operand of a cell's name.
+    let text = |name: &str| -> Option<String> {
+        let rest = name.strip_prefix("__dt__")?;
+        Some(match rest.strip_prefix("c__") {
+            Some(complex) => complex.to_string(),
+            None => format!("xsd:{}", match parsed(name)? { DRange::Named(datatype) => datatype.kind, _ => return None }),
+        })
+    };
+    let mut cells = Vec::new();
+    for (inside, atom) in strlang::Lang::atoms(&langs).ok_or(LARGE)? {
+        let name = match named.iter().find(|(_, lang)| *lang == atom) {
+            Some((name, _)) => (*name).clone(),
+            None => {
+                // The cell as an intersection: the ranges that hold it, and
+                // the complements of those that still meet their common part.
+                let holders: Vec<&strlang::Lang> = langs.iter().zip(&inside)
+                    .filter(|(_, inside)| **inside).map(|(lang, _)| *lang).collect();
+                let common = strlang::Lang::combine(&holders, |v| v.iter().all(|&v| v)).ok_or(LARGE)?;
+                let mut operands: Vec<String> = Vec::new();
+                for ((member, lang), inside) in named.iter().zip(&inside) {
+                    if *inside {
+                        operands.push(text(member).ok_or(UNDECIDED)?);
+                    } else if common.disjoint_from(lang) != Some(true) {
+                        operands.push(format!("DataComplementOf({})", text(member).ok_or(UNDECIDED)?));
+                    }
+                }
+                let name = format!("__dt__c__DataIntersectionOf({})", operands.join(" "));
+                // The name must read back as this very cell.
+                match parsed(&name) {
+                    Some(DRange::Lang(read)) if read == atom => name,
+                    _ => return Err(UNDECIDED),
+                }
+            }
+        };
+        let rep = string_value(&atom.witness().ok_or(LARGE)?);
+        cells.push(Cell { name, rep, level: None, point: false, size: atom.size() });
+    }
+    Ok(cells)
 }
 
 fn decimal_lexical(value: &Rat) -> Option<String> {
@@ -870,6 +939,17 @@ fn emit_cells(
         if heads == [name.as_str()] {
             continue;
         }
+        // A string range that holds every cell and has a large cell of its
+        // own needs no cover: a data node with another string range gets a
+        // cell from that range's cover, and the cell clauses decide this
+        // range on it; a node without one is realized in the large cell,
+        // which lies outside every other range and every excluded one.
+        if partition == Partition::Strings && heads.len() == cells.len()
+            && cells.iter().any(|cell| large(cell) && ranges.iter().all(|(other, range)|
+                other == name || !in_partition(range, partition) || cell_member(cell, range) == Some(false)))
+        {
+            continue;
+        }
         out.extra.push(clause([cx(name)], heads.iter().map(|head| cx(head)).collect::<Vec<_>>()));
     }
     for (index, left) in cells.iter().enumerate() {
@@ -934,9 +1014,35 @@ mod tests {
     }
 
     #[test]
+    fn string_languages_are_decided_and_get_cells() {
+        let _test_env = crate::test_env::read();
+        let pattern = |text: &str| format!("__dt__c__DatatypeRestriction(xsd:string xsd:pattern \"{text}\")");
+        let short = "__dt__c__DatatypeRestriction(xsd:string xsd:maxLength \"1\"^^xsd:nonNegativeInteger)".to_string();
+        let (ab, bc) = (pattern("a|b|cc"), pattern("b|c"));
+        let names: BTreeSet<String> = [ab.clone(), bc.clone(), short.clone(), "__dt__xsd:string".to_string()].into();
+        let vocabulary = expand(&names, None);
+        assert!(vocabulary.undecided.is_empty(), "{:?}", vocabulary.undecided);
+        // Atoms inside some range: {a}, {b}, {c}, {cc}, the other strings of
+        // at most one character, and the strings of two or more outside `cc`.
+        let cells: Vec<&String> = vocabulary.names.iter().filter(|name| !names.contains(*name)).collect();
+        assert_eq!(cells.len(), 6, "{cells:?}");
+        for cell in &cells {
+            assert!(matches!(parsed(cell), Some(DRange::Lang(_))), "{cell} reads back as a language");
+        }
+        let sizes: BTreeSet<u128> = cells.iter().map(|cell| super::super::range_size(&parsed(cell).unwrap()).unwrap()).collect();
+        assert!(sizes.contains(&1) && sizes.contains(&u128::MAX), "{sizes:?}");
+        // `xsd:string` holds every cell and has a large one of its own: no cover.
+        let covered: BTreeSet<String> = vocabulary.extra.iter()
+            .filter(|clause| clause.head.len() > 1)
+            .filter_map(|clause| match &clause.body[..] { [crate::frontend::clauses::Atom::Concept(name, _)] => Some(name.clone()), _ => None })
+            .collect();
+        assert_eq!(covered, [ab, bc, short].into(), "{:?}", vocabulary.extra);
+    }
+
+    #[test]
     fn undecided_facets_and_literals_are_reported() {
         let _test_env = crate::test_env::read();
-        let names = set(&["__dt__c__DatatypeRestriction(xsd:string xsd:pattern \"x.*\")",
+        let names = set(&["__dt__c__DatatypeRestriction(xsd:token xsd:pattern \"x.*\")",
             "__dt__c__DatatypeRestriction(xsd:dateTime xsd:pattern \"2020.*\")",
             "__dt__val__\"maybe\"^^xsd:boolean",
             "__dt__c__DatatypeRestriction(ex:custom ex:facet \"1\")",

@@ -13,7 +13,6 @@ import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
-import org.semanticweb.owlapi.reasoner.ReasonerInternalException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -215,13 +214,9 @@ public class LenientInputTest {
                 + ")\n";
         OWLOntology o = parse(ofn);
         OWLReasoner k = km(o);
-        try {
-            k.isConsistent();
-            fail("xsd:pattern is outside KM's decided datatype fragment and must report dropped > 0");
-        } catch (ReasonerInternalException expected) {
-            assertFalse(expected.getMessage().contains("invalid OWL 2 DL input"));
-            assertTrue(expected.getMessage().contains("declined a complete classification"));
-        }
+        // The lenient reading takes `\\~` as `~`; km decides patterns over
+        // xsd:string since 2.1.0, so the answer is complete.
+        assertTrue(k.isConsistent());
     }
 
     @Test

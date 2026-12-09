@@ -1,0 +1,13 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://e.org/p/pattern_length_exhaust>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+SubClassOf(:A DataSomeValuesFrom(:p DataIntersectionOf(DatatypeRestriction(xsd:string xsd:pattern "[ab]*") DatatypeRestriction(xsd:string xsd:maxLength "1"^^xsd:nonNegativeInteger))))
+SubClassOf(:A ObjectComplementOf(DataHasValue(:p "")))
+SubClassOf(:A ObjectComplementOf(DataHasValue(:p "a")))
+SubClassOf(:A ObjectComplementOf(DataHasValue(:p "b")))
+SubClassOf(:B DataSomeValuesFrom(:p DataIntersectionOf(DatatypeRestriction(xsd:string xsd:pattern "[ab]*") DatatypeRestriction(xsd:string xsd:maxLength "1"^^xsd:nonNegativeInteger))))
+SubClassOf(:B ObjectComplementOf(DataHasValue(:p "a")))
+)
