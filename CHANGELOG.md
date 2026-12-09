@@ -68,6 +68,9 @@ change any answer, and none of them applies in strict mode.
 ### Changed
 
 - The tableau's datatype check names the datatype symbol it declines.
+- The Protégé plugin starts `km` with `KM_ALLOW_APPROXIMATE=1` and declines
+  an answer that leaves input out from its `DROPPED` count, with the same
+  message as in 2.0.1.
 - Under `--time-limit`, the first rows of the tableau reach a partial answer
   only after the saturation passes have finished, which is later than in
   2.0.1 for inputs with many disjunctions.

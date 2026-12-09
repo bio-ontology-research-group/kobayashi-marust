@@ -51,9 +51,16 @@ final class NativeProcessTree {
      * are removed: with them {@code km classify} may publish a partial answer
      * ({@code CONSISTENT ?}, {@code INCOMPLETE}), and an OWL API reasoner
      * must never present a partial answer as the inferred hierarchy.
+     *
+     * <p>{@code KM_ALLOW_APPROXIMATE=1} makes km report an answer that leaves
+     * input out with its {@code DROPPED} count (and {@code APPROXIMATE} on a
+     * forced route) instead of exiting 3, as it does since 2.0.2. The plugin
+     * reads the count and declines the answer itself, with one message for
+     * every query kind ({@code Classifier}, {@code ExtendedRun}).
      */
     static void prepareEnvironment(ProcessBuilder builder) {
         builder.environment().put(SUPERVISOR_PID_ENV, Long.toString(ProcessHandle.current().pid()));
+        builder.environment().put("KM_ALLOW_APPROXIMATE", "1");
         // km keeps its run directory under TMPDIR: the plugin's temp directory.
         builder.environment().put("TMPDIR", TempFiles.directory().toString());
         builder.environment().remove("KM_TIME_LIMIT");
