@@ -132,6 +132,11 @@ pub fn validate_handwritten(source: &str) -> Result<(), String> {
         if tags_ok {
             return Ok(());
         }
+        // The structure was recognized and an IRI or a language tag was
+        // refused: the document is almost certainly invalid, and the
+        // original grammar stops at the first error. The cached-IRI pass
+        // would parse the whole document first and then end here as well.
+        return validate_original(source);
     }
     validate_iri_cached_impl(source, true)
 }

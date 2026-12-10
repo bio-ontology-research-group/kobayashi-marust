@@ -323,7 +323,12 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
         let t = timing.then(std::time::Instant::now);
         check_literal_datatypes(text).map_err(Invalid)?;
         let t2 = timing.then(std::time::Instant::now);
-        km_owl_functional_syntax::validate(text).map_err(Invalid)?;
+        let grammar = km_owl_functional_syntax::validate(text);
+        if let (Some(t), Some(t2), true) = (t, t2, grammar.is_err()) {
+            eprintln!("CONFORMANCE literal_datatypes={:.6} grammar={:.6} (rejected)",
+                (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
+        }
+        grammar.map_err(Invalid)?;
         if let (Some(t), Some(t2)) = (t, t2) {
             eprintln!("CONFORMANCE literal_datatypes={:.6} grammar={:.6}",
                 (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
