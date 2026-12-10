@@ -1883,7 +1883,30 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             (crate::json_io::SourceAxiomKind::SubClass, SourceConcept::Name(left), right)
                 if !left.starts_with("__dt__") =>
             {
-                if !atomic_datatype_occurrences(right, &global_atomic_ranges, &mut occurrences, &mut local_foralls) {
+                // A conjunct `≤ n r.D` of the superclass, for any `n`: an
+                // at-most restriction in positive position forces no data
+                // successor and no two to differ, so the bound on forced
+                // distinct values (two) does not depend on `n`. `D` is read
+                // negatively there and is body-sensitive like under `n ≤ 2`
+                // (`collect_negative_datatype_names`).
+                let conjuncts: Vec<&SourceConcept> = match right {
+                    SourceConcept::And(conjuncts) => conjuncts.iter().collect(),
+                    single => vec![single],
+                };
+                let admitted = conjuncts.into_iter().all(|conjunct| match conjunct {
+                    SourceConcept::AtMost(3.., SourceRole::Name(role), filler)
+                        if matches!(filler.as_ref(), SourceConcept::Name(name) if name.starts_with("__dt__")) =>
+                    {
+                        let SourceConcept::Name(datatype) = filler.as_ref() else { unreachable!() };
+                        if !crate::frontend::datatypes::bridge_tbox_atomic_name(datatype) {
+                            return false;
+                        }
+                        occurrences.push((role.as_str(), datatype.as_str(), false));
+                        true
+                    }
+                    other => atomic_datatype_occurrences(other, &global_atomic_ranges, &mut occurrences, &mut local_foralls),
+                });
+                if !admitted {
                     defer!("a datatype restriction has a non-atomic filler");
                 }
             }
@@ -2185,6 +2208,29 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         }
     }
 
+    // The right side of an axiom. In positive position (a conjunct of a
+    // superclass) an at-most restriction over a data role needs no value at
+    // all, whatever its bound: see the occurrence pass above.
+    fn superclass_data_role_uses_are_safe(
+        kind: crate::json_io::SourceAxiomKind,
+        right: &SourceConcept,
+        datatype_roles: &crate::fxhash::FxHashSet<&str>,
+    ) -> bool {
+        let positive_at_most = |conjunct: &SourceConcept| matches!(conjunct,
+            SourceConcept::AtMost(3.., SourceRole::Name(role), filler)
+                if datatype_roles.contains(role.as_str())
+                    && (matches!(filler.as_ref(), SourceConcept::Top)
+                        || matches!(filler.as_ref(), SourceConcept::Name(name)
+                            if crate::frontend::datatypes::bridge_tbox_atomic_name(name))));
+        match (kind, right) {
+            (crate::json_io::SourceAxiomKind::SubClass, SourceConcept::And(conjuncts)) => conjuncts.iter()
+                .all(|conjunct| positive_at_most(conjunct)
+                    || data_role_uses_are_safe_cardinality_only(conjunct, datatype_roles)),
+            (crate::json_io::SourceAxiomKind::SubClass, single) if positive_at_most(single) => true,
+            (_, right) => data_role_uses_are_safe_cardinality_only(right, datatype_roles),
+        }
+    }
+
     // The same bound applies to a data role in a nominal assertion: an
     // asserted `ClassAssertion(≥ 3 u, a)` carries no datatype name, so the
     // datatype-assertion loop above skips it, while the TBox axiom
@@ -2246,7 +2292,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             || source_concept_contains_internal_datatype(&axiom.right)
         {
             if !data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
-                || !data_role_uses_are_safe_cardinality_only(&axiom.right, &datatype_role_names)
+                || !superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names)
             {
                 defer!("a datatype-bearing axiom uses a data role with an object filler or unsupported bound");
             }
@@ -2302,7 +2348,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             // fail-closed.
             let allowed_safe_cardinality =
                 data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
-                    && data_role_uses_are_safe_cardinality_only(&axiom.right, &datatype_role_names);
+                    && superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names);
             if !allowed_domain && !allowed_safe_cardinality {
                 note_bridge_defer(format!(
                     "datatype gate: a data role occurs outside an exact datatype or \
@@ -26918,7 +26964,10 @@ mod tests {
 
         for unsafe_bound in [
             C::AtLeast(3, R::Name("integer_value".into()), Box::new(C::Top)),
-            C::AtMost(3, R::Name("integer_value".into()), Box::new(C::Top)),
+            C::Forall(
+                R::Name("object_role".into()),
+                Box::new(C::AtMost(3, R::Name("integer_value".into()), Box::new(C::Top))),
+            ),
             C::AtMost(
                 1,
                 R::Name("integer_value".into()),
@@ -26934,6 +26983,28 @@ mod tests {
                 "uncertified data-property cardinality must remain fail-closed"
             );
         }
+
+        // An at-most restriction as a conjunct of a superclass forces no
+        // data successor, so its bound is not limited.
+        let mut wide = exact_atomic_datatype_input();
+        wide.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
+        ));
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&wide, true),
+            "an at-most bound in a superclass is exact for every bound"
+        );
+        // On the left it reads as an at-least bound and stays closed.
+        let mut left = exact_atomic_datatype_input();
+        left.source_axioms.push(source_subclass(
+            C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
+            C::Name("A".into()),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&left, true),
+            "an at-most bound in a subclass stays fail-closed"
+        );
 
         let mut nested = exact_atomic_datatype_input();
         nested.source_axioms.push(source_subclass(

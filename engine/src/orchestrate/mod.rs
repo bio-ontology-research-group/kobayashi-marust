@@ -1401,8 +1401,18 @@ fn try_inproc_engine(
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
         .unwrap_or(0.25);
+    // The worker starts at once (KM_INPROC_HT_SPAWN_S, at most the head
+    // start) and the two engines run side by side until the head start is
+    // over; only then is the in-process engine stopped. Both are complete,
+    // so the first answer is taken.
+    let spawn_after = std::env::var("KM_INPROC_HT_SPAWN_S")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(0.0)
+        .clamp(0.0, probe_after.max(0.0));
+    let yield_at = std::time::Duration::from_secs_f64(probe_after.max(0.0)).min(budget);
     let first_wait = if ht_first_probe.is_some() && probe_after >= 0.0 {
-        std::time::Duration::from_secs_f64(probe_after).min(budget)
+        std::time::Duration::from_secs_f64(spawn_after).min(budget)
     } else {
         budget
     };
@@ -1429,7 +1439,6 @@ fn try_inproc_engine(
         None
     };
     if probe.is_some() {
-        stop_inproc("yielded to HT-first probe");
         if timing {
             eprintln!(
                 "KM_TIMING in-process engine: HT-first probe started @ {:.2}s",
@@ -1437,12 +1446,32 @@ fn try_inproc_engine(
             );
         }
     } else if !cb_only_ok {
+        // No worker for this input: the in-process engine keeps the rest of
+        // its head start, as before.
+        if first_wait < budget {
+            match rx.recv_timeout(yield_at.saturating_sub(started.elapsed())) {
+                Ok(out) => return Ok(out),
+                Err(RecvTimeoutError::Disconnected) => return Ok(None),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
         stop_inproc("no HT-first probe on large/nominal route");
         return Ok(None);
     }
+    let mut yielded = false;
+    let mut declined = false;
     let export_ext_deadline = deadline + budget + std::time::Duration::from_secs(3);
     loop {
         let now = std::time::Instant::now();
+        if !yielded && probe.is_some() && now >= started + yield_at {
+            if declined {
+                // The worker is kept after a decline only for the rest of
+                // the head start; past it the general path decides.
+                return Ok(None);
+            }
+            yielded = true;
+            stop_inproc("yielded to HT-first probe");
+        }
         let active_deadline =
             if export_active && probe.as_ref().is_some_and(|p| p.bridge_answered()) {
                 export_ext_deadline
@@ -1460,7 +1489,11 @@ fn try_inproc_engine(
             active_deadline - now
         };
         match rx.recv_timeout(wait) {
-            Ok(out) => return Ok(out), // the probe (if any) is killed on drop
+            // An answer, or a decline with no worker running (a probe is
+            // killed on drop). After a decline the running worker is kept:
+            // the general path would start the same worker again.
+            Ok(out) if out.is_some() || probe.is_none() => return Ok(out),
+            Ok(_) => declined = true,
             Err(RecvTimeoutError::Disconnected) => {
                 if probe.is_none() {
                     return Ok(None);
@@ -1480,6 +1513,12 @@ fn try_inproc_engine(
                         );
                     }
                     probe = None;
+                    if !yielded {
+                        // As when the worker started after the head start:
+                        // without its answer the general path takes over.
+                        stop_inproc("HT-first probe ended without an answer");
+                        return Ok(None);
+                    }
                 }
                 race::HtFirstProbeState::Accepted(out) => {
                     stop_inproc(&format!(
