@@ -259,6 +259,32 @@ pub(crate) fn take_positive_el_input(clauses_path: &Path) -> Option<crate::json_
     (stored.0 == clauses_path).then_some(stored.1)
 }
 
+/// The in-process frontend's input for a small `production_all` source,
+/// keyed by the clause file it was also written to. The stages that would
+/// parse that file again right after the frontend (the in-process engine's
+/// decline test, the hypertableau worker's conversion) take this value
+/// instead: parsing `write_jinput_json`'s output yields the same value
+/// (`positive_el_input_round_trips`). Temporary names are never reused in a
+/// process, so a stored value cannot belong to another file's content.
+static RECENT_INPUT: std::sync::Mutex<Option<(std::path::PathBuf, crate::json_io::JInput)>> =
+    std::sync::Mutex::new(None);
+
+/// Source size up to which the frontend input is kept for the next stage.
+const RECENT_INPUT_SOURCE_MAX: usize = 8 << 20;
+
+/// Take the stored frontend input when it belongs to `clauses_path`. Any
+/// other stored value is released.
+pub(crate) fn take_recent_input(clauses_path: &Path) -> Option<crate::json_io::JInput> {
+    let stored = RECENT_INPUT.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    (stored.0 == clauses_path).then_some(stored.1)
+}
+
+/// Give back an input taken with [`take_recent_input`] and not consumed.
+pub(crate) fn restore_recent_input(clauses_path: &Path, input: crate::json_io::JInput) {
+    *RECENT_INPUT.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((clauses_path.to_path_buf(), input));
+}
+
 fn run_ofn_in_process(
     text: &str,
     clauses_path: &Path,
@@ -402,6 +428,13 @@ fn run_ofn_in_process(
         {
             *POSITIVE_EL_INPUT.lock().unwrap_or_else(|e| e.into_inner()) =
                 Some((clauses_path.to_path_buf(), out));
+            return Ok((meta, None, elc_binary));
+        }
+        if selected_route == Some(crate::routing::Route::ProductionAll)
+            && text.len() <= RECENT_INPUT_SOURCE_MAX
+            && std::env::var_os("KM_NO_RECENT_INPUT").is_none()
+        {
+            restore_recent_input(clauses_path, out);
             return Ok((meta, None, elc_binary));
         }
     }

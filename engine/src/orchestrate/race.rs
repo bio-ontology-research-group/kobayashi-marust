@@ -2401,7 +2401,9 @@ fn prepare_ht_with_input(
         Vec<crate::json_io::JRule>,
         Vec<String>,
     ) = {
-        let mut v: JInput = if let Some(v) = cached_input {
+        let mut v: JInput = if let Some(v) =
+            cached_input.or_else(|| super::frontend_run::take_recent_input(clauses_path))
+        {
             v
         } else {
             // from_slice on a read buffer, not from_reader — the clause file is

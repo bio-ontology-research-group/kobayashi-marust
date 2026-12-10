@@ -1319,13 +1319,26 @@ fn try_inproc_engine(
     cb_only_ok: bool,
 ) -> Result<Option<EngineOut>, OrchestrateError> {
     use crate::json_io::JInput;
-    let buf = std::fs::read(clauses_path)?;
-    let input: JInput = serde_json::from_slice(&buf)?;
-    // The raw JSON bytes are dead once parsed; free them now instead of
-    // holding them across the whole in-process saturation below.
-    drop(buf);
+    let recent = frontend_run::take_recent_input(clauses_path);
+    let from_frontend = recent.is_some();
+    let input: JInput = match recent {
+        Some(input) => input,
+        None => {
+            let buf = std::fs::read(clauses_path)?;
+            // The raw JSON bytes are dead once parsed; they are freed here
+            // instead of being held across the in-process saturation below.
+            serde_json::from_slice(&buf)?
+        }
+    };
+    // An input this function declines goes back for the worker conversion.
+    let decline = |input: JInput| {
+        if from_frontend {
+            frontend_run::restore_recent_input(clauses_path, input);
+        }
+        Ok(None)
+    };
     if !input.rules.is_empty() {
-        return Ok(None); // rule ontologies need the HT-rules route
+        return decline(input); // rule ontologies need the HT-rules route
     }
     // The engine thread's own decline test (`has_internal_definer_disjunction`),
     // read off the clauses as they arrive: such an input is declined here,
@@ -1343,7 +1356,7 @@ fn try_inproc_engine(
         concepts >= 2 && internal
     });
     if internal_disjunction && std::env::var_os("KM_INPROC_NO_EARLY_DECLINE").is_none() {
-        return Ok(None);
+        return decline(input);
     }
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     // Worker sends `None` (decline) fast if the clause set carries an INTERNAL
