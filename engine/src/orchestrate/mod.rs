@@ -2735,8 +2735,22 @@ fn classify_with_evidence_inner(
         }
         // Rules that cannot fire (`frontend::idle_rules`). Only a consistent
         // answer with every axiom is one of the source.
-        if let Some(rule_free) = schedule_is_automatic.then(|| crate::frontend::idle_rules::encode(&source)).flatten() {
+        // An inconsistent rewrite says nothing; the second choice of atoms
+        // (class atoms first) is then tried once.
+        let mut tried: Option<String> = None;
+        for prefer_classes in [false, true] {
+            if !schedule_is_automatic {
+                break;
+            }
+            let Some(rule_free) = crate::frontend::idle_rules::encode_with(&source, prefer_classes) else { break };
+            if tried.as_deref() == Some(rule_free.as_str()) {
+                break;
+            }
+            tried = Some(rule_free.clone());
             let rewritten = tmpfile::TempPath::new("-idle-rules.ofn");
+            if let Some(copy) = std::env::var_os("KM_IDLE_RULE_DUMP") {
+                std::fs::write(copy, &rule_free)?;
+            }
             std::fs::write(rewritten.path(), rule_free)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
@@ -2767,7 +2781,11 @@ fn classify_with_evidence_inner(
                     evidence.grouped_subsumptions = None;
                     return Ok(evidence);
                 }
-                _ => counters.restore(),
+                Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                _ => {
+                    counters.restore();
+                    break;
+                }
             }
         }
     }
