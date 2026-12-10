@@ -1327,6 +1327,24 @@ fn try_inproc_engine(
     if !input.rules.is_empty() {
         return Ok(None); // rule ontologies need the HT-rules route
     }
+    // The engine thread's own decline test (`has_internal_definer_disjunction`),
+    // read off the clauses as they arrive: such an input is declined here,
+    // before the reasoner is built for nothing. The thread keeps its test for
+    // the clause forms the reasoner derives itself.
+    let internal_disjunction = input.clauses.iter().any(|clause| {
+        let mut concepts = 0usize;
+        let mut internal = false;
+        for atom in &clause.head {
+            if let crate::json_io::JAtom::Concept { concept, .. } = atom {
+                concepts += 1;
+                internal |= crate::calc::is_internal_concept(concept);
+            }
+        }
+        concepts >= 2 && internal
+    });
+    if internal_disjunction && std::env::var_os("KM_INPROC_NO_EARLY_DECLINE").is_none() {
+        return Ok(None);
+    }
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     // Worker sends `None` (decline) fast if the clause set carries an INTERNAL
     // DEFINER DISJUNCTION — the signature of the CB memory-blowup family
@@ -1441,6 +1459,7 @@ fn try_inproc_engine(
             first_wait - elapsed
         } else if first_wait < budget
             && elapsed < yield_at
+            && std::env::var_os("KM_INPROC_NO_EARLY_DECLINE").is_some()
             && !saturating.load(std::sync::atomic::Ordering::Acquire)
         {
             std::time::Duration::from_micros(200)
