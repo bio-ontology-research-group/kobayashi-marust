@@ -3609,6 +3609,37 @@ pub(crate) fn bridge_ieee_cells_by_atoms(
     Some(true)
 }
 
+/// Number of values of the IEEE range `name` that are none of `literals`
+/// (`NaN` counts as one value of a range that holds it). `None` when `name`
+/// is no IEEE range of the bridge map.
+pub(crate) fn bridge_ieee_free_capacity(name: &str, literals: &[&str]) -> Option<u128> {
+    let range = bridge_ieee_interval(name)?;
+    let full = FloatRange::full(range.part);
+    let mut ranks: Vec<u64> = Vec::new();
+    let mut literal_nan = false;
+    for literal in literals {
+        let Some(token) = literal.strip_prefix("__dt__val__") else { continue };
+        let Some((value, _)) = parse_literal(token) else { continue };
+        match full.value_bits(&value) {
+            Some((_, true)) => literal_nan = true,
+            Some((bits, false)) => ranks.push(FloatRange::rank(bits, range.part)),
+            None => {}
+        }
+    }
+    ranks.sort_unstable();
+    ranks.dedup();
+    let mut free: u128 = 0;
+    if range.lo <= range.hi {
+        let size = (range.hi - range.lo) as u128 + 1;
+        let occupied = ranks.iter().filter(|&&rank| range.lo <= rank && rank <= range.hi).count() as u128;
+        free += size - occupied;
+    }
+    if range.nan && !literal_nan {
+        free += 1;
+    }
+    Some(free)
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ParsedBridgeAtomic {
     pub family: &'static str,

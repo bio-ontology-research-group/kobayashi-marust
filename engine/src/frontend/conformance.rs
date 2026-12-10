@@ -271,6 +271,18 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
     let mut datatypes = Slot::Live(datatypes::Checker::default());
     let cache_enabled = std::env::var_os("KM_CACHE_CONFORMANCE").is_some()
         && text.len() <= VALIDATED_SOURCE_CACHE_LIMIT;
+    // The exact document this function accepted last in this datatype mode
+    // (its facts are still in the slot): every check below is a pure
+    // function of the document and the mode, so it is accepted again.
+    if cache_enabled
+        && user_slot().lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+            .is_some_and(|(accepted, _)| &**accepted == text)
+    {
+        if timing {
+            eprintln!("CONFORMANCE user-source bytes={} accepted before", text.len());
+        }
+        return Ok(());
+    }
     let mut profile = (cache_enabled && text.len() <= SOURCE_STATISTICS_BOUND)
         .then(super::profile::SourceProfileBuilder::new);
     let mut cardinality = CardinalityScan::default();

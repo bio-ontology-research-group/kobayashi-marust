@@ -445,9 +445,17 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
 
     let mut extra_declarations: Vec<String> = Vec::new();
 
+    // A document the conformance checks accept needs none of steps 3 to 6:
+    // the anonymous-individual check passed (step 3 acts on its violation
+    // only), every used entity is declared (step 4 adds missing
+    // declarations only), and the repair of step 6 never changes an
+    // accepted document. The verdict is remembered for this exact text
+    // (`check_user_source`), so the caller's own check of it is not repeated.
+    let accepted = super::conformance::check_user_source(&working).is_ok();
+
     // 3. Skolemize anonymous individuals when `ObjectHasValue`, `ObjectOneOf`,
     // or Section 11.2 forest restrictions are violated.
-    if working.contains("_:") {
+    if !accepted && working.contains("_:") {
         if let Some(anon_note) =
             super::conformance::anonymous::skolemizable_violation(&working, &prefixes)
         {
@@ -483,7 +491,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
     }
 
     // 4. Inject missing entity declarations (`AnnotationProperty`, etc.).
-    if let Ok(missing) = super::conformance::entities::missing_declarations(&working, &prefixes) {
+    if let Ok(missing) = if accepted { Ok(Vec::new()) } else { super::conformance::entities::missing_declarations(&working, &prefixes) } {
         if !missing.is_empty() {
             let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
             for (kind, iri) in missing {
@@ -515,8 +523,10 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
 
     // 6. A document the conformance checks still reject: remove annotations,
     // then the axioms outside OWL 2 DL, each reported as a note.
-    if let Some(repaired) = super::conformance::tolerate::repair(&working, &mut notes) {
-        working = Cow::Owned(repaired);
+    if !accepted {
+        if let Some(repaired) = super::conformance::tolerate::repair(&working, &mut notes) {
+            working = Cow::Owned(repaired);
+        }
     }
 
     // 6b. Datatypes outside the OWL 2 datatype map: where it is exact, a range

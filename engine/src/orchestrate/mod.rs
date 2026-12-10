@@ -1909,16 +1909,20 @@ pub(crate) fn is_trusted_rewrite(path: &Path) -> bool {
 pub const TRUSTED_REWRITE_ENV: &str = "KM_TRUSTED_REWRITE_SOURCE";
 
 fn timing_mark(label: &str) {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let start = START.get_or_init(std::time::Instant::now);
     if std::env::var_os("KM_TIMING").is_some() {
-        eprintln!("KM_TIMING mark: {label}");
+        eprintln!("KM_TIMING mark: {label} @ {:.3}s", start.elapsed().as_secs_f64());
     }
 }
 
 // Public source validation is separate from generated projections and
 // explanation candidates, which can intentionally omit entity declarations.
 fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
+    timing_mark("validation starts");
     let prepared = input::prepare(ont)?;
     let source = std::fs::read_to_string(prepared.path())?;
+    timing_mark("source read");
     let source = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
@@ -1939,6 +1943,7 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
         crate::frontend::lenient::clear_published_notes();
         std::borrow::Cow::Borrowed(source.as_str())
     };
+    timing_mark("lenient rewrite done");
     // has_imports, check_source, check_iri_prefixes, check_declarations: same
     // order and messages, one shared parse (see check_user_source).
     match crate::frontend::conformance::check_user_source(&source) {

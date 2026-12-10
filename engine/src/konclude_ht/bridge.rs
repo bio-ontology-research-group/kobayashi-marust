@@ -3562,7 +3562,65 @@ fn tbox_extension_evidence_exact(
             }
         }
         if dt::bridge_ieee_cells_realizable(&names, &flags, &inclusion, &disjoint, &literals, required) != Some(true) {
-            defer!("an IEEE facet vocabulary has a label set without two realizing values");
+            // Cell path per data-role group, exactly as for the decimal tower
+            // (`decimal_cells_exact`): a data node is only tested by clauses
+            // guarded by roles of its group, so only the ranges its group
+            // mentions ("relevant") need an exact realization on it, and the
+            // frontend emits the ordered cells of each group separately
+            // (`vocabulary`). `C` is atomic for the group when the present
+            // clauses relate it to every relevant range by inclusion or
+            // disjointness. When every non-atomic relevant range has a present
+            // exact cover whose range heads are all atomic, every admissible
+            // label of a group node that meets the relevant ranges is a value
+            // or contains an atomic `C`; its relevant part is then exactly the
+            // ranges including `C`, and any value of `C` realizes it.
+            let position: HashMap<usize, usize> =
+                members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
+            let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
+                let ([HAtom::Concept { neg: false, c, t }], head) =
+                    (clause.body.as_slice(), clause.head.as_slice()) else { return None };
+                let body = *position.get(c)?;
+                let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
+                    HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
+                    _ => None,
+                }).collect();
+                let heads = heads?;
+                let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
+                dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
+                    (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
+                })
+            }).collect();
+            let per_group = !complemented && datatype_role_groups_of(tin).iter().all(|group| {
+                let relevant: Vec<usize> = (0..members.len()).filter(|&index| group.contains(names[index])).collect();
+                let atomic = |member: usize| relevant.iter()
+                    .all(|&other| other == member || inclusion(member, other) || disjoint(member, other));
+                let mut cells: Vec<usize> = relevant.iter().copied().filter(|&member| atomic(member)).collect();
+                for &member in &relevant {
+                    if atomic(member) {
+                        continue;
+                    }
+                    match covers.iter().find(|(body, heads)| *body == member && heads.iter().all(|&head| atomic(head))) {
+                        Some((_, heads)) => cells.extend(heads.iter().copied()),
+                        None => {
+                            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                                eprintln!("BRIDGE-IEEE-GROUP: no atomic cover of {}", names[member]);
+                            }
+                            return false;
+                        }
+                    }
+                }
+                cells.sort_unstable();
+                cells.dedup();
+                cells.iter().all(|&cell| {
+                    // A cell exactly covered by values only labels value
+                    // nodes, which the singleton clauses decide.
+                    covers.iter().any(|(body, heads)| *body == cell && heads.is_empty())
+                        || dt::bridge_ieee_free_capacity(names[cell], &literals).is_some_and(|free| free >= required)
+                })
+            });
+            if !per_group {
+                defer!("an IEEE facet vocabulary has a label set without two realizing values");
+            }
         }
     }
     true
