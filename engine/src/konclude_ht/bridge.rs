@@ -14130,6 +14130,17 @@ fn build_saturation_seeds_with_deadline(
                         } else {
                             multiple_predecessors[item] = true;
                         }
+                    } else {
+                        // A told subsumer without an item of its own (a
+                        // definer the seed pass did not reach). Konclude has
+                        // an item for every such operand, so it counts as a
+                        // predecessor there; skipping it here let a second
+                        // told subsumer become the only reference, and the
+                        // node was SUBSTITUTED by it: everything this operand
+                        // unfolds to was lost from the subject's label (OBO
+                        // ado: `A ⊑ Q ⊓ B`, `Q ⊑ N` gave no `A ⊑ N`). COPY
+                        // keeps the node's own expansion.
+                        multiple_predecessors[item] = true;
                     }
                 } else if (!operand_negated && matches!(operand_code, CCAND | CCAQAND))
                     || (operand_negated && operand_code == CCOR)
@@ -32759,6 +32770,37 @@ mod tests {
                     .subsumptions
                     .contains(&(env.con_id[sub], env.con_id["C137"])),
                 "{sub} ⊑ C137 missing"
+            );
+        }
+    }
+
+    /// A told subsumer without a saturation item of its own must not let the
+    /// other told subsumer substitute the node. OBO ado: `A ⊑ ∃r.D`,
+    /// `N ≡ ∃r.D`, `A ⊑ B`; the definer of `∃r.D` had no item, `A` was
+    /// substituted by `B`'s node and the answer had no `A ⊑ N`.
+    #[test]
+    fn saturation_subsumer_without_item_blocks_substitution() {
+        let _test_env = crate::test_env::read();
+        let env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(<http://example.org/o>\n\
+             Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))\n\
+             Declaration(Class(:E)) Declaration(Class(:G)) Declaration(Class(:N))\n\
+             Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t))\n\
+             SubClassOf(:A ObjectSomeValuesFrom(:r :D))\n\
+             EquivalentClasses(:N ObjectSomeValuesFrom(:r :D))\n\
+             SymmetricObjectProperty(:s)\n\
+             SubClassOf(:E ObjectSomeValuesFrom(:t :D))\n\
+             SubClassOf(:A :B)\n\
+             SubClassOf(:G ObjectSomeValuesFrom(:s :E))\n\
+             )",
+        );
+        let answer = bridged_classify_opts_with_trigger_absorption(&env.tin, true, true, true)
+            .expect("the bridge answers this input");
+        for sup in ["B", "N"] {
+            assert!(
+                answer.subsumptions.contains(&(env.con_id["A"], env.con_id[sup])),
+                "A ⊑ {sup} missing"
             );
         }
     }

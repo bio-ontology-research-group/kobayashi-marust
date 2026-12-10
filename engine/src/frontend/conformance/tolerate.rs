@@ -33,7 +33,16 @@ fn check(text: &str) -> Result<(), String> {
 /// Repair `text` if the conformance checks reject it. Returns the repaired
 /// document, or `None` when `text` is accepted or nothing could be repaired.
 pub(crate) fn repair(text: &str, notes: &mut Vec<String>) -> Option<String> {
-    let first = check(text).err()?;
+    repair_rejected(text, notes, None)
+}
+
+/// `repair`, with the violation `check` reports for exactly `text` when the
+/// caller has just obtained it (`known`), so that the check is not repeated.
+pub(crate) fn repair_rejected(text: &str, notes: &mut Vec<String>, known: Option<String>) -> Option<String> {
+    let first = match known {
+        Some(message) => message,
+        None => check(text).err()?,
+    };
     let (mut current, stripped) = strip_annotations(text);
     if stripped > 0 {
         notes.push(format!(

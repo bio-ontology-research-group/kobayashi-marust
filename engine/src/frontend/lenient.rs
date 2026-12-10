@@ -297,7 +297,9 @@ fn count_lenient_datatypes(
             unknown_literal += 1;
         }
     }
+    crate::orchestrate::timing_mark("lenient: literals counted");
     let unknown_ranges = super::conformance::datatypes::count_unknown_data_ranges(text, prefixes);
+    crate::orchestrate::timing_mark("lenient: data ranges counted");
     (rdfs_literal, unknown_literal + unknown_ranges)
 }
 
@@ -357,6 +359,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
     let mut notes = Vec::new();
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 
+    crate::orchestrate::timing_mark("lenient: before step 1");
     // 1. Escape non-RFC3987 characters in `<...>` FullIRIs and unescape `\~`
     // in `xsd:pattern` facet literals.
     {
@@ -429,6 +432,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         return Ok((working, notes));
     };
 
+    crate::orchestrate::timing_mark("lenient: before step 2");
     // 2. Record `rdfs:Literal`-typed literals and unknown datatypes accepted
     // under lenient mode (`conformance::unknown_datatypes_free` is enabled).
     let (rdfs_literal_count, unknown_dt_count) = count_lenient_datatypes(&working, &prefixes);
@@ -451,8 +455,16 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
     // declarations only), and the repair of step 6 never changes an
     // accepted document. The verdict is remembered for this exact text
     // (`check_user_source`), so the caller's own check of it is not repeated.
-    let accepted = super::conformance::check_user_source(&working).is_ok();
+    let verdict = super::conformance::check_user_source(&working);
+    let accepted = verdict.is_ok();
+    // The violation of a rejected document, for the repair of step 6 as long
+    // as steps 3 to 5 leave the document as it was checked.
+    let mut violation = match verdict {
+        Err(super::conformance::UserSourceError::Invalid(message)) => Some(message),
+        _ => None,
+    };
 
+    crate::orchestrate::timing_mark("lenient: before step 3");
     // 3. Skolemize anonymous individuals when `ObjectHasValue`, `ObjectOneOf`,
     // or Section 11.2 forest restrictions are violated.
     if !accepted && working.contains("_:") {
@@ -482,6 +494,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
                 }
                 out.push_str(&src[copied..]);
                 working = Cow::Owned(out);
+                violation = None;
                 for iri in declared_skolems {
                     extra_declarations.push(format!("Declaration(NamedIndividual({iri}))"));
                 }
@@ -490,6 +503,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         }
     }
 
+    crate::orchestrate::timing_mark("lenient: before step 4");
     // 4. Inject missing entity declarations (`AnnotationProperty`, etc.).
     if let Ok(missing) = if accepted { Ok(Vec::new()) } else { super::conformance::entities::missing_declarations(&working, &prefixes) } {
         if !missing.is_empty() {
@@ -504,6 +518,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         }
     }
 
+    crate::orchestrate::timing_mark("lenient: before step 5");
     // 5. Append generated `Declaration(...)` axioms before the closing `)` of `Ontology(...)`.
     if !extra_declarations.is_empty() {
         if let Some(close) = ontology_close_offset(&working) {
@@ -518,17 +533,20 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
             }
             out.push_str(&src[close..]);
             working = Cow::Owned(out);
+            violation = None;
         }
     }
 
+    crate::orchestrate::timing_mark("lenient: before step 6");
     // 6. A document the conformance checks still reject: remove annotations,
     // then the axioms outside OWL 2 DL, each reported as a note.
     if !accepted {
-        if let Some(repaired) = super::conformance::tolerate::repair(&working, &mut notes) {
+        if let Some(repaired) = super::conformance::tolerate::repair_rejected(&working, &mut notes, violation) {
             working = Cow::Owned(repaired);
         }
     }
 
+    crate::orchestrate::timing_mark("lenient: before step 6b");
     // 6b. Datatypes outside the OWL 2 datatype map: where it is exact, a range
     // becomes `rdfs:Literal` and a value an unknown value
     // (`free_datatypes`). Rules over data values read the asserted values
@@ -587,6 +605,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         }
     }
 
+    crate::orchestrate::timing_mark("lenient: before step 7");
     // 7. Second attempt only: rules with built-in atoms that no route could
     // process are left out.
     if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {

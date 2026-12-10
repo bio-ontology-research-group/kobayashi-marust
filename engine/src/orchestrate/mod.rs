@@ -1340,6 +1340,10 @@ fn try_inproc_engine(
     let (tx, rx) = std::sync::mpsc::channel();
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let worker_cancel = cancel.clone();
+    // Set once the in-process engine is past its early decline and starts to
+    // saturate: only then is a worker beside it worth starting.
+    let saturating = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let worker_saturating = saturating.clone();
     std::thread::Builder::new()
         .name("inproc-cb".into())
         .stack_size(256 << 20)
@@ -1362,6 +1366,7 @@ fn try_inproc_engine(
                 let _ = tx.send(None); // blow-up-prone ⇒ decline, use forked path
                 return;
             }
+            worker_saturating.store(true, std::sync::atomic::Ordering::Release);
             r.saturate();
             if worker_cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 // The supervisor stopped waiting; skip output assembly.
@@ -1428,10 +1433,25 @@ fn try_inproc_engine(
         }
     };
     use std::sync::mpsc::RecvTimeoutError;
-    match rx.recv_timeout(first_wait) {
-        Ok(out) => return Ok(out), // answer, or declined (definer disjunction / incomplete closure)
-        Err(RecvTimeoutError::Disconnected) => return Ok(None),
-        Err(RecvTimeoutError::Timeout) => {}
+    loop {
+        // Until the worker's start time, and past it until the engine has
+        // either declined or begun to saturate.
+        let elapsed = started.elapsed();
+        let wait = if elapsed < first_wait {
+            first_wait - elapsed
+        } else if first_wait < budget
+            && elapsed < yield_at
+            && !saturating.load(std::sync::atomic::Ordering::Acquire)
+        {
+            std::time::Duration::from_micros(200)
+        } else {
+            break;
+        };
+        match rx.recv_timeout(wait) {
+            Ok(out) => return Ok(out), // answer, or declined (definer disjunction / incomplete closure)
+            Err(RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
     }
     let mut probe = if first_wait < budget {
         ht_first_probe.and_then(|spawn| spawn())
@@ -1459,16 +1479,10 @@ fn try_inproc_engine(
         return Ok(None);
     }
     let mut yielded = false;
-    let mut declined = false;
     let export_ext_deadline = deadline + budget + std::time::Duration::from_secs(3);
     loop {
         let now = std::time::Instant::now();
         if !yielded && probe.is_some() && now >= started + yield_at {
-            if declined {
-                // The worker is kept after a decline only for the rest of
-                // the head start; past it the general path decides.
-                return Ok(None);
-            }
             yielded = true;
             stop_inproc("yielded to HT-first probe");
         }
@@ -1489,11 +1503,7 @@ fn try_inproc_engine(
             active_deadline - now
         };
         match rx.recv_timeout(wait) {
-            // An answer, or a decline with no worker running (a probe is
-            // killed on drop). After a decline the running worker is kept:
-            // the general path would start the same worker again.
-            Ok(out) if out.is_some() || probe.is_none() => return Ok(out),
-            Ok(_) => declined = true,
+            Ok(out) => return Ok(out), // the probe (if any) is killed on drop
             Err(RecvTimeoutError::Disconnected) => {
                 if probe.is_none() {
                     return Ok(None);
@@ -1947,7 +1957,7 @@ pub(crate) fn is_trusted_rewrite(path: &Path) -> bool {
 /// only, for a registered rewrite.
 pub const TRUSTED_REWRITE_ENV: &str = "KM_TRUSTED_REWRITE_SOURCE";
 
-fn timing_mark(label: &str) {
+pub(crate) fn timing_mark(label: &str) {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     let start = START.get_or_init(std::time::Instant::now);
     if std::env::var_os("KM_TIMING").is_some() {
