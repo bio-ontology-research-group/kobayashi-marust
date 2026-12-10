@@ -428,6 +428,22 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         }
     }
 
+    // 1b. The `classify` command: annotations go first. They do not affect
+    // reasoning, they are most of a typical document, and the repair of step
+    // 6 removes them from a rejected document anyway; removed here, no later
+    // step reads them. KM_LENIENT_KEEP_ANNOTATIONS=1 restores the old order.
+    if super::conformance::tolerate::full_repair()
+        && std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_none()
+    {
+        let (stripped, removed) = super::conformance::tolerate::strip_annotations(&working);
+        if removed > 0 {
+            notes.push(format!(
+                "ignored {removed} annotation(s) without checking them; annotations do not affect reasoning"
+            ));
+            working = Cow::Owned(stripped);
+        }
+    }
+
     let Ok(prefixes) = super::conformance::prefixes(&working) else {
         return Ok((working, notes));
     };
