@@ -75,7 +75,7 @@ use super::super::cache::context::CacheContext;
 use super::super::cache::satnode::DependentNominalSetId;
 use super::super::cache::sigexpand::{ExpanderBranchedLinkerId, SigExpanderCacheEntryId};
 use super::super::cache::value::CacheValueIdentifier;
-use super::super::model::op::{CCALL, CCAQSOME, CCATLEAST, CCATMOST, CCSOME};
+use super::super::model::op::{CCALL, CCAQSOME, CCATLEAST, CCATMOST, CCSELF, CCSOME};
 use super::super::model::op::{
     CCFS_ALL_TYPE, CCFS_AQALL_TYPE, CCFS_AQAND_AQALL_TYPE, CCFS_AQAND_TYPE,
 };
@@ -1962,6 +1962,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         )
                     {
                         return false;
+                    }
+                }
+            } else if !super::satexp_absorb::self_satexp_compat_disabled()
+                && !concept_negated
+                && operator_code == CCSELF
+            {
+                if role.is_some() {
+                    let mut candidate_roles: Vec<RoleId> = calc_alg_context
+                        .ontology_arenas()
+                        .role(role)
+                        .get_indirect_super_role_list()
+                        .iter()
+                        .map(|super_role| super_role.target)
+                        .collect();
+                    if !candidate_roles.contains(&role) {
+                        candidate_roles.push(role);
+                    }
+                    for candidate_role in candidate_roles {
+                        if calc_alg_context
+                            .process_context_mut()
+                            .node_has_role_successor_to_individual_id(
+                                individual_node,
+                                candidate_role,
+                                ancestor_id,
+                                true,
+                            )
+                        {
+                            return false;
+                        }
                     }
                 }
             } else if (!concept_negated

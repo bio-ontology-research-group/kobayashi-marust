@@ -15238,6 +15238,53 @@ fn write_native_abox_representative_cache(
             neighbour_roles.entry(other).or_default().insert((role, negated));
         }
 
+        // Port of `CSaturationNodeBackendAssociationCacheHandler::collectSelfRestrictionRoles`
+        // (cpp 225–250, 865–895): collect both orientations of every indirect
+        // super-role of each positive `CCSELF` concept in this individual's
+        // saturation label into the instantiated-role and self-neighbour sets.
+        if label_has_positive_self {
+            for &(concept, negated) in concepts.iter() {
+                if negated {
+                    continue;
+                }
+                let concept_ref = ctx.ontology_arenas().concept(concept);
+                if concept_ref.get_operator_code() != CCSELF {
+                    continue;
+                }
+                let role = concept_ref.get_role();
+                if role.is_none() || role.index() >= ctx.ontology_arenas().role_count() as usize {
+                    return None;
+                }
+                let mut super_roles = ctx
+                    .ontology_arenas()
+                    .role(role)
+                    .get_indirect_super_role_list()
+                    .to_vec();
+                if !super_roles
+                    .iter()
+                    .any(|link| link.target == role && !link.negated)
+                {
+                    super_roles.push(NegLink {
+                        target: role,
+                        negated: false,
+                    });
+                }
+                let self_neighbour = neighbour_roles.entry(individual_tag).or_default();
+                for role_link in super_roles {
+                    let super_role = role_link.target;
+                    if super_role.is_none()
+                        || super_role.index() >= ctx.ontology_arenas().role_count() as usize
+                    {
+                        return None;
+                    }
+                    instantiated_role_orientations.insert((super_role.raw, role_link.negated));
+                    instantiated_role_orientations.insert((super_role.raw, !role_link.negated));
+                    self_neighbour.insert((super_role.raw, role_link.negated));
+                    self_neighbour.insert((super_role.raw, !role_link.negated));
+                }
+            }
+        }
+
         let (raw_completely_handled, completely_propagated) =
             native_abox_association_status(direct_flags, indirect_flags);
         let completely_handled = raw_completely_handled && !label_has_positive_self;
@@ -16403,17 +16450,14 @@ fn saturation_refuses_terminology(ctx: &CalculationAlgorithmContextBase) -> bool
 }
 
 /// Whether the concept saturation pass refuses a SELF-bearing terminology.
-/// The saturation SELF rule is ported (`applySELFRule`, docs/HYBRID-CB-HT.md
-/// section 20), so a terminology without native nominals saturates. The
-/// native-nominal individual saturation additionally needs the
-/// representative-cache handler's self-restriction role collection
-/// (`CSaturationNodeBackendAssociationCacheHandler::collectSelfRestrictionRoles`,
-/// cpp 225–250), which the port's cache writer does not have, so that path
-/// keeps the refusal. `KM_BRIDGE_SAT_REFUSE_SELF=1` restores the old refusal
-/// everywhere (A/B measurements).
+/// The saturation SELF rule (`applySELFRule`) and the native-nominal
+/// representative-cache writer's `collectSelfRestrictionRoles` are both ported,
+/// so concept saturation and conditional-full native-nominal saturation both
+/// run on SELF terminologies. `KM_BRIDGE_SAT_REFUSE_SELF=1` restores the old
+/// refusal everywhere (A/B measurements and negative-control tests).
 fn saturation_refuses_self_terminology(
     ctx: &CalculationAlgorithmContextBase,
-    bridged: &Bridged,
+    _bridged: &Bridged,
     native_consistency_prefix: bool,
 ) -> bool {
     if std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some() {
@@ -16423,25 +16467,22 @@ fn saturation_refuses_self_terminology(
         return false;
     }
     native_consistency_prefix
-        || (bridged.has_native_nominals()
-            && bridged
-                .nominal_seeds
-                .iter()
-                .any(|seed| !seed.role_assertions.is_empty()))
 }
 
-/// Whether the terminology has a SELF concept that can create a self edge,
-/// i.e. one that is not an irreflexivity concept (those occur only negated).
-/// `KM-SOUNDNESS-GATE[self-satexp]`, docs/HYBRID-CB-HT.md section 20.
-/// `KM_BRIDGE_SAT_REFUSE_SELF=1` (the pre-section-20 behaviour, which
-/// reproduces the incomplete ore_ont_12128 answer) disables the gate together
-/// with the saturation SELF rule.
+/// Whether the legacy whole-terminology SELF expansion-cache gate is active.
+/// `stubs.rs` (`is_concept_relevant_for_satisfiable_branch`) and `u21.rs`
+/// (`is_satisfiable_cached_compatible`) now check branched positive `CCSELF`
+/// concepts against ancestor links, and `u17.rs` declines saturated-label
+/// replay on insufficient self-connected saturation nodes, so the blanket
+/// terminology-level gate is off by default (`KM_BRIDGE_SELF_SATEXP_GATE=1`
+/// re-enables it for A/B diagnostics).
 fn positive_self_terminology(ctx: &CalculationAlgorithmContextBase, bridged: &Bridged) -> bool {
+    if std::env::var_os("KM_BRIDGE_SELF_SATEXP_GATE").is_none() {
+        return false;
+    }
     if std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some() {
         return false;
     }
-    // Diagnostic (docs/HYBRID-CB-HT.md section 23): install the expansion
-    // caches on SELF terminologies too. Production never sets it.
     if std::env::var_os("KM_BRIDGE_SELF_SATEXP").is_some() {
         return false;
     }
@@ -20062,10 +20103,20 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             break;
             }
             if leaf_job_ran.get() {
-                // A leaf job publishes nothing to the shared satisfiability
-                // caches (docs/HYBRID-CB-HT.md §16).
-                algo.conf_sat_exp_cache_writing = false;
-                algo.conf_saturation_satisfiabilitiy_expansion_cache_writing = false;
+                let leaf_has_decisions = leaf_state
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|leaf| leaf.decisions > 0);
+                if leaf_has_decisions {
+                    // A nondeterministic leaf job publishes nothing to the
+                    // shared caches (docs/HYBRID-CB-HT.md §16). A deterministic
+                    // leaf (`decisions == 0`) carries no branch choices, so it
+                    // shares the same cache-writing contract as a retained
+                    // deterministic consistency base.
+                    algo.conf_sat_exp_cache_writing = false;
+                    algo.conf_saturation_satisfiabilitiy_expansion_cache_writing = false;
+                    algo.conf_write_unsat_caching = false;
+                }
             }
             // A leaf job ends on a clash that no job decision explains
             // (docs/HYBRID-CB-HT.md §24); every other job keeps the

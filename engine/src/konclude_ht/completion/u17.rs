@@ -1146,6 +1146,28 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             self.saturation_nominal_connected_decline_count += 1;
             return false;
         }
+        if !super::satexp_absorb::self_satexp_compat_disabled()
+            && flags & SatF::INDSATFLAGCLASHED == 0
+            && flags & SatF::INDSATFLAGINSUFFICIENT != 0
+        {
+            let back_hash = calc_alg_context
+                .process_context()
+                .sat_node(*saturation_indi_node)
+                .role_back_prop_hash;
+            if back_hash.is_some()
+                && calc_alg_context
+                    .process_context()
+                    .role_backward_sat_prop_hash(back_hash)
+                    .self_connected
+            {
+                // An insufficient saturation node carrying a self edge (e.g.,
+                // self edge + at-most/disjointness/disjunction) cannot be
+                // cached by `try_establish_saturation_caching_on`; decline
+                // replaying its saturated label too so completion expands the
+                // successor itself cleanly.
+                return false;
+            }
+        }
         if flags & SatF::INDSATFLAGCLASHED != 0 {
             if !nominal_connection_flag || !self.opt_incremental_expansion {
                 // KONCLUDE-PORT-NOTE[exceptions]: C++ throws

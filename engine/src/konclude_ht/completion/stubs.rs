@@ -51,8 +51,8 @@ use super::super::model::ontology::OntologyArenas;
 use super::super::model::op::{
     CCALL, CCAND, CCAQALL, CCAQAND, CCAQCHOOCE, CCAQSOME, CCATLEAST, CCATMOST, CCATOM, CCBRANCHALL,
     CCBRANCHAQALL, CCBRANCHAQAND, CCEQ, CCEQCAND, CCFS_ALL_AQALL_TYPE, CCFS_AQALL_TYPE,
-    CCFS_AQAND_TYPE, CCFS_TRIG_TYPE, CCIMPLALL, CCIMPLAQALL, CCIMPLAQAND, CCIMPLTRIG, CCOR, CCSOME,
-    CCSUB,
+    CCFS_AQAND_TYPE, CCFS_TRIG_TYPE, CCIMPLALL, CCIMPLAQALL, CCIMPLAQAND, CCIMPLTRIG, CCOR, CCSELF,
+    CCSOME, CCSUB,
 };
 use super::super::model::role::Role;
 use super::super::model::substrate::{Arena, Cint64, Id, INVALID};
@@ -677,6 +677,17 @@ impl SatisfiableExpanderCacheHandler {
         let operator_code = concept.get_operator_code();
         let concept_operator = concept.get_concept_operator();
         let role = concept.get_role();
+
+        if !super::satexp_absorb::self_satexp_compat_disabled()
+            && !negated
+            && operator_code == CCSELF
+            && role.is_some()
+        {
+            // A branched positive `∃R.Self` adds a self-edge on every super
+            // role `S` and `S⁻` of `R`, which can interact with an ancestor
+            // link on `S`/`S⁻` under an at-most restriction (`merge1708_min`).
+            return true;
+        }
 
         if ((!negated && concept_operator.has_partial_operator_code_flag(CCFS_ALL_AQALL_TYPE))
             || (negated && operator_code == CCSOME))
