@@ -75,7 +75,7 @@ use super::super::cache::context::CacheContext;
 use super::super::cache::satnode::DependentNominalSetId;
 use super::super::cache::sigexpand::{ExpanderBranchedLinkerId, SigExpanderCacheEntryId};
 use super::super::cache::value::CacheValueIdentifier;
-use super::super::model::op::{CCALL, CCAQSOME, CCATLEAST, CCATMOST, CCSOME};
+use super::super::model::op::{CCALL, CCAQSOME, CCATLEAST, CCATMOST, CCSELF, CCSOME};
 use super::super::model::op::{
     CCFS_ALL_TYPE, CCFS_AQALL_TYPE, CCFS_AQAND_AQALL_TYPE, CCFS_AQAND_TYPE,
 };
@@ -1997,6 +1997,44 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 ancestor_id,
                                 true,
                             )
+                    {
+                        return false;
+                    }
+                }
+            } else if !concept_negated
+                && operator_code == CCSELF
+                && role.is_some()
+                && super::stubs::satexp_min_critical_cardinality() == 1
+            {
+                let mut self_roles: Vec<RoleId> = Vec::new();
+                {
+                    let arenas = calc_alg_context.ontology_arenas();
+                    let inv = arenas.role(role).get_inverse_role();
+                    for start in [role, inv] {
+                        if start.is_none() {
+                            continue;
+                        }
+                        self_roles.push(start);
+                        for super_role in arenas.role(start).get_indirect_super_role_list() {
+                            self_roles.push(super_role.target);
+                            let target_inv = arenas.role(super_role.target).get_inverse_role();
+                            if target_inv.is_some() {
+                                self_roles.push(target_inv);
+                            }
+                        }
+                    }
+                }
+                self_roles.sort_unstable_by_key(|r| r.raw);
+                self_roles.dedup();
+                for self_role in self_roles {
+                    if calc_alg_context
+                        .process_context_mut()
+                        .node_has_role_successor_to_individual_id(
+                            individual_node,
+                            self_role,
+                            ancestor_id,
+                            true,
+                        )
                     {
                         return false;
                     }

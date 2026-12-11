@@ -16225,6 +16225,7 @@ fn extract_saturation_outcome(
         };
         let choice_pass = ctx.process_context().or_lookahead_choice_pass;
         let mut exact_by_probes = false;
+        let mut sufficient_probes: Vec<super::process::SatNodeId> = Vec::new();
         if insufficient
             && !unprocessed
             && !(eq_candidate_present && r_eqprob)
@@ -16244,6 +16245,7 @@ fn extract_saturation_outcome(
                         break;
                     }
                     Ok(Some(label_subs)) => {
+                        sufficient_probes.push(probe);
                         shared = Some(match shared.take() {
                             None => label_subs,
                             Some(previous) => previous
@@ -16264,6 +16266,8 @@ fn extract_saturation_outcome(
                 subs.dedup();
                 known_subsumers[i] = subs.clone();
                 exact_by_probes = true;
+            } else {
+                sufficient_probes.clear();
             }
         }
         if exact_by_probes {
@@ -16295,8 +16299,33 @@ fn extract_saturation_outcome(
         // A sufficient saturation node proves satisfiability, but its label
         // need not contain equivalent classes without absorption candidates.
         // Konclude's KPSet saturation initialization checks every such class
-        // before declaring the possible-subsumer map complete. Keep this
-        // subject in completion whenever an unresolved definition remains.
+        // before declaring the possible-subsumer map complete. When the host's
+        // definition has triggerable conjuncts, the bridge absorbs
+        // `triggerable ⊑ marker` (`eq_candidate_markers`): every instance of
+        // the host carries `marker`, so a sufficient unclashed saturation model
+        // without `marker` refutes `i ⊑ host` and needs no probe for it.
+        let sat_node_has_marker = |node: super::process::SatNodeId,
+                                   marker_tag: Cint64,
+                                   ctx: &CalculationAlgorithmContextBase|
+         -> bool {
+            let label = ctx.process_context().sat_node(node).reapply_con_sat_label_set;
+            if label.is_none() {
+                return false;
+            }
+            let mut con_sat_des =
+                super::saturation::satellites::ConceptSaturationDescriptorId::NONE;
+            let mut imp_reapply =
+                super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
+            ctx.process_context()
+                .reapply_con_sat_label_set(label)
+                .get_concept_saturation_descriptor_by_tag(
+                    marker_tag,
+                    &mut con_sat_des,
+                    &mut imp_reapply,
+                )
+                && con_sat_des.is_some()
+                && !ctx.process_context().con_sat_desc(con_sat_des).get_negation()
+        };
         let missing_equivalence = ctx
             .ontology_arenas()
             .get_equivalent_concept_non_candidate_set()
@@ -16304,7 +16333,22 @@ fn extract_saturation_outcome(
             .flatten()
             .any(|concept| {
                 named_index.get(concept).is_some_and(|&index| {
-                    index != i && subs.binary_search(&index).is_err()
+                    if index == i || subs.binary_search(&index).is_ok() {
+                        return false;
+                    }
+                    match bridged.eq_candidate_markers.get(&index) {
+                        Some(&marker_tag) => {
+                            if exact_by_probes {
+                                !sufficient_probes.is_empty()
+                                    && sufficient_probes
+                                        .iter()
+                                        .all(|&probe| sat_node_has_marker(probe, marker_tag, ctx))
+                            } else {
+                                sat_node_has_marker(resolved, marker_tag, ctx)
+                            }
+                        }
+                        None => true,
+                    }
                 })
             });
         if !missing_equivalence && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0) {
@@ -16430,19 +16474,31 @@ fn saturation_refuses_self_terminology(
                 .any(|seed| !seed.role_assertions.is_empty()))
 }
 
-/// Whether the terminology has a SELF concept that can create a self edge,
-/// i.e. one that is not an irreflexivity concept (those occur only negated).
-/// `KM-SOUNDNESS-GATE[self-satexp]`, docs/HYBRID-CB-HT.md section 20.
-/// `KM_BRIDGE_SAT_REFUSE_SELF=1` (the pre-section-20 behaviour, which
-/// reproduces the incomplete ore_ont_12128 answer) disables the gate together
-/// with the saturation SELF rule.
+/// Whether the terminology should run under the conservative SELF cache gate.
+///
+/// Historically (`docs/HYBRID-CB-HT.md` sections 20–23), positive `CCSELF`
+/// disabled both expansion caches and saturation caching because
+/// `is_satisfiable_cached_compatible` lacked a `CCSELF` compatibility arm and
+/// Konclude's criticality threshold skipped full `≤1` restrictions
+/// (`merge1708_min`). Both are now closed in the satisfiable expander cache
+/// (`satexp_min_critical_cardinality() == 1` plus the branched `CCSELF` arm in
+/// `stubs.rs` / `u21.rs`), saturation already flags nodes combining `CCSELF`
+/// with at-most or disjoint roles as insufficient (`s03.rs` / `s04.rs`), and
+/// `has_tight_at_most_restriction` uses `parameter - negation`. Keep the
+/// former blanket gate only as an explicit diagnostic opt-in
+/// (`KM_BRIDGE_SELF_SATEXP_GATE=1`).
 fn positive_self_terminology(ctx: &CalculationAlgorithmContextBase, bridged: &Bridged) -> bool {
-    if std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some() {
-        return false;
-    }
-    // Diagnostic (docs/HYBRID-CB-HT.md section 23): install the expansion
-    // caches on SELF terminologies too. Production never sets it.
-    if std::env::var_os("KM_BRIDGE_SELF_SATEXP").is_some() {
+    // Production never sets either diagnostic variable, so all four completion
+    // caches and saturation couplings stay active. Setting
+    // `KM_BRIDGE_SELF_SATEXP_GATE=1` restores the full former blanket ban;
+    // `KM_BRIDGE_SELF_SATEXP_NO_GATE=1` reproduces the historical negative
+    // control schedule (saturation-node caching off, satisfiable expander cache
+    // on) used by `bridge_satcache::self_gate_negative_control_misses_merge1708`.
+    if (std::env::var_os("KM_BRIDGE_SELF_SATEXP_GATE").is_none()
+        && std::env::var_os("KM_BRIDGE_SELF_SATEXP_NO_GATE").is_none())
+        || std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some()
+        || std::env::var_os("KM_BRIDGE_SELF_SATEXP").is_some()
+    {
         return false;
     }
     let arenas = ctx.ontology_arenas();
@@ -33115,6 +33171,73 @@ mod tests {
             "M's saturation label cannot rule out an unabsorbed H definition");
         assert!(outcome.certain_subsumers[h].is_some(),
             "the subject itself is not an unresolved equivalent subsumer");
+    }
+
+    #[test]
+    fn eq_candidate_marker_certifies_unrelated_saturation_subject() {
+        let _test_env = crate::test_env::read();
+        let ofn = format!(
+            "{PREFIX}\
+             Declaration(Class(:H)) Declaration(Class(:M)) Declaration(Class(:C))\n\
+             Declaration(Class(:D)) Declaration(Class(:M2))\n\
+             Declaration(ObjectProperty(:r))\n\
+             EquivalentClasses(:H ObjectIntersectionOf(\
+                 :M ObjectAllValuesFrom(:r :C)))\n\
+             SubClassOf(:M2 ObjectIntersectionOf(:M ObjectAllValuesFrom(:r :C)))\n)"
+        );
+        let mut env = bridge_ofn(&ofn);
+        env.tin.source_axioms = vec![
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::Equivalent,
+                left: SourceConcept::Name("H".into()),
+                right: SourceConcept::And(std::collections::BTreeSet::from([
+                    SourceConcept::Name("M".into()),
+                    SourceConcept::Forall(
+                        SourceRole::Name("r".into()),
+                        Box::new(SourceConcept::Name("C".into())),
+                    ),
+                ])),
+            },
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name("M2".into()),
+                right: SourceConcept::And(std::collections::BTreeSet::from([
+                    SourceConcept::Name("M".into()),
+                    SourceConcept::Forall(
+                        SourceRole::Name("r".into()),
+                        Box::new(SourceConcept::Name("C".into())),
+                    ),
+                ])),
+            },
+        ];
+        let (_algo, mut saturation_ctx, saturation_bridge) =
+            fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        assert!(run_bridged_saturation(&mut saturation_ctx, &saturation_bridge));
+        let outcome = extract_saturation_outcome(&mut saturation_ctx, &saturation_bridge);
+        let h = env.con_id["H"];
+        let m = env.con_id["M"];
+        let d = env.con_id["D"];
+        let m2 = env.con_id["M2"];
+        assert!(saturation_bridge.eq_candidate_markers.contains_key(&h));
+        assert_eq!(outcome.sat_verdict[d], Some(false));
+        assert!(
+            outcome.certain_subsumers[d].is_some(),
+            "D lacks H's partial-absorption marker so saturation must certify D"
+        );
+        assert!(
+            outcome.certain_subsumers[m].is_none(),
+            "M carries H's marker and must remain uncertified for completion"
+        );
+        assert!(
+            outcome.certain_subsumers[m2].is_none(),
+            "M2 carries H's marker and must remain uncertified for completion"
+        );
+        let res = bridged_classify_opts_with_trigger_absorption(&env.tin, true, true, true)
+            .expect("classify with eq_candidate_markers");
+        assert!(res.subsumptions.contains(&(h, m)));
+        assert!(res.subsumptions.contains(&(m2, h)));
+        assert!(!res.subsumptions.contains(&(m, h)));
+        assert!(!res.subsumptions.contains(&(d, h)));
     }
 
     #[test]

@@ -51,8 +51,8 @@ use super::super::model::ontology::OntologyArenas;
 use super::super::model::op::{
     CCALL, CCAND, CCAQALL, CCAQAND, CCAQCHOOCE, CCAQSOME, CCATLEAST, CCATMOST, CCATOM, CCBRANCHALL,
     CCBRANCHAQALL, CCBRANCHAQAND, CCEQ, CCEQCAND, CCFS_ALL_AQALL_TYPE, CCFS_AQALL_TYPE,
-    CCFS_AQAND_TYPE, CCFS_TRIG_TYPE, CCIMPLALL, CCIMPLAQALL, CCIMPLAQAND, CCIMPLTRIG, CCOR, CCSOME,
-    CCSUB,
+    CCFS_AQAND_TYPE, CCFS_TRIG_TYPE, CCIMPLALL, CCIMPLAQALL, CCIMPLAQAND, CCIMPLTRIG, CCOR, CCSELF,
+    CCSOME, CCSUB,
 };
 use super::super::model::role::Role;
 use super::super::model::substrate::{Arena, Cint64, Id, INVALID};
@@ -740,6 +740,18 @@ impl SatisfiableExpanderCacheHandler {
                 }
             }
             return false;
+        }
+
+        if !negated
+            && operator_code == CCSELF
+            && role.is_some()
+            && satexp_min_critical_cardinality() == 1
+        {
+            // A branched `∃r.Self` installs a self-edge on every indirect
+            // super-role of `r` and `r⁻`. Record it so
+            // `is_satisfiable_cached_compatible` rejects reusing this entry
+            // under an ancestor linked by any such role (e.g. `merge1708_min`).
+            return true;
         }
 
         !negated
