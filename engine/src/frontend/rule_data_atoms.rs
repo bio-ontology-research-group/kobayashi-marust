@@ -13,6 +13,9 @@
 //! The fresh classes live in [`NAMESPACE`]; the classification removes
 //! every row that mentions one (`orchestrate`), so the extension is
 //! conservative and invisible.
+//! A class atom `ClassAtom(C t)` over a class expression `C`, in the body or
+//! the head, likewise reads a fresh class `N ≡ C`; a head `¬A(t)` over a
+//! named class instead adds `A(t)` to the body with the head `owl:Nothing(t)`.
 //! Any other occurrence of a data variable (in the head, a built-in, a second
 //! data property atom, a join) leaves the rule as it is, so it is handled or
 //! refused as before. Sources without such a variable are returned borrowed
@@ -171,7 +174,51 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
         replaced.insert(atoms[0], format!("ClassAtom({class} {subject})"));
         dropped.extend(range_atoms.get(v).into_iter().flatten().copied());
     }
-    if replaced.is_empty() {
+    // A class atom over a class expression reads the fresh class equivalent
+    // to that expression, in the body and in the head.
+    let mut named_atom = |atom: &Node<'a>| -> Result<Option<String>, String> {
+        let Node::List("ClassAtom", inner) = atom else { return Ok(None) };
+        let [expression @ Node::List(..), argument] = inner.as_slice() else { return Ok(None) };
+        let class = format!("<{NAMESPACE}c{}>", *fresh);
+        *fresh += 1;
+        definitions.push(format!(
+            "Declaration(Class({class})) EquivalentClasses({class} {})",
+            spans.source(expression)?
+        ));
+        Ok(Some(format!("ClassAtom({class} {})", spans.source(argument)?)))
+    };
+    for (index, atom) in body.iter().enumerate() {
+        if !dropped.contains(&index) {
+            if let Some(text) = named_atom(atom)? {
+                replaced.insert(index, text);
+            }
+        }
+    }
+    let mut heads: Vec<String> = Vec::new();
+    let mut head_replaced = false;
+    // `… → ¬C(t)` is `… ∧ C(t) → ⊥`, which needs no fresh class.
+    let mut refuted: Vec<String> = Vec::new();
+    for atom in head {
+        if let Node::List("ClassAtom", inner) = atom {
+            if let [Node::List("ObjectComplementOf", of), argument] = inner.as_slice() {
+                if let [class @ Node::Atom(_)] = of.as_slice() {
+                    let argument = spans.source(argument)?;
+                    refuted.push(format!("ClassAtom({} {argument})", spans.source(class)?));
+                    heads.push(format!("ClassAtom(<http://www.w3.org/2002/07/owl#Nothing> {argument})"));
+                    head_replaced = true;
+                    continue;
+                }
+            }
+        }
+        match named_atom(atom)? {
+            Some(text) => {
+                head_replaced = true;
+                heads.push(text);
+            }
+            None => heads.push(spans.source(atom)?.to_string()),
+        }
+    }
+    if replaced.is_empty() && !head_replaced {
         return Ok(None);
     }
     let mut atoms = Vec::new();
@@ -182,7 +229,7 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
             atoms.push(spans.source(atom)?.to_string());
         }
     }
-    let heads: Vec<String> = head.iter().map(|a| spans.source(a).map(str::to_string)).collect::<Result<_, _>>()?;
+    atoms.extend(refuted);
     let annotations: Vec<String> =
         annotations.iter().map(|a| spans.source(a).map(str::to_string)).collect::<Result<_, _>>()?;
     let prefix = if annotations.is_empty() { String::new() } else { format!("{} ", annotations.join(" ")) };
@@ -194,9 +241,24 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
     )))
 }
 
+/// Whether some `ClassAtom` has a class expression as its class.
+fn has_expression_class_atom(text: &str) -> bool {
+    let mut rest = text;
+    while let Some(at) = rest.find("ClassAtom(") {
+        rest = &rest[at + "ClassAtom(".len()..];
+        let mut after = tokens(rest);
+        if after.next().is_some() && after.next() == Some("(") {
+            return true;
+        }
+    }
+    false
+}
+
 /// Rewrite every qualifying rule (see the module docs).
 pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
-    if !text.contains("DLSafeRule") || !text.contains("DataPropertyAtom") || text.contains(NAMESPACE)
+    if !text.contains("DLSafeRule")
+        || !(text.contains("DataPropertyAtom") || has_expression_class_atom(text))
+        || text.contains(NAMESPACE)
         || std::env::var_os("KM_NO_RULE_DATA_ATOMS").is_some()
     {
         return Ok(Cow::Borrowed(text));
@@ -245,6 +307,21 @@ mod tests {
 
     fn rewritten(body: &str) -> String {
         encode(&format!("Prefix(:=<urn:t#>) Ontology(<urn:t> {body})")).unwrap().into_owned()
+    }
+
+    #[test]
+    fn class_expressions_in_rule_atoms_are_named() {
+        let _test_env = crate::test_env::read();
+        let out = rewritten("DLSafeRule(Body(ClassAtom(:A Variable(<urn:x>)) \
+            ClassAtom(ObjectSomeValuesFrom(:r :B) Variable(<urn:x>))) \
+            Head(ClassAtom(ObjectComplementOf(:C) Variable(<urn:x>))))");
+        assert!(out.contains("EquivalentClasses(<urn:km:internal:rule-data#c0> ObjectSomeValuesFrom(:r :B))"), "{out}");
+        assert!(out.contains("DLSafeRule(Body(ClassAtom(:A Variable(<urn:x>)) \
+            ClassAtom(<urn:km:internal:rule-data#c0> Variable(<urn:x>)) ClassAtom(:C Variable(<urn:x>))) \
+            Head(ClassAtom(<http://www.w3.org/2002/07/owl#Nothing> Variable(<urn:x>))))"), "{out}");
+        let plain = "Prefix(:=<urn:t#>) Ontology(<urn:t> DLSafeRule(Body(ClassAtom(:A Variable(<urn:x>))) \
+            Head(ClassAtom(:B Variable(<urn:x>)))))";
+        assert!(matches!(encode(plain).unwrap(), Cow::Borrowed(_)));
     }
 
     #[test]

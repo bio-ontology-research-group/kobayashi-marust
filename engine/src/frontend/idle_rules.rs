@@ -70,7 +70,7 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
     }
-    if ["ObjectOneOf", "ObjectHasValue", "HasKey", "SameIndividual", NAMESPACE]
+    if ["ObjectOneOf", "ObjectHasValue", "HasKey", NAMESPACE]
         .iter()
         .any(|word| text.contains(word))
     {
@@ -166,6 +166,8 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
                 continue;
             }
             "Declaration" => {}
+            // The axiom; a `SameIndividualAtom` of a rule body is no obstacle.
+            "SameIndividual" => return None,
             _ if top(&node) => return None,
             _ => {}
         }

@@ -13,6 +13,11 @@
 //! makes b equal to one of a1 ... an; in the argument below b is given the
 //! name of a1's element, which no axiom forbids.
 //!
+//! A member or an extra individual may also be asserted to be in a told
+//! super class of X (`SubClassOf` axioms between class names) or in
+//! `owl:Thing`: every element of X is in that class, so the assertion holds
+//! for whichever element of X the individual names.
+//!
 //! The source entails the result. A model of the result becomes a model of
 //! the source by shrinking X to the elements named a1 ... an: X is the
 //! subclass wherever it occurs, so every axiom still holds, and no other
@@ -40,6 +45,7 @@ use super::parse::strip_annotations;
 use super::sexpr::{tokens, Node, Parser};
 
 const BUILTIN: &str = "http://www.w3.org/2002/07/owl#";
+const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
 
 pub(super) fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     match node {
@@ -101,6 +107,8 @@ pub fn encode(text: &str) -> Option<String> {
     // (class, individual) of each `ClassAssertion` of a named class.
     let mut assertions: Vec<(String, String)> = Vec::new();
     let mut different: Vec<(usize, Vec<String>)> = Vec::new();
+    // `SubClassOf(A B)` between class names: the told super classes.
+    let mut told: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // Names some other axiom reads; a class or individual here is not closed.
     let mut used: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -141,6 +149,9 @@ pub fn encode(text: &str) -> Option<String> {
                         }
                     }
                     "SubClassOf" if args.len() == 2 && name(args[0]).is_some() => {
+                        if let (Some(sub), Some(sup)) = (name(args[0]), name(args[1])) {
+                            told.entry(sub).or_default().push(sup);
+                        }
                         let mut read = Vec::new();
                         atoms(args[1], &mut read);
                         used.extend(read.into_iter().filter_map(|t| names.full(t)));
@@ -193,10 +204,18 @@ pub fn encode(text: &str) -> Option<String> {
             extras.extend(e.members.iter().filter(|m| !member(m)));
         }
         extras.extend(assertions.iter().filter(|(c, i)| c == class && !member(i)).map(|(_, i)| i));
+        // The told super classes of the class, itself included.
+        let mut supers: BTreeSet<&str> = BTreeSet::from([*class, THING]);
+        let mut pending = vec![*class];
+        while let Some(sub) = pending.pop() {
+            for sup in told.get(sub).into_iter().flatten() {
+                if supers.insert(sup.as_str()) { pending.push(sup.as_str()); }
+            }
+        }
         let own = |individual: &String| {
             !used.contains(individual)
                 && listed_by.get(individual.as_str()).is_none_or(|classes| classes.len() == 1 && classes.contains(class))
-                && assertions.iter().all(|(c, i)| i != individual || c == class)
+                && assertions.iter().all(|(c, i)| i != individual || supers.contains(c.as_str()))
         };
         let closed = !class.starts_with(BUILTIN)
             && !used.contains(*class)
@@ -281,6 +300,21 @@ mod tests {
             assert!(out.contains(&format!("ClassAssertion(:X {member})")), "{member}");
         }
         assert!(out.contains("DifferentIndividuals(:a :b)"));
+    }
+
+    #[test]
+    fn members_may_be_asserted_into_told_super_classes() {
+        let out = encode(&ontology(
+            "SubClassOf(:X :P)\nSubClassOf(:P :Q)\nEquivalentClasses(:X ObjectOneOf(:a :b))\n\
+             ClassAssertion(:Q :a)\nClassAssertion(:P :b)\nClassAssertion(:X :c)\nClassAssertion(:Q :c)\n\
+             ClassAssertion(<http://www.w3.org/2002/07/owl#Thing> :b)",
+        ))
+        .unwrap();
+        assert!(!out.contains("ObjectOneOf") && out.contains("ClassAssertion(:Q :a)"));
+        assert!(encode(&ontology(
+            "SubClassOf(:X :P)\nSubClassOf(:R :P)\nEquivalentClasses(:X ObjectOneOf(:a :b))\nClassAssertion(:R :a)",
+        ))
+        .is_none());
     }
 
     #[test]
