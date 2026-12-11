@@ -1345,7 +1345,7 @@ impl SaturationTaskHandleAlgorithm {
                     role_ref.get_role_data().is_none(),
                 )
             };
-            if has_disjoint_roles {
+            if has_disjoint_roles || !self.exact_negated_self.is_empty() {
                 self.update_direct_adding_individual_status_flags(
                     *source_node,
                     IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
@@ -1738,7 +1738,13 @@ impl SaturationTaskHandleAlgorithm {
                 let super_role_inversed = super_role_link.negated;
                 // KM extension: `exact_disjoint_roles` (Konclude flags every
                 // successor created over a role with a disjoint super-role).
-                if !self.exact_disjoint_roles.contains(&role)
+                // Keep ABox representative nodes flagged so asserted links are
+                // always verified by completion.
+                if (!self.exact_disjoint_roles.contains(&role)
+                    || calc_alg_context
+                        .process_context()
+                        .sat_node(*process_indi)
+                        .is_abox_individual_representation_node())
                     && !calc_alg_context
                         .ontology_arenas()
                         .role(super_role)

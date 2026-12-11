@@ -1958,6 +1958,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         allow_initalization: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
         self.materialize_delayed_backend_nominal_individual_if_needed(
             *process_indi,
             calc_alg_context,
@@ -2100,6 +2103,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             allow_initalization,
             calc_alg_context,
         );
+        // C++ unwinds immediately on `throw CCalculationClashProcessingException`
+        // inside `insertConceptsToIndividualConceptSet`. Never return
+        // `concept_descriptor` to `rem_con_des` while a pending clash references
+        // it, and never enqueue or reapply after a clash.
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
         if !contained {
             // W3-DEFER[macro]: STATINC(CONCEPTSADDEDINDINODELABELSETCOUNT, ctx);
             self.stat_con_des_insertion_count += 1;
@@ -2178,6 +2188,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             allow_initalization,
             calc_alg_context,
         );
+        if calc_alg_context.has_pending_signal() {
+            return concept_descriptor;
+        }
         self.stat_con_des_insertion_count += 1;
 
         // W3-DEFER[macro]: STATINC(CONCEPTSADDEDINDINODELABELSETCOUNT, ctx);
@@ -2371,6 +2384,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context_mut()
             .node_reapply_concept_label_set(*process_indi);
         for link in concept_add_linker_it {
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
             let concept = link.target;
             let con_neg = link.negated ^ negate;
             // KONCLUDE_ASSERT_X(concept) — elided.
@@ -2385,6 +2401,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 allow_initalization,
                 calc_alg_context,
             );
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
             con_count += 1;
         }
         if let Some(out) = concept_count {
@@ -2418,6 +2437,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .node_mut(*process_indi)
             .get_reapply_concept_label_set(true);
         for link in concept_add_linker_it {
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
             let concept = link.target;
             let con_neg = link.negated ^ negate;
             self.add_one_concept_to_individual_concept_set(
@@ -2431,6 +2453,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 allow_initalization,
                 calc_alg_context,
             );
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
         }
         if let Some(out) = concept_count {
             *out = con_count;
@@ -2462,6 +2487,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .node_mut(*process_indi)
             .get_reapply_concept_label_set(true);
         for link in concept_add_linker_it {
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
             let concept = link.target;
             let con_neg = link.negated ^ negate;
             self.add_one_concept_to_individual_concept_set(
@@ -2475,6 +2503,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 allow_initalization,
                 calc_alg_context,
             );
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
         }
         if let Some(out) = concept_count {
             *out = con_count;
@@ -2507,6 +2538,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .node_mut(*process_indi)
             .get_reapply_concept_label_set(true);
         for link in concept_add_linker_it {
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
             let concept = link.target;
             let con_neg = link.negated ^ negate;
             self.add_one_concept_to_individual_concept_set(
@@ -2520,6 +2554,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 allow_initalization,
                 calc_alg_context,
             );
+            if calc_alg_context.has_pending_signal() {
+                break;
+            }
         }
         if let Some(out) = concept_count {
             *out = con_count;
@@ -2564,6 +2601,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             allow_initalization,
             calc_alg_context,
         );
+        // C++ unwinds immediately on clash inside `insertConceptsToIndividualConceptSet`.
+        // Releasing `concept_descriptor` back to `rem_con_des` while a pending clash
+        // references it lets the next linker iteration reuse and overwrite the live
+        // clash descriptor in place, corrupting atomic clashes into bogus nogoods.
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
         if !contained {
             self.stat_con_des_insertion_count += 1;
             // W3-DEFER[macro]: STATINC(CONCEPTSADDEDINDINODELABELSETCOUNT, ctx);

@@ -465,8 +465,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         // A line with a substitute attribution (docs/HYBRID-CB-HT.md section
-        // 18.2) cannot tell which node its descriptors belong to.
+        // 18.2) cannot tell which node its descriptors belong to, and an
+        // unrestored advance leaves phantom concepts whose clashes must never
+        // be cached as global nogoods.
         if !self.conf_write_unsat_caching
+            || self.unrestored_advance_count != 0
             || tracked_clashed_des.is_none()
             || tracking_line.has_released_individual_attribution()
         {
@@ -478,6 +481,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let mut nominal_occurred = first_desc.is_appropriated_individual_nominal();
         let min_indi_id = first_desc.get_appropriated_individual_id();
         let min_indi_level = first_desc.get_appropriated_individual_level();
+        if min_indi_id == INVALID {
+            return false;
+        }
         let mut has_other_indi_id = false;
         let mut has_no_invalid_con_des =
             self.is_valid_unsat_cache_tracked_concept_descriptor(first, calc_alg_context);
@@ -493,9 +499,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             nominal_occurred |= desc.is_appropriated_individual_nominal();
             if desc.get_appropriated_individual_id() != min_indi_id {
                 has_other_indi_id = true;
-                if nominal_occurred {
-                    return false;
-                }
+                return false;
             }
             if desc.get_appropriated_individual_level() != min_indi_level {
                 return false;
@@ -503,18 +507,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             it = desc.get_next_descriptor();
         }
 
-        if !has_no_invalid_con_des || nominal_occurred {
+        if !has_no_invalid_con_des || nominal_occurred || has_other_indi_id {
             return false;
         }
 
-        let write_cache_line = if nominal_occurred {
-            !has_other_indi_id
-        } else {
-            true
-        };
-        if !write_cache_line
-            || self.has_unsat_cache_atomic_clash(*tracked_clashed_des, calc_alg_context)
-        {
+        if self.has_unsat_cache_atomic_clash(*tracked_clashed_des, calc_alg_context) {
             return false;
         }
 

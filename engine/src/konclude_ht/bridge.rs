@@ -9226,22 +9226,17 @@ pub fn configure_default_blocking(algo: &mut CompletionTaskHandleAlgorithm) {
     {
         algo.conf_inprocess_cow = true;
     }
-    // KM_HT_UNSATCACHE (opt-in, composable with DDB/COW): Konclude's
-    // unsatisfiable-cache LEARNING — the search-volume lever the 2026-07-09
-    // COW+DDB measurement demands. The write side is u29's clashedBacktracking
-    // (`writeClashDescriptorsToCache`, cpp 6844/7009/7056/7332 — already
-    // ported and called; it no-ops without an installed handler), validated by
+    // Konclude's unsatisfiable-cache learning (`writeClashDescriptorsToCache`
+    // in u29 + `testIndividualNodeUnsatisfiableCached` in u21). Validated by
     // u22's guards (single node level, terminology concepts only, no nominals,
-    // no atomic clash) so an entry is a self-contained label subset that is
-    // unsatisfiable wrt the TBox — a learned nogood, valid across probes. The
-    // read side is `testIndividualNodeUnsatisfiableCached` (u21, cpp
-    // 4363–4392) probed at Konclude's rule points (OR disjunct addition,
-    // SOME/ATLEAST successor generation, at-most init/merge — the constant
-    // `CGenerativeNonDeterministicUnsatisfiableCacheRetrievalStrategy`).
-    // Konclude runs both ON by default (u31 cpp 604–697). The write side only
-    // fires inside DDB's tracked-clash analysis, so this is inert without
-    // KM_HT_DDB; the intended production combo is COW+DDB+UNSATCACHE.
-    if std::env::var_os("KM_HT_UNSATCACHE").is_some() {
+    // no atomic clash, no unrestored advances) so every entry is a learned
+    // TBox nogood valid across probes. Enabled by default whenever DDB is
+    // active (matching Konclude's u31 defaults), with `KM_HT_NO_UNSATCACHE` as
+    // a diagnostic opt-out and `KM_HT_UNSATCACHE` as an explicit opt-in.
+    if std::env::var_os("KM_HT_UNSATCACHE").is_some()
+        || (algo.conf_dependency_backjumping
+            && std::env::var_os("KM_HT_NO_UNSATCACHE").is_none())
+    {
         algo.conf_write_unsat_caching = true;
         algo.conf_test_occur_unsat_cached = true;
     }
@@ -10700,7 +10695,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     let mut ctx = CalculationAlgorithmContextBase::new();
     ctx.base.used_concept_priority_strategy =
         Some(ConceptProcessingPriorityStrategy::new_concrete_operator());
-    if std::env::var_os("KM_HT_UNSATCACHE").is_some() {
+    if algo.conf_write_unsat_caching {
         install_bridge_unsat_cache(&mut ctx);
     }
     let top = {
@@ -15270,6 +15265,53 @@ fn write_native_abox_representative_cache(
             neighbour_roles.entry(other).or_default().insert((role, negated));
         }
 
+        // Port of `CSaturationNodeBackendAssociationCacheHandler::collectSelfRestrictionRoles`
+        // (cpp 225–250, 865–895): collect both orientations of every indirect
+        // super-role of each positive `CCSELF` concept in this individual's
+        // saturation label into the instantiated-role and self-neighbour sets.
+        if label_has_positive_self {
+            for &(concept, negated) in concepts.iter() {
+                if negated {
+                    continue;
+                }
+                let concept_ref = ctx.ontology_arenas().concept(concept);
+                if concept_ref.get_operator_code() != CCSELF {
+                    continue;
+                }
+                let role = concept_ref.get_role();
+                if role.is_none() || role.index() >= ctx.ontology_arenas().role_count() as usize {
+                    return None;
+                }
+                let mut super_roles = ctx
+                    .ontology_arenas()
+                    .role(role)
+                    .get_indirect_super_role_list()
+                    .to_vec();
+                if !super_roles
+                    .iter()
+                    .any(|link| link.target == role && !link.negated)
+                {
+                    super_roles.push(NegLink {
+                        target: role,
+                        negated: false,
+                    });
+                }
+                let self_neighbour = neighbour_roles.entry(individual_tag).or_default();
+                for role_link in super_roles {
+                    let super_role = role_link.target;
+                    if super_role.is_none()
+                        || super_role.index() >= ctx.ontology_arenas().role_count() as usize
+                    {
+                        return None;
+                    }
+                    instantiated_role_orientations.insert((super_role.raw, role_link.negated));
+                    instantiated_role_orientations.insert((super_role.raw, !role_link.negated));
+                    self_neighbour.insert((super_role.raw, role_link.negated));
+                    self_neighbour.insert((super_role.raw, !role_link.negated));
+                }
+            }
+        }
+
         let (raw_completely_handled, completely_propagated) =
             native_abox_association_status(direct_flags, indirect_flags);
         let completely_handled = raw_completely_handled && !label_has_positive_self;
@@ -16435,17 +16477,14 @@ fn saturation_refuses_terminology(ctx: &CalculationAlgorithmContextBase) -> bool
 }
 
 /// Whether the concept saturation pass refuses a SELF-bearing terminology.
-/// The saturation SELF rule is ported (`applySELFRule`, docs/HYBRID-CB-HT.md
-/// section 20), so a terminology without native nominals saturates. The
-/// native-nominal individual saturation additionally needs the
-/// representative-cache handler's self-restriction role collection
-/// (`CSaturationNodeBackendAssociationCacheHandler::collectSelfRestrictionRoles`,
-/// cpp 225–250), which the port's cache writer does not have, so that path
-/// keeps the refusal. `KM_BRIDGE_SAT_REFUSE_SELF=1` restores the old refusal
-/// everywhere (A/B measurements).
+/// The saturation SELF rule (`applySELFRule`) and the native-nominal
+/// representative-cache writer's `collectSelfRestrictionRoles` are both ported,
+/// so concept saturation and conditional-full native-nominal saturation both
+/// run on SELF terminologies. `KM_BRIDGE_SAT_REFUSE_SELF=1` restores the old
+/// refusal everywhere (A/B measurements and negative-control tests).
 fn saturation_refuses_self_terminology(
     ctx: &CalculationAlgorithmContextBase,
-    bridged: &Bridged,
+    _bridged: &Bridged,
     native_consistency_prefix: bool,
 ) -> bool {
     if std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some() {
@@ -16455,25 +16494,22 @@ fn saturation_refuses_self_terminology(
         return false;
     }
     native_consistency_prefix
-        || (bridged.has_native_nominals()
-            && bridged
-                .nominal_seeds
-                .iter()
-                .any(|seed| !seed.role_assertions.is_empty()))
 }
 
-/// Whether the terminology has a SELF concept that can create a self edge,
-/// i.e. one that is not an irreflexivity concept (those occur only negated).
-/// `KM-SOUNDNESS-GATE[self-satexp]`, docs/HYBRID-CB-HT.md section 20.
-/// `KM_BRIDGE_SAT_REFUSE_SELF=1` (the pre-section-20 behaviour, which
-/// reproduces the incomplete ore_ont_12128 answer) disables the gate together
-/// with the saturation SELF rule.
+/// Whether the legacy whole-terminology SELF expansion-cache gate is active.
+/// `stubs.rs` (`is_concept_relevant_for_satisfiable_branch`) and `u21.rs`
+/// (`is_satisfiable_cached_compatible`) now check branched positive `CCSELF`
+/// concepts against ancestor links, and `u17.rs` declines saturated-label
+/// replay on insufficient self-connected saturation nodes, so the blanket
+/// terminology-level gate is off by default (`KM_BRIDGE_SELF_SATEXP_GATE=1`
+/// re-enables it for A/B diagnostics).
 fn positive_self_terminology(ctx: &CalculationAlgorithmContextBase, bridged: &Bridged) -> bool {
+    if std::env::var_os("KM_BRIDGE_SELF_SATEXP_GATE").is_none() {
+        return false;
+    }
     if std::env::var_os("KM_BRIDGE_SAT_REFUSE_SELF").is_some() {
         return false;
     }
-    // Diagnostic (docs/HYBRID-CB-HT.md section 23): install the expansion
-    // caches on SELF terminologies too. Production never sets it.
     if std::env::var_os("KM_BRIDGE_SELF_SATEXP").is_some() {
         return false;
     }
@@ -16540,7 +16576,10 @@ fn refine_outcome_with_disjunct_choices(
             break;
         }
         let (settled, open) = bounds.apply(outcome, progress);
-        if settled == 0 || open == 0 {
+        // `mixed` only flips `first`'s blamed set; when that perturbation
+        // settles nothing, still allow an independent opposite-polarity pass
+        // such as `last+r` to bound the subjects clashed under `first`.
+        if (settled == 0 && policy != "mixed") || open == 0 {
             break;
         }
     }
@@ -16554,7 +16593,8 @@ thread_local! {
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
-    std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none() && !bridged.saturates_abox()
+    std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none()
+        && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0)
 }
 
 /// Inputs above this many named concepts run the choice passes BEFORE the
@@ -16614,7 +16654,7 @@ impl DisjunctChoiceBounds {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
         let started = std::time::Instant::now();
         let (_algo, mut ctx, choice_bridged) =
-            fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+            fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
         if choice_bridged.unsupported > 0 || choice_bridged.named.len() != self.upper.len() {
             return None;
         }
@@ -16825,12 +16865,17 @@ impl DisjunctChoiceBounds {
 ///      `T` self link from (a) with `T` also above the link to the neighbour
 ///      (the `R` link, since the merge must turn it into the self link); or
 ///  (d) `x` is a nominal node with asserted role links.
-/// The concept is exact when none of these can happen: no positive SELF role
-/// shares an ancestor (reflexively, modulo inverse) with `R`, no complex or
-/// transitive role lies at or below `R`, and no nominal seed has a role
-/// assertion. Merges of two successors, or of a successor with the
-/// predecessor's other neighbours, identify nodes at distance two and create
-/// no self link.
+/// The concept is exact for anonymous tree saturation nodes when none of
+/// (a)-(c) can happen: no positive SELF role shares an ancestor (reflexively,
+/// modulo inverse) with `R`, and no complex or transitive role lies at or below
+/// `R`. Case (d) is enforced per-node instead of whole-ontology: ABox
+/// representative nodes keep the ELSE rule in `s03::apply_concept_rule` and
+/// every role-assertion endpoint is flagged `INDSATFLAGINSUFFICIENT` in
+/// `s02::create_role_assertion_link`; any anonymous node reaching a nominal or
+/// value restriction is already flagged `INDSATFLAGINSUFFICIENT |
+/// INDSATFLAGNOMINALCONNECTION` in `s04`. Merges of two successors, or of a
+/// successor with the predecessor's other neighbours, identify nodes at
+/// distance two and create no self link.
 fn saturation_exact_negated_self(
     ctx: &CalculationAlgorithmContextBase,
     bridged: &Bridged,
@@ -16838,9 +16883,6 @@ fn saturation_exact_negated_self(
     let mut exact = crate::fxhash::FxHashSet::default();
     if bridged.irreflexive_self_concepts.is_empty()
         || std::env::var_os("KM_BRIDGE_SAT_NEG_SELF_ELSE").is_some()
-        || (bridged.saturates_abox()
-            && (bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
-                || bridged.direct_native_role_assertions))
     {
         return exact;
     }
@@ -16913,10 +16955,11 @@ fn saturation_exact_negated_self(
 ///      restrictions the same value (nine values for ten disjoint
 ///      properties).
 /// Without (a), (b) and (c) the edge violates a disjointness exactly when two
-/// disjoint roles are both super-roles of `P`. `P` is exact when none of the
-/// three can happen. Edges between nominal nodes and asserted links are not
-/// created here (`create_role_assertion_link` keeps the flag), and self links
-/// keep theirs (`apply_self_rule`).
+/// disjoint roles are both super-roles of `P`. `P` is exact for anonymous tree
+/// saturation nodes when none of the three can happen. Edges between nominal
+/// nodes and asserted links are handled by `create_role_assertion_link` (which
+/// keeps the flag), ABox representative nodes keep the flag in `apply_some_rule`,
+/// and self links keep theirs (`apply_self_rule`).
 fn saturation_exact_disjoint_roles(
     ctx: &CalculationAlgorithmContextBase,
     bridged: &Bridged,
@@ -16924,9 +16967,6 @@ fn saturation_exact_disjoint_roles(
     let mut exact = crate::fxhash::FxHashSet::default();
     if std::env::var_os("KM_BRIDGE_SAT_DISJOINT_ELSE").is_some()
         || bridged.disjoint_data_roles // (c)
-        || (bridged.saturates_abox()
-            && (bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
-                || bridged.direct_native_role_assertions))
     {
         return exact;
     }
@@ -17064,10 +17104,11 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     sat_algo.value_singletons = bridged.singleton_concepts.iter().copied().collect();
     sat_algo.exact_negated_self = saturation_exact_negated_self(ctx, bridged);
     sat_algo.exact_disjoint_roles = saturation_exact_disjoint_roles(ctx, bridged);
-    // Look-ahead on unresolved disjunctions: pure-TBox saturation only (a
-    // probe is a copy of a class node; individual nodes are excluded).
-    sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none()
-        && !bridged.saturates_abox();
+    // Look-ahead on unresolved disjunctions (`start_or_lookahead` excludes
+    // ABox and nominal nodes; `extract_saturation_outcome` withholds
+    // certification for nominal-connected probes and when
+    // `unguarded_top_gcis > 0`).
+    sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none();
     // One probe per five named concepts, at least 1,000
     // (`KM_BRIDGE_SAT_OR_LOOKAHEAD_MAX` replaces it): mondo creates one per
     // eleven; without a limit the probes of BioPortal DTO multiply the graph
@@ -17109,7 +17150,10 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // checking. Running the concept wave to completion first would copy an
     // already-insufficient TOP status into every later assertion extension;
     // adding a satisfying class assertion cannot retract that monotone flag.
-    let native_nodes = if bridged.saturates_abox() {
+    let in_or_choice_pass = super::saturation::s03::OR_CHOICE
+        .with(|choice| choice.get())
+        .is_some();
+    let native_nodes = if bridged.saturates_abox() && !in_or_choice_pass {
         let Some(native_nodes) =
             build_native_abox_saturation_seeds(&mut sat_algo, ctx, bridged, preparation_deadline)
         else {
@@ -18588,7 +18632,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     )?;
                     native_saturation_ran = true;
                     if native_saturation_outcome_requested && bridged.unguarded_top_gcis == 0 {
-                        if let Some(mut extracted) =
+                        if let Some(extracted) =
                             extract_finished_saturation_outcome(&mut ctx, &bridged, true)
                         {
                             let any_certified = extracted.sat_verdict.iter().enumerate().any(
@@ -18598,12 +18642,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                             && extracted.certain_subsumers[idx].is_some())
                                 },
                             );
-                            if any_certified {
-                                for sub in 0..n_named {
-                                    if !extracted.label_certified(sub) {
-                                        extracted.known_subsumers[sub].clear();
-                                    }
-                                }
+                            let has_or_residue = disjunct_choice_enabled(&bridged)
+                                && ORDINARY_OR_INSUFFICIENT
+                                    .with(|count| count.get())
+                                    .is_some_and(|n| n > 0);
+                            if any_certified || has_or_residue {
                                 precomputed_saturation_outcome = Some(extracted);
                             }
                         }
@@ -18873,7 +18916,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         && fork_resume_allowed
                         && leaf_is_deterministic;
                     if resume_fork {
-                        let fork_databox = algo.first_fork_databox.take()?;
+                        let mut fork_databox = algo.first_fork_databox.take()?;
+                        fork_databox.rem_con_des.clear();
                         ctx.base.used_processing_data_box = *fork_databox;
                     }
                     // The OR descriptor is consumed BEFORE its alternative
@@ -18983,7 +19027,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                 ctx.pop_branch_epoch();
                             }
                             ctx.clear_pending_signal();
-                            ctx.base.used_processing_data_box = databox;
+                            let mut restored_databox = databox;
+                            restored_databox.rem_con_des.clear();
+                            ctx.base.used_processing_data_box = restored_databox;
                             ctx.base.used_branch_tree_node = used_branch;
                             ctx.branch_tree_node = branch;
                             ctx.base.set_current_individual_node(NodeId::NONE);
@@ -19296,8 +19342,17 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             if saturation_complete {
                 if let Some(bounds) = disjunct_choice_prepass.take() {
                     bounds.apply(&mut outcome, progress);
-                } else if bridged.named.len() <= disjunct_choice_prepass_threshold() {
+                } else if bridged.named.len() <= disjunct_choice_prepass_threshold()
+                    || outcome.nodes <= disjunct_choice_prepass_threshold()
+                {
                     let _ = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut outcome, progress);
+                }
+            }
+            if native_saturation_ran {
+                for sub in 0..n_named {
+                    if !outcome.label_certified(sub) {
+                        outcome.known_subsumers[sub].clear();
+                    }
                 }
             }
             report_saturation_outcome_fingerprint(&outcome);
@@ -20092,10 +20147,20 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             break;
             }
             if leaf_job_ran.get() {
-                // A leaf job publishes nothing to the shared satisfiability
-                // caches (docs/HYBRID-CB-HT.md §16).
-                algo.conf_sat_exp_cache_writing = false;
-                algo.conf_saturation_satisfiabilitiy_expansion_cache_writing = false;
+                let leaf_has_decisions = leaf_state
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|leaf| leaf.decisions > 0);
+                if leaf_has_decisions {
+                    // A nondeterministic leaf job publishes nothing to the
+                    // shared caches (docs/HYBRID-CB-HT.md §16). A deterministic
+                    // leaf (`decisions == 0`) carries no branch choices, so it
+                    // shares the same cache-writing contract as a retained
+                    // deterministic consistency base.
+                    algo.conf_sat_exp_cache_writing = false;
+                    algo.conf_saturation_satisfiabilitiy_expansion_cache_writing = false;
+                    algo.conf_write_unsat_caching = false;
+                }
             }
             // A leaf job ends on a clash that no job decision explains
             // (docs/HYBRID-CB-HT.md §24); every other job keeps the
@@ -21318,8 +21383,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     if progress {
         if let Some(state) = ctx.base.take_used_unsatisfiable_cache_handler() {
             eprintln!(
-                "BRIDGE-CLASSIFY unsatcache: {} lines written, {} read hits",
-                state.handler.stat_write_count, state.handler.stat_hit_count
+                "BRIDGE-CLASSIFY unsatcache: {} lines written ({} unique), {} read hits (precheck={}, hash={})",
+                state.handler.stat_write_count,
+                state.handler.stat_unique_writes,
+                state.handler.stat_hit_count,
+                state.handler.stat_precheck_hits,
+                state.handler.stat_hash_hits,
             );
             ctx.base.restore_used_unsatisfiable_cache_handler(state);
         }
@@ -36903,6 +36972,206 @@ mod bridge_equivalent_non_candidate_tests {
                 "{sub_name} ⊑ {sup_name} must be derived"
             );
         }
+    }
+
+    #[test]
+    fn native_abox_role_assertions_keep_irreflexive_and_asymmetric_tbox_saturation_and_detect_inconsistency() {
+        let _test_env = crate::test_env::write();
+        let _nom = crate::test_env::EnvVar::set("KM_NOMINALS", "1");
+        let _full = crate::test_env::EnvVar::set("KM_HT_NATIVE_FULL", "1");
+        let build_tin = |text: &str| {
+            crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(true));
+            let fr = crate::frontend::ofn_to_clauses(text);
+            crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(false));
+            let fr = fr.expect("in fragment");
+            let named: std::collections::HashSet<String> = fr.named.iter().cloned().collect();
+            let projected = crate::orchestrate::race::native_nominal_bridge_clauses(
+                &fr.clauses,
+                &fr.nominal_abox,
+                &fr.definers,
+                true,
+                false,
+            );
+            let mut tin = crate::orchestrate::cb_to_ht::convert(
+                &projected,
+                Some(&fr.rbox),
+                &named,
+                &fr.cardinalities,
+                &fr.definers,
+                &fr.source_axioms,
+                true,
+                &fr.rules,
+                false,
+            );
+            assert!(
+                crate::orchestrate::cb_to_ht::install_nominal_abox_with_same(
+                    &mut tin,
+                    &fr.nominal_abox,
+                    true,
+                ),
+                "native nominal ABox installation must succeed"
+            );
+            tin
+        };
+
+        // 1. Consistent irreflexive + asymmetric roles with a non-independent
+        //    ABox (nominal + role assertions): pure-TBox class PureSub must
+        //    stay sufficient in saturation (TOP must not become INSUFFICIENT
+        //    because of the ABox role assertions).
+        let consistent = "Prefix(:=<http://example.org/aboxirr#>)\n\
+            Ontology(\n\
+              Declaration(Class(:PureSub))\n\
+              Declaration(Class(:PureMid))\n\
+              Declaration(Class(:PureSup))\n\
+              Declaration(Class(:NomTouch))\n\
+              Declaration(ObjectProperty(:r))\n\
+              Declaration(ObjectProperty(:p))\n\
+              Declaration(NamedIndividual(:a))\n\
+              Declaration(NamedIndividual(:b))\n\
+              IrreflexiveObjectProperty(:r)\n\
+              AsymmetricObjectProperty(:p)\n\
+              ClassAssertion(:PureMid :a)\n\
+              ObjectPropertyAssertion(:r :a :b)\n\
+              ObjectPropertyAssertion(:p :a :b)\n\
+              SubClassOf(:PureSub ObjectSomeValuesFrom(:r :PureMid))\n\
+              SubClassOf(:PureMid ObjectSomeValuesFrom(:p :PureSup))\n\
+              SubClassOf(ObjectSomeValuesFrom(:r :PureMid) :PureSup)\n\
+              SubClassOf(:NomTouch ObjectHasValue(:r :a))\n\
+            )";
+        let tin = build_tin(consistent);
+        let (_algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&tin, true);
+        assert!(bridged.saturates_abox());
+        assert_eq!(saturation_exact_negated_self(&ctx, &bridged).len(), 1);
+        assert!(run_bridged_saturation(&mut ctx, &bridged));
+        let outcome = extract_finished_saturation_outcome(&mut ctx, &bridged, true)
+            .expect("saturation outcome");
+        let pure_sub = id(&tin.concepts, "PureSub");
+        assert_eq!(
+            outcome.sat_verdict[pure_sub],
+            Some(false),
+            "PureSub must stay sufficient in saturation despite ABox role assertions"
+        );
+        assert!(outcome.certain_subsumers[pure_sub].is_some());
+        let res = bridged_classify_opts_with_trigger_absorption(&tin, true, true, true)
+            .unwrap_or_else(|| panic!("in bridge fragment: {:?}", take_bridge_defer_reason()));
+        assert!(res.consistent);
+        assert!(
+            res.subsumptions
+                .contains(&(id(&tin.concepts, "PureSub"), id(&tin.concepts, "PureSup")))
+        );
+
+        // 2. Direct irreflexive self-assertion r(a, a) must be detected inconsistent.
+        let irr_self = "Prefix(:=<http://example.org/aboxirr#>)\n\
+            Ontology(\n\
+              Declaration(Class(:C))\n\
+              Declaration(Class(:D))\n\
+              Declaration(ObjectProperty(:r))\n\
+              Declaration(NamedIndividual(:a))\n\
+              SubClassOf(:C :D)\n\
+              IrreflexiveObjectProperty(:r)\n\
+              ObjectPropertyAssertion(:r :a :a)\n\
+            )";
+        let res_self =
+            bridged_classify_opts_with_trigger_absorption(&build_tin(irr_self), true, true, true)
+                .unwrap_or_else(|| panic!("in bridge fragment: {:?}", take_bridge_defer_reason()));
+        assert!(!res_self.consistent, "r(a,a) with Irreflexive(r) must be inconsistent");
+
+        // 3. Merged irreflexive assertion r(a, b) + SameIndividual(a, b) must be inconsistent.
+        let irr_same = "Prefix(:=<http://example.org/aboxirr#>)\n\
+            Ontology(\n\
+              Declaration(Class(:C))\n\
+              Declaration(Class(:D))\n\
+              Declaration(ObjectProperty(:r))\n\
+              Declaration(NamedIndividual(:a))\n\
+              Declaration(NamedIndividual(:b))\n\
+              SubClassOf(:C :D)\n\
+              IrreflexiveObjectProperty(:r)\n\
+              ObjectPropertyAssertion(:r :a :b)\n\
+              SameIndividual(:a :b)\n\
+            )";
+        let res_same =
+            bridged_classify_opts_with_trigger_absorption(&build_tin(irr_same), true, true, true)
+                .unwrap_or_else(|| panic!("in bridge fragment: {:?}", take_bridge_defer_reason()));
+        assert!(!res_same.consistent, "r(a,b) + SameIndividual(a,b) with Irreflexive(r) must be inconsistent");
+        {
+            let _no_premerge = crate::test_env::EnvVar::set("KM_NO_SAME_PREMERGE", "1");
+            let res_same_runtime =
+                bridged_classify_opts_with_trigger_absorption(&build_tin(irr_same), true, true, true)
+                    .unwrap_or_else(|| panic!("in bridge fragment: {:?}", take_bridge_defer_reason()));
+            assert!(
+                !res_same_runtime.consistent,
+                "runtime SameIndividual(a,b) merge with r(a,b) and Irreflexive(r) must be inconsistent"
+            );
+        }
+
+        // 4. Asymmetric violation p(a, b) + p(b, a) must be detected inconsistent.
+        let asym_clash = "Prefix(:=<http://example.org/aboxirr#>)\n\
+            Ontology(\n\
+              Declaration(Class(:C))\n\
+              Declaration(Class(:D))\n\
+              Declaration(ObjectProperty(:p))\n\
+              Declaration(NamedIndividual(:a))\n\
+              Declaration(NamedIndividual(:b))\n\
+              SubClassOf(:C :D)\n\
+              AsymmetricObjectProperty(:p)\n\
+              ObjectPropertyAssertion(:p :a :b)\n\
+              ObjectPropertyAssertion(:p :b :a)\n\
+            )";
+        let res_asym =
+            bridged_classify_opts_with_trigger_absorption(&build_tin(asym_clash), true, true, true)
+                .unwrap_or_else(|| panic!("in bridge fragment: {:?}", take_bridge_defer_reason()));
+        assert!(!res_asym.consistent, "p(a,b) + p(b,a) with Asymmetric(p) must be inconsistent");
+
+        // 5. Native ABox + disjunction on existential filler: disjunct-choice
+        //    settles pure-TBox class PureSub while NominalTouch stays uncertified
+        //    and is verified through completion against the ABox.
+        let disj_abox = "Prefix(:=<http://example.org/aboxdisj#>)\n\
+            Ontology(\n\
+              Declaration(Class(:PureSub))\n\
+              Declaration(Class(:Filler))\n\
+              Declaration(Class(:Opt1))\n\
+              Declaration(Class(:Opt2))\n\
+              Declaration(Class(:PureSup))\n\
+              Declaration(Class(:NominalTouch))\n\
+              Declaration(ObjectProperty(:r))\n\
+              Declaration(NamedIndividual(:a))\n\
+              Declaration(NamedIndividual(:b))\n\
+              IrreflexiveObjectProperty(:r)\n\
+              ObjectPropertyAssertion(:r :a :b)\n\
+              ClassAssertion(:Opt1 :a)\n\
+              SubClassOf(:PureSub ObjectSomeValuesFrom(:r :Filler))\n\
+              SubClassOf(:Filler ObjectUnionOf(:Opt1 :Opt2))\n\
+              SubClassOf(:Opt1 ObjectAllValuesFrom(ObjectInverseOf(:r) :PureSup))\n\
+              SubClassOf(:Opt2 ObjectAllValuesFrom(ObjectInverseOf(:r) :PureSup))\n\
+              SubClassOf(:NominalTouch ObjectHasValue(:r :a))\n\
+            )";
+        let tin_disj = build_tin(disj_abox);
+        let (_algo_d, mut ctx_d, bridged_d) = fresh_bridge_env_with_trigger_absorption(&tin_disj, true);
+        assert!(bridged_d.saturates_abox());
+        assert!(run_bridged_saturation(&mut ctx_d, &bridged_d));
+        let mut out_d = extract_finished_saturation_outcome(&mut ctx_d, &bridged_d, true)
+            .expect("saturation outcome");
+        refine_outcome_with_disjunct_choices(&tin_disj, true, &bridged_d, &mut out_d, false);
+        let pure_sub_d = id(&tin_disj.concepts, "PureSub");
+        let nom_touch_d = id(&tin_disj.concepts, "NominalTouch");
+        assert!(
+            out_d.label_certified(pure_sub_d),
+            "PureSub must be settled by disjunct choice on a native ABox ontology"
+        );
+        assert!(
+            !out_d.label_certified(nom_touch_d),
+            "NominalTouch must stay uncertified in saturation and go to completion"
+        );
+        let res_disj =
+            bridged_classify_opts_with_trigger_absorption(&tin_disj, true, true, true)
+                .expect("in bridge fragment");
+        assert!(res_disj.consistent);
+        assert!(res_disj
+            .subsumptions
+            .contains(&(pure_sub_d, id(&tin_disj.concepts, "PureSup"))));
+        assert!(res_disj
+            .subsumptions
+            .contains(&(nom_touch_d, id(&tin_disj.concepts, "PureSup"))));
     }
 
     #[test]

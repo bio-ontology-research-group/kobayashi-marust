@@ -175,6 +175,13 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // satisfiable expander cache (e5c41ad0) also recover these
         // fixtures; the control restores Konclude's former test.
         ("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"),
+        // Learned unsat-cache nogoods can also recover the refutation; keep
+        // the cache off so the control isolates the former absorption bug.
+        ("KM_HT_NO_UNSATCACHE", "1"),
+        // Native-ABox disjunct lookahead and choice passes can also settle
+        // `nn1313min` in saturation before completion hits the old absorption bug.
+        ("KM_BRIDGE_NO_OR_CHOICE", "1"),
+        ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));
@@ -209,6 +216,7 @@ fn ore12128_reduction_with_the_cache_and_without_the_self_gate() {
         // encoding (`⊤ ⊑ ≤1 R`) and blocker candidate order.
         env.push(("KM_BRIDGE_FUNCTIONAL_ON_TOP", "1"));
         env.push(("KM_HT_NO_CORE_BLOCKING_MARK", "1"));
+        env.push(("KM_HT_NO_UNSATCACHE", "1"));
         assert_ne!(
             normalise(&classify(&path, &env)),
             want,
@@ -217,14 +225,17 @@ fn ore12128_reduction_with_the_cache_and_without_the_self_gate() {
     }
 }
 
-/// Why the SELF gate of section 20 stays on the satisfiable expander cache
-/// (section 23): on `bridge_reflexive/merge1708_min.ofn` (`⊤ ⊑ ≤1 p⁻`,
-/// `InverseFunctional(s)`, `≤1 s⁻ ⊑ B`, `B ⊑ ∃p.Self`, so every element is
-/// its own only `p`-predecessor and `⊤ ⊑ Q3 ≡ ≤2 p.C`) a successor hits an
-/// entry whose model chose `B` and a `p` self edge, absorbs `B ⊔ ≥2 s⁻`, and
-/// never builds the self edge that would merge it into its ancestor. With
-/// the gate lifted (`KM_BRIDGE_SELF_SATEXP_NO_GATE=1`) every `X ⊑ Q3` is
-/// lost; `bridge_reflexive.rs` pins the answer with the gate.
+/// Self-edge compatibility in the satisfiable expander cache: on
+/// `bridge_reflexive/merge1708_min.ofn` (`⊤ ⊑ ≤1 p⁻`, `InverseFunctional(s)`,
+/// `≤1 s⁻ ⊑ B`, `B ⊑ ∃p.Self`, so every element is its own only
+/// `p`-predecessor and `⊤ ⊑ Q3 ≡ ≤2 p.C`) a successor hits an entry whose
+/// model chose `B` and a `p` self edge. With `CCSELF` recorded as a relevant
+/// branched concept (`stubs.rs`) and checked against ancestor links
+/// (`u21.rs`), `merge1708_min` answers as HermiT with the satisfiable expander
+/// cache installed even when the `≤1` cache-criticality guard is disabled
+/// (`KM_HT_DIAG_SATEXP_KONCLUDE_CARD=1`). Disabling the `CCSELF` compatibility
+/// arm (`KM_HT_SATEXP_ABSORB_LEGACY=self`) restores the old miss (every
+/// `X ⊑ Q3` lost).
 #[test]
 fn self_gate_negative_control_misses_merge1708() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -233,17 +244,27 @@ fn self_gate_negative_control_misses_merge1708() {
     for route in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
         let mut env = with_release(route);
         assert_eq!(normalise(&classify(&path, &env)), want, "{route:?}");
-        env.push(("KM_BRIDGE_SELF_SATEXP_NO_GATE", "1"));
-        // As in the replay control: the former functional encoding and
-        // blocker candidate order.
+        // As in the replay control: the former functional encoding, blocker
+        // candidate order, Konclude's ≥2 critical-cardinality threshold, no
+        // learned unsat-cache nogoods, and the old saturation-coupling gate
+        // with the satisfiable expander cache still installed so the control
+        // isolates the CCSELF compatibility check in `u21.rs`.
         env.push(("KM_BRIDGE_FUNCTIONAL_ON_TOP", "1"));
         env.push(("KM_HT_NO_CORE_BLOCKING_MARK", "1"));
-        // The full-`≤1` cache criticality of e5c41ad0 also recovers it.
         env.push(("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"));
+        env.push(("KM_HT_NO_UNSATCACHE", "1"));
+        env.push(("KM_BRIDGE_SELF_SATEXP_GATE", "1"));
+        env.push(("KM_BRIDGE_SELF_SATEXP_NO_GATE", "1"));
+        assert_eq!(
+            normalise(&classify(&path, &env)),
+            want,
+            "{route:?}: merge1708_min should pass via CCSELF cache compatibility"
+        );
+        env.push(("KM_HT_SATEXP_ABSORB_LEGACY", "self"));
         assert_ne!(
             normalise(&classify(&path, &env)),
             want,
-            "{route:?}: merge1708_min no longer needs the SELF gate"
+            "{route:?}: merge1708_min no longer exercises CCSELF cache compatibility"
         );
     }
 }

@@ -1569,11 +1569,12 @@ impl OccurrenceUnsatisfiableCache {
         let mut cache = self.primar_cache_entry;
 
         let caching_tag = self.caching_tag + 1;
-        // KONCLUDE-PORT-NOTE[memory-pool]: `mCacheTaggingPool.takeNextTag()` is the
-        // monotone bulk-reset generation source (opaque `Cint64` pool here); the
-        // resulting `cachedTag` feeds only the [api]-deferred `write_cache_tags`,
-        // so a placeholder 0 is used until the tagging pool lands.
-        let cached_tag: Cint64 = 0;
+        // Each written unsatisfiable cache line requires a distinct tag
+        // (`mCacheTaggingPool.takeNextTag()` in Konclude); sharing tag 0 across
+        // entries collapses every concept's `[min_cached_tag, max_cached_tag]`
+        // interval to `[0, 0]`, causing `extract_exact_tag_precheck_clashes` to
+        // falsely match unrelated concepts from distinct nogoods.
+        let cached_tag: Cint64 = caching_tag;
 
         let caching_size = cache_value_list.len() as Cint64;
 

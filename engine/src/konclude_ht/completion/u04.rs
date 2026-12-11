@@ -368,6 +368,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         skip_function: TableauRuleFunction,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
         self.materialize_delayed_backend_nominal_individual_if_needed(
             process_indi,
             calc_alg_context,
@@ -431,6 +434,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             allow_initalization,
             calc_alg_context,
         );
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
         if !contained {
             self.stat_con_des_insertion_count += 1;
             // W3-DEFER[api]: STATINC(CONCEPTSADDEDINDINODELABELSETCOUNT,calcAlgContext);

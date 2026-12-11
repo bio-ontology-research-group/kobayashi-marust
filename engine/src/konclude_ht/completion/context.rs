@@ -1194,7 +1194,12 @@ impl CalculationAlgorithmContextBase {
     /// Close the innermost branch epoch (rollback).
     pub fn pop_branch_epoch(&mut self) {
         self.base.used_process_context.pop_branch_epoch();
-        if let Some(db) = self.databox_epoch_stack.pop() {
+        if let Some(mut db) = self.databox_epoch_stack.pop() {
+            // `con_descs` is epoch-exempt so persisted DDB marks survive
+            // alternative rollback. Never restore an older `rem_con_des` free
+            // list whose ids may have been allocated and stored in those marks
+            // during the rolled-back branch.
+            db.rem_con_des.clear();
             self.base.used_processing_data_box = db;
         }
         self.base

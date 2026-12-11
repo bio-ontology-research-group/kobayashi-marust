@@ -40,8 +40,9 @@ use super::super::process::context::ProcessContext;
 use super::super::process::{ConDescId, NodeId};
 
 /// `KM_HT_SATEXP_ABSORB_LEGACY` (diagnostic): `1` or `all` restores every
-/// arm; a comma list of `functional`, `top`, `value`, `label`, `replay`
-/// restores those arms (`top`: the `⊤` qualifier of `atmost_is_functional_rule`).
+/// arm; a comma list of `functional`, `top`, `value`, `label`, `replay`, `self`
+/// restores those arms (`top`: the `⊤` qualifier of `atmost_is_functional_rule`;
+/// `self`: omit `CCSELF` from satisfiable-branch relevance and compatibility).
 fn satexp_absorb_legacy_arm(arm: &str) -> bool {
     // Read once through the cached accessor in `completion/mod.rs`
     // (`tests/completion_hot_path_env.rs`).
@@ -49,6 +50,12 @@ fn satexp_absorb_legacy_arm(arm: &str) -> bool {
         None => false,
         Some(v) => v == "1" || v == "all" || v.split(',').any(|a| a.trim() == arm),
     }
+}
+
+/// `true` when the diagnostic switch disables the `CCSELF` branch-relevance
+/// and ancestor-compatibility checks of the satisfiable expander cache.
+pub(crate) fn self_satexp_compat_disabled() -> bool {
+    satexp_absorb_legacy_arm("self")
 }
 
 /// `true` when the at-most concept `concept` (negated: `¬≥n`) is Konclude's

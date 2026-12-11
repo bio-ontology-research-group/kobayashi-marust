@@ -2553,6 +2553,137 @@ fn unit04_add_concept_skip_and_processing_counts_contained_duplicates() {
 }
 
 #[test]
+fn add_concepts_atomic_clash_does_not_reuse_clashing_descriptor() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_build_dependencies = true;
+    env.algo.conf_dependency_backjumping = true;
+    env.algo.conf_write_unsat_caching = true;
+    install_unsat_cache_handler(&mut env);
+
+    let mut root = env.root;
+    let dep = env.ctx.get_or_create_base_dependency_track_point();
+
+    let mut concept_a = Concept::new();
+    concept_a.set_concept_tag(2715);
+    concept_a.set_operator_code(super::super::model::op::CCSUB);
+    concept_a.set_terminology(1);
+    let concept_a = env.ctx.ontology_arenas_mut().alloc_concept(concept_a);
+
+    let mut concept_b = Concept::new();
+    concept_b.set_concept_tag(2716);
+    concept_b.set_operator_code(super::super::model::op::CCSUB);
+    concept_b.set_terminology(1);
+    let concept_b = env.ctx.ontology_arenas_mut().alloc_concept(concept_b);
+
+    // Seed ¬A on root first.
+    env.algo.add_concept_to_individual(
+        concept_a,
+        true,
+        &mut root,
+        dep,
+        false,
+        true,
+        &mut env.ctx,
+    );
+    assert!(!env.ctx.has_pending_signal());
+
+    // Now add [A, B] via the linker overload. A clashes with ¬A; B must not
+    // run, and A's descriptor must not be recycled into B inside the live clash.
+    let links = [
+        NegLink {
+            target: concept_a,
+            negated: false,
+        },
+        NegLink {
+            target: concept_b,
+            negated: false,
+        },
+    ];
+    env.algo.add_concepts_to_individual(
+        &links,
+        false,
+        &mut root,
+        dep,
+        false,
+        false,
+        None,
+        &mut env.ctx,
+    );
+
+    let clash = match env.ctx.take_pending_signal() {
+        Some(CalcSignal::Clash(clash)) => clash,
+        other => panic!("expected atomic clash on A / ¬A, got {other:?}"),
+    };
+    assert!(
+        env.ctx
+            .processing_data_box()
+            .remaining_concept_descriptor()
+            .is_empty(),
+        "clashing concept descriptor must not be returned to rem_con_des"
+    );
+
+    let mut clash_items = Vec::new();
+    let mut it = clash;
+    while it.is_some() {
+        let cd = env.ctx.process_context().clash_desc(it);
+        let cdes = cd.get_concept_descriptor();
+        assert!(cdes.is_some());
+        let cr = env.ctx.process_context().con_desc(cdes);
+        clash_items.push((cr.get_concept(), cr.is_negated()));
+        it = cd.get_next();
+    }
+    clash_items.sort_by_key(|&(c, neg)| (c.raw, neg));
+    assert_eq!(
+        clash_items,
+        vec![(concept_a, false), (concept_a, true)],
+        "pending clash must remain (A, ¬A) rather than being overwritten by B"
+    );
+
+    // Feeding the atomic clash to clashed_backtracking must write 0 nogoods
+    // (rejected by has_unsat_cache_atomic_clash).
+    env.algo.clashed_backtracking(clash, &mut env.ctx);
+    let hs = env
+        .ctx
+        .base
+        .take_used_unsatisfiable_cache_handler()
+        .expect("handler installed");
+    assert_eq!(
+        hs.handler.stat_write_count, 0,
+        "atomic clash must not produce a cached nogood"
+    );
+}
+
+#[test]
+fn pop_branch_epoch_clears_remaining_concept_descriptor_pool() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    let recycled = env.algo.create_concept_descriptor(&mut env.ctx);
+    env.algo.release_concept_descriptor(recycled, &mut env.ctx);
+    assert_eq!(
+        env.ctx
+            .processing_data_box()
+            .remaining_concept_descriptor(),
+        vec![recycled]
+    );
+
+    env.ctx.push_branch_epoch();
+    let taken_in_branch = env.algo.create_concept_descriptor(&mut env.ctx);
+    assert_eq!(taken_in_branch, recycled);
+    env.ctx.pop_branch_epoch();
+
+    assert!(
+        env.ctx
+            .processing_data_box()
+            .remaining_concept_descriptor()
+            .is_empty(),
+        "pop_branch_epoch must not restore rem_con_des ids consumed in the popped branch"
+    );
+    let after_pop = env.algo.create_concept_descriptor(&mut env.ctx);
+    assert_ne!(after_pop, recycled);
+}
+
+#[test]
 fn unit04_insert_concept_process_descriptor_routes_propagation_to_batch_queue() {
     let _test_env = crate::test_env::read();
     let mut env = build_env();
