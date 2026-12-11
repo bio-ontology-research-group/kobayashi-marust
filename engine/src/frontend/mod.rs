@@ -15,6 +15,7 @@ pub mod el_front;
 pub mod conformance;
 pub mod data_abox;
 pub mod data_range;
+pub(crate) mod datatype_defs;
 pub mod datatypes;
 pub mod data_rules;
 pub mod ground_rules;
@@ -1170,6 +1171,10 @@ fn ofn_to_clauses_representation_with(
     // constants are rewritten; ordinary source spelling/identity is retained.
     let builtin_source = builtin_aliases::canonicalize(text).map_err(parse::OutOfFragment)?;
     let text = builtin_source.as_ref();
+    // Expand `DatatypeDefinition(D R)` in every data-range position before
+    // downstream source rewrites, observers, and parsing see the ontology.
+    let dtdef_source = datatype_defs::encode(text).map_err(parse::OutOfFragment)?;
+    let text = dtdef_source.as_ref();
     // Universal-role restrictions become an exact nominal-hub encoding, a
     // conservative extension with the same taxonomy (see `universal_role`).
     // The calculi have no universal-role object, so `∃U.C` / `∀U.C` were
@@ -1462,10 +1467,13 @@ fn ofn_to_clauses_representation_with(
         })?;
     }
     // OWL 2 datatype definitions `DatatypeDefinition(D R)` fix the value space
-    // of the user datatype D to that of R (acyclic, D not a builtin). Inline
-    // them so D is decided by the datatype map like R. Inputs without a
-    // definition are unchanged.
-    ontology.inline_datatype_definitions();
+    // of the user datatype D to that of R (acyclic, D not a builtin). Most
+    // inputs are already expanded at the source level by `datatype_defs::encode`;
+    // keep the AST pass fail-closed for any caller that builds an `Ontology`
+    // directly.
+    ontology
+        .inline_datatype_definitions()
+        .map_err(parse::OutOfFragment)?;
     // A certified rule/ABox clash makes the full ontology inconsistent before
     // worker selection. In that case unsupported source rules cannot restore
     // consistency, so it is safe to admit every independently certified

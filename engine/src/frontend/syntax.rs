@@ -343,91 +343,373 @@ impl Ontology {
 
     /// Replace every user datatype `D` (an `__dt__iri__` concept) that a
     /// `DatatypeDefinition(D R)` defines (frontend form: an equivalence of two
-    /// `__dt__` concepts) by `R` in every axiom, and drop the definitions.
-    /// Definitions are resolved transitively; a cyclic or repeated
-    /// definition (not OWL 2 DL) leaves the ontology unchanged.
-    pub fn inline_datatype_definitions(&mut self) {
-        use std::collections::BTreeMap;
-        let mut defs: BTreeMap<String, Concept> = BTreeMap::new();
+    /// `__dt__` concepts) by `R` in every axiom — including occurrences nested
+    /// inside complex `__dt__c__...` data ranges and rule `DataRangeAtom`s —
+    /// and drop the definitions. Definitions are resolved transitively; cyclic,
+    /// conflicting, or unexpandable definitions return `Err(...)` instead of
+    /// dropping definitions or answering on weakened ranges.
+    pub fn inline_datatype_definitions(&mut self) -> Result<(), String> {
+        use std::collections::{BTreeMap, BTreeSet};
+        use super::parse::glue_literal;
+        use super::sexpr::{Node, Parser};
+
+        const MAX_DEPTH: usize = 64;
+        const MAX_BYTES: usize = 1 << 20;
+
+        fn decode_dt_concept_text(name: &str) -> Result<String, String> {
+            let rest = name
+                .strip_prefix("__dt__")
+                .ok_or_else(|| format!("datatype definition: non-datatype target `{name}`"))?;
+            if let Some(complex) = rest.strip_prefix("c__") {
+                return Ok(complex.to_string());
+            }
+            if let Some(iri_enc) = rest.strip_prefix("iri__") {
+                let (_, hex) = iri_enc
+                    .split_once('_')
+                    .ok_or_else(|| format!("datatype definition: malformed iri key `{name}`"))?;
+                if hex.len() % 2 != 0 {
+                    return Err(format!("datatype definition: malformed hex key `{name}`"));
+                }
+                let mut bytes = Vec::with_capacity(hex.len() / 2);
+                for pair in hex.as_bytes().chunks_exact(2) {
+                    let s = std::str::from_utf8(pair)
+                        .map_err(|_| format!("datatype definition: invalid hex `{name}`"))?;
+                    let b = u8::from_str_radix(s, 16)
+                        .map_err(|_| format!("datatype definition: invalid hex `{name}`"))?;
+                    bytes.push(b);
+                }
+                let raw = String::from_utf8(bytes)
+                    .map_err(|_| format!("datatype definition: invalid utf8 `{name}`"))?;
+                return Ok(if raw.contains("://") || raw.starts_with("urn:") {
+                    format!("<{raw}>")
+                } else {
+                    raw
+                });
+            }
+            if rest.starts_with("val__") || matches!(rest, "opaque" | "val") {
+                return Err(format!("datatype definition: invalid target `{name}`"));
+            }
+            Ok(match rest {
+                "Literal" => "rdfs:Literal".to_string(),
+                "PlainLiteral" => "rdf:PlainLiteral".to_string(),
+                "XMLLiteral" => "rdf:XMLLiteral".to_string(),
+                "real" => "owl:real".to_string(),
+                "rational" => "owl:rational".to_string(),
+                other => format!("xsd:{other}"),
+            })
+        }
+
+        fn text_to_dt_concept(text: &str) -> Result<Concept, String> {
+            let node = Parser::new(text).parse()?;
+            Ok(match node {
+                Node::Atom(s) => Concept::Name(format!(
+                    "__dt__{}",
+                    super::datatypes::datatype_concept_key(s)
+                )),
+                _ => Concept::Name(format!("__dt__c__{text}")),
+            })
+        }
+
+        fn check_lit(lit: &str, defs: &BTreeMap<String, String>) -> Result<(), String> {
+            let Some(close) = lit.rfind('"') else { return Ok(()); };
+            let Some(dt) = lit[close + 1..].strip_prefix("^^") else { return Ok(()); };
+            let key = format!("__dt__{}", super::datatypes::datatype_concept_key(dt));
+            if defs.contains_key(&key) {
+                return Err(format!("datatype definition: literal cannot use defined datatype `{dt}`"));
+            }
+            Ok(())
+        }
+
+        fn resolve_key(
+            key: &str,
+            defs: &BTreeMap<String, String>,
+            visiting: &mut BTreeSet<String>,
+            resolved: &mut BTreeMap<String, String>,
+            depth: usize,
+        ) -> Result<String, String> {
+            if let Some(done) = resolved.get(key) {
+                return Ok(done.clone());
+            }
+            if depth > MAX_DEPTH {
+                return Err("datatype definition expansion exceeded maximum depth".into());
+            }
+            if !visiting.insert(key.to_string()) {
+                return Err(format!("cyclic datatype definition involving `{key}`"));
+            }
+            let rhs_name = defs
+                .get(key)
+                .ok_or_else(|| format!("missing datatype definition `{key}`"))?;
+            let rhs_text = decode_dt_concept_text(rhs_name)?;
+            let node = Parser::new(&rhs_text).parse()?;
+            let expanded = expand_node(&node, defs, visiting, resolved, depth + 1)?;
+            visiting.remove(key);
+            if expanded.len() > MAX_BYTES {
+                return Err("datatype definition expansion exceeds size limit".into());
+            }
+            resolved.insert(key.to_string(), expanded.clone());
+            Ok(expanded)
+        }
+
+        fn expand_node(
+            node: &Node<'_>,
+            defs: &BTreeMap<String, String>,
+            visiting: &mut BTreeSet<String>,
+            resolved: &mut BTreeMap<String, String>,
+            depth: usize,
+        ) -> Result<String, String> {
+            if depth > MAX_DEPTH {
+                return Err("datatype definition expansion exceeded maximum depth".into());
+            }
+            match node {
+                Node::Atom(tok) => {
+                    let key = format!("__dt__{}", super::datatypes::datatype_concept_key(tok));
+                    if defs.contains_key(&key) {
+                        resolve_key(&key, defs, visiting, resolved, depth)
+                    } else {
+                        Ok((*tok).to_string())
+                    }
+                }
+                Node::List("DataComplementOf", args) if args.len() == 1 => {
+                    let inner = expand_node(&args[0], defs, visiting, resolved, depth + 1)?;
+                    let out = format!("DataComplementOf({inner})");
+                    if out.len() > MAX_BYTES {
+                        return Err("datatype definition expansion exceeds size limit".into());
+                    }
+                    Ok(out)
+                }
+                Node::List(head @ ("DataIntersectionOf" | "DataUnionOf"), args) if args.len() >= 2 => {
+                    let mut out = String::from(*head);
+                    out.push('(');
+                    for (i, arg) in args.iter().enumerate() {
+                        if i > 0 {
+                            out.push(' ');
+                        }
+                        out.push_str(&expand_node(arg, defs, visiting, resolved, depth + 1)?);
+                        if out.len() > MAX_BYTES {
+                            return Err("datatype definition expansion exceeds size limit".into());
+                        }
+                    }
+                    out.push(')');
+                    Ok(out)
+                }
+                Node::List("DataOneOf", args) if !args.is_empty() => {
+                    let refs: Vec<&Node<'_>> = args.iter().collect();
+                    let mut parts = Vec::new();
+                    let mut i = 0;
+                    while i < refs.len() {
+                        let Some((lit, used)) = glue_literal(&refs, i) else {
+                            return Err("datatype definition: malformed DataOneOf".into());
+                        };
+                        check_lit(&lit, defs)?;
+                        parts.push(lit);
+                        i += used;
+                    }
+                    Ok(format!("DataOneOf({})", parts.join(" ")))
+                }
+                Node::List("DatatypeRestriction", args) if !args.is_empty() => {
+                    let Some(base) = args[0].as_atom() else {
+                        return Err("datatype definition: malformed DatatypeRestriction".into());
+                    };
+                    let base_key = format!("__dt__{}", super::datatypes::datatype_concept_key(base));
+                    if defs.contains_key(&base_key) {
+                        return Err(format!(
+                            "defined datatype `{base}` cannot be the base of DatatypeRestriction"
+                        ));
+                    }
+                    let refs: Vec<&Node<'_>> = args.iter().collect();
+                    let mut parts = vec![base.to_string()];
+                    let mut i = 1;
+                    while i < refs.len() {
+                        let Some(facet) = refs[i].as_atom() else {
+                            return Err("datatype definition: malformed DatatypeRestriction facet".into());
+                        };
+                        let Some((lit, used)) = glue_literal(&refs, i + 1) else {
+                            return Err("datatype definition: malformed DatatypeRestriction value".into());
+                        };
+                        check_lit(&lit, defs)?;
+                        parts.push(facet.to_string());
+                        parts.push(lit);
+                        i += 1 + used;
+                    }
+                    Ok(format!("DatatypeRestriction({})", parts.join(" ")))
+                }
+                Node::List(other, _) => Err(format!(
+                    "datatype definition: unsupported data range `{other}`"
+                )),
+            }
+        }
+
+        let mut defs: BTreeMap<String, String> = BTreeMap::new();
         for axiom in &self.axioms {
-            if let Axiom::EquivalentClasses(Concept::Name(left), right @ Concept::Name(target)) = axiom.as_ref() {
+            if let Axiom::EquivalentClasses(Concept::Name(left), Concept::Name(target)) = axiom.as_ref() {
                 if left.starts_with("__dt__iri__") && target.starts_with("__dt__") {
-                    if defs.insert(left.clone(), right.clone()).is_some() {
-                        return;
+                    if let Some(prev) = defs.insert(left.clone(), target.clone()) {
+                        if prev != *target {
+                            return Err(format!("datatype definition: conflicting definitions for `{left}`"));
+                        }
                     }
                 }
             }
         }
         if defs.is_empty() {
-            return;
+            return Ok(());
         }
-        // Resolve chains; give up on a cycle.
-        let names: Vec<String> = defs.keys().cloned().collect();
-        for name in names {
-            let mut current = defs[&name].clone();
-            let mut steps = 0;
-            while let Concept::Name(next) = &current {
-                match defs.get(next) {
-                    Some(further) if steps < 64 => { current = further.clone(); steps += 1; }
-                    Some(_) => return,
-                    None => break,
-                }
-            }
-            defs.insert(name, current);
+        let mut resolved_text: BTreeMap<String, String> = BTreeMap::new();
+        let mut resolved_concepts: BTreeMap<String, Concept> = BTreeMap::new();
+        let keys: Vec<String> = defs.keys().cloned().collect();
+        for key in &keys {
+            let mut visiting = BTreeSet::new();
+            let text = resolve_key(key, &defs, &mut visiting, &mut resolved_text, 0)?;
+            resolved_concepts.insert(key.clone(), text_to_dt_concept(&text)?);
         }
-        // An inlined definition can be a provably empty or universal range
-        // (`DatatypeDefinition(:E DataComplementOf(rdfs:Literal))`). The
-        // restriction is then simplified exactly as a direct use of that
-        // range is in `parse::cls`; the `data_*` constructors return the
-        // ordinary restriction for every other filler. Only a `__dt__` name
-        // occurs as a data filler, so object restrictions are untouched.
+
         fn is_data_name(concept: &Concept) -> bool {
             matches!(concept, Concept::Name(name) if name.starts_with("__dt__"))
         }
         fn trivial(concept: &Concept) -> bool {
             matches!(concept, Concept::Top | Concept::Bottom)
         }
-        fn rewrite(concept: &Concept, defs: &BTreeMap<String, Concept>) -> Concept {
-            match concept {
-                Concept::Name(name) => defs.get(name).cloned().unwrap_or_else(|| concept.clone()),
-                Concept::Not(inner) => Concept::Not(Box::new(rewrite(inner, defs))),
+        fn rewrite(
+            concept: &Concept,
+            defs: &BTreeMap<String, String>,
+            resolved_text: &mut BTreeMap<String, String>,
+            resolved_concepts: &BTreeMap<String, Concept>,
+        ) -> Result<Concept, String> {
+            Ok(match concept {
+                Concept::Name(name) => {
+                    if let Some(target) = resolved_concepts.get(name) {
+                        target.clone()
+                    } else if let Some(text) = name.strip_prefix("__dt__c__") {
+                        let node = Parser::new(text).parse()?;
+                        let mut visiting = BTreeSet::new();
+                        let expanded = expand_node(&node, defs, &mut visiting, resolved_text, 0)?;
+                        text_to_dt_concept(&expanded)?
+                    } else {
+                        concept.clone()
+                    }
+                }
+                Concept::Not(inner) => Concept::Not(Box::new(rewrite(
+                    inner,
+                    defs,
+                    resolved_text,
+                    resolved_concepts,
+                )?)),
                 Concept::And(items) => {
-                    let items: BTreeSet<Concept> = items.iter().map(|c| rewrite(c, defs)).collect();
-                    if items.iter().any(trivial) { mk_and(items) } else { Concept::And(items) }
+                    let mut out = BTreeSet::new();
+                    for c in items {
+                        out.insert(rewrite(c, defs, resolved_text, resolved_concepts)?);
+                    }
+                    if out.iter().any(trivial) { mk_and(out) } else { Concept::And(out) }
                 }
                 Concept::Or(items) => {
-                    let items: BTreeSet<Concept> = items.iter().map(|c| rewrite(c, defs)).collect();
-                    if items.iter().any(trivial) { mk_or(items) } else { Concept::Or(items) }
+                    let mut out = BTreeSet::new();
+                    for c in items {
+                        out.insert(rewrite(c, defs, resolved_text, resolved_concepts)?);
+                    }
+                    if out.iter().any(trivial) { mk_or(out) } else { Concept::Or(out) }
                 }
-                Concept::Exists(role, filler) if is_data_name(filler) =>
-                    data_some(role.clone(), rewrite(filler, defs)),
-                Concept::Forall(role, filler) if is_data_name(filler) =>
-                    data_all(role.clone(), rewrite(filler, defs)),
-                Concept::AtLeast(n, role, filler) if is_data_name(filler) =>
-                    data_at_least(*n, role.clone(), rewrite(filler, defs)),
-                Concept::AtMost(n, role, filler) if is_data_name(filler) =>
-                    data_at_most(*n, role.clone(), rewrite(filler, defs)),
-                Concept::Exists(role, filler) => Concept::Exists(role.clone(), Box::new(rewrite(filler, defs))),
-                Concept::Forall(role, filler) => Concept::Forall(role.clone(), Box::new(rewrite(filler, defs))),
-                Concept::AtLeast(n, role, filler) => Concept::AtLeast(*n, role.clone(), Box::new(rewrite(filler, defs))),
-                Concept::AtMost(n, role, filler) => Concept::AtMost(*n, role.clone(), Box::new(rewrite(filler, defs))),
+                Concept::Exists(role, filler) if is_data_name(filler) => data_some(
+                    role.clone(),
+                    rewrite(filler, defs, resolved_text, resolved_concepts)?,
+                ),
+                Concept::Forall(role, filler) if is_data_name(filler) => data_all(
+                    role.clone(),
+                    rewrite(filler, defs, resolved_text, resolved_concepts)?,
+                ),
+                Concept::AtLeast(n, role, filler) if is_data_name(filler) => data_at_least(
+                    *n,
+                    role.clone(),
+                    rewrite(filler, defs, resolved_text, resolved_concepts)?,
+                ),
+                Concept::AtMost(n, role, filler) if is_data_name(filler) => data_at_most(
+                    *n,
+                    role.clone(),
+                    rewrite(filler, defs, resolved_text, resolved_concepts)?,
+                ),
+                Concept::Exists(role, filler) => Concept::Exists(
+                    role.clone(),
+                    Box::new(rewrite(filler, defs, resolved_text, resolved_concepts)?),
+                ),
+                Concept::Forall(role, filler) => Concept::Forall(
+                    role.clone(),
+                    Box::new(rewrite(filler, defs, resolved_text, resolved_concepts)?),
+                ),
+                Concept::AtLeast(n, role, filler) => Concept::AtLeast(
+                    *n,
+                    role.clone(),
+                    Box::new(rewrite(filler, defs, resolved_text, resolved_concepts)?),
+                ),
+                Concept::AtMost(n, role, filler) => Concept::AtMost(
+                    *n,
+                    role.clone(),
+                    Box::new(rewrite(filler, defs, resolved_text, resolved_concepts)?),
+                ),
                 other => other.clone(),
-            }
+            })
         }
+        fn rewrite_rule_atoms(
+            atoms: &[RuleAtom],
+            defs: &BTreeMap<String, String>,
+            resolved_text: &mut BTreeMap<String, String>,
+            resolved_concepts: &BTreeMap<String, Concept>,
+        ) -> Result<Vec<RuleAtom>, String> {
+            let mut out = Vec::with_capacity(atoms.len());
+            for atom in atoms {
+                out.push(match atom {
+                    RuleAtom::Class(c, t) => RuleAtom::Class(
+                        rewrite(c, defs, resolved_text, resolved_concepts)?,
+                        t.clone(),
+                    ),
+                    RuleAtom::DataRange(text, dt) => {
+                        let node = Parser::new(text).parse()?;
+                        let mut visiting = BTreeSet::new();
+                        let expanded = expand_node(&node, defs, &mut visiting, resolved_text, 0)?;
+                        RuleAtom::DataRange(expanded, dt.clone())
+                    }
+                    other => other.clone(),
+                });
+            }
+            Ok(out)
+        }
+
         let old = std::mem::take(&mut self.axioms);
         self.seen.clear();
         for axiom in old {
             let rewritten = match axiom.as_ref() {
                 Axiom::EquivalentClasses(Concept::Name(left), Concept::Name(target))
-                    if defs.contains_key(left) && target.starts_with("__dt__") => continue,
-                Axiom::SubClassOf(a, b) => Axiom::SubClassOf(rewrite(a, &defs), rewrite(b, &defs)),
-                Axiom::EquivalentClasses(a, b) => Axiom::EquivalentClasses(rewrite(a, &defs), rewrite(b, &defs)),
-                Axiom::DisjointClasses(a, b) => Axiom::DisjointClasses(rewrite(a, &defs), rewrite(b, &defs)),
-                Axiom::ConceptAssertion(a, individual) => Axiom::ConceptAssertion(rewrite(a, &defs), individual.clone()),
+                    if defs.contains_key(left) && target.starts_with("__dt__") =>
+                {
+                    continue
+                }
+                Axiom::SubClassOf(a, b) => Axiom::SubClassOf(
+                    rewrite(a, &defs, &mut resolved_text, &resolved_concepts)?,
+                    rewrite(b, &defs, &mut resolved_text, &resolved_concepts)?,
+                ),
+                Axiom::EquivalentClasses(a, b) => Axiom::EquivalentClasses(
+                    rewrite(a, &defs, &mut resolved_text, &resolved_concepts)?,
+                    rewrite(b, &defs, &mut resolved_text, &resolved_concepts)?,
+                ),
+                Axiom::DisjointClasses(a, b) => Axiom::DisjointClasses(
+                    rewrite(a, &defs, &mut resolved_text, &resolved_concepts)?,
+                    rewrite(b, &defs, &mut resolved_text, &resolved_concepts)?,
+                ),
+                Axiom::ConceptAssertion(a, individual) => Axiom::ConceptAssertion(
+                    rewrite(a, &defs, &mut resolved_text, &resolved_concepts)?,
+                    individual.clone(),
+                ),
+                Axiom::Rule(body, head) => Axiom::Rule(
+                    rewrite_rule_atoms(body, &defs, &mut resolved_text, &resolved_concepts)?,
+                    rewrite_rule_atoms(head, &defs, &mut resolved_text, &resolved_concepts)?,
+                ),
+                Axiom::DataRule(body, head) => Axiom::DataRule(
+                    rewrite_rule_atoms(body, &defs, &mut resolved_text, &resolved_concepts)?,
+                    rewrite_rule_atoms(head, &defs, &mut resolved_text, &resolved_concepts)?,
+                ),
                 other => other.clone(),
             };
             self.add_new(rewritten);
         }
+        Ok(())
     }
 
     /// Every axiom, in insertion order.
@@ -762,5 +1044,39 @@ impl Ontology {
             false
         });
         before - self.axioms.len()
+    }
+}
+
+#[cfg(test)]
+mod datatype_def_tests {
+    use crate::frontend::{iri::IriRegistry, parse::parse_axioms};
+
+    #[test]
+    fn inline_datatype_definitions_rewrites_complex_nested_ranges_and_refuses_cycles() {
+        let _test_env = crate::test_env::read();
+        let src = r#"Prefix(:=<http://ex.org/#>)
+            Ontology(
+                DatatypeDefinition(:Unit DatatypeRestriction(owl:real xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1"^^xsd:integer))
+                DatatypeDefinition(:NotUnit DataComplementOf(:Unit))
+                SubClassOf(:A DataSomeValuesFrom(:p DataComplementOf(:NotUnit)))
+                SubClassOf(:B DataSomeValuesFrom(:p DataIntersectionOf(:Unit xsd:string)))
+            )"#;
+        let mut reg = IriRegistry::new();
+        let mut ont = parse_axioms(&mut reg, src).unwrap();
+        ont.inline_datatype_definitions().unwrap();
+        let dumped = format!("{:?}", ont.axioms_iter().collect::<Vec<_>>());
+        assert!(!dumped.contains(":Unit"), "dangling :Unit in {dumped}");
+        assert!(!dumped.contains(":NotUnit"), "dangling :NotUnit in {dumped}");
+        assert!(dumped.contains("DataComplementOf(DataComplementOf(DatatypeRestriction"));
+
+        let cyclic = r#"Prefix(:=<http://ex.org/#>)
+            Ontology(
+                DatatypeDefinition(:D1 DataComplementOf(:D2))
+                DatatypeDefinition(:D2 DataUnionOf(:D1 xsd:string))
+                SubClassOf(:A DataSomeValuesFrom(:p :D1))
+            )"#;
+        let mut reg2 = IriRegistry::new();
+        let mut ont2 = parse_axioms(&mut reg2, cyclic).unwrap();
+        assert!(ont2.inline_datatype_definitions().is_err());
     }
 }
