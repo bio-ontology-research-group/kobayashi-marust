@@ -19739,9 +19739,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // Inverse roles used inside class expressions are clausified as
     // `__inv__R` roles and do not set `tin.inverse` (RBox inverse axioms only).
     let has_inverse_role = tin.inverse
-        || tin.roles.iter().any(|role| {
-            role.starts_with("__inv__") || role.rsplit(['#', '/', ':']).next().is_some_and(|tail| tail.starts_with("__inv__"))
-        });
+        || tin.roles.iter().any(|role| role.starts_with("__inv__"));
     let has_nominals = !tin.nominals.is_empty() || !tin.nominal_abox.individuals.is_empty();
     let refutation_gated =
         subject_queries.is_some() || (has_nominals && has_inverse_role && tin.number);

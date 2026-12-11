@@ -1343,7 +1343,7 @@ fn compile_direct_ht(clauses: &[JClause]) -> Result<CompiledHt, IncrementalReaso
             match atom {
                 JAtom::Concept { concept, term } => {
                     reject_term(term)?;
-                    if short(concept).starts_with("__dt__") {
+                    if concept.starts_with("__dt__") {
                         return unsupported("datatype concepts are outside direct incremental HT");
                     }
                 }
@@ -1354,14 +1354,13 @@ fn compile_direct_ht(clauses: &[JClause]) -> Result<CompiledHt, IncrementalReaso
                 } => {
                     reject_term(source)?;
                     reject_term(target)?;
-                    let short = short(role);
-                    if short.starts_with("__inv__")
+                    if role.starts_with("__inv__")
                         || matches!(
-                            short,
-                            "topObjectProperty"
-                                | "owl:topObjectProperty"
-                                | "bottomObjectProperty"
+                            role.as_str(),
+                            "owl:topObjectProperty"
+                                | "http://www.w3.org/2002/07/owl#topObjectProperty"
                                 | "owl:bottomObjectProperty"
+                                | "http://www.w3.org/2002/07/owl#bottomObjectProperty"
                         )
                     {
                         return unsupported(
@@ -1757,11 +1756,6 @@ fn unsupported<T>(detail: impl Into<String>) -> Result<T, IncrementalReasoningEr
         backend: crate::incremental::IncrementalBackend::Ht,
         detail: detail.into(),
     })
-}
-
-fn short(name: &str) -> &str {
-    let after_hash = name.rsplit('#').next().unwrap_or(name);
-    after_hash.rsplit('/').next().unwrap_or(after_hash)
 }
 
 fn is_top(name: &str) -> bool {
@@ -2430,5 +2424,61 @@ mod typed_tests {
             .negative_role_assertions
             .push((0, 0, 0));
         assert!(IncrementalHtClassifier::new_typed(&clauses, negative).is_err());
+    }
+
+    #[test]
+    fn direct_ht_rejects_dt_and_inv_with_slashes_while_allowing_user_names() {
+        let _test_env = crate::test_env::read();
+        // Internal datatype and inverse-role markers whose text contains `/` or `#`
+        // must still be rejected by `compile_direct_ht`.
+        for internal_dt in [
+            "__dt__val__\"1/3\"^^owl:rational",
+            "__dt__c__DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive \"0\"^^xsd:integer)",
+        ] {
+            let clause = source_clause("A", internal_dt);
+            assert!(
+                compile_direct_ht(&[clause]).is_err(),
+                "must reject internal datatype concept {internal_dt}"
+            );
+        }
+        let inv_with_slash = JClause {
+            body: vec![JAtom::Role {
+                role: "__inv__a/r".into(),
+                source: JTerm::Var { name: "x".into() },
+                target: JTerm::Var { name: "y".into() },
+            }],
+            head: vec![JAtom::Concept {
+                concept: "B".into(),
+                term: JTerm::Var { name: "x".into() },
+            }],
+        };
+        assert!(
+            compile_direct_ht(&[inv_with_slash]).is_err(),
+            "must reject internal inverse role containing `/`"
+        );
+
+        // User classes and roles containing `/__dt__`, `/__inv__`, `/topObjectProperty`
+        // are ordinary user symbols and must compile cleanly.
+        let user_clause = JClause {
+            body: vec![
+                JAtom::Concept {
+                    concept: "a/__dt__Bar".into(),
+                    term: JTerm::Var { name: "x".into() },
+                },
+                JAtom::Role {
+                    role: "a/__inv__r".into(),
+                    source: JTerm::Var { name: "x".into() },
+                    target: JTerm::Var { name: "y".into() },
+                },
+            ],
+            head: vec![JAtom::Concept {
+                concept: "a/__Foo".into(),
+                term: JTerm::Var { name: "x".into() },
+            }],
+        };
+        assert!(
+            compile_direct_ht(&[user_clause]).is_ok(),
+            "must accept user classes/roles containing `/__dt__` or `/__inv__`"
+        );
     }
 }

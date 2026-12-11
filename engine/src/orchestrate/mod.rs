@@ -4995,14 +4995,7 @@ fn map_engine_out_to_evidence(
     // In the Rust-frontend path the per-ontology short registry is empty, so
     // `short(n) == n`; is_internal keys directly on the internal name.
     let is_internal = |n: &str| -> bool {
-        if named.contains(n) {
-            return false;
-        }
-        n.starts_with("Q_")
-            || n.starts_with("__")
-            || n.starts_with("aux_")
-            || n.starts_with("def_")
-            || (n.contains(':') && !is_bottom(n))
+        !named.contains(n) && cb_to_ht::is_internal(n)
     };
     // Output mapping: emit FULL IRIs (the harness canonicalises once); filter
     // generated names; drop self-subsumptions; collect ⊥-subsumptions as unsat.

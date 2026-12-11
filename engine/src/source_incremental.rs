@@ -1813,12 +1813,7 @@ fn map_incremental_result(
         .map(String::as_str)
         .collect();
     let is_internal = |name: &str| {
-        !named.contains(name)
-            && (name.starts_with("Q_")
-                || name.starts_with("__")
-                || name.starts_with("aux_")
-                || name.starts_with("def_")
-                || (name.contains(':') && !is_bottom(name)))
+        !named.contains(name) && crate::orchestrate::cb_to_ht::is_internal(name)
     };
     let mapped = |name: &str| {
         frontend

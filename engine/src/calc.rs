@@ -466,26 +466,20 @@ impl Sig {
     }
 }
 
-/// Heuristic: concept names introduced by the moose normaliser as auxiliary
-/// disjuncts/definers are internal (not query concepts). Everything else is a
-/// named class to be classified.
+/// Concept names introduced by the frontend/normaliser as auxiliary
+/// disjuncts, definers, nominal proxies, datatype abstractions, or
+/// reachability markers are internal (not query concepts). Everything else is
+/// a named class to be classified.
+///
+/// Only leading prefixes are tested — never split on `#` or `/`, because a
+/// legal user IRI such as `<http://ex.org/a#a/__Foo>` or `<urn:a/__Bar>` has
+/// internal short name `a/__Foo` / `a/__Bar`, which is a user class.
 pub fn is_internal_concept(name: &str) -> bool {
-    // Internal frontend prefixes (`__dt__`, `__nom__`, `__trans__`, ...) may
-    // carry `/` or `#` inside serialized IRIs or rational/URI literals.
-    if name.starts_with("__") {
-        return true;
-    }
-    // `Q_0`, `Q_12`, ... ; also any `owl:Nothing`/`owl:Thing` are special.
-    let short = name.rsplit(['#', '/']).next().unwrap_or(name);
-    if let Some(rest) = short.strip_prefix("Q_") {
-        return rest.chars().all(|c| c.is_ascii_digit()) && !rest.is_empty();
-    }
-    // normaliser/preprocessing auxiliaries: nominal proxies (`__nom__o`),
-    // transitivity reachability concepts (`__trans__…`), and definers.
-    short.starts_with("__")
-        || short.starts_with("_aux")
-        || short.starts_with("aux_")
-        || short.starts_with("def_")
+    name.starts_with("__")
+        || name.starts_with("Q_")
+        || name.starts_with("_aux")
+        || name.starts_with("aux_")
+        || name.starts_with("def_")
 }
 
 /// `true` for the transitivity / role-chain *reachability* bookkeeping concepts
@@ -494,11 +488,7 @@ pub fn is_internal_concept(name: &str) -> bool {
 /// existential fillers, so they are never a genuine "fresh hypothesis" on a
 /// successor — see `Sig::concept_reach`.
 pub fn is_reach_concept(name: &str) -> bool {
-    if name.starts_with("__trans__") || name.starts_with("__chain__") {
-        return true;
-    }
-    let short = name.rsplit(['#', '/']).next().unwrap_or(name);
-    short.starts_with("__trans__") || short.starts_with("__chain__")
+    name.starts_with("__trans__") || name.starts_with("__chain__")
 }
 
 // ----------------------------- triggers ------------------------------------
@@ -1334,5 +1324,46 @@ mod term_encoding_tests {
         assert_eq!(choose_comp_fn_bits(1 << 20, 1 << 20), None);
         assert_eq!(choose_comp_fn_bits_unknown_functions(129_647), Some(15));
         assert_eq!(choose_comp_fn_bits_unknown_functions(18_055), Some(17));
+    }
+
+    #[test]
+    fn internal_and_reach_predicates_never_misclassify_user_iris_with_slashes() {
+        let _test_env = crate::test_env::read();
+        for internal in [
+            "__dt__integer",
+            "__dt__val__\"1/3\"^^owl:rational",
+            "__dt__c__DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive \"0\"^^xsd:integer)",
+            "__nom__a/ind",
+            "__trans__a/r__b/C",
+            "__chain__a/r__b/C",
+            "Q_0",
+            "Q_fn_r",
+            "_aux1",
+            "aux_1",
+            "def_1",
+        ] {
+            assert!(is_internal_concept(internal), "{internal} should be internal");
+        }
+        assert!(is_reach_concept("__trans__a/r__b/C"));
+        assert!(is_reach_concept("__chain__a/r__b/C"));
+
+        for user in [
+            "a/__Foo",
+            "a/__dt__Bar",
+            "a/__Unsat",
+            "a/__UrnUnder",
+            "a/def_1",
+            "a/aux_1",
+            "a/_aux1",
+            "a/Q_1",
+            "a/__trans__r__C",
+            "http://ex.org/a5#__Foo",
+            "http://ex.org/__path/Foo",
+            "km_src___Foo",
+            "Foo__Bar",
+        ] {
+            assert!(!is_internal_concept(user), "{user} must remain a user class");
+            assert!(!is_reach_concept(user), "{user} must not be a reach concept");
+        }
     }
 }

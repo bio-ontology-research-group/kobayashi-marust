@@ -118,7 +118,7 @@ impl IriRegistry {
         // use the ordinary collision handling for the replacement name.
         let base = if raw_base.is_empty() && !full.is_empty() {
             "km_src_empty_iri".to_string()
-        } else if reserved_internal_prefix(&raw_base) {
+        } else if !is_owl_builtin_property(name) && reserved_internal_prefix(&raw_base) {
             format!("km_src_{raw_base}")
         } else {
             raw_base.clone()
@@ -187,10 +187,27 @@ impl IriRegistry {
     }
 }
 
+fn is_owl_builtin_property(name: &str) -> bool {
+    matches!(
+        name.trim(),
+        "owl:topObjectProperty"
+            | "owl:bottomObjectProperty"
+            | "owl:topDataProperty"
+            | "owl:bottomDataProperty"
+            | "<http://www.w3.org/2002/07/owl#topObjectProperty>"
+            | "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
+            | "<http://www.w3.org/2002/07/owl#topDataProperty>"
+            | "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
+    )
+}
+
 fn reserved_internal_prefix(name: &str) -> bool {
     // `⊤` / `⊥` are the ELC interner's reserved TOP/BOTTOM symbols
     // (`elcomplete.rs`): an unescaped source class with that local name was
     // read as owl:Thing / owl:Nothing (docs/EL-ALGORITHM-PROOF.md, C1).
+    // Reserved CURIE prefixes (`owl:`, `rdf:`, `rdfs:`, `xsd:`, `xml:`) are
+    // also escaped for non-builtin user IRIs so they cannot collide with
+    // `cb_to_ht::is_internal`.
     matches!(
         name,
         "Thing" | "Nothing" | "owl:Thing" | "owl:Nothing" | "\u{22a4}" | "\u{22a5}"
@@ -200,6 +217,10 @@ fn reserved_internal_prefix(name: &str) -> bool {
         || name.starts_with("_aux")
         || name.starts_with("aux_")
         || name.starts_with("def_")
+        || matches!(
+            name.split_once(':'),
+            Some(("owl" | "rdf" | "rdfs" | "xsd" | "xml", _))
+        )
 }
 
 #[cfg(test)]
@@ -289,6 +310,36 @@ mod tests {
             assert_ne!(internal, "owl:Nothing");
             assert_eq!(reg.full_iri(&internal), full);
             assert!(reg.is_named_iri(&internal));
+        }
+    }
+
+    #[test]
+    fn non_builtin_reserved_curie_local_names_are_escaped_while_builtin_roles_stay() {
+        let _test_env = crate::test_env::read();
+        let mut reg = IriRegistry::new();
+        for source in [
+            "<http://example.org#owl:Custom>",
+            "<http://example.org#rdfs:Literal>",
+            "<http://example.org#xsd:Custom>",
+            "<owl:topObjectProperty>",
+        ] {
+            let full = source.trim_matches(['<', '>']);
+            let internal = reg.short(source);
+            assert!(internal.starts_with("km_src_"), "{source} -> {internal}");
+            assert_eq!(reg.full_iri(&internal), full);
+            assert!(reg.is_named_iri(&internal));
+        }
+        // Use a fresh registry for actual unbracketed OWL builtin properties
+        // (in full frontend runs, `builtin_aliases::canonicalize` separates
+        // `<owl:topObjectProperty>` from the builtin property token).
+        let mut builtin_reg = IriRegistry::new();
+        for builtin_role in [
+            "owl:topObjectProperty",
+            "owl:bottomObjectProperty",
+            "owl:topDataProperty",
+            "owl:bottomDataProperty",
+        ] {
+            assert_eq!(builtin_reg.short(builtin_role), builtin_role);
         }
     }
 }

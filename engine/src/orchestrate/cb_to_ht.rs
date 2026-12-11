@@ -1395,26 +1395,19 @@ pub(crate) fn rename_concept_individuals(
 }
 
 // ---------------------------------------------------------------------------
-// name helpers (mirror cb_to_ht.short / is_internal / is_bottom)
+// name helpers (consistent with `calc::is_internal_concept` and `orchestrate::is_bottom`)
 // ---------------------------------------------------------------------------
-fn short(n: &str) -> &str {
-    let after_hash = n.rsplit('#').next().unwrap_or(n);
-    after_hash.rsplit('/').next().unwrap_or(after_hash)
-}
 pub(crate) fn is_bottom(n: &str) -> bool {
-    let s = short(n);
-    s == "Nothing" || s == "owl:Nothing"
+    matches!(
+        n,
+        "owl:Nothing" | "http://www.w3.org/2002/07/owl#Nothing" | "\u{22A5}"
+    )
 }
 pub(crate) fn is_internal(n: &str) -> bool {
-    if n.starts_with("__") {
-        return true;
-    }
-    let s = short(n);
-    s.starts_with("Q_")
-        || s.starts_with("__")
-        || s.starts_with("aux_")
-        || s.starts_with("def_")
-        || (is_reserved_vocabulary_curie(s) && s != "Nothing" && s != "owl:Nothing")
+    crate::calc::is_internal_concept(n)
+        || (is_reserved_vocabulary_curie(n) && !is_bottom(n))
+        || n == "http://www.w3.org/2002/07/owl#Thing"
+        || n == "\u{22A4}"
 }
 
 /// True for OWL/RDF/RDFS/XSD/XML builtin vocabulary written in CURIE form
@@ -1464,11 +1457,11 @@ pub(crate) fn is_clause_retained_fence(reason: &str) -> bool {
 
 fn is_universal_object_role(role: &str) -> bool {
     matches!(
-        short(role),
-        "topObjectProperty"
-            | "owl:topObjectProperty"
-            | "bottomObjectProperty"
+        role,
+        "owl:topObjectProperty"
+            | "http://www.w3.org/2002/07/owl#topObjectProperty"
             | "owl:bottomObjectProperty"
+            | "http://www.w3.org/2002/07/owl#bottomObjectProperty"
     )
 }
 
@@ -1506,10 +1499,10 @@ fn normalized_inverse_cardinality_role_separable(
         || clauses.iter().any(|clause| {
             clause.body.iter().any(|atom| {
                 matches!(atom, JAtom::Role { role, .. }
-                    if short(role).starts_with("__inv__") || is_universal_object_role(role))
+                    if role.starts_with("__inv__") || is_universal_object_role(role))
             }) || clause.head.iter().any(|atom| {
                 matches!(atom, JAtom::Role { role, .. }
-                    if short(role).starts_with("__inv__"))
+                    if role.starts_with("__inv__"))
             })
         })
     {
@@ -1654,7 +1647,7 @@ fn normalized_inverse_cardinality_role_separable(
         if !seen.insert(role) {
             continue;
         }
-        if short(role).starts_with("__inv__")
+        if role.starts_with("__inv__")
             || is_universal_object_role(role)
             || inverse_roles.contains(role)
             || non_simple_roles.contains(role)
@@ -3411,7 +3404,7 @@ fn convert_with_rule_abox(
     let card_routable = !clauses.iter().any(|c| {
         c.body.iter().chain(c.head.iter()).any(|a| {
             matches!(a, JAtom::Concept { concept, .. }
-                if short(concept).starts_with("__dt__"))
+                if concept.starts_with("__dt__"))
         })
     });
     // The card transform must fire ONLY when the ont will actually take the card
@@ -3447,7 +3440,7 @@ fn convert_with_rule_abox(
         c.body
             .iter()
             .chain(c.head.iter())
-            .any(|a| matches!(a, JAtom::Role { role, .. } if short(role).starts_with("__inv__")))
+            .any(|a| matches!(a, JAtom::Role { role, .. } if role.starts_with("__inv__")))
     });
     let has_inverse = has_inverse_rbox || has_concept_inverse;
     let inverse_cardinality_role_separable = has_inverse_rbox
@@ -4526,7 +4519,7 @@ fn convert_with_rule_abox(
     let mut nom_names: Vec<String> = ids
         .con_names
         .iter()
-        .filter(|n| short(n).starts_with("__nom__"))
+        .filter(|n| n.starts_with("__nom__"))
         .cloned()
         .collect();
     nom_names.sort();
@@ -6400,6 +6393,28 @@ mod trigger_absorb_tests {
             !is_internal("myprefix:MyClass"),
             "non-reserved CURIE class must be kept"
         );
+        // Legal user IRIs whose local part or path contains `/__`, `/Nothing`,
+        // `/owl:Thing`, `/def_`, `/aux_`, `/Q_` are user classes, never internal
+        // or owl:Nothing.
+        for user in [
+            "a/__Foo",
+            "a/__dt__Bar",
+            "a/def_1",
+            "a/aux_1",
+            "a/Q_1",
+            "a/Nothing",
+            "a/owl:Thing",
+            "http://ex.org/a5#__Foo",
+            "http://ex.org/a5#Nothing",
+            "http://ex.org/__path/Foo",
+        ] {
+            assert!(!is_internal(user), "{user} must remain a user class");
+            assert!(!is_bottom(user), "{user} must not be treated as owl:Nothing");
+        }
+        assert!(is_bottom("owl:Nothing"));
+        assert!(is_bottom("http://www.w3.org/2002/07/owl#Nothing"));
+        assert!(is_bottom("\u{22A5}"));
+        assert!(!is_bottom("Nothing"));
     }
 
     #[test]

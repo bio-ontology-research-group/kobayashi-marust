@@ -85,14 +85,7 @@ pub fn expected_from_answers(
     named: &HashSet<String>,
 ) -> Published {
     let is_internal = |n: &str| -> bool {
-        if named.contains(n) {
-            return false;
-        }
-        n.starts_with("Q_")
-            || n.starts_with("__")
-            || n.starts_with("aux_")
-            || n.starts_with("def_")
-            || (n.contains(':') && !is_bottom(n))
+        !named.contains(n) && super::cb_to_ht::is_internal(n)
     };
     let map = |n: &str| -> String { iri_map.get(n).cloned().unwrap_or_else(|| n.to_string()) };
     let mut out = Published { consistent: true, ..Default::default() };
