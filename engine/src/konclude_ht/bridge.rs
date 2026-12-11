@@ -21129,10 +21129,25 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let verification_subjects = pending.clone();
     let t_prepare = std::time::Instant::now();
     let mut permanent_defer = 0usize;
-    for round in 0..=retry_rounds {
-        algo.probe_budget = Some(std::time::Duration::from_secs(
-            base_budget.saturating_mul(4u64.saturating_pow(round)),
-        ));
+    // A grace round: when at most `GRACE_SUBJECTS` subjects are left without
+    // a model after the last round, they run once more with up to
+    // `GRACE_BUDGET_S`, if that is more than they had. Deferring the whole
+    // classification for a few large models discards every finished subject
+    // (OBO nbo: 3 of 4,546). `KM_BRIDGE_NO_GRACE_ROUND` turns it off.
+    const GRACE_SUBJECTS: usize = 8;
+    const GRACE_BUDGET_S: u64 = 120;
+    let last_budget = base_budget.saturating_mul(4u64.saturating_pow(retry_rounds));
+    let grace_round = std::env::var_os("KM_BRIDGE_NO_GRACE_ROUND").is_none() && last_budget < GRACE_BUDGET_S;
+    for round in 0..=retry_rounds + u32::from(grace_round) {
+        let budget = if round > retry_rounds {
+            if pending.len() > GRACE_SUBJECTS {
+                break;
+            }
+            GRACE_BUDGET_S
+        } else {
+            base_budget.saturating_mul(4u64.saturating_pow(round))
+        };
+        algo.probe_budget = Some(std::time::Duration::from_secs(budget));
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {

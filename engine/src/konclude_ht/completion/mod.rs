@@ -162,7 +162,7 @@ pub(crate) fn max_drive_iterations() -> u64 {
         std::env::var("KM_HT_MAX_DRIVE_ITERATIONS")
             .ok()
             .and_then(|value| value.parse().ok())
-            .unwrap_or(5_000_000)
+            .unwrap_or(25_000_000)
     })
 }
 cached_completion_flag!(ht_singleton_scan_after_merge_enabled, "KM_HT_SINGLETON_SCAN_AFTER_MERGE");
