@@ -245,9 +245,18 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
                 // KM extension (not in Konclude, whose ELSE rule sends every
                 // node of an ontology with an irreflexive role to
-                // completion): `¬∃R.Self` needs no rule when no saturation
-                // node can have an `R` self link.
-                CCSELF if self.exact_negated_self.contains(&concept) => {
+                // completion): `¬∃R.Self` needs no rule on anonymous tree
+                // saturation nodes when no non-ABox node can have an `R` self
+                // link. ABox representatives keep the ELSE rule (and any ABox
+                // node with asserted role links is flagged INSUFFICIENT in
+                // `create_role_assertion_link`).
+                CCSELF
+                    if self.exact_negated_self.contains(&concept)
+                        && !calc_alg_context
+                            .process_context()
+                            .sat_node(*process_indi)
+                            .is_abox_individual_representation_node() =>
+                {
                     self.apply_none_rule(process_indi, con_sat_pro_linker, calc_alg_context)
                 }
                 _ => self.apply_else_rule(process_indi, con_sat_pro_linker, calc_alg_context),

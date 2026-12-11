@@ -178,6 +178,10 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // Learned unsat-cache nogoods can also recover the refutation; keep
         // the cache off so the control isolates the former absorption bug.
         ("KM_HT_NO_UNSATCACHE", "1"),
+        // Native-ABox disjunct lookahead and choice passes can also settle
+        // `nn1313min` in saturation before completion hits the old absorption bug.
+        ("KM_BRIDGE_NO_OR_CHOICE", "1"),
+        ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));

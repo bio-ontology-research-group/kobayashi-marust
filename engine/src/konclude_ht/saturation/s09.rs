@@ -866,19 +866,26 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     calc_alg_context,
                 );
                 let choice = super::s03::OR_CHOICE.with(|choice| choice.get());
+                let is_abox_or_nominal = {
+                    let node_ref = calc_alg_context.process_context().sat_node(*indi_proc_sat_node);
+                    node_ref.is_abox_individual_representation_node()
+                        || node_ref.get_nominal_individual().is_some()
+                };
                 if unresolved
                     && self.or_lookahead
                     && self.start_or_lookahead(critical_con_des, *indi_proc_sat_node, calc_alg_context)
                 {
                     // Decided in `resolve_or_lookahead` once the probes are
                     // saturated.
-                } else if let (true, Some(pick_last), false) = (
+                } else if let (true, Some(pick_last), false, false) = (
                     unresolved,
                     choice,
                     // A blind choice inside a probe can clash the probe and so
                     // "refute" a disjunct that is possible: probes get the
-                    // ordinary treatment below instead.
+                    // ordinary treatment below instead. ABox/nominal nodes
+                    // likewise stay outside disjunct-choice strengthening.
                     self.or_lookahead_probe_nodes.contains(indi_proc_sat_node),
+                    is_abox_or_nominal,
                 ) {
                     // KM extension: the disjunct-choice pass (bridge
                     // `refine_outcome_with_disjunct_choices`). No disjunct is
@@ -1051,8 +1058,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .map(|link| link.target)
                 .collect();
             for dependent in depending {
-                // Look-ahead probes are scratch copies, not classes.
-                if !self.or_lookahead_probe_nodes.contains(&dependent) && seen.insert(dependent) {
+                let dep_is_abox_or_nominal = {
+                    let dep_ref = calc_alg_context.process_context().sat_node(dependent);
+                    dep_ref.is_abox_individual_representation_node()
+                        || dep_ref.get_nominal_individual().is_some()
+                };
+                // Look-ahead probes are scratch copies, not classes; ABox and
+                // nominal nodes stay outside disjunct-choice strengthening.
+                if !dep_is_abox_or_nominal
+                    && !self.or_lookahead_probe_nodes.contains(&dependent)
+                    && seen.insert(dependent)
+                {
                     order.push((dependent, at));
                 }
             }
@@ -1121,17 +1137,36 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 self.set_insufficient_node_occured(calc_alg_context);
             } else {
                 // Copies that already satisfy the disjunction keep their own
-                // disjunct: cut them loose first (as the probes are).
+                // disjunct, and ABox/nominal copies stay untouched: cut them
+                // loose first (as the probes are).
                 let satisfied: Vec<SatNodeId> = (i + 1..order.len())
                     .filter(|&j| order[j].1 == i && !unresolved[j])
                     .map(|j| order[j].0)
                     .collect();
-                if !satisfied.is_empty() && !self.or_choice_keep_copies {
+                let abox_children: Vec<SatNodeId> = calc_alg_context
+                    .process_context()
+                    .sat_node(target)
+                    .get_copy_depending_individual_node_linker()
+                    .iter()
+                    .map(|link| link.target)
+                    .filter(|&child| {
+                        let child_ref = calc_alg_context.process_context().sat_node(child);
+                        child_ref.is_abox_individual_representation_node()
+                            || child_ref.get_nominal_individual().is_some()
+                    })
+                    .collect();
+                if (!satisfied.is_empty() && !self.or_choice_keep_copies)
+                    || !abox_children.is_empty()
+                {
                     calc_alg_context
                         .process_context_mut()
                         .sat_node_mut(target)
                         .depending_indi_node_linker
-                        .retain(|link| !satisfied.contains(&link.target));
+                        .retain(|link| {
+                            !abox_children.contains(&link.target)
+                                && (self.or_choice_keep_copies
+                                    || !satisfied.contains(&link.target))
+                        });
                 }
                 self.add_concepts_filtered_to_individual(&[picked], negation, &mut target, calc_alg_context);
                 given[i] = true;
