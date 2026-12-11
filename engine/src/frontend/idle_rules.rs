@@ -107,6 +107,35 @@ fn collect_nominal_individuals(
     }
 }
 
+fn collect_has_self_properties(
+    node: &Node<'_>,
+    names: &Names,
+    out: &mut BTreeSet<String>,
+) {
+    match node {
+        Node::Atom(_) => {}
+        Node::List("Annotation", _) => {}
+        Node::List("ObjectHasSelf", args) => {
+            let prop = match args.first() {
+                Some(Node::Atom(tok)) => Some(names.full(tok).unwrap_or_else(|| (*tok).to_string())),
+                Some(Node::List("ObjectInverseOf", inner)) => inner
+                    .first()
+                    .and_then(Node::as_atom)
+                    .map(|tok| names.full(tok).unwrap_or_else(|| tok.to_string())),
+                _ => None,
+            };
+            if let Some(p) = prop {
+                out.insert(p);
+            }
+        }
+        Node::List(_, args) => {
+            for arg in args {
+                collect_has_self_properties(arg, names, out);
+            }
+        }
+    }
+}
+
 /// The source without its rules and with every named individual in the fresh
 /// class, or `None`.
 pub fn encode(text: &str) -> Option<String> {
@@ -165,12 +194,29 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
         Node::List("ObjectInverseOf", inner) => inner.first().and_then(Node::as_atom).map(key),
         Node::List(..) => None,
     };
+    let oriented_property = |node: &Node<'_>| match node {
+        Node::Atom(token) => Some((key(token), false)),
+        Node::List("ObjectInverseOf", inner) => {
+            inner.first().and_then(Node::as_atom).map(|t| (key(t), true))
+        }
+        Node::List(..) => None,
+    };
     let mut rules: Vec<(usize, usize)> = Vec::new();
     let mut candidates: Vec<Vec<Candidate>> = Vec::new();
-    // Properties asserted between individuals or reflexive, and told inclusions
+    // Properties asserted between individuals, and told inclusions
     // (members of the sub side, super property) to close them under.
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
+    // Role-hierarchy metadata for avoiding properties that can force a
+    // self-loop `(a, a) in r` on an individual with an anonymous existential
+    // successor (reflexive, symmetric+transitive, `ObjectHasSelf`, or a chain
+    // containing an inverse/symmetric pair such as `p o p^- <= r`).
+    let mut self_loop_properties: BTreeSet<String> = BTreeSet::new();
+    let mut symmetric_properties: BTreeSet<String> = BTreeSet::new();
+    let mut transitive_properties: BTreeSet<String> = BTreeSet::new();
+    let mut inverse_pairs: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut unary_inclusions: Vec<(String, String)> = Vec::new();
+    let mut oriented_chains: Vec<(Vec<(String, bool)>, String)> = Vec::new();
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let end = loop {
@@ -230,16 +276,32 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                 continue;
             }
             "SubObjectPropertyOf" if args.len() == 2 && !top(args[0]) => {
-                let sub: Vec<String> = match args[0] {
-                    Node::List("ObjectPropertyChain", members) => members.iter().filter_map(|m| property_key(m)).collect(),
-                    single => property_key(single).into_iter().collect(),
-                };
-                if let Some(sup) = property_key(args[1]) { inclusions.push((sub, sup)); }
+                match args[0] {
+                    Node::List("ObjectPropertyChain", members) => {
+                        let sub: Vec<String> =
+                            members.iter().filter_map(|m| property_key(m)).collect();
+                        let oriented: Option<Vec<(String, bool)>> =
+                            members.iter().map(|m| oriented_property(m)).collect();
+                        if let Some(sup) = property_key(args[1]) {
+                            inclusions.push((sub, sup.clone()));
+                            if let Some(oriented) = oriented {
+                                oriented_chains.push((oriented, sup));
+                            }
+                        }
+                    }
+                    single => {
+                        if let (Some(sub), Some(sup)) = (property_key(single), property_key(args[1])) {
+                            inclusions.push((vec![sub.clone()], sup.clone()));
+                            unary_inclusions.push((sub, sup));
+                        }
+                    }
+                }
                 continue;
             }
             "SubObjectPropertyOf" if allow_nominals && args.len() == 2 && top(args[0]) => {
                 if let Some(sup) = property_key(args[1]) {
-                    asserted_properties.insert(sup);
+                    asserted_properties.insert(sup.clone());
+                    self_loop_properties.insert(sup);
                 }
                 continue;
             }
@@ -249,6 +311,7 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
             _ if !allow_nominals && top(&node) => return None,
             _ => {}
         }
+        collect_has_self_properties(&node, &names, &mut self_loop_properties);
         if allow_nominals {
             collect_nominal_individuals(&node, &key, &mut individuals);
         }
@@ -275,12 +338,34 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                 }
             }
             "ReflexiveObjectProperty" => {
-                asserted_properties.extend(args.first().and_then(|n| property_key(n)));
+                if let Some(p) = args.first().and_then(|n| property_key(n)) {
+                    asserted_properties.insert(p.clone());
+                    self_loop_properties.insert(p);
+                }
+            }
+            "SymmetricObjectProperty" => {
+                if let Some(p) = args.first().and_then(|n| property_key(n)) {
+                    symmetric_properties.insert(p);
+                }
+            }
+            "TransitiveObjectProperty" => {
+                if let Some(p) = args.first().and_then(|n| property_key(n)) {
+                    transitive_properties.insert(p);
+                }
             }
             "EquivalentObjectProperties" | "InverseObjectProperties" => {
                 let keys: Vec<String> = args.iter().filter_map(|n| property_key(n)).collect();
                 for sup in &keys {
                     inclusions.push((keys.clone(), sup.clone()));
+                    for sub in &keys {
+                        if sub != sup {
+                            unary_inclusions.push((sub.clone(), sup.clone()));
+                        }
+                    }
+                }
+                if *kind == "InverseObjectProperties" && keys.len() == 2 {
+                    inverse_pairs.insert((keys[0].clone(), keys[1].clone()));
+                    inverse_pairs.insert((keys[1].clone(), keys[0].clone()));
                 }
             }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
@@ -297,6 +382,37 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
         }
     };
     if rules.is_empty() { return None; }
+    for p in symmetric_properties.intersection(&transitive_properties) {
+        self_loop_properties.insert(p.clone());
+    }
+    for (members, sup) in &oriented_chains {
+        let has_inverse_pair = members.windows(2).any(|pair| {
+            let ((a, inv_a), (b, inv_b)) = (&pair[0], &pair[1]);
+            (a == b && (*inv_a != *inv_b || symmetric_properties.contains(a)))
+                || (*inv_a == *inv_b && inverse_pairs.contains(&(a.clone(), b.clone())))
+        });
+        if has_inverse_pair {
+            self_loop_properties.insert(sup.clone());
+        }
+    }
+    loop {
+        let before = self_loop_properties.len();
+        for (sub, sup) in &unary_inclusions {
+            if self_loop_properties.contains(sub) {
+                self_loop_properties.insert(sup.clone());
+            }
+        }
+        for (members, sup) in &oriented_chains {
+            if !members.is_empty()
+                && members.iter().all(|(m, _)| self_loop_properties.contains(m))
+            {
+                self_loop_properties.insert(sup.clone());
+            }
+        }
+        if self_loop_properties.len() == before {
+            break;
+        }
+    }
     loop {
         let before = asserted_properties.len();
         for (sub, sup) in &inclusions {
@@ -309,10 +425,21 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
     let mut properties: BTreeSet<String> = BTreeSet::new();
     let mut classes: BTreeSet<String> = BTreeSet::new();
     for of_rule in &candidates {
+        let clean_property = || {
+            of_rule.iter().find(|c| {
+                c.property
+                    && !asserted_properties.contains(&c.key)
+                    && !self_loop_properties.contains(&c.key)
+            })
+        };
         let free_property = || of_rule.iter().find(|c| c.property && !asserted_properties.contains(&c.key));
         let free_class = || of_rule.iter().find(|c| !c.property && !asserted_classes.contains(&c.key));
-        let chosen = if prefer_classes { free_class().or_else(free_property) } else { free_property().or_else(free_class) }
-            .unwrap_or(&of_rule[0]);
+        let chosen = if prefer_classes {
+            free_class().or_else(clean_property).or_else(free_property)
+        } else {
+            clean_property().or_else(free_class).or_else(free_property)
+        }
+        .unwrap_or(&of_rule[0]);
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
     }
     let class = format!("<{NAMESPACE}Unrelated>");
@@ -424,6 +551,32 @@ mod tests {
             "SubClassOf({class} ObjectAllValuesFrom(:q ObjectComplementOf({class})))"
         )));
         assert!(!refl.contains("ObjectAllValuesFrom(:p "));
+        // An inverse-pair chain `p1 o p2 <= loop_r` (with `p2 = inv(p1)`) can
+        // force self-loops from anonymous existentials, so it is avoided too.
+        let inv_chain = encode(&ontology(
+            "InverseObjectProperties(:p1 :p2)\n\
+             SubObjectPropertyOf(ObjectPropertyChain(:p1 :p2) :loop_r)\n\
+             ClassAssertion(:E :a)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:loop_r Variable(:x) Variable(:y)) ObjectPropertyAtom(:q Variable(:x) Variable(:y))) \
+             Head(ClassAtom(:D Variable(:x))))",
+        ))
+        .unwrap();
+        assert!(inv_chain.contains(&format!(
+            "SubClassOf({class} ObjectAllValuesFrom(:q ObjectComplementOf({class})))"
+        )));
+        assert!(!inv_chain.contains("ObjectAllValuesFrom(:loop_r "));
+        // Symmetric+transitive role is also avoided.
+        let sym_trans = encode(&ontology(
+            "SymmetricObjectProperty(:st)\nTransitiveObjectProperty(:st)\n\
+             ClassAssertion(:E :a)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:st Variable(:x) Variable(:y)) ObjectPropertyAtom(:q Variable(:x) Variable(:y))) \
+             Head(ClassAtom(:D Variable(:x))))",
+        ))
+        .unwrap();
+        assert!(sym_trans.contains(&format!(
+            "SubClassOf({class} ObjectAllValuesFrom(:q ObjectComplementOf({class})))"
+        )));
+        assert!(!sym_trans.contains("ObjectAllValuesFrom(:st "));
         // A rule with class atoms only.
         let out = encode(&ontology(
             "ClassAssertion(:E :a)\nDLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
