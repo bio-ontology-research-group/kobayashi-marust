@@ -40,7 +40,11 @@ impl Rat {
         if den == 0 {
             return None;
         }
-        let (mut n, mut d) = if den < 0 { (-num, -den) } else { (num, den) };
+        let (mut n, mut d) = if den < 0 {
+            (num.checked_neg()?, den.checked_neg()?)
+        } else {
+            (num, den)
+        };
         let g = gcd(n.unsigned_abs(), d.unsigned_abs()) as i128;
         if g > 1 {
             n /= g;
@@ -66,17 +70,54 @@ impl Rat {
         }
         d == 1
     }
-    /// `self < other` (cross-multiplication; checked to avoid overflow).
+    /// Exact total comparison of two reduced rationals (`den > 0`), using
+    /// 256-bit cross-multiplication so `i128` overflow is impossible.
+    fn cmp_exact(&self, other: &Rat) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        match (self.num.cmp(&0), other.num.cmp(&0)) {
+            (Ordering::Less, Ordering::Equal | Ordering::Greater) => Ordering::Less,
+            (Ordering::Equal | Ordering::Greater, Ordering::Less) => Ordering::Greater,
+            (Ordering::Equal, Ordering::Equal) => Ordering::Equal,
+            (Ordering::Equal, Ordering::Greater) => Ordering::Less,
+            (Ordering::Greater, Ordering::Equal) => Ordering::Greater,
+            (Ordering::Greater, Ordering::Greater) => {
+                let lhs = mul_u128_wide(self.num as u128, other.den as u128);
+                let rhs = mul_u128_wide(other.num as u128, self.den as u128);
+                lhs.cmp(&rhs)
+            }
+            (Ordering::Less, Ordering::Less) => {
+                let lhs = mul_u128_wide(self.num.unsigned_abs(), other.den as u128);
+                let rhs = mul_u128_wide(other.num.unsigned_abs(), self.den as u128);
+                rhs.cmp(&lhs)
+            }
+        }
+    }
+    /// `self < other` (exact 256-bit cross-multiplication).
     fn lt(&self, other: &Rat) -> Option<bool> {
-        let a = self.num.checked_mul(other.den)?;
-        let b = other.num.checked_mul(self.den)?;
-        Some(a < b)
+        Some(self.cmp_exact(other).is_lt())
     }
     fn le(&self, other: &Rat) -> Option<bool> {
-        let a = self.num.checked_mul(other.den)?;
-        let b = other.num.checked_mul(self.den)?;
-        Some(a <= b)
+        Some(self.cmp_exact(other).is_le())
     }
+}
+
+/// Exact unsigned 128×128 → 256-bit product `(hi, lo)`.
+fn mul_u128_wide(a: u128, b: u128) -> (u128, u128) {
+    const MASK: u128 = (1u128 << 64) - 1;
+    let a_lo = a & MASK;
+    let a_hi = a >> 64;
+    let b_lo = b & MASK;
+    let b_hi = b >> 64;
+
+    let p0 = a_lo * b_lo;
+    let p1 = a_lo * b_hi;
+    let p2 = a_hi * b_lo;
+    let p3 = a_hi * b_hi;
+
+    let mid = (p0 >> 64) + (p1 & MASK) + (p2 & MASK);
+    let lo = (p0 & MASK) | ((mid & MASK) << 64);
+    let hi = p3 + (p1 >> 64) + (p2 >> 64) + (mid >> 64);
+    (hi, lo)
 }
 
 fn gcd(mut a: u128, mut b: u128) -> u128 {
@@ -1310,31 +1351,46 @@ fn range_from_node(node: &Node) -> DRange {
                     };
                     // At equal endpoints an exclusive bound is the tighter one
                     // (e.g. `nonNegativeInteger minExclusive 0` excludes 0).
-                    let tighter_min = |cur: &Option<(Rat, bool)>, nb: (Rat, bool)| match cur {
-                        None => Some(nb),
-                        Some((c, incl)) => {
-                            if c.lt(&nb.0).unwrap_or(false) || (*c == nb.0 && *incl && !nb.1) {
-                                Some(nb)
-                            } else {
-                                *cur
-                            }
-                        }
-                    };
-                    let tighter_max = |cur: &Option<(Rat, bool)>, nb: (Rat, bool)| match cur {
-                        None => Some(nb),
-                        Some((c, incl)) => {
-                            if nb.0.lt(c).unwrap_or(false) || (*c == nb.0 && *incl && !nb.1) {
-                                Some(nb)
-                            } else {
-                                *cur
-                            }
-                        }
-                    };
+                    // Never fall back to "not tighter" on comparison failure.
+                    let tighter_min =
+                        |cur: &Option<(Rat, bool)>, nb: (Rat, bool)| -> Option<Option<(Rat, bool)>> {
+                            Some(match cur {
+                                None => Some(nb),
+                                Some((c, incl)) => match rat_cmp(c, &nb.0)? {
+                                    std::cmp::Ordering::Less => Some(nb),
+                                    std::cmp::Ordering::Greater => *cur,
+                                    std::cmp::Ordering::Equal => Some((*c, *incl && nb.1)),
+                                },
+                            })
+                        };
+                    let tighter_max =
+                        |cur: &Option<(Rat, bool)>, nb: (Rat, bool)| -> Option<Option<(Rat, bool)>> {
+                            Some(match cur {
+                                None => Some(nb),
+                                Some((c, incl)) => match rat_cmp(&nb.0, c)? {
+                                    std::cmp::Ordering::Less => Some(nb),
+                                    std::cmp::Ordering::Greater => *cur,
+                                    std::cmp::Ordering::Equal => Some((*c, *incl && nb.1)),
+                                },
+                            })
+                        };
                     match facet {
-                        "minInclusive" => r.min = tighter_min(&r.min, (v, true)),
-                        "minExclusive" => r.min = tighter_min(&r.min, (v, false)),
-                        "maxInclusive" => r.max = tighter_max(&r.max, (v, true)),
-                        "maxExclusive" => r.max = tighter_max(&r.max, (v, false)),
+                        "minInclusive" => match tighter_min(&r.min, (v, true)) {
+                            Some(m) => r.min = m,
+                            None => return DRange::Unknown,
+                        },
+                        "minExclusive" => match tighter_min(&r.min, (v, false)) {
+                            Some(m) => r.min = m,
+                            None => return DRange::Unknown,
+                        },
+                        "maxInclusive" => match tighter_max(&r.max, (v, true)) {
+                            Some(m) => r.max = m,
+                            None => return DRange::Unknown,
+                        },
+                        "maxExclusive" => match tighter_max(&r.max, (v, false)) {
+                            Some(m) => r.max = m,
+                            None => return DRange::Unknown,
+                        },
                         _ => return DRange::Unknown, // pattern/length/…: opaque
                     }
                     i += 2;
@@ -2302,16 +2358,16 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
             // smallest integer ≥ min (respecting exclusivity)
             let mut lo = div_ceil_rat(min)?;
             if !mincl && Rat::from_int(lo) == *min {
-                lo += 1;
+                lo = lo.checked_add(1)?;
             }
             let mut hi = div_floor_rat(max)?;
             if !maxcl && Rat::from_int(hi) == *max {
-                hi -= 1;
+                hi = hi.checked_sub(1)?;
             }
             if lo > hi {
                 return Some(vec![]);
             }
-            let n = (hi - lo) as u128 + 1;
+            let n = hi.abs_diff(lo).saturating_add(1);
             if n > cap as u128 {
                 return None;
             }
@@ -2377,7 +2433,7 @@ fn range_size(d: &DRange) -> Option<u128> {
         DRange::Top => Some(u128::MAX),
         DRange::Named(nd) if nd.finite_bool => Some(2),
         DRange::Named(nd) if nd.integral => match (nd.min, nd.max) {
-            (Some(lo), Some(hi)) => Some(if hi < lo { 0 } else { (hi - lo) as u128 + 1 }),
+            (Some(lo), Some(hi)) => Some(if hi < lo { 0 } else { hi.abs_diff(lo).saturating_add(1) }),
             _ => Some(u128::MAX),
         },
         // The remaining named types of the map are infinite or (float,
@@ -2388,10 +2444,10 @@ fn range_size(d: &DRange) -> Option<u128> {
                 return Some(u128::MAX);
             };
             let mut lo = div_ceil_rat(min)?;
-            if !mincl && Rat::from_int(lo) == *min { lo += 1; }
+            if !mincl && Rat::from_int(lo) == *min { lo = lo.checked_add(1)?; }
             let mut hi = div_floor_rat(max)?;
-            if !maxcl && Rat::from_int(hi) == *max { hi -= 1; }
-            Some(if lo > hi { 0 } else { (hi - lo) as u128 + 1 })
+            if !maxcl && Rat::from_int(hi) == *max { hi = hi.checked_sub(1)?; }
+            Some(if lo > hi { 0 } else { hi.abs_diff(lo).saturating_add(1) })
         }
         // A dense interval is infinite unless it is a point or empty.
         DRange::Num(r) => match (&r.min, &r.max) {
@@ -3318,9 +3374,7 @@ impl DecimalInterval {
 }
 
 fn rat_cmp(left: &Rat, right: &Rat) -> Option<std::cmp::Ordering> {
-    let a = left.num.checked_mul(right.den)?;
-    let b = right.num.checked_mul(left.den)?;
-    Some(a.cmp(&b))
+    Some(left.cmp_exact(right))
 }
 
 /// Number of integers strictly between `lo` and `hi` (`None` bound is
@@ -3329,7 +3383,7 @@ fn integers_strictly_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<u128>
     let (Some(lo), Some(hi)) = (lo, hi) else { return Some(u128::MAX) };
     let first = if lo.is_integer() { lo.num.checked_add(1)? } else { div_floor_rat(lo)?.checked_add(1)? };
     let last = if hi.is_integer() { hi.num.checked_sub(1)? } else { div_floor_rat(hi)? };
-    Some(if last < first { 0 } else { (last - first) as u128 + 1 })
+    Some(if last < first { 0 } else { last.abs_diff(first).saturating_add(1) })
 }
 
 /// Number of values of `interval` (saturating; `u128::MAX` = infinite) and
@@ -3356,7 +3410,7 @@ fn decimal_interval_capacity(interval: &DecimalInterval, values: &[Rat]) -> Opti
         };
         match (lo, hi) {
             (Some(lo), Some(hi)) if hi < lo => 0,
-            (Some(lo), Some(hi)) => (hi - lo) as u128 + 1,
+            (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
             _ => u128::MAX,
         }
     } else {
@@ -6539,6 +6593,53 @@ mod decimal_cell_cover_tests {
         assert_eq!(super::bridge_exact_atomic_disjoint(real_band, "__dt__float"), Some(true));
         assert_eq!(super::bridge_exact_atomic_disjoint(real_band, "__dt__double"), Some(true));
         assert_eq!(super::bridge_decimal_free_capacity(real_band, &["__dt__val__\"0.5\"^^xsd:decimal"]), Some(u128::MAX));
+    }
+
+    #[test]
+    fn exact_rat_comparison_and_facet_tightening_never_overflow() {
+        let _test_env = crate::test_env::read();
+        use super::*;
+        // Cross-product > i128::MAX (~4e38 > 1.7e38) must compare exactly.
+        let small = Rat::new(1, 20_000_000_000_000_000_001).unwrap();
+        let big = Rat::new(20_000_000_000_000_000_000, 1).unwrap();
+        assert_eq!(rat_cmp(&small, &big), Some(std::cmp::Ordering::Less));
+        assert_eq!(rat_cmp(&big, &small), Some(std::cmp::Ordering::Greater));
+        assert_eq!(small.lt(&big), Some(true));
+        assert_eq!(big.lt(&small), Some(false));
+
+        let neg_small = Rat::new(-1, 20_000_000_000_000_000_001).unwrap();
+        let neg_big = Rat::new(-20_000_000_000_000_000_000, 1).unwrap();
+        assert_eq!(rat_cmp(&neg_big, &neg_small), Some(std::cmp::Ordering::Less));
+        assert_eq!(rat_cmp(&neg_small, &neg_big), Some(std::cmp::Ordering::Greater));
+
+        // Extremes near i128::MAX / i128::MIN.
+        let huge_pos = Rat::new(i128::MAX, 1).unwrap();
+        let huge_neg = Rat::new(i128::MIN, 1).unwrap();
+        let tiny_pos = Rat::new(1, i128::MAX).unwrap();
+        let tiny_neg = Rat::new(-1, i128::MAX).unwrap();
+        assert_eq!(rat_cmp(&huge_neg, &tiny_neg), Some(std::cmp::Ordering::Less));
+        assert_eq!(rat_cmp(&tiny_neg, &tiny_pos), Some(std::cmp::Ordering::Less));
+        assert_eq!(rat_cmp(&tiny_pos, &huge_pos), Some(std::cmp::Ordering::Less));
+
+        // Reproducers D1a, D1b, D1d, D1e: tighter_min / tighter_max keep the tighter bound.
+        for empty_range in [
+            "DatatypeRestriction(owl:real xsd:minInclusive \"1/20000000000000000001\"^^owl:rational xsd:minInclusive \"20000000000000000000/1\"^^owl:rational xsd:maxInclusive \"10\"^^xsd:integer)",
+            "DatatypeRestriction(owl:real xsd:maxInclusive \"-1/20000000000000000001\"^^owl:rational xsd:maxInclusive \"-20000000000000000000/1\"^^owl:rational xsd:minInclusive \"-10\"^^xsd:integer)",
+            "DatatypeRestriction(xsd:decimal xsd:minInclusive \"0.00000000000000000001\"^^xsd:decimal xsd:minInclusive \"20000000000000000000\"^^xsd:decimal xsd:maxInclusive \"10\"^^xsd:decimal)",
+            "DatatypeRestriction(xsd:unsignedLong xsd:minInclusive \"1\"^^xsd:integer xsd:maxInclusive \"0.00000000000000000001\"^^xsd:decimal)",
+        ] {
+            let parsed = parse_complex(empty_range);
+            assert_eq!(range_size(&parsed), Some(0), "expected empty range: {empty_range}");
+        }
+
+        // Wide signed span across 0 must not overflow `i128` subtraction.
+        let wide_int = parse_complex(
+            "DatatypeRestriction(xsd:integer xsd:minInclusive \"-100000000000000000000000000000000000000\"^^xsd:integer xsd:maxInclusive \"100000000000000000000000000000000000000\"^^xsd:integer)",
+        );
+        assert_eq!(
+            range_size(&wide_int),
+            Some(200_000_000_000_000_000_000_000_000_000_000_000_001u128)
+        );
     }
 }
 
