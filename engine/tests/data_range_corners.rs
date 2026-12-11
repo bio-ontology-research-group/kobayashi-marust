@@ -144,7 +144,8 @@ macro_rules! declined { ($($test:ident),* $(,)?) => { $( #[test] fn $test() { de
 exact!(cell_exhaust_tbox, bool_cell_equiv, bool_union_exhaust, bool_complement_dense,
     bool_complement_top, bool_intersection_abox, bool_intersection_empty, atomic_helly,
     dense_point, float_cells, float_complement, int_cell_exhaust, union_complex, count_complex,
-    decimal_mixed_ok, dense_count);
+    decimal_mixed_ok, dense_count, real_interval_overlap, decimal_tower_strata,
+    rational_endpoint_cut);
 // Named datatypes of the map: decimal/IEEE separation, the string chain,
 // rdf:PlainLiteral, dateTimeStamp, the binary types, dateTime identity.
 exact!(float_decimal, float_value_decimal, integer_double_sub, plain_literal, datetime_stamp,

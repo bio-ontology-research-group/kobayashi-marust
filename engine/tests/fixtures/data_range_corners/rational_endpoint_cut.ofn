@@ -1,0 +1,22 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://e.org/p/rational_endpoint_cut>
+Declaration(Class(:DecPointEmpty)) Declaration(Class(:RatPointOne)) Declaration(Class(:RatPointTwoUnsat))
+Declaration(Class(:RealPointThird)) Declaration(Class(:ThirdVal))
+Declaration(Class(:DisjointCut)) Declaration(Class(:DenseGapSat)) Declaration(Class(:DecUnitSat))
+Declaration(DataProperty(:p))
+SubClassOf(:DecPointEmpty DataSomeValuesFrom(:p DataIntersectionOf(
+  xsd:decimal
+  DatatypeRestriction(owl:rational xsd:minInclusive "1/3"^^owl:rational xsd:maxInclusive "1/3"^^owl:rational))))
+SubClassOf(:RatPointOne DataMinCardinality(1 :p DatatypeRestriction(owl:rational xsd:minInclusive "1/3"^^owl:rational xsd:maxInclusive "1/3"^^owl:rational)))
+SubClassOf(:RatPointTwoUnsat DataMinCardinality(2 :p DatatypeRestriction(owl:rational xsd:minInclusive "1/3"^^owl:rational xsd:maxInclusive "1/3"^^owl:rational)))
+SubClassOf(:RealPointThird DataSomeValuesFrom(:p DatatypeRestriction(owl:real xsd:minInclusive "1/3"^^owl:rational xsd:maxInclusive "1/3"^^owl:rational)))
+EquivalentClasses(:ThirdVal DataHasValue(:p "1/3"^^owl:rational))
+SubClassOf(:DisjointCut DataMinCardinality(1 :p DataIntersectionOf(
+  DatatypeRestriction(owl:real xsd:minExclusive "0"^^xsd:integer xsd:maxExclusive "1/3"^^owl:rational)
+  DatatypeRestriction(owl:rational xsd:minInclusive "1/3"^^owl:rational xsd:maxInclusive "2/3"^^owl:rational))))
+SubClassOf(:DenseGapSat DataMinCardinality(3 :p DatatypeRestriction(owl:rational xsd:minExclusive "1/3"^^owl:rational xsd:maxExclusive "2/3"^^owl:rational)))
+SubClassOf(:DenseGapSat DataAllValuesFrom(:p DataComplementOf(xsd:decimal)))
+SubClassOf(:DecUnitSat DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "0"^^xsd:decimal xsd:maxInclusive "1"^^xsd:decimal)))
+)

@@ -54,6 +54,18 @@ impl Rat {
     fn is_integer(&self) -> bool {
         self.den == 1
     }
+    /// `true` iff this reduced fraction has a terminating decimal expansion
+    /// (`den = 2^a * 5^b`, the value space of `xsd:decimal`).
+    fn is_decimal(&self) -> bool {
+        let mut d = self.den;
+        while d % 2 == 0 {
+            d /= 2;
+        }
+        while d % 5 == 0 {
+            d /= 5;
+        }
+        d == 1
+    }
     /// `self < other` (cross-multiplication; checked to avoid overflow).
     fn lt(&self, other: &Rat) -> Option<bool> {
         let a = self.num.checked_mul(other.den)?;
@@ -1669,6 +1681,9 @@ fn in_num_range(v: &Rat, r: &NumRange) -> Option<bool> {
     if r.integral && !v.is_integer() {
         return Some(false);
     }
+    if r.base_kind == "decimal" && !v.is_decimal() {
+        return Some(false);
+    }
     if let Some((m, incl)) = &r.min {
         let ok = if *incl { m.le(v)? } else { m.lt(v)? };
         if !ok {
@@ -1764,6 +1779,9 @@ fn val_in_range(v: &Val, d: &DRange) -> Option<bool> {
                 if nd.integral && !rv.is_integer() {
                     return Some(false);
                 }
+                if nd.kind == "decimal" && !rv.is_decimal() {
+                    return Some(false);
+                }
                 if let Some(min) = nd.min {
                     if !Rat::from_int(min).le(rv)? {
                         return Some(false);
@@ -1817,6 +1835,13 @@ fn range_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
         let structured = |d: &DRange| matches!(d, DRange::Union(_) | DRange::Intersection(_) | DRange::Complement(_));
         if !structured(d1) && !structured(d2) {
             return lang_subsumed(d1, d2);
+        }
+    }
+    if matches!(d1, DRange::Intersection(m) if dense_band(m))
+        || matches!(d2, DRange::Intersection(m) if dense_band(m))
+    {
+        if let (Some(a), Some(b)) = (DecimalInterval::from_drange(d1), DecimalInterval::from_drange(d2)) {
+            return a.subsumed(&b);
         }
     }
     match (d1, d2) {
@@ -2102,6 +2127,13 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
             return lang_disjoint(d1, d2);
         }
     }
+    if matches!(d1, DRange::Intersection(m) if dense_band(m))
+        || matches!(d2, DRange::Intersection(m) if dense_band(m))
+    {
+        if let (Some(a), Some(b)) = (DecimalInterval::from_drange(d1), DecimalInterval::from_drange(d2)) {
+            return a.disjoint(&b);
+        }
+    }
     match (d1, d2) {
         (DRange::Float(a), _) | (_, DRange::Float(a)) if a.empty() => Some(true),
         (DRange::Time(a), _) | (_, DRange::Time(a)) if a.is_empty() => Some(true),
@@ -2289,8 +2321,12 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
                     .collect(),
             )
         }
-        // An empty dense interval: the empty cover (`R ⊑ ⊥`).
+        // An empty dense interval (`R ⊑ ⊥`) or a dense single-point interval (`R ⊑ {v}`).
         DRange::Num(_) if range_size(d) == Some(0) => Some(vec![]),
+        DRange::Num(r) if range_size(d) == Some(1) => {
+            let (Some((lo, true)), Some((hi, true))) = (&r.min, &r.max) else { return None };
+            (lo == hi).then(|| vec![vocabulary::numeric_literal(lo)])
+        }
         // An empty dateTime interval, or one untimezoned value.
         DRange::Time(r) if r.is_empty() => Some(vec![]),
         DRange::Time(r) => r.single_value().map(|lexical| vec![format!("\"{lexical}\"^^xsd:dateTime")]),
@@ -2360,8 +2396,17 @@ fn range_size(d: &DRange) -> Option<u128> {
         // A dense interval is infinite unless it is a point or empty.
         DRange::Num(r) => match (&r.min, &r.max) {
             (Some((lo, lo_in)), Some((hi, hi_in))) => {
-                if lo == hi { Some(if *lo_in && *hi_in { 1 } else { 0 }) }
-                else if hi.lt(lo)? { Some(0) } else { Some(u128::MAX) }
+                if lo == hi {
+                    Some(if *lo_in && *hi_in && (r.base_kind != "decimal" || lo.is_decimal()) {
+                        1
+                    } else {
+                        0
+                    })
+                } else if hi.lt(lo)? {
+                    Some(0)
+                } else {
+                    Some(u128::MAX)
+                }
             }
             _ => Some(u128::MAX),
         },
@@ -2872,6 +2917,16 @@ fn exact_decimal_lexical(literal: &str) -> bool {
         && (!whole.is_empty() || fraction.is_some_and(|fraction| !fraction.is_empty()))
 }
 
+/// `true` for a literal whose lexical form is in the `owl:rational` lexical
+/// space `(\+|-)?[0-9]+/[0-9]*[1-9][0-9]*` (no spaces, no denominator sign).
+fn exact_rational_lexical(literal: &str) -> bool {
+    let Some(close) = literal.rfind('"') else { return false };
+    if !literal.starts_with('"') || close == 0 {
+        return false;
+    }
+    parse_rational_fraction(&literal[1..close]).is_some()
+}
+
 /// Bridge-TBox extension of [`bridge_exact_atomic_family`]. It is consumed
 /// only by the native completion bridge's TBox datatype certificate
 /// (`konclude_ht::bridge`), which additionally checks relation-clause
@@ -2924,6 +2979,8 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             // xsd:decimal values are exact rationals; the decimal lexical space
             // has no exponent (XSD 1.1 decimalLexicalRep), so require it.
             (Val::Num(_), Some("decimal")) if exact_decimal_lexical(literal) => Some("decimal"),
+            // owl:rational values are exact rationals in numerator/denominator form.
+            (Val::Num(_), Some("rational")) if exact_rational_lexical(literal) => Some("decimal"),
             _ => None,
         };
     }
@@ -2935,6 +2992,9 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             // or an integer datatype base). Their realizability is certified by
             // `bridge_decimal_cells_realizable`.
             DRange::Num(_) => Some("decimal"),
+            // Dense band cells of the decimal tower (`I ⊓ ¬K_below` emitted by
+            // `vocabulary::decimal_cells`, e.g. `owl:real(-1,1) ⊓ ¬integer`).
+            DRange::Intersection(members) if dense_band(&members) => Some("decimal"),
             // A union of named datatypes from the exact map. Its semantics
             // reaches the bridge through the member inclusions and the union
             // cover clause, both checked by the bridge.
@@ -3037,54 +3097,92 @@ fn bridge_ieee_interval(name: &str) -> Option<FloatRange> {
     }
 }
 
-/// An admitted numeric-tower range as an interval of the real/rational/decimal
-/// value space, with its tower level (`0` = integer, `1` = decimal,
-/// `2` = rational, `3` = real).
+/// Bitmask of the four disjoint value strata of the OWL 2 decimal tower:
+/// - bit 0 (`0b0001`): integers (`Z`)
+/// - bit 1 (`0b0010`): non-integer terminating decimals (`D \ Z`)
+/// - bit 2 (`0b0100`): non-decimal rationals (`Q \ D`)
+/// - bit 3 (`0b1000`): irrational reals (`R \ Q`)
+const STRATUM_INT: u8 = 1 << 0;
+const STRATUM_DEC: u8 = 1 << 1;
+const STRATUM_RAT: u8 = 1 << 2;
+const STRATUM_IRR: u8 = 1 << 3;
+const STRATA_DENSE: u8 = STRATUM_DEC | STRATUM_RAT | STRATUM_IRR;
+
+fn rat_stratum(value: &Rat) -> u8 {
+    if value.is_integer() {
+        STRATUM_INT
+    } else if value.is_decimal() {
+        STRATUM_DEC
+    } else {
+        STRATUM_RAT
+    }
+}
+
+fn tower_level_of(integral: bool, kind: &str) -> u8 {
+    if integral {
+        0
+    } else {
+        match kind {
+            "decimal" => 1,
+            "rational" => 2,
+            "real" => 3,
+            _ => 1,
+        }
+    }
+}
+
+fn strata_through(level: u8) -> u8 {
+    (1u8 << (level + 1)) - 1
+}
+
+/// An admitted numeric-tower range or dense band as an interval of `owl:real`
+/// intersected with a non-empty subset of the four decimal-tower strata.
 #[derive(Clone, Debug)]
 struct DecimalInterval {
-    integral: bool,
-    level: u8,
+    strata: u8,
     lo: Option<(Rat, bool)>,
     hi: Option<(Rat, bool)>,
 }
 
 impl DecimalInterval {
-    fn of(name: &str) -> Option<Self> {
-        let tower_level = |integral: bool, kind: &str| -> u8 {
-            if integral {
-                0
-            } else {
-                match kind {
-                    "decimal" => 1,
-                    "rational" => 2,
-                    "real" => 3,
-                    _ => 1,
-                }
-            }
-        };
-        match bridge_exact_atomic_range(name)? {
+    fn from_drange(range: &DRange) -> Option<Self> {
+        match range {
             DRange::Named(datatype)
                 if datatype.part == Partition::Numeric
                     && !matches!(datatype.kind, "float" | "double") =>
             {
+                let level = tower_level_of(datatype.integral, datatype.kind);
                 Some(Self {
-                    integral: datatype.integral,
-                    level: tower_level(datatype.integral, datatype.kind),
+                    strata: strata_through(level),
                     lo: datatype.min.map(|bound| (Rat::from_int(bound), true)),
                     hi: datatype.max.map(|bound| (Rat::from_int(bound), true)),
                 })
             }
-            DRange::Num(range) => Some(Self {
-                integral: range.integral,
-                level: tower_level(range.integral, range.base_kind),
-                lo: range.min,
-                hi: range.max,
-            }),
+            DRange::Num(range) => {
+                let level = tower_level_of(range.integral, range.base_kind);
+                Some(Self {
+                    strata: strata_through(level),
+                    lo: range.min,
+                    hi: range.max,
+                })
+            }
+            DRange::Intersection(members) if dense_band(members) => {
+                let [outer, DRange::Complement(inner)] = members.as_slice() else { return None };
+                let mut interval = Self::from_drange(outer)?;
+                let DRange::Named(lower) = inner.as_ref() else { return None };
+                let lower_level = tower_level_of(lower.integral, lower.kind);
+                interval.strata &= !strata_through(lower_level);
+                (interval.strata != 0).then_some(interval)
+            }
             _ => None,
         }
     }
 
-    /// Interval membership of a decimal value, ignoring integrality.
+    fn of(name: &str) -> Option<Self> {
+        Self::from_drange(&bridge_exact_atomic_range(name)?)
+    }
+
+    /// Interval membership of a rational value, ignoring strata.
     fn spans(&self, value: &Rat) -> Option<bool> {
         if let Some((bound, inclusive)) = &self.lo {
             if !(if *inclusive { bound.le(value)? } else { bound.lt(value)? }) {
@@ -3099,8 +3197,123 @@ impl DecimalInterval {
         Some(true)
     }
 
+    /// Whether the nonempty open gap `(lo, hi)` between consecutive cuts lies
+    /// inside `self`'s interval bounds (ignoring strata). Caller guarantees no
+    /// endpoint of `self` lies strictly inside `(lo, hi)`.
+    fn spans_open_gap(&self, lo: Option<&Rat>, hi: Option<&Rat>) -> Option<bool> {
+        if let Some((bound, _)) = &self.lo {
+            match lo {
+                Some(l) if bound.le(l)? => {}
+                _ => return Some(false),
+            }
+        }
+        if let Some((bound, _)) = &self.hi {
+            match hi {
+                Some(h) if h.le(bound)? => {}
+                _ => return Some(false),
+            }
+        }
+        Some(true)
+    }
+
     fn contains(&self, value: &Rat) -> Option<bool> {
-        Some((!self.integral || value.is_integer()) && self.spans(value)?)
+        Some((self.strata & rat_stratum(value) != 0) && self.spans(value)?)
+    }
+
+    fn intersect(&self, other: &Self) -> Option<Self> {
+        let lo = match (&self.lo, &other.lo) {
+            (None, b) => *b,
+            (a, None) => *a,
+            (Some((a, ai)), Some((b, bi))) => match rat_cmp(a, b)? {
+                std::cmp::Ordering::Less => Some((*b, *bi)),
+                std::cmp::Ordering::Greater => Some((*a, *ai)),
+                std::cmp::Ordering::Equal => Some((*a, *ai && *bi)),
+            },
+        };
+        let hi = match (&self.hi, &other.hi) {
+            (None, b) => *b,
+            (a, None) => *a,
+            (Some((a, ai)), Some((b, bi))) => match rat_cmp(a, b)? {
+                std::cmp::Ordering::Less => Some((*a, *ai)),
+                std::cmp::Ordering::Greater => Some((*b, *bi)),
+                std::cmp::Ordering::Equal => Some((*a, *ai && *bi)),
+            },
+        };
+        Some(Self {
+            strata: self.strata & other.strata,
+            lo,
+            hi,
+        })
+    }
+
+    fn is_empty(&self) -> Option<bool> {
+        if self.strata == 0 {
+            return Some(true);
+        }
+        if let (Some((lo, li)), Some((hi, hi_inc))) = (&self.lo, &self.hi) {
+            match rat_cmp(lo, hi)? {
+                std::cmp::Ordering::Greater => return Some(true),
+                std::cmp::Ordering::Equal => {
+                    return Some(!(*li && *hi_inc && (self.strata & rat_stratum(lo) != 0)));
+                }
+                std::cmp::Ordering::Less => {}
+            }
+        }
+        if self.strata & STRATA_DENSE != 0 {
+            return Some(false);
+        }
+        let lo_int = match &self.lo {
+            None => None,
+            Some((bound, inclusive)) => {
+                let floor = div_floor_rat(bound)?;
+                Some(if bound.is_integer() && *inclusive { floor } else { floor.checked_add(1)? })
+            }
+        };
+        let hi_int = match &self.hi {
+            None => None,
+            Some((bound, inclusive)) => {
+                let floor = div_floor_rat(bound)?;
+                Some(if bound.is_integer() && !inclusive { floor.checked_sub(1)? } else { floor })
+            }
+        };
+        Some(matches!((lo_int, hi_int), (Some(lo), Some(hi)) if hi < lo))
+    }
+
+    fn disjoint(&self, other: &Self) -> Option<bool> {
+        self.intersect(other)?.is_empty()
+    }
+
+    fn subsumed(&self, other: &Self) -> Option<bool> {
+        let extra_strata = Self {
+            strata: self.strata & !other.strata,
+            lo: self.lo,
+            hi: self.hi,
+        };
+        if !extra_strata.is_empty()? {
+            return Some(false);
+        }
+        let common = self.strata & other.strata;
+        if let Some((bound, inclusive)) = other.lo {
+            let below = Self {
+                strata: common,
+                lo: None,
+                hi: Some((bound, !inclusive)),
+            };
+            if !self.intersect(&below)?.is_empty()? {
+                return Some(false);
+            }
+        }
+        if let Some((bound, inclusive)) = other.hi {
+            let above = Self {
+                strata: common,
+                lo: Some((bound, !inclusive)),
+                hi: None,
+            };
+            if !self.intersect(&above)?.is_empty()? {
+                return Some(false);
+            }
+        }
+        Some(true)
     }
 }
 
@@ -3108,11 +3321,6 @@ fn rat_cmp(left: &Rat, right: &Rat) -> Option<std::cmp::Ordering> {
     let a = left.num.checked_mul(right.den)?;
     let b = right.num.checked_mul(left.den)?;
     Some(a.cmp(&b))
-}
-
-fn rat_midpoint(left: &Rat, right: &Rat) -> Option<Rat> {
-    let num = left.num.checked_mul(right.den)?.checked_add(right.num.checked_mul(left.den)?)?;
-    Rat::new(num, left.den.checked_mul(right.den)?.checked_mul(2)?)
 }
 
 /// Number of integers strictly between `lo` and `hi` (`None` bound is
@@ -3129,7 +3337,9 @@ fn integers_strictly_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<u128>
 fn decimal_interval_capacity(interval: &DecimalInterval, values: &[Rat]) -> Option<(u128, u128)> {
     let occupied = values.iter().map(|value| interval.contains(value)).collect::<Option<Vec<bool>>>()?
         .into_iter().filter(|&inside| inside).count() as u128;
-    let size: u128 = if interval.integral {
+    let size: u128 = if interval.strata == 0 {
+        0
+    } else if interval.strata == STRATUM_INT {
         let lo = match &interval.lo {
             None => None,
             Some((bound, inclusive)) => {
@@ -3153,7 +3363,9 @@ fn decimal_interval_capacity(interval: &DecimalInterval, values: &[Rat]) -> Opti
         match (&interval.lo, &interval.hi) {
             (Some((lo, li)), Some((hi, hi_inc))) => match rat_cmp(lo, hi)? {
                 std::cmp::Ordering::Greater => 0,
-                std::cmp::Ordering::Equal => u128::from(*li && *hi_inc),
+                std::cmp::Ordering::Equal => {
+                    u128::from(*li && *hi_inc && (interval.strata & rat_stratum(lo) != 0))
+                }
                 std::cmp::Ordering::Less => u128::MAX,
             },
             _ => u128::MAX,
@@ -3178,7 +3390,7 @@ pub(crate) fn bridge_decimal_free_capacity(name: &str, literals: &[&str]) -> Opt
         }
     }
     let (size, occupied) = decimal_interval_capacity(&interval, &values)?;
-    Some(size.saturating_sub(occupied))
+    Some(if size == u128::MAX { u128::MAX } else { size.saturating_sub(occupied) })
 }
 
 /// Fast exact path of [`bridge_decimal_cells_realizable`] for a cell-covered
@@ -3221,7 +3433,8 @@ fn decimal_cells_by_atoms(
             continue;
         }
         let (size, occupied) = decimal_interval_capacity(interval, &values)?;
-        if size.saturating_sub(occupied) < required {
+        let free = if size == u128::MAX { u128::MAX } else { size.saturating_sub(occupied) };
+        if free < required {
             if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                 eprintln!("BRIDGE-DECIMAL-CELL: atomic={} size={size} occupied={occupied} required={required}", ranges[index]);
             }
@@ -3310,23 +3523,29 @@ pub(crate) fn bridge_decimal_cells_realizable(
     }
     pieces.push(Piece::Open(previous, None));
     let k = ranges.len();
-    // Per piece: representative membership vector and per-domain capacity.
+    // Per piece: interval membership vector and bounds.
     struct Cell { spans: u32, point: Option<Rat>, lo: Option<Rat>, hi: Option<Rat> }
     let mut cells: Vec<Cell> = Vec::new();
     for piece in pieces {
-        let (representative, point, lo, hi) = match piece {
-            Piece::Point(value) => (value, Some(value), None, None),
-            Piece::Open(None, None) => (Rat::from_int(0), None, None, None),
-            Piece::Open(None, Some(hi)) => (Rat::new(hi.num.checked_sub(hi.den)?, hi.den)?, None, None, Some(hi)),
-            Piece::Open(Some(lo), None) => (Rat::new(lo.num.checked_add(lo.den)?, lo.den)?, None, Some(lo), None),
-            Piece::Open(Some(lo), Some(hi)) => (rat_midpoint(&lo, &hi)?, None, Some(lo), Some(hi)),
-        };
         let mut spans = 0u32;
-        for (index, interval) in intervals.iter().enumerate() {
-            if interval.spans(&representative)? {
-                spans |= 1 << index;
+        let (point, lo, hi) = match piece {
+            Piece::Point(value) => {
+                for (index, interval) in intervals.iter().enumerate() {
+                    if interval.spans(&value)? {
+                        spans |= 1 << index;
+                    }
+                }
+                (Some(value), None, None)
             }
-        }
+            Piece::Open(lo, hi) => {
+                for (index, interval) in intervals.iter().enumerate() {
+                    if interval.spans_open_gap(lo.as_ref(), hi.as_ref())? {
+                        spans |= 1 << index;
+                    }
+                }
+                (None, lo, hi)
+            }
+        };
         cells.push(Cell { spans, point, lo, hi });
     }
     let sensitive = body_sensitive.iter().enumerate()
@@ -3345,62 +3564,51 @@ pub(crate) fn bridge_decimal_cells_realizable(
         if covers.iter().any(|(body, heads)| member(*body) && !heads.iter().any(|&h| member(h))) {
             continue;
         }
-        let min_level = (0..k)
+        let included_strata = (0..k)
             .filter(|&i| member(i))
-            .map(|i| intervals[i].level)
-            .min()
-            .unwrap_or(3);
-        let integers_only = min_level == 0;
+            .fold(0b1111u8, |mask, i| mask & intervals[i].strata);
         let excluded = sensitive & !set;
         let mut available: u128 = 0;
-        for cell in &cells {
-            if cell.spans & set != set {
-                continue;
-            }
-            let blocking = cell.spans & excluded;
-            match &cell.point {
-                Some(value) => {
-                    if integers_only && !value.is_integer() {
-                        continue;
-                    }
-                    // Every `Rat` endpoint in `pts` is a terminating decimal
-                    // (or integer when `value.is_integer()`), so a non-integral
-                    // excluded range (`level >= 1`) removes any point, and an
-                    // integral one (`level == 0`) removes integer points.
-                    let removed = (0..k).any(|j| blocking & (1 << j) != 0
-                        && (!intervals[j].integral || value.is_integer()));
-                    if removed || values.iter().any(|literal| literal == value) {
-                        continue;
-                    }
-                    available = available.saturating_add(1);
+        if included_strata != 0 {
+            for cell in &cells {
+                if cell.spans & set != set {
+                    continue;
                 }
-                None => {
-                    // An excluded range removes the entire open interval only if
-                    // its tower level is at least `min_level` (e.g. excluding
-                    // `xsd:decimal` (`level 1`) leaves infinitely many
-                    // non-decimal rationals (`level 2`) and irrationals
-                    // (`level 3`) in any open interval).
-                    let removed_all = (0..k).any(|j| {
-                        blocking & (1 << j) != 0 && intervals[j].level >= min_level
-                    });
-                    if removed_all {
-                        continue;
+                let blocking = cell.spans & excluded;
+                let blocked_strata = (0..k)
+                    .filter(|&j| blocking & (1 << j) != 0)
+                    .fold(0u8, |mask, j| mask | intervals[j].strata);
+                let remaining_strata = included_strata & !blocked_strata;
+                if remaining_strata == 0 {
+                    continue;
+                }
+                match &cell.point {
+                    Some(value) => {
+                        if (remaining_strata & rat_stratum(value) == 0)
+                            || values.iter().any(|literal| literal == value)
+                        {
+                            continue;
+                        }
+                        available = available.saturating_add(1);
                     }
-                    if !integers_only {
-                        // Infinitely many values at `min_level` remain; lower-level
-                        // exclusions and finitely many literals cannot exhaust them.
-                        available = u128::MAX;
-                        continue;
+                    None => {
+                        if remaining_strata & STRATA_DENSE != 0 {
+                            // Infinitely many values in at least one dense stratum
+                            // (`D\Z`, `Q\D`, or `R\Q`) remain; finitely many literals
+                            // cannot exhaust them.
+                            available = u128::MAX;
+                            continue;
+                        }
+                        let count = integers_strictly_between(cell.lo.as_ref(), cell.hi.as_ref())?;
+                        let mut occupied = 0u128;
+                        for literal in &values {
+                            if !literal.is_integer() { continue; }
+                            let above = match &cell.lo { Some(lo) => lo.lt(literal)?, None => true };
+                            let below = match &cell.hi { Some(hi) => literal.lt(hi)?, None => true };
+                            if above && below { occupied += 1; }
+                        }
+                        available = available.saturating_add(count.saturating_sub(occupied));
                     }
-                    let count = integers_strictly_between(cell.lo.as_ref(), cell.hi.as_ref())?;
-                    let mut occupied = 0u128;
-                    for literal in &values {
-                        if !literal.is_integer() { continue; }
-                        let above = match &cell.lo { Some(lo) => lo.lt(literal)?, None => true };
-                        let below = match &cell.hi { Some(hi) => literal.lt(hi)?, None => true };
-                        if above && below { occupied += 1; }
-                    }
-                    available = available.saturating_add(count.saturating_sub(occupied));
                 }
             }
         }
@@ -3674,10 +3882,15 @@ impl ParsedBridgeAtomic {
                     datatype.part == Partition::Numeric
                         && !matches!(datatype.kind, "float" | "double")
                 }
+                Some(DRange::Intersection(members)) if dense_band(members) => true,
                 _ => false,
             };
-        let is_facet_range =
-            is_complex && matches!(range.as_ref(), Some(DRange::Float(_) | DRange::Num(_)));
+        let is_facet_range = is_complex
+            && match range.as_ref() {
+                Some(DRange::Float(_) | DRange::Num(_)) => true,
+                Some(DRange::Intersection(members)) if dense_band(members) => true,
+                _ => false,
+            };
         let has_tbox_finite_values =
             is_complex && (family == "finite" || bridge_tbox_finite_values(name).is_some());
         let complement_operand_family = bridge_exact_complement_operand(name)
@@ -4064,69 +4277,54 @@ pub(crate) fn bridge_exact_union_cover(range: &str, head: &[&str]) -> bool {
         members.iter().all(|member| head.contains(&member.as_str())))
 }
 
-/// `true` when `range` is a decimal-tower range of the bridge map and the
-/// decimal-tower ranges and values named in `heads` together contain every
-/// value of `range`: the cover clause `range → ⋁ heads` is then valid in
-/// every model of the datatype map. This is the shape of the ordered-cell
-/// cover `R → c₁ ∨ … ∨ cₖ` of `vocabulary::decimal_cells` when the group
-/// has a dense (non-integral) decimal range (ore_ont_4903, ore_ont_11647).
+/// `true` when `range` is a decimal-tower range (or dense band) of the bridge
+/// map and the decimal-tower ranges, dense bands, and numeric values named in
+/// `heads` together contain every value of `range`: the cover clause
+/// `range → ⋁ heads` is then valid in every model of the datatype map. This is
+/// the shape of the ordered-cell cover `R → c₁ ∨ … ∨ cₖ` of
+/// `vocabulary::decimal_cells` across all four strata of the OWL 2 decimal
+/// tower (`Z`, `D\Z`, `Q\D`, `R\Q`).
 ///
-/// Decision. Every name involved is an interval of the decimal tower whose
-/// values are integers or decimals (`owl:rational` and `owl:real` ranges
-/// and non-decimal values are refused), so its values are `I ∩ K` for an
-/// interval `I` and `K` the integers or the decimals. Cut the line at every
-/// endpoint of every name and at every head value. A cut point is a piece;
-/// every open gap between consecutive cuts (and the two unbounded ends)
-/// splits into the integers it contains and the non-integer decimals it
-/// contains. A gap lies inside or outside every interval (its ends are cuts
-/// and it contains none), and each band lies inside or outside each `K`, so
-/// every name contains a whole piece or none of it. One representative per
-/// nonempty piece then decides `range ⊆ ⋃ heads` exactly; an undecided
-/// membership or an arithmetic overflow returns `false` (defer).
+/// Decision. Every name involved denotes `I ∩ S` for an interval `I` with
+/// rational endpoints and a subset `S` of the four strata. Cut the real line at
+/// every finite endpoint of every name and at every head value. Every point cut
+/// `c` belongs to its own rational stratum (`rat_stratum(c)`), and every open
+/// gap `(lo, hi)` lies inside or outside each `I` uniformly (`spans_open_gap`)
+/// with infinitely many values in each of `D\Z`, `Q\D`, `R\Q` and
+/// `integers_strictly_between(lo, hi)` values in `Z`. `range ⊆ ⋃ heads` holds
+/// iff every cut point in `range` lies in some head and, on every open gap
+/// spanned by `range`, every nonempty stratum of `range` is covered by the
+/// union of the strata of the heads spanning that gap. Arithmetic overflow or
+/// an unrecognized head returns `false` (defer).
 pub(crate) fn bridge_exact_decimal_cell_cover(range: &str, heads: &[&str]) -> bool {
-    fn tower(range: &DRange) -> bool {
-        match range {
-            DRange::Num(range) => !matches!(range.base_kind, "real" | "rational"),
-            DRange::Named(datatype) => datatype.part == Partition::Numeric
-                && (datatype.integral || datatype.kind == "decimal"),
-            _ => false,
-        }
-    }
-    fn endpoints(range: &DRange, out: &mut Vec<Rat>) {
-        match range {
-            DRange::Num(range) => {
-                out.extend(range.min.map(|(bound, _)| bound));
-                out.extend(range.max.map(|(bound, _)| bound));
-            }
-            DRange::Named(datatype) => {
-                out.extend(datatype.min.map(Rat::from_int));
-                out.extend(datatype.max.map(Rat::from_int));
-            }
-            _ => {}
-        }
+    fn endpoints(interval: &DecimalInterval, out: &mut Vec<Rat>) {
+        out.extend(interval.lo.map(|(bound, _)| bound));
+        out.extend(interval.hi.map(|(bound, _)| bound));
     }
     if range.starts_with("__dt__val__") || bridge_tbox_atomic_family(range) != Some("decimal") {
         return false;
     }
-    let Some(DtEntry::Range(_, outer)) = classify_name(range) else { return false };
-    if !tower(&outer) {
-        return false;
-    }
+    let Some(outer) = DecimalInterval::of(range) else { return false };
     let mut cuts: Vec<Rat> = Vec::new();
     endpoints(&outer, &mut cuts);
-    let mut parts: Vec<DRange> = Vec::new();
+    let mut parts: Vec<DecimalInterval> = Vec::new();
     for head in heads {
         if !bridge_tbox_atomic_name(head) {
             return false;
         }
+        if let Some(inner) = DecimalInterval::of(head) {
+            endpoints(&inner, &mut cuts);
+            parts.push(inner);
+            continue;
+        }
         match classify_name(head) {
-            Some(DtEntry::Range(_, inner)) if tower(&inner) => {
-                endpoints(&inner, &mut cuts);
-                parts.push(inner);
-            }
-            Some(DtEntry::Value(_, Val::Num(value))) if vocabulary::decimal_value(&value) => {
+            Some(DtEntry::Value(_, Val::Num(value))) => {
                 cuts.push(value);
-                parts.push(DRange::OneOf(vec![Val::Num(value)]));
+                parts.push(DecimalInterval {
+                    strata: rat_stratum(&value),
+                    lo: Some((value, true)),
+                    hi: Some((value, true)),
+                });
             }
             _ => return false,
         }
@@ -4136,38 +4334,49 @@ pub(crate) fn bridge_exact_decimal_cell_cover(range: &str, heads: &[&str]) -> bo
     if failed {
         return false;
     }
-    cuts.dedup_by(|a, b| rat_cmp(a, b) == Some(std::cmp::Ordering::Equal));
-    let mut representatives: Vec<Rat> = cuts.clone();
-    let mut gap = |lo: Option<&Rat>, hi: Option<&Rat>| -> Option<()> {
-        // The integers of the gap, when there are any.
-        let first = match lo { Some(lo) => Some(div_floor_rat(lo)?.checked_add(1)?), None => None };
-        let last = match hi { Some(hi) => Some(div_ceil_rat(hi)?.checked_sub(1)?), None => None };
-        if !matches!((first, last), (Some(f), Some(l)) if f > l) {
-            representatives.push(Rat::from_int(first.or(last).unwrap_or(0)));
+    cuts.dedup();
+    for cut in &cuts {
+        match outer.contains(cut) {
+            Some(false) => {}
+            Some(true) => {
+                if !parts.iter().any(|part| part.contains(cut) == Some(true)) {
+                    return false;
+                }
+            }
+            None => return false,
         }
-        // The non-integer decimals of the gap (never empty: the gap is open
-        // and nonempty).
-        representatives.push(vocabulary::noninteger_between(lo, hi)?);
-        Some(())
+    }
+    let gap_covered = |lo: Option<&Rat>, hi: Option<&Rat>| -> bool {
+        let Some(outer_spans) = outer.spans_open_gap(lo, hi) else { return false };
+        if !outer_spans {
+            return true;
+        }
+        let Some(ints) = integers_strictly_between(lo, hi) else { return false };
+        let needed_strata = if ints > 0 {
+            outer.strata
+        } else {
+            outer.strata & !STRATUM_INT
+        };
+        if needed_strata == 0 {
+            return true;
+        }
+        let mut covered_strata = 0u8;
+        for part in &parts {
+            let Some(spans) = part.spans_open_gap(lo, hi) else { return false };
+            if spans {
+                covered_strata |= part.strata;
+            }
+        }
+        (needed_strata & !covered_strata) == 0
     };
     let mut previous: Option<Rat> = None;
     for cut in &cuts {
-        if gap(previous.as_ref(), Some(cut)).is_none() {
+        if !gap_covered(previous.as_ref(), Some(cut)) {
             return false;
         }
         previous = Some(*cut);
     }
-    if gap(previous.as_ref(), None).is_none() {
-        return false;
-    }
-    representatives.iter().all(|value| {
-        let value = Val::Num(*value);
-        match val_in_range(&value, &outer) {
-            Some(false) => true,
-            Some(true) => parts.iter().any(|part| val_in_range(&value, part) == Some(true)),
-            None => false,
-        }
-    })
+    gap_covered(previous.as_ref(), None)
 }
 
 /// Upper bound on the cells of one role group; larger groups keep the
@@ -4794,8 +5003,15 @@ pub fn datatype_relation_clauses_mode(
     // membership in every range of its group, so pairwise clauses can no
     // longer admit a label with no realizing value (e.g. two distinct
     // non-positive natural numbers, or `[8,99]` outside both `<=24` and `>24`).
+    // Groups already partitioned by `vocabulary::decimal_cells` already have
+    // exact integer and dense cells; running `integral_cell_covers` on them
+    // would merge consecutive integer point cuts back into coarser ranges.
     let cell_groups: Vec<BTreeSet<String>> = match groups {
-        Some(groups) => groups.to_vec(),
+        Some(groups) => groups.iter().enumerate()
+            .filter(|(index, _)| !vocabulary.decimal_celled_groups.contains(index))
+            .map(|(_, group)| group.clone())
+            .collect(),
+        None if vocabulary.decimal_celled_groups.contains(&0) => Vec::new(),
         None => vec![names.clone()],
     };
     let cell_covers = integral_cell_covers(names, &cell_groups);
@@ -5736,10 +5952,11 @@ mod tests {
         let cls = datatype_relation_clauses(&names(&[restricted, "__dt__decimal"]), 8);
         assert!(
             !cls.iter().any(|clause| {
-                clause.body.len() == 1
-                    && clause.head.len() == 1
-                    && format!("{:?}", clause.body[0]).contains("DatatypeRestriction")
-                    && format!("{:?}", clause.head[0]).contains("decimal")
+                matches!(
+                    (clause.body.as_slice(), clause.head.as_slice()),
+                    ([Atom::Concept(body, _)], [Atom::Concept(head, _)])
+                        if body == restricted && head == "__dt__decimal"
+                )
             }),
             "a rational interval contains non-decimal rationals: {cls:#?}"
         );
@@ -6242,8 +6459,9 @@ mod decimal_cell_cover_tests {
         let ints = "__dt__c__DatatypeRestriction(xsd:integer xsd:minInclusive \"1\"^^xsd:integer xsd:maxInclusive \"2\"^^xsd:integer)";
         let band = "__dt__c__DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minExclusive \"0\"^^xsd:decimal xsd:maxExclusive \"3\"^^xsd:decimal) DataComplementOf(xsd:integer))";
         assert!(!cover(range, &[ints]));
-        // The band name is outside the bridge map, so the check stays closed.
-        assert!(!cover(range, &[ints, band]));
+        assert!(!cover(range, &[band]));
+        // Together, the integers and the non-integer decimal band cover (0, 3).
+        assert!(cover(range, &[ints, band]));
         // An integer range is covered by an integral interval of its values.
         let int_range = "__dt__c__DatatypeRestriction(xsd:integer xsd:minExclusive \"0\"^^xsd:integer xsd:maxExclusive \"3\"^^xsd:integer)";
         assert!(cover(int_range, &[ints]));
@@ -6252,13 +6470,75 @@ mod decimal_cell_cover_tests {
     }
 
     #[test]
-    fn rational_and_real_ranges_are_refused() {
+    fn rational_and_real_strata_are_distinguished_in_covers() {
         let _test_env = crate::test_env::read();
         assert!(!cover("__dt__real", &["__dt__decimal"]));
         assert!(cover("__dt__positiveInteger", &["__dt__decimal"]));
         assert!(!cover("__dt__decimal", &["__dt__integer"]));
         assert!(!cover("__dt__c__DatatypeRestriction(owl:rational xsd:minInclusive \"0\"^^xsd:integer)",
             &["__dt__c__DatatypeRestriction(xsd:decimal xsd:minInclusive \"0\"^^xsd:decimal)"]));
+
+        // STATO/PSDO shape: owl:real[-1, 1] covered by {-1, 0, 1} and owl:real(-1, 1) \ integer.
+        let real_unit = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minInclusive \"-1\"^^xsd:integer) DatatypeRestriction(owl:real xsd:maxInclusive \"1\"^^xsd:integer))";
+        let real_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        let dec_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        let rat_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:rational xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        let heads = ["__dt__val__\"-1\"^^xsd:integer", "__dt__val__\"0\"^^xsd:integer", "__dt__val__\"1\"^^xsd:integer", real_band];
+        assert!(cover(real_unit, &heads));
+        for skip in 0..heads.len() {
+            let fewer: Vec<&str> = heads.iter().enumerate().filter(|(i, _)| *i != skip).map(|(_, h)| *h).collect();
+            assert!(!cover(real_unit, &fewer), "dropping head {skip} must leave a hole");
+        }
+        // Decimal or rational bands leave irrationals (and non-decimal rationals) uncovered in owl:real.
+        assert!(!cover(real_unit, &["__dt__val__\"-1\"^^xsd:integer", "__dt__val__\"0\"^^xsd:integer", "__dt__val__\"1\"^^xsd:integer", dec_band]));
+        assert!(!cover(real_unit, &["__dt__val__\"-1\"^^xsd:integer", "__dt__val__\"0\"^^xsd:integer", "__dt__val__\"1\"^^xsd:integer", rat_band]));
+
+        // All four strata split over [0, 1]: Z, D\Z, Q\D, R\Q.
+        let real_01 = "__dt__c__DatatypeRestriction(owl:real xsd:minInclusive \"0\"^^xsd:integer xsd:maxInclusive \"1\"^^xsd:integer)";
+        let dec_01 = "__dt__c__DatatypeRestriction(xsd:decimal xsd:minInclusive \"0\"^^xsd:decimal xsd:maxInclusive \"1\"^^xsd:decimal)";
+        let rat_minus_dec = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:rational xsd:minExclusive \"0\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:decimal))";
+        let real_minus_rat = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minExclusive \"0\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(owl:rational))";
+        let four = [dec_01, rat_minus_dec, real_minus_rat];
+        assert!(cover(real_01, &four));
+        assert!(!cover(real_01, &[dec_01, rat_minus_dec]));
+        assert!(!cover(real_01, &[dec_01, real_minus_rat]));
+
+        // Non-decimal rational cut 1/3: decimal[0, 1] does not contain 1/3, while owl:rational[0, 1] does.
+        let dec_lo = "__dt__c__DatatypeRestriction(xsd:decimal xsd:minExclusive \"0\"^^xsd:decimal xsd:maxExclusive \"1/3\"^^owl:rational)";
+        let dec_hi = "__dt__c__DatatypeRestriction(xsd:decimal xsd:minExclusive \"1/3\"^^owl:rational xsd:maxExclusive \"1\"^^xsd:decimal)";
+        assert!(cover(dec_01, &["__dt__val__\"0\"^^xsd:integer", dec_lo, dec_hi, "__dt__val__\"1\"^^xsd:integer"]));
+        let rat_01 = "__dt__c__DatatypeRestriction(owl:rational xsd:minInclusive \"0\"^^xsd:integer xsd:maxInclusive \"1\"^^xsd:integer)";
+        let rat_lo = "__dt__c__DatatypeRestriction(owl:rational xsd:minExclusive \"0\"^^xsd:decimal xsd:maxExclusive \"1/3\"^^owl:rational)";
+        let rat_hi = "__dt__c__DatatypeRestriction(owl:rational xsd:minExclusive \"1/3\"^^owl:rational xsd:maxExclusive \"1\"^^xsd:decimal)";
+        assert!(!cover(rat_01, &["__dt__val__\"0\"^^xsd:integer", rat_lo, rat_hi, "__dt__val__\"1\"^^xsd:integer"]));
+        assert!(cover(rat_01, &["__dt__val__\"0\"^^xsd:integer", rat_lo, "__dt__val__\"1/3\"^^owl:rational", rat_hi, "__dt__val__\"1\"^^xsd:integer"]));
+    }
+
+    #[test]
+    fn non_decimal_rational_literals_and_dense_band_relations() {
+        let _test_env = crate::test_env::read();
+        let third = "__dt__val__\"1/3\"^^owl:rational";
+        let half_rat = "__dt__val__\"3/6\"^^owl:rational";
+        let half_dec = "__dt__val__\"0.5\"^^xsd:decimal";
+        assert_eq!(super::bridge_tbox_atomic_family(third), Some("decimal"));
+        assert_eq!(super::bridge_exact_value_equal(half_rat, half_dec), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(third, "__dt__decimal"), Some(false));
+        assert_eq!(super::bridge_exact_atomic_disjoint(third, "__dt__decimal"), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(third, "__dt__rational"), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(third, "__dt__real"), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(half_rat, "__dt__decimal"), Some(true));
+
+        let real_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        let dec_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        let real_unit = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minInclusive \"-1\"^^xsd:integer) DatatypeRestriction(owl:real xsd:maxInclusive \"1\"^^xsd:integer))";
+        assert_eq!(super::bridge_tbox_atomic_family(real_band), Some("decimal"));
+        assert_eq!(super::bridge_exact_atomic_subsumed(real_band, real_unit), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(dec_band, real_band), Some(true));
+        assert_eq!(super::bridge_exact_atomic_subsumed(real_band, dec_band), Some(false));
+        assert_eq!(super::bridge_exact_atomic_disjoint(real_band, "__dt__integer"), Some(true));
+        assert_eq!(super::bridge_exact_atomic_disjoint(real_band, "__dt__float"), Some(true));
+        assert_eq!(super::bridge_exact_atomic_disjoint(real_band, "__dt__double"), Some(true));
+        assert_eq!(super::bridge_decimal_free_capacity(real_band, &["__dt__val__\"0.5\"^^xsd:decimal"]), Some(u128::MAX));
     }
 }
 

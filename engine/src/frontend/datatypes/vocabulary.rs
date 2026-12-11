@@ -31,10 +31,10 @@
 //!    map (custom IRIs, `xsd:date`, `xsd:duration`, ...) have no fixed value
 //!    space and keep the free abstraction.
 use super::{
-    builtin_datatype_key, cx, datatype_concept_key, glued_atoms, integral_cell_name, parse_literal,
-    range_disjoint, range_from_node, range_of_internal_name, range_subsumed, rat_cmp, rat_midpoint,
-    string_side, string_value, strlang, time_axes, val_in_range, FloatRange, Node, Parser, Partition, Rat, Val,
-    DRange,
+    builtin_datatype_key, cx, datatype_concept_key, glued_atoms, integral_cell_name,
+    parse_literal, range_disjoint, range_from_node, range_of_internal_name, range_subsumed,
+    rat_cmp, string_side, string_value, strlang, time_axes, val_in_range, DRange, FloatRange, Node,
+    NumRange, Parser, Partition, Rat, Val,
 };
 use super::time::{self, Axis, TimePoint, TimeRange};
 use crate::frontend::clauses::{clause, DLClause};
@@ -62,6 +62,9 @@ pub(crate) struct DataVocabulary {
     /// Definitional clauses beyond the union covers and excluded middles,
     /// and the cell clauses.
     pub(crate) extra: Vec<DLClause>,
+    /// Indices of role groups for which `decimal_cells` emitted a full
+    /// decimal-tower cell partition (so `integral_cell_covers` is redundant).
+    pub(crate) decimal_celled_groups: BTreeSet<usize>,
     /// Names outside the decided fragment, with the reason.
     pub(crate) undecided: Vec<(&'static str, String)>,
 }
@@ -315,6 +318,9 @@ pub(crate) fn expand(names: &BTreeSet<String>, groups: Option<&[BTreeSet<String>
             match partition_cells(partition, &ranges) {
                 Ok(None) => {}
                 Ok(Some(cells)) => {
+                    if partition == Partition::Numeric {
+                        out.decimal_celled_groups.insert(index);
+                    }
                     emit_cells(&cells, &ranges, partition, &mut out, &mut seen_cells);
                     group_cells.extend(cells.into_iter().map(|cell| cell.name));
                 }
@@ -346,11 +352,13 @@ struct Cell {
     name: String,
     /// A value of the cell. Every atomic range of the cell's partition in
     /// the group contains either every value of the cell or none, so the
-    /// representative decides the cell's membership.
+    /// representative decides the cell's membership (unless `decimal_band` is set).
     rep: Val,
-    /// For a band of rationals or reals without decimals: the kind level,
-    /// which decides membership instead of `rep` (`cell_member`).
-    level: Option<u8>,
+    /// For a non-integer decimal-tower open-gap band `(lo, hi)` at tower
+    /// `level` (1 = decimal, 2 = rational, 3 = real): membership in any
+    /// numeric range of the group is decided directly by `kind_level >= level`
+    /// and interval containment `(lo, hi) ⊆ I_range`.
+    decimal_band: Option<(u8, Option<Rat>, Option<Rat>)>,
     /// The cell is a single value (its name is a value concept).
     point: bool,
     /// Number of values (`u128::MAX` = infinite).
@@ -530,7 +538,7 @@ fn string_cells(ranges: &[(&String, &DRange)]) -> Result<Vec<Cell>, &'static str
             }
         };
         let rep = string_value(&atom.witness().ok_or(LARGE)?);
-        cells.push(Cell { name, rep, level: None, point: false, size: atom.size() });
+        cells.push(Cell { name, rep, decimal_band: None, point: false, size: atom.size() });
     }
     Ok(cells)
 }
@@ -561,63 +569,29 @@ fn decimal_lexical(value: &Rat) -> Option<String> {
     Some(format!("{}{whole}.{fraction}", if negative { "-" } else { "" }))
 }
 
-/// `value` is a finite decimal (its denominator is `2^a 5^b`) within the
-/// exact arithmetic.
-pub(super) fn decimal_value(value: &Rat) -> bool {
-    decimal_lexical(value).is_some()
-}
-
-fn numeric_value_name(value: &Rat) -> Option<String> {
-    let lexical = decimal_lexical(value)?;
-    Some(if value.is_integer() {
-        format!("__dt__val__\"{lexical}\"^^xsd:integer")
+/// Exact OWL literal spelling of a rational value (`xsd:integer` when
+/// integral, `xsd:decimal` when representable within `i128` scale, and
+/// `owl:rational` otherwise).
+pub(super) fn numeric_literal(value: &Rat) -> String {
+    if value.is_integer() {
+        format!("\"{}\"^^xsd:integer", value.num)
+    } else if let Some(lexical) = decimal_lexical(value) {
+        format!("\"{lexical}\"^^xsd:decimal")
     } else {
-        format!("__dt__val__\"{lexical}\"^^xsd:decimal")
-    })
-}
-
-fn rat_half(value: &Rat) -> Option<Rat> {
-    Rat::new(value.num, value.den.checked_mul(2)?)
-}
-
-fn rat_add(left: &Rat, right: &Rat) -> Option<Rat> {
-    Rat::new(left.num.checked_mul(right.den)?.checked_add(right.num.checked_mul(left.den)?)?, left.den.checked_mul(right.den)?)
-}
-
-fn rat_sub(left: &Rat, right: &Rat) -> Option<Rat> {
-    rat_add(left, &Rat::new(-right.num, right.den)?)
-}
-
-/// A finite decimal strictly between `lo` and `hi` (`None` = unbounded)
-/// that is not an integer.
-pub(super) fn noninteger_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<Rat> {
-    let half = Rat::new(1, 2)?;
-    let (a, b) = match (lo, hi) {
-        (Some(a), Some(b)) => (*a, *b),
-        (Some(a), None) => (*a, rat_add(a, &Rat::from_int(2))?),
-        (None, Some(b)) => (rat_sub(b, &Rat::from_int(2))?, *b),
-        (None, None) => return Some(half),
-    };
-    // Halve the distance to `a` until the point is not an integer: once the
-    // distance is below 1/2 and `a` is an integer the point is not one, and
-    // for a non-integer `a` the points approach `a` from above.
-    let mut point = rat_midpoint(&a, &b)?;
-    for _ in 0..128 {
-        if !point.is_integer() {
-            return Some(point);
-        }
-        point = rat_half(&rat_add(&a, &point)?)?;
+        format!("\"{}/{}\"^^owl:rational", value.num, value.den)
     }
-    None
 }
 
-fn any_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<Rat> {
-    match (lo, hi) {
-        (Some(a), Some(b)) => rat_midpoint(a, b),
-        (Some(a), None) => rat_add(a, &Rat::from_int(1)),
-        (None, Some(b)) => rat_sub(b, &Rat::from_int(1)),
-        (None, None) => Some(Rat::from_int(0)),
+fn numeric_bound_literal(value: &Rat) -> String {
+    if let Some(lexical) = decimal_lexical(value) {
+        format!("\"{lexical}\"^^xsd:decimal")
+    } else {
+        format!("\"{}/{}\"^^owl:rational", value.num, value.den)
     }
+}
+
+fn numeric_value_name(value: &Rat) -> String {
+    format!("__dt__val__{}", numeric_literal(value))
 }
 
 /// Value kinds of the decimal tower, by level: integers, decimals,
@@ -646,13 +620,9 @@ fn kind_base(level: u8) -> &'static str {
 /// gap between endpoints is split into bands by the value kinds the group
 /// distinguishes (integers, decimals, rationals, reals): the band of the
 /// lowest present kind, then each present kind minus the one below it.
-/// A band that contains decimals has a decimal representative; a band of
-/// rationals that are not decimals or of irrational reals has none, and its
-/// membership is decided by kind (`Cell::level`), which is exact because
-/// only the unbounded named types `owl:rational` and `owl:real` have those
-/// kinds: a facet interval over `owl:rational` or `owl:real` is reported.
+/// Every non-integer open-gap band has `decimal_band = Some((level, lo, hi))`
+/// and is infinite by density of `D\Z`, `Q\D` and `R\Q` in `R`.
 fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
-    const REAL: &str = "a facet interval over owl:real or owl:rational next to another decimal-tower range";
     const OVERFLOW: &str = "a decimal-tower endpoint outside the exact arithmetic";
     let mut cuts: Vec<Rat> = Vec::new();
     let mut levels: BTreeSet<u8> = BTreeSet::new();
@@ -664,9 +634,6 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                 cuts.extend(datatype.max.map(Rat::from_int));
             }
             DRange::Num(range) => {
-                if matches!(range.base_kind, "real" | "rational") {
-                    return Err(REAL);
-                }
                 levels.insert(kind_level(range.base_kind, range.integral));
                 cuts.extend(range.min.map(|(bound, _)| bound));
                 cuts.extend(range.max.map(|(bound, _)| bound));
@@ -695,17 +662,17 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                         _ => u128::MAX,
                     };
                     cells.push(Cell { name: integral_cell_name(first, last), rep: Val::Num(Rat::from_int(rep)),
-                        level: None, point: first.is_some() && first == last, size });
+                        decimal_band: None, point: first.is_some() && first == last, size });
                 }
                 below = Some(0);
                 continue;
             }
             let mut facets = String::new();
             if let Some(lo) = lo {
-                facets.push_str(&format!(" xsd:minExclusive \"{}\"^^xsd:decimal", decimal_lexical(lo).ok_or(OVERFLOW)?));
+                facets.push_str(&format!(" xsd:minExclusive {}", numeric_bound_literal(lo)));
             }
             if let Some(hi) = hi {
-                facets.push_str(&format!(" xsd:maxExclusive \"{}\"^^xsd:decimal", decimal_lexical(hi).ok_or(OVERFLOW)?));
+                facets.push_str(&format!(" xsd:maxExclusive {}", numeric_bound_literal(hi)));
             }
             let base = kind_base(level);
             let band = if facets.is_empty() { base.to_string() } else { format!("DatatypeRestriction({base}{facets})") };
@@ -714,13 +681,13 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                 None => format!("__dt__c__{band}"),
                 Some(previous) => format!("__dt__c__DataIntersectionOf({band} DataComplementOf({}))", kind_base(previous)),
             };
-            // Decimals lie in the band unless a decimal kind lies below it.
-            let (rep, rule) = match below {
-                None => (any_between(lo, hi).ok_or(OVERFLOW)?, None),
-                Some(0) => (noninteger_between(lo, hi).ok_or(OVERFLOW)?, None),
-                Some(_) => (any_between(lo, hi).ok_or(OVERFLOW)?, Some(level)),
-            };
-            cells.push(Cell { name, rep: Val::Num(rep), level: rule, point: false, size: u128::MAX });
+            cells.push(Cell {
+                name,
+                rep: Val::Num(Rat::from_int(0)),
+                decimal_band: Some((level, lo.copied(), hi.copied())),
+                point: false,
+                size: u128::MAX,
+            });
             below = Some(level);
         }
         Ok(())
@@ -728,22 +695,58 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
     let mut previous: Option<Rat> = None;
     for cut in &cuts {
         gap(previous.as_ref(), Some(cut), &mut cells)?;
-        cells.push(Cell { name: numeric_value_name(cut).ok_or(OVERFLOW)?, rep: Val::Num(*cut), level: None, point: true, size: 1 });
+        cells.push(Cell { name: numeric_value_name(cut), rep: Val::Num(*cut), decimal_band: None, point: true, size: 1 });
         previous = Some(*cut);
     }
     gap(previous.as_ref(), None, &mut cells)?;
     Ok(cells)
 }
 
+/// Whether the open gap `(lo, hi)` between consecutive cuts lies inside the
+/// bounds of `range` (`Some(true)`), outside (`Some(false)`), or straddles an
+/// endpoint (`None`).
+fn gap_in_num_bounds(lo: Option<&Rat>, hi: Option<&Rat>, range: &NumRange) -> Option<bool> {
+    if let Some((b, _)) = &range.min {
+        match lo {
+            Some(l) if b.le(l)? => {}
+            _ => {
+                if hi.is_some_and(|h| h.le(b) == Some(true)) {
+                    return Some(false);
+                }
+                return None;
+            }
+        }
+    }
+    if let Some((b, _)) = &range.max {
+        match hi {
+            Some(h) if h.le(b)? => {}
+            _ => {
+                if lo.is_some_and(|l| b.le(l) == Some(true)) {
+                    return Some(false);
+                }
+                return None;
+            }
+        }
+    }
+    Some(true)
+}
+
 /// Membership of a whole cell in an atomic range (see `Cell`).
 fn cell_member(cell: &Cell, range: &DRange) -> Option<bool> {
-    match cell.level {
+    match cell.decimal_band {
         None => val_in_range(&cell.rep, range),
-        Some(level) => match range {
+        Some((level, lo, hi)) => match range {
+            DRange::Top => Some(true),
             DRange::Named(datatype) if datatype.part == Partition::Numeric =>
                 Some(kind_level(datatype.kind, datatype.integral) >= level),
-            DRange::Num(_) => Some(false),
-            DRange::Named(_) | DRange::Float(_) => Some(false),
+            DRange::Num(r) => {
+                if kind_level(r.base_kind, r.integral) < level {
+                    Some(false)
+                } else {
+                    gap_in_num_bounds(lo.as_ref(), hi.as_ref(), r)
+                }
+            }
+            DRange::Named(_) | DRange::Float(_) | DRange::Time(_) | DRange::Lang(_) => Some(false),
             _ => None,
         },
     }
@@ -796,7 +799,7 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
         let (from, to) = (window[0], window[1]);
         let first = FloatRange::unrank(from as u64, part);
         if to - from == 1 {
-            cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, first)), rep: ieee_value(part, first), level: None, point: true, size: 1 });
+            cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, first)), rep: ieee_value(part, first), decimal_band: None, point: true, size: 1 });
         } else {
             let last = FloatRange::unrank((to - 1) as u64, part);
             let datatype = if part == Partition::Float32 { "xsd:float" } else { "xsd:double" };
@@ -807,12 +810,12 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
                 Some(DRange::Float(range)) if range.lo as u128 == from && range.hi as u128 == to - 1 && !range.nan => {}
                 _ => return Err("an IEEE cell that its facet name does not denote exactly"),
             }
-            cells.push(Cell { name, rep: ieee_value(part, first), level: None, point: false, size: to - from });
+            cells.push(Cell { name, rep: ieee_value(part, first), decimal_band: None, point: false, size: to - from });
         }
     }
     if intervals.iter().any(|range| range.nan) {
         let nan = if part == Partition::Float32 { f32::NAN.to_bits() as u64 } else { f64::NAN.to_bits() };
-        cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, nan)), rep: ieee_value(part, nan), level: None, point: true, size: 1 });
+        cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, nan)), rep: ieee_value(part, nan), decimal_band: None, point: true, size: 1 });
     }
     Ok(cells)
 }
@@ -873,7 +876,7 @@ fn time_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                         TimeRange { zoned: Axis::none(), local: axis })
                 };
                 denotes(&name, &expected).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&rep, zoned)), level: None, point: false, size: u128::MAX });
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&rep, zoned)), decimal_band: None, point: false, size: u128::MAX });
             }
             let Some(cut) = cut else { break };
             let at = Axis { present: true, min: Some((cut.clone(), true)), max: Some((cut.clone(), true)) };
@@ -881,12 +884,12 @@ fn time_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
             if zoned {
                 let name = format!("__dt__c__DatatypeRestriction(xsd:dateTimeStamp xsd:minInclusive {lexical} xsd:maxInclusive {lexical})");
                 denotes(&name, &TimeRange { zoned: at, local: Axis::none() }).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, true)), level: None, point: false,
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, true)), decimal_band: None, point: false,
                     size: time::VALUES_PER_INSTANT });
             } else {
                 let name = format!("__dt__val__{lexical}");
                 denotes(&name, &TimeRange { zoned: Axis::none(), local: at }).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, false)), level: None, point: true, size: 1 });
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, false)), decimal_band: None, point: true, size: 1 });
             }
             previous = Some(cut);
         }
@@ -1083,5 +1086,43 @@ mod tests {
         // Every cell name denotes its cell (checked in `time_cells`), and
         // the cell relations were emitted.
         assert!(!vocabulary.extra.is_empty());
+    }
+
+    #[test]
+    fn real_and_rational_facet_intervals_get_exact_cells() {
+        let _test_env = crate::test_env::read();
+        // STATO/PSDO shape: integer, int <= 5, and owl:real[-1, 1] in one role group.
+        let real_unit = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minInclusive \"-1\"^^xsd:integer) DatatypeRestriction(owl:real xsd:maxInclusive \"1\"^^xsd:integer))";
+        let int_le5 = "__dt__c__DatatypeRestriction(xsd:int xsd:maxInclusive \"5\"^^xsd:integer)";
+        let names = set(&["__dt__integer", int_le5, real_unit]);
+        let vocabulary = expand(&names, None);
+        assert!(vocabulary.undecided.is_empty(), "{:?}", vocabulary.undecided);
+        assert!(vocabulary.decimal_celled_groups.contains(&0));
+        let real_band = "__dt__c__DataIntersectionOf(DatatypeRestriction(owl:real xsd:minExclusive \"-1\"^^xsd:decimal xsd:maxExclusive \"1\"^^xsd:decimal) DataComplementOf(xsd:integer))";
+        assert!(vocabulary.names.contains(real_band), "{:?}", vocabulary.names);
+        assert!(vocabulary.names.contains("__dt__val__\"-1\"^^xsd:integer"));
+        assert!(vocabulary.names.contains("__dt__val__\"0\"^^xsd:integer"));
+        assert!(vocabulary.names.contains("__dt__val__\"1\"^^xsd:integer"));
+
+        // All four strata together with a non-decimal rational endpoint (1/3).
+        let dec_01 = "__dt__c__DatatypeRestriction(xsd:decimal xsd:minInclusive \"0\"^^xsd:decimal xsd:maxInclusive \"1\"^^xsd:decimal)";
+        let rat_mid = "__dt__c__DatatypeRestriction(owl:rational xsd:minInclusive \"1/3\"^^owl:rational xsd:maxInclusive \"2/3\"^^owl:rational)";
+        let real_01 = "__dt__c__DatatypeRestriction(owl:real xsd:minInclusive \"0\"^^xsd:integer xsd:maxInclusive \"1\"^^xsd:integer)";
+        let four = set(&["__dt__integer", dec_01, rat_mid, real_01]);
+        let voc4 = expand(&four, None);
+        assert!(voc4.undecided.is_empty(), "{:?}", voc4.undecided);
+        assert!(voc4.names.contains("__dt__val__\"1/3\"^^owl:rational"), "{:?}", voc4.names);
+        assert!(voc4.names.iter().any(|n| n.contains("DataComplementOf(xsd:decimal)")), "{:?}", voc4.names);
+        assert!(voc4.names.iter().any(|n| n.contains("DataComplementOf(owl:rational)")), "{:?}", voc4.names);
+        // 1/3 is excluded from xsd:decimal[0, 1] and included in owl:rational[1/3, 2/3].
+        let third = "__dt__val__\"1/3\"^^owl:rational";
+        assert!(voc4.extra.iter().any(|c| c.head.is_empty() && c.body.len() == 2
+            && c.body.iter().any(|a| matches!(a, crate::frontend::clauses::Atom::Concept(n, _) if n == third))
+            && c.body.iter().any(|a| matches!(a, crate::frontend::clauses::Atom::Concept(n, _) if n == dec_01))));
+        assert!(voc4.extra.iter().any(|c| matches!(
+            (c.body.as_slice(), c.head.as_slice()),
+            ([crate::frontend::clauses::Atom::Concept(b, _)], [crate::frontend::clauses::Atom::Concept(h, _)])
+                if b == third && h == rat_mid
+        )));
     }
 }

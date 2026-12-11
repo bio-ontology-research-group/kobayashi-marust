@@ -93,7 +93,9 @@ fn num_bounds_cross(range: &DRange) -> bool {
     match (&r.min, &r.max) {
         (Some((lo, lo_inclusive)), Some((hi, hi_inclusive))) => match super::rat_cmp(lo, hi) {
             Some(std::cmp::Ordering::Greater) => true,
-            Some(std::cmp::Ordering::Equal) => !(*lo_inclusive && *hi_inclusive),
+            Some(std::cmp::Ordering::Equal) => {
+                !(*lo_inclusive && *hi_inclusive) || (r.base_kind == "decimal" && !lo.is_decimal())
+            }
             _ => false,
         },
         _ => false,

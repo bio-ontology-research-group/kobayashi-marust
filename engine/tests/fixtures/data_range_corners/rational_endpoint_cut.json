@@ -1,0 +1,1 @@
+{"ontology": "rational_endpoint_cut.ofn", "consistent": true, "subsumptions": [["RatPointOne", "ThirdVal"], ["RealPointThird", "ThirdVal"]], "unsatisfiable": ["DecPointEmpty", "DisjointCut", "RatPointTwoUnsat"]}

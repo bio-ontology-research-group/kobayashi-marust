@@ -765,11 +765,10 @@ one IEEE width, `expand` cuts the partition at every range endpoint:
 
 Every atomic range of the group contains a whole cell or none of it (the
 cuts are its endpoints, and its kind is one of the bands), so a
-representative decides the membership of the cell (`cell_member`; bands of
-non-decimal rationals and of irrationals are decided by kind, which is exact
-because only the unbounded named types `owl:rational` and `owl:real` have
-those kinds; a facet interval over them next to another decimal-tower range
-is reported). The frontend emits `c → R` or `c ∧ R → ⊥` for every cell `c`
+representative or exact interval-plus-stratum containment decides the
+membership of the cell (`cell_member` checks `kind_level >= level` and open
+gap containment `(lo, hi) ⊆ I` for dense bands over `xsd:decimal`,
+`owl:rational` and `owl:real`, with no midpoint arithmetic). The frontend emits `c → R` or `c ∧ R → ⊥` for every cell `c`
 and atomic range `R` of the group, the cover `R → ⋁{c ⊆ R}` for every range
 of the partition, and `c ∧ c' → ⊥` for distinct cells (point cells are
 values, separated by the value relations). Groups whose numeric ranges are
@@ -929,6 +928,37 @@ values a count needs. Labels that meet no range of the width are not
 constrained by it. The path is skipped when a complement of the width is
 present, and it returns "not applicable" (the enumeration runs) when the
 cover condition fails. Unit tests: `frontend::datatypes::ieee_cells_by_atoms_tests`.
+
+**Native bridge: full decimal tower (`owl:real`, `owl:rational`, dense bands)**
+(2026-12-11, `psdo`/`stato`). *Defect.* Both `psdo` and `stato` combine
+body-sensitive `xsd:integer` and `xsd:int <= 5` with `owl:real[-1, 1]` on
+`obo:STATO_0000129`. `vocabulary::decimal_cells` refused facet intervals over
+`owl:real` and `owl:rational` next to another decimal-tower range, and the
+bridge gate refused dense band cells `DataIntersectionOf(DatatypeRestriction(…),
+DataComplementOf(…))`, `owl:rational` literals, and 1-head decimal covers.
+*Fix.* (i) `vocabulary::decimal_cells` now handles `owl:rational` and `owl:real`
+facet intervals and non-decimal rational endpoints (`"num/den"^^owl:rational`),
+deciding band cell membership by stratum level and exact open-gap interval
+containment (`gap_in_num_bounds`) and skipping redundant `integral_cell_covers`
+on groups already partitioned by `decimal_cells`. (ii) `DecimalInterval` tracks
+the four disjoint OWL 2 value-space strata (`Z`, `D\Z`, `Q\D`, `R\Q`) as a
+4-bit mask: `xsd:decimal` membership checks `Rat::is_decimal()` (reduced
+denominator `2^a * 5^b`), `owl:rational` literals and frontend-generated dense
+band cells are admitted in the bridge's decimal family (while user-authored
+intersections emit definitional clauses that the bridge continues to decline),
+and `bridge_exact_decimal_cell_cover` / `bridge_decimal_cells_realizable` /
+`decimal_interval_capacity` evaluate point strata and open-gap dense strata
+(`D\Z`, `Q\D`, `R\Q`, each infinite on any nonempty open gap) without midpoint
+arithmetic. `xsd:float` and `xsd:double` remain disjoint from `owl:real` and
+from each other. (iii) `cb_to_ht::is_internal` and `calc::is_internal_concept`
+check the leading `"__"` prefix before splitting on `#` or `/` so internal
+`__dt__` names containing full IRIs or rational slashes never leak into user
+queries. Unit tests: `vocabulary::tests::real_and_rational_facet_intervals_get_exact_cells`,
+`datatypes::decimal_cell_cover_tests`,
+`bridge::tests::bridge_tbox_datatype_extension_real_interval_and_integer_overlap`,
+`bridge::tests::bridge_tbox_datatype_extension_real_rational_decimal_strata_distinct`;
+integration fixtures `real_interval_overlap`, `decimal_tower_strata`,
+`rational_endpoint_cut`.
 
 *Defer reasons.* The worker's defer error now names the gate:
 `konclude_ht bridge defer: <reason>` (thread-local note set by each gate in
@@ -1550,7 +1580,7 @@ gold: `results/agents/2026-10-30/data-values-3/`; integration test
 | corner | behaviour | probes |
 |---|---|---|
 | `DataIntersectionOf` / `DataUnionOf` / `DataComplementOf` | exact (definitional clauses, cells) | `cell_exhaust_tbox`, `bool_*`, `union_complex`, `count_complex`, `int_cell_exhaust` |
-| overlapping decimal / IEEE intervals | exact (ordered cells) | `atomic_helly`, `dense_point`, `dense_count`, `float_cells`, `float_complement`, `decimal_mixed_ok` |
+| overlapping decimal / rational / real / IEEE intervals | exact (ordered cells, 4-stratum decimal tower) | `atomic_helly`, `dense_point`, `dense_count`, `float_cells`, `float_complement`, `decimal_mixed_ok`, `real_interval_overlap`, `decimal_tower_strata`, `rational_endpoint_cut` |
 | float/double vs decimal cross-tower | exact (disjoint value spaces; decimal values outside IEEE types) | `float_decimal`, `float_value_decimal`, `integer_double_sub` |
 | string types, `rdf:PlainLiteral`, `dateTimeStamp`, binary types | exact (chain inclusions, PlainLiteral values, disjoint binary types) | `string_chain` (HermiT differs, see the fixture), `plain_literal`, `datetime_stamp`, `binary_disjoint` |
 | dateTime identity | exact (timezone kept, as HermiT) | `datetime_offset` |

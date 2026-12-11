@@ -1088,11 +1088,13 @@ fn pure_datatype_relation_is_exact(tin: &TInput, clause: &HtClause) -> bool {
                 crate::frontend::datatypes::bridge_exact_atomic_subsumed(sub_name, sup_name)
                     == Some(true)
                     || crate::frontend::datatypes::bridge_exact_integral_cover(sub_name, &[sup_name])
+                    || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(sub_name, &[sup_name])
             }
             // A one-value range (e.g. `[0,0]`) is covered by its value cell.
             (false, true) => crate::frontend::datatypes::bridge_exact_atomic_subsumed(sub_name, sup_name)
                 == Some(true)
-                || crate::frontend::datatypes::bridge_exact_integral_cover(sub_name, &[sup_name]),
+                || crate::frontend::datatypes::bridge_exact_integral_cover(sub_name, &[sup_name])
+                || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(sub_name, &[sup_name]),
         };
     }
     // The excluded middle `→ ¬A(x) ∨ A(x)` of an admitted complement.
@@ -3431,6 +3433,23 @@ fn datatype_role_groups_of(tin: &TInput) -> Vec<std::collections::HashSet<String
         out.push(Set::new());
     }
     for group in &mut out {
+        // Operands of admitted complements and unions can label a node of this
+        // group via excluded middle or union cover (`vocabulary::expand`).
+        loop {
+            let before = group.len();
+            let current: Vec<String> = group.iter().cloned().collect();
+            for name in current {
+                if let Some(operand) = crate::frontend::datatypes::bridge_exact_complement_operand(&name) {
+                    group.insert(operand);
+                }
+                if let Some(members) = crate::frontend::datatypes::union_member_names(&name) {
+                    group.extend(members);
+                }
+            }
+            if group.len() == before {
+                break;
+            }
+        }
         group.extend(unplaced.iter().cloned());
     }
     out
@@ -10730,6 +10749,13 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         algo.conf_dependency_backtracking = true;
         algo.conf_dependency_backjumping = true;
     }
+    if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
+        // Mirror `KM_TRIGGER_ABSORB` (line 9224) when source-mode trigger
+        // absorption is selected programmatically without the env var:
+        // complete per-alternative COW restores are required for sound sibling
+        // isolation on source terminologies.
+        algo.conf_inprocess_cow = true;
+    }
     if bridged.has_native_nominals() && !independent_abox_elided {
         // Forced singleton merges can cross an OR alternative. Full in-process
         // COW is the existing complete restore mechanism for those writes.
@@ -11233,6 +11259,9 @@ fn reset_classification_algorithm_on_retained_base(
     let branch_learning = std::mem::take(&mut algo.or_branch_learning_stats);
     let mut fresh = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut fresh);
+    if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
+        fresh.conf_inprocess_cow = true;
+    }
     fresh.singleton_concepts = bridged.singleton_concepts.clone();
     fresh.probe_budget = budget;
     fresh.conf_direct_rule_preprocessing = true;
@@ -11730,6 +11759,9 @@ fn reset_probe_env_impl(
     };
     let mut a = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut a);
+    if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
+        a.conf_inprocess_cow = true;
+    }
     a.singleton_concepts = bridged.singleton_concepts.clone();
     a.probe_budget = budget;
     a.conf_direct_rule_preprocessing = direct_rule_preprocessing;
@@ -27199,6 +27231,90 @@ mod tests {
             SubClassOf(<http://x#A> DataMaxCardinality(0 <http://x#p> xsd:positiveInteger))"#)
             .expect("an infinite decimal-tower cell is admitted");
         assert!(!result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#A")));
+    }
+
+    #[test]
+    fn bridge_tbox_datatype_extension_real_interval_and_integer_overlap() {
+        let _test_env = crate::test_env::write();
+        // STATO/PSDO pattern: body-sensitive `xsd:integer` and `xsd:int <= 5`
+        // alongside `owl:real[-1, 1]` on one data property.
+        // - `A`: functional `p`, value in `integer` AND `owl:real[-1, 1]` AND NOT in `int <= 5` -> UNSAT
+        //   (every integer in [-1, 1] is in [-2^31, 5]).
+        // - `B`: functional `p`, value in `owl:real[-1, 1]` AND NOT in `int <= 5` -> SAT
+        //   (any non-integer real in (-1, 1), e.g. 0.5 or sqrt(2)/2, satisfies it).
+        // - `C`: `=1 p integer` and `∃p.owl:real[-1, 1]` and `∃p.(int <= 5)` -> SAT.
+        let axioms = r#"
+            Declaration(Class(<http://x#A>)) Declaration(Class(<http://x#B>))
+            Declaration(Class(<http://x#C>)) Declaration(Class(<http://x#D>))
+            FunctionalDataProperty(<http://x#p>)
+            SubClassOf(<http://x#A> DataSomeValuesFrom(<http://x#p> xsd:integer))
+            SubClassOf(<http://x#A> DataSomeValuesFrom(<http://x#p> DataIntersectionOf(
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "-1"^^xsd:integer)
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:maxInclusive "1"^^xsd:integer))))
+            SubClassOf(<http://x#A> DataMaxCardinality(0 <http://x#p> DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+            SubClassOf(<http://x#B> DataSomeValuesFrom(<http://x#p> DataIntersectionOf(
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "-1"^^xsd:integer)
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:maxInclusive "1"^^xsd:integer))))
+            SubClassOf(<http://x#B> DataMaxCardinality(0 <http://x#p> DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+            SubClassOf(<http://x#C> DataExactCardinality(1 <http://x#p> xsd:integer))
+            SubClassOf(<http://x#C> DataSomeValuesFrom(<http://x#p> DataIntersectionOf(
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "-1"^^xsd:integer)
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:maxInclusive "1"^^xsd:integer))))
+            EquivalentClasses(<http://x#D> DataSomeValuesFrom(<http://x#p> DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+        "#;
+        let (input, evidence, result) = tbox_extension_classify(axioms)
+            .expect("owl:real facet interval with integer overlap is admitted by the bridge");
+        let a = tbox_extension_class(&input, &evidence, "#A");
+        let b = tbox_extension_class(&input, &evidence, "#B");
+        let c = tbox_extension_class(&input, &evidence, "#C");
+        let d = tbox_extension_class(&input, &evidence, "#D");
+        assert_eq!(input.queries.len(), 4, "internal __dt__ full-IRI names must stay out of queries");
+        assert!(result.unsatisfiable.contains(&a), "integer ∩ real[-1,1] ⊆ int<=5");
+        assert!(!result.unsatisfiable.contains(&b), "non-integer reals in (-1,1) avoid int<=5");
+        assert!(!result.unsatisfiable.contains(&c));
+        assert!(result.subsumptions.contains(&(c, d)), "functional p + integer + real[-1,1] entails int<=5");
+        assert!(!result.subsumptions.contains(&(b, d)));
+    }
+
+    #[test]
+    fn bridge_tbox_datatype_extension_real_rational_decimal_strata_distinct() {
+        let _test_env = crate::test_env::write();
+        // Verify OWL 2 value space strict inclusions Z ⊂ D ⊂ Q ⊂ R and
+        // disjointness from xsd:float and xsd:double on the bridge route.
+        let axioms = r#"
+            Declaration(Class(<http://x#IrrSat>))
+            Declaration(Class(<http://x#NonDecRatSat>))
+            Declaration(Class(<http://x#DecNotRatUnsat>))
+            Declaration(Class(<http://x#ThirdInDecUnsat>))
+            Declaration(Class(<http://x#RealFloatUnsat>))
+            Declaration(Class(<http://x#RealDoubleUnsat>))
+            FunctionalDataProperty(<http://x#p>)
+            SubClassOf(<http://x#IrrSat> DataSomeValuesFrom(<http://x#p>
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1"^^xsd:integer)))
+            SubClassOf(<http://x#IrrSat> DataMaxCardinality(0 <http://x#p> <http://www.w3.org/2002/07/owl#rational>))
+            SubClassOf(<http://x#NonDecRatSat> DataSomeValuesFrom(<http://x#p>
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#rational> xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1"^^xsd:integer)))
+            SubClassOf(<http://x#NonDecRatSat> DataMaxCardinality(0 <http://x#p> xsd:decimal))
+            SubClassOf(<http://x#DecNotRatUnsat> DataSomeValuesFrom(<http://x#p>
+                DatatypeRestriction(xsd:decimal xsd:minInclusive "0"^^xsd:decimal xsd:maxInclusive "1"^^xsd:decimal)))
+            SubClassOf(<http://x#DecNotRatUnsat> DataMaxCardinality(0 <http://x#p> <http://www.w3.org/2002/07/owl#rational>))
+            SubClassOf(<http://x#ThirdInDecUnsat> DataHasValue(<http://x#p> "1/3"^^<http://www.w3.org/2002/07/owl#rational>))
+            SubClassOf(<http://x#ThirdInDecUnsat> DataAllValuesFrom(<http://x#p> xsd:decimal))
+            SubClassOf(<http://x#RealFloatUnsat> DataSomeValuesFrom(<http://x#p>
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1"^^xsd:integer)))
+            SubClassOf(<http://x#RealFloatUnsat> DataSomeValuesFrom(<http://x#p> xsd:float))
+            SubClassOf(<http://x#RealDoubleUnsat> DataSomeValuesFrom(<http://x#p>
+                DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1"^^xsd:integer)))
+            SubClassOf(<http://x#RealDoubleUnsat> DataSomeValuesFrom(<http://x#p> xsd:double))
+        "#;
+        let (input, evidence, result) = tbox_extension_classify(axioms)
+            .expect("decimal tower with rational/real/float/double is admitted");
+        assert!(!result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#IrrSat")));
+        assert!(!result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#NonDecRatSat")));
+        assert!(result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#DecNotRatUnsat")));
+        assert!(result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#ThirdInDecUnsat")));
+        assert!(result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#RealFloatUnsat")));
+        assert!(result.unsatisfiable.contains(&tbox_extension_class(&input, &evidence, "#RealDoubleUnsat")));
     }
 
     #[test]

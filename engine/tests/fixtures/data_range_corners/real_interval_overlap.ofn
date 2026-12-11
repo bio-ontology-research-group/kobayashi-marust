@@ -1,0 +1,21 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://e.org/p/real_interval_overlap>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(DataProperty(:p))
+FunctionalDataProperty(:p)
+SubClassOf(:A DataSomeValuesFrom(:p xsd:integer))
+SubClassOf(:A DataSomeValuesFrom(:p DataIntersectionOf(
+  DatatypeRestriction(owl:real xsd:minInclusive "-1"^^xsd:integer)
+  DatatypeRestriction(owl:real xsd:maxInclusive "1"^^xsd:integer))))
+SubClassOf(:A DataMaxCardinality(0 :p DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+SubClassOf(:B DataSomeValuesFrom(:p DataIntersectionOf(
+  DatatypeRestriction(owl:real xsd:minInclusive "-1"^^xsd:integer)
+  DatatypeRestriction(owl:real xsd:maxInclusive "1"^^xsd:integer))))
+SubClassOf(:B DataMaxCardinality(0 :p DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+SubClassOf(:C DataExactCardinality(1 :p xsd:integer))
+SubClassOf(:C DataSomeValuesFrom(:p DataIntersectionOf(
+  DatatypeRestriction(owl:real xsd:minInclusive "-1"^^xsd:integer)
+  DatatypeRestriction(owl:real xsd:maxInclusive "1"^^xsd:integer))))
+EquivalentClasses(:D DataSomeValuesFrom(:p DatatypeRestriction(xsd:int xsd:maxInclusive "5"^^xsd:integer)))
+)
