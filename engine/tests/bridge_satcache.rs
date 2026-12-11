@@ -175,6 +175,9 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // satisfiable expander cache (e5c41ad0) also recover these
         // fixtures; the control restores Konclude's former test.
         ("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"),
+        // Learned unsat-cache nogoods can also recover the refutation; keep
+        // the cache off so the control isolates the former absorption bug.
+        ("KM_HT_NO_UNSATCACHE", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));
@@ -209,6 +212,7 @@ fn ore12128_reduction_with_the_cache_and_without_the_self_gate() {
         // encoding (`⊤ ⊑ ≤1 R`) and blocker candidate order.
         env.push(("KM_BRIDGE_FUNCTIONAL_ON_TOP", "1"));
         env.push(("KM_HT_NO_CORE_BLOCKING_MARK", "1"));
+        env.push(("KM_HT_NO_UNSATCACHE", "1"));
         assert_ne!(
             normalise(&classify(&path, &env)),
             want,

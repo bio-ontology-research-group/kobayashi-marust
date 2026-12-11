@@ -9207,22 +9207,17 @@ pub fn configure_default_blocking(algo: &mut CompletionTaskHandleAlgorithm) {
     {
         algo.conf_inprocess_cow = true;
     }
-    // KM_HT_UNSATCACHE (opt-in, composable with DDB/COW): Konclude's
-    // unsatisfiable-cache LEARNING — the search-volume lever the 2026-07-09
-    // COW+DDB measurement demands. The write side is u29's clashedBacktracking
-    // (`writeClashDescriptorsToCache`, cpp 6844/7009/7056/7332 — already
-    // ported and called; it no-ops without an installed handler), validated by
+    // Konclude's unsatisfiable-cache learning (`writeClashDescriptorsToCache`
+    // in u29 + `testIndividualNodeUnsatisfiableCached` in u21). Validated by
     // u22's guards (single node level, terminology concepts only, no nominals,
-    // no atomic clash) so an entry is a self-contained label subset that is
-    // unsatisfiable wrt the TBox — a learned nogood, valid across probes. The
-    // read side is `testIndividualNodeUnsatisfiableCached` (u21, cpp
-    // 4363–4392) probed at Konclude's rule points (OR disjunct addition,
-    // SOME/ATLEAST successor generation, at-most init/merge — the constant
-    // `CGenerativeNonDeterministicUnsatisfiableCacheRetrievalStrategy`).
-    // Konclude runs both ON by default (u31 cpp 604–697). The write side only
-    // fires inside DDB's tracked-clash analysis, so this is inert without
-    // KM_HT_DDB; the intended production combo is COW+DDB+UNSATCACHE.
-    if std::env::var_os("KM_HT_UNSATCACHE").is_some() {
+    // no atomic clash, no unrestored advances) so every entry is a learned
+    // TBox nogood valid across probes. Enabled by default whenever DDB is
+    // active (matching Konclude's u31 defaults), with `KM_HT_NO_UNSATCACHE` as
+    // a diagnostic opt-out and `KM_HT_UNSATCACHE` as an explicit opt-in.
+    if std::env::var_os("KM_HT_UNSATCACHE").is_some()
+        || (algo.conf_dependency_backjumping
+            && std::env::var_os("KM_HT_NO_UNSATCACHE").is_none())
+    {
         algo.conf_write_unsat_caching = true;
         algo.conf_test_occur_unsat_cached = true;
     }
@@ -10681,7 +10676,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     let mut ctx = CalculationAlgorithmContextBase::new();
     ctx.base.used_concept_priority_strategy =
         Some(ConceptProcessingPriorityStrategy::new_concrete_operator());
-    if std::env::var_os("KM_HT_UNSATCACHE").is_some() {
+    if algo.conf_write_unsat_caching {
         install_bridge_unsat_cache(&mut ctx);
     }
     let top = {
@@ -18882,7 +18877,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         && fork_resume_allowed
                         && leaf_is_deterministic;
                     if resume_fork {
-                        let fork_databox = algo.first_fork_databox.take()?;
+                        let mut fork_databox = algo.first_fork_databox.take()?;
+                        fork_databox.rem_con_des.clear();
                         ctx.base.used_processing_data_box = *fork_databox;
                     }
                     // The OR descriptor is consumed BEFORE its alternative
@@ -18992,7 +18988,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                 ctx.pop_branch_epoch();
                             }
                             ctx.clear_pending_signal();
-                            ctx.base.used_processing_data_box = databox;
+                            let mut restored_databox = databox;
+                            restored_databox.rem_con_des.clear();
+                            ctx.base.used_processing_data_box = restored_databox;
                             ctx.base.used_branch_tree_node = used_branch;
                             ctx.branch_tree_node = branch;
                             ctx.base.set_current_individual_node(NodeId::NONE);
@@ -21324,8 +21322,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     if progress {
         if let Some(state) = ctx.base.take_used_unsatisfiable_cache_handler() {
             eprintln!(
-                "BRIDGE-CLASSIFY unsatcache: {} lines written, {} read hits",
-                state.handler.stat_write_count, state.handler.stat_hit_count
+                "BRIDGE-CLASSIFY unsatcache: {} lines written ({} unique), {} read hits (precheck={}, hash={})",
+                state.handler.stat_write_count,
+                state.handler.stat_unique_writes,
+                state.handler.stat_hit_count,
+                state.handler.stat_precheck_hits,
+                state.handler.stat_hash_hits,
             );
             ctx.base.restore_used_unsatisfiable_cache_handler(state);
         }

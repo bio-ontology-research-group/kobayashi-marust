@@ -33,8 +33,14 @@ pub struct UnsatisfiableCacheHandler {
     /// classification. Lives on the handler so it survives the per-probe env
     /// reset (the handler is CARRIED, see `reset_probe_env`).
     pub stat_write_count: u64,
+    /// KM diagnostics: unique (new) cache lines inserted into the trie.
+    pub stat_unique_writes: u64,
     /// KM diagnostics: read probes answered "cached unsatisfiable".
     pub stat_hit_count: u64,
+    /// KM diagnostics: hits via exact-tag precheck.
+    pub stat_precheck_hits: u64,
+    /// KM diagnostics: hits via trie hash lookup.
+    pub stat_hash_hits: u64,
 }
 
 impl Default for UnsatisfiableCacheHandler {
@@ -45,7 +51,10 @@ impl Default for UnsatisfiableCacheHandler {
             conf_concept_data_unsatisfiable_precheck: true,
             unsat_item_list: Vec::new(),
             stat_write_count: 0,
+            stat_unique_writes: 0,
             stat_hit_count: 0,
+            stat_precheck_hits: 0,
+            stat_hash_hits: 0,
         }
     }
 }
@@ -114,7 +123,7 @@ impl UnsatisfiableCacheHandler {
         if self.conf_concept_data_unsatisfiable_precheck {
             let precheck = self.collect_concept_data_unsatisfiable_precheck(
                 con_des_linker,
-                last_con_des,
+                &mut last_con_des,
                 last_ret_caching_tag,
                 calc_alg_context,
             );
@@ -134,6 +143,7 @@ impl UnsatisfiableCacheHandler {
                 )
             {
                 self.stat_hit_count += 1;
+                self.stat_precheck_hits += 1;
                 return true;
             }
         }
@@ -148,6 +158,7 @@ impl UnsatisfiableCacheHandler {
             ) {
                 HashCachedUnsatisfiableResult::Unsatisfiable => {
                     self.stat_hit_count += 1;
+                    self.stat_hash_hits += 1;
                     return true;
                 }
                 HashCachedUnsatisfiableResult::CheckedSatisfiable => {
@@ -216,6 +227,9 @@ impl UnsatisfiableCacheHandler {
                 .clash_desc(tracked_it)
                 .get_next_descriptor();
         }
+        self.unsat_item_list
+            .sort_unstable_by_key(|v| (v.first, v.second, v.third));
+        self.unsat_item_list.dedup();
 
         let written = self.write_unsat_item_list_to_cache(calc_alg_context, cache_context);
         if written {
@@ -254,7 +268,7 @@ impl UnsatisfiableCacheHandler {
     }
 
     fn write_unsat_item_list_to_cache(
-        &self,
+        &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
         cache_context: &mut CacheContext,
     ) -> bool {
@@ -266,6 +280,7 @@ impl UnsatisfiableCacheHandler {
             .unsat_cache_writers
             .get(self.occur_unsat_cache_writer)
             .cache;
+        let before_tag = cache_context.unsat_caches.get(cache).get_current_caching_tag();
         let CacheContext {
             unsat_caches,
             unsat_cache_entries,
@@ -274,14 +289,19 @@ impl UnsatisfiableCacheHandler {
             unsat_cache_readers,
             ..
         } = cache_context;
-        unsat_caches.get_mut(cache).process_customs_events(
+        let ok = unsat_caches.get_mut(cache).process_customs_events(
             &self.unsat_item_list,
             unsat_cache_entries,
             unsat_cache_entries_hashes,
             unsat_cache_update_slot_items,
             unsat_cache_readers,
             &mut calc_alg_context.base.ontology_arenas,
-        )
+        );
+        let after_tag = unsat_caches.get(cache).get_current_caching_tag();
+        if after_tag > before_tag {
+            self.stat_unique_writes += 1;
+        }
+        ok
     }
 
     fn get_hash_cached_unsatisfiable_clashes(
@@ -296,7 +316,12 @@ impl UnsatisfiableCacheHandler {
         let mut con_set_it = calc_alg_context
             .process_context()
             .label_set(label_set)
-            .get_concept_label_set_iterator(true, false, false);
+            .get_concept_label_set_iterator_in_context(
+                calc_alg_context.process_context(),
+                true,
+                false,
+                false,
+            );
         while con_set_it.has_next() {
             let con_des = con_set_it.get_concept_descriptor();
             if self
@@ -346,20 +371,29 @@ impl UnsatisfiableCacheHandler {
 
         match unsat_items {
             Some(unsat_items) => {
-                for cache_value in unsat_items {
+                let mut matched_clashes = ClashDescId::NONE;
+                let mut matched_count = 0usize;
+                for cache_value in &unsat_items {
+                    let expected_neg = cache_value.get_cache_value_identifier()
+                        == CacheValueIdentifier::CacheValTagAndNegatedConcept as Cint64;
                     let mut con_des = ConDescId::NONE;
                     let mut dep_track_point = TrackPointId::NONE;
-                    if calc_alg_context
-                        .process_context()
-                        .label_set(label_set)
-                        .get_concept_descriptor_by_tag(
-                            cache_value.get_tag(),
-                            &mut con_des,
-                            &mut dep_track_point,
-                        )
-                    {
-                        *clash_descriptors = self.create_clashed_concept_descriptor(
-                            *clash_descriptors,
+                    let found = {
+                        let proc_ctx = calc_alg_context.process_context();
+                        proc_ctx
+                            .label_set(label_set)
+                            .get_concept_descriptor_by_tag_in_context(
+                                proc_ctx,
+                                cache_value.get_tag(),
+                                &mut con_des,
+                                &mut dep_track_point,
+                            )
+                            && proc_ctx.con_desc(con_des).is_negated() == expected_neg
+                    };
+                    if found {
+                        matched_count += 1;
+                        matched_clashes = self.create_clashed_concept_descriptor(
+                            matched_clashes,
                             individual_node,
                             con_des,
                             dep_track_point,
@@ -367,7 +401,13 @@ impl UnsatisfiableCacheHandler {
                         );
                     }
                 }
-                HashCachedUnsatisfiableResult::Unsatisfiable
+                if matched_count == unsat_items.len() && matched_count > 0 {
+                    *clash_descriptors =
+                        self.append_clash_chain(matched_clashes, *clash_descriptors, calc_alg_context);
+                    HashCachedUnsatisfiableResult::Unsatisfiable
+                } else {
+                    HashCachedUnsatisfiableResult::CheckedSatisfiable
+                }
             }
             None => HashCachedUnsatisfiableResult::CheckedSatisfiable,
         }
@@ -382,7 +422,7 @@ impl UnsatisfiableCacheHandler {
     fn collect_concept_data_unsatisfiable_precheck(
         &self,
         con_des_linker: ConDescId,
-        last_con_des: ConDescId,
+        last_con_des: &mut ConDescId,
         last_ret_caching_tag: Cint64,
         calc_alg_context: &CalculationAlgorithmContextBase,
     ) -> ConceptDataUnsatisfiablePrecheck {
@@ -392,7 +432,7 @@ impl UnsatisfiableCacheHandler {
         let mut poss_cached_count: Cint64 = 0;
 
         let mut con_des_it = con_des_linker;
-        while con_des_it.is_some() && last_con_des != con_des_it {
+        while con_des_it.is_some() && *last_con_des != con_des_it {
             let con_des = calc_alg_context.process_context().con_desc(con_des_it);
             let concept = con_des.get_concept();
             let con_neg = con_des.is_negated();
@@ -421,6 +461,7 @@ impl UnsatisfiableCacheHandler {
                             last_ret_caching_tag + 1,
                         ) {
                             poss_cached_count += 1;
+                            *last_con_des = ConDescId::NONE;
                         }
                     }
                 }
@@ -486,7 +527,12 @@ impl UnsatisfiableCacheHandler {
         let mut con_set_it = calc_alg_context
             .process_context()
             .label_set(label_set)
-            .get_concept_label_set_iterator(false, true, false);
+            .get_concept_label_set_iterator_in_context(
+                calc_alg_context.process_context(),
+                false,
+                true,
+                false,
+            );
         while con_set_it.has_next() {
             let con_des = con_set_it.get_concept_descriptor();
             if con_des.is_some()
@@ -1143,5 +1189,110 @@ mod tests {
                 .get_concept_descriptor(),
             con_desc
         );
+    }
+
+    #[test]
+    fn unsat_cache_handler_distinct_nogoods_do_not_collide_in_precheck() {
+        let _test_env = crate::test_env::read();
+        let (mut cache_context, reader, writer) = cache_context_with_current_tag(0);
+        let mut calc = CalculationAlgorithmContextBase::new();
+
+        let make_concept = |calc: &mut CalculationAlgorithmContextBase, tag: Cint64| {
+            let mut c = Concept::new();
+            c.set_concept_tag(tag);
+            calc.base.ontology_arenas.alloc_concept(c)
+        };
+        let ca = make_concept(&mut calc, 10);
+        let cx = make_concept(&mut calc, 20);
+        let cb = make_concept(&mut calc, 30);
+        let cy = make_concept(&mut calc, 40);
+
+        // Write two disjoint size-2 nogoods: {A, X} and {B, Y}.
+        write_unsat_cache_entry(
+            &mut cache_context,
+            reader,
+            &[
+                CacheValue::new_value(10, ca.raw, CacheValueIdentifier::CacheValTagAndConcept),
+                CacheValue::new_value(20, cx.raw, CacheValueIdentifier::CacheValTagAndConcept),
+            ],
+            &mut calc,
+        );
+        write_unsat_cache_entry(
+            &mut cache_context,
+            reader,
+            &[
+                CacheValue::new_value(30, cb.raw, CacheValueIdentifier::CacheValTagAndConcept),
+                CacheValue::new_value(40, cy.raw, CacheValueIdentifier::CacheValTagAndConcept),
+            ],
+            &mut calc,
+        );
+
+        let build_node = |calc: &mut CalculationAlgorithmContextBase,
+                          concepts: &[(Id<Concept>, Cint64, TrackPointId)]| {
+            let mut label_set = ReapplyConceptLabelSet::new(0);
+            let mut head = ConDescId::NONE;
+            for &(concept, tag, tp) in concepts {
+                let mut cd = ConceptDescriptor::new();
+                cd.concept = concept;
+                cd.dep_track_point = tp;
+                cd.next = head;
+                let cd_id = calc.process_context_mut().alloc_con_desc(cd);
+                head = cd_id;
+                label_set.concept_des_dep_map.insert(
+                    tag,
+                    ConceptDescriptorDependencyReapplyData {
+                        concept_descriptor: cd_id,
+                        ..Default::default()
+                    },
+                );
+            }
+            label_set.concept_des_linker = head;
+            label_set.concept_count = concepts.len() as Cint64;
+            let ls_id = calc.process_context_mut().alloc_label_set(label_set);
+            let node = calc
+                .process_context_mut()
+                .alloc_node(IndividualProcessNode::new(Id::NONE));
+            calc.process_context_mut()
+                .node_mut(node)
+                .set_reapply_concept_label_set(ls_id);
+            node
+        };
+
+        let tp_a = TrackPointId::new(7);
+        let tp_b = TrackPointId::new(8);
+        let tp_x = TrackPointId::new(9);
+        // {A, B} is NOT a cached nogood: precheck and hash must both return false.
+        let node_ab = build_node(&mut calc, &[(ca, 10, tp_a), (cb, 30, tp_b)]);
+        let mut handler = UnsatisfiableCacheHandler::new(reader, writer);
+        let mut clash = ClashDescId::NONE;
+        assert!(
+            !handler.is_individual_node_unsatisfiable_cached(
+                node_ab,
+                &mut clash,
+                &mut calc,
+                &mut cache_context
+            ),
+            "unrelated concepts from distinct size-2 nogoods must not collide"
+        );
+        assert!(clash.is_none());
+
+        // {A, X} IS a cached nogood: hash hit must preserve real dependency track points.
+        let node_ax = build_node(&mut calc, &[(ca, 10, tp_a), (cx, 20, tp_x)]);
+        handler.conf_concept_data_unsatisfiable_precheck = false;
+        assert!(handler.is_individual_node_unsatisfiable_cached(
+            node_ax,
+            &mut clash,
+            &mut calc,
+            &mut cache_context
+        ));
+        let mut seen_tps = Vec::new();
+        let mut it = clash;
+        while it.is_some() {
+            let desc = calc.process_context().clash_desc(it);
+            seen_tps.push(desc.get_dependency_track_point());
+            it = desc.get_next_descriptor();
+        }
+        seen_tps.sort_by_key(|tp| tp.raw);
+        assert_eq!(seen_tps, vec![tp_a, tp_x]);
     }
 }

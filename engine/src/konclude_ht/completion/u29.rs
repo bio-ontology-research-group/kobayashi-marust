@@ -1401,7 +1401,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         }
                     }
                 }
-                if tracking_line.has_only_current_individual_node_level_clashes_descriptors() {
+                if all_siblings_stored_refutation
+                    && tracking_line.has_only_current_individual_node_level_clashes_descriptors()
+                {
                     self.write_clash_descriptors_to_cache_from_line(
                         tracking_line,
                         calc_alg_context,
