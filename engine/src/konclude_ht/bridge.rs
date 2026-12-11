@@ -16475,6 +16475,14 @@ fn refine_outcome_with_disjunct_choices(
     if !disjunct_choice_enabled(bridged) || outcome.sat_verdict.iter().all(Option::is_some) {
         return None;
     }
+    // A choice is made exactly where the ordinary pass counts a node as
+    // insufficient for a disjunction. Without such a node the first choice
+    // pass repeats the ordinary one and chooses nothing.
+    if ORDINARY_OR_INSUFFICIENT.with(|count| count.take()) == Some(0)
+        && std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_none()
+    {
+        return None;
+    }
     let mut bounds = DisjunctChoiceBounds::new(outcome.sat_verdict.len());
     bounds.node_limit = outcome.nodes.saturating_mul(2);
     // `KM_BRIDGE_OR_PASSES`: the passes in order, each `first`, `last` or
@@ -16505,6 +16513,12 @@ fn refine_outcome_with_disjunct_choices(
         }
     }
     Some(bounds)
+}
+
+thread_local! {
+    /// The nodes the last ordinary saturation of this thread left
+    /// insufficient for a disjunction; `None` after an unfinished run.
+    static ORDINARY_OR_INSUFFICIENT: std::cell::Cell<Option<Cint64>> = const { std::cell::Cell::new(None) };
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
@@ -17003,6 +17017,9 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     native_consistency_prefix: Option<HashMap<Cint64, Vec<(ConceptId, bool)>>>,
     association_mode: NativeSaturationAssociationMode,
 ) -> bool {
+    if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
+        ORDINARY_OR_INSUFFICIENT.with(|count| count.set(None));
+    }
     // Completion implements SELF, but approximation saturation does not yet
     // implement its backward-propagation rule. Skip the optional pass before
     // it mutates any state; the caller then uses exact completion without
@@ -17157,6 +17174,9 @@ fn run_bridged_saturation_with_native_consistency_prefix(
                 sat_algo.collect_linked_successor_nodes(&mut node, ctx, INVALID);
             }
         }
+    }
+    if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
+        ORDINARY_OR_INSUFFICIENT.with(|count| count.set(Some(sat_algo.insufficient_or_count)));
     }
     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
         eprintln!(
