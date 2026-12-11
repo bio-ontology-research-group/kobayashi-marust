@@ -3066,6 +3066,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 con_des,
                                 rest: Id::NONE,
                                 nn_decision: false,
+                                candidate: NodeId::NONE,
                             },
                         },
                         own_epoch: true,
@@ -3159,6 +3160,36 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // (`baseDepTrackPoint`), not every counted successor.
             let succ_links = self.ht_role_successor_links(*process_indi, role, calc_alg_context);
             let mut merge_causing: super::super::process::ClashDescId = Id::NONE;
+            // The decision about one successor (`AtMostMergeBranch::candidate`).
+            // The representatives are successors that cannot merge with one
+            // another, gathered in order; the candidate is the first successor
+            // that can merge with one of them, and its partners are those
+            // representatives. No candidate: no two successors can merge.
+            let canonical = nn_decision.is_none() && !super::atmost_all_pairs_enabled();
+            let mut candidate = NodeId::NONE;
+            let mut candidate_pairs: Vec<(NodeId, NodeId)> = Vec::new();
+            let mut representatives: Vec<NodeId> = Vec::new();
+            if canonical {
+                for &s in &succs {
+                    for &r in &representatives {
+                        let ok = self.ht_individuals_mergeable_with_clashes(
+                            r, s, &mut merge_causing, calc_alg_context,
+                        );
+                        if calc_alg_context.has_pending_signal() {
+                            return;
+                        }
+                        if ok {
+                            candidate_pairs.push(self.ht_orient_nominal_merge_pair(r, s, calc_alg_context));
+                        }
+                    }
+                    if candidate_pairs.is_empty() {
+                        representatives.push(s);
+                    } else {
+                        candidate = s;
+                        break;
+                    }
+                }
+            }
             let (causing_nodes, base_tp): (Vec<NodeId>, TrackPointId) = match &nn_decision {
                 Some((cand, reps, _)) => {
                     let mut v = vec![*cand];
@@ -3170,6 +3201,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         calc_alg_context,
                     );
                     (v, if tp.is_some() { tp } else { dep_track_point })
+                }
+                None if canonical => {
+                    let mut v = representatives.clone();
+                    if candidate.is_some() {
+                        v.push(candidate);
+                    }
+                    (v, dep_track_point)
                 }
                 None => (succs.clone(), dep_track_point),
             };
@@ -3219,7 +3257,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
                 pairs = alternatives.clone();
             }
-            let pair_scan = if nn_decision.is_some() { 0 } else { succs.len() };
+            let pair_scan = if nn_decision.is_some() || canonical { 0 } else { succs.len() };
             for i in 0..pair_scan {
                 for j in (i + 1)..succs.len() {
                     // Rejected pairs are premises of the bound clash too.
@@ -3326,6 +3364,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
                 self.ht_search_log(&m);
             }
+            if candidate.is_some() {
+                pairs = candidate_pairs;
+                pairs.push((NodeId::NONE, candidate));
+            }
             if pairs.is_empty() {
                 // every excess successor is pairwise-distinct ⇒ at-most violated
                 // (the `!newTaskList` clash, cpp 15085–15088), blamed on the
@@ -3414,6 +3456,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     con_des,
                     rest: Id::NONE,
                     nn_decision: nn_decision.is_some(),
+                    candidate,
                 }),
                 own_epoch: true,
             });
@@ -4040,6 +4083,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             con_des,
                             rest: rest_id,
                             nn_decision: false,
+                                candidate: NodeId::NONE,
                         },
                     },
                     own_epoch: true,
@@ -4178,6 +4222,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     con_des,
                     rest: rest_id,
                     nn_decision: false,
+                                candidate: NodeId::NONE,
                 }),
                 own_epoch: true,
             });

@@ -1251,6 +1251,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             con_des,
             rest,
             nn_decision,
+            candidate,
+            refuted,
         ) = {
             let bp = self
                 .or_branch_stack
@@ -1260,6 +1262,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 unreachable!("caller checked kind")
             };
             let (into, from) = m.pairs[bp.next_alt];
+            let candidate = m.candidate;
+            // The partners of the alternatives before this one.
+            let refuted: Vec<NodeId> = if candidate.is_some() {
+                m.pairs[..bp.next_alt]
+                    .iter()
+                    .map(|&(a, b)| if a == candidate { b } else { a })
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let alt_tp = bp
                 .alt_track_points
                 .get(bp.next_alt)
@@ -1279,6 +1291,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 m.con_des,
                 m.rest,
                 m.nn_decision,
+                candidate,
+                refuted,
             )
         };
         // DDB: the alternative's branch node becomes the used branch tree node
@@ -1303,7 +1317,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if nn_decision {
             self.ht_nn_set_base_track_point(parent, con_des, negate, add_tp, calc_alg_context);
         }
-        if into.is_none() {
+        for partner in refuted {
+            let (mut source, mut destination) = (candidate, partner);
+            self.create_individuals_distinct_pair(&mut source, &mut destination, add_tp, calc_alg_context);
+        }
+        if into.is_none() && candidate.is_some() {
+            // The candidate merges with none of its partners: the
+            // inequalities above are the whole alternative.
+        } else if into.is_none() {
             // The NN-rule's new-representative alternative
             // (docs/HYBRID-CB-HT.md section 24).
             self.ht_nn_make_representative(parent, from, role, &concept_linker, con_des, negate, add_tp, calc_alg_context);

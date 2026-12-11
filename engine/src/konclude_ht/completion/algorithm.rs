@@ -159,6 +159,14 @@ pub struct AtMostMergeBranch {
     /// (docs/HYBRID-CB-HT.md section 24): `(NONE, c)` makes `c` a new
     /// representative, every other pair merges `c` into a representative.
     pub nn_decision: bool,
+    /// The successor this branch point decides (`NONE`: every mergeable pair
+    /// is an alternative). Its partners are successors that cannot merge with
+    /// one another. Each pair merges it with one partner; the last
+    /// alternative, `(NONE, candidate)`, merges it with none. Alternative k
+    /// first makes the candidate distinct from the partners of the
+    /// alternatives before it, which were refuted, so one grouping of the
+    /// successors is explored once and not once per order of its merges.
+    pub candidate: NodeId,
 }
 
 /// The backend-expansion-reuse branching payload

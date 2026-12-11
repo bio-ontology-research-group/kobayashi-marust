@@ -180,6 +180,7 @@ cached_completion_flag!(sat_no_successor_label_replay, "KM_HT_NO_SAT_SUCCESSOR_L
 cached_completion_flag!(ht_or_trace_enabled, "KM_HT_OR_TRACE");
 cached_completion_flag!(ht_ddb_no_skip_enabled, "KM_HT_DDB_NO_SKIP");
 cached_completion_flag!(ht_atmost_rest_enabled, "KM_HT_ATMOST_REST");
+cached_completion_flag!(atmost_all_pairs_enabled, "KM_HT_ATMOST_ALL_PAIRS");
 cached_completion_flag!(ht_no_nn_rule, "KM_HT_NO_NN_RULE");
 // The two changes of docs/HYBRID-CB-HT.md section 25 to optimized blocking
 // (`u19.rs`), each with its own negative-control switch;
