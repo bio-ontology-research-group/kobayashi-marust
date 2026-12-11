@@ -17,12 +17,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::closed_enumerations::axiom_end;
 use super::free_datatypes::Names;
 use super::parse::strip_annotations;
 use super::sexpr::{tokens, Node, Parser};
 
+/// Namespace of the fresh classes added by [`existence_only`]. A source that
+/// already mentions it is left alone.
+pub const EXISTENCE_NAMESPACE: &str = "urn:km:internal:existence-data#";
+
 const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const BOTTOM: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
+const LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
+const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
 
 fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     match node {
@@ -164,7 +171,6 @@ pub fn encode(text: &str) -> Option<String> {
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
 pub fn value_blind(text: &str) -> Option<String> {
-    const LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
         return None;
     }
@@ -294,6 +300,462 @@ pub fn value_blind(text: &str) -> Option<String> {
     Some(out)
 }
 
+/// Exact rewrite of unconstrained `rdfs:Literal`-only data properties to
+/// ordinary fresh classes.
+///
+/// Suppose a closed `SubDataPropertyOf`/`EquivalentDataProperties` component
+/// `P` of named data properties (excluding `owl:topDataProperty` and
+/// `owl:bottomDataProperty`) occurs, outside annotations and declarations,
+/// only in:
+///
+/// * `DataPropertyDomain(p C)`
+/// * `DataPropertyRange(p rdfs:Literal)`
+/// * `FunctionalDataProperty(p)`
+/// * `SubDataPropertyOf(p q)` (with `q` in `P` or `owl:topDataProperty`)
+/// * `EquivalentDataProperties(p1 ... pk)` (all in `P`)
+/// * `DataSomeValuesFrom(p rdfs:Literal)`, `DataMinCardinality(1 p [rdfs:Literal])`
+/// * `DataMaxCardinality(0 p [rdfs:Literal])`, `DataExactCardinality(0 p [rdfs:Literal])`
+/// * `DataMinCardinality(0 p [rdfs:Literal])`, `DataAllValuesFrom(p rdfs:Literal)`
+/// * and, when `p` is functional (directly or via a functional super-property),
+///   `DataExactCardinality(1 p [rdfs:Literal])` and
+///   `DataMaxCardinality(1 p [rdfs:Literal])`.
+///
+/// Replacing each `p in P` by a fresh class `Has_p` (`Has_p^I = {x : exists v,
+/// (x, v) in p^I}`) is exact: every model of the source satisfies the rewrite
+/// under that definition, and every model of the rewrite becomes a model of
+/// the source by picking one fixed value `v_0` of the non-empty OWL 2 data
+/// domain and interpreting `p^J = {(x, v_0) : x in Has_p^J}`, which satisfies
+/// `FunctionalDataProperty`, `rdfs:Literal` range, inclusions, domains, and
+/// every rewritten cardinality/existential expression without altering any
+/// source class or individual interpretation.
+///
+/// `KM_NO_IDLE_DATA_PROPERTIES` disables this rewrite. The caller must filter
+/// [`EXISTENCE_NAMESPACE`] from published subsumptions and unsatisfiable lists.
+pub fn existence_only(text: &str) -> Option<String> {
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
+        || !text.contains("Data")
+        || text.contains(EXISTENCE_NAMESPACE)
+    {
+        return None;
+    }
+    let mut parser = Parser::new(text);
+    let mut names = Names { prefixes: Vec::new() };
+    while parser.peek() == Some("Prefix") {
+        let Ok(Node::List(_, args)) = parser.parse() else { return None };
+        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
+        let declaration = parts?.concat();
+        if let Some((prefix, value)) = declaration.split_once(":=") {
+            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                names.prefixes.push((prefix.to_string(), iri.to_string()));
+            }
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return None;
+    }
+    let base = text.as_ptr() as usize;
+
+    #[derive(Clone, Copy)]
+    enum ExprKind {
+        Has,
+        NotHas,
+        Top,
+    }
+    enum Edit {
+        Remove { start: usize, end: usize, prop: String },
+        DomainPrefix { start: usize, c_start: usize, prop: String },
+        SubData { start: usize, end: usize, sub: String, sup: String },
+        EquivData { start: usize, end: usize, members: Vec<String> },
+        Expr { start: usize, end: usize, prop: String, kind: ExprKind },
+    }
+
+    let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
+    let mut functional: BTreeSet<String> = BTreeSet::new();
+    let mut needs_functional: BTreeSet<String> = BTreeSet::new();
+    let mut sub_pairs: Vec<(String, String)> = Vec::new();
+    let mut equiv_groups: Vec<Vec<String>> = Vec::new();
+    let mut used_props: BTreeSet<String> = BTreeSet::new();
+    let mut edits: Vec<Edit> = Vec::new();
+
+    struct ExprWalk<'a> {
+        text: &'a str,
+        base: usize,
+        names: &'a Names,
+        killed: &'a mut BTreeSet<String>,
+        needs_functional: &'a mut BTreeSet<String>,
+        used_props: &'a mut BTreeSet<String>,
+        edits: &'a mut Vec<Edit>,
+    }
+
+    impl ExprWalk<'_> {
+        fn is_literal(&self, node: &Node<'_>) -> bool {
+            node.as_atom()
+                .and_then(|t| self.names.full(t))
+                .as_deref()
+                == Some(LITERAL)
+        }
+
+        fn visit(&mut self, node: &Node<'_>) -> bool {
+            match node {
+                Node::Atom(token) => {
+                    if let Some(iri) = self.names.full(token) {
+                        self.killed.insert(iri);
+                    }
+                    true
+                }
+                Node::List("Annotation", _) => true,
+                Node::List(kind, args) => {
+                    let matched: Option<(String, ExprKind, bool)> = match *kind {
+                        "DataSomeValuesFrom" if args.len() == 2 && self.is_literal(&args[1]) => {
+                            args[0]
+                                .as_atom()
+                                .and_then(|t| self.names.full(t))
+                                .map(|p| (p, ExprKind::Has, false))
+                        }
+                        "DataAllValuesFrom" if args.len() == 2 && self.is_literal(&args[1]) => {
+                            args[0]
+                                .as_atom()
+                                .and_then(|t| self.names.full(t))
+                                .map(|p| (p, ExprKind::Top, false))
+                        }
+                        "DataMinCardinality"
+                            if args.len() == 2 || (args.len() == 3 && self.is_literal(&args[2])) =>
+                        {
+                            match (
+                                args[0].as_atom(),
+                                args[1].as_atom().and_then(|t| self.names.full(t)),
+                            ) {
+                                (Some("1"), Some(p)) => Some((p, ExprKind::Has, false)),
+                                (Some("0"), Some(p)) => Some((p, ExprKind::Top, false)),
+                                _ => None,
+                            }
+                        }
+                        "DataMaxCardinality"
+                            if args.len() == 2 || (args.len() == 3 && self.is_literal(&args[2])) =>
+                        {
+                            match (
+                                args[0].as_atom(),
+                                args[1].as_atom().and_then(|t| self.names.full(t)),
+                            ) {
+                                (Some("0"), Some(p)) => Some((p, ExprKind::NotHas, false)),
+                                (Some("1"), Some(p)) => Some((p, ExprKind::Top, true)),
+                                _ => None,
+                            }
+                        }
+                        "DataExactCardinality"
+                            if args.len() == 2 || (args.len() == 3 && self.is_literal(&args[2])) =>
+                        {
+                            match (
+                                args[0].as_atom(),
+                                args[1].as_atom().and_then(|t| self.names.full(t)),
+                            ) {
+                                (Some("0"), Some(p)) => Some((p, ExprKind::NotHas, false)),
+                                (Some("1"), Some(p)) => Some((p, ExprKind::Has, true)),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some((prop, expr_kind, req_func)) = matched {
+                        let start = kind.as_ptr() as usize - self.base;
+                        let Some(end) = axiom_end(self.text, start) else { return false };
+                        if req_func {
+                            self.needs_functional.insert(prop.clone());
+                        }
+                        self.used_props.insert(prop.clone());
+                        self.edits.push(Edit::Expr {
+                            start,
+                            end,
+                            prop,
+                            kind: expr_kind,
+                        });
+                        return true;
+                    }
+                    for arg in args {
+                        if !self.visit(arg) {
+                            return false;
+                        }
+                    }
+                    true
+                }
+            }
+        }
+    }
+
+    let node_start = |node: &Node<'_>| -> usize {
+        match node {
+            Node::Atom(tok) => tok.as_ptr() as usize - base,
+            Node::List(head, _) => head.as_ptr() as usize - base,
+        }
+    };
+
+    let end_of_ontology = loop {
+        let token = parser.peek()?;
+        if token == ")" {
+            break token.as_ptr() as usize - base;
+        }
+        let Ok(node) = parser.parse() else { return None };
+        let Node::List(kind, raw) = &node else { continue };
+        let args = strip_annotations(raw);
+        let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
+        let start = kind.as_ptr() as usize - base;
+        match *kind {
+            "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Import"
+            | "Annotation" => continue,
+            "Declaration" => {
+                if let Some(Node::List("DataProperty", inner)) = args.first() {
+                    if let Some(p) = inner.first().and_then(Node::as_atom).and_then(|t| names.full(t)) {
+                        let end = axiom_end(text, start)?;
+                        edits.push(Edit::Remove { start, end, prop: p });
+                    }
+                }
+                continue;
+            }
+            "DataPropertyRange" => {
+                if let Some(p) = name(0) {
+                    if args.len() == 2
+                        && args[1]
+                            .as_atom()
+                            .and_then(|t| names.full(t))
+                            .as_deref()
+                            == Some(LITERAL)
+                    {
+                        let end = axiom_end(text, start)?;
+                        used_props.insert(p.clone());
+                        edits.push(Edit::Remove { start, end, prop: p });
+                        continue;
+                    }
+                }
+            }
+            "FunctionalDataProperty" => {
+                if args.len() == 1 {
+                    if let Some(p) = name(0) {
+                        let end = axiom_end(text, start)?;
+                        functional.insert(p.clone());
+                        used_props.insert(p.clone());
+                        edits.push(Edit::Remove { start, end, prop: p });
+                        continue;
+                    }
+                }
+            }
+            "DataPropertyDomain" => {
+                if args.len() == 2 {
+                    if let Some(p) = name(0) {
+                        let c_start = node_start(args[1]);
+                        let end = axiom_end(text, start)?;
+                        if c_start > start && c_start < end {
+                            let mut walker = ExprWalk {
+                                text,
+                                base,
+                                names: &names,
+                                killed: &mut killed,
+                                needs_functional: &mut needs_functional,
+                                used_props: &mut used_props,
+                                edits: &mut edits,
+                            };
+                            if !walker.visit(args[1]) {
+                                return None;
+                            }
+                            used_props.insert(p.clone());
+                            edits.push(Edit::DomainPrefix {
+                                start,
+                                c_start,
+                                prop: p,
+                            });
+                            continue;
+                        }
+                    }
+                }
+            }
+            "SubDataPropertyOf" => {
+                if args.len() == 2 {
+                    if let (Some(sub), Some(sup)) = (name(0), name(1)) {
+                        let end = axiom_end(text, start)?;
+                        if sup == TOP {
+                            used_props.insert(sub.clone());
+                            edits.push(Edit::Remove { start, end, prop: sub });
+                        } else {
+                            used_props.insert(sub.clone());
+                            used_props.insert(sup.clone());
+                            sub_pairs.push((sub.clone(), sup.clone()));
+                            edits.push(Edit::SubData { start, end, sub, sup });
+                        }
+                        continue;
+                    }
+                }
+            }
+            "EquivalentDataProperties" => {
+                let members: Option<Vec<String>> = (0..args.len()).map(name).collect();
+                if let Some(members) = members {
+                    if members.len() >= 2 {
+                        let end = axiom_end(text, start)?;
+                        for m in &members {
+                            used_props.insert(m.clone());
+                        }
+                        equiv_groups.push(members.clone());
+                        edits.push(Edit::EquivData { start, end, members });
+                        continue;
+                    }
+                }
+            }
+            _ => {}
+        }
+        let mut walker = ExprWalk {
+            text,
+            base,
+            names: &names,
+            killed: &mut killed,
+            needs_functional: &mut needs_functional,
+            used_props: &mut used_props,
+            edits: &mut edits,
+        };
+        if !walker.visit(&node) {
+            return None;
+        }
+    };
+
+    if used_props.is_empty() {
+        return None;
+    }
+
+    // Close functionality downward along SubDataPropertyOf and across EquivalentDataProperties.
+    loop {
+        let before = functional.len();
+        for (sub, sup) in &sub_pairs {
+            if functional.contains(sup) {
+                functional.insert(sub.clone());
+            }
+        }
+        for group in &equiv_groups {
+            if group.iter().any(|m| functional.contains(m)) {
+                for m in group {
+                    functional.insert(m.clone());
+                }
+            }
+        }
+        if functional.len() == before {
+            break;
+        }
+    }
+
+    for p in &needs_functional {
+        if !functional.contains(p) {
+            killed.insert(p.clone());
+        }
+    }
+
+    // Close killed bidirectionally across inclusions and equivalences so every
+    // rewritten component is self-contained.
+    loop {
+        let before = killed.len();
+        for (sub, sup) in &sub_pairs {
+            if killed.contains(sub) || killed.contains(sup) {
+                killed.insert(sub.clone());
+                killed.insert(sup.clone());
+            }
+        }
+        for group in &equiv_groups {
+            if group.iter().any(|m| killed.contains(m)) {
+                for m in group {
+                    killed.insert(m.clone());
+                }
+            }
+        }
+        if killed.len() == before {
+            break;
+        }
+    }
+
+    let mut fresh_class: BTreeMap<String, String> = BTreeMap::new();
+    for prop in &used_props {
+        if !killed.contains(prop) {
+            let idx = fresh_class.len();
+            fresh_class.insert(prop.clone(), format!("<{EXISTENCE_NAMESPACE}p_{idx}>"));
+        }
+    }
+    if fresh_class.is_empty() {
+        return None;
+    }
+
+    let mut applied: Vec<(usize, usize, String)> = Vec::new();
+    for edit in edits {
+        match edit {
+            Edit::Remove { start, end, prop } => {
+                if fresh_class.contains_key(&prop) {
+                    applied.push((start, end, String::new()));
+                }
+            }
+            Edit::DomainPrefix { start, c_start, prop } => {
+                if let Some(cls) = fresh_class.get(&prop) {
+                    applied.push((start, c_start, format!("SubClassOf({cls} ")));
+                }
+            }
+            Edit::SubData { start, end, sub, sup } => {
+                if let (Some(sub_c), Some(sup_c)) = (fresh_class.get(&sub), fresh_class.get(&sup)) {
+                    applied.push((start, end, format!("SubClassOf({sub_c} {sup_c})")));
+                }
+            }
+            Edit::EquivData { start, end, members } => {
+                if members.iter().all(|m| fresh_class.contains_key(m)) {
+                    let classes: Vec<&str> = members
+                        .iter()
+                        .map(|m| fresh_class[m].as_str())
+                        .collect();
+                    applied.push((start, end, format!("EquivalentClasses({})", classes.join(" "))));
+                }
+            }
+            Edit::Expr { start, end, prop, kind } => {
+                if let Some(cls) = fresh_class.get(&prop) {
+                    let replacement = match kind {
+                        ExprKind::Has => cls.clone(),
+                        ExprKind::NotHas => format!("ObjectComplementOf({cls})"),
+                        ExprKind::Top => format!("<{THING}>"),
+                    };
+                    applied.push((start, end, replacement));
+                }
+            }
+        }
+    }
+    if applied.is_empty() {
+        return None;
+    }
+    applied.sort_by_key(|(start, end, _)| (*start, *end));
+    for pair in applied.windows(2) {
+        if pair[0].1 > pair[1].0 {
+            return None;
+        }
+    }
+    if applied.last().is_some_and(|(_, end, _)| *end > end_of_ontology) {
+        return None;
+    }
+
+    let mut out = String::with_capacity(text.len() + fresh_class.len() * 64);
+    let mut copied = 0usize;
+    for (start, end, replacement) in &applied {
+        out.push_str(&text[copied..*start]);
+        out.push_str(replacement);
+        copied = *end;
+    }
+    out.push_str(&text[copied..end_of_ontology]);
+    out.push('\n');
+    for cls in fresh_class.values() {
+        out.push_str(&format!("Declaration(Class({cls}))\n"));
+    }
+    out.push_str(&text[end_of_ontology..]);
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!(
+            "KM_TIMING existence-only data properties: {} property(ies) rewritten to fresh classes ({} edit(s))",
+            fresh_class.len(),
+            applied.len()
+        );
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,5 +830,65 @@ mod tests {
         ] {
             assert!(blind(&format!("DataPropertyAssertion(:p :a \"x\") {rest}")).is_none(), "{rest}");
         }
+    }
+
+    fn exist(body: &str) -> Option<String> {
+        existence_only(&format!(
+            "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
+        ))
+    }
+
+    #[test]
+    fn existence_only_rewrites_unconstrained_literal_data_properties() {
+        let out = exist(
+            "Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:f)) \
+             SubDataPropertyOf(:p :q) DataPropertyDomain(:p :A) DataPropertyDomain(:q :B) \
+             DataPropertyRange(:p rdfs:Literal) FunctionalDataProperty(:f) \
+             DataPropertyDomain(:f :C) DataPropertyRange(:f rdfs:Literal) \
+             SubClassOf(:D DataMinCardinality(1 :p)) \
+             SubClassOf(:E DataExactCardinality(1 :f)) \
+             SubClassOf(:F DataMaxCardinality(0 :q)) \
+             SubClassOf(:G DataMaxCardinality(1 :f)) \
+             SubClassOf(:H DataSomeValuesFrom(:p rdfs:Literal))",
+        )
+        .unwrap();
+        assert!(!out.contains("DataProperty"), "{out}");
+        assert!(!out.contains("DataMinCardinality"), "{out}");
+        assert!(!out.contains("DataExactCardinality"), "{out}");
+        assert!(!out.contains("DataMaxCardinality"), "{out}");
+        assert!(!out.contains("DataSomeValuesFrom"), "{out}");
+        assert!(out.contains("Declaration(Class(<urn:km:internal:existence-data#p_0>))"), "{out}");
+        assert!(out.contains("ObjectComplementOf(<urn:km:internal:existence-data#p_"), "{out}");
+        assert!(out.contains("SubClassOf(:G <http://www.w3.org/2002/07/owl#Thing>)"), "{out}");
+    }
+
+    #[test]
+    fn existence_only_keeps_nonfunctional_exact_one_and_constrained_properties() {
+        for body in [
+            // Non-functional DataExactCardinality(1) distinguishes 1 vs 2 values.
+            "SubClassOf(:A DataExactCardinality(1 :p))",
+            "SubClassOf(:A DataMaxCardinality(1 :p))",
+            "SubClassOf(:A DataMinCardinality(2 :p))",
+            // Constrained datatype range.
+            "DataPropertyRange(:p xsd:integer) SubClassOf(:A DataMinCardinality(1 :p))",
+            "SubClassOf(:A DataSomeValuesFrom(:p xsd:string))",
+            "SubClassOf(:A DataAllValuesFrom(:p xsd:string))",
+            "SubClassOf(:A DataHasValue(:p \"x\"))",
+            // Coupled to a constrained super-property or sub-property.
+            "SubDataPropertyOf(:p :q) DataPropertyRange(:q xsd:integer) SubClassOf(:A DataMinCardinality(1 :p))",
+            "SubDataPropertyOf(:p :q) DataPropertyRange(:p xsd:integer) SubClassOf(:A DataMinCardinality(1 :q))",
+            // Disjointness, keys, rules, assertions.
+            "DisjointDataProperties(:p :q) SubClassOf(:A DataMinCardinality(1 :p))",
+            "HasKey(:A () (:p)) SubClassOf(:A DataMinCardinality(1 :p))",
+            "DataPropertyAssertion(:p :a \"x\") SubClassOf(:A DataMinCardinality(1 :p))",
+            "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x)))) SubClassOf(:B DataMinCardinality(1 :p))",
+        ] {
+            assert!(exist(body).is_none(), "should not rewrite: {body}");
+        }
+        // Inherited functionality from a functional super-property DOES permit Exact(1).
+        let inherited = exist(
+            "SubDataPropertyOf(:p :q) FunctionalDataProperty(:q) SubClassOf(:A DataExactCardinality(1 :p))",
+        );
+        assert!(inherited.is_some());
     }
 }

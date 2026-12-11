@@ -6190,6 +6190,57 @@ fn independent_component_abox_profile(
             .all(|assertion| !coupled(assertion))
 }
 
+/// Disjoint-union ABox elision profile for TBox classification.
+///
+/// When the TBox and all individual class assertions contain no nominals and no
+/// universal role (`owl:topObjectProperty`), and no role domain/range names a
+/// nominal, every model of the ABox (including role assertions, negative role
+/// assertions, `SameIndividual`, and `DifferentIndividuals`) can be combined by
+/// disjoint union with any model of the TBox+RBox. Therefore, once the full
+/// ABox is decided consistent in a single upfront consistency task, the ABox
+/// cannot affect any TBox class satisfiability or subsumption and may be elided
+/// from concept saturation and taxonomy probes.
+fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
+    fn coupled(concept: &SourceConcept) -> bool {
+        match concept {
+            SourceConcept::Nominal(_) => true,
+            SourceConcept::Not(inner) => coupled(inner),
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                operands.iter().any(coupled)
+            }
+            SourceConcept::Exists(role, filler)
+            | SourceConcept::Forall(role, filler)
+            | SourceConcept::AtLeast(_, role, filler)
+            | SourceConcept::AtMost(_, role, filler) => {
+                matches!(role, SourceRole::Universal) || coupled(filler)
+            }
+            SourceConcept::HasSelf(role) => matches!(role, SourceRole::Universal),
+            SourceConcept::Name(_) | SourceConcept::Top | SourceConcept::Bottom => false,
+        }
+    }
+
+    native_nominals
+        && !tin.nominal_abox.individuals.is_empty()
+        && !has_builtin_top_role(tin)
+        && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+        && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()
+        && !tin
+            .role_domains
+            .iter()
+            .chain(&tin.role_ranges)
+            .any(|&(_, concept)| tin.nominals.contains(&concept))
+        && tin
+            .source_axioms
+            .iter()
+            .all(|axiom| !coupled(&axiom.left) && !coupled(&axiom.right))
+        && tin
+            .nominal_abox
+            .individuals
+            .iter()
+            .flat_map(|entry| entry.assertions.iter())
+            .all(|assertion| !coupled(assertion))
+}
+
 /// Connected components of the exact numeric positive-ABox graph, expressed
 /// as native completion tags. Isolated asserted individuals are singleton
 /// components. Invalid indices fail closed.
@@ -16373,8 +16424,11 @@ fn bridged_saturate_with_trigger_absorption(
     if !datatype_bridge_route_exact(tin, source_mode) {
         return None;
     }
-    let (_completion_algo, mut ctx, bridged) =
+    let (_completion_algo, mut ctx, mut bridged) =
         fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+    if abox_decided {
+        bridged.abox_elided = true;
+    }
     if bridged.unsupported > 0 || bridged.saturates_abox() {
         return None;
     }
@@ -16423,7 +16477,7 @@ fn saturation_refuses_self_terminology(
         return false;
     }
     native_consistency_prefix
-        || (bridged.has_native_nominals()
+        || (bridged.saturates_abox()
             && bridged
                 .nominal_seeds
                 .iter()
@@ -18258,11 +18312,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         return None;
     }
     let native_nominals = native_nominal_metadata_covered(tin, source_mode);
+    let component_abox_enabled = std::env::var_os("KM_HT_COMPONENT_ABOX").is_some();
     let independent_abox_elided = independent_component_abox_profile(
         tin,
         native_nominals,
-        std::env::var_os("KM_HT_COMPONENT_ABOX").is_some(),
-    );
+        component_abox_enabled,
+    ) || disjoint_union_abox_profile(tin, native_nominals);
     // A universal role used in a class expression couples every disjoint-union
     // component and remains unsupported. A top-role name occurring only as the
     // target of the tautology R <= top is semantically inert for the certified
@@ -18356,8 +18411,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // O(TBox) rebuild per subject AND per pairwise probe.
     let t_env = std::time::Instant::now();
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-    let (mut algo, mut ctx, bridged) =
+    let (mut algo, mut ctx, mut bridged) =
         fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+    if independent_abox_elided && !export_active {
+        bridged.abox_elided = true;
+        algo.conf_inprocess_cow = false;
+    }
     report_bridge_memory("fresh-env");
     if progress {
         eprintln!(
@@ -18464,21 +18523,36 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     if bridged.has_native_nominals() {
         if independent_abox_elided && !export_active {
             // Role-free duplicate assertion signatures need one root each.
-            // Otherwise decide every complete connected ABox component in a
-            // fresh task. The disjoint-union certificate above is what permits
-            // successful components to be omitted from taxonomy probes.
-            let components = if tin.native_abox.role_assertions.is_empty() {
-                vec![independent_abox_representative_tags(&bridged)]
-            } else {
-                independent_abox_component_tags(tin, &bridged)?
-            };
+            // Pure positive component ABoxes can check connected components
+            // independently. Any nominal-free TBox with general ABox axioms
+            // (role assertions, negative role assertions, Same/Different) is
+            // checked as one complete ABox task (`None`); once consistent, the
+            // disjoint-union theorem permits eliding the ABox from all taxonomy
+            // probes and running pure TBox concept saturation.
+            let simple_positive_abox = tin.nominal_abox.negative_role_assertions.is_empty()
+                && tin.nominal_abox.different.is_empty()
+                && tin.nominal_abox.same.is_empty();
+            let components: Vec<Option<HashSet<Cint64>>> =
+                if simple_positive_abox && tin.native_abox.role_assertions.is_empty() {
+                    vec![Some(independent_abox_representative_tags(&bridged))]
+                } else if simple_positive_abox && component_abox_enabled {
+                    independent_abox_component_tags(tin, &bridged)?
+                        .into_iter()
+                        .map(Some)
+                        .collect()
+                } else {
+                    vec![None]
+                };
             for selected_tags in components {
                 reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
+                if selected_tags.is_none() {
+                    algo.conf_inprocess_cow = true;
+                }
                 if !initialize_native_nominal_state_for_tags(
                     &mut algo,
                     &mut ctx,
                     &bridged,
-                    Some(&selected_tags),
+                    selected_tags.as_ref(),
                 ) {
                     return None;
                 }
@@ -18514,6 +18588,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     None => return None,
                 }
             }
+            algo.conf_inprocess_cow = false;
         } else {
             let model_certified =
                 !export_active && empty_role_nominal_model_certificate(tin, &bridged);
@@ -26230,6 +26305,23 @@ mod tests {
         assert!(selected.contains(&distinct.individual_tag));
         assert!(!selected.contains(&10_001));
         assert!(!selected.contains(&10_002));
+    }
+
+    #[test]
+    fn disjoint_union_abox_profile_accepts_different_and_rejects_tbox_nominals() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        let mut clean = cached_native_role_input();
+        clean.source_axioms = vec![source_subclass(C::Name("A".into()), C::Top)];
+        clean.nominal_abox.different.push(("a".into(), "b".into()));
+        assert!(disjoint_union_abox_profile(&clean, true));
+        assert!(!disjoint_union_abox_profile(&clean, false));
+
+        let mut with_nominal = clean.clone();
+        with_nominal.source_axioms =
+            vec![source_subclass(C::Name("A".into()), C::Nominal("a".into()))];
+        assert!(!disjoint_union_abox_profile(&with_nominal, true));
     }
 
     fn exact_atomic_datatype_input() -> TInput {

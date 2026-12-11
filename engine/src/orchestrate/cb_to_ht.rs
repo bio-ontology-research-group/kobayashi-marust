@@ -3831,32 +3831,37 @@ fn convert_with_rule_abox(
                     // `normalise.rs` decomposes n-ary chains into binary chain
                     // clauses `r_1 o r_2 -> __chain__k` that `extract_chains`
                     // already collected into `detected_chains` (when `keep_chains`
-                    // is true). Verify the decomposed steps cover `ax[2..] -> ax[1]`
-                    // before accepting the metadata record unfenced.
+                    // is true). Multiple n-ary chains can share a suffix and
+                    // therefore emit distinct intermediate roles for the same
+                    // `(left, current)` pair, so track the full reachable
+                    // frontier rather than committing greedily to the first match.
                     let covered = keep_chains && ax.len() >= 4 && {
                         let sup = ids.rid(&ax[1]);
                         let steps: Vec<usize> = ax[2..].iter().map(|r| ids.rid(r)).collect();
-                        let mut current = *steps.last().unwrap();
-                        let mut ok = true;
+                        let mut frontier = vec![*steps.last().unwrap()];
                         for (idx, &left) in steps[..steps.len() - 1].iter().enumerate().rev() {
-                            let target_sup = if idx == 0 {
-                                Some(sup)
-                            } else {
-                                detected_chains.iter().find_map(|&(r1, r2, s)| {
-                                    (r1 == left && r2 == current).then_some(s)
-                                })
-                            };
-                            match target_sup {
-                                Some(s) if detected_chains.contains(&(left, current, s)) => {
-                                    current = s;
-                                }
-                                _ => {
-                                    ok = false;
-                                    break;
+                            let mut next = Vec::new();
+                            for &current in &frontier {
+                                if idx == 0 {
+                                    if detected_chains.contains(&(left, current, sup))
+                                        && !next.contains(&sup)
+                                    {
+                                        next.push(sup);
+                                    }
+                                } else {
+                                    for &(r1, r2, s) in &detected_chains {
+                                        if r1 == left && r2 == current && !next.contains(&s) {
+                                            next.push(s);
+                                        }
+                                    }
                                 }
                             }
+                            frontier = next;
+                            if frontier.is_empty() {
+                                break;
+                            }
                         }
-                        ok
+                        !frontier.is_empty()
                     };
                     if !covered {
                         fenced.push(Fenced {
@@ -7589,5 +7594,49 @@ mod empty_grounding_model_tests {
                 && cl.body.iter().all(|a| matches!(a, HAtom::Role { r: 0, .. }))
                 && matches!(cl.head.as_slice(), [HAtom::Eq { s: 1, t: 2 }])
         }));
+    }
+
+    #[test]
+    fn shared_suffix_nary_chains_are_not_fenced_as_unknown_rbox() {
+        let _test_env = crate::test_env::write();
+        let _keep = crate::test_env::EnvVar::set("KM_KEEP_CHAIN_AXIOMS", "1");
+        // Two 3-ary chains `a o b o c -> s1` and `d o b o c -> s2` sharing the
+        // suffix `b o c` decompose to two distinct fresh `__chain__k` roles.
+        let chain_clause = |r1: &str, r2: &str, sup: &str| JClause {
+            body: vec![
+                JAtom::Role {
+                    role: r1.into(),
+                    source: JTerm::Var { name: "x".into() },
+                    target: JTerm::Var { name: "y".into() },
+                },
+                JAtom::Role {
+                    role: r2.into(),
+                    source: JTerm::Var { name: "y".into() },
+                    target: JTerm::Var { name: "z".into() },
+                },
+            ],
+            head: vec![JAtom::Role {
+                role: sup.into(),
+                source: JTerm::Var { name: "x".into() },
+                target: JTerm::Var { name: "z".into() },
+            }],
+        };
+        let clauses = vec![
+            chain_clause("b", "c", "__chain__1"),
+            chain_clause("a", "__chain__1", "s1"),
+            chain_clause("b", "c", "__chain__2"),
+            chain_clause("d", "__chain__2", "s2"),
+        ];
+        let rbox = vec![
+            vec!["chain-n".into(), "s1".into(), "a".into(), "b".into(), "c".into()],
+            vec!["chain-n".into(), "s2".into(), "d".into(), "b".into(), "c".into()],
+        ];
+        let named = std::collections::HashSet::new();
+        let out = convert(&clauses, Some(&rbox), &named, &[], &[], &[], true, &[], false);
+        assert!(
+            !out.fenced.iter().any(|f| f.reason == "unknown-rbox"),
+            "shared-suffix n-ary chains should stay unfenced: {:?}",
+            out.fenced
+        );
     }
 }

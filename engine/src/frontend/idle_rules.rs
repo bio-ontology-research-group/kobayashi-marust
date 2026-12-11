@@ -1,35 +1,41 @@
 //! Exact source rewrite: DL-safe rules that cannot fire.
 //!
 //! Let O be an ontology, R its `DLSafeRule` axioms, and let every rule have
-//! an `ObjectPropertyAtom(p s t)` in its body, with `p` not the top property.
+//! an `ObjectPropertyAtom(p s t)` in its body, with `p` not the top property,
 //! or a `ClassAtom(C t)` with a class name `C` other than `owl:Thing`.
 //! The result S is O without R, plus, for a fresh class N, per rule one of
-//! `SubClassOf(N ObjectAllValuesFrom(p owl:Nothing))` for such a `p` or
-//! `SubClassOf(N ObjectComplementOf(C))` for such a `C`, and
-//! `ClassAssertion(N a)` for every individual a of O.
+//! `SubClassOf(N ObjectAllValuesFrom(p ObjectComplementOf(N)))` for such a `p`
+//! or `SubClassOf(N ObjectComplementOf(C))` for such a `C`, and
+//! `ClassAssertion(N a)` for every named individual a of O.
 //!
-//! A rule binds its variables to individuals of O. In a model of S each of
-//! them is in N, has no `p`-successor and is not in `C`, so every rule body
-//! is false: a model of S is a model of O. So when S is consistent, O is
-//! consistent. Which atom is taken per rule only decides how often S is
-//! consistent: an atom is preferred whose property is not asserted between
-//! individuals (nor a told super property of one that is), then one whose
-//! class no individual is asserted to be in.
+//! A DL-safe rule binds its variables only to named individuals of O. In a
+//! model of S every named individual is in N, has no `p`-successor in N (while
+//! still permitting anonymous `p`-successors outside N) and is not in `C`, so
+//! every DL-safe grounding of every rule body is false: every model of S is a
+//! model of O. So when S is consistent, O is consistent. Which atom is taken
+//! per rule only decides how often S is consistent: an atom is preferred whose
+//! property is neither asserted between individuals nor reflexive (nor a told
+//! super property of one that is), then one whose class no individual is
+//! asserted to be in.
 //!
-//! O has neither a nominal nor a key, and the top property only as the super
-//! property of an inclusion. Its axioms without an individual are then
-//! closed under disjoint unions, and the class hierarchy of a consistent O
-//! is theirs: a model of them with an element in C and not in D, next to a
-//! model of S that interprets all individuals, is a model of O. The same
-//! holds for S, whose axioms without an individual are those of O and the
-//! ones for N, which hold when N is empty. So a consistent S has the class
-//! hierarchy and the unsatisfiable classes of O, once N is left out.
+//! When O has neither a nominal nor a key, no `SameIndividual`, and the top
+//! property only as the super property of an inclusion (`encode_with`), its
+//! axioms without an individual are closed under disjoint unions, and the
+//! class hierarchy of a consistent O is theirs: a model of them with an
+//! element in C and not in D, next to a model of S that interprets all
+//! individuals (and sets N empty on the added copy), is a model of S and O.
+//! So a consistent S directly gives the exact class hierarchy and
+//! unsatisfiable classes of O, once N is left out.
 //!
-//! An inconsistent S says nothing about O: the caller then classifies O as
-//! before. A source with `SameIndividual` is left alone for that reason.
-//! `KM_NO_IDLE_RULES` disables the rewrite.
+//! When O contains nominals, `SameIndividual`, or `owl:topObjectProperty`
+//! (`encode_sandwich`), Mod(S) ⊆ Mod(O) ⊆ Mod(O \ R) still holds
+//! unconditionally. Classifying both `O \ R` and `S` and verifying that both
+//! are consistent with identical unsatisfiable classes and subsumption
+//! closures (after dropping N) certifies that `O \ R` already has the exact
+//! taxonomy of O. If `O \ R` is inconsistent, O is inconsistent.
+//! `KM_NO_IDLE_RULES` disables both rewrites.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::closed_enumerations::{atoms, axiom_end};
 use super::free_datatypes::Names;
@@ -42,7 +48,7 @@ pub const NAMESPACE: &str = "urn:km:internal:idle-rules#";
 const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
 const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
 
-/// A body atom that S can make false for every individual.
+/// A body atom that S can make false for every named individual.
 struct Candidate {
     property: bool,
     /// The property expression or class name as written.
@@ -58,7 +64,50 @@ fn written(node: &Node<'_>) -> String {
     }
 }
 
-/// The source without its rules and with every individual in the fresh
+fn record_named_individual(
+    token: &str,
+    key: &impl Fn(&str) -> String,
+    individuals: &mut BTreeMap<String, String>,
+) {
+    if token.starts_with("_:") || token.starts_with('"') {
+        return;
+    }
+    let full = key(token);
+    if super::lenient::is_skolem_anon_iri(&full) {
+        return;
+    }
+    individuals.entry(full).or_insert_with(|| token.to_string());
+}
+
+fn collect_nominal_individuals(
+    node: &Node<'_>,
+    key: &impl Fn(&str) -> String,
+    individuals: &mut BTreeMap<String, String>,
+) {
+    match node {
+        Node::Atom(_) => {}
+        Node::List("Annotation", _) => {}
+        Node::List("ObjectOneOf", args) => {
+            for arg in args {
+                if let Some(token) = arg.as_atom() {
+                    record_named_individual(token, key, individuals);
+                }
+            }
+        }
+        Node::List("ObjectHasValue", args) => {
+            if let Some(token) = args.get(1).and_then(|n| n.as_atom()) {
+                record_named_individual(token, key, individuals);
+            }
+        }
+        Node::List(_, args) => {
+            for arg in args {
+                collect_nominal_individuals(arg, key, individuals);
+            }
+        }
+    }
+}
+
+/// The source without its rules and with every named individual in the fresh
 /// class, or `None`.
 pub fn encode(text: &str) -> Option<String> {
     encode_with(text, false)
@@ -67,13 +116,26 @@ pub fn encode(text: &str) -> Option<String> {
 /// [`encode`], taking per rule a class atom before a property atom when
 /// `prefer_classes` is set.
 pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
+    encode_impl(text, prefer_classes, false).map(|(_, strong)| strong)
+}
+
+/// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
+/// `owl:topObjectProperty` where single-run [`encode_with`] declines.
+/// Every model of `S` is a model of `O`, and every model of `O` is a model of
+/// `O \ R`; the caller must verify exact taxonomy equivalence between both
+/// sides before publishing.
+pub fn encode_sandwich(text: &str, prefer_classes: bool) -> Option<(String, String)> {
+    encode_impl(text, prefer_classes, true)
+}
+
+fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option<(String, String)> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
     }
-    if ["ObjectOneOf", "ObjectHasValue", "HasKey", NAMESPACE]
-        .iter()
-        .any(|word| text.contains(word))
-    {
+    if text.contains("HasKey") || text.contains(NAMESPACE) {
+        return None;
+    }
+    if !allow_nominals && (text.contains("ObjectOneOf") || text.contains("ObjectHasValue")) {
         return None;
     }
     let mut parser = Parser::new(text);
@@ -105,12 +167,12 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
     };
     let mut rules: Vec<(usize, usize)> = Vec::new();
     let mut candidates: Vec<Vec<Candidate>> = Vec::new();
-    // Properties asserted between individuals, and told inclusions
+    // Properties asserted between individuals or reflexive, and told inclusions
     // (members of the sub side, super property) to close them under.
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
-    let mut individuals: BTreeSet<&str> = BTreeSet::new();
+    let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let end = loop {
         let token = parser.peek()?;
         if token == ")" { break token.as_ptr() as usize - base; }
@@ -129,6 +191,11 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
                     for atom in rule_atoms {
                         let Node::List(atom_kind, terms) = atom else { return None };
                         let terms = strip_annotations(terms);
+                        if *atom_kind == "ClassAtom" {
+                            if let Some(cls_expr) = terms.first() {
+                                collect_nominal_individuals(cls_expr, &key, &mut individuals);
+                            }
+                        }
                         let named = match *atom_kind {
                             "ClassAtom" | "DataPropertyAtom" => terms.get(1..2),
                             "ObjectPropertyAtom" => terms.get(1..),
@@ -136,7 +203,12 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
                             "DataRangeAtom" | "BuiltInAtom" => None,
                             _ => return None,
                         };
-                        individuals.extend(named.into_iter().flatten().filter_map(|t| t.as_atom()));
+                        for tok in named.into_iter().flatten().filter_map(|t| t.as_atom()) {
+                            if tok.starts_with("_:") {
+                                return None;
+                            }
+                            record_named_individual(tok, &key, &mut individuals);
+                        }
                         if *side != "Body" { continue; }
                         if *atom_kind == "ObjectPropertyAtom" {
                             let expression = *terms.first()?;
@@ -165,27 +237,45 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
                 if let Some(sup) = property_key(args[1]) { inclusions.push((sub, sup)); }
                 continue;
             }
+            "SubObjectPropertyOf" if allow_nominals && args.len() == 2 && top(args[0]) => {
+                if let Some(sup) = property_key(args[1]) {
+                    asserted_properties.insert(sup);
+                }
+                continue;
+            }
             "Declaration" => {}
             // The axiom; a `SameIndividualAtom` of a rule body is no obstacle.
-            "SameIndividual" => return None,
-            _ if top(&node) => return None,
+            "SameIndividual" if !allow_nominals => return None,
+            _ if !allow_nominals && top(&node) => return None,
             _ => {}
+        }
+        if allow_nominals {
+            collect_nominal_individuals(&node, &key, &mut individuals);
         }
         match *kind {
             "Declaration" => {
                 if let Some(Node::List("NamedIndividual", name)) = args.first() {
-                    individuals.extend(name.first().and_then(Node::as_atom));
+                    if let Some(tok) = name.first().and_then(Node::as_atom) {
+                        record_named_individual(tok, &key, &mut individuals);
+                    }
                 }
             }
             "ClassAssertion" => {
-                individuals.extend(args.last().and_then(|n| n.as_atom()));
+                if let Some(tok) = args.last().and_then(|n| n.as_atom()) {
+                    record_named_individual(tok, &key, &mut individuals);
+                }
                 asserted_classes.extend(args.first().and_then(|n| n.as_atom()).map(key));
             }
             "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
-                individuals.extend(args.iter().skip(1).filter_map(|n| n.as_atom()));
+                for tok in args.iter().skip(1).filter_map(|n| n.as_atom()) {
+                    record_named_individual(tok, &key, &mut individuals);
+                }
                 if *kind == "ObjectPropertyAssertion" {
                     asserted_properties.extend(args.first().and_then(|n| property_key(n)));
                 }
+            }
+            "ReflexiveObjectProperty" => {
+                asserted_properties.extend(args.first().and_then(|n| property_key(n)));
             }
             "EquivalentObjectProperties" | "InverseObjectProperties" => {
                 let keys: Vec<String> = args.iter().filter_map(|n| property_key(n)).collect();
@@ -194,9 +284,15 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
                 }
             }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
-                individuals.extend(args.get(1).and_then(|n| n.as_atom()));
+                if let Some(tok) = args.get(1).and_then(|n| n.as_atom()) {
+                    record_named_individual(tok, &key, &mut individuals);
+                }
             }
-            "DifferentIndividuals" => individuals.extend(args.iter().filter_map(|n| n.as_atom())),
+            "DifferentIndividuals" | "SameIndividual" => {
+                for tok in args.iter().filter_map(|n| n.as_atom()) {
+                    record_named_individual(tok, &key, &mut individuals);
+                }
+            }
             _ => {}
         }
     };
@@ -220,35 +316,44 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
     }
     let class = format!("<{NAMESPACE}Unrelated>");
-    let mut out = String::with_capacity(text.len());
+    let mut weak = String::with_capacity(text.len());
     let mut copied = 0;
     for (start, stop) in &rules {
-        out.push_str(&text[copied..*start]);
+        weak.push_str(&text[copied..*start]);
         copied = *stop;
     }
-    out.push_str(&text[copied..end]);
+    weak.push_str(&text[copied..end]);
+    let mut strong = weak.clone();
+    weak.push_str(&text[end..]);
     if !individuals.is_empty() {
-        out.push_str(&format!("\nDeclaration(Class({class}))\n"));
+        strong.push_str(&format!("\nDeclaration(Class({class}))\n"));
         for property in &properties {
-            out.push_str(&format!("SubClassOf({class} ObjectAllValuesFrom({property} owl:Nothing))\n"));
+            strong.push_str(&format!(
+                "SubClassOf({class} ObjectAllValuesFrom({property} ObjectComplementOf({class})))\n"
+            ));
         }
         for named in &classes {
-            out.push_str(&format!("SubClassOf({class} ObjectComplementOf({named}))\n"));
+            strong.push_str(&format!("SubClassOf({class} ObjectComplementOf({named}))\n"));
         }
-        for individual in &individuals {
-            out.push_str(&format!("ClassAssertion({class} {individual})\n"));
+        for individual in individuals.values() {
+            strong.push_str(&format!("ClassAssertion({class} {individual})\n"));
         }
     }
-    out.push_str(&text[end..]);
+    strong.push_str(&text[end..]);
     if std::env::var_os("KM_TIMING").is_some() {
-        eprintln!("KM_TIMING idle rules: {} rule(s) removed, {} individual(s) unrelated", rules.len(), individuals.len());
+        eprintln!(
+            "KM_TIMING idle rules{}: {} rule(s) removed, {} individual(s) unrelated",
+            if allow_nominals { " (sandwich)" } else { "" },
+            rules.len(),
+            individuals.len()
+        );
     }
-    Some(out)
+    Some((weak, strong))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::encode;
+    use super::{encode, encode_sandwich};
 
     fn ontology(axioms: &str) -> String {
         format!("Prefix(:=<http://e/>)\nOntology(<http://e/o>\n{axioms}\n)\n")
@@ -260,15 +365,18 @@ mod tests {
     #[test]
     fn rules_are_removed_and_individuals_unrelated() {
         let out = encode(&ontology(&format!(
-            "Declaration(NamedIndividual(:a))\nDeclaration(ObjectProperty(owl:topObjectProperty))\nSubObjectPropertyOf(:r owl:topObjectProperty)\n{RULE}\nClassAssertion(:C :c)"
+            "Declaration(NamedIndividual(:a))\nDeclaration(ObjectProperty(owl:topObjectProperty))\nSubObjectPropertyOf(:r owl:topObjectProperty)\n{RULE}\nClassAssertion(:C :c)\nObjectPropertyAssertion(:q _:anon :a)"
         )))
         .unwrap();
         assert!(!out.contains("DLSafeRule"));
         let class = "<urn:km:internal:idle-rules#Unrelated>";
-        assert!(out.contains(&format!("SubClassOf({class} ObjectAllValuesFrom(ObjectInverseOf(:r) owl:Nothing))")));
+        assert!(out.contains(&format!(
+            "SubClassOf({class} ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectComplementOf({class})))"
+        )));
         for individual in [":a", ":b", ":c"] {
             assert!(out.contains(&format!("ClassAssertion({class} {individual})")), "{individual}");
         }
+        assert!(!out.contains("_:anon\n") && !out.contains(&format!("ClassAssertion({class} _:anon)")));
         assert!(out.trim_end().ends_with(')'));
     }
 
@@ -288,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn an_asserted_property_is_not_the_one_made_empty() {
+    fn an_asserted_or_reflexive_property_is_not_the_one_made_empty() {
         let class = "<urn:km:internal:idle-rules#Unrelated>";
         // `r` is asserted, and `t` is a told super property of it: the class
         // atom of the rule is taken.
@@ -300,14 +408,49 @@ mod tests {
         .unwrap();
         assert!(out.contains("ObjectPropertyAssertion(:r :a :b)"));
         assert!(out.contains(&format!("SubClassOf({class} ObjectComplementOf(:C))")));
-        assert!(out.contains(&format!("SubClassOf({class} ObjectAllValuesFrom(:u owl:Nothing))")));
-        assert!(!out.contains("ObjectAllValuesFrom(:t owl:Nothing)"));
-        assert!(!out.contains("ObjectAllValuesFrom(ObjectInverseOf(:r) owl:Nothing)"));
+        assert!(out.contains(&format!(
+            "SubClassOf({class} ObjectAllValuesFrom(:u ObjectComplementOf({class})))"
+        )));
+        assert!(!out.contains("ObjectAllValuesFrom(:t "));
+        assert!(!out.contains("ObjectAllValuesFrom(ObjectInverseOf(:r) "));
+        // Reflexive property is avoided in favor of another candidate property.
+        let refl = encode(&ontology(
+            "ReflexiveObjectProperty(:p)\nClassAssertion(:E :a)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y)) ObjectPropertyAtom(:q Variable(:y) Variable(:x))) \
+             Head(ClassAtom(:D Variable(:x))))",
+        ))
+        .unwrap();
+        assert!(refl.contains(&format!(
+            "SubClassOf({class} ObjectAllValuesFrom(:q ObjectComplementOf({class})))"
+        )));
+        assert!(!refl.contains("ObjectAllValuesFrom(:p "));
         // A rule with class atoms only.
         let out = encode(&ontology(
             "ClassAssertion(:E :a)\nDLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
         ))
         .unwrap();
         assert!(out.contains(&format!("SubClassOf({class} ObjectComplementOf(:C))")));
+    }
+
+    #[test]
+    fn sandwich_collects_nominal_and_same_individuals() {
+        let class = "<urn:km:internal:idle-rules#Unrelated>";
+        let src = ontology(&format!(
+            "EquivalentClasses(:E ObjectOneOf(:n1 :n2))\n\
+             SubClassOf(:F ObjectHasValue(:h :n3))\n\
+             SameIndividual(:n4 :n5)\n\
+             {RULE}"
+        ));
+        assert!(encode(&src).is_none());
+        let (weak, strong) = encode_sandwich(&src, false).unwrap();
+        assert!(!weak.contains("DLSafeRule"));
+        assert!(!weak.contains(class));
+        assert!(!strong.contains("DLSafeRule"));
+        for ind in [":b", ":n1", ":n2", ":n3", ":n4", ":n5"] {
+            assert!(
+                strong.contains(&format!("ClassAssertion({class} {ind})")),
+                "{ind} missing from strong:\n{strong}"
+            );
+        }
     }
 }

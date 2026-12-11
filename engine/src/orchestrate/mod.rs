@@ -2536,6 +2536,86 @@ fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
     evidence.classification.unsatisfiable.dedup();
 }
 
+/// Exact preorder equivalence of two consistent classifications (ignoring
+/// reflexive pairs, trivial `C <= owl:Thing` pairs, and pairs whose subject is
+/// unsatisfiable, while preserving top-equivalent pairs `owl:Thing <= C`).
+fn same_taxonomy_closure<'a>(weak: &'a Classification, strong: &'a Classification) -> bool {
+    const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    fn collect_edges<'a>(
+        cls: &'a Classification,
+        unsat: &HashSet<&str>,
+    ) -> HashSet<(&'a str, &'a str)> {
+        cls.subsumptions
+            .iter()
+            .filter_map(|[a, b]| {
+                let (a, b) = (a.as_str(), b.as_str());
+                if a == b || b == OWL_THING || unsat.contains(a) {
+                    None
+                } else {
+                    Some((a, b))
+                }
+            })
+            .collect()
+    }
+    fn build_adj<'a>(edges: &HashSet<(&'a str, &'a str)>) -> HashMap<&'a str, Vec<&'a str>> {
+        let mut adj: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
+        for &(a, b) in edges {
+            adj.entry(a).or_default().push(b);
+        }
+        adj
+    }
+    fn subset_of_closure<'a>(
+        missing: Vec<(&'a str, &'a str)>,
+        adj: &HashMap<&'a str, Vec<&'a str>>,
+    ) -> bool {
+        let mut by_src: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
+        for (a, b) in missing {
+            by_src.entry(a).or_default().push(b);
+        }
+        for (src, targets) in by_src {
+            let mut visited: HashSet<&'a str> = HashSet::new();
+            let mut stack: Vec<&'a str> = vec![src];
+            visited.insert(src);
+            while let Some(u) = stack.pop() {
+                if let Some(nexts) = adj.get(u) {
+                    for &v in nexts {
+                        if visited.insert(v) {
+                            stack.push(v);
+                        }
+                    }
+                }
+            }
+            if !targets.iter().all(|t| visited.contains(t)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    if !weak.consistent || !strong.consistent {
+        return false;
+    }
+    let unsat_w: HashSet<&str> = weak.unsatisfiable.iter().map(String::as_str).collect();
+    let unsat_s: HashSet<&str> = strong.unsatisfiable.iter().map(String::as_str).collect();
+    if unsat_w != unsat_s {
+        return false;
+    }
+    let edges_w = collect_edges(weak, &unsat_w);
+    let edges_s = collect_edges(strong, &unsat_s);
+    if edges_w == edges_s {
+        return true;
+    }
+    let only_s: Vec<(&str, &str)> = edges_s.difference(&edges_w).copied().collect();
+    if !only_s.is_empty() && !subset_of_closure(only_s, &build_adj(&edges_w)) {
+        return false;
+    }
+    let only_w: Vec<(&str, &str)> = edges_w.difference(&edges_s).copied().collect();
+    if !only_w.is_empty() && !subset_of_closure(only_w, &build_adj(&edges_s)) {
+        return false;
+    }
+    true
+}
+
 fn classify_with_evidence_inner(
     initial_cfg: &Config,
     ont: &Path,
@@ -2733,16 +2813,65 @@ fn classify_with_evidence_inner(
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
+        // Unconstrained `rdfs:Literal`-only data properties become fresh classes
+        // (`frontend::idle_data_properties::existence_only`), removing inert data
+        // roles before rule handling and bridge datatype admission.
+        if schedule_is_automatic
+            && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some(rewritten_src) =
+                crate::frontend::idle_data_properties::existence_only(&source)
+            {
+                let rewritten = tmpfile::TempPath::new("-existence-data.ofn");
+                std::fs::write(rewritten.path(), rewritten_src)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                timing_mark("existence-only data properties rewritten as classes");
+                let mut evidence =
+                    classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
+                let fresh = |name: &str| {
+                    name.starts_with(crate::frontend::idle_data_properties::EXISTENCE_NAMESPACE)
+                };
+                evidence
+                    .classification
+                    .subsumptions
+                    .retain(|[a, b]| !fresh(a) && !fresh(b));
+                evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+                evidence.grouped_subsumptions = None;
+                return Ok(evidence);
+            }
+        }
+        // Unconstrained positive-only object properties (`frontend::idle_object_properties`):
+        // remove assertions and top-level `SubClassOf(LHS ObjectHasValue(r a))`
+        // for properties occurring nowhere else, preserving named individuals.
+        if schedule_is_automatic
+            && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some(rewritten_src) = crate::frontend::idle_object_properties::encode(&source) {
+                let rewritten = tmpfile::TempPath::new("-idle-obj-props.ofn");
+                std::fs::write(rewritten.path(), rewritten_src)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                timing_mark("idle object properties removed");
+                return classify_with_evidence_mode(
+                    initial_cfg,
+                    rewritten.path(),
+                    retain_grouped_output,
+                );
+            }
+        }
         // Rules that cannot fire (`frontend::idle_rules`). Only a consistent
         // answer with every axiom is one of the source.
         // An inconsistent rewrite says nothing; the second choice of atoms
         // (class atoms first) is then tried once.
         let mut tried: Option<String> = None;
+        let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
             if !schedule_is_automatic {
                 break;
             }
             let Some(rule_free) = crate::frontend::idle_rules::encode_with(&source, prefer_classes) else { break };
+            single_run_idle_attempted = true;
             if tried.as_deref() == Some(rule_free.as_str()) {
                 break;
             }
@@ -2769,6 +2898,7 @@ fn classify_with_evidence_inner(
                 Ok(mut evidence)
                     if evidence.classification.consistent
                         && evidence.classification.dropped == 0
+                        && evidence.classification.approximate.is_none()
                         && PublicationCounters::capture().omitted() == counters.omitted() =>
                 {
                     timing_mark("idle rules: rule-free source classified");
@@ -2785,6 +2915,143 @@ fn classify_with_evidence_inner(
                 _ => {
                     counters.restore();
                     break;
+                }
+            }
+        }
+        // Nominal / `SameIndividual` / `topObjectProperty` sandwich check for
+        // idle rules (`frontend::idle_rules::encode_sandwich`):
+        //   Mod(S) <= Mod(O) <= Mod(O \ R).
+        // If `O \ R` is inconsistent then `O` is inconsistent. Otherwise, when
+        // both `O \ R` and `S` are consistent and exact and agree on every
+        // unsatisfiable class and subsumption closure (after removing N), the
+        // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
+        if schedule_is_automatic
+            && !single_run_idle_attempted
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some((weak_src, strong0_src)) =
+                crate::frontend::idle_rules::encode_sandwich(&source, false)
+            {
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
+                let weak_counters = PublicationCounters::capture();
+                let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
+                std::fs::write(weak_file.path(), &weak_src)?;
+                let _trusted_weak = TrustedRewrite::register(weak_file.path());
+                let weak_attempt = {
+                    let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
+                };
+                if export_was_active {
+                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                }
+                match weak_attempt {
+                    Ok(weak_evidence)
+                        if weak_evidence.classification.dropped == 0
+                            && weak_evidence.classification.approximate.is_none()
+                            && PublicationCounters::capture().omitted()
+                                == weak_counters.omitted() =>
+                    {
+                        if !weak_evidence.classification.consistent {
+                            timing_mark("idle rules sandwich: rule-free subset inconsistent");
+                            if export_was_active {
+                                model_export::record_inconsistent();
+                            }
+                            return Ok(weak_evidence);
+                        }
+                        if weak_src == strong0_src {
+                            timing_mark("idle rules sandwich: zero named individuals");
+                            if export_was_active {
+                                model_export::record_declined(
+                                    "DL-safe SWRL rules are outside the model export fragment"
+                                        .into(),
+                                );
+                            }
+                            return Ok(weak_evidence);
+                        }
+                        let mut tried_strong: Option<String> = None;
+                        for prefer_classes in [false, true] {
+                            let strong_src = if !prefer_classes {
+                                strong0_src.clone()
+                            } else {
+                                match crate::frontend::idle_rules::encode_sandwich(&source, true) {
+                                    Some((_, s)) => s,
+                                    None => break,
+                                }
+                            };
+                            if tried_strong.as_deref() == Some(strong_src.as_str()) {
+                                break;
+                            }
+                            tried_strong = Some(strong_src.clone());
+                            let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
+                            std::fs::write(strong_file.path(), &strong_src)?;
+                            let _trusted_strong = TrustedRewrite::register(strong_file.path());
+                            if export_was_active {
+                                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                            }
+                            let strong_counters = PublicationCounters::capture();
+                            let strong_attempt = {
+                                let _probe_environment =
+                                    crate::routing::EnvironmentGuard::capture();
+                                classify_with_evidence_mode(
+                                    initial_cfg,
+                                    strong_file.path(),
+                                    false,
+                                )
+                            };
+                            if export_was_active {
+                                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                            }
+                            match strong_attempt {
+                                Ok(mut strong_evidence)
+                                    if strong_evidence.classification.consistent
+                                        && strong_evidence.classification.dropped == 0
+                                        && strong_evidence.classification.approximate.is_none()
+                                        && PublicationCounters::capture().omitted()
+                                            == strong_counters.omitted() =>
+                                {
+                                    let fresh = |name: &str| {
+                                        name.starts_with(crate::frontend::idle_rules::NAMESPACE)
+                                    };
+                                    strong_evidence
+                                        .classification
+                                        .subsumptions
+                                        .retain(|[a, b]| !fresh(a) && !fresh(b));
+                                    strong_evidence
+                                        .classification
+                                        .unsatisfiable
+                                        .retain(|a| !fresh(a));
+                                    if same_taxonomy_closure(
+                                        &weak_evidence.classification,
+                                        &strong_evidence.classification,
+                                    ) {
+                                        timing_mark(
+                                            "idle rules sandwich: exact taxonomy verified",
+                                        );
+                                        if export_was_active {
+                                            model_export::record_declined(
+                                                "DL-safe SWRL rules are outside the model export fragment"
+                                                    .into(),
+                                            );
+                                        }
+                                        return Ok(weak_evidence);
+                                    }
+                                    strong_counters.restore();
+                                }
+                                Ok(strong_evidence) if !strong_evidence.classification.consistent => {
+                                    strong_counters.restore();
+                                }
+                                _ => {
+                                    strong_counters.restore();
+                                    break;
+                                }
+                            }
+                        }
+                        weak_counters.restore();
+                    }
+                    _ => weak_counters.restore(),
                 }
             }
         }
@@ -7402,5 +7669,47 @@ mod finite_cover_gate_tests {
         // `--export-model` together with realization stays declined
         assert!(mode(&[("KM_EXPORT_MODEL_ACTIVE", "1"), ("KM_LEAN_CHECKERS", "/d"), ("KM_EXPORT_ABOX_ONLY", "1")]));
         assert!(!mode(&[("KM_LEAN_CHECKERS", "")]));
+    }
+
+    #[test]
+    fn same_taxonomy_closure_compares_unsat_and_transitive_preorder() {
+        let mk = |subs: &[(&str, &str)], unsat: &[&str]| super::Classification {
+            consistent: true,
+            subsumptions: subs
+                .iter()
+                .map(|(a, b)| [(*a).to_string(), (*b).to_string()])
+                .collect(),
+            unsatisfiable: unsat.iter().map(|s| (*s).to_string()).collect(),
+            dropped: 0,
+            approximate: None,
+        };
+        let direct = mk(&[("A", "B"), ("B", "C")], &["U"]);
+        let closed = mk(
+            &[
+                ("A", "B"),
+                ("B", "C"),
+                ("A", "C"),
+                ("A", "http://www.w3.org/2002/07/owl#Thing"),
+                ("U", "A"),
+            ],
+            &["U"],
+        );
+        assert!(super::same_taxonomy_closure(&direct, &closed));
+        // Extra non-implied subsumption fails closed.
+        let stronger = mk(&[("A", "B"), ("B", "C"), ("B", "A")], &["U"]);
+        assert!(!super::same_taxonomy_closure(&direct, &stronger));
+        // Extra top-equivalence `owl:Thing <= C` fails closed.
+        let top_eq = mk(
+            &[
+                ("A", "B"),
+                ("B", "C"),
+                ("http://www.w3.org/2002/07/owl#Thing", "C"),
+            ],
+            &["U"],
+        );
+        assert!(!super::same_taxonomy_closure(&direct, &top_eq));
+        // Different unsatisfiable set fails closed.
+        let more_unsat = mk(&[("A", "B"), ("B", "C")], &["U", "A"]);
+        assert!(!super::same_taxonomy_closure(&direct, &more_unsat));
     }
 }
