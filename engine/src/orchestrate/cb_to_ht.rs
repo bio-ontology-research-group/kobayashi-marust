@@ -7633,10 +7633,10 @@ mod empty_grounding_model_tests {
         ];
         let named = std::collections::HashSet::new();
         let out = convert(&clauses, Some(&rbox), &named, &[], &[], &[], true, &[], false);
+        let reasons: Vec<&str> = out.fenced.iter().map(|f| f.reason.as_str()).collect();
         assert!(
-            !out.fenced.iter().any(|f| f.reason == "unknown-rbox"),
-            "shared-suffix n-ary chains should stay unfenced: {:?}",
-            out.fenced
+            !reasons.iter().any(|&r| r == "unknown-rbox"),
+            "shared-suffix n-ary chains should stay unfenced: {reasons:?}"
         );
     }
 }
