@@ -268,3 +268,24 @@ fn self_gate_negative_control_misses_merge1708() {
         );
     }
 }
+
+/// With the blanket positive-SELF cache gate lifted by default, `merge1708_min`
+/// must still match the exact taxonomy even under the harder legacy functional
+/// encoding and blocker order — both in the production schedule and under the
+/// `KM_BRIDGE_SELF_SATEXP_NO_GATE=1` satisfiable-expander-only schedule
+/// (protected by full `≤1` cache criticality, the `CCSELF` cache compatibility
+/// arm, and the `¬≥n` tight at-most cardinality fix).
+#[test]
+fn self_cache_fixes_recover_merge1708_under_legacy_encoding() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/bridge_reflexive/merge1708_min.ofn");
+    let want = expected(&path);
+    for route in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        let mut env = with_release(route);
+        env.push(("KM_BRIDGE_FUNCTIONAL_ON_TOP", "1"));
+        env.push(("KM_HT_NO_CORE_BLOCKING_MARK", "1"));
+        assert_eq!(normalise(&classify(&path, &env)), want, "{route:?}");
+        env.push(("KM_BRIDGE_SELF_SATEXP_NO_GATE", "1"));
+        assert_eq!(normalise(&classify(&path, &env)), want, "{route:?}+no_gate");
+    }
+}

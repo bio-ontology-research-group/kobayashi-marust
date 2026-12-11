@@ -1964,35 +1964,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         return false;
                     }
                 }
-            } else if !super::satexp_absorb::self_satexp_compat_disabled()
-                && !concept_negated
-                && operator_code == CCSELF
-            {
-                if role.is_some() {
-                    let mut candidate_roles: Vec<RoleId> = calc_alg_context
-                        .ontology_arenas()
-                        .role(role)
-                        .get_indirect_super_role_list()
-                        .iter()
-                        .map(|super_role| super_role.target)
-                        .collect();
-                    if !candidate_roles.contains(&role) {
-                        candidate_roles.push(role);
-                    }
-                    for candidate_role in candidate_roles {
-                        if calc_alg_context
-                            .process_context_mut()
-                            .node_has_role_successor_to_individual_id(
-                                individual_node,
-                                candidate_role,
-                                ancestor_id,
-                                true,
-                            )
-                        {
-                            return false;
-                        }
-                    }
-                }
             } else if (!concept_negated
                 && (operator_code == CCSOME
                     || operator_code == CCATLEAST
@@ -2026,6 +1997,44 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 ancestor_id,
                                 true,
                             )
+                    {
+                        return false;
+                    }
+                }
+            } else if !super::satexp_absorb::self_satexp_compat_disabled()
+                && !concept_negated
+                && operator_code == CCSELF
+                && role.is_some()
+            {
+                let mut self_roles: Vec<RoleId> = Vec::new();
+                {
+                    let arenas = calc_alg_context.ontology_arenas();
+                    let inv = arenas.role(role).get_inverse_role();
+                    for start in [role, inv] {
+                        if start.is_none() {
+                            continue;
+                        }
+                        self_roles.push(start);
+                        for super_role in arenas.role(start).get_indirect_super_role_list() {
+                            self_roles.push(super_role.target);
+                            let target_inv = arenas.role(super_role.target).get_inverse_role();
+                            if target_inv.is_some() {
+                                self_roles.push(target_inv);
+                            }
+                        }
+                    }
+                }
+                self_roles.sort_unstable_by_key(|r| r.raw);
+                self_roles.dedup();
+                for self_role in self_roles {
+                    if calc_alg_context
+                        .process_context_mut()
+                        .node_has_role_successor_to_individual_id(
+                            individual_node,
+                            self_role,
+                            ancestor_id,
+                            true,
+                        )
                     {
                         return false;
                     }

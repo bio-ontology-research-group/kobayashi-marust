@@ -790,7 +790,15 @@ impl SaturationNodeExpansionCacheHandler {
             if (negation && con_code == CCATLEAST) || (!negation && con_code == CCATMOST) {
                 let role = concept.get_role();
                 let parameter = concept.get_parameter();
-                let cardinality = parameter + if negation { 1 } else { 0 };
+                // `¬≥n R.C` is `≤(n-1) R.C`. Konclude C++ wrote `parameter + negation`,
+                // which over-estimated `¬≥2` as `≤3` and missed tight `≤1` restrictions.
+                // Restore Konclude's legacy formula only under the diagnostic control
+                // `KM_HT_DIAG_SATEXP_KONCLUDE_CARD=1`.
+                let cardinality = if super::stubs::satexp_min_critical_cardinality() == 1 {
+                    parameter - Cint64::from(negation)
+                } else {
+                    parameter + Cint64::from(negation)
+                };
                 if Self::role_successor_count(individual_process_node, role, calc_alg_context)
                     >= cardinality
                 {
