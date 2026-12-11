@@ -1,0 +1,18 @@
+Prefix(:=<http://ex.org/a5#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a5/iri_slash_double_underscore_cb>
+Declaration(Class(<http://ex.org/a5#a/__Foo>))
+Declaration(Class(<http://ex.org/a5#a/__dt__Bar>))
+Declaration(Class(<http://ex.org/a5#a/__Unsat>))
+Declaration(Class(<urn:a/__UrnUnder>))
+Declaration(Class(:Normal))
+Declaration(Class(:Guard))
+Declaration(DataProperty(:p))
+
+SubClassOf(<http://ex.org/a5#a/__Unsat> DataSomeValuesFrom(:p DataIntersectionOf(DatatypeRestriction(owl:real xsd:minExclusive "0"^^xsd:integer xsd:maxExclusive "1"^^xsd:integer) xsd:integer)))
+SubClassOf(<http://ex.org/a5#a/__Foo> ObjectUnionOf(<http://ex.org/a5#a/__dt__Bar> :Guard))
+SubClassOf(:Guard <http://ex.org/a5#a/__dt__Bar>)
+SubClassOf(<http://ex.org/a5#a/__dt__Bar> <urn:a/__UrnUnder>)
+SubClassOf(<urn:a/__UrnUnder> :Normal)
+)

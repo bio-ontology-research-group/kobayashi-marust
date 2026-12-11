@@ -64,6 +64,10 @@ fn expected(name: &str) -> Answer {
 }
 
 fn classify(name: &str, route: Option<&str>) -> Outcome {
+    classify_with(name, route, &[])
+}
+
+fn classify_with(name: &str, route: Option<&str>, extra_args: &[&str]) -> Outcome {
     let path = fixtures().join(format!("{name}.ofn"));
     let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
     for (key, _) in std::env::vars_os() {
@@ -77,7 +81,7 @@ fn classify(name: &str, route: Option<&str>) -> Outcome {
     let scratch = std::env::temp_dir().join(format!("km-dr-corners-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&scratch).unwrap();
     command.env("KM_THREADS", "1").env("TMPDIR", &scratch);
-    command.args(["classify", "--lines"]).arg(&path).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.args(["classify", "--lines"]).args(extra_args).arg(&path).stdout(Stdio::piped()).stderr(Stdio::piped());
     let started = Instant::now();
     let mut child = command.spawn().unwrap();
     let status = loop {
@@ -95,7 +99,7 @@ fn classify(name: &str, route: Option<&str>) -> Outcome {
     let _ = std::fs::remove_dir_all(&scratch);
     let mut stdout = String::new();
     child.stdout.take().unwrap().read_to_string(&mut stdout).unwrap();
-    if status.code() == Some(3) {
+    if matches!(status.code(), Some(2 | 3)) {
         return Outcome::Refused;
     }
     assert!(status.success(), "{name} on {route:?}: exit {:?}", status.code());
@@ -146,6 +150,13 @@ exact!(cell_exhaust_tbox, bool_cell_equiv, bool_union_exhaust, bool_complement_d
     dense_point, float_cells, float_complement, int_cell_exhaust, union_complex, count_complex,
     decimal_mixed_ok, dense_count, real_interval_overlap, decimal_tower_strata,
     rational_endpoint_cut);
+// Adversarial review regressions: exact 256-bit facet comparison on large
+// cross-products, full DatatypeDefinition expansion in complex/nested/card
+// positions, and user IRIs containing `/__`, `/Nothing`, `/def_`, `/aux_`.
+exact!(facet_overflow_real_min, facet_overflow_real_max, facet_overflow_real_subsumption,
+    facet_overflow_decimal_only, facet_overflow_decimal_max, dtdef_real_complement,
+    dtdef_real_intersection, dtdef_int_complex, dtdef_nested_card_union,
+    iri_slash_double_underscore_cb, iri_slash_nothing_def_aux);
 // Named datatypes of the map: decimal/IEEE separation, the string chain,
 // rdf:PlainLiteral, dateTimeStamp, the binary types, dateTime identity.
 exact!(float_decimal, float_value_decimal, integer_double_sub, plain_literal, datetime_stamp,
@@ -187,5 +198,31 @@ fn haskey_data_ok() {
             Outcome::Refused | Outcome::Dropped(_) => {}
             Outcome::Answer(answer) => assert_eq!(answer, want, "haskey_data_ok on {route:?}"),
         }
+    }
+}
+
+/// Single decimal facet on `xsd:unsignedLong` whose comparison against
+/// `2^64 - 1` overflows `i128` cross-multiplication: strict conformance
+/// rejects the non-integer bound value on `xsd:unsignedLong` (so KM refuses
+/// with exit 2 rather than answering wrongly; the `tighter_max` comparison
+/// itself is verified exact in `datatypes::tests` and in
+/// `facet_overflow_decimal_max`).
+#[test]
+fn facet_overflow_ulong_single_facet() {
+    for route in ROUTES {
+        assert_eq!(classify("facet_overflow_ulong_single_facet", route), Outcome::Refused);
+    }
+}
+
+/// Cyclic `DatatypeDefinition` through complex data ranges must be refused in
+/// both strict and `--lenient` modes, never dropped or weakened.
+#[test]
+fn dtdef_cyclic_refused() {
+    for route in ROUTES {
+        assert_eq!(classify("dtdef_cyclic_refused", route), Outcome::Refused);
+        assert_eq!(
+            classify_with("dtdef_cyclic_refused", route, &["--lenient", "--unknown-datatypes=free"]),
+            Outcome::Refused
+        );
     }
 }

@@ -1,0 +1,1 @@
+{"consistent": true, "unsatisfiable": ["http://ex.org/a5#CardTooHighUnsat", "http://ex.org/a5#PropRangeConflictUnsat", "http://ex.org/a5#UnionDisjointUnsat"], "subsumptions": [["http://ex.org/a5#CardExactSat", "http://ex.org/a5#DoubleNegEq"]]}

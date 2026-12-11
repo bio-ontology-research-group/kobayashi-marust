@@ -1,0 +1,17 @@
+Prefix(:=<http://ex.org/a5#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a5/facet_overflow_real_subsumption>
+Declaration(Class(:High))
+Declaration(Class(:Ge100))
+Declaration(Class(:IntUse))
+Declaration(DataProperty(:p))
+FunctionalDataProperty(:p)
+SubClassOf(:High DataSomeValuesFrom(:p DatatypeRestriction(owl:real
+    xsd:minInclusive "1/20000000000000000001"^^owl:rational
+    xsd:minInclusive "20000000000000000000/1"^^owl:rational)))
+EquivalentClasses(:Ge100 DataSomeValuesFrom(:p DatatypeRestriction(owl:real xsd:minInclusive "100"^^xsd:integer)))
+SubClassOf(:IntUse DataSomeValuesFrom(:p xsd:integer))
+)

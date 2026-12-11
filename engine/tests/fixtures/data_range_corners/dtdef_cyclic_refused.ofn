@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/a5#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a5/dtdef_cyclic_refused>
+Declaration(Class(:A))
+Declaration(DataProperty(:p))
+Declaration(Datatype(:D1))
+Declaration(Datatype(:D2))
+DatatypeDefinition(:D1 DataComplementOf(:D2))
+DatatypeDefinition(:D2 DataUnionOf(:D1 xsd:string))
+SubClassOf(:A DataSomeValuesFrom(:p :D1))
+)
