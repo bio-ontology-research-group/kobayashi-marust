@@ -48,22 +48,48 @@ fn nonce() -> u128 {
         .unwrap_or(0)
 }
 
+/// Largest total input size, in bytes, of a run that keeps its temporary
+/// files in memory.
+const MEMORY_RUN_DIR_INPUT_LIMIT: u64 = 4 << 20;
+
+/// The shared-memory file system, for a run whose input files (the arguments
+/// that name a file) are small: its temporary files are small as well, and on
+/// a network file system each of them costs milliseconds. `KM_NO_MEMORY_RUN_DIR`
+/// keeps every run in the temp directory.
+fn memory_base(arguments: &[String]) -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") || std::env::var_os("KM_NO_MEMORY_RUN_DIR").is_some() {
+        return None;
+    }
+    let size: u64 = arguments
+        .iter()
+        .filter_map(|argument| std::fs::metadata(argument).ok())
+        .filter(|metadata| metadata.is_file())
+        .map(|metadata| metadata.len())
+        .sum();
+    let base = Path::new("/dev/shm");
+    (size > 0 && size <= MEMORY_RUN_DIR_INPUT_LIMIT && base.is_dir()).then(|| base.to_path_buf())
+}
+
 /// Create and own a fresh run directory under the system temp directory.
 fn create_owned_run_dir() -> PathBuf {
     let base = std::env::temp_dir();
+    create_owned_run_dir_in(&base).unwrap_or(base)
+}
+
+fn create_owned_run_dir_in(base: &Path) -> Option<PathBuf> {
     for attempt in 0..16u32 {
         let dir = base.join(format!("km-run-{}-{}-{attempt}", std::process::id(), nonce()));
         match std::fs::create_dir(&dir) {
             Ok(()) => {
                 own(&dir);
-                return dir;
+                return Some(dir);
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(_) => break,
         }
     }
-    // The temp directory is unusable; callers report their own write errors.
-    base
+    // The directory is unusable; callers report their own write errors.
+    None
 }
 
 /// Record `dir` as owned by this process and arm the exit and signal hooks.
@@ -258,8 +284,23 @@ fn sweep_stale(base: &Path) {
 /// remove stale run directories of dead processes. Call once at the start of
 /// a supervisor command, before any worker or thread starts.
 pub fn install_supervisor_run_dir() {
-    sweep_stale(&std::env::temp_dir());
-    let dir = create_owned_run_dir();
+    install_supervisor_run_dir_for(&[]);
+}
+
+/// [`install_supervisor_run_dir`] for a command with these arguments: a run
+/// over small input files keeps its run directory in memory (`memory_base`).
+pub fn install_supervisor_run_dir_for(arguments: &[String]) {
+    let memory = memory_base(arguments);
+    if let Some(base) = &memory {
+        sweep_stale(base);
+    }
+    let dir = match memory.and_then(|base| create_owned_run_dir_in(&base)) {
+        Some(dir) => dir,
+        None => {
+            sweep_stale(&std::env::temp_dir());
+            create_owned_run_dir()
+        }
+    };
     std::env::set_var(RUN_DIR_ENV, &dir);
     let _ = RUN_DIR.set(dir);
 }

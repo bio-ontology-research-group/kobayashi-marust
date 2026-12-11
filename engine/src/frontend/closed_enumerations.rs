@@ -106,11 +106,15 @@ pub fn encode(text: &str) -> Option<String> {
     let mut enumerations: Vec<Enumeration> = Vec::new();
     // (class, individual) of each `ClassAssertion` of a named class.
     let mut assertions: Vec<(String, String)> = Vec::new();
+    let mut asserted: Vec<(&str, &str)> = Vec::new();
     let mut different: Vec<(usize, Vec<String>)> = Vec::new();
     // `SubClassOf(A B)` between class names: the told super classes.
     let mut told: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut told_pairs: Vec<(&str, &str)> = Vec::new();
     // Names some other axiom reads; a class or individual here is not closed.
+    // The loop keeps the tokens as written; they are expanded once below.
     let mut used: BTreeSet<String> = BTreeSet::new();
+    let mut read: Vec<&str> = Vec::new();
     loop {
         match parser.peek() {
             None => return None,
@@ -148,18 +152,16 @@ pub fn encode(text: &str) -> Option<String> {
                             continue;
                         }
                     }
-                    "SubClassOf" if args.len() == 2 && name(args[0]).is_some() => {
-                        if let (Some(sub), Some(sup)) = (name(args[0]), name(args[1])) {
-                            told.entry(sub).or_default().push(sup);
+                    "SubClassOf" if args.len() == 2 && args[0].as_atom().is_some() => {
+                        if let (Some(sub), Some(sup)) = (args[0].as_atom(), args[1].as_atom()) {
+                            told_pairs.push((sub, sup));
                         }
-                        let mut read = Vec::new();
                         atoms(args[1], &mut read);
-                        used.extend(read.into_iter().filter_map(|t| names.full(t)));
                         continue;
                     }
                     "ClassAssertion" if args.len() == 2 => {
-                        if let (Some(class), Some(individual)) = (name(args[0]), name(args[1])) {
-                            assertions.push((class, individual));
+                        if let (Some(class), Some(individual)) = (args[0].as_atom(), args[1].as_atom()) {
+                            asserted.push((class, individual));
                             continue;
                         }
                     }
@@ -172,13 +174,25 @@ pub fn encode(text: &str) -> Option<String> {
                     }
                     _ => {}
                 }
-                let mut read = Vec::new();
                 atoms(&node, &mut read);
-                used.extend(read.into_iter().filter_map(|t| names.full(t)));
             }
         }
     }
     if enumerations.is_empty() { return None; }
+    for (class, individual) in asserted {
+        match (names.full(class), names.full(individual)) {
+            (Some(class), Some(individual)) => assertions.push((class, individual)),
+            _ => read.extend([class, individual]),
+        }
+    }
+    for (sub, sup) in told_pairs {
+        if let (Some(sub), Some(sup)) = (names.full(sub), names.full(sup)) {
+            told.entry(sub).or_default().push(sup);
+        }
+    }
+    read.sort_unstable();
+    read.dedup();
+    used.extend(read.into_iter().filter_map(|t| names.full(t)));
     // Per class: its enumerations. The one with the fewest members is the
     // core; the others must contain it. An individual outside the core that
     // such a larger enumeration lists, or that is asserted to be in the
