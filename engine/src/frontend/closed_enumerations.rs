@@ -7,6 +7,12 @@
 //! `DifferentIndividuals` among themselves. The axiom is replaced by
 //! `ClassAssertion(X a1) ... ClassAssertion(X an)`.
 //!
+//! An extra individual b may also be in X: one that a second enumeration of
+//! X lists beside all of a1 ... an, or that `ClassAssertion(X b)` names. It
+//! must occur nowhere else, and in no `DifferentIndividuals`. The source
+//! makes b equal to one of a1 ... an; in the argument below b is given the
+//! name of a1's element, which no axiom forbids.
+//!
 //! The source entails the result. A model of the result becomes a model of
 //! the source by shrinking X to the elements named a1 ... an: X is the
 //! subclass wherever it occurs, so every axiom still holds, and no other
@@ -162,24 +168,48 @@ pub fn encode(text: &str) -> Option<String> {
         }
     }
     if enumerations.is_empty() { return None; }
-    // A class with two enumerations, or an individual in two, is not closed.
-    let mut owners: BTreeMap<&str, usize> = BTreeMap::new();
+    // Per class: its enumerations. The one with the fewest members is the
+    // core; the others must contain it. An individual outside the core that
+    // such a larger enumeration lists, or that is asserted to be in the
+    // class, is an extra: the source makes it equal to a core member.
+    let mut by_class: BTreeMap<&str, Vec<&Enumeration>> = BTreeMap::new();
     for e in &enumerations {
-        *owners.entry(e.class.as_str()).or_default() += 1;
-        for m in &e.members { *owners.entry(m.as_str()).or_default() += 1; }
+        by_class.entry(e.class.as_str()).or_default().push(e);
+    }
+    // The classes whose enumerations list an individual.
+    let mut listed_by: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for e in &enumerations {
+        for m in &e.members {
+            listed_by.entry(m.as_str()).or_default().insert(e.class.as_str());
+        }
     }
     let mut spans: BTreeMap<usize, (usize, &str)> = BTreeMap::new();
     let mut inequalities: Vec<usize> = Vec::new();
-    for e in &enumerations {
-        let member = |individual: &String| e.members.contains(individual);
-        let closed = !e.class.starts_with(BUILTIN)
-            && owners[e.class.as_str()] == 1
-            && !used.contains(&e.class)
-            && e.members.iter().all(|m| owners[m.as_str()] == 1 && !used.contains(m))
-            && assertions.iter().all(|(class, individual)| (*class == e.class) == member(individual))
-            && different.iter().all(|(_, group)| !group.iter().any(member) || group.iter().all(member));
+    for (class, group_of_class) in &by_class {
+        let Some(core) = group_of_class.iter().min_by_key(|e| e.members.len()) else { continue };
+        let member = |individual: &String| core.members.contains(individual);
+        let mut extras: BTreeSet<&String> = BTreeSet::new();
+        for e in group_of_class {
+            extras.extend(e.members.iter().filter(|m| !member(m)));
+        }
+        extras.extend(assertions.iter().filter(|(c, i)| c == class && !member(i)).map(|(_, i)| i));
+        let own = |individual: &String| {
+            !used.contains(individual)
+                && listed_by.get(individual.as_str()).is_none_or(|classes| classes.len() == 1 && classes.contains(class))
+                && assertions.iter().all(|(c, i)| i != individual || c == class)
+        };
+        let closed = !class.starts_with(BUILTIN)
+            && !used.contains(*class)
+            && group_of_class.iter().all(|e| core.members.iter().all(|m| e.members.contains(m)))
+            && core.members.iter().all(own)
+            && extras.iter().all(|extra| own(extra))
+            && different.iter().all(|(_, group)| {
+                !group.iter().any(|i| extras.contains(i)) && (!group.iter().any(member) || group.iter().all(member))
+            });
         if !closed { continue; }
-        spans.insert(e.start, (axiom_end(text, e.start)?, e.assertions.as_str()));
+        for e in group_of_class {
+            spans.insert(e.start, (axiom_end(text, e.start)?, e.assertions.as_str()));
+        }
         for (start, group) in &different {
             let distinct = group.iter().collect::<BTreeSet<_>>().len() == group.len();
             if distinct && group.iter().all(member) {
@@ -238,15 +268,33 @@ mod tests {
     }
 
     #[test]
+    fn extra_members_go_with_the_enumeration() {
+        // A second, larger enumeration of the class and an asserted member
+        // outside the first: both name an element the first one lists.
+        let out = encode(&ontology(
+            "EquivalentClasses(:X ObjectOneOf(:a :b))\nEquivalentClasses(:X ObjectOneOf(:a :b :c))\n\
+             ClassAssertion(:X :d)\nDifferentIndividuals(:a :b)\nSubClassOf(:C ObjectHasValue(:r :e))",
+        ))
+        .unwrap();
+        assert!(!out.contains("ObjectOneOf"));
+        for member in [":a", ":b", ":c", ":d"] {
+            assert!(out.contains(&format!("ClassAssertion(:X {member})")), "{member}");
+        }
+        assert!(out.contains("DifferentIndividuals(:a :b)"));
+    }
+
+    #[test]
     fn enumeration_in_use_is_kept() {
         for other in [
             "SubClassOf(:C ObjectSomeValuesFrom(:r :X))",
             "SubClassOf(:C :X)",
             "ObjectPropertyAssertion(:r :a :c)",
             "ClassAssertion(:D :a)",
-            "ClassAssertion(:X :c)",
+            "ClassAssertion(:X :c)\nDifferentIndividuals(:c :d)",
+            "ClassAssertion(:X :c)\nClassAssertion(:D :c)",
             "DifferentIndividuals(:a :c)",
             "EquivalentClasses(:X ObjectOneOf(:c))",
+            "EquivalentClasses(:Y ObjectOneOf(:a :c))",
             "SubClassOf(:X ObjectHasValue(:r :b))",
             "ObjectPropertyRange(:r :X)",
         ] {
