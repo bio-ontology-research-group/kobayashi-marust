@@ -3056,7 +3056,12 @@ impl PreparedHt {
 fn forward_ht_worker_errors(stderr: std::process::ChildStderr) {
     thread::spawn(move || {
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-            if line.starts_with("tableau error:") || line.contains("bridge defer") || line.starts_with("BRIDGE-") || line.starts_with("SAT-") {
+            if line.starts_with("tableau error:")
+                || line.contains("bridge defer")
+                || line.starts_with("BRIDGE-")
+                || line.starts_with("SAT-")
+                || line.starts_with("SATEXP-")
+            {
                 eprintln!("KM_TIMING race: HT worker reported: {line}");
             }
         }

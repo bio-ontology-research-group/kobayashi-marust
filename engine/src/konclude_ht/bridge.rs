@@ -9564,6 +9564,13 @@ fn bridged_unsat_rooted(
     ctx.process_context_mut()
         .node_mut(root)
         .set_individual_node_id(id);
+    // Konclude marks every constructed query root with
+    // `PRFINVALIDBLOCKINGORCACHING` (`CSatisfiableCalculationTaskFromCalculationJobGenerator.cpp:452`)
+    // so the query root itself is never blocked or satisfiable-cached, while
+    // successor nodes keep full satisfiable-expander caching and absorption.
+    ctx.process_context_mut()
+        .node_mut(root)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING);
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10130,6 +10137,13 @@ fn bridged_classify_subject_with_root(
     ctx.process_context_mut()
         .node_mut(root)
         .set_individual_node_id(id);
+    // Konclude marks every constructed query root with
+    // `PRFINVALIDBLOCKINGORCACHING` (`CSatisfiableCalculationTaskFromCalculationJobGenerator.cpp:452`)
+    // so the query root itself is never blocked or satisfiable-cached, while
+    // successor nodes keep full satisfiable-expander caching and absorption.
+    ctx.process_context_mut()
+        .node_mut(root)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING);
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10179,6 +10193,7 @@ fn bridged_classify_subject_with_root(
     BridgeReadOffTiming::advance(&mut phase_timer);
     let backtracks_before = algo.or_backtrack_count;
     let branch_opens_before = algo.or_branch_open_count;
+    let absorbed_disj_before = algo.saturation_cached_absorbed_disjunction_count;
     // GLOBAL fixpoint: break only when a full re-drive pass inserts NO concept
     // on ANY node. Breaking on the root-label COUNT (the earlier criterion) is
     // order-dependent — a pass can add nothing to the root while reapply /
@@ -10201,16 +10216,11 @@ fn bridged_classify_subject_with_root(
         ctx.process_context_mut()
             .indi_unsorted_proc_queue_mut(iq)
             .insert_indiviudal_process_node(root);
-        // SAT caching can park disjunctions without expanding their model.
-        // That suffices for a satisfiability verdict, but not for KPSet's
-        // negative evidence from absent named labels. Materialize those
-        // choices during classification read-off; ordinary pair probes keep
-        // the configured absorption optimization. Branch counters below then
-        // distinguish deterministic consequences from candidate subsumers.
-        let cached_disjunction_absorption = algo.conf_sat_exp_cached_disj_absorp;
-        algo.conf_sat_exp_cached_disj_absorp = false;
+        // The query root carries `PRF_INVALIDBLOCKINGORCACHING`, so root
+        // disjunctions and existentials always materialize for KPSet while
+        // compatible `PRF_SATISFIABLECACHED` successors keep Konclude's
+        // configured disjunction absorption (`mConfSatExpCachedDisjAbsorp`).
         let consistent = algo.run_completion_on(ctx);
-        algo.conf_sat_exp_cached_disj_absorp = cached_disjunction_absorption;
         if !consistent {
             return match ctx.pending_signal() {
                 super::completion::clash::CalcSignal::Clash(_) => {
@@ -10265,7 +10275,8 @@ fn bridged_classify_subject_with_root(
     // backtrack-only gate). The read-off still runs — its positives become
     // the CANDIDATE set for pairwise verification.
     let authoritative = algo.or_backtrack_count == backtracks_before
-        && algo.or_branch_open_count == branch_opens_before;
+        && algo.or_branch_open_count == branch_opens_before
+        && algo.saturation_cached_absorbed_disjunction_count == absorbed_disj_before;
 
     if std::env::var_os("KM_BRIDGE_TRACE2").is_some() {
         for index in 0..ctx.process_context().node_count() {
@@ -33706,6 +33717,100 @@ mod tests {
                 "an untested OR alternative must remain unconfirmed"
             );
         }
+    }
+
+    #[test]
+    fn production_read_off_protects_root_and_absorbs_cached_successor_disjunctions() {
+        let _test_env = crate::test_env::read();
+        let ofn = format!(
+            "{PREFIX}\
+             Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))\n\
+             Declaration(ObjectProperty(:R))\n\
+             SubClassOf(:A ObjectSomeValuesFrom(:R :B))\n\
+             SubClassOf(:B ObjectUnionOf(:C :D))\n)"
+        );
+        let env = bridge_ofn(&ofn);
+        let (mut algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        install_bridge_satisfiable_expander_cache(&mut ctx);
+        let arm_cache = |algo: &mut CompletionTaskHandleAlgorithm| {
+            configure_production_search(algo);
+            algo.conf_sat_exp_cache_retrieval = true;
+            algo.conf_sat_exp_cache_concept_expansion = true;
+            algo.conf_sat_exp_cache_satisfiable_blocking = true;
+            algo.conf_sat_exp_cache_writing = true;
+            algo.conf_sat_exp_cached_disj_absorp = true;
+            algo.conf_sat_exp_cached_merg_absorp = true;
+            algo.conf_sat_exp_cached_succ_absorp = true;
+        };
+        arm_cache(&mut algo);
+        let n = bridged.named.len();
+        let (a, b) = (env.con_id["A"], env.con_id["B"]);
+
+        // First read-off seeds B as root and writes its satisfiable cache entry.
+        let mut next_id = 1_000;
+        let (_, b_auth, b_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, b, n)
+                .expect("B read-off");
+        assert!(!b_auth, "root B expands its own disjunction");
+        assert!(
+            ctx.process_context()
+                .node(b_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                ),
+            "query root must carry PRF_INVALIDBLOCKINGORCACHING"
+        );
+
+        // Re-running B as query root still expands B's own disjunction rather
+        // than marking the root PRF_SATISFIABLECACHED.
+        reset_classification_probe_env(&mut algo, &mut ctx, &bridged, false, false);
+        arm_cache(&mut algo);
+        next_id = 1_000;
+        let (_, b2_auth, b2_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, b, n)
+                .expect("second B read-off");
+        assert!(!b2_auth, "second root B must still materialize its own disjunction");
+        assert!(
+            !ctx.process_context()
+                .node(b2_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                ),
+            "query root must never become PRF_SATISFIABLECACHED"
+        );
+        assert!(
+            algo.or_branch_open_count > 0,
+            "query root B must open its own OR branch"
+        );
+
+        // Running A creates a B successor that hits the satisfiable expander
+        // cache and absorbs B's disjunction without opening an OR branch.
+        reset_classification_probe_env(&mut algo, &mut ctx, &bridged, false, false);
+        arm_cache(&mut algo);
+        next_id = 1_000;
+        let (_, a_auth, a_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, a, n)
+                .expect("A read-off");
+        assert!(
+            ctx.process_context()
+                .node(a_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                ),
+            "query root A must carry PRF_INVALIDBLOCKINGORCACHING"
+        );
+        assert_eq!(
+            algo.or_branch_open_count, 0,
+            "cached successor B must absorb its disjunction instead of branching"
+        );
+        assert!(
+            algo.saturation_cached_absorbed_disjunction_count > 0,
+            "cached successor B must record an absorbed disjunction"
+        );
+        assert!(
+            !a_auth,
+            "a read-off with an absorbed cached disjunction must not be marked authoritative"
+        );
     }
 
     #[test]
