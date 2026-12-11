@@ -1406,6 +1406,9 @@ pub(crate) fn is_bottom(n: &str) -> bool {
     s == "Nothing" || s == "owl:Nothing"
 }
 pub(crate) fn is_internal(n: &str) -> bool {
+    if n.starts_with("__") {
+        return true;
+    }
     let s = short(n);
     s.starts_with("Q_")
         || s.starts_with("__")
@@ -6350,8 +6353,16 @@ mod trigger_absorb_tests {
     #[test]
     fn is_internal_excludes_markers_and_builtins_but_keeps_colon_localname_classes() {
         let _test_env = crate::test_env::write();
-        // Frontend synthetic markers stay internal.
-        for marker in ["Q_5", "__trans__R__C", "aux_1", "def_2"] {
+        // Frontend synthetic markers stay internal, including `__dt__` names
+        // whose serialized literals or full IRIs contain `#` or `/`.
+        for marker in [
+            "Q_5",
+            "__trans__R__C",
+            "aux_1",
+            "def_2",
+            "__dt__val__\"1/3\"^^owl:rational",
+            "__dt__c__DatatypeRestriction(<http://www.w3.org/2002/07/owl#real> xsd:minInclusive \"0\"^^xsd:integer)",
+        ] {
             assert!(is_internal(marker), "{marker} should be internal");
         }
         // Builtin OWL/RDF/RDFS/XSD/XML vocabulary in CURIE form stays internal.

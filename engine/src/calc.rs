@@ -470,6 +470,11 @@ impl Sig {
 /// disjuncts/definers are internal (not query concepts). Everything else is a
 /// named class to be classified.
 pub fn is_internal_concept(name: &str) -> bool {
+    // Internal frontend prefixes (`__dt__`, `__nom__`, `__trans__`, ...) may
+    // carry `/` or `#` inside serialized IRIs or rational/URI literals.
+    if name.starts_with("__") {
+        return true;
+    }
     // `Q_0`, `Q_12`, ... ; also any `owl:Nothing`/`owl:Thing` are special.
     let short = name.rsplit(['#', '/']).next().unwrap_or(name);
     if let Some(rest) = short.strip_prefix("Q_") {
@@ -489,6 +494,9 @@ pub fn is_internal_concept(name: &str) -> bool {
 /// existential fillers, so they are never a genuine "fresh hypothesis" on a
 /// successor — see `Sig::concept_reach`.
 pub fn is_reach_concept(name: &str) -> bool {
+    if name.starts_with("__trans__") || name.starts_with("__chain__") {
+        return true;
+    }
     let short = name.rsplit(['#', '/']).next().unwrap_or(name);
     short.starts_with("__trans__") || short.starts_with("__chain__")
 }
