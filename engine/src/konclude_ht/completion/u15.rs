@@ -1006,6 +1006,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                 );
         }
+        let merged_individual_id = calc_alg_context
+            .process_context()
+            .node(individual)
+            .individual_node_id();
+        if self.query_root_no_sat_cache_blocking_id == Some(merged_individual_id) {
+            self.query_root_no_sat_cache_blocking_id = Some(merge_into_node_id);
+        }
 
         // ---- phase 10: exact-nominal dependency-tracking connection copy --------
         if self.conf_exact_nominal_dependency_tracking {

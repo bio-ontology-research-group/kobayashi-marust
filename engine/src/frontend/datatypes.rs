@@ -3852,8 +3852,8 @@ pub(crate) fn bridge_exact_value_equal(left: &str, right: &str) -> Option<bool> 
     // IEEE values compare by identity of the parsed binary32/binary64 datum
     // (OWL 2 section 4.2: +0 and -0 are distinct data values, NaN is one
     // value identical to itself); the two widths are disjoint value spaces.
-    if matches!(left_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_))
-        || matches!(right_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_)) {
+    if matches!(left_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..))
+        || matches!(right_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..)) {
         return val_eq(&left_value, &right_value);
     }
     exact_literal_value_equal(left, right)

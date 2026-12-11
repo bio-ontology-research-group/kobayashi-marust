@@ -9564,13 +9564,6 @@ fn bridged_unsat_rooted(
     ctx.process_context_mut()
         .node_mut(root)
         .set_individual_node_id(id);
-    // Konclude marks every constructed query root with
-    // `PRFINVALIDBLOCKINGORCACHING` (`CSatisfiableCalculationTaskFromCalculationJobGenerator.cpp:452`)
-    // so the query root itself is never blocked or satisfiable-cached, while
-    // successor nodes keep full satisfiable-expander caching and absorption.
-    ctx.process_context_mut()
-        .node_mut(root)
-        .add_processing_restriction_flags(IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING);
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10137,13 +10130,6 @@ fn bridged_classify_subject_with_root(
     ctx.process_context_mut()
         .node_mut(root)
         .set_individual_node_id(id);
-    // Konclude marks every constructed query root with
-    // `PRFINVALIDBLOCKINGORCACHING` (`CSatisfiableCalculationTaskFromCalculationJobGenerator.cpp:452`)
-    // so the query root itself is never blocked or satisfiable-cached, while
-    // successor nodes keep full satisfiable-expander caching and absorption.
-    ctx.process_context_mut()
-        .node_mut(root)
-        .add_processing_restriction_flags(IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING);
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10216,11 +10202,15 @@ fn bridged_classify_subject_with_root(
         ctx.process_context_mut()
             .indi_unsorted_proc_queue_mut(iq)
             .insert_indiviudal_process_node(root);
-        // The query root carries `PRF_INVALIDBLOCKINGORCACHING`, so root
-        // disjunctions and existentials always materialize for KPSet while
-        // compatible `PRF_SATISFIABLECACHED` successors keep Konclude's
-        // configured disjunction absorption (`mConfSatExpCachedDisjAbsorp`).
+        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so root
+        // disjunctions and existentials always materialize for KPSet, while
+        // keeping satisfiable-cache writing on the root and Konclude's
+        // configured disjunction absorption (`mConfSatExpCachedDisjAbsorp`) on
+        // compatible `PRF_SATISFIABLECACHED` successors.
+        let prev_no_sat_cache_root = algo.query_root_no_sat_cache_blocking_id;
+        algo.query_root_no_sat_cache_blocking_id = Some(id);
         let consistent = algo.run_completion_on(ctx);
+        algo.query_root_no_sat_cache_blocking_id = prev_no_sat_cache_root;
         if !consistent {
             return match ctx.pending_signal() {
                 super::completion::clash::CalcSignal::Clash(_) => {
@@ -33753,12 +33743,12 @@ mod tests {
                 .expect("B read-off");
         assert!(!b_auth, "root B expands its own disjunction");
         assert!(
-            ctx.process_context()
+            !ctx.process_context()
                 .node(b_root)
                 .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
                 ),
-            "query root must carry PRF_INVALIDBLOCKINGORCACHING"
+            "query root must never become PRF_SATISFIABLECACHED"
         );
 
         // Re-running B as query root still expands B's own disjunction rather
@@ -33784,7 +33774,7 @@ mod tests {
         );
 
         // Running A creates a B successor that hits the satisfiable expander
-        // cache and absorbs B's disjunction without opening an OR branch.
+        // cache written by root B and absorbs B's disjunction without branching.
         reset_classification_probe_env(&mut algo, &mut ctx, &bridged, false, false);
         arm_cache(&mut algo);
         next_id = 1_000;
@@ -33792,12 +33782,12 @@ mod tests {
             bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, a, n)
                 .expect("A read-off");
         assert!(
-            ctx.process_context()
+            !ctx.process_context()
                 .node(a_root)
                 .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
                 ),
-            "query root A must carry PRF_INVALIDBLOCKINGORCACHING"
+            "query root A must never become PRF_SATISFIABLECACHED"
         );
         assert_eq!(
             algo.or_branch_open_count, 0,
