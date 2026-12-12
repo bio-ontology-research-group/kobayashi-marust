@@ -1633,12 +1633,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
 
             let mut skip_blocker_search = false;
-            if calc_alg_context
-                .process_context()
-                .node(loc_anc_test_indi)
-                .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
-                )
+            if self.conf_sat_exp_cached_succ_absorp
+                && calc_alg_context
+                    .process_context()
+                    .node(loc_anc_test_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                    )
                 && calc_alg_context
                     .process_context()
                     .node(loc_anc_test_indi)

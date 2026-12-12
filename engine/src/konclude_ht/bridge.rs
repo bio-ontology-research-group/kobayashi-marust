@@ -20296,7 +20296,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
             if ctx.base.used_sat_exp_cache_handler.is_some() {
                 // CCalculationTableauCompletionTaskHandleAlgorithm defaults,
-                // cpp 194-199 and readCalculationConfig cpp 536-539.
+                // cpp 150-156, 194-199 and readCalculationConfig cpp 536-539.
                 algo.conf_sat_exp_cache_retrieval = true;
                 algo.conf_sat_exp_cache_concept_expansion = true;
                 // `KM_HT_CERT_NO_SATCACHE_BLOCKING` (certificate experiments): a
@@ -20308,6 +20308,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 algo.conf_sat_exp_cache_satisfiable_blocking = !(export_active && prepare_only)
                     && std::env::var_os("KM_HT_CERT_NO_SATCACHE_BLOCKING").is_none();
                 algo.conf_sat_exp_cache_writing = true;
+                // Enable Konclude's cached disjunction/merge/successor absorption
+                // whenever satisfiable-expander blocking is active, not only
+                // when pre-completion saturation coupling is enabled (cpp 150-156).
+                if algo.conf_sat_exp_cache_satisfiable_blocking {
+                    let cached_absorption =
+                        std::env::var_os("KM_HT_NO_SAT_CACHED_ABSORPTION").is_none();
+                    algo.conf_sat_exp_cached_disj_absorp = cached_absorption
+                        && std::env::var_os("KM_HT_NO_SAT_CACHED_DISJ_ABSORPTION").is_none();
+                    algo.conf_sat_exp_cached_merg_absorp = cached_absorption
+                        && std::env::var_os("KM_HT_NO_SAT_CACHED_MERGE_ABSORPTION").is_none();
+                    algo.conf_sat_exp_cached_succ_absorp = cached_absorption
+                        && std::env::var_os("KM_HT_NO_SAT_CACHED_SUCCESSOR_ABSORPTION").is_none();
+                }
             }
             // Saturation-node coupling (task #24 wave 2): Konclude's production
             // completion profile — expand created successors from saturation +

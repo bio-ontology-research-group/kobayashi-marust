@@ -1613,9 +1613,36 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             self.propagate_individual_node_modified(&mut merge_into, calc_alg_context);
         }
         // Merging combines another individual's concepts, links, and distinct
-        // constraints onto `merge_into_individual_node`. Abolish any inherited
-        // ancestor-cache/blocking flags on the surviving node before enqueuing
-        // so the merged node is re-evaluated and processed.
+        // constraints onto `merge_into_individual_node`. Abolish an inherited
+        // `PRF_ANCESTORSATURATIONBLOCKINGCACHED` flag so the merged label is
+        // re-evaluated (`PRF_SATURATIONBLOCKINGCACHED` is NOT in
+        // `PRF_INVALIDATEBLOCKERFLAGSCOMPINATION`, so ancestors remain valid
+        // blockers and termination is preserved by A-blocking / pairwise
+        // blocking).
+        //
+        // By contrast, `PRF_SATISFIABLECACHED`, `PRF_SIGNATUREBLOCKINGCACHED`,
+        // and `PRF_REUSINGINDIVIDUAL` ARE in
+        // `PRF_INVALIDATEBLOCKERFLAGSCOMPINATION` — a node holding one cannot
+        // act as a blocker. Abolishing its descendant's `PRF_ANCESTOR*` flag
+        // while the parent still holds that cache flag wakes the descendant,
+        // lets it promote to the same blocker-invalidating flag, create and
+        // merge depth+2 children, and expand to unbounded depth without any
+        // valid blocker (review a26 Defect 1). Only abolish those three flags
+        // when they are genuinely orphaned (no live ancestor still holds the
+        // corresponding cache flag); invalid/nominal/nominal-connection merges
+        // already cleared them in phase 9.
+        let anc_flags = {
+            let mut target_mut = merge_into_individual_node;
+            let anc = self.get_ancestor_individual(&mut target_mut, calc_alg_context);
+            if anc.is_some() {
+                calc_alg_context
+                    .process_context()
+                    .node(anc)
+                    .processing_restriction_flags()
+            } else {
+                0
+            }
+        };
         let mut abolish_flags: Cint64 = 0;
         {
             let n = calc_alg_context
@@ -1633,14 +1660,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
             ) && !n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
-            ) {
+            ) && (anc_flags
+                & (IndividualProcessNode::PRF_SATISFIABLECACHED
+                    | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED))
+                == 0
+            {
                 abolish_flags |= IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED;
             }
             if n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
             ) && !n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
-            ) {
+            ) && (anc_flags
+                & (IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+                    | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED))
+                == 0
+            {
                 abolish_flags |=
                     IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED;
             }
@@ -1648,7 +1683,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
             ) && !n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
-            ) {
+            ) && (anc_flags
+                & (IndividualProcessNode::PRF_REUSINGINDIVIDUAL
+                    | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED))
+                == 0
+            {
                 abolish_flags |=
                     IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED;
             }
