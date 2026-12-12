@@ -1092,8 +1092,23 @@ impl<'a> SourceProfileBuilder<'a> {
         let mut names: Vec<_> = self.individuals.iter().copied()
             .filter(|name| {
                 !name.starts_with("_:")
-                    && !super::lenient::is_skolem_anon_iri(name)
-                    && !super::universal_role::is_hub_individual(name)
+                    && !super::lenient::is_tracked_skolem_anon_iri(name)
+            })
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    pub(super) fn rule_individual_names_excluding(
+        &self,
+        excluded_full: &std::collections::BTreeSet<String>,
+        resolve: impl Fn(&str) -> String,
+    ) -> Vec<&'a str> {
+        if self.stats.rule_axioms == 0 { return Vec::new(); }
+        let mut names: Vec<_> = self.individuals.iter().copied()
+            .filter(|name| {
+                !name.starts_with("_:")
+                    && (excluded_full.is_empty() || !excluded_full.contains(&resolve(name)))
             })
             .collect();
         names.sort_unstable();

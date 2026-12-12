@@ -137,6 +137,10 @@ fn rule_redundant_under_transitivity(rule: &JRule, transitive: &HashSet<String>)
 ///     same collapses onto that node (which then carries both `__nom__` pins).
 ///   - a *head* `SameAs(u, v)` conclusion emits `HAtom::Eq{u,v}` (the rule
 ///     derives the equality, which the tableau o-rule then merges).
+/// Convert one DL-safe rule (`Body -> H1 ∧ ... ∧ Hk`) into one Horn `HtClause`
+/// per head atom (`Body -> Hi`), because an `HtClause.head` is a disjunction
+/// whereas a SWRL `Head(...)` is a conjunction.
+///
 /// A `DifferentIndividuals` atom has NO sound encoding in the fast Ht (it tracks
 /// no node distinctness, so a body guard `u ≠ v` cannot be tested and a head
 /// `u ≠ v` cannot be recorded). Such a rule is DEFERRED wholesale: `None` is
@@ -146,11 +150,11 @@ fn rule_redundant_under_transitivity(rule: &JRule, transitive: &HashSet<String>)
 /// head. The second tuple element is the individual names the rule references
 /// (so they are registered as nominal nodes). Concept/role ids are assigned in
 /// `ids`.
-fn build_rule_clause(
+fn build_rule_clauses(
     rule: &JRule,
     ids: &mut Ids,
     oguard: usize,
-) -> Option<(HtClause, Vec<String>)> {
+) -> Option<(Vec<HtClause>, Vec<String>)> {
     type Key = (bool, String);
     let key = |t: &JRuleTerm| -> Key {
         let (is_ind, name) = rule_term_name(t);
@@ -283,7 +287,19 @@ fn build_rule_clause(
             1
         }
     });
-    Some((HtClause { body, head }, inds))
+    // A SWRL `Head(H1 ... Hk)` is a conjunction while `HtClause.head` is a
+    // disjunction; split multi-atom heads into one Horn clause per head atom.
+    let clauses = if head.len() == 1 {
+        vec![HtClause { body, head }]
+    } else {
+        head.into_iter()
+            .map(|atom| HtClause {
+                body: body.clone(),
+                head: vec![atom],
+            })
+            .collect()
+    };
+    Some((clauses, inds))
 }
 
 // ---------------------------------------------------------------------------
@@ -3306,7 +3322,30 @@ pub fn convert(
     rules: &[JRule],
     ht_rules: bool,
 ) -> TInput {
-    convert_with_rule_abox(clauses, rbox, named, cardinalities, definers, source_axioms, card_enabled, rules, ht_rules, false)
+    convert_with_rule_abox(
+        clauses, rbox, named, cardinalities, definers, source_axioms, card_enabled, rules,
+        ht_rules, false, &[],
+    )
+}
+
+/// [`convert`] with an explicit list of KM-synthesized individual short names
+/// introduced in this run (never bound to `__O__` for DL-safe rules).
+pub fn convert_with_synthetic_individuals(
+    clauses: &[JClause],
+    rbox: Option<&[Vec<String>]>,
+    named: &std::collections::HashSet<String>,
+    cardinalities: &[crate::json_io::CardMeta],
+    definers: &[crate::json_io::DefinerMeta],
+    source_axioms: &[crate::json_io::SourceAxiomMeta],
+    card_enabled: bool,
+    rules: &[JRule],
+    ht_rules: bool,
+    synthetic_individuals: &[String],
+) -> TInput {
+    convert_with_rule_abox(
+        clauses, rbox, named, cardinalities, definers, source_axioms, card_enabled, rules,
+        ht_rules, false, synthetic_individuals,
+    )
 }
 
 /// Preserve the named graph for original-source rule-model verification even
@@ -3317,8 +3356,22 @@ pub fn convert_rule_model(
     cardinalities: &[crate::json_io::CardMeta], definers: &[crate::json_io::DefinerMeta],
     source_axioms: &[crate::json_io::SourceAxiomMeta], rules: &[JRule],
 ) -> TInput {
-    convert_with_rule_abox(clauses, None, named, cardinalities, definers,
-        source_axioms, false, rules, true, true)
+    convert_with_rule_abox(
+        clauses, None, named, cardinalities, definers, source_axioms, false, rules, true, true, &[],
+    )
+}
+
+/// [`convert_rule_model`] with explicit tracked synthetic individual short names.
+pub fn convert_rule_model_with_synthetic_individuals(
+    clauses: &[JClause], named: &std::collections::HashSet<String>,
+    cardinalities: &[crate::json_io::CardMeta], definers: &[crate::json_io::DefinerMeta],
+    source_axioms: &[crate::json_io::SourceAxiomMeta], rules: &[JRule],
+    synthetic_individuals: &[String],
+) -> TInput {
+    convert_with_rule_abox(
+        clauses, None, named, cardinalities, definers, source_axioms, false, rules, true, true,
+        synthetic_individuals,
+    )
 }
 
 fn clause_has_forall_marker(c: &JClause) -> bool {
@@ -3327,6 +3380,7 @@ fn clause_has_forall_marker(c: &JClause) -> bool {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn convert_with_rule_abox(
     clauses: &[JClause],
     rbox: Option<&[Vec<String>]>,
@@ -3338,6 +3392,7 @@ fn convert_with_rule_abox(
     rules: &[JRule],
     ht_rules: bool,
     retain_rule_abox: bool,
+    synthetic_individuals: &[String],
 ) -> TInput {
     // The frontend's `__forall__` markers encode universals over transitive
     // roles for the CB engine (`preprocess::forall_transitivity_clauses`).
@@ -4437,19 +4492,20 @@ fn convert_with_rule_abox(
             if rule_redundant_under_transitivity(rule, &redundant_transitivity) {
                 continue; // entailed by the retained source transitivity axiom
             }
-            match build_rule_clause(rule, &mut ids, oguard) {
-                Some((cl, inds)) => {
+            match build_rule_clauses(rule, &mut ids, oguard) {
+                Some((cls, inds)) => {
                     for a in &inds {
                         note(a, &mut individuals);
                     }
-                    ht.push(cl);
+                    ht.extend(cls);
                 }
                 None => dropped += 1,
             }
         }
-        // Mark every named node with the O-guard: __nom__a(x) → __O__(x).
+        // Mark every named node with the O-guard: __nom__a(x) → __O__(x),
+        // skipping only synthetic individuals introduced by KM in this run.
         for a in &individuals {
-            if crate::frontend::lenient::is_skolem_anon_short(a) {
+            if synthetic_individuals.iter().any(|s| s == a) {
                 continue;
             }
             let na = ids.cid(&nom_of(a));
@@ -7345,10 +7401,15 @@ mod rule_clause_tests {
             target: t,
         }
     }
-    fn build(rule: &JRule) -> Option<(HtClause, Vec<String>)> {
+    fn build_all(rule: &JRule) -> Option<(Vec<HtClause>, Vec<String>)> {
         let mut ids = Ids::new();
         let oguard = ids.cid(O_GUARD);
-        build_rule_clause(rule, &mut ids, oguard)
+        build_rule_clauses(rule, &mut ids, oguard)
+    }
+    fn build(rule: &JRule) -> Option<(HtClause, Vec<String>)> {
+        let (mut cls, inds) = build_all(rule)?;
+        assert_eq!(cls.len(), 1, "expected single-head rule clause");
+        Some((cls.pop().unwrap(), inds))
     }
 
     #[test]
@@ -7565,6 +7626,24 @@ mod rule_clause_tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn multi_atom_head_splits_into_separate_horn_clauses() {
+        let _test_env = crate::test_env::write();
+        // SWRL Head(C(c) ∧ B(c)) must become TWO single-head Horn clauses,
+        // NEVER one disjunctive clause Head(C(c) ∨ B(c)).
+        let rule = JRule {
+            body: vec![class("A", ind("c"))],
+            head: vec![class("C", ind("c")), class("B", ind("c"))],
+        };
+        let (clauses, inds) = build_all(&rule).expect("multi-atom head rule fires");
+        assert_eq!(inds, vec!["c".to_string()]);
+        assert_eq!(clauses.len(), 2, "each conjunctive head atom gets its own clause");
+        assert_eq!(clauses[0].head.len(), 1);
+        assert_eq!(clauses[1].head.len(), 1);
+        assert_eq!(clauses[0].body, clauses[1].body);
+        assert_ne!(clauses[0].head[0], clauses[1].head[0]);
     }
 }
 

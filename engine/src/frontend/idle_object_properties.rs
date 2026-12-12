@@ -101,7 +101,7 @@ fn record_individual_tok(
     if let Some(killed) = killed {
         killed.insert(iri.clone());
     }
-    if !super::lenient::is_skolem_anon_iri(&iri) {
+    if !super::lenient::is_tracked_skolem_anon_iri(&iri) {
         individuals.push((iri, tok.to_string()));
     }
     true
@@ -152,19 +152,28 @@ pub(super) fn collect_class_expr_entities(
         }
         Node::List("Annotation", _) => true,
         Node::List(kind, args) => match *kind {
-            "ObjectIntersectionOf" | "ObjectUnionOf" | "ObjectComplementOf" => args
-                .iter()
-                .all(|arg| collect_class_expr_entities(arg, names, individuals, classes, killed)),
+            "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                !args.is_empty()
+                    && args
+                        .iter()
+                        .all(|arg| collect_class_expr_entities(arg, names, individuals, classes, killed))
+            }
+            "ObjectComplementOf" => {
+                args.len() == 1
+                    && collect_class_expr_entities(&args[0], names, individuals, classes, killed)
+            }
             "ObjectOneOf" => !args.is_empty()
                 && args.iter().all(|arg| {
                     arg.as_atom().is_some_and(|tok| {
-                        record_individual_tok(tok, names, individuals, Some(&mut *killed))
+                        !tok.starts_with("_:")
+                            && record_individual_tok(tok, names, individuals, Some(&mut *killed))
                     })
                 }),
             "ObjectHasValue" if args.len() == 2 => {
                 kill_obj_prop_expr(&args[0], names, killed)
                     && args[1].as_atom().is_some_and(|tok| {
-                        record_individual_tok(tok, names, individuals, Some(&mut *killed))
+                        !tok.starts_with("_:")
+                            && record_individual_tok(tok, names, individuals, Some(&mut *killed))
                     })
             }
             "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" if args.len() == 2 => {
@@ -266,11 +275,11 @@ pub fn encode(text: &str) -> Option<String> {
         let args = strip_annotations(raw);
         let start = kind.as_ptr() as usize - base;
         match *kind {
+            "Import" => return None,
             "AnnotationAssertion"
             | "SubAnnotationPropertyOf"
             | "AnnotationPropertyDomain"
             | "AnnotationPropertyRange"
-            | "Import"
             | "Annotation" => continue,
             "Declaration" => {
                 match args.first() {

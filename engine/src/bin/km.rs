@@ -579,6 +579,8 @@ fn cb_to_ht_cmd() {
         /// ':' or a Q_/__/aux_/def_ prefix)
         #[serde(default)]
         named: Vec<String>,
+        #[serde(default)]
+        synthetic_individuals: Vec<String>,
     }
     let mut buf = String::new();
     if std::io::stdin().read_to_string(&mut buf).is_err() {
@@ -593,7 +595,7 @@ fn cb_to_ht_cmd() {
         }
     };
     let named: std::collections::HashSet<String> = input.named.iter().cloned().collect();
-    let mut tin = orchestrate::cb_to_ht::convert(
+    let mut tin = orchestrate::cb_to_ht::convert_with_synthetic_individuals(
         &input.clauses,
         input.rbox.as_deref(),
         &named,
@@ -605,6 +607,7 @@ fn cb_to_ht_cmd() {
         // Default ON; cb_to_ht's `rules_active` makes it inert unless the ont
         // actually carries DL-safe rules (opt out with KM_NO_HT_RULES).
         std::env::var_os("KM_NO_HT_RULES").is_none(),
+        &input.synthetic_individuals,
     );
     orchestrate::cb_to_ht::install_nominal_abox(&mut tin, &input.nominal_abox);
     let stdout = std::io::stdout();

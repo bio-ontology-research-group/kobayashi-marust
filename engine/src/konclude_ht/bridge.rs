@@ -18428,7 +18428,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // name heuristic only to non-query helper concepts.
     let declared_queries: crate::fxhash::FxHashSet<usize> =
         tin.queries.iter().map(|&query| query as usize).collect();
-    let filter_ground_assertions = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE").is_some();
+    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
+        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
+            .and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
+            .map(|v| v.into_iter().collect())
+            .unwrap_or_default();
     let universe: crate::fxhash::FxHashSet<usize> = tin
         .concepts
         .iter()
@@ -18436,7 +18441,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         .filter(|(index, n)| {
             (declared_queries.contains(index) || !crate::orchestrate::cb_to_ht::is_internal(n))
                 && !crate::orchestrate::cb_to_ht::is_bottom(n)
-                && !(filter_ground_assertions && n.contains("__ground_assertion_"))
+                && !private_ground_shorts.contains(n.as_str())
         })
         .map(|(i, _)| i)
         .collect();
@@ -23894,11 +23899,16 @@ fn finish_bridge_export_model_from_live_state(
             *slot = true;
         }
     }
+    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
+        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
+            .and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
+            .map(|v| v.into_iter().collect())
+            .unwrap_or_default();
     let is_export_subject = |s: &str| {
         (!crate::calc::is_internal_concept(s) || s.starts_with("__km_abox_probe_"))
             && !s.starts_with("__dt__")
-            && !s.starts_with("urn:km:")
-            && !s.starts_with("__ground_assertion_")
+            && !private_ground_shorts.contains(s)
             && s != "__sort__data"
     };
     let active_name_to_idx: HashMap<&str, usize> = (0..n_named)

@@ -2004,6 +2004,7 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     let prepared = input::prepare(ont)?;
     let source = std::fs::read_to_string(prepared.path())?;
     timing_mark("source read");
+    crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
@@ -2021,7 +2022,6 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
         crate::frontend::lenient::set_published_notes(notes);
         rewritten
     } else {
-        crate::frontend::lenient::clear_published_notes();
         std::borrow::Cow::Borrowed(source.as_str())
     };
     timing_mark("lenient rewrite done");
@@ -2804,6 +2804,12 @@ fn classify_with_evidence_inner(
                 let rewritten = tmpfile::TempPath::new("-lenient.ofn");
                 std::fs::write(rewritten.path(), rewritten_text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
+                let _skolem_env_guard = crate::routing::EnvironmentGuard::capture();
+                let active_skolems = crate::frontend::lenient::active_skolem_anon_iris();
+                if !active_skolems.is_empty() {
+                    let joined: String = active_skolems.into_iter().collect::<Vec<_>>().join("\n");
+                    std::env::set_var(crate::frontend::lenient::SKOLEM_ANON_ENV, joined);
+                }
                 timing_mark("lenient source rewritten");
                 let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
                 std::env::remove_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
@@ -2909,20 +2915,24 @@ fn classify_with_evidence_inner(
             .map(|route| route.is_empty() || route == crate::routing::Route::Auto.as_str())
             .unwrap_or(true);
         let parts = if schedule_is_automatic {
-            crate::frontend::rule_components::encode(&source).map_err(OrchestrateError::OutOfFragment)?
+            crate::frontend::rule_components::encode_tracked(&source)
+                .map_err(OrchestrateError::OutOfFragment)?
         } else {
-            std::borrow::Cow::Borrowed(source.as_str())
+            None
         };
-        if let std::borrow::Cow::Owned(rules) = parts {
+        if let Some(encoded) = parts {
             let rewritten = tmpfile::TempPath::new("-rule-parts.ofn");
-            std::fs::write(rewritten.path(), rules)?;
+            std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
+            let _part_guard =
+                crate::frontend::rule_components::enter_active_part_classes(&encoded.fresh_classes);
             timing_mark("independent rule body parts split");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            // The flat answer: the fresh classes are filtered from it below.
+            // The flat answer: only the exact fresh classes introduced in this
+            // run are contracted and filtered from it below.
             let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
@@ -2933,25 +2943,26 @@ fn classify_with_evidence_inner(
                 }
             }
             debug_assert!(evidence.grouped_subsumptions.is_none());
-            let fresh = |name: &str| name.starts_with(crate::frontend::rule_components::NAMESPACE);
+            let fresh = |name: &str| encoded.fresh_classes.contains(name);
             strip_fresh_classes(&mut evidence.classification, fresh);
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
         // W8: a lone data variable of a rule body is a data restriction
         // (`frontend::rule_data_atoms`), rewritten before the rule gates too.
-        if let std::borrow::Cow::Owned(rules) = crate::frontend::rule_data_atoms::encode(&source)
+        if let Some(encoded) = crate::frontend::rule_data_atoms::encode_tracked(&source)
             .map_err(OrchestrateError::OutOfFragment)?
         {
             let rewritten = tmpfile::TempPath::new("-rule-data-atoms.ofn");
-            std::fs::write(rewritten.path(), rules)?;
+            std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             timing_mark("rule data variables rewritten as data restrictions");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            // The flat answer: the fresh classes are contracted and stripped below.
+            // The flat answer: only the exact fresh classes introduced in this
+            // run are contracted and stripped below.
             let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
@@ -2962,7 +2973,7 @@ fn classify_with_evidence_inner(
                 }
             }
             debug_assert!(evidence.grouped_subsumptions.is_none());
-            let fresh = |name: &str| name.starts_with(crate::frontend::rule_data_atoms::NAMESPACE);
+            let fresh = |name: &str| encoded.fresh_classes.contains(name);
             strip_fresh_classes(&mut evidence.classification, fresh);
             // The grouped form would still name the fresh classes.
             evidence.grouped_subsumptions = None;
@@ -2975,8 +2986,8 @@ fn classify_with_evidence_inner(
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
             && !crate::tableau::ht_lean_certification_requested()
         {
-            if let Some(rewritten_src) =
-                crate::frontend::idle_data_properties::existence_only(&source)
+            if let Some((rewritten_src, fresh_classes)) =
+                crate::frontend::idle_data_properties::existence_only_tracked(&source)
             {
                 let rewritten = tmpfile::TempPath::new("-existence-data.ofn");
                 std::fs::write(rewritten.path(), rewritten_src)?;
@@ -2985,9 +2996,7 @@ fn classify_with_evidence_inner(
                 let mut evidence =
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
                 debug_assert!(evidence.grouped_subsumptions.is_none());
-                let fresh = |name: &str| {
-                    name.starts_with(crate::frontend::idle_data_properties::EXISTENCE_NAMESPACE)
-                };
+                let fresh = |name: &str| fresh_classes.contains(name);
                 strip_fresh_classes(&mut evidence.classification, fresh);
                 evidence.grouped_subsumptions = None;
                 return Ok(evidence);
@@ -3022,7 +3031,11 @@ fn classify_with_evidence_inner(
             if !schedule_is_automatic {
                 break;
             }
-            let Some(rule_free) = crate::frontend::idle_rules::encode_with(&source, prefer_classes) else { break };
+            let Some((rule_free, fresh_class)) =
+                crate::frontend::idle_rules::encode_with_tracked(&source, prefer_classes)
+            else {
+                break;
+            };
             single_run_idle_attempted = true;
             if tried.as_deref() == Some(rule_free.as_str()) {
                 break;
@@ -3058,7 +3071,7 @@ fn classify_with_evidence_inner(
                         model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                     }
                     debug_assert!(evidence.grouped_subsumptions.is_none());
-                    let fresh = |name: &str| name.starts_with(crate::frontend::idle_rules::NAMESPACE);
+                    let fresh = |name: &str| fresh_class.as_deref() == Some(name);
                     strip_fresh_classes(&mut evidence.classification, fresh);
                     evidence.grouped_subsumptions = None;
                     return Ok(evidence);
@@ -3081,8 +3094,8 @@ fn classify_with_evidence_inner(
             && !single_run_idle_attempted
             && !crate::tableau::ht_lean_certification_requested()
         {
-            if let Some((weak_src, strong0_src)) =
-                crate::frontend::idle_rules::encode_sandwich(&source, false)
+            if let Some((weak_src, strong0_src, fresh0_class)) =
+                crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
             {
                 let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
                 if export_was_active {
@@ -3125,11 +3138,11 @@ fn classify_with_evidence_inner(
                         }
                         let mut tried_strong: Option<String> = None;
                         for prefer_classes in [false, true] {
-                            let strong_src = if !prefer_classes {
-                                strong0_src.clone()
+                            let (strong_src, fresh_class) = if !prefer_classes {
+                                (strong0_src.clone(), fresh0_class.clone())
                             } else {
-                                match crate::frontend::idle_rules::encode_sandwich(&source, true) {
-                                    Some((_, s)) => s,
+                                match crate::frontend::idle_rules::encode_sandwich_tracked(&source, true) {
+                                    Some((_, s, f)) => (s, f),
                                     None => break,
                                 }
                             };
@@ -3165,9 +3178,7 @@ fn classify_with_evidence_inner(
                                             == strong_counters.omitted() =>
                                 {
                                     debug_assert!(strong_evidence.grouped_subsumptions.is_none());
-                                    let fresh = |name: &str| {
-                                        name.starts_with(crate::frontend::idle_rules::NAMESPACE)
-                                    };
+                                    let fresh = |name: &str| fresh_class.as_deref() == Some(name);
                                     strip_fresh_classes(&mut strong_evidence.classification, fresh);
                                     if same_taxonomy_closure(
                                         &weak_evidence.classification,
@@ -3760,34 +3771,63 @@ fn classify_with_evidence_inner(
     }
     // Owned here so it is released with this classification on every path.
     let mut positive_el_input = frontend_run::take_positive_el_input(clauses_path.path());
-    let _public_subject_file = if let Some(path) = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE") {
-        let private: std::collections::BTreeSet<String> = serde_json::from_slice(&std::fs::read(path)?)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-        let wanted = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE")
-            .map(|path| -> Result<std::collections::BTreeSet<String>, OrchestrateError> {
+    let (_public_subject_file, _private_short_file) =
+        if let Some(path) = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE") {
+            let private: std::collections::BTreeSet<String> =
                 serde_json::from_slice(&std::fs::read(path)?)
-                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
-            }).transpose()?;
-        let names = public_subjects::select_restricted(
-            &meta.named, &meta.iri_map, &private, wanted.as_ref())
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+            let wanted = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE")
+                .map(|path| -> Result<std::collections::BTreeSet<String>, OrchestrateError> {
+                    serde_json::from_slice(&std::fs::read(path)?)
+                        .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
+                })
+                .transpose()?;
+            let names = public_subjects::select_restricted(
+                &meta.named,
+                &meta.iri_map,
+                &private,
+                wanted.as_ref(),
+            )
             .map_err(OrchestrateError::OutOfFragment)?;
-        let file=tmpfile::TempPath::new("-public-subjects.json");
-        std::fs::write(file.path(),serde_json::to_vec(&names)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?)?;
-        std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE",file.path());
-        Some(file)
-    } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
-        // Retained-session subject restriction: the complete revision is
-        // classified; only the bridge's subject probes are restricted.
-        let wanted: std::collections::BTreeSet<String> = serde_json::from_slice(&std::fs::read(path)?)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-        let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
-        let file = tmpfile::TempPath::new("-public-subjects.json");
-        std::fs::write(file.path(), serde_json::to_vec(&names)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?)?;
-        std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
-        Some(file)
-    } else { None };
+            let file = tmpfile::TempPath::new("-public-subjects.json");
+            std::fs::write(
+                file.path(),
+                serde_json::to_vec(&names)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+            let private_shorts: Vec<String> = meta
+                .iri_map
+                .iter()
+                .filter(|(_, full)| private.contains(full.as_str()))
+                .map(|(short, _)| short.clone())
+                .collect();
+            let short_file = tmpfile::TempPath::new("-private-shorts.json");
+            std::fs::write(
+                short_file.path(),
+                serde_json::to_vec(&private_shorts)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_GROUND_PRIVATE_SHORT_FILE", short_file.path());
+            (Some(file), Some(short_file))
+        } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
+            // Retained-session subject restriction: the complete revision is
+            // classified; only the bridge's subject probes are restricted.
+            let wanted: std::collections::BTreeSet<String> =
+                serde_json::from_slice(&std::fs::read(path)?)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+            let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            let file = tmpfile::TempPath::new("-public-subjects.json");
+            std::fs::write(
+                file.path(),
+                serde_json::to_vec(&names)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+            (Some(file), None)
+        } else {
+            (None, None)
+        };
 
     // Source-checked publication path: the source admission gate permits an
     // isolated fresh object for every Boolean class valuation. A verified
@@ -6630,10 +6670,17 @@ fn rules_consistency(
     // semantics still reach the tableau through the frontend's bridge clauses
     // inside `input.clauses`, so a detected clash remains a real clash.
     let mut tin = if require_source_model {
-        cb_to_ht::convert_rule_model(&input.clauses, &named, &input.cardinalities,
-            &input.definers, &input.source_axioms, &input.rules)
+        cb_to_ht::convert_rule_model_with_synthetic_individuals(
+            &input.clauses,
+            &named,
+            &input.cardinalities,
+            &input.definers,
+            &input.source_axioms,
+            &input.rules,
+            &meta.synthetic_individuals,
+        )
     } else {
-        cb_to_ht::convert(
+        cb_to_ht::convert_with_synthetic_individuals(
             &input.clauses,
             None,
             &named,
@@ -6643,6 +6690,7 @@ fn rules_consistency(
             false, // keep the clausal cardinality (Eq-heads) for the default Tableau
             &input.rules,
             true, // ht_rules: seed the ABox + emit rule clauses
+            &meta.synthetic_individuals,
         )
     };
     cb_to_ht::attach_data_roles(&mut tin, &input.data_roles);

@@ -31,12 +31,12 @@ use std::borrow::Cow;
 
 use super::sexpr::{tokens, Node, Parser};
 
-/// Namespace of the generated rule variables. Variables are rule-local, but a
-/// source that mentions the namespace is left unchanged all the same.
-const VARIABLE_NAMESPACE: &str = "urn:km:internal:has-key";
+/// Base stem of the generated rule variables. On collision with the source,
+/// `fresh_iri::fresh_namespace` selects a non-colliding sibling namespace.
+const VARIABLE_NAMESPACE_STEM: &str = "urn:km:internal:has-key";
 
-fn variable(name: &str) -> String {
-    format!("Variable(<{VARIABLE_NAMESPACE}#{name}>)")
+fn variable(ns: &str, name: &str) -> String {
+    format!("Variable(<{ns}{name}>)")
 }
 
 struct Spans<'a> {
@@ -88,7 +88,7 @@ impl<'a> Spans<'a> {
 }
 
 /// The rule for one key, or `None` when the key is not in the standard form.
-fn key_rule<'a>(spans: &Spans<'a>, args: &[Node<'a>]) -> Result<Option<String>, String> {
+fn key_rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], ns: &str) -> Result<Option<String>, String> {
     let logical: Vec<&Node<'a>> =
         args.iter().filter(|arg| arg.head() != Some("Annotation")).collect();
     let [class, Node::List("", objects), Node::List("", data)] = logical.as_slice() else {
@@ -98,10 +98,10 @@ fn key_rule<'a>(spans: &Spans<'a>, args: &[Node<'a>]) -> Result<Option<String>, 
         return Ok(None);
     }
     let class = spans.source(class)?;
-    let (x, y) = (variable("x"), variable("y"));
+    let (x, y) = (variable(ns, "x"), variable(ns, "y"));
     let mut body = vec![format!("ClassAtom({class} {x})"), format!("ClassAtom({class} {y})")];
     for (i, property) in objects.iter().enumerate() {
-        let z = variable(&format!("z{i}"));
+        let z = variable(ns, &format!("z{i}"));
         match property {
             Node::Atom(name) => {
                 body.push(format!("ObjectPropertyAtom({name} {x} {z})"));
@@ -119,7 +119,7 @@ fn key_rule<'a>(spans: &Spans<'a>, args: &[Node<'a>]) -> Result<Option<String>, 
     }
     for (j, property) in data.iter().enumerate() {
         let Node::Atom(name) = property else { return Ok(None) };
-        let w = variable(&format!("w{j}"));
+        let w = variable(ns, &format!("w{j}"));
         body.push(format!("DataPropertyAtom({name} {x} {w})"));
         body.push(format!("DataPropertyAtom({name} {y} {w})"));
     }
@@ -132,11 +132,12 @@ fn key_rule<'a>(spans: &Spans<'a>, args: &[Node<'a>]) -> Result<Option<String>, 
 /// Rewrite every standard-form key into its DL-safe rule. Sources without a
 /// key are returned borrowed and byte-identical.
 pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
-    if !text.contains("HasKey") || text.contains(VARIABLE_NAMESPACE)
+    if !text.contains("HasKey")
         || std::env::var_os("KM_NO_HAS_KEY_RULES").is_some()
     {
         return Ok(Cow::Borrowed(text));
     }
+    let ns = super::fresh_iri::fresh_namespace(text, VARIABLE_NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     while parser.peek() == Some("Prefix") {
         parser.parse()?;
@@ -152,7 +153,7 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
             Some(")") => break,
             Some(_) => {
                 if let Node::List(head @ "HasKey", args) = parser.parse()? {
-                    if let Some(rule) = key_rule(&spans, &args)? {
+                    if let Some(rule) = key_rule(&spans, &args, &ns)? {
                         let (start, end) = spans.list(head)?;
                         edits.push((start, end, rule));
                     }
@@ -186,13 +187,14 @@ mod tests {
     #[test]
     fn object_inverse_and_data_keys_become_one_rule_each() {
         let _test_env = crate::test_env::read();
+        let ns = "urn:km:internal:has-key#";
         let out = rewritten("Declaration(Class(:A)) HasKey(Annotation(rdfs:comment \"k\") \
             ObjectIntersectionOf(:A :B) (:r ObjectInverseOf(:s)) (:d)) SubClassOf(:A :B)");
-        let x = variable("x");
-        let y = variable("y");
-        let z0 = variable("z0");
-        let z1 = variable("z1");
-        let w0 = variable("w0");
+        let x = variable(ns, "x");
+        let y = variable(ns, "y");
+        let z0 = variable(ns, "z0");
+        let z1 = variable(ns, "z1");
+        let w0 = variable(ns, "w0");
         assert_eq!(out, format!("Prefix(:=<urn:t#>) Ontology(<urn:t> Declaration(Class(:A)) \
             DLSafeRule(Body(ClassAtom(ObjectIntersectionOf(:A :B) {x}) ClassAtom(ObjectIntersectionOf(:A :B) {y}) \
             ObjectPropertyAtom(:r {x} {z0}) ObjectPropertyAtom(:r {y} {z0}) \
@@ -202,15 +204,18 @@ mod tests {
     }
 
     #[test]
-    fn sources_without_a_standard_key_stay_borrowed() {
+    fn sources_without_a_standard_key_stay_borrowed_and_collisions_rename() {
         let _test_env = crate::test_env::read();
         for source in [
             "Prefix(:=<urn:t#>) Ontology(SubClassOf(:A :B))",
             "Prefix(:=<urn:t#>) Ontology(HasKey(:A :r :d))",
             "Prefix(:=<urn:t#>) Ontology(HasKey(:A () ()))",
-            "Prefix(:=<urn:t#>) Ontology(HasKey(:A (:r) ()) SubClassOf(:A ObjectHasValue(:r <urn:km:internal:has-key#x>)))",
         ] {
             assert!(matches!(encode(source).unwrap(), Cow::Borrowed(_)), "{source}");
         }
+        let colliding = "Prefix(:=<urn:t#>) Ontology(HasKey(:A (:r) ()) SubClassOf(:A ObjectHasValue(:r <urn:km:internal:has-key#x>)))";
+        let renamed = encode(colliding).unwrap().into_owned();
+        assert!(renamed.contains("ObjectHasValue(:r <urn:km:internal:has-key#x>)"), "{renamed}");
+        assert!(renamed.contains("Variable(<urn:km:internal:has-key-1#x>)"), "{renamed}");
     }
 }

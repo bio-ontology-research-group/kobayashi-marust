@@ -38,8 +38,13 @@ use super::free_datatypes::Names;
 use super::parse::strip_annotations;
 use super::sexpr::{tokens, Node, Parser};
 
-/// Namespace of the fresh classes added by [`existence_only`]. A source that
-/// already mentions it is left alone.
+/// Base stem of the fresh classes added by [`existence_only`]. On collision
+/// with the source, `fresh_iri::fresh_namespace` selects a non-colliding
+/// sibling namespace.
+const EXISTENCE_NAMESPACE_STEM: &str = "urn:km:internal:existence-data";
+
+/// Default namespace of the fresh classes added by [`existence_only`]. Live
+/// runs track the exact generated class IRIs via [`existence_only_tracked`].
 pub const EXISTENCE_NAMESPACE: &str = "urn:km:internal:existence-data#";
 
 const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
@@ -101,8 +106,9 @@ pub fn encode(text: &str) -> Option<String> {
                 let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
                 let start = kind.as_ptr() as usize - base;
                 match *kind {
+                    "Import" => return None,
                     "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
-                    | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+                    | "AnnotationPropertyRange" | "Annotation" => continue,
                     "Declaration" => {
                         match args.first() {
                             Some(Node::List("NamedIndividual", inner)) => {
@@ -355,8 +361,9 @@ pub fn value_blind(text: &str) -> Option<String> {
                 let args = strip_annotations(raw);
                 let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
                 match *kind {
+                    "Import" => return None,
                     "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
-                    | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+                    | "AnnotationPropertyRange" | "Annotation" => continue,
                     "DataPropertyAssertion" => {
                         if let (Some(p), Some(property), Some(individual)) =
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
@@ -370,16 +377,18 @@ pub fn value_blind(text: &str) -> Option<String> {
                                         || rest.strip_prefix("^^").and_then(|d| names.full(d)).is_some_and(|d| matches!(d.as_str(),
                                             "http://www.w3.org/2001/XMLSchema#string" | "http://www.w3.org/2001/XMLSchema#anyURI"))
                                 });
-                                if string && args.len() == 2 + used && raw.len() == args.len() {
-                                    assertions.push((kind.as_ptr() as usize - base, p,
-                                        format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
+                                if args.len() == 2 + used {
+                                    if string && raw.len() == args.len() {
+                                        assertions.push((kind.as_ptr() as usize - base, p,
+                                            format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
+                                    }
+                                    continue;
                                 }
-                                continue;
                             }
                         }
                     }
-                    "DataPropertyDomain" => if name(0).is_some() {
-                        for arg in &args[1..] { walk(arg, &names, &mut killed); }
+                    "DataPropertyDomain" => if args.len() == 2 && name(0).is_some() {
+                        walk(args[1], &names, &mut killed);
                         continue;
                     },
                     "DataPropertyRange" => if name(0).is_some()
@@ -389,9 +398,16 @@ pub fn value_blind(text: &str) -> Option<String> {
                     "SubDataPropertyOf" | "EquivalentDataProperties" => {
                         let members: Option<Vec<String>> = (0..args.len()).map(name).collect();
                         if let Some(mut members) = members {
-                            if *kind == "SubDataPropertyOf" && members.len() == 2 && members[1] == TOP { members.pop(); }
-                            linked.push(members);
-                            continue;
+                            let valid_arity = if *kind == "SubDataPropertyOf" {
+                                members.len() == 2
+                            } else {
+                                members.len() >= 2
+                            };
+                            if valid_arity {
+                                if *kind == "SubDataPropertyOf" && members[1] == TOP { members.pop(); }
+                                linked.push(members);
+                                continue;
+                            }
                         }
                     }
                     _ => {}
@@ -490,14 +506,22 @@ pub fn value_blind(text: &str) -> Option<String> {
 ///   [`EXISTENCE_NAMESPACE`] is filtered out of a transitively closed output.
 ///
 /// `KM_NO_IDLE_DATA_PROPERTIES` disables this rewrite. The caller must filter
-/// [`EXISTENCE_NAMESPACE`] from published subsumptions and unsatisfiable lists.
+/// the returned exact fresh class IRIs from published subsumptions and
+/// unsatisfiable lists.
 pub fn existence_only(text: &str) -> Option<String> {
+    existence_only_tracked(text).map(|(out, _)| out)
+}
+
+/// [`existence_only`], returning `(rewritten_source, fresh_class_iris)` where
+/// `fresh_class_iris` contains the exact full IRIs (without `<...>`) generated
+/// in this run.
+pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
         || !text.contains("Data")
-        || text.contains(EXISTENCE_NAMESPACE)
     {
         return None;
     }
+    let ns = super::fresh_iri::fresh_namespace(text, EXISTENCE_NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     let mut names = Names { prefixes: Vec::new() };
     while parser.peek() == Some("Prefix") {
@@ -660,11 +684,11 @@ pub fn existence_only(text: &str) -> Option<String> {
         let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
         let start = kind.as_ptr() as usize - base;
         match *kind {
+            "Import" => return None,
             "AnnotationAssertion"
             | "SubAnnotationPropertyOf"
             | "AnnotationPropertyDomain"
             | "AnnotationPropertyRange"
-            | "Import"
             | "Annotation" => continue,
             "Declaration" => {
                 if let Some(Node::List("DataProperty", inner)) = args.first() {
@@ -831,10 +855,13 @@ pub fn existence_only(text: &str) -> Option<String> {
     }
 
     let mut fresh_class: BTreeMap<String, String> = BTreeMap::new();
+    let mut fresh_iris: BTreeSet<String> = BTreeSet::new();
     for prop in &used_props {
         if !killed.contains(prop) {
             let idx = fresh_class.len();
-            fresh_class.insert(prop.clone(), format!("<{EXISTENCE_NAMESPACE}p_{idx}>"));
+            let full_iri = format!("{ns}p_{idx}");
+            fresh_class.insert(prop.clone(), format!("<{full_iri}>"));
+            fresh_iris.insert(full_iri);
         }
     }
     if fresh_class.is_empty() {
@@ -913,7 +940,7 @@ pub fn existence_only(text: &str) -> Option<String> {
             applied.len()
         );
     }
-    Some(out)
+    Some((out, fresh_iris))
 }
 
 #[cfg(test)]

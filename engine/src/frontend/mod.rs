@@ -17,6 +17,7 @@ pub mod data_abox;
 pub mod data_range;
 pub mod datatypes;
 pub mod data_rules;
+pub(crate) mod fresh_iri;
 pub mod ground_rules;
 mod rule_paths;
 mod rule_chains;
@@ -171,6 +172,13 @@ pub struct FrontendResult {
     /// such a stream.
     pub one_sorted_data_successors: bool,
     pub separable_abox_export: Option<SeparableAboxExport>,
+    /// Short names of synthetic individuals introduced by KM in THIS run
+    /// (e.g. `universal_role` hub individual or `lenient` Skolem anonymous
+    /// individuals). Empty when KM synthesized none.
+    pub synthetic_individuals: Vec<String>,
+    /// Short names of synthetic roles introduced by KM in THIS run
+    /// (e.g. `universal_role` hub link/all roles). Empty when KM synthesized none.
+    pub synthetic_roles: Vec<String>,
 }
 
 /// Preserve every parsed object ABox assertion together with the exact nominal
@@ -1186,11 +1194,15 @@ fn ofn_to_clauses_representation_with(
     let key_source = has_key::encode(text).map_err(parse::OutOfFragment)?;
     let text = key_source.as_ref();
     let universal_source = if std::env::var_os("KM_NO_UNIVERSAL_ROLE_HUB").is_none() {
-        universal_role::encode(text).map_err(parse::OutOfFragment)?
+        universal_role::encode_tracked(text).map_err(parse::OutOfFragment)?
     } else {
-        std::borrow::Cow::Borrowed(text)
+        universal_role::EncodedUniversalRole {
+            text: std::borrow::Cow::Borrowed(text),
+            hub_individual: None,
+            hub_roles: Vec::new(),
+        }
     };
-    let text = universal_source.as_ref();
+    let text = universal_source.text.as_ref();
     let mut t = StageTimer::new();
     let mut reg = IriRegistry::new();
     // Pass 1: stream the document into SROIQ axioms. No token vector and no
@@ -1265,18 +1277,43 @@ fn ofn_to_clauses_representation_with(
     // Source features are now complete and their borrowed distinct-entity sets
     // can be freed before clausification. The learned router also makes its
     // pre-normalisation choice at this exact boundary.
+    let active_skolems = lenient::active_skolem_anon_iris();
+    let mut synthetic_ind_full = active_skolems.clone();
+    if let Some(hub) = &universal_source.hub_individual {
+        synthetic_ind_full.insert(hub.clone());
+    }
+    let synthetic_role_full: std::collections::BTreeSet<String> =
+        universal_source.hub_roles.iter().cloned().collect();
+    let source_prefixes = if !synthetic_ind_full.is_empty() || !synthetic_role_full.is_empty() {
+        fresh_iri::parse_prefixes(text)
+    } else {
+        Vec::new()
+    };
+    let resolve_raw = |raw: &str| -> String {
+        fresh_iri::expand_token(raw, &source_prefixes)
+            .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
+    };
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let export_all_individuals = if export_active {
-        profile_builder.all_individual_names()
+        profile_builder
+            .all_individual_names()
+            .into_iter()
+            .filter(|raw| synthetic_ind_full.is_empty() || !synthetic_ind_full.contains(&resolve_raw(raw)))
+            .collect()
     } else {
         Vec::new()
     };
     let export_object_properties = if export_active {
-        profile_builder.object_property_names()
+        profile_builder
+            .object_property_names()
+            .into_iter()
+            .filter(|raw| synthetic_role_full.is_empty() || !synthetic_role_full.contains(&resolve_raw(raw)))
+            .collect()
     } else {
         Vec::new()
     };
-    let rule_individual_names = profile_builder.rule_individual_names();
+    let rule_individual_names =
+        profile_builder.rule_individual_names_excluding(&synthetic_ind_full, &resolve_raw);
     let data_property_raw = profile_builder.data_property_names();
     let class_raw = profile_builder.class_names();
     let (mut profile, source_class_raw) =
@@ -1700,6 +1737,8 @@ fn ofn_to_clauses_representation_with(
                 data_roles: Vec::new(),
                 one_sorted_data_successors: false,
                 separable_abox_export: None,
+                synthetic_individuals: Vec::new(),
+                synthetic_roles: Vec::new(),
             });
         }
     }
@@ -2218,11 +2257,6 @@ fn ofn_to_clauses_representation_with(
         }
         for raw in &rule_individual_names {
             let short = reg.short(raw);
-            if lenient::is_skolem_anon_short(&short)
-                || lenient::is_skolem_anon_iri(&reg.full_iri(&short))
-            {
-                continue;
-            }
             if present_inds.insert(short.clone()) {
                 tbox.push(clauses::fact([Atom::Concept(
                     "owl:Thing".to_string(),
@@ -2616,10 +2650,18 @@ fn ofn_to_clauses_representation_with(
     } else {
         None
     };
+    let synthetic_individuals: Vec<String> = synthetic_ind_full
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
+    let synthetic_roles: Vec<String> = synthetic_role_full
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
     let mut iri_entries: Vec<(String, String)> = reg
         .owned_entries()
         .filter(|(_, iri)| {
-            (keep_blank_in_iri_map || !iri.starts_with("_:")) && !lenient::is_skolem_anon_iri(iri)
+            (keep_blank_in_iri_map || !iri.starts_with("_:")) && !active_skolems.contains(*iri)
         })
         .map(|(internal, iri)| (internal.to_string(), iri.to_string()))
         .collect();
@@ -2686,6 +2728,8 @@ fn ofn_to_clauses_representation_with(
         data_roles: used_data_roles,
         one_sorted_data_successors,
         separable_abox_export,
+        synthetic_individuals,
+        synthetic_roles,
     })
 }
 

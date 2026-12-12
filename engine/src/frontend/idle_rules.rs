@@ -56,7 +56,12 @@ use super::free_datatypes::Names;
 use super::parse::strip_annotations;
 use super::sexpr::{Node, Parser};
 
-/// Namespace of the fresh class. A source that mentions it is left as is.
+/// Base stem of the fresh class. On collision with the source,
+/// `fresh_iri::fresh_namespace` selects a non-colliding sibling namespace.
+const NAMESPACE_STEM: &str = "urn:km:internal:idle-rules";
+
+/// Default namespace of the fresh class. Live runs track the exact generated
+/// class IRI via [`encode_with_tracked`] / [`encode_sandwich_tracked`].
 pub const NAMESPACE: &str = "urn:km:internal:idle-rules#";
 
 const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
@@ -87,64 +92,166 @@ fn record_named_individual(
         return;
     }
     let full = key(token);
-    if super::lenient::is_skolem_anon_iri(&full) {
+    if super::lenient::is_tracked_skolem_anon_iri(&full) {
         return;
     }
     individuals.entry(full).or_insert_with(|| token.to_string());
 }
 
-fn collect_nominal_individuals(
+fn is_valid_rule_ind_term(
     node: &Node<'_>,
     key: &impl Fn(&str) -> String,
     individuals: &mut BTreeMap<String, String>,
-) {
+) -> bool {
     match node {
-        Node::Atom(_) => {}
-        Node::List("Annotation", _) => {}
-        Node::List("ObjectOneOf", args) => {
-            for arg in args {
-                if let Some(token) = arg.as_atom() {
-                    record_named_individual(token, key, individuals);
-                }
+        Node::List("Variable", inner) => inner.len() == 1 && inner[0].as_atom().is_some(),
+        Node::Atom(tok) => {
+            if tok.starts_with("_:")
+                || tok.starts_with('"')
+                || super::lenient::is_tracked_skolem_anon_iri(&key(tok))
+            {
+                return false;
             }
+            record_named_individual(tok, key, individuals);
+            true
         }
-        Node::List("ObjectHasValue", args) => {
-            if let Some(token) = args.get(1).and_then(|n| n.as_atom()) {
-                record_named_individual(token, key, individuals);
-            }
-        }
-        Node::List(_, args) => {
-            for arg in args {
-                collect_nominal_individuals(arg, key, individuals);
-            }
-        }
+        _ => false,
     }
 }
 
-fn collect_has_self_properties(
-    node: &Node<'_>,
-    names: &Names,
-    out: &mut BTreeSet<String>,
-) {
+fn check_obj_prop_expr(node: &Node<'_>, allow_top: bool, names: &Names) -> bool {
     match node {
-        Node::Atom(_) => {}
-        Node::List("Annotation", _) => {}
-        Node::List("ObjectHasSelf", args) => {
-            let prop = match args.first() {
-                Some(Node::Atom(tok)) => Some(names.full(tok).unwrap_or_else(|| (*tok).to_string())),
-                Some(Node::List("ObjectInverseOf", inner)) => inner
-                    .first()
-                    .and_then(Node::as_atom)
-                    .map(|tok| names.full(tok).unwrap_or_else(|| tok.to_string())),
-                _ => None,
-            };
-            if let Some(p) = prop {
-                out.insert(p);
-            }
+        Node::Atom(tok) => allow_top || names.full(tok).as_deref() != Some(TOP),
+        Node::List("ObjectInverseOf", inner) => {
+            inner.len() == 1
+                && inner[0]
+                    .as_atom()
+                    .is_some_and(|tok| allow_top || names.full(tok).as_deref() != Some(TOP))
         }
-        Node::List(_, args) => {
-            for arg in args {
-                collect_has_self_properties(arg, names, out);
+        _ => false,
+    }
+}
+
+/// Strict allow-list walker over OWL 2 class expressions:
+/// * rejects any unrecognized constructor or malformed arity (fail closed),
+/// * when `!allow_nominals`, rejects `ObjectOneOf`, `ObjectHasValue`, and
+///   `owl:topObjectProperty`,
+/// * when `allow_nominals`, collects every named individual from `ObjectOneOf`
+///   and `ObjectHasValue`, and
+/// * always records `ObjectHasSelf` properties in `self_loop_properties`.
+fn walk_class_expr(
+    node: &Node<'_>,
+    allow_nominals: bool,
+    names: &Names,
+    key: &impl Fn(&str) -> String,
+    individuals: &mut BTreeMap<String, String>,
+    self_loop_properties: &mut BTreeSet<String>,
+) -> bool {
+    match node {
+        Node::Atom(_) => true,
+        Node::List("Annotation", _) => true,
+        Node::List(kind, raw) => {
+            let args = strip_annotations(raw);
+            match *kind {
+                "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                    !args.is_empty()
+                        && args.iter().all(|a| {
+                            walk_class_expr(
+                                a,
+                                allow_nominals,
+                                names,
+                                key,
+                                individuals,
+                                self_loop_properties,
+                            )
+                        })
+                }
+                "ObjectComplementOf" => {
+                    args.len() == 1
+                        && walk_class_expr(
+                            args[0],
+                            allow_nominals,
+                            names,
+                            key,
+                            individuals,
+                            self_loop_properties,
+                        )
+                }
+                "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
+                    args.len() == 2
+                        && check_obj_prop_expr(args[0], allow_nominals, names)
+                        && walk_class_expr(
+                            args[1],
+                            allow_nominals,
+                            names,
+                            key,
+                            individuals,
+                            self_loop_properties,
+                        )
+                }
+                "ObjectHasSelf" => {
+                    if args.len() != 1 || !check_obj_prop_expr(args[0], allow_nominals, names) {
+                        return false;
+                    }
+                    let prop = match args[0] {
+                        Node::Atom(tok) => key(tok),
+                        Node::List("ObjectInverseOf", inner) => key(inner[0].as_atom().unwrap()),
+                        _ => unreachable!(),
+                    };
+                    self_loop_properties.insert(prop);
+                    true
+                }
+                "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
+                    (args.len() == 2 || args.len() == 3)
+                        && args[0].as_atom().is_some()
+                        && check_obj_prop_expr(args[1], allow_nominals, names)
+                        && (args.len() == 2
+                            || walk_class_expr(
+                                args[2],
+                                allow_nominals,
+                                names,
+                                key,
+                                individuals,
+                                self_loop_properties,
+                            ))
+                }
+                "ObjectOneOf" => {
+                    if !allow_nominals || args.is_empty() {
+                        return false;
+                    }
+                    for arg in args {
+                        let Some(tok) = arg.as_atom() else { return false };
+                        if tok.starts_with("_:") || tok.starts_with('"') {
+                            return false;
+                        }
+                        record_named_individual(tok, key, individuals);
+                    }
+                    true
+                }
+                "ObjectHasValue" => {
+                    if !allow_nominals
+                        || args.len() != 2
+                        || !check_obj_prop_expr(args[0], allow_nominals, names)
+                    {
+                        return false;
+                    }
+                    let Some(tok) = args[1].as_atom() else { return false };
+                    if tok.starts_with("_:") || tok.starts_with('"') {
+                        return false;
+                    }
+                    record_named_individual(tok, key, individuals);
+                    true
+                }
+                "DataSomeValuesFrom" | "DataAllValuesFrom" => {
+                    args.len() == 2 && args[0].as_atom().is_some()
+                }
+                "DataHasValue" => args.len() >= 2 && args[0].as_atom().is_some(),
+                "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
+                    (args.len() == 2 || args.len() == 3)
+                        && args[0].as_atom().is_some()
+                        && args[1].as_atom().is_some()
+                }
+                _ => false,
             }
         }
     }
@@ -159,7 +266,13 @@ pub fn encode(text: &str) -> Option<String> {
 /// [`encode`], taking per rule a class atom before a property atom when
 /// `prefer_classes` is set.
 pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
-    encode_impl(text, prefer_classes, false).map(|(_, strong)| strong)
+    encode_with_tracked(text, prefer_classes).map(|(strong, _)| strong)
+}
+
+/// [`encode_with`], also returning the exact fresh class full IRI (without
+/// `<...>`) introduced in this run when `N_I(O)` is non-empty.
+pub fn encode_with_tracked(text: &str, prefer_classes: bool) -> Option<(String, Option<String>)> {
+    encode_impl(text, prefer_classes, false).map(|(_, strong, fresh)| (strong, fresh))
 }
 
 /// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
@@ -168,19 +281,33 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
 /// `O \ R`; the caller must verify exact taxonomy equivalence between both
 /// sides before publishing.
 pub fn encode_sandwich(text: &str, prefer_classes: bool) -> Option<(String, String)> {
+    encode_sandwich_tracked(text, prefer_classes).map(|(weak, strong, _)| (weak, strong))
+}
+
+/// [`encode_sandwich`], also returning the exact fresh class full IRI (without
+/// `<...>`) introduced into `S` when `N_I(O)` is non-empty.
+pub fn encode_sandwich_tracked(
+    text: &str,
+    prefer_classes: bool,
+) -> Option<(String, String, Option<String>)> {
     encode_impl(text, prefer_classes, true)
 }
 
-fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option<(String, String)> {
+fn encode_impl(
+    text: &str,
+    prefer_classes: bool,
+    allow_nominals: bool,
+) -> Option<(String, String, Option<String>)> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
     }
-    if text.contains("HasKey") || text.contains(NAMESPACE) {
+    if text.contains("HasKey") {
         return None;
     }
     if !allow_nominals && (text.contains("ObjectOneOf") || text.contains("ObjectHasValue")) {
         return None;
     }
+    let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     let mut names = Names { prefixes: Vec::new() };
     while parser.peek() == Some("Prefix") {
@@ -205,26 +332,22 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
     let key = |token: &str| names.full(token).unwrap_or_else(|| token.to_string());
     let property_key = |node: &Node<'_>| match node {
         Node::Atom(token) => Some(key(token)),
-        Node::List("ObjectInverseOf", inner) => inner.first().and_then(Node::as_atom).map(key),
+        Node::List("ObjectInverseOf", inner) if inner.len() == 1 => {
+            inner.first().and_then(Node::as_atom).map(key)
+        }
         Node::List(..) => None,
     };
     let oriented_property = |node: &Node<'_>| match node {
         Node::Atom(token) => Some((key(token), false)),
-        Node::List("ObjectInverseOf", inner) => {
+        Node::List("ObjectInverseOf", inner) if inner.len() == 1 => {
             inner.first().and_then(Node::as_atom).map(|t| (key(t), true))
         }
         Node::List(..) => None,
     };
     let mut rules: Vec<(usize, usize)> = Vec::new();
     let mut candidates: Vec<Vec<Candidate>> = Vec::new();
-    // Properties asserted between individuals, and told inclusions
-    // (members of the sub side, super property) to close them under.
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
-    // Role-hierarchy metadata for avoiding properties that can force a
-    // self-loop `(a, a) in r` on an individual with an anonymous existential
-    // successor (reflexive, symmetric+transitive, `ObjectHasSelf`, or a chain
-    // containing an inverse/symmetric pair such as `p o p^- <= r`).
     let mut self_loop_properties: BTreeSet<String> = BTreeSet::new();
     let mut symmetric_properties: BTreeSet<String> = BTreeSet::new();
     let mut transitive_properties: BTreeSet<String> = BTreeSet::new();
@@ -240,167 +363,248 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
         let Node::List(kind, raw) = &node else { continue };
         let args = strip_annotations(raw);
         match *kind {
-            "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
-            | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+            "Import" => return None,
+            "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Annotation" => continue,
+            "Declaration" => {
+                match args.first() {
+                    Some(Node::List("NamedIndividual", name)) if name.len() == 1 => {
+                        let tok = name[0].as_atom()?;
+                        record_named_individual(tok, &key, &mut individuals);
+                    }
+                    Some(Node::List(
+                        "Class"
+                        | "ObjectProperty"
+                        | "DataProperty"
+                        | "Datatype"
+                        | "AnnotationProperty",
+                        inner,
+                    )) if inner.len() == 1 && inner[0].as_atom().is_some() => {}
+                    _ => return None,
+                }
+            }
             "DLSafeRule" => {
                 let start = kind.as_ptr() as usize - base;
                 rules.push((start, axiom_end(text, start)?));
                 let mut of_rule = Vec::new();
+                let mut has_body = false;
+                let mut has_head = false;
                 for part in &args {
                     let Node::List(side, rule_atoms) = part else { return None };
+                    match *side {
+                        "Body" => has_body = true,
+                        "Head" => has_head = true,
+                        _ => return None,
+                    }
                     for atom in rule_atoms {
                         let Node::List(atom_kind, terms) = atom else { return None };
                         let terms = strip_annotations(terms);
-                        if *atom_kind == "ClassAtom" {
-                            if let Some(cls_expr) = terms.first() {
-                                collect_nominal_individuals(cls_expr, &key, &mut individuals);
-                            }
-                        }
-                        if *atom_kind == "BuiltInAtom" {
-                            // `terms[0]` is the built-in predicate IRI; skip
-                            // glued literals (`"..."`, `^^dt`, `@lang`) and
-                            // `Variable(...)`, collecting any bare IRI constant.
-                            let mut i = 1;
-                            while i < terms.len() {
-                                if let Some((_, used)) = super::parse::glue_literal(&terms, i) {
-                                    i += used;
-                                    continue;
+                        match *atom_kind {
+                            "ClassAtom" => {
+                                if terms.len() != 2 { return None; }
+                                if !walk_class_expr(
+                                    terms[0],
+                                    allow_nominals,
+                                    &names,
+                                    &key,
+                                    &mut individuals,
+                                    &mut self_loop_properties,
+                                ) {
+                                    return None;
                                 }
-                                if let Some(tok) = terms[i].as_atom() {
-                                    if !tok.starts_with(['"', '@'])
-                                        && !tok.starts_with("^^")
-                                        && (tok.starts_with('<') || tok.contains(':'))
-                                    {
-                                        if tok.starts_with("_:")
-                                            || super::lenient::is_skolem_anon_iri(&key(tok))
-                                        {
-                                            return None;
+                                if !is_valid_rule_ind_term(terms[1], &key, &mut individuals) {
+                                    return None;
+                                }
+                                if *side == "Body" {
+                                    if let Some(token) = terms[0].as_atom() {
+                                        let cls_key = key(token);
+                                        if cls_key != THING {
+                                            of_rule.push(Candidate {
+                                                property: false,
+                                                text: token.to_string(),
+                                                key: cls_key,
+                                            });
                                         }
-                                        record_named_individual(tok, &key, &mut individuals);
                                     }
                                 }
-                                i += 1;
                             }
-                        } else {
-                            let named = match *atom_kind {
-                                "ClassAtom" | "DataPropertyAtom" => terms.get(1..2),
-                                "ObjectPropertyAtom" => terms.get(1..),
-                                "SameIndividualAtom" | "DifferentIndividualsAtom" => terms.get(..),
-                                "DataRangeAtom" => None,
-                                _ => return None,
-                            };
-                            for tok in named.into_iter().flatten().filter_map(|t| t.as_atom()) {
-                                if tok.starts_with("_:")
-                                    || super::lenient::is_skolem_anon_iri(&key(tok))
+                            "ObjectPropertyAtom" => {
+                                if terms.len() != 3 { return None; }
+                                if !check_obj_prop_expr(terms[0], true, &names) {
+                                    return None;
+                                }
+                                if !is_valid_rule_ind_term(terms[1], &key, &mut individuals)
+                                    || !is_valid_rule_ind_term(terms[2], &key, &mut individuals)
                                 {
                                     return None;
                                 }
-                                record_named_individual(tok, &key, &mut individuals);
-                            }
-                        }
-                        if *side != "Body" { continue; }
-                        if *atom_kind == "ObjectPropertyAtom" {
-                            let expression = *terms.first()?;
-                            if let Some(key) = property_key(expression).filter(|_| !top(expression)) {
-                                of_rule.push(Candidate { property: true, text: written(expression), key });
-                            }
-                        } else if *atom_kind == "ClassAtom" {
-                            if let Some(token) = terms.first()?.as_atom() {
-                                let key = key(token);
-                                if key != THING {
-                                    of_rule.push(Candidate { property: false, text: token.to_string(), key });
+                                if *side == "Body" {
+                                    if let Some(pk) = property_key(terms[0]).filter(|_| !top(terms[0])) {
+                                        of_rule.push(Candidate {
+                                            property: true,
+                                            text: written(terms[0]),
+                                            key: pk,
+                                        });
+                                    }
                                 }
                             }
+                            "DataPropertyAtom" => {
+                                if terms.len() < 3 || terms[0].as_atom().is_none() {
+                                    return None;
+                                }
+                                if !is_valid_rule_ind_term(terms[1], &key, &mut individuals) {
+                                    return None;
+                                }
+                            }
+                            "SameIndividualAtom" | "DifferentIndividualsAtom" => {
+                                if terms.len() != 2 { return None; }
+                                if !is_valid_rule_ind_term(terms[0], &key, &mut individuals)
+                                    || !is_valid_rule_ind_term(terms[1], &key, &mut individuals)
+                                {
+                                    return None;
+                                }
+                            }
+                            "DataRangeAtom" => {
+                                if terms.len() != 2 { return None; }
+                            }
+                            "BuiltInAtom" => {
+                                if terms.len() < 2 || terms[0].as_atom().is_none() {
+                                    return None;
+                                }
+                                let mut i = 1;
+                                while i < terms.len() {
+                                    if let Some((_, used)) = super::parse::glue_literal(&terms, i) {
+                                        i += used;
+                                        continue;
+                                    }
+                                    if matches!(terms[i], Node::List("Variable", inner) if inner.len() == 1 && inner[0].as_atom().is_some()) {
+                                        i += 1;
+                                        continue;
+                                    }
+                                    if let Some(tok) = terms[i].as_atom() {
+                                        if !tok.starts_with(['"', '@'])
+                                            && !tok.starts_with("^^")
+                                            && (tok.starts_with('<') || tok.contains(':'))
+                                        {
+                                            if tok.starts_with("_:")
+                                                || super::lenient::is_tracked_skolem_anon_iri(&key(tok))
+                                            {
+                                                return None;
+                                            }
+                                            record_named_individual(tok, &key, &mut individuals);
+                                            i += 1;
+                                            continue;
+                                        }
+                                    }
+                                    return None;
+                                }
+                            }
+                            _ => return None,
                         }
                     }
                 }
-                if of_rule.is_empty() { return None; }
+                if !has_body || !has_head || of_rule.is_empty() {
+                    return None;
+                }
                 candidates.push(of_rule);
-                continue;
             }
-            "SubObjectPropertyOf" if args.len() == 2 && !top(args[0]) => {
-                match args[0] {
-                    Node::List("ObjectPropertyChain", members) => {
-                        let sub: Vec<String> =
-                            members.iter().filter_map(|m| property_key(m)).collect();
-                        let oriented: Option<Vec<(String, bool)>> =
-                            members.iter().map(|m| oriented_property(m)).collect();
-                        if let Some(sup) = property_key(args[1]) {
-                            inclusions.push((sub, sup.clone()));
-                            if let Some(oriented) = oriented {
-                                oriented_chains.push((oriented, sup));
-                            }
-                        }
+            "SubClassOf" => {
+                if args.len() != 2 { return None; }
+                for a in &args {
+                    if !walk_class_expr(
+                        a,
+                        allow_nominals,
+                        &names,
+                        &key,
+                        &mut individuals,
+                        &mut self_loop_properties,
+                    ) {
+                        return None;
                     }
-                    single => {
-                        if let (Some(sub), Some(sup)) = (property_key(single), property_key(args[1])) {
+                }
+            }
+            "EquivalentClasses" | "DisjointClasses" => {
+                if args.len() < 2 { return None; }
+                for a in &args {
+                    if !walk_class_expr(
+                        a,
+                        allow_nominals,
+                        &names,
+                        &key,
+                        &mut individuals,
+                        &mut self_loop_properties,
+                    ) {
+                        return None;
+                    }
+                }
+            }
+            "DisjointUnion" => {
+                if args.len() < 3 { return None; }
+                for a in &args {
+                    if !walk_class_expr(
+                        a,
+                        allow_nominals,
+                        &names,
+                        &key,
+                        &mut individuals,
+                        &mut self_loop_properties,
+                    ) {
+                        return None;
+                    }
+                }
+            }
+            "SubObjectPropertyOf" => {
+                if args.len() != 2 { return None; }
+                if top(args[0]) {
+                    if !allow_nominals { return None; }
+                    let sup = property_key(args[1])?;
+                    asserted_properties.insert(sup.clone());
+                    self_loop_properties.insert(sup);
+                } else {
+                    let sup = property_key(args[1])?;
+                    match args[0] {
+                        Node::List("ObjectPropertyChain", members) => {
+                            if members.is_empty() { return None; }
+                            let mut sub = Vec::with_capacity(members.len());
+                            let mut oriented = Vec::with_capacity(members.len());
+                            for m in members {
+                                if !check_obj_prop_expr(m, allow_nominals, &names) {
+                                    return None;
+                                }
+                                sub.push(property_key(m)?);
+                                oriented.push(oriented_property(m)?);
+                            }
+                            inclusions.push((sub, sup.clone()));
+                            oriented_chains.push((oriented, sup));
+                        }
+                        single => {
+                            if !check_obj_prop_expr(single, allow_nominals, &names) {
+                                return None;
+                            }
+                            let sub = property_key(single)?;
                             inclusions.push((vec![sub.clone()], sup.clone()));
                             unary_inclusions.push((sub, sup));
                         }
                     }
                 }
-                continue;
-            }
-            "SubObjectPropertyOf" if allow_nominals && args.len() == 2 && top(args[0]) => {
-                if let Some(sup) = property_key(args[1]) {
-                    asserted_properties.insert(sup.clone());
-                    self_loop_properties.insert(sup);
-                }
-                continue;
-            }
-            "Declaration" => {}
-            // The axiom; a `SameIndividualAtom` of a rule body is no obstacle.
-            "SameIndividual" if !allow_nominals => return None,
-            _ if !allow_nominals && top(&node) => return None,
-            _ => {}
-        }
-        collect_has_self_properties(&node, &names, &mut self_loop_properties);
-        if allow_nominals {
-            collect_nominal_individuals(&node, &key, &mut individuals);
-        }
-        match *kind {
-            "Declaration" => {
-                if let Some(Node::List("NamedIndividual", name)) = args.first() {
-                    if let Some(tok) = name.first().and_then(Node::as_atom) {
-                        record_named_individual(tok, &key, &mut individuals);
-                    }
-                }
-            }
-            "ClassAssertion" => {
-                if args.len() == 2 {
-                    if let Some(tok) = args[1].as_atom() {
-                        record_named_individual(tok, &key, &mut individuals);
-                    }
-                    asserted_classes.extend(args[0].as_atom().map(key));
-                }
-            }
-            "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
-                for tok in args.iter().skip(1).filter_map(|n| n.as_atom()) {
-                    record_named_individual(tok, &key, &mut individuals);
-                }
-                if *kind == "ObjectPropertyAssertion" {
-                    asserted_properties.extend(args.first().and_then(|n| property_key(n)));
-                }
-            }
-            "ReflexiveObjectProperty" => {
-                if let Some(p) = args.first().and_then(|n| property_key(n)) {
-                    asserted_properties.insert(p.clone());
-                    self_loop_properties.insert(p);
-                }
-            }
-            "SymmetricObjectProperty" => {
-                if let Some(p) = args.first().and_then(|n| property_key(n)) {
-                    symmetric_properties.insert(p);
-                }
-            }
-            "TransitiveObjectProperty" => {
-                if let Some(p) = args.first().and_then(|n| property_key(n)) {
-                    transitive_properties.insert(p);
-                }
             }
             "EquivalentObjectProperties" | "InverseObjectProperties" => {
-                let keys: Vec<String> = args.iter().filter_map(|n| property_key(n)).collect();
+                if !allow_nominals && top(&node) { return None; }
+                let min_arity = if *kind == "InverseObjectProperties" { 2 } else { 2 };
+                if args.len() < min_arity || (*kind == "InverseObjectProperties" && args.len() != 2) {
+                    return None;
+                }
+                let keys: Option<Vec<String>> = args.iter().map(|n| property_key(n)).collect();
+                let keys = keys?;
+                let has_top = keys.iter().any(|k| k == TOP);
                 for sup in &keys {
+                    if has_top && sup != TOP {
+                        asserted_properties.insert(sup.clone());
+                        self_loop_properties.insert(sup.clone());
+                    }
                     inclusions.push((keys.clone(), sup.clone()));
                     for sub in &keys {
                         if sub != sup {
@@ -408,22 +612,114 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                         }
                     }
                 }
-                if *kind == "InverseObjectProperties" && keys.len() == 2 {
+                if *kind == "InverseObjectProperties" {
                     inverse_pairs.insert((keys[0].clone(), keys[1].clone()));
                     inverse_pairs.insert((keys[1].clone(), keys[0].clone()));
                 }
             }
+            "ReflexiveObjectProperty" => {
+                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                let p = property_key(args[0])?;
+                asserted_properties.insert(p.clone());
+                self_loop_properties.insert(p);
+            }
+            "SymmetricObjectProperty" => {
+                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                symmetric_properties.insert(property_key(args[0])?);
+            }
+            "TransitiveObjectProperty" => {
+                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                transitive_properties.insert(property_key(args[0])?);
+            }
+            "DisjointObjectProperties"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "AsymmetricObjectProperty" => {
+                if !allow_nominals && top(&node) { return None; }
+            }
+            "ObjectPropertyDomain" | "ObjectPropertyRange" => {
+                if args.len() != 2 || !check_obj_prop_expr(args[0], allow_nominals, &names) {
+                    return None;
+                }
+                if !walk_class_expr(
+                    args[1],
+                    allow_nominals,
+                    &names,
+                    &key,
+                    &mut individuals,
+                    &mut self_loop_properties,
+                ) {
+                    return None;
+                }
+            }
+            "DataPropertyDomain" => {
+                if args.len() != 2 || args[0].as_atom().is_none() { return None; }
+                if !walk_class_expr(
+                    args[1],
+                    allow_nominals,
+                    &names,
+                    &key,
+                    &mut individuals,
+                    &mut self_loop_properties,
+                ) {
+                    return None;
+                }
+            }
+            "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition" => {}
+            "ClassAssertion" => {
+                if args.len() != 2 { return None; }
+                if !walk_class_expr(
+                    args[0],
+                    allow_nominals,
+                    &names,
+                    &key,
+                    &mut individuals,
+                    &mut self_loop_properties,
+                ) {
+                    return None;
+                }
+                let tok = args[1].as_atom()?;
+                record_named_individual(tok, &key, &mut individuals);
+                asserted_classes.extend(args[0].as_atom().map(key));
+            }
+            "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
+                if args.len() != 3 || !check_obj_prop_expr(args[0], allow_nominals, &names) {
+                    return None;
+                }
+                for a in &args[1..] {
+                    let tok = a.as_atom()?;
+                    record_named_individual(tok, &key, &mut individuals);
+                }
+                if *kind == "ObjectPropertyAssertion" {
+                    asserted_properties.insert(property_key(args[0])?);
+                }
+            }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
-                if let Some(tok) = args.get(1).and_then(|n| n.as_atom()) {
+                if args.len() < 3 { return None; }
+                let tok = args[1].as_atom()?;
+                record_named_individual(tok, &key, &mut individuals);
+            }
+            "DifferentIndividuals" => {
+                if args.len() < 2 { return None; }
+                for a in &args {
+                    let tok = a.as_atom()?;
                     record_named_individual(tok, &key, &mut individuals);
                 }
             }
-            "DifferentIndividuals" | "SameIndividual" => {
-                for tok in args.iter().filter_map(|n| n.as_atom()) {
+            "SameIndividual" => {
+                if !allow_nominals || args.len() < 2 { return None; }
+                for a in &args {
+                    let tok = a.as_atom()?;
                     record_named_individual(tok, &key, &mut individuals);
                 }
             }
-            _ => {}
+            _ => return None,
         }
     };
     if rules.is_empty() { return None; }
@@ -487,7 +783,8 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
         .unwrap_or(&of_rule[0]);
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
     }
-    let class = format!("<{NAMESPACE}Unrelated>");
+    let class_iri = format!("{ns}Unrelated");
+    let class = format!("<{class_iri}>");
     let mut weak = String::with_capacity(text.len());
     let mut copied = 0;
     for (start, stop) in &rules {
@@ -497,7 +794,7 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
     weak.push_str(&text[copied..end]);
     let mut strong = weak.clone();
     weak.push_str(&text[end..]);
-    if !individuals.is_empty() {
+    let tracked_fresh = if !individuals.is_empty() {
         strong.push_str(&format!("\nDeclaration(Class({class}))\n"));
         for property in &properties {
             strong.push_str(&format!(
@@ -510,7 +807,10 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
         for individual in individuals.values() {
             strong.push_str(&format!("ClassAssertion({class} {individual})\n"));
         }
-    }
+        Some(class_iri)
+    } else {
+        None
+    };
     strong.push_str(&text[end..]);
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!(
@@ -520,7 +820,7 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
             individuals.len()
         );
     }
-    Some((weak, strong))
+    Some((weak, strong, tracked_fresh))
 }
 
 #[cfg(test)]
@@ -650,5 +950,24 @@ mod tests {
                 "{ind} missing from strong:\n{strong}"
             );
         }
+    }
+
+    #[test]
+    fn imports_and_unknown_axioms_fail_closed_and_collisions_rename() {
+        assert!(encode(&ontology(&format!("Import(<http://e/other>)\n{RULE}"))).is_none());
+        assert!(encode_sandwich(&ontology(&format!("Import(<http://e/other>)\n{RULE}")), false).is_none());
+        assert!(encode(&ontology(&format!("UnknownAxiom(:A :B)\n{RULE}"))).is_none());
+        assert!(encode_sandwich(&ontology(&format!("SubClassOf(:A UnknownClassExpr(:B))\n{RULE}")), false).is_none());
+        let (strong, fresh) = super::encode_with_tracked(
+            &ontology(&format!(
+                "Declaration(Class(<urn:km:internal:idle-rules#Unrelated>))\n\
+                 Declaration(NamedIndividual(:a))\n{RULE}"
+            )),
+            false,
+        )
+        .unwrap();
+        assert_eq!(fresh.as_deref(), Some("urn:km:internal:idle-rules-1#Unrelated"));
+        assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules#Unrelated>))"));
+        assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules-1#Unrelated>))"));
     }
 }

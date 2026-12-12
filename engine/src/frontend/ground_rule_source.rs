@@ -224,7 +224,20 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             scan.observe(node);
         }
     }).map_err(|e|e.0)?;
-    let names = profile.rule_individual_names().iter().map(|n|registry.short(n)).collect::<BTreeSet<_>>();
+    let active_skolems = super::lenient::active_skolem_anon_iris();
+    let source_prefixes = if !active_skolems.is_empty() {
+        super::fresh_iri::parse_prefixes(text)
+    } else {
+        Vec::new()
+    };
+    let names = profile
+        .rule_individual_names_excluding(&active_skolems, |raw| {
+            super::fresh_iri::expand_token(raw, &source_prefixes)
+                .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
+        })
+        .iter()
+        .map(|n| registry.short(n))
+        .collect::<BTreeSet<_>>();
     let source = profile.finish(text.len() as u64).source;
     if source.imports != 0 { return Err("ground-rule source imports require closure evidence".into()); }
     if source.rule_axioms == 0 && text.len() > 4 * 1024 * 1024 {
@@ -268,6 +281,11 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
     }
     let mut occupied: BTreeSet<_> = registry.owned_names().into_iter().collect();
     occupied.extend(super::sexpr::tokens(text).map(super::iri::short_base));
+    for iri in super::fresh_iri::used_full_iris_with_prefix(text, "urn:km:ground-rule#") {
+        if let Some(local) = iri.strip_prefix("urn:km:ground-rule#") {
+            occupied.insert(local.to_string());
+        }
+    }
     // Keep concrete restrictions in independently checked source definitions.
     // The grounded object joins then refer to atomic classes, without moving a
     // datatype expression into an unsupported compound source-axiom position.
@@ -338,7 +356,9 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
         }
         if !candidates.is_empty() {
             let source_name = |n: &str| -> Option<String> {
-                if n.starts_with("__ground_chain_") { return Some(format!("<urn:km:ground-rule#{n}>")) }
+                if n == chain_guard || chain_fresh.iter().any(|f| f == n) {
+                    return Some(format!("<urn:km:ground-rule#{n}>"));
+                }
                 if !registry.is_named_iri(n) { return None }
                 let iri = registry.full_iri(n);
                 if iri.contains("://") || iri.starts_with("urn:") { Some(format!("<{iri}>")) }

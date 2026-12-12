@@ -273,8 +273,17 @@ impl NamedRoleBound {
             return nrb_decline(line!());
         }
         let rbox = raw_rbox.resolve(&mut registry);
+        let active_skolems = super::lenient::active_skolem_anon_iris();
+        let source_prefixes = if !active_skolems.is_empty() {
+            super::fresh_iri::parse_prefixes(text)
+        } else {
+            Vec::new()
+        };
         let mut named: BTreeSet<String> = profile
-            .rule_individual_names()
+            .rule_individual_names_excluding(&active_skolems, |raw| {
+                super::fresh_iri::expand_token(raw, &source_prefixes)
+                    .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
+            })
             .into_iter()
             .map(|n| registry.short(n))
             .collect();
@@ -783,12 +792,11 @@ impl NamedRoleBound {
                     for atom in head {
                         match atom {
                             RuleAtom::Class(c, term) => {
-                                // A fresh class of `rule_components` on its
-                                // anchor individual occurs in rule atoms only
-                                // and derives no edge.
+                                // A fresh class of `rule_components` introduced
+                                // in THIS run on its anchor individual occurs
+                                // in rule atoms only and derives no edge.
                                 let part_flag = matches!(c, Concept::Name(name)
-                                    if name.contains(super::rule_components::NAMESPACE)
-                                        || registry.full_iri(name).contains(super::rule_components::NAMESPACE));
+                                    if super::rule_components::is_active_part_class(&registry.full_iri(name)));
                                 if matches!(term, RuleTerm::Ind(_)) && !part_flag {
                                     return nrb_decline(line!());
                                 }
@@ -1833,7 +1841,7 @@ impl NamedRoleBound {
                 .named
                 .iter()
                 .filter_map(|s| self.full_iris.get(s))
-                .filter(|iri| !iri.starts_with("_:") && !super::lenient::is_skolem_anon_iri(iri))
+                .filter(|iri| !iri.starts_with("_:") && !super::lenient::is_tracked_skolem_anon_iri(iri))
                 .cloned()
                 .collect();
         }
@@ -1841,7 +1849,7 @@ impl NamedRoleBound {
         if let Some(es) = self.edges.get(short) {
             for (_, b) in es {
                 if let Some(full_b) = self.full_iris.get(b) {
-                    if !full_b.starts_with("_:") && !super::lenient::is_skolem_anon_iri(full_b) {
+                    if !full_b.starts_with("_:") && !super::lenient::is_tracked_skolem_anon_iri(full_b) {
                         targets.insert(full_b.clone());
                     }
                 }
@@ -1850,7 +1858,7 @@ impl NamedRoleBound {
         if let Some(ws) = self.w_src.get(short) {
             for b in ws {
                 if let Some(full_b) = self.full_iris.get(b) {
-                    if !full_b.starts_with("_:") && !super::lenient::is_skolem_anon_iri(full_b) {
+                    if !full_b.starts_with("_:") && !super::lenient::is_tracked_skolem_anon_iri(full_b) {
                         targets.insert(full_b.clone());
                     }
                 }

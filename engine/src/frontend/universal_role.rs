@@ -84,21 +84,23 @@ use std::borrow::Cow;
 
 use super::sexpr::{tokens, Node, Parser};
 
-/// Namespace of the generated hub symbols. A source that mentions it anywhere
-/// is left unchanged, so the generated names can never alias a source entity.
-const HUB_NAMESPACE: &str = "urn:km:internal:universal-role";
-const HUB_ROLE: &str = "<urn:km:internal:universal-role#link>";
-const HUB_INDIVIDUAL: &str = "<urn:km:internal:universal-role#hub>";
-/// A role made universal by `S ∘ S⁻ ⊑ V`; it stands for `U` inside chains.
-const HUB_UNIVERSAL: &str = "<urn:km:internal:universal-role#all>";
+/// Base stem of the generated hub symbols. When a source already uses this
+/// stem (in any spelling or prefix expansion), `fresh_iri::fresh_namespace`
+/// allocates a non-colliding sibling namespace `urn:km:internal:universal-role-N#`.
+const HUB_NAMESPACE_STEM: &str = "urn:km:internal:universal-role";
 const THING: &str = "<http://www.w3.org/2002/07/owl#Thing>";
 const NOTHING: &str = "<http://www.w3.org/2002/07/owl#Nothing>";
 
-/// Whether `name` is the synthetic hub individual added by this rewrite.
-/// The hub's denotation is arbitrary and must not enter a DL-safe rule's
-/// named-individual domain `N_I(O)`.
-pub(crate) fn is_hub_individual(name: &str) -> bool {
-    matches!(name, HUB_INDIVIDUAL | "urn:km:internal:universal-role#hub")
+/// Result of [`encode_tracked`], carrying the exact synthetic entities
+/// introduced in this run (none when no hub was synthesized).
+pub struct EncodedUniversalRole<'a> {
+    pub text: Cow<'a, str>,
+    /// Full IRI (without `<...>`) of the synthetic hub individual if and only
+    /// if this run synthesized one.
+    pub hub_individual: Option<String>,
+    /// Full IRIs (without `<...>`) of the synthetic hub roles (`link`, and
+    /// `all` when used in chains) synthesized in this run.
+    pub hub_roles: Vec<String>,
 }
 
 fn is_universal_role(token: &str) -> bool {
@@ -128,8 +130,8 @@ fn mentions_universal_role(node: &Node<'_>) -> bool {
 }
 
 /// `U = S ∘ S⁻` under the hub axiom: the chain operands that replace `U`.
-fn hub_chain_operands() -> String {
-    format!("{HUB_ROLE} ObjectInverseOf({HUB_ROLE})")
+fn hub_chain_operands(hub_role: &str) -> String {
+    format!("{hub_role} ObjectInverseOf({hub_role})")
 }
 
 fn is_thing(token: &str) -> bool {
@@ -157,6 +159,10 @@ fn logical_args<'n, 'a>(args: &'n [Node<'a>]) -> Vec<&'n Node<'a>> {
 
 struct Rewriter<'a> {
     text: &'a str,
+    prefixes: Vec<(String, String)>,
+    hub_role: String,
+    hub_individual: String,
+    hub_universal: String,
     edits: Vec<(usize, usize, Cow<'static, str>)>,
     needs_hub: bool,
     needs_universal: bool,
@@ -239,7 +245,7 @@ impl<'a> Rewriter<'a> {
                         self.edits.push((
                             start,
                             end,
-                            Cow::Owned(format!("ObjectPropertyChain({})", hub_chain_operands())),
+                            Cow::Owned(format!("ObjectPropertyChain({})", hub_chain_operands(&self.hub_role))),
                         ));
                         self.needs_hub = true;
                         self.visit(sup)?;
@@ -249,7 +255,7 @@ impl<'a> Rewriter<'a> {
                             if is_universal_role_expression(operand) {
                                 let start = self.start(operand)?;
                                 let end = self.end(operand)?;
-                                self.edits.push((start, end, Cow::Borrowed(HUB_UNIVERSAL)));
+                                self.edits.push((start, end, Cow::Owned(self.hub_universal.clone())));
                                 self.needs_hub = true;
                                 self.needs_universal = true;
                             } else {
@@ -286,7 +292,7 @@ impl<'a> Rewriter<'a> {
                     }
                     out.push_str(&format!(
                         "SubObjectPropertyOf(ObjectPropertyChain({}) {})",
-                        hub_chain_operands(),
+                        hub_chain_operands(&self.hub_role),
                         &self.text[start..end]
                     ));
                 }
@@ -335,7 +341,8 @@ impl<'a> Rewriter<'a> {
                 if let Some(Node::Atom(ind)) = args.get(1) {
                     if !ind.starts_with('"')
                         && !ind.starts_with("_:")
-                        && !super::lenient::is_skolem_anon_iri(ind)
+                        && !super::fresh_iri::expand_token(ind, &self.prefixes)
+                            .is_some_and(|iri| super::lenient::is_tracked_skolem_anon_iri(&iri))
                     {
                         self.dropped_individuals.insert(ind);
                     }
@@ -428,7 +435,8 @@ impl<'a> Rewriter<'a> {
                     if let Node::Atom(ind) = member {
                         if !ind.starts_with('"')
                             && !ind.starts_with("_:")
-                            && !super::lenient::is_skolem_anon_iri(ind)
+                            && !super::fresh_iri::expand_token(ind, &self.prefixes)
+                                .is_some_and(|iri| super::lenient::is_tracked_skolem_anon_iri(&iri))
                         {
                             self.dropped_individuals.insert(ind);
                         }
@@ -448,14 +456,18 @@ impl<'a> Rewriter<'a> {
         let (prefix, suffix) = if existential {
             (
                 format!(
-                    "ObjectSomeValuesFrom({HUB_ROLE} ObjectIntersectionOf(ObjectOneOf({HUB_INDIVIDUAL}) \
-                     ObjectSomeValuesFrom(ObjectInverseOf({HUB_ROLE})"
+                    "ObjectSomeValuesFrom({} ObjectIntersectionOf(ObjectOneOf({}) \
+                     ObjectSomeValuesFrom(ObjectInverseOf({})",
+                    self.hub_role, self.hub_individual, self.hub_role
                 ),
                 "))",
             )
         } else {
             (
-                format!("ObjectAllValuesFrom({HUB_ROLE} ObjectAllValuesFrom(ObjectInverseOf({HUB_ROLE})"),
+                format!(
+                    "ObjectAllValuesFrom({} ObjectAllValuesFrom(ObjectInverseOf({})",
+                    self.hub_role, self.hub_role
+                ),
                 ")",
             )
         };
@@ -466,25 +478,44 @@ impl<'a> Rewriter<'a> {
     }
 }
 
-/// Rewrite universal-role restrictions (see the module documentation).
+/// Rewrite universal-role restrictions and return the exact synthetic entities
+/// introduced in this run (see the module documentation).
 ///
-/// Returns the borrowed source when it needs no rewrite, and an error when an
-/// occurrence of the builtin lies outside the positions this pass encodes.
-/// The source must already be validated and have canonical builtin spellings
-/// (`builtin_aliases::canonicalize`).
-pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
-    if !text.contains("topObjectProperty") || text.contains(HUB_NAMESPACE) {
-        return Ok(Cow::Borrowed(text));
+/// Returns the borrowed source with empty tracking when no rewrite is needed,
+/// and an error when an occurrence of the builtin lies outside the positions
+/// this pass encodes. The source must already be validated and have canonical
+/// builtin spellings (`builtin_aliases::canonicalize`).
+pub fn encode_tracked(text: &str) -> Result<EncodedUniversalRole<'_>, String> {
+    let unchanged = || EncodedUniversalRole {
+        text: Cow::Borrowed(text),
+        hub_individual: None,
+        hub_roles: Vec::new(),
+    };
+    if !text.contains("topObjectProperty") {
+        return Ok(unchanged());
     }
+    let prefixes = super::fresh_iri::parse_prefixes(text);
+    let ns = super::fresh_iri::fresh_namespace(text, HUB_NAMESPACE_STEM, "#");
+    let hub_role_iri = format!("{ns}link");
+    let hub_ind_iri = format!("{ns}hub");
+    let hub_univ_iri = format!("{ns}all");
+    let hub_role = format!("<{hub_role_iri}>");
+    let hub_individual = format!("<{hub_ind_iri}>");
+    let hub_universal = format!("<{hub_univ_iri}>");
+
     let mut parser = Parser::new(text);
     while parser.peek() == Some("Prefix") {
         parser.parse()?;
     }
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
-        return Ok(Cow::Borrowed(text));
+        return Ok(unchanged());
     }
     let mut rewriter = Rewriter {
         text,
+        prefixes,
+        hub_role,
+        hub_individual,
+        hub_universal,
         edits: Vec::new(),
         needs_hub: false,
         needs_universal: false,
@@ -507,7 +538,7 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
         }
     };
     if rewriter.edits.is_empty() {
-        return Ok(Cow::Borrowed(text));
+        return Ok(unchanged());
     }
     let mut tail = String::new();
     for ind in &rewriter.dropped_individuals {
@@ -515,21 +546,29 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
             tail.push_str(&format!(" Declaration(NamedIndividual({ind}))"));
         }
     }
-    if rewriter.needs_hub {
+    let (tracked_hub_ind, tracked_hub_roles) = if rewriter.needs_hub {
+        let mut roles = vec![hub_role_iri];
         let universal = if rewriter.needs_universal {
+            roles.push(hub_univ_iri);
             format!(
-                " Declaration(ObjectProperty({HUB_UNIVERSAL})) \
-                 SubObjectPropertyOf(ObjectPropertyChain({}) {HUB_UNIVERSAL})",
-                hub_chain_operands()
+                " Declaration(ObjectProperty({})) \
+                 SubObjectPropertyOf(ObjectPropertyChain({}) {})",
+                rewriter.hub_universal,
+                hub_chain_operands(&rewriter.hub_role),
+                rewriter.hub_universal
             )
         } else {
             String::new()
         };
         tail.push_str(&format!(
-            " Declaration(ObjectProperty({HUB_ROLE})) Declaration(NamedIndividual({HUB_INDIVIDUAL})) \
-             SubClassOf({THING} ObjectHasValue({HUB_ROLE} {HUB_INDIVIDUAL})){universal}"
+            " Declaration(ObjectProperty({})) Declaration(NamedIndividual({})) \
+             SubClassOf({THING} ObjectHasValue({} {})){universal}",
+            rewriter.hub_role, rewriter.hub_individual, rewriter.hub_role, rewriter.hub_individual
         ));
-    }
+        (Some(hub_ind_iri), roles)
+    } else {
+        (None, Vec::new())
+    };
     if !tail.is_empty() {
         tail.push('\n');
         rewriter.edits.push((close, close, Cow::Owned(tail)));
@@ -547,12 +586,26 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
         copied = end;
     }
     out.push_str(&text[copied..]);
-    Ok(Cow::Owned(out))
+    Ok(EncodedUniversalRole {
+        text: Cow::Owned(out),
+        hub_individual: tracked_hub_ind,
+        hub_roles: tracked_hub_roles,
+    })
+}
+
+/// Rewrite universal-role restrictions (see the module documentation).
+pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
+    encode_tracked(text).map(|encoded| encoded.text)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const HUB_NAMESPACE: &str = HUB_NAMESPACE_STEM;
+    const HUB_ROLE: &str = "<urn:km:internal:universal-role#link>";
+    const HUB_INDIVIDUAL: &str = "<urn:km:internal:universal-role#hub>";
+    const HUB_UNIVERSAL: &str = "<urn:km:internal:universal-role#all>";
 
     fn rewritten(body: &str) -> String {
         let source = format!("Prefix(:=<urn:t#>) Ontology({body})");
@@ -728,10 +781,29 @@ mod tests {
     }
 
     #[test]
-    fn generated_namespace_in_source_disables_the_rewrite() {
+    fn generated_namespace_in_source_renames_the_hub() {
         let _test_env = crate::test_env::read();
         let source = "Ontology(SubClassOf(<urn:km:internal:universal-role#hub> \
             ObjectSomeValuesFrom(owl:topObjectProperty <urn:B>)))";
-        assert!(matches!(encode(source).unwrap(), Cow::Borrowed(_)));
+        let encoded = encode_tracked(source).unwrap();
+        let out = encoded.text.as_ref();
+        assert!(!out.contains("topObjectProperty"), "{out}");
+        assert!(out.contains("SubClassOf(<urn:km:internal:universal-role#hub> "), "{out}");
+        assert_eq!(
+            encoded.hub_individual.as_deref(),
+            Some("urn:km:internal:universal-role-1#hub")
+        );
+        assert!(out.contains("<urn:km:internal:universal-role-1#hub>"), "{out}");
+        assert!(out.contains("<urn:km:internal:universal-role-1#link>"), "{out}");
+    }
+
+    #[test]
+    fn user_hub_iri_without_top_object_property_tracks_no_synthetic_hub() {
+        let _test_env = crate::test_env::read();
+        let source = "Ontology(Declaration(NamedIndividual(<urn:km:internal:universal-role#hub>)))";
+        let encoded = encode_tracked(source).unwrap();
+        assert!(matches!(encoded.text, Cow::Borrowed(_)));
+        assert!(encoded.hub_individual.is_none());
+        assert!(encoded.hub_roles.is_empty());
     }
 }

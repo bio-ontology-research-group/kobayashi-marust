@@ -22,12 +22,24 @@
 //! and byte-identical. `KM_NO_RULE_DATA_ATOMS` disables the rewrite.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::sexpr::{tokens, Node, Parser};
 
-/// Namespace of the fresh classes. A source that mentions it is left as is.
+/// Base stem of the fresh classes. On collision with the source,
+/// `fresh_iri::fresh_namespace` selects a non-colliding sibling namespace.
+const NAMESPACE_STEM: &str = "urn:km:internal:rule-data";
+
+/// Default namespace of the fresh classes. Live runs track the exact generated
+/// IRIs via [`EncodedRuleDataAtoms`].
 pub const NAMESPACE: &str = "urn:km:internal:rule-data#";
+
+/// Result of [`encode_tracked`], carrying the exact fresh class IRIs (without
+/// `<...>`) introduced in this run.
+pub struct EncodedRuleDataAtoms {
+    pub text: String,
+    pub fresh_classes: BTreeSet<String>,
+}
 
 struct Spans<'a> {
     text: &'a str,
@@ -99,13 +111,56 @@ fn variables_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     }
 }
 
-/// The rewritten rule, or `None` when no data variable qualifies.
-fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<Option<String>, String> {
+fn has_variables(node: &Node<'_>) -> bool {
+    let mut vs = Vec::new();
+    variables_in(node, &mut vs);
+    !vs.is_empty()
+}
+
+fn is_individual_or_var(node: &Node<'_>) -> bool {
+    variable(node).is_some()
+        || node
+            .as_atom()
+            .is_some_and(|t| !t.starts_with("_:") && !t.starts_with('"'))
+}
+
+/// Strict allow-list of OWL 2 / DL-safe SWRL rule atoms whose rewriting
+/// semantics are completely modeled here. Any unrecognized atom fails closed
+/// by leaving the rule untouched.
+fn is_known_rule_atom(atom: &Node<'_>) -> bool {
+    match atom {
+        Node::List("ClassAtom", inner) => inner.len() == 2 && is_individual_or_var(&inner[1]),
+        Node::List("DataRangeAtom", inner) => inner.len() == 2,
+        Node::List("ObjectPropertyAtom", inner) => {
+            inner.len() == 3 && is_individual_or_var(&inner[1]) && is_individual_or_var(&inner[2])
+        }
+        Node::List("DataPropertyAtom", inner) => {
+            inner.len() >= 3 && inner[0].as_atom().is_some() && is_individual_or_var(&inner[1])
+        }
+        Node::List("SameIndividualAtom" | "DifferentIndividualsAtom", inner) => {
+            inner.len() == 2 && is_individual_or_var(&inner[0]) && is_individual_or_var(&inner[1])
+        }
+        Node::List("BuiltInAtom", inner) => inner.len() >= 2 && inner[0].as_atom().is_some(),
+        _ => false,
+    }
+}
+
+/// The rewritten rule, or `None` when no data variable or complex class atom qualifies.
+fn rule<'a>(
+    spans: &Spans<'a>,
+    args: &[Node<'a>],
+    ns: &str,
+    fresh: &mut usize,
+    fresh_classes: &mut BTreeSet<String>,
+) -> Result<Option<String>, String> {
     let annotations: Vec<&Node<'a>> = args.iter().filter(|a| a.head() == Some("Annotation")).collect();
     let logical: Vec<&Node<'a>> = args.iter().filter(|a| a.head() != Some("Annotation")).collect();
     let [Node::List("Body", body), Node::List("Head", head)] = logical.as_slice() else {
         return Ok(None);
     };
+    if !body.iter().all(is_known_rule_atom) || !head.iter().all(is_known_rule_atom) {
+        return Ok(None);
+    }
     // Occurrence counts of each variable outside the candidate shapes.
     let mut property_atoms: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     let mut range_atoms: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -122,7 +177,9 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
                     *other.entry(v).or_default() += 1;
                 }
             }
-            Node::List("DataRangeAtom", inner) if inner.len() == 2 && variable(&inner[1]).is_some() => {
+            Node::List("DataRangeAtom", inner)
+                if inner.len() == 2 && variable(&inner[1]).is_some() && !has_variables(&inner[0]) =>
+            {
                 range_atoms.entry(variable(&inner[1]).unwrap()).or_default().push(index);
             }
             _ => {
@@ -166,8 +223,10 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
             [one] => one.to_string(),
             many => format!("DataIntersectionOf({})", many.join(" ")),
         };
-        let class = format!("<{NAMESPACE}c{}>", *fresh);
+        let class_iri = format!("{ns}c{}", *fresh);
+        let class = format!("<{class_iri}>");
         *fresh += 1;
+        fresh_classes.insert(class_iri);
         definitions.push(format!(
             "Declaration(Class({class})) EquivalentClasses({class} DataSomeValuesFrom({property} {range}))"
         ));
@@ -179,8 +238,13 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
     let mut named_atom = |atom: &Node<'a>| -> Result<Option<String>, String> {
         let Node::List("ClassAtom", inner) = atom else { return Ok(None) };
         let [expression @ Node::List(..), argument] = inner.as_slice() else { return Ok(None) };
-        let class = format!("<{NAMESPACE}c{}>", *fresh);
+        if has_variables(expression) || !is_individual_or_var(argument) {
+            return Ok(None);
+        }
+        let class_iri = format!("{ns}c{}", *fresh);
+        let class = format!("<{class_iri}>");
         *fresh += 1;
+        fresh_classes.insert(class_iri);
         definitions.push(format!(
             "Declaration(Class({class})) EquivalentClasses({class} {})",
             spans.source(expression)?
@@ -196,17 +260,25 @@ fn rule<'a>(spans: &Spans<'a>, args: &[Node<'a>], fresh: &mut usize) -> Result<O
     }
     let mut heads: Vec<String> = Vec::new();
     let mut head_replaced = false;
-    // `… → ¬C(t)` is `… ∧ C(t) → ⊥`, which needs no fresh class.
+    // `Body → ¬C(t)` is equivalent to `Body ∧ C(t) → ⊥` ONLY when the head is
+    // a single atom (`head.len() == 1`). With multiple head conjuncts, moving
+    // `C(t)` into the body would silently drop the sibling conjuncts whenever
+    // `C(t)` is false; those fall through to `named_atom` (fresh `N ≡ ¬C`) so
+    // every head conjunct is preserved intact.
     let mut refuted: Vec<String> = Vec::new();
     for atom in head {
-        if let Node::List("ClassAtom", inner) = atom {
-            if let [Node::List("ObjectComplementOf", of), argument] = inner.as_slice() {
-                if let [class @ Node::Atom(_)] = of.as_slice() {
-                    let argument = spans.source(argument)?;
-                    refuted.push(format!("ClassAtom({} {argument})", spans.source(class)?));
-                    heads.push(format!("ClassAtom(<http://www.w3.org/2002/07/owl#Nothing> {argument})"));
-                    head_replaced = true;
-                    continue;
+        if head.len() == 1 {
+            if let Node::List("ClassAtom", inner) = atom {
+                if let [Node::List("ObjectComplementOf", of), argument] = inner.as_slice() {
+                    if let [class @ Node::Atom(_)] = of.as_slice() {
+                        if is_individual_or_var(argument) {
+                            let argument = spans.source(argument)?;
+                            refuted.push(format!("ClassAtom({} {argument})", spans.source(class)?));
+                            heads.push(format!("ClassAtom(<http://www.w3.org/2002/07/owl#Nothing> {argument})"));
+                            head_replaced = true;
+                            continue;
+                        }
+                    }
                 }
             }
         }
@@ -254,41 +326,45 @@ fn has_expression_class_atom(text: &str) -> bool {
     false
 }
 
-/// Rewrite every qualifying rule (see the module docs).
-pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
+/// Rewrite every qualifying rule and return the exact fresh class IRIs
+/// introduced in this run (see the module docs).
+pub fn encode_tracked(text: &str) -> Result<Option<EncodedRuleDataAtoms>, String> {
     if !text.contains("DLSafeRule")
         || !(text.contains("DataPropertyAtom") || has_expression_class_atom(text))
-        || text.contains(NAMESPACE)
         || std::env::var_os("KM_NO_RULE_DATA_ATOMS").is_some()
     {
-        return Ok(Cow::Borrowed(text));
+        return Ok(None);
     }
+    let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     while parser.peek() == Some("Prefix") {
         parser.parse()?;
     }
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
-        return Ok(Cow::Borrowed(text));
+        return Ok(None);
     }
     let spans = Spans { text };
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut fresh = 0usize;
+    let mut fresh_classes: BTreeSet<String> = BTreeSet::new();
     loop {
         match parser.peek() {
             None => return Err("rule data rewrite: unterminated Ontology".into()),
             Some(")") => break,
-            Some(_) => {
-                if let Node::List(head @ "DLSafeRule", args) = parser.parse()? {
-                    if let Some(rewritten) = rule(&spans, &args, &mut fresh)? {
+            Some(_) => match parser.parse()? {
+                Node::List("Import", _) => return Ok(None),
+                Node::List(head @ "DLSafeRule", args) => {
+                    if let Some(rewritten) = rule(&spans, &args, &ns, &mut fresh, &mut fresh_classes)? {
                         let (start, end) = spans.list(head)?;
                         edits.push((start, end, rewritten));
                     }
                 }
-            }
+                _ => {}
+            },
         }
     }
     if edits.is_empty() {
-        return Ok(Cow::Borrowed(text));
+        return Ok(None);
     }
     let mut out = String::with_capacity(text.len() + 64 * edits.len());
     let mut copied = 0;
@@ -298,7 +374,15 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
         copied = end;
     }
     out.push_str(&text[copied..]);
-    Ok(Cow::Owned(out))
+    Ok(Some(EncodedRuleDataAtoms { text: out, fresh_classes }))
+}
+
+/// Rewrite every qualifying rule (see the module docs).
+pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
+    Ok(match encode_tracked(text)? {
+        Some(encoded) => Cow::Owned(encoded.text),
+        None => Cow::Borrowed(text),
+    })
 }
 
 #[cfg(test)]
@@ -349,5 +433,42 @@ mod tests {
             let source = format!("Prefix(:=<urn:t#>) Ontology(<urn:t> {body})");
             assert!(matches!(encode(&source).unwrap(), Cow::Borrowed(_)), "{body}");
         }
+    }
+
+    #[test]
+    fn multi_atom_head_with_complement_keeps_sibling_head_atoms_and_names_complement() {
+        let _test_env = crate::test_env::read();
+        let src = "Prefix(:=<urn:t#>) Ontology(<urn:t> \
+            DLSafeRule(Body(ClassAtom(:A Variable(:x))) \
+            Head(ClassAtom(ObjectComplementOf(:C) Variable(:x)) ClassAtom(:B Variable(:x)))))";
+        let encoded = encode_tracked(src).unwrap().expect("rewritten");
+        assert!(
+            encoded.text.contains("EquivalentClasses(<urn:km:internal:rule-data#c0> ObjectComplementOf(:C))"),
+            "{}",
+            encoded.text
+        );
+        assert!(
+            encoded.text.contains("Body(ClassAtom(:A Variable(:x)))"),
+            "must NOT move :C into Body when Head has sibling atoms: {}",
+            encoded.text
+        );
+        assert!(
+            encoded.text.contains("Head(ClassAtom(<urn:km:internal:rule-data#c0> Variable(:x)) ClassAtom(:B Variable(:x)))"),
+            "{}",
+            encoded.text
+        );
+        assert!(encoded.fresh_classes.contains("urn:km:internal:rule-data#c0"));
+    }
+
+    #[test]
+    fn collision_with_rule_data_namespace_renames_fresh_classes() {
+        let _test_env = crate::test_env::read();
+        let src = "Prefix(:=<urn:t#>) Ontology(<urn:t> \
+            Declaration(Class(<urn:km:internal:rule-data#c0>)) \
+            DLSafeRule(Body(ClassAtom(ObjectSomeValuesFrom(:r :B) Variable(:x))) \
+            Head(ClassAtom(<urn:km:internal:rule-data#c0> Variable(:x)))))";
+        let encoded = encode_tracked(src).unwrap().expect("rewritten");
+        assert!(encoded.fresh_classes.contains("urn:km:internal:rule-data-1#c0"));
+        assert!(!encoded.fresh_classes.contains("urn:km:internal:rule-data#c0"));
     }
 }
