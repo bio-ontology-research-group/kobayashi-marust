@@ -1342,6 +1342,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             .clear_processing_restriction_flags(
                                                 Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                                             );
+                                        self.reactivate_indirect_saturation_cached_successors(
+                                            individual_node,
+                                            false,
+                                            calc_alg_context,
+                                        );
                                         self.reapply_satisfiable_cached_absorbed_generating_concepts(
                                             individual_node,
                                             calc_alg_context,
@@ -1356,6 +1361,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             .add_processing_restriction_flags(
                                                 Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                                             );
+                                        self.propagate_indirect_successor_saturation_blocked(
+                                            individual_node,
+                                            calc_alg_context,
+                                        );
                                     }
                                 }
                             }

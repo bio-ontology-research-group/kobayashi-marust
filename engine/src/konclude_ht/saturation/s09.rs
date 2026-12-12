@@ -1168,8 +1168,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     || !satisfied.contains(&link.target))
                         });
                 }
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
                 self.add_concepts_filtered_to_individual(&[picked], negation, &mut target, calc_alg_context);
-                self.atmost_stale = true;
                 given[i] = true;
             }
         }
@@ -1200,7 +1200,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
             let mut disjunctions = Vec::new();
-            let mut atmosts = Vec::new();
             {
                 let pc = calc_alg_context.process_context();
                 let label = pc.sat_node(probe).reapply_con_sat_label_set;
@@ -1212,38 +1211,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 while descriptor.is_some() {
                     let d = pc.con_sat_desc(descriptor);
                     let code = arenas.concept(d.get_concept()).get_operator_code();
-                    if matches!((d.get_negation(), code), (false, op::CCOR) | (true, op::CCAND)) {
+                    if matches!((d.get_negation(), code), (false, op::CCOR) | (true, op::CCAND | op::CCEQ)) {
                         disjunctions.push(descriptor);
-                    } else if matches!((d.get_negation(), code), (false, op::CCATMOST) | (true, op::CCATLEAST)) {
-                        atmosts.push(descriptor);
                     }
                     descriptor = d.get_next_concept_desciptor();
                 }
-            }
-            let mut probe_flagged = false;
-            for con_des in atmosts {
-                let mut ancestor_possibly_insufficient = false;
-                let mut successor = SatNodeId::NONE;
-                let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
-                if self.is_critical_atmost_concept_descriptor_insufficient(
-                    con_des,
-                    &mut ancestor_possibly_insufficient,
-                    &mut successor,
-                    &mut creation_roles,
-                    &mut probe,
-                    calc_alg_context,
-                ) {
-                    self.update_direct_not_dependent_adding_individual_status_flags(
-                        probe,
-                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                        calc_alg_context,
-                    );
-                    probe_flagged = true;
-                    break;
-                }
-            }
-            if probe_flagged {
-                continue;
             }
             for con_des in disjunctions {
                 if self.is_critical_or_concept_descriptor_insufficient(con_des, &mut probe, calc_alg_context) {
@@ -1330,6 +1302,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             {
                 continue;
             }
+            self.mark_reopen_for_critical_recheck(calc_alg_context);
             let mut refuter =
                 self.create_resolved_individual_node(resolve_data, &mut SatNodeId::NONE, true, calc_alg_context);
             calc_alg_context.process_context_mut().sat_node_mut(refuter).set_separated(separated);
@@ -1446,6 +1419,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_indi_node_ext_resolve_data(resolve_data)
                     .get_processing_individual_node()
             } else {
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
                 let mut probe = self.create_resolved_individual_node(
                     resolve_data,
                     &mut copy_node,
@@ -1468,7 +1442,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 // The disjunctions get their test in
                 // `flag_open_or_lookahead_probes`.
                 self.or_lookahead_stats.0 += 1;
-                self.atmost_stale = true;
                 probe
             };
             self.or_lookahead_probe_nodes.insert(probe);
@@ -1481,56 +1454,332 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         true
     }
 
-    /// KM extension. An at-most test runs before `or_lookahead` and `OR_CHOICE`
-    /// add disjuncts (and marks only the predecessors and successors present at
-    /// that time). Adding a disjunct or creating a look-ahead/copy node can push
-    /// an already-tested `≤n R.C` from `< n` to `== n` (making predecessors
-    /// critical) or `> n` (making the node itself insufficient), or add new
-    /// predecessors to an already-tight node. Re-test every non-clashed logged
-    /// at-most node after look-ahead or disjunct-choice expansion.
-    pub fn remark_atmost_restricted_ancestors(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
-        let nodes: Vec<SatNodeId> = self.critical_log.keys().copied().collect();
-        for mut node in nodes {
-            if calc_alg_context
-                .process_context()
-                .sat_node(node)
-                .indirect_status_flags
-                .has_clashed_flag()
-            {
+    /// Record that look-ahead, disjunct choice, or refutation node creation
+    /// has created late copies or reopened the saturation fixpoint. The first
+    /// call snapshots `sat_node_count()` so end-of-fixpoint re-verification
+    /// knows which nodes are late copies.
+    #[inline]
+    pub(super) fn mark_reopen_for_critical_recheck(
+        &mut self,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) {
+        if self.reopen_node_watermark.is_none() {
+            self.reopen_node_watermark = Some(calc_alg_context.process_context().sat_node_count());
+        }
+        self.critical_recheck_needed = true;
+    }
+
+    /// KM extension: single-pass end-of-fixpoint critical-concept
+    /// re-verification after look-ahead, disjunct choice, or refutation nodes
+    /// reopened the fixpoint or created late copies.
+    ///
+    /// Every critical check whose soundness depends on the final saturation
+    /// graph (`CCT_ATMOST`, `CCT_FORALL`, `CCT_EQCANDIDATE`, `CCT_VALUE`,
+    /// `CCT_NOMINAL`) is re-verified directly from each candidate node's
+    /// persistent `reapply_con_sat_label_set` descriptor chain (zero per-node
+    /// side maps). Nodes with no matching outgoing successor role (and no data
+    /// role, self edge, or integrated nominal) skip the label-chain walk in O(1).
+    pub fn recheck_critical_concepts_after_reopen(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        use super::super::model::concept_process::ConceptProcessDataId;
+        use super::super::model::{op, IndividualId};
+        use super::super::process::stubs::ReapplyConceptSaturationLabelSetId;
+        use super::satellites::LinkedRoleSaturationSuccessorHashId;
+        use IndividualSaturationProcessNodeStatusFlags as F;
+
+        if !self.has_critical_atmost
+            && !self.has_critical_forall
+            && !self.has_critical_eqcand
+            && !self.has_critical_value_nominal
+        {
+            return;
+        }
+
+        let watermark = self.reopen_node_watermark.unwrap_or(0);
+        let node_count = calc_alg_context.process_context().sat_node_count();
+        let test_set = if self.has_critical_forall || self.has_critical_eqcand {
+            Some(calc_alg_context.saturation_critical_individual_node_concept_test_set(true))
+        } else {
+            None
+        };
+
+        let mut atmost_descs: Vec<ConceptSaturationDescriptorId> = Vec::new();
+        let mut forall_descs: Vec<ConceptSaturationDescriptorId> = Vec::new();
+        let mut eqcand_descs: Vec<ConceptSaturationDescriptorId> = Vec::new();
+        let mut valnom_descs: Vec<(ConceptSaturationDescriptorId, Cint64)> = Vec::new();
+
+        for raw in 0..node_count {
+            let mut node = SatNodeId::new(raw as Cint64);
+            let (
+                eligible,
+                direct_flags,
+                prop_direct_insuff,
+                has_nominal_integrated,
+                self_connected,
+                is_abox_rep,
+                node_nominal,
+                label_head,
+                linked_succ_hash,
+                linked_stale,
+            ) = {
+                let pc = calc_alg_context.process_context();
+                let sn = pc.sat_node(node);
+                let df = sn.direct_status_flags.get_flags();
+                let flags = df | sn.indirect_status_flags.get_flags();
+                if sn.has_substitute_individual_node()
+                    || flags & F::INDSATFLAGCLASHED != 0
+                    || sn.reapply_con_sat_label_set.is_none()
+                {
+                    (
+                        false,
+                        0,
+                        false,
+                        false,
+                        false,
+                        false,
+                        IndividualId::NONE,
+                        ConceptSaturationDescriptorId::NONE,
+                        LinkedRoleSaturationSuccessorHashId::NONE,
+                        false,
+                    )
+                } else {
+                    let label_set: ReapplyConceptSaturationLabelSetId =
+                        sn.reapply_con_sat_label_set;
+                    let label_head = pc
+                        .reapply_con_sat_label_set(label_set)
+                        .get_concept_saturation_description_linker();
+                    let linked = if sn.indi_extension_data.is_some() {
+                        pc.indi_sat_node_ext_data(sn.indi_extension_data)
+                            .linked_role_succ_hash
+                    } else {
+                        LinkedRoleSaturationSuccessorHashId::NONE
+                    };
+                    let role_ass_head = pc.sat_node_ext_role_assertion_linker(node);
+                    let stale = linked.is_none()
+                        || pc
+                            .linked_role_sat_succ_hash(linked)
+                            .get_last_examined_concept_descriptor()
+                            != label_head
+                        || pc
+                            .linked_role_sat_succ_hash(linked)
+                            .get_last_examined_role_assertion_linker()
+                            != role_ass_head.raw;
+                    let self_conn = sn.role_back_prop_hash.is_some()
+                        && pc
+                            .role_backward_sat_prop_hash(sn.role_back_prop_hash)
+                            .self_connected;
+                    (
+                        true,
+                        df,
+                        sn.propagated_direct_status_flags.has_insufficient_flag(),
+                        sn.has_nominal_integrated(),
+                        self_conn,
+                        sn.is_abox_individual_representation_node(),
+                        sn.get_nominal_individual(),
+                        label_head,
+                        linked,
+                        stale,
+                    )
+                }
+            };
+            if !eligible || label_head.is_none() {
                 continue;
             }
-            for (con_des, _) in self.critical_log[&node].clone() {
-                let mut ancestor_possibly_insufficient = false;
-                let mut successor = SatNodeId::NONE;
-                let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
-                if self.is_critical_atmost_concept_descriptor_insufficient(
-                    con_des,
-                    &mut ancestor_possibly_insufficient,
-                    &mut successor,
-                    &mut creation_roles,
-                    &mut node,
-                    calc_alg_context,
-                ) {
-                    let already_insufficient = calc_alg_context
+
+            let is_late = raw >= watermark;
+            let direct_not_dep_insuff =
+                (direct_flags & F::INDSATFLAGINSUFFICIENT != 0) && !prop_direct_insuff;
+
+            let mut check_atmost = self.has_critical_atmost
+                && (direct_flags & F::INDSATFLAGCARDINALITYRESTRICTED != 0);
+            let mut check_forall = self.has_critical_forall
+                && (direct_flags & F::INDSATFLAGCRITICAL != 0)
+                && !prop_direct_insuff
+                && (is_late || linked_stale || direct_not_dep_insuff);
+            let check_eqcand = self.has_critical_eqcand
+                && is_late
+                && (direct_flags & F::INDSATFLAGEQCANDPROPLEMATIC == 0);
+            let check_valnom = self.has_critical_value_nominal
+                && !prop_direct_insuff
+                && (direct_flags & F::INDSATFLAGNOMINALCONNECTION != 0);
+
+            if !check_atmost && !check_forall && !check_eqcand && !check_valnom {
+                continue;
+            }
+
+            let mut current_linked = linked_succ_hash;
+            if (check_atmost || check_forall) && linked_stale {
+                self.collect_linked_successor_nodes(&mut node, calc_alg_context, INVALID);
+                current_linked =
+                    IndividualSaturationProcessNode::get_linked_role_successor_hash_in_context(
+                        calc_alg_context.process_context_mut(),
+                        node,
+                        false,
+                    );
+            }
+
+            if check_atmost
+                && !self.has_critical_data_atmost
+                && !has_nominal_integrated
+                && !self_connected
+            {
+                let has_matching_succ = current_linked.is_some() && {
+                    let succ_map = &calc_alg_context
                         .process_context()
-                        .sat_node(node)
-                        .direct_status_flags
-                        .has_insufficient_flag();
-                    if !already_insufficient {
-                        self.insufficient_atmost_count += 1;
+                        .linked_role_sat_succ_hash(current_linked)
+                        .role_succ_data_hash;
+                    if succ_map.len() <= self.critical_atmost_roles.len() {
+                        succ_map
+                            .iter()
+                            .any(|(r, d)| d.is_some() && self.critical_atmost_roles.contains(r))
+                    } else {
+                        self.critical_atmost_roles
+                            .iter()
+                            .any(|r| succ_map.get(r).is_some_and(|d| d.is_some()))
                     }
+                };
+                if !has_matching_succ {
+                    check_atmost = false;
+                }
+            }
+
+            if check_forall && !self.has_critical_data_forall {
+                let has_matching_succ = current_linked.is_some() && {
+                    let succ_map = &calc_alg_context
+                        .process_context()
+                        .linked_role_sat_succ_hash(current_linked)
+                        .role_succ_data_hash;
+                    if succ_map.len() <= self.critical_forall_roles.len() {
+                        succ_map
+                            .iter()
+                            .any(|(r, d)| d.is_some() && self.critical_forall_roles.contains(r))
+                    } else {
+                        self.critical_forall_roles
+                            .iter()
+                            .any(|r| succ_map.get(r).is_some_and(|d| d.is_some()))
+                    }
+                };
+                if !has_matching_succ {
+                    check_forall = false;
+                }
+            }
+
+            if !check_atmost && !check_forall && !check_eqcand && !check_valnom {
+                continue;
+            }
+
+            atmost_descs.clear();
+            forall_descs.clear();
+            eqcand_descs.clear();
+            valnom_descs.clear();
+            {
+                let pc = calc_alg_context.process_context();
+                let arenas = calc_alg_context.ontology_arenas();
+                let mut descriptor = label_head;
+                while descriptor.is_some() {
+                    let d = pc.con_sat_desc(descriptor);
+                    let concept = d.get_concept();
+                    let neg = d.get_negation();
+                    let c = arenas.concept(concept);
+                    let code = c.get_operator_code();
+                    if check_atmost
+                        && ((!neg && code == op::CCATMOST) || (neg && code == op::CCATLEAST))
+                    {
+                        atmost_descs.push(descriptor);
+                    } else if check_forall
+                        && ((!neg
+                            && matches!(
+                                code,
+                                op::CCALL
+                                    | op::CCAQALL
+                                    | op::CCIMPLALL
+                                    | op::CCBRANCHALL
+                                    | op::CCBRANCHAQALL
+                                    | op::CCIMPLAQALL
+                            ))
+                            || (neg && code == op::CCSOME))
+                    {
+                        let role = c.get_role();
+                        let is_data = role.is_some() && arenas.role(role).is_data_role();
+                        let prop_into_creation = c.has_concept_data()
+                            && arenas
+                                .concept_process_data(ConceptProcessDataId::new(
+                                    c.get_concept_data(),
+                                ))
+                                .propagation_into_creation_direction;
+                        if is_data || prop_into_creation {
+                            forall_descs.push(descriptor);
+                        }
+                    } else if check_eqcand && !neg && code == op::CCEQCAND {
+                        eqcand_descs.push(descriptor);
+                    } else if check_valnom && !neg {
+                        if code == op::CCVALUE {
+                            valnom_descs.push((descriptor, CCT_VALUE));
+                        } else if code == op::CCNOMINAL && is_abox_rep {
+                            let nom = c.get_nominal_individual();
+                            if nom.is_some() && nom != node_nominal {
+                                valnom_descs.push((descriptor, CCT_NOMINAL));
+                            }
+                        }
+                    }
+                    descriptor = d.get_next_concept_desciptor();
+                }
+            }
+
+            // 1. CCT_ATMOST (non-monotone: new successors, new successor labels /
+            //    broken mergeability, new self edges, or new backward predecessors).
+            for &con_des in &atmost_descs {
+                let (role, is_data_role) = {
+                    let concept = calc_alg_context
+                        .process_context()
+                        .con_sat_desc(con_des)
+                        .get_concept();
+                    let role = calc_alg_context.ontology_arenas().concept(concept).get_role();
+                    let is_data =
+                        role.is_some() && calc_alg_context.ontology_arenas().role(role).is_data_role();
+                    (role, is_data)
+                };
+                if self_connected && Self::sat_node_has_self_edge_for_role(node, role, calc_alg_context)
+                {
                     self.update_direct_adding_individual_status_flags(
                         node,
-                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        F::INDSATFLAGINSUFFICIENT,
                         calc_alg_context,
                     );
                     self.set_insufficient_node_occured(calc_alg_context);
                 }
-                let nominal_integrated = calc_alg_context
-                    .process_context()
-                    .sat_node(node)
-                    .has_nominal_integrated();
-                if nominal_integrated {
+                let role_in_succ = is_data_role
+                    || (current_linked.is_some()
+                        && calc_alg_context
+                            .process_context()
+                            .linked_role_sat_succ_hash(current_linked)
+                            .role_succ_data_hash
+                            .get(&role)
+                            .is_some_and(|d| d.is_some()));
+                let mut ancestor_possibly_insufficient = false;
+                let mut successor = SatNodeId::NONE;
+                let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
+                if role_in_succ
+                    && self.is_critical_atmost_concept_descriptor_insufficient(
+                        con_des,
+                        &mut ancestor_possibly_insufficient,
+                        &mut successor,
+                        &mut creation_roles,
+                        &mut node,
+                        calc_alg_context,
+                    )
+                {
+                    self.insufficient_atmost_count += 1;
+                    self.update_direct_adding_individual_status_flags(
+                        node,
+                        F::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                    self.set_insufficient_node_occured(calc_alg_context);
+                }
+                if has_nominal_integrated {
                     self.mark_nominal_atmost_restricted_ancestors_as_insufficient(
                         con_des,
                         &mut node,
@@ -1547,9 +1796,175 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     );
                     self.update_direct_adding_individual_status_flags(
                         node,
-                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
+                        F::INDSATFLAGCARDINALITYPROPLEMATIC,
                         calc_alg_context,
                     );
+                }
+                let clashed = {
+                    let sn = calc_alg_context.process_context().sat_node(node);
+                    sn.direct_status_flags.has_clashed_flag()
+                        || sn.indirect_status_flags.has_clashed_flag()
+                };
+                if clashed {
+                    break;
+                }
+            }
+
+            // 2. CCT_FORALL: recheck untested (late copy / probe / previously
+            //    non-dependent-insufficient) or grown nodes.
+            if !forall_descs.is_empty()
+                && !calc_alg_context
+                    .process_context()
+                    .sat_node(node)
+                    .propagated_direct_status_flags
+                    .has_insufficient_flag()
+            {
+                for &con_des in &forall_descs {
+                    let (concept, role, is_data_role) = {
+                        let concept = calc_alg_context
+                            .process_context()
+                            .con_sat_desc(con_des)
+                            .get_concept();
+                        let role = calc_alg_context.ontology_arenas().concept(concept).get_role();
+                        let is_data = role.is_some()
+                            && calc_alg_context.ontology_arenas().role(role).is_data_role();
+                        (concept, role, is_data)
+                    };
+                    if !is_data_role
+                        && !(current_linked.is_some()
+                            && calc_alg_context
+                                .process_context()
+                                .linked_role_sat_succ_hash(current_linked)
+                                .role_succ_data_hash
+                                .get(&role)
+                                .is_some_and(|d| d.is_some()))
+                    {
+                        continue;
+                    }
+                    if !linked_stale
+                        && test_set.is_some_and(|ts| {
+                            calc_alg_context
+                                .process_context()
+                                .sat_critical_ind_node_con_test_set(ts)
+                                .is_concept_tested_for_individual(concept, node)
+                        })
+                    {
+                        continue;
+                    }
+                    if self.is_critical_all_concept_descriptor_insufficient(
+                        con_des,
+                        &mut node,
+                        calc_alg_context,
+                    ) {
+                        self.insufficient_all_count += 1;
+                        self.update_direct_adding_individual_status_flags(
+                            node,
+                            F::INDSATFLAGINSUFFICIENT,
+                            calc_alg_context,
+                        );
+                        if is_abox_rep {
+                            self.update_direct_adding_individual_status_flags(
+                                node,
+                                F::INDSATFLAGPROPAGATIONINCOMPLETE,
+                                calc_alg_context,
+                            );
+                        }
+                        self.set_insufficient_node_occured(calc_alg_context);
+                        break;
+                    }
+                }
+            }
+
+            // 3. CCT_EQCANDIDATE: untested late copies / probes.
+            if !eqcand_descs.is_empty() {
+                for &con_des in &eqcand_descs {
+                    let concept = calc_alg_context
+                        .process_context()
+                        .con_sat_desc(con_des)
+                        .get_concept();
+                    if test_set.is_some_and(|ts| {
+                        calc_alg_context
+                            .process_context()
+                            .sat_critical_ind_node_con_test_set(ts)
+                            .is_concept_tested_for_individual(concept, node)
+                    }) {
+                        continue;
+                    }
+                    if self.is_critical_eqcand_concept_descriptor_problematic(
+                        con_des,
+                        &mut node,
+                        calc_alg_context,
+                    ) {
+                        self.insufficient_eqcand_count += 1;
+                        self.update_direct_not_dependent_adding_individual_status_flags(
+                            node,
+                            F::INDSATFLAGEQCANDPROPLEMATIC,
+                            calc_alg_context,
+                        );
+                        self.set_problematic_eq_candidate_occured(calc_alg_context);
+                        break;
+                    }
+                }
+            }
+
+            // 4. CCT_VALUE and CCT_NOMINAL.
+            if !valnom_descs.is_empty()
+                && !calc_alg_context
+                    .process_context()
+                    .sat_node(node)
+                    .propagated_direct_status_flags
+                    .has_insufficient_flag()
+            {
+                let unattached_abox_template = is_abox_rep && node_nominal.is_none();
+                for &(con_des, kind) in &valnom_descs {
+                    let insuff = if kind == CCT_VALUE {
+                        self.is_critical_value_concept_descriptor_insufficient(
+                            con_des,
+                            &mut node,
+                            calc_alg_context,
+                        )
+                    } else {
+                        self.is_critical_nominal_concept_descriptor_insufficient(
+                            con_des,
+                            &mut node,
+                            calc_alg_context,
+                        )
+                    };
+                    if insuff {
+                        if kind == CCT_VALUE {
+                            self.insufficient_value_count += 1;
+                            self.update_direct_adding_individual_status_flags(
+                                node,
+                                F::INDSATFLAGINSUFFICIENT,
+                                calc_alg_context,
+                            );
+                            self.set_insufficient_node_occured(calc_alg_context);
+                            break;
+                        } else {
+                            self.insufficient_nominal_count += 1;
+                            if unattached_abox_template
+                                && self.template_label_free_of_edge_restrictions(
+                                    node,
+                                    calc_alg_context,
+                                )
+                            {
+                                self.update_direct_not_dependent_adding_individual_status_flags(
+                                    node,
+                                    F::INDSATFLAGINSUFFICIENT,
+                                    calc_alg_context,
+                                );
+                                self.set_insufficient_node_occured(calc_alg_context);
+                            } else {
+                                self.update_direct_adding_individual_status_flags(
+                                    node,
+                                    F::INDSATFLAGINSUFFICIENT,
+                                    calc_alg_context,
+                                );
+                                self.set_insufficient_node_occured(calc_alg_context);
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1844,12 +2259,51 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         indi_proc_sat_node: &mut SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if concept_type == CCT_ATMOST
-            && (self.or_lookahead || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some())
-        {
-            let log = self.critical_log.entry(*indi_proc_sat_node).or_default();
-            if !log.contains(&(con_des, concept_type)) {
-                log.push((con_des, concept_type));
+        if self.track_critical_concepts {
+            match concept_type {
+                CCT_ATMOST => {
+                    self.has_critical_atmost = true;
+                    let concept = calc_alg_context
+                        .process_context()
+                        .con_sat_desc(con_des)
+                        .get_concept();
+                    let role = calc_alg_context
+                        .ontology_arenas()
+                        .concept(concept)
+                        .get_role();
+                    if role.is_some() {
+                        if calc_alg_context.ontology_arenas().role(role).is_data_role() {
+                            self.has_critical_data_atmost = true;
+                        } else {
+                            self.critical_atmost_roles.insert(role);
+                        }
+                    }
+                }
+                CCT_FORALL => {
+                    self.has_critical_forall = true;
+                    let concept = calc_alg_context
+                        .process_context()
+                        .con_sat_desc(con_des)
+                        .get_concept();
+                    let role = calc_alg_context
+                        .ontology_arenas()
+                        .concept(concept)
+                        .get_role();
+                    if role.is_some() {
+                        if calc_alg_context.ontology_arenas().role(role).is_data_role() {
+                            self.has_critical_data_forall = true;
+                        } else {
+                            self.critical_forall_roles.insert(role);
+                        }
+                    }
+                }
+                CCT_EQCANDIDATE => {
+                    self.has_critical_eqcand = true;
+                }
+                CCT_VALUE | CCT_NOMINAL => {
+                    self.has_critical_value_nominal = true;
+                }
+                _ => {}
             }
         }
         if self.conf_add_critical_concepts_to_queues {

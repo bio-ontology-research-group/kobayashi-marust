@@ -2557,11 +2557,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         adding_flags: &IndividualSaturationProcessNodeStatusFlags,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        // indiDirectFlags = indiNode->getDirectStatusFlags();  (by-value field)
+        // Tests the propagated direct word so that a non-dependent direct flag
+        // (such as an open disjunction) does not suppress a subsequent
+        // dependent direct flag (such as an at-most or universal insufficiency)
+        // from propagating to copy dependents.
         !calc_alg_context
             .process_context()
             .sat_node(indi_node)
-            .direct_status_flags
+            .propagated_direct_status_flags
             .has_flags(adding_flags, true)
     }
 
@@ -2613,11 +2616,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
             let mut direct_update_linker: Vec<SatNodeId> = vec![indi_node];
             // directIndiFlags = indiNode->getDirectStatusFlags(); directIndiFlags->addFlags(addingFlags)
-            calc_alg_context
-                .process_context_mut()
-                .sat_node_mut(indi_node)
-                .direct_status_flags
-                .add_flags(adding_flags);
+            {
+                let node = calc_alg_context
+                    .process_context_mut()
+                    .sat_node_mut(indi_node);
+                node.direct_status_flags.add_flags(adding_flags);
+                node.propagated_direct_status_flags.add_flags(adding_flags);
+            }
             self.direct_updated_status_indi_node_count += 1;
 
             while !direct_update_linker.is_empty() {
@@ -2646,11 +2651,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 std::panic::Location::caller(),
                             );
                         }
-                        calc_alg_context
-                            .process_context_mut()
-                            .sat_node_mut(depending_indi)
-                            .direct_status_flags
-                            .add_flags(adding_flags);
+                        {
+                            let node = calc_alg_context
+                                .process_context_mut()
+                                .sat_node_mut(depending_indi);
+                            node.direct_status_flags.add_flags(adding_flags);
+                            node.propagated_direct_status_flags.add_flags(adding_flags);
+                        }
                         self.direct_updated_status_indi_node_count += 1;
                         direct_update_linker.push(depending_indi);
                     }
@@ -2677,11 +2684,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let status_debug = adding_flags.get_flags()
             & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT
             != 0;
-        if self.requires_direct_adding_individual_status_flags_update(
-            indi_node,
-            adding_flags,
-            calc_alg_context,
-        ) {
+        let needs_direct = !calc_alg_context
+            .process_context()
+            .sat_node(indi_node)
+            .direct_status_flags
+            .has_flags(adding_flags, true);
+        if needs_direct {
             if status_debug {
                 trace_saturation_status_update(
                     "direct-independent-origin",

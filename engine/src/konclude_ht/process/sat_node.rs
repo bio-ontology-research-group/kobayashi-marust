@@ -82,6 +82,13 @@ pub struct IndividualSaturationProcessNode {
 
     // --- status flags (inline, by value) ------------------------------------
     pub direct_status_flags: IndividualSaturationProcessNodeStatusFlags, // mDirectStatusFlags
+    /// Direct flags that reached this node through
+    /// `update_direct_adding_individual_status_flags` (propagated to copy
+    /// dependents). Mirrors `propagated_indirect_status_flags`: a node flagged
+    /// by `update_direct_not_dependent_adding_individual_status_flags` (e.g.
+    /// an open disjunction) still needs a later dependent `INSUFFICIENT` (e.g.
+    /// from an at-most or universal recheck) to reach its copies.
+    pub propagated_direct_status_flags: IndividualSaturationProcessNodeStatusFlags,
     pub indirect_status_flags: IndividualSaturationProcessNodeStatusFlags, // mIndirectStatusFlags
     /// KONCLUDE-PORT-NOTE[deviation]: the part of `indirect_status_flags`
     /// that reached this node through `updateIndirectAddingIndividualStatus-
@@ -154,6 +161,7 @@ impl Default for IndividualSaturationProcessNode {
             substitute_indi_node: Id::NONE,
             copy_indi_node: Id::NONE,
             direct_status_flags: IndividualSaturationProcessNodeStatusFlags::default(),
+            propagated_direct_status_flags: IndividualSaturationProcessNodeStatusFlags::default(),
             indirect_status_flags: IndividualSaturationProcessNodeStatusFlags::default(),
             propagated_indirect_status_flags: IndividualSaturationProcessNodeStatusFlags::default(),
             required_back_prop: false,

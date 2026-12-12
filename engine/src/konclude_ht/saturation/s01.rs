@@ -585,6 +585,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // per-node flag is trustworthy — the caller must discard the whole pass.
         let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
         let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());
+        self.track_critical_concepts =
+            self.or_lookahead || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some();
         let t0 = std::time::Instant::now();
         macro_rules! in_budget {
             () => {
@@ -1191,15 +1193,21 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             // saturated; a decision adds a concept or a flag and reopens the
             // fixpoint.
             if in_budget!() && self.resolve_or_lookahead(calc_alg_context) {
-                self.atmost_stale = true;
-                continue 'fixpoint;
-            }
-            if std::mem::take(&mut self.atmost_stale) {
-                self.remark_atmost_restricted_ancestors(calc_alg_context);
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
                 continue 'fixpoint;
             }
             if self.flag_open_or_lookahead_probes(calc_alg_context) {
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
                 continue 'fixpoint;
+            }
+            if self.critical_recheck_needed && in_budget!() {
+                self.critical_recheck_needed = false;
+                self.recheck_critical_concepts_after_reopen(calc_alg_context);
+                if self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
+                    || !self.or_lookahead_pending.is_empty()
+                {
+                    continue 'fixpoint;
+                }
             }
             self.report_refutation_nodes(calc_alg_context);
             break;
@@ -1218,6 +1226,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             // An undecided look-ahead disjunction has no INSUFFICIENT flag
             // yet: the pass is unfinished.
             report_timeout("or-lookahead", self, calc_alg_context);
+            return false;
+        }
+        if self.critical_recheck_needed {
+            // Budget expired before the post-reopen critical check verified
+            // every node on the final graph: fail closed.
+            report_timeout("critical-recheck", self, calc_alg_context);
             return false;
         }
 
