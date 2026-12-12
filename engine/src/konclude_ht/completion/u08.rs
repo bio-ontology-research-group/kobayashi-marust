@@ -730,8 +730,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             } else if reused_functional && succ_indi.is_some() {
                 // Extending an existing functional successor combines concepts
                 // from two generating restrictions onto one node. If that node
-                // still carries `PRF_ANCESTORSATURATIONBLOCKINGCACHED` from a
-                // forward-only functional parent, abolish the block so the
+                // still carries `PRF_ANCESTORSATURATIONBLOCKINGCACHED` (e.g.
+                // propagated later from an ancestor), abolish the block so the
                 // combined label is checked.
                 let needs_abolish = {
                     let s = calc_alg_context.process_context().node(succ_indi);
@@ -4669,11 +4669,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
             return;
         }
-        if !super::satexp_absorb::atmost_is_functional_rule(
-            calc_alg_context.ontology_arenas(),
-            concept,
-            negate,
-        ) && super::satexp_absorb::parent_is_live_sat_cached(
+        if super::satexp_absorb::parent_is_live_sat_cached(
             calc_alg_context
                 .process_context()
                 .node(*process_indi)

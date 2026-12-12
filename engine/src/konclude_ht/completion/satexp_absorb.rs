@@ -149,14 +149,9 @@ pub(crate) fn parent_is_live_sat_cached(parent_flags: Cint64) -> bool {
 /// 1. ontologies that never invoke unabsorbed-successor checks pay zero cost;
 /// 2. unrestricted roles (e.g. `part_of`, `has_part`) resolve in O(1) with zero
 ///    heap allocations and zero concept-label scans;
-/// 3. forward-only unqualified functional roles (`Functional(S)` / `≤1 S.⊤`
-///    without any inverse-functional super-role or qualified/non-unit at-most)
-///    do not need to unblock a freshly created single successor eagerly:
-///    `apply_functional_rule` is never absorbed on `parent` and merges
-///    unconditionally without reading `succ`'s label, while reusing an existing
-///    functional successor (`try_extend_functional_successor_individual`) or
-///    merging two nodes (`merge_individual_node_into`) abolishes
-///    `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on the extended/surviving node.
+/// 3. any forward or reverse functional super-role, or any at-most restriction
+///    on a forward super-role on `parent` or inverse super-role on `succ`,
+///    unblocks the successor eagerly.
 #[derive(Clone, Debug)]
 struct RoleUnblockEntry {
     /// `role` or a forward super-role is functional (`≤1 S.⊤` on `parent`).
@@ -164,13 +159,8 @@ struct RoleUnblockEntry {
     /// `role` or a forward super-role is inverse-functional, or an inverse
     /// super-role is functional (`≤1 S⁻.⊤` on `succ`).
     reverse_functional: bool,
-    /// Roles in `{role} ∪ forward_super_roles(role)` that occur in at least one
-    /// non-functional (`n != 1` or qualified) at-most / negated at-least concept
-    /// anywhere in the ontology.
-    forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]>,
     /// Roles in `{role} ∪ forward_super_roles(role)` that occur in any at-most
-    /// or at-least concept anywhere in the ontology (used by `apply_atleast_rule`
-    /// where `cardinality >= 2`).
+    /// or at-least concept anywhere in the ontology.
     forward_all_atmost_roles: SmallVec<[RoleId; 2]>,
     /// Roles in `{inv(role)} ∪ inverse_super_roles(role)` that occur in any
     /// at-most or at-least concept anywhere in the ontology.
@@ -190,7 +180,6 @@ impl RoleAtmostUnblockIndex {
         let concept_count = onto.concept_count() as usize;
         let role_count = onto.role_count() as usize;
         let mut role_has_any_atmost = vec![false; role_count];
-        let mut role_has_non_functional_atmost = vec![false; role_count];
         for cid_raw in 0..onto.concept_count() {
             let cid = ConceptId::new(cid_raw);
             let c = onto.concept(cid);
@@ -199,14 +188,6 @@ impl RoleAtmostUnblockIndex {
                 let r = c.get_role();
                 if r.is_some() && r.index() < role_count {
                     role_has_any_atmost[r.index()] = true;
-                    let is_func = if code == CCATMOST {
-                        atmost_is_functional_rule(onto, cid, false)
-                    } else {
-                        atmost_is_functional_rule(onto, cid, true)
-                    };
-                    if !is_func {
-                        role_has_non_functional_atmost[r.index()] = true;
-                    }
                 }
             }
         }
@@ -216,20 +197,16 @@ impl RoleAtmostUnblockIndex {
             let r_obj = onto.role(role);
             let mut forward_functional = r_obj.is_functional();
             let mut reverse_functional = r_obj.is_inverse_functional();
-            let mut forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
             let mut forward_all_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
             let mut reverse_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
 
             let mut push_forward = |r: RoleId| {
-                if r.is_some() && r.index() < role_count {
-                    if role_has_any_atmost[r.index()] && !forward_all_atmost_roles.contains(&r) {
-                        forward_all_atmost_roles.push(r);
-                    }
-                    if role_has_non_functional_atmost[r.index()]
-                        && !forward_non_functional_atmost_roles.contains(&r)
-                    {
-                        forward_non_functional_atmost_roles.push(r);
-                    }
+                if r.is_some()
+                    && r.index() < role_count
+                    && role_has_any_atmost[r.index()]
+                    && !forward_all_atmost_roles.contains(&r)
+                {
+                    forward_all_atmost_roles.push(r);
                 }
             };
             let mut push_reverse = |r: RoleId| {
@@ -305,7 +282,6 @@ impl RoleAtmostUnblockIndex {
             entries.push(RoleUnblockEntry {
                 forward_functional,
                 reverse_functional,
-                forward_non_functional_atmost_roles,
                 forward_all_atmost_roles,
                 reverse_atmost_roles,
             });
@@ -334,43 +310,7 @@ impl RoleAtmostUnblockIndex {
                 .unwrap_or(false)
     }
 
-    pub(crate) fn should_clear_for_some(
-        &self,
-        pc: &ProcessContext,
-        onto: &OntologyArenas,
-        parent: NodeId,
-        succ: NodeId,
-        role: RoleId,
-    ) -> bool {
-        let Some(entry) = self.entries.get(role.index()) else {
-            return false;
-        };
-        if entry.reverse_functional {
-            return true;
-        }
-        if entry.forward_non_functional_atmost_roles.is_empty()
-            && entry.reverse_atmost_roles.is_empty()
-        {
-            return false;
-        }
-        // At creation time `succ`'s label holds its generating filler(s) and any
-        // immediate `∀` consequences. If a reverse at-most restriction arrives
-        // on `succ` later (e.g. via `∀` or disjunction expansion), `u36`
-        // abolishes `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on `succ` when the
-        // at-most is inserted. A TBox implication `D ⊑ ≤n S.C` on `succ`'s
-        // filler `D` that could interact with `parent` is already tested on
-        // `sat(D)` during saturation (`mark_atmost_restricted_ancestors_as_insufficient`
-        // marks `sat(parent)` insufficient, so `parent` cannot be saturation-cached).
-        label_has_atmost_for_roles(
-            pc,
-            onto,
-            parent,
-            &entry.forward_non_functional_atmost_roles,
-            true,
-        ) || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
-    }
-
-    pub(crate) fn should_clear_for_atleast(
+    fn should_clear_for_role(
         &self,
         pc: &ProcessContext,
         onto: &OntologyArenas,
@@ -387,21 +327,40 @@ impl RoleAtmostUnblockIndex {
         if entry.forward_all_atmost_roles.is_empty() && entry.reverse_atmost_roles.is_empty() {
             return false;
         }
-        label_has_atmost_for_roles(pc, onto, parent, &entry.forward_all_atmost_roles, false)
-            || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
+        label_has_atmost_for_roles(pc, onto, parent, &entry.forward_all_atmost_roles)
+            || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles)
+    }
+
+    pub(crate) fn should_clear_for_some(
+        &self,
+        pc: &ProcessContext,
+        onto: &OntologyArenas,
+        parent: NodeId,
+        succ: NodeId,
+        role: RoleId,
+    ) -> bool {
+        self.should_clear_for_role(pc, onto, parent, succ, role)
+    }
+
+    pub(crate) fn should_clear_for_atleast(
+        &self,
+        pc: &ProcessContext,
+        onto: &OntologyArenas,
+        parent: NodeId,
+        succ: NodeId,
+        role: RoleId,
+    ) -> bool {
+        self.should_clear_for_role(pc, onto, parent, succ, role)
     }
 }
 
 /// `true` when `node`'s concept label holds an at-most restriction (`≤n S.C` or
-/// `¬≥n S.C`) on any role in `roles`. When `non_functional_only` is true,
-/// unqualified `≤1 S` (`atmost_is_functional_rule`) is skipped because it merges
-/// unconditionally without inspecting the successor's label.
+/// `¬≥n S.C`) on any role in `roles`.
 fn label_has_atmost_for_roles(
     pc: &ProcessContext,
     onto: &OntologyArenas,
     node: NodeId,
     roles: &[RoleId],
-    non_functional_only: bool,
 ) -> bool {
     if node.is_none() || roles.is_empty() {
         return false;
@@ -422,7 +381,6 @@ fn label_has_atmost_for_roles(
         let code = concept.get_operator_code();
         if ((code == CCATMOST && !des.is_negated()) || (code == CCATLEAST && des.is_negated()))
             && roles.contains(&concept.get_role())
-            && (!non_functional_only || !atmost_is_functional_rule(onto, cid, des.is_negated()))
         {
             return true;
         }
