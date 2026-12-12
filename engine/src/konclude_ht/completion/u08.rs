@@ -728,10 +728,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     );
             } else if succ_indi.is_some()
                 && super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
-                    calc_alg_context
-                        .process_context()
-                        .node(*process_indi)
-                        .processing_restriction_flags(),
+                    calc_alg_context.process_context(),
+                    calc_alg_context.ontology_arenas(),
+                    *process_indi,
+                    succ_indi,
+                    role,
                 )
             {
                 calc_alg_context
@@ -4640,6 +4641,40 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
             return;
         }
+        if super::satexp_absorb::parent_is_live_sat_cached(
+            calc_alg_context
+                .process_context()
+                .node(*process_indi)
+                .processing_restriction_flags(),
+        ) {
+            let anc_depth = calc_alg_context
+                .process_context()
+                .node(*process_indi)
+                .individual_ancestor_depth();
+            let links = self.ht_role_successor_links(*process_indi, role, calc_alg_context);
+            for &(_, succ_indi) in &links {
+                let needs_unblock = {
+                    let s = calc_alg_context.process_context().node(succ_indi);
+                    s.individual_ancestor_depth() > anc_depth
+                        && s.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                        )
+                        && !s.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                        )
+                };
+                if needs_unblock {
+                    let loc = self.get_localized_individual(succ_indi, false, calc_alg_context);
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(loc)
+                        .add_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                        );
+                    self.add_individual_to_processing_queue(loc, calc_alg_context);
+                }
+            }
+        }
         let concept_op_linker: Vec<NegLink<ConceptId>> = calc_alg_context
             .ontology_arenas()
             .concept(concept)
@@ -4977,17 +5012,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return;
             }
-            let (source_is_low_nominal, clear_anc_sat_block) = {
+            let source_is_low_nominal = {
                 let source = calc_alg_context.process_context().node(*process_indi);
-                (
-                    source.is_nominal_individual_node() && source.individual_nominal_level() <= 0,
-                    super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
-                        source.processing_restriction_flags(),
-                    ),
-                )
+                source.is_nominal_individual_node() && source.individual_nominal_level() <= 0
             };
             for successor in created_successors {
-                if clear_anc_sat_block {
+                if super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
+                    calc_alg_context.process_context(),
+                    calc_alg_context.ontology_arenas(),
+                    *process_indi,
+                    successor,
+                    role,
+                ) {
                     calc_alg_context
                         .process_context_mut()
                         .node_mut(successor)

@@ -101,28 +101,126 @@ pub(crate) const VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS: Cint64 =
         | super::super::process::node::IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
         | super::super::process::node::IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED;
 
-/// `true` when an unabsorbed successor created by `apply_some_rule` or
-/// `apply_atleast_rule` from a `PRF_SATURATIONBLOCKINGCACHED` parent (not
-/// itself `PRF_ANCESTORSATURATIONBLOCKINGCACHED`) should drop
-/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
-///
-/// Whenever a saturation-cached node refuses successor absorption — either
-/// because a tight at-most restriction cleared
-/// `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`, or because
-/// `is_generating_concept_satisfiable_cached_absorpable` detected a
-/// cardinality restriction on an ancestor link — the successor is created
-/// specifically to test merges/clashes with the parent's ancestor. Leaving
-/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on it freezes it and hides clashes
-/// with choose branches or `CCIMPLTRIG` consequences (e.g. `f_0023_card_disj`).
-/// Dropping only `PRF_ANCESTORSATURATIONBLOCKINGCACHED` preserves
-/// `PRF_ANCESTORSATISFIABLECACHED` and `PRF_ANCESTORSIGNATUREBLOCKINGCACHED`
-/// for cycle blocking. `KM_HT_SATEXP_ABSORB_LEGACY=1|all|value` disables this
-/// for negative-control tests.
-pub(crate) fn should_clear_unabsorbed_ancestor_sat_block(parent_flags: Cint64) -> bool {
+/// `true` when `parent_flags` denotes a live saturation-cached parent (itself
+/// `PRF_SATURATIONBLOCKINGCACHED` and not `PRF_ANCESTORSATURATIONBLOCKINGCACHED`)
+/// and the diagnostic `KM_HT_SATEXP_ABSORB_LEGACY=value` arm is not active.
+pub(crate) fn parent_is_live_sat_cached(parent_flags: Cint64) -> bool {
     use super::super::process::node::IndividualProcessNode as N;
     !satexp_absorb_legacy_arm("value")
         && parent_flags & N::PRF_SATURATIONBLOCKINGCACHED != 0
         && parent_flags & N::PRF_ANCESTORSATURATIONBLOCKINGCACHED == 0
+}
+
+/// `true` when `node`'s concept label holds an at-most restriction (`≤n S.C` or
+/// `¬≥n S.C`) on any role in `roles`.
+fn label_has_atmost_for_roles(
+    pc: &ProcessContext,
+    onto: &OntologyArenas,
+    node: NodeId,
+    roles: &[RoleId],
+) -> bool {
+    if node.is_none() || roles.is_empty() {
+        return false;
+    }
+    let ls = pc.node(node).use_reapply_con_label_set;
+    if ls.is_none() {
+        return false;
+    }
+    let mut it = pc.label_set(ls).get_concept_label_set_iterator(true, false, false);
+    while it.has_next() {
+        let cd: ConDescId = it.next(true, pc);
+        if cd.is_none() {
+            break;
+        }
+        let des = pc.con_desc(cd);
+        let concept = onto.concept(des.get_concept());
+        let code = concept.get_operator_code();
+        if ((code == CCATMOST && !des.is_negated()) || (code == CCATLEAST && des.is_negated()))
+            && roles.contains(&concept.get_role())
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// `true` when an unabsorbed `role`-successor `succ` created by `apply_some_rule`
+/// or `apply_atleast_rule` from a `PRF_SATURATIONBLOCKINGCACHED` parent (not
+/// itself `PRF_ANCESTORSATURATIONBLOCKINGCACHED`) should drop
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
+///
+/// Whenever the edge `role(parent, succ)` participates in a functional or
+/// at-most (`≤n S.C` / `¬≥n S.C`) restriction on `parent` (along `role` or a
+/// forward super-role `S`) or on `succ` (along an inverse super-role `S⁻`,
+/// including `InverseFunctional(S)`), `succ` is created specifically to test
+/// cardinality merges/clashes with `parent`, `parent`'s ancestor, or siblings
+/// (e.g. `f_0023_card_disj`, `r3_a19`, `r3_a20`). Leaving
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on `succ` freezes it and hides clashes
+/// with choose branches or `CCIMPLTRIG` consequences. Conversely, when neither
+/// direction of `role`'s super-role closure carries a functional or at-most
+/// restriction on `parent`/`succ`, `succ` cannot trigger a cardinality merge
+/// across the `parent`–`succ` edge and must keep
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` so unrestricted chains (e.g. `part_of`
+/// in `mp`/`hp`/`ecto`/`fbcv`) do not cascade-unblock across the completion
+/// tree. (If a new at-most restriction on `S` reaches `parent` later,
+/// `apply_atmost_rule` abolishes ancestor-saturation blocking on `parent`'s
+/// existing `S`-children.)
+/// Dropping only `PRF_ANCESTORSATURATIONBLOCKINGCACHED` preserves
+/// `PRF_ANCESTORSATISFIABLECACHED` and `PRF_ANCESTORSIGNATUREBLOCKINGCACHED`
+/// for cycle blocking. `KM_HT_SATEXP_ABSORB_LEGACY=1|all|value` disables this
+/// for negative-control tests.
+pub(crate) fn should_clear_unabsorbed_ancestor_sat_block(
+    pc: &ProcessContext,
+    onto: &OntologyArenas,
+    parent: NodeId,
+    succ: NodeId,
+    role: RoleId,
+) -> bool {
+    if parent.is_none() || role.is_none() {
+        return false;
+    }
+    if !parent_is_live_sat_cached(pc.node(parent).processing_restriction_flags()) {
+        return false;
+    }
+    if onto.role(role).is_functional() || onto.role(role).is_inverse_functional() {
+        return true;
+    }
+    let mut forward_roles: Vec<RoleId> = vec![role];
+    let mut reverse_roles: Vec<RoleId> = Vec::new();
+    let inv = onto.role(role).get_inverse_role();
+    if inv.is_some() {
+        if onto.role(inv).is_functional() {
+            return true;
+        }
+        reverse_roles.push(inv);
+    }
+    for sr in onto.role(role).get_indirect_super_role_list() {
+        if !sr.negated {
+            let r = onto.role(sr.target);
+            if r.is_functional() || r.is_inverse_functional() {
+                return true;
+            }
+            forward_roles.push(sr.target);
+            let sr_inv = r.get_inverse_role();
+            if sr_inv.is_some() {
+                if onto.role(sr_inv).is_functional() {
+                    return true;
+                }
+                if !reverse_roles.contains(&sr_inv) {
+                    reverse_roles.push(sr_inv);
+                }
+            }
+        } else {
+            if onto.role(sr.target).is_functional() {
+                return true;
+            }
+            if !reverse_roles.contains(&sr.target) {
+                reverse_roles.push(sr.target);
+            }
+        }
+    }
+    label_has_atmost_for_roles(pc, onto, parent, &forward_roles)
+        || label_has_atmost_for_roles(pc, onto, succ, &reverse_roles)
 }
 
 /// `true` when an `∃` (or `≥1`) with these operands is answered by Konclude's
