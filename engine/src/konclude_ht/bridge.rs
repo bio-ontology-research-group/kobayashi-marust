@@ -33582,6 +33582,55 @@ mod tests {
             .is_potentially_exist_initialization_concept());
     }
 
+    #[test]
+    fn saturation_construction_forces_copy_mode_when_opposite_polarity_reachable() {
+        let _test_env = crate::test_env::read();
+        use super::super::model::concept_process::{
+            SATURATION_COPY_MODE, SATURATION_SUBSTITUTE_MODE,
+        };
+
+        let env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(Class(:S3)) Declaration(Class(:S5))\n\
+               Declaration(Class(:PosLeaf)) Declaration(Class(:B))\n\
+               SubClassOf(:S5 :S3)\n\
+               SubClassOf(:PosLeaf :S3)\n\
+               SubClassOf(:S3 ObjectUnionOf(ObjectComplementOf(:S5) :B))\n\
+             )",
+        );
+        let (_algo, mut ctx, bridged) = fresh_bridge_env(&env.tin);
+        build_saturation_seeds(&mut ctx, &bridged);
+
+        let mode_for = |name: &str, ctx: &CalculationAlgorithmContextBase| {
+            let concept = bridged.named[env.con_id[name]];
+            let process_data = super::super::model::concept_process::ConceptProcessDataId::new(
+                ctx.ontology_arenas().concept(concept).get_concept_data(),
+            );
+            let reference_data = ctx
+                .ontology_arenas()
+                .concept_process_data(process_data)
+                .get_concept_reference_linking();
+            let item = ctx
+                .ontology_arenas()
+                .concept_saturation_reference_linking_data(reference_data)
+                .get_concept_saturation_reference_linking_data(false);
+            ctx.ontology_arenas()
+                .saturation_concept_reference_linking(item)
+                .get_special_reference_mode()
+        };
+        assert_eq!(
+            mode_for("S5", &ctx),
+            SATURATION_COPY_MODE,
+            "S5 has ¬S5 reachable in S3's disjunction and must not substitute S3"
+        );
+        assert_eq!(
+            mode_for("PosLeaf", &ctx),
+            SATURATION_SUBSTITUTE_MODE,
+            "PosLeaf has no opposite polarity reachable and keeps SUBSTITUTE mode"
+        );
+    }
+
     impl BridgeEnv {
         /// One probe = one fresh context + bridged terminology. Per-probe
         /// isolation: an UNSAT probe leaves clash-laden nodes + queued work

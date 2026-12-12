@@ -3062,6 +3062,227 @@ mod tests {
     }
 
     #[test]
+    fn s08_create_ancestor_successor_merging_extension_preserves_and_bumps_cardinality() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+        let role = make_role(&mut ctx, 7301);
+        let inv_role = make_role(&mut ctx, 7303);
+        let creation_role = make_role(&mut ctx, 7305);
+        let inv_creation_role = make_role(&mut ctx, 7307);
+        let creation_super_role = make_role(&mut ctx, 7309);
+        ctx.ontology_arenas_mut()
+            .role_mut(role)
+            .set_inverse_role(inv_role);
+        ctx.ontology_arenas_mut()
+            .role_mut(creation_role)
+            .set_inverse_role(inv_creation_role);
+        ctx.ontology_arenas_mut()
+            .role_mut(inv_creation_role)
+            .add_indirect_super_role_linker(NegLink {
+                target: creation_super_role,
+                negated: false,
+            });
+
+        let mut indi = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(7401));
+        let succ = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(7403));
+        let anc = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(7405));
+        for (node, id) in [(indi, 7401), (succ, 7403), (anc, 7405)] {
+            ctx.process_context_mut()
+                .sat_node_mut(node)
+                .init_individual_saturation_process_node(id, Id::NONE, Id::NONE);
+        }
+
+        let anc_linked_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(anc, true);
+        let anc_succ_data =
+            ctx.process_context_mut()
+                .linked_role_successor_data(anc_linked_hash, inv_role, true);
+        let anc_succ_link = {
+            let mut data = SaturationSuccessorData::new();
+            data.set_successor_individual_node(indi)
+                .set_successor_count(2)
+                .set_active_count(1);
+            let id = ctx.process_context_mut().alloc_sat_succ_data(data);
+            ctx.process_context_mut().sat_succ_push_creation_role(
+                id,
+                NegLink {
+                    target: inv_role,
+                    negated: false,
+                },
+            );
+            id
+        };
+        {
+            let anc_succ_data_ref = ctx
+                .process_context_mut()
+                .linked_role_sat_succ_data_mut(anc_succ_data);
+            anc_succ_data_ref.set_last_successor_link_data(anc_succ_link);
+            anc_succ_data_ref
+                .get_successor_node_data_map_mut()
+                .insert(7401, anc_succ_link);
+        }
+
+        // First call must forward count = 2 (not hardcoded 1).
+        assert!(algo.create_ancestor_successor_merging_extension(
+            &mut indi,
+            role,
+            succ,
+            anc,
+            vec![NegLink {
+                target: creation_role,
+                negated: false,
+            }],
+            &mut ctx,
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                anc_linked_hash,
+                creation_super_role,
+                indi,
+                Some(inv_creation_role),
+                2,
+            ));
+
+        // Late cardinality bump 2 -> 3 must re-run and raise the forwarded count.
+        ctx.process_context_mut()
+            .sat_succ_data_mut(anc_succ_link)
+            .set_successor_count(3);
+        assert!(algo.create_ancestor_successor_merging_extension(
+            &mut indi,
+            role,
+            succ,
+            anc,
+            vec![NegLink {
+                target: creation_role,
+                negated: false,
+            }],
+            &mut ctx,
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                anc_linked_hash,
+                creation_super_role,
+                indi,
+                Some(inv_creation_role),
+                3,
+            ));
+        // Repeated call at count 3 is a no-op.
+        assert!(!algo.create_ancestor_successor_merging_extension(
+            &mut indi,
+            role,
+            succ,
+            anc,
+            vec![NegLink {
+                target: creation_role,
+                negated: false,
+            }],
+            &mut ctx,
+        ));
+    }
+
+    #[test]
+    fn s08_create_ancestor_successor_merging_extension_handles_same_node_without_self_copy() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+        let role = make_role(&mut ctx, 7501);
+        let inv_role = make_role(&mut ctx, 7503);
+        let creation_role = make_role(&mut ctx, 7505);
+        let inv_creation_role = make_role(&mut ctx, 7507);
+        let creation_super_role = make_role(&mut ctx, 7509);
+        ctx.ontology_arenas_mut()
+            .role_mut(role)
+            .set_inverse_role(inv_role);
+        ctx.ontology_arenas_mut()
+            .role_mut(creation_role)
+            .set_inverse_role(inv_creation_role);
+        ctx.ontology_arenas_mut()
+            .role_mut(inv_creation_role)
+            .add_indirect_super_role_linker(NegLink {
+                target: creation_super_role,
+                negated: false,
+            });
+
+        let mut node = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(7601));
+        ctx.process_context_mut()
+            .sat_node_mut(node)
+            .init_individual_saturation_process_node(7601, Id::NONE, Id::NONE);
+
+        let linked_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(node, true);
+        let succ_data = ctx
+            .process_context_mut()
+            .linked_role_successor_data(linked_hash, inv_role, true);
+        let succ_link = {
+            let mut data = SaturationSuccessorData::new();
+            data.set_successor_individual_node(node)
+                .set_successor_count(2)
+                .set_active_count(1);
+            let id = ctx.process_context_mut().alloc_sat_succ_data(data);
+            ctx.process_context_mut().sat_succ_push_creation_role(
+                id,
+                NegLink {
+                    target: inv_role,
+                    negated: false,
+                },
+            );
+            id
+        };
+        {
+            let succ_data_ref = ctx
+                .process_context_mut()
+                .linked_role_sat_succ_data_mut(succ_data);
+            succ_data_ref.set_last_successor_link_data(succ_link);
+            succ_data_ref
+                .get_successor_node_data_map_mut()
+                .insert(7601, succ_link);
+        }
+
+        // Same node for `succ` and `anc` must still forward `inv_creation_role`
+        // at count 2 while NOT creating a self-loop in copy dependents.
+        assert!(algo.create_ancestor_successor_merging_extension(
+            &mut node,
+            role,
+            node,
+            node,
+            vec![NegLink {
+                target: creation_role,
+                negated: false,
+            }],
+            &mut ctx,
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                linked_hash,
+                creation_super_role,
+                node,
+                Some(inv_creation_role),
+                2,
+            ));
+        assert!(
+            ctx.process_context()
+                .sat_node(node)
+                .get_copy_depending_individual_node_linker()
+                .is_empty(),
+            "same-node merge must not add a copy-dependent self-loop"
+        );
+    }
+
+    #[test]
     fn s08_atmost_merging_driver_drains_empty_queued_node() {
         let _test_env = crate::test_env::read();
         let mut algo = SaturationTaskHandleAlgorithm::new();

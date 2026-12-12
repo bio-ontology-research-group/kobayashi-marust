@@ -17802,7 +17802,8 @@ fn create_successor_individual_builds_ancestor_link_and_labels_successor() {
         .add_processing_restriction_flags(
             IndividualProcessNode::PRF_SATISFIABLECACHED
                 | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
-                | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
         );
 
     let role_r = {
@@ -29158,5 +29159,228 @@ fn a23_nominal_connection_propagation_invalidates_sat_and_saturation_caches() {
         IndividualProcessNode::PRF_SATISFIABLECACHED
             | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
             | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+    ));
+}
+
+#[test]
+fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
+    let _test_env = crate::test_env::read();
+    use super::super::model::role::Role;
+    use super::super::model::substrate::NegLink;
+
+    let mut env = build_env();
+    let mut source = env.root;
+    // Leaf-only PRF_SATURATIONBLOCKINGCACHED (without successor-creation block):
+    // created successors must NOT inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED.
+    env.ctx
+        .process_context_mut()
+        .node_mut(source)
+        .set_individual_ancestor_depth(1)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED);
+    let role_r = {
+        let mut r = Role::new();
+        r.set_role_tag(9101);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    let role_linker = [NegLink {
+        target: role_r,
+        negated: false,
+    }];
+    let concept_linker = [NegLink {
+        target: env.concept_a,
+        negated: false,
+    }];
+
+    let succ_leaf = env.algo.create_successor_individual(
+        &mut source,
+        ConDescId::NONE,
+        &role_linker,
+        role_r,
+        &concept_linker,
+        false,
+        TrackPointId::NONE,
+        SatNodeId::NONE,
+        &mut env.ctx,
+    );
+    assert!(
+        !node_has_flags(
+            &env,
+            succ_leaf,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        ),
+        "leaf-only PRF_SATURATIONBLOCKINGCACHED must not stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED"
+    );
+
+    let mut distinct_leaf = Vec::new();
+    env.algo.create_distinct_successor_individuals(
+        &mut source,
+        ConDescId::NONE,
+        &mut distinct_leaf,
+        &role_linker,
+        role_r,
+        &concept_linker,
+        false,
+        TrackPointId::NONE,
+        2,
+        &mut env.ctx,
+    );
+    for succ in distinct_leaf {
+        assert!(!node_has_flags(
+            &env,
+            succ,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        ));
+    }
+
+    // With PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED also set, successors
+    // DO inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED.
+    env.ctx
+        .process_context_mut()
+        .node_mut(source)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        );
+    let succ_full = env.algo.create_successor_individual(
+        &mut source,
+        ConDescId::NONE,
+        &role_linker,
+        role_r,
+        &concept_linker,
+        false,
+        TrackPointId::NONE,
+        SatNodeId::NONE,
+        &mut env.ctx,
+    );
+    assert!(node_has_flags(
+        &env,
+        succ_full,
+        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+    ));
+}
+
+#[test]
+fn a27_u21_satexp_compat_rejects_negated_super_role() {
+    let _test_env = crate::test_env::read();
+    use super::super::cache::context::CacheContext;
+    use super::super::cache::sigexpand::ExpanderBranchedLinker;
+    use super::super::model::op::CCSOME;
+    use super::super::model::role::Role;
+    use super::super::model::substrate::NegLink;
+
+    let mut env = build_env();
+    let parent = env.root;
+    let role_r = {
+        let mut r = Role::new();
+        r.set_role_tag(9201);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    let role_s = {
+        let mut s = Role::new();
+        s.set_role_tag(9202);
+        env.ctx.ontology_arenas_mut().alloc_role(s)
+    };
+    // r ⊑ s⁻ (negated super-role without wiring inv(s) so both arms are tested).
+    env.ctx
+        .ontology_arenas_mut()
+        .role_mut(role_r)
+        .add_indirect_super_role_linker(NegLink {
+            target: role_s,
+            negated: true,
+        });
+
+    let child = attach_deeper_child(&mut env, parent, 9203, 1);
+    let _parent_to_child = env.algo.ht_install_role_successor_edge(
+        parent,
+        child,
+        role_s,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
+    // Give child a mirror role link toward parent so `node_successor_role_iterator`
+    // is non-empty (matching any child created along an edge with an inverse role).
+    let role_dummy = {
+        let mut d = Role::new();
+        d.set_role_tag(9204);
+        env.ctx.ontology_arenas_mut().alloc_role(d)
+    };
+    let _child_to_parent = env.algo.ht_install_role_successor_edge(
+        child,
+        parent,
+        role_dummy,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
+    let some_r = {
+        let mut c = Concept::new();
+        c.set_operator_code(CCSOME)
+            .set_role(role_r)
+            .set_concept_tag(9205);
+        env.ctx.ontology_arenas_mut().alloc_concept(c)
+    };
+    let mut cache_context = CacheContext::new();
+    let mut branch = ExpanderBranchedLinker::new();
+    branch.append_cache_value(CacheValue::new_value(
+        9205,
+        some_r.raw,
+        CacheValueIdentifier::CacheValTagAndConcept,
+    ));
+    let branch_id = cache_context.alloc_expander_branched_linker(branch);
+    let _ = env
+        .ctx
+        .process_context_mut()
+        .node_reapply_concept_label_set(parent, true);
+
+    assert!(
+        !env.algo.is_satisfiable_cached_compatible(
+            child,
+            branch_id,
+            parent,
+            &cache_context,
+            &mut env.ctx,
+        ),
+        "r ⊑ s⁻ with parent --s--> child must make ∃r incompatible with parent"
+    );
+}
+
+#[test]
+fn a27_u20_u21_respect_successor_nominal_connection_without_nominal_sat_cache() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_saturation_caching_with_nominals = false;
+    let root = env.root;
+    let child = attach_deeper_child(&mut env, root, 9301, 1);
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION
+                | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        );
+
+    // u21 must treat PRF_SUCCESSORNOMINALCONNECTION as ineligible when
+    // conf_saturation_caching_with_nominals is false and clear the stale flag.
+    assert!(!env
+        .algo
+        .detect_individual_node_saturation_cached(child, &mut env.ctx));
+    assert!(!node_has_flags(
+        &env,
+        child,
+        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+    ));
+
+    // u20 must not propagate PRF_ANCESTORSATURATIONBLOCKINGCACHED back onto a
+    // PRF_SUCCESSORNOMINALCONNECTION successor when nominal sat caching is off.
+    env.algo
+        .propagate_adding_blocked_processing_restriction_to_successors(
+            root,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+            false,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+            &mut env.ctx,
+        );
+    assert!(!node_has_flags(
+        &env,
+        child,
+        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
     ));
 }

@@ -2644,4 +2644,90 @@ mod tests {
             "merging a PRF_INVALIDBLOCKINGORCACHING node must clear all stale caching and blocking flags"
         );
     }
+
+    #[test]
+    fn merge_individual_node_into_preserves_anc_sat_cached_while_parent_still_cached() {
+        let _test_env = crate::test_env::read();
+        use super::super::super::process::edge::IndividualLinkEdge;
+
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut calc_ctx = CalculationAlgorithmContextBase::new();
+
+        let parent = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let merge_into = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let individual1 = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let individual2 = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+
+        calc_ctx
+            .process_context_mut()
+            .node_mut(parent)
+            .set_individual_node_id(1)
+            .add_processing_restriction_flags(IndividualProcessNode::PRF_SATISFIABLECACHED);
+        calc_ctx
+            .process_context_mut()
+            .node_mut(merge_into)
+            .set_individual_node_id(2)
+            .set_individual_ancestor_depth(1)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+            );
+        calc_ctx
+            .process_context_mut()
+            .node_mut(individual1)
+            .set_individual_node_id(3)
+            .set_individual_ancestor_depth(1);
+        calc_ctx
+            .process_context_mut()
+            .node_mut(individual2)
+            .set_individual_node_id(4)
+            .set_individual_ancestor_depth(1);
+
+        let mut anc_edge = IndividualLinkEdge::new();
+        anc_edge
+            .set_source_individual(parent)
+            .set_destination_individual(merge_into);
+        let anc_edge_id = calc_ctx.process_context_mut().alloc_edge(anc_edge);
+        calc_ctx
+            .process_context_mut()
+            .node_mut(merge_into)
+            .set_ancestor_link(anc_edge_id);
+
+        // Parent still holds PRF_SATISFIABLECACHED (invalid blocker): merging into
+        // child must NOT abolish PRF_ANCESTORSATISFIABLECACHED.
+        algo.merge_individual_node_into(merge_into, individual1, TrackPointId::NONE, &mut calc_ctx);
+        assert!(
+            !calc_ctx
+                .process_context()
+                .node(merge_into)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                ),
+            "must not abolish PRF_ANCESTORSATISFIABLECACHED while parent still carries PRF_SATISFIABLECACHED"
+        );
+
+        // Once parent clears PRF_SATISFIABLECACHED, an orphaned ancestor flag on the
+        // survivor IS abolished on merge.
+        calc_ctx
+            .process_context_mut()
+            .node_mut(parent)
+            .clear_processing_restriction_flags(IndividualProcessNode::PRF_SATISFIABLECACHED);
+        algo.merge_individual_node_into(merge_into, individual2, TrackPointId::NONE, &mut calc_ctx);
+        assert!(
+            calc_ctx
+                .process_context()
+                .node(merge_into)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                ),
+            "orphaned PRF_ANCESTORSATISFIABLECACHED should be abolished once parent no longer carries PRF_SATISFIABLECACHED"
+        );
+    }
 }
