@@ -88,19 +88,95 @@ fn declared_named_individual_token(slice: &str) -> Option<&str> {
     })
 }
 
-fn declaration_kept_for_tokens(slice: &str, used_tokens: &FxHashSet<&str>) -> bool {
-    declared_named_individual_token(slice).is_none_or(|token| used_tokens.contains(token))
+/// `DLSafeRule` and `HasKey` quantify over the set of named individuals
+/// occurring in the ontology (`N_I(O)`), including individuals introduced
+/// solely by `Declaration(NamedIndividual(...))`. Adding or removing such a
+/// declaration changes semantics even when no other axiom mentions it.
+fn has_named_domain_axioms(text: &str) -> bool {
+    crate::frontend::sexpr::has_keyword_call(text, "DLSafeRule")
+        || crate::frontend::sexpr::has_keyword_call(text, "HasKey")
 }
 
-fn unused_named_individual_declaration(slice: &str, new: &Statements) -> bool {
+/// Build the exact inconsistent taxonomy for `new` (every currently present
+/// named class marked unsatisfiable), matching one-shot `km classify`.
+fn inconsistent_taxonomy_for(new: &Statements) -> Result<Taxonomy, String> {
+    let mut tax = Taxonomy::empty();
+    tax.consistent = false;
+    let classes = if crate::orchestrate::classification_check::enabled()
+        || crate::orchestrate::finite_cover_check::enabled()
+    {
+        crate::orchestrate::inconsistent_unsatisfiable_classes_from_text(&new.text)
+    } else {
+        crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text)
+    }
+    .map_err(|e| e.to_string())?;
+    for c in classes {
+        let id = tax.id(&c);
+        tax.unsat.insert(id);
+    }
+    Ok(tax)
+}
+
+fn collect_used_iris<'a>(
+    slices: impl IntoIterator<Item = &'a str>,
+    prefixes: &std::collections::BTreeMap<String, String>,
+) -> (FxHashSet<String>, bool) {
+    let mut used: FxHashSet<String> = FxHashSet::default();
+    let mut keep_all_named_individuals = false;
+    for slice in slices {
+        if has_named_domain_axioms(slice) {
+            keep_all_named_individuals = true;
+        }
+        for tok in crate::frontend::sexpr::tokens(slice) {
+            if tok.is_empty() || tok.starts_with(['"', '@', '(', ')']) {
+                continue;
+            }
+            used.insert(crate::frontend::iri::resolve_token_or_self(tok, prefixes).into_owned());
+        }
+    }
+    (used, keep_all_named_individuals)
+}
+
+fn declaration_kept_for_used_iris(
+    slice: &str,
+    prefixes: &std::collections::BTreeMap<String, String>,
+    used_iris: &FxHashSet<String>,
+    keep_all_named_individuals: bool,
+) -> bool {
+    if keep_all_named_individuals {
+        return true;
+    }
+    let Some(token) = declared_named_individual_token(slice) else {
+        return true;
+    };
+    let abs = crate::frontend::iri::resolve_token_or_self(token, prefixes);
+    used_iris.contains(abs.as_ref())
+}
+
+fn unused_named_individual_declaration(slice: &str, old: &Statements, new: &Statements) -> bool {
     let Some(token) = declared_named_individual_token(slice) else {
         return false;
     };
-    if !new.text[new.header_end..].contains(token) {
-        return true;
+    // When DLSafeRule or HasKey is present, Declaration(NamedIndividual(x))
+    // populates N_I(O) and is never semantically unused.
+    if has_named_domain_axioms(&old.text) || has_named_domain_axioms(&new.text) {
+        return false;
     }
+    let Ok(old_prefixes) = crate::frontend::iri::parse_prefixes(&old.text) else {
+        return false;
+    };
+    let Ok(new_prefixes) = crate::frontend::iri::parse_prefixes(&new.text) else {
+        return false;
+    };
+    let target = crate::frontend::iri::resolve_token_or_self(token, &old_prefixes);
     !new.counts.values().any(|&(_, _, c, d)| {
-        crate::frontend::sexpr::tokens(&new.text[c..d]).any(|t| t == token)
+        crate::frontend::sexpr::tokens(&new.text[c..d]).any(|t| {
+            t == token
+                || (!t.is_empty()
+                    && !t.starts_with(['"', '@', '(', ')'])
+                    && crate::frontend::iri::resolve_token_or_self(t, &new_prefixes).as_ref()
+                        == target.as_ref())
+        })
     })
 }
 
@@ -215,6 +291,7 @@ fn inconsistency_witness_with(text: &str, scanned: &Scan, budget_seconds: f64,
             candidates.push((st.hash, &text[st.start..st.end]));
         }
     }
+    let prefixes = crate::frontend::iri::parse_prefixes(text).unwrap_or_default();
     let limit = std::time::Duration::from_secs_f64(budget_seconds);
     let deadline = Instant::now() + limit;
     let mut checks = 0;
@@ -224,13 +301,11 @@ fn inconsistency_witness_with(text: &str, scanned: &Scan, budget_seconds: f64,
         if checks > WITNESS_MAX_CHECKS || remaining.is_zero() {
             return None;
         }
-        let mut used_tokens: FxHashSet<&str> = FxHashSet::default();
-        for (_, statement) in subset {
-            used_tokens.extend(crate::frontend::sexpr::tokens(statement));
-        }
+        let (used_iris, keep_all_ind_decls) =
+            collect_used_iris(subset.iter().map(|(_, s)| *s), &prefixes);
         let mut doc = header.clone();
         for &decl in &declarations {
-            if declaration_kept_for_tokens(decl, &used_tokens) {
+            if declaration_kept_for_used_iris(decl, &prefixes, &used_iris, keep_all_ind_decls) {
                 doc.push_str(decl);
                 doc.push('\n');
             }
@@ -698,14 +773,21 @@ impl InconsistencyCertificate {
         let support = if let Some(witness) = witness {
             if witness.iter().any(|h| source.stmt(h).is_none()) { return None; }
             let wanted: FxHashSet<u128> = witness.iter().copied().collect();
-            let mut used_tokens: FxHashSet<&str> = FxHashSet::default();
+            let prefixes = crate::frontend::iri::parse_prefixes(&source.text).ok()?;
+            let mut witness_slices = Vec::with_capacity(witness.len());
             for h in witness {
-                let slice = source.stmt(h)?;
-                used_tokens.extend(crate::frontend::sexpr::tokens(slice));
+                witness_slices.push(source.stmt(h)?);
             }
+            let (used_iris, keep_all_ind_decls) = collect_used_iris(witness_slices, &prefixes);
             let statements = source.counts.iter().filter_map(|(hash, &(_, kind, a, b))| {
                 let slice = &source.text[a..b];
-                ((kind == StmtKind::Declaration && declaration_kept_for_tokens(slice, &used_tokens))
+                ((kind == StmtKind::Declaration
+                    && declaration_kept_for_used_iris(
+                        slice,
+                        &prefixes,
+                        &used_iris,
+                        keep_all_ind_decls,
+                    ))
                     || wanted.contains(hash))
                     .then(|| (*hash, Arc::<str>::from(slice)))
             }).collect();
@@ -760,11 +842,12 @@ fn verified_source_support_with(source: &Arc<Statements>, scanned: &Scan,
     if source.collision || proposal.is_empty() || proposal.len() > 64
         || scanned.open_end != source.header_end { return None; }
     let wanted: FxHashSet<_> = proposal.iter().copied().collect();
-    let mut used_tokens: FxHashSet<&str> = FxHashSet::default();
+    let prefixes = crate::frontend::iri::parse_prefixes(&source.text).ok()?;
+    let mut proposal_slices = Vec::with_capacity(proposal.len());
     for h in proposal {
-        let slice = source.stmt(h)?;
-        used_tokens.extend(crate::frontend::sexpr::tokens(slice));
+        proposal_slices.push(source.stmt(h)?);
     }
+    let (used_iris, keep_all_ind_decls) = collect_used_iris(proposal_slices, &prefixes);
     let mut header = String::from(source.header()); header.push('\n');
     let mut axioms = String::new();
     let mut emitted = FxHashSet::default();
@@ -773,7 +856,7 @@ fn verified_source_support_with(source: &Arc<Statements>, scanned: &Scan,
         if fingerprint(slice.as_bytes()) != statement.hash
             || source.stmt(&statement.hash) != Some(slice) { return None; }
         if statement.kind == StmtKind::Declaration {
-            if declaration_kept_for_tokens(slice, &used_tokens) {
+            if declaration_kept_for_used_iris(slice, &prefixes, &used_iris, keep_all_ind_decls) {
                 header.push_str(slice); header.push('\n');
             }
         } else if matches!(statement.kind, StmtKind::Logical | StmtKind::Assertion)
@@ -1863,7 +1946,11 @@ impl Session {
                 return Err("unresolved owl:imports in new revision".into()),
             Err(crate::frontend::conformance::UserSourceError::Invalid(error)) => return Err(error),
         }
-        Ok(Some((revision.taxonomy.clone(), Receipt {
+        // Recompute the unsatisfiable class set for `new` rather than cloning
+        // `revision.taxonomy`: adding or removing class declarations changes
+        // the published unsatisfiable list while inconsistency holds.
+        let tax = Arc::new(inconsistent_taxonomy_for(new)?);
+        Ok(Some((tax, Receipt {
             strategy: certificate.strategy(), reused_complete_answer: true,
             base_revision_statements: revision.statements.as_ref().map_or(
                 certificate.origin_statement_count, |source| source.total),
@@ -1914,6 +2001,14 @@ impl Session {
             return if self.memo.is_empty() { Ok(None) }
                 else { Err("no complete consistent base with compatible exact source identities".into()) };
         };
+        // Locality indexing does not track named-individual grounding domain
+        // dependencies (`N_I(O)`) for `DLSafeRule` or `HasKey`, where adding or
+        // deleting a bare `Declaration(NamedIndividual(...))` changes semantics.
+        if has_named_domain_axioms(text)
+            || has_named_domain_axioms(&self.memo[bi].statements.as_ref().expect("selected statements").text)
+        {
+            return Err("DLSafeRule/HasKey revision requires full classification".into());
+        }
         stage("common base and delta selected", started);
         // A removed declaration or annotation is a fixed origin entry, so the
         // derivation would refuse it after a full pass: skip the pass (the
@@ -1955,15 +2050,13 @@ impl Session {
             if delta.added_axioms != 0 {
                 if let Some(certificate) = early_object_support_with(new, scanned, &mut verify_support) {
                     let old_total = self.memo[bi].statements.as_ref().expect("selected statements").total;
-                    let mut tax = Taxonomy::empty(); tax.consistent = false;
-                    if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
-                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text) {
-                            for c in classes {
-                                let id = tax.id(&c);
-                                tax.unsat.insert(id);
-                            }
-                        }
-                    }
+                    let tax = if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
+                        inconsistent_taxonomy_for(new)?
+                    } else {
+                        let mut tax = Taxonomy::empty();
+                        tax.consistent = false;
+                        tax
+                    };
                     let mut receipt = Receipt { strategy: "verified_inconsistency_support",
                         base_revision_statements: old_total, ..Default::default() };
                     receipt.apply_delta(delta);
@@ -2144,15 +2237,13 @@ impl Session {
             // may have introduced a small independently checkable clash.
             if delta.added_axioms != 0 {
                 if let Some(certificate) = early_object_support_with(new, scanned, &mut verify_support) {
-                    let mut tax = Taxonomy::empty(); tax.consistent = false;
-                    if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
-                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text) {
-                            for c in classes {
-                                let id = tax.id(&c);
-                                tax.unsat.insert(id);
-                            }
-                        }
-                    }
+                    let tax = if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
+                        inconsistent_taxonomy_for(new)?
+                    } else {
+                        let mut tax = Taxonomy::empty();
+                        tax.consistent = false;
+                        tax
+                    };
                     let mut receipt = Receipt { strategy: "verified_inconsistency_support",
                         base_revision_statements: old.total, ..Default::default() };
                     receipt.apply_delta(delta);
@@ -2342,7 +2433,7 @@ impl Session {
                         let &(_, kind, a, b) = old.counts.get(h).expect("removed hash");
                         matches!(kind, StmtKind::Logical | StmtKind::Assertion | StmtKind::Annotation)
                             || (kind == StmtKind::Declaration
-                                && unused_named_individual_declaration(&old.text[a..b], new))
+                                && unused_named_individual_declaration(&old.text[a..b], old, new))
                     })
                 } else {
                     old.counts.iter().all(|(h, &(m, kind, a, b))| {
@@ -2350,7 +2441,7 @@ impl Session {
                         kept == m || kept > 0
                             || matches!(kind, StmtKind::Logical | StmtKind::Assertion | StmtKind::Annotation)
                             || (kind == StmtKind::Declaration
-                                && unused_named_individual_declaration(&old.text[a..b], new))
+                                && unused_named_individual_declaration(&old.text[a..b], old, new))
                     })
                 };
                 return removed_ok.then_some(i);
@@ -2364,11 +2455,18 @@ impl Session {
                 kept == m || kept > 0
                     || matches!(kind, StmtKind::Logical | StmtKind::Assertion | StmtKind::Annotation)
                     || (kind == StmtKind::Declaration
-                        && unused_named_individual_declaration(&old.text[a..b], new))
+                        && unused_named_individual_declaration(&old.text[a..b], old, new))
             });
             (removed_ok && new.confirms_subset(old)).then_some(i)
         });
         let Some(bi) = best else { return Ok(None) };
+        // `DLSafeRule` and `HasKey` depend on the named-individual grounding
+        // domain `N_I(O)`, which locality deletion does not track.
+        if has_named_domain_axioms(text)
+            || has_named_domain_axioms(&self.memo[bi].base.as_ref().expect("base state").statements.text)
+        {
+            return Err("DLSafeRule/HasKey revision requires full classification".into());
+        }
         // The revision is not validated again: deleting statements keeps
         // every OWL 2 DL and KM source restriction, except the
         // anonymous-individual forest condition, which a deleted property
@@ -2379,6 +2477,7 @@ impl Session {
             return Err("a deleted property assertion mentions an anonymous individual".into());
         }
 
+        let base_inconsistency = self.memo[bi].inconsistency.clone();
         let base_tax = self.memo[bi].taxonomy.clone();
         let same_current = self.current == Some(bi) && self.memo[bi].statements.as_ref()
             .is_some_and(|old| Arc::ptr_eq(old, &self.memo[bi].base.as_ref().expect("base state").statements));
@@ -2386,31 +2485,46 @@ impl Session {
         let source_delta = if same_current { transaction_delta.expect("confirmed current deletion") }
             else { statement_delta(&base.statements, new).expect("confirmed exact deletion") };
         if !base.consistent {
-            // Deletion keeps an inconsistent subset: the stored verified
-            // witness, or the module of the empty signature.
-            if let Some(w) = &base.witness {
-                if w.iter().all(|h| new.counts.contains_key(h)) {
-                    let mut receipt = Receipt { strategy: "inconsistency_witness_reuse", reused_complete_answer: true, base_revision_statements: base.statements.total, ..Default::default() };
-                    receipt.apply_delta(source_delta);
-                    return Ok(Some(((*base_tax).clone(), receipt, None)));
-                }
+            // Deletion keeps an inconsistent subset: a verified certificate
+            // (exact header, witness axioms, and kept declarations) or the
+            // full-mode locality module of the empty signature.
+            if base_inconsistency.as_ref().is_some_and(|cert| cert.contained_in(new)) {
+                let tax = inconsistent_taxonomy_for(new)?;
+                let mut receipt = Receipt { strategy: "inconsistency_witness_reuse", reused_complete_answer: true, base_revision_statements: base.statements.total, ..Default::default() };
+                receipt.apply_delta(source_delta);
+                return Ok(Some((tax, receipt, None)));
             }
             let removed: Vec<u128> = if same_current && removed_probe_complete {
                 work.removed_probe.clone()
             } else {
                 base.statements.counts.keys().filter(|h| !new.counts.contains_key(*h)).copied().collect()
             };
+            let removable_non_axioms: FxHashSet<u128> = removed
+                .iter()
+                .filter(|h| base.statements.counts.get(*h).is_some_and(|&(_, k, a, b)| {
+                    k == StmtKind::Annotation
+                        || (k == StmtKind::Declaration
+                            && unused_named_individual_declaration(&base.statements.text[a..b], &base.statements, new))
+                }))
+                .copied()
+                .collect();
             let Some(index) = base.index(work) else { return Err("locality index unavailable".into()) };
+            if !index.full_mode || index.spelling_conflict {
+                return Err("inconsistent deletion requires full conflict-free locality index".into());
+            }
             let mut marked = vec![false; index.axiom_count()];
             for h in &removed {
                 if let Some(&a) = index.axiom_by_hash.get(h) {
                     marked[a as usize] = true;
+                } else if !removable_non_axioms.contains(h) {
+                    return Err("removed statement outside the locality index".into());
                 }
             }
             if index.empty_module_avoids(&marked) {
+                let tax = inconsistent_taxonomy_for(new)?;
                 let mut receipt = Receipt { strategy: "inconsistency_module_reuse", reused_complete_answer: true, index_axioms: index.axiom_count(), ..Default::default() };
                 receipt.apply_delta(source_delta);
-                return Ok(Some(((*base_tax).clone(), receipt, None)));
+                return Ok(Some((tax, receipt, None)));
             }
             return Err("a deleted axiom is in the inconsistent module of the empty signature".into());
         }
@@ -2442,7 +2556,7 @@ impl Session {
             .filter(|h| base.statements.counts.get(*h).is_some_and(|&(_, k, a, b)| {
                 k == StmtKind::Annotation
                     || (k == StmtKind::Declaration
-                        && unused_named_individual_declaration(&base.statements.text[a..b], new))
+                        && unused_named_individual_declaration(&base.statements.text[a..b], &base.statements, new))
             }))
             .copied()
             .collect();
@@ -4745,6 +4859,107 @@ mod tests {
                 || subs.contains(&json!(["http://example.org/t#A", "http://example.org/t#B"])),
             "unexpected subsumptions: {subs:?}"
         );
+    }
+
+    #[test]
+    fn a24_7_dlsafe_rule_and_haskey_individual_decl_not_unused_and_witness_keeps_decls() {
+        let _test_env = crate::test_env::write();
+        let rule_v1 = Arc::new(
+            "Prefix(:=<http://ex.org/r#>)\n\
+             Ontology(<http://ex.org/r>\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:Bad))\n\
+               Declaration(NamedIndividual(:a))\n\
+               SubClassOf(owl:Thing :A)\n\
+               SubClassOf(:Bad owl:Nothing)\n\
+               DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:Bad Variable(:x))))\n\
+             )\n"
+            .to_string(),
+        );
+        let rule_v2 = Arc::new(rule_v1.replace("Declaration(NamedIndividual(:a))\n", ""));
+        let s1 = Arc::new(Statements::of(&scan(&rule_v1).unwrap(), &rule_v1));
+        let s2 = Arc::new(Statements::of(&scan(&rule_v2).unwrap(), &rule_v2));
+        assert!(
+            !unused_named_individual_declaration("Declaration(NamedIndividual(:a))", &s1, &s2),
+            "deleting Declaration(NamedIndividual(:a)) must never be unused when DLSafeRule is present"
+        );
+        // Witness certificate for a DLSafeRule contradiction must retain
+        // Declaration(NamedIndividual(:a)) so deleting it invalidates reuse.
+        let rule_hash = *s1
+            .counts
+            .keys()
+            .find(|h| s1.stmt(h).is_some_and(|t| t.starts_with("DLSafeRule")))
+            .unwrap();
+        let cert = InconsistencyCertificate::from_verified_inconsistent(s1.clone(), Some(&[rule_hash]))
+            .unwrap();
+        assert!(cert.contained_in(&s1));
+        assert!(
+            !cert.contained_in(&s2),
+            "deleting Declaration(NamedIndividual(:a)) must invalidate a DLSafeRule inconsistency witness"
+        );
+    }
+
+    #[test]
+    fn a24_7c_inconsistency_reuse_updates_unsatisfiable_classes_for_new_revision() {
+        let _test_env = crate::test_env::write();
+        let v1 = Arc::new(
+            "Prefix(:=<http://ex.org/u#>)\n\
+             Ontology(<http://ex.org/u>\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:B))\n\
+               SubClassOf(owl:Thing owl:Nothing)\n\
+             )\n"
+            .to_string(),
+        );
+        let v2 = Arc::new(
+            "Prefix(:=<http://ex.org/u#>)\n\
+             Ontology(<http://ex.org/u>\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:B))\n\
+               Declaration(Class(:D))\n\
+               SubClassOf(owl:Thing owl:Nothing)\n\
+             )\n"
+            .to_string(),
+        );
+        let s1 = Arc::new(Statements::of(&scan(&v1).unwrap(), &v1));
+        let s2 = Arc::new(Statements::of(&scan(&v2).unwrap(), &v2));
+        let clash = *s1
+            .counts
+            .keys()
+            .find(|h| s1.stmt(h) == Some("SubClassOf(owl:Thing owl:Nothing)"))
+            .unwrap();
+        let cert = InconsistencyCertificate::from_verified_inconsistent(s1.clone(), Some(&[clash]))
+            .unwrap();
+        let tax1 = Arc::new(inconsistent_taxonomy_for(&s1).unwrap());
+        let mut session = Session {
+            memo: Vec::new(),
+            current: None,
+            revision: 0,
+            clock: 0,
+            validated_new: false,
+        };
+        session.insert(Revision {
+            text: s1.text.clone(),
+            statements: Some(s1.clone()),
+            text_key: fingerprint(s1.text.as_bytes()),
+            content_key: 1,
+            mode: SessionMode::current(),
+            skolem_individuals: BTreeSet::new(),
+            lenient_notes: Vec::new(),
+            taxonomy: tax1,
+            inconsistency: Some(cert),
+            base: None,
+            last_use: 0,
+        });
+        let (tax2, receipt, _) = session.inconsistency_reuse(&s2.text, &s2).unwrap().unwrap();
+        assert_eq!(receipt.strategy, "inconsistency_witness_reuse");
+        assert!(!tax2.consistent);
+        let unsat: BTreeSet<String> = tax2
+            .unsat
+            .iter()
+            .map(|&id| tax2.iris[id as usize].to_string())
+            .collect();
+        assert!(unsat.contains(":A") && unsat.contains(":B") && unsat.contains(":D"), "unsat={unsat:?}");
     }
 }
 

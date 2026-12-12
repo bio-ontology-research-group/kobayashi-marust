@@ -1949,7 +1949,8 @@ pub fn classify_json_with_abbrev(
     let mut abbrev = if !is_trusted_rewrite(ont) {
         validate_user_input(ont)?
     } else {
-        output_names::SourceAbbrev::identity()
+        let raw = std::fs::read_to_string(ont)?;
+        output_names::SourceAbbrev::from_functional_source(&raw)?
     };
     timing_mark("validate_user_input done");
     let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
