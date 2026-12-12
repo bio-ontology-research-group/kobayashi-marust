@@ -281,6 +281,7 @@ fn run_ofn(cfg: &Config, ont: &Path, absorb: bool, meta: Option<&Path>) -> (Opti
         .stdout(f)
         .stderr(Stdio::null())
         .env("KM_ABSORB", if absorb { "1" } else { "0" });
+    crate::frontend::synthetic::attach_to_command(&mut cmd);
     match cmd.status() {
         Ok(st) => {
             let code = crate::orchestrate::engine_run::exit_status_code(&st);

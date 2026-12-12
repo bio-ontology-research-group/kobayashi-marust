@@ -20,7 +20,6 @@
 //! `KM_NO_RULE_COMPONENTS` disables the rewrite.
 
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::sexpr::{tokens, Node, Parser};
@@ -30,42 +29,9 @@ use super::sexpr::{tokens, Node, Parser};
 const NAMESPACE_STEM: &str = "urn:km:internal:rule-part";
 
 /// Default namespace of the fresh classes (used by tests and callers only as a
-/// stem; live runs track the exact generated IRIs via [`EncodedRuleComponents`]).
+/// stem; live runs track the exact generated IRIs via [`EncodedRuleComponents`]
+/// and `frontend::synthetic`).
 pub const NAMESPACE: &str = "urn:km:internal:rule-part#";
-
-thread_local! {
-    static ACTIVE_PART_CLASSES: RefCell<Vec<BTreeSet<String>>> = const { RefCell::new(Vec::new()) };
-}
-
-/// RAII guard registering the exact fresh part-flag class IRIs introduced by
-/// `rule_components` during the current classification run.
-pub(crate) struct ActivePartClassesGuard;
-
-impl Drop for ActivePartClassesGuard {
-    fn drop(&mut self) {
-        ACTIVE_PART_CLASSES.with(|stack| {
-            stack.borrow_mut().pop();
-        });
-    }
-}
-
-pub(crate) fn enter_active_part_classes(classes: &BTreeSet<String>) -> ActivePartClassesGuard {
-    ACTIVE_PART_CLASSES.with(|stack| {
-        stack.borrow_mut().push(classes.clone());
-    });
-    ActivePartClassesGuard
-}
-
-/// Whether `full_iri` is one of the exact fresh part-flag classes introduced
-/// by `rule_components` in the active run (never matches user classes by name).
-pub(crate) fn is_active_part_class(full_iri: &str) -> bool {
-    ACTIVE_PART_CLASSES.with(|stack| {
-        stack
-            .borrow()
-            .iter()
-            .any(|set| set.contains(full_iri))
-    })
-}
 
 /// Result of [`encode_tracked`], carrying the exact fresh class IRIs (without
 /// `<...>`) introduced in this run.

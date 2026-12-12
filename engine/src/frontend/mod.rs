@@ -44,6 +44,7 @@ mod rule_certificate;
 mod unary_rules;
 pub mod sexpr;
 pub mod sorts;
+pub mod synthetic;
 pub mod syntax;
 pub mod top_role;
 pub mod universal_role;
@@ -172,6 +173,14 @@ pub struct FrontendResult {
     /// such a stream.
     pub one_sorted_data_successors: bool,
     pub separable_abox_export: Option<SeparableAboxExport>,
+    /// Exact synthetic entities introduced by KM in THIS run (full IRIs),
+    /// combining `frontend::synthetic::current()` with any `universal_role`
+    /// entities introduced during this frontend invocation.
+    pub synthetic: synthetic::SyntheticEntities,
+    /// Short names of synthetic classes introduced by KM in THIS run.
+    pub synthetic_classes: Vec<String>,
+    /// Short names of `ground_rule_source` private classes introduced in THIS run.
+    pub ground_private_classes: Vec<String>,
     /// Short names of synthetic individuals introduced by KM in THIS run
     /// (e.g. `universal_role` hub individual or `lenient` Skolem anonymous
     /// individuals). Empty when KM synthesized none.
@@ -1277,13 +1286,16 @@ fn ofn_to_clauses_representation_with(
     // Source features are now complete and their borrowed distinct-entity sets
     // can be freed before clausification. The learned router also makes its
     // pre-normalisation choice at this exact boundary.
-    let active_skolems = lenient::active_skolem_anon_iris();
-    let mut synthetic_ind_full = active_skolems.clone();
+    let mut active_synthetic = synthetic::current();
     if let Some(hub) = &universal_source.hub_individual {
-        synthetic_ind_full.insert(hub.clone());
+        active_synthetic.individuals.insert(hub.clone());
     }
-    let synthetic_role_full: std::collections::BTreeSet<String> =
-        universal_source.hub_roles.iter().cloned().collect();
+    for role in &universal_source.hub_roles {
+        active_synthetic.roles.insert(role.clone());
+    }
+    let active_skolems = &active_synthetic.skolem_individuals;
+    let synthetic_ind_full = &active_synthetic.individuals;
+    let synthetic_role_full = &active_synthetic.roles;
     let source_prefixes = if !synthetic_ind_full.is_empty() || !synthetic_role_full.is_empty() {
         fresh_iri::parse_prefixes(text)
     } else {
@@ -1313,7 +1325,7 @@ fn ofn_to_clauses_representation_with(
         Vec::new()
     };
     let rule_individual_names =
-        profile_builder.rule_individual_names_excluding(&synthetic_ind_full, &resolve_raw);
+        profile_builder.rule_individual_names_excluding(synthetic_ind_full, &resolve_raw);
     let data_property_raw = profile_builder.data_property_names();
     let class_raw = profile_builder.class_names();
     let (mut profile, source_class_raw) =
@@ -1692,7 +1704,7 @@ fn ofn_to_clauses_representation_with(
             && profile.finite_rule_class_projection.is_none()
             && std::env::var("KM_REFERENCE_FORCE").as_deref() != Ok("1")
             && std::env::var_os("KM_ABOX_QUOTIENT_ACTIVE").is_none()
-            && std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE").is_none()
+            && std::env::var_os("KM_GROUND_RULE_COMPILED").is_none()
             && std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE").is_none()
             && std::env::var_os("KM_NO_BOUNDED_BRIDGE_SHORT_CIRCUIT").is_none()
             && crate::routing::bounded_bridge_first_candidate(route, &profile);
@@ -1737,6 +1749,9 @@ fn ofn_to_clauses_representation_with(
                 data_roles: Vec::new(),
                 one_sorted_data_successors: false,
                 separable_abox_export: None,
+                synthetic: active_synthetic,
+                synthetic_classes: Vec::new(),
+                ground_private_classes: Vec::new(),
                 synthetic_individuals: Vec::new(),
                 synthetic_roles: Vec::new(),
             });
@@ -2650,11 +2665,23 @@ fn ofn_to_clauses_representation_with(
     } else {
         None
     };
-    let synthetic_individuals: Vec<String> = synthetic_ind_full
+    let synthetic_classes: Vec<String> = active_synthetic
+        .classes
         .iter()
         .filter_map(|iri| reg.assigned(iri).map(str::to_string))
         .collect();
-    let synthetic_roles: Vec<String> = synthetic_role_full
+    let ground_private_classes: Vec<String> = active_synthetic
+        .ground_private_classes
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
+    let synthetic_individuals: Vec<String> = active_synthetic
+        .individuals
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
+    let synthetic_roles: Vec<String> = active_synthetic
+        .roles
         .iter()
         .filter_map(|iri| reg.assigned(iri).map(str::to_string))
         .collect();
@@ -2728,6 +2755,9 @@ fn ofn_to_clauses_representation_with(
         data_roles: used_data_roles,
         one_sorted_data_successors,
         separable_abox_export,
+        synthetic: active_synthetic,
+        synthetic_classes,
+        ground_private_classes,
         synthetic_individuals,
         synthetic_roles,
     })

@@ -725,6 +725,7 @@ fn stage_enabled(stage: char) -> bool {
 /// automatic route's configuration, after the same source rewrites the
 /// classification applies first (lenient input, builtin IRI aliases).
 fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
+    let _synth_root = crate::frontend::synthetic::enter_fresh();
     let prepared = super::input::prepare_for_reasoning(ont).map_err(|e| e.to_string())?;
     let mut text = std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())?;
     if crate::frontend::lenient::enabled() {
@@ -770,6 +771,9 @@ fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
         nominal_abox: result.nominal_abox.clone(),
         data_roles: result.data_roles.clone(),
         separable_abox_export: result.separable_abox_export,
+        synthetic: result.synthetic,
+        synthetic_classes: result.synthetic_classes,
+        ground_private_classes: result.ground_private_classes,
         synthetic_individuals: result.synthetic_individuals,
         synthetic_roles: result.synthetic_roles,
     };

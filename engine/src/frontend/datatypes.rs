@@ -2892,16 +2892,16 @@ fn exact_decimal_lexical(literal: &str) -> bool {
 ///   `NaN` (OWL 2 section 4.2, XSD 1.1 section 3.3.4).
 /// * `rdfs:Literal`, the top data range ("any set of data values that
 ///   contains the union of the value spaces of all datatypes").
-/// `true` for the fresh opaque literal `"v"^^<http://km.invalid/dataproperties[N]#free>`
-/// added by `orchestrate::data_properties::extension` for `--data-properties`.
+/// `true` for the exact fresh opaque literal `"v"^^<...>` registered by
+/// `orchestrate::data_properties::extension` for `--data-properties` in THIS run.
 pub(crate) fn is_data_property_probe_value(name: &str) -> bool {
-    let Some(rest) = name.strip_prefix("__dt__val__\"v\"^^<http://km.invalid/dataproperties") else {
+    let Some(datatype_iri) = name
+        .strip_prefix("__dt__val__\"v\"^^<")
+        .and_then(|rest| rest.strip_suffix('>'))
+    else {
         return false;
     };
-    let Some(digits) = rest.strip_suffix("#free>") else {
-        return false;
-    };
-    digits.bytes().all(|byte| byte.is_ascii_digit())
+    super::synthetic::is_data_probe_datatype(datatype_iri)
 }
 
 pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {

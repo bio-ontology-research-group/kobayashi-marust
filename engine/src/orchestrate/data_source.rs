@@ -173,6 +173,8 @@ fn plan_with_path(path: Option<&Path>, text: &str) -> Option<&'static str> {
                     source_rules: 0,
                     instances: 0,
                     private_classes: Default::default(),
+                    private_individuals: Default::default(),
+                    private_roles: Default::default(),
                 },
             );
             return Some("KM_DATA_ABOX_PROJECT");

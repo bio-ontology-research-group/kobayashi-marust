@@ -2899,7 +2899,7 @@ pub(crate) struct EnvironmentGuard {
 /// pre-`v170/rules-shoiq` admission gates so rule-free inputs take the exact
 /// code path of `km-f2eb0196`.
 pub(crate) fn ground_rule_zero_rules_mode() -> bool {
-    std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE").is_some()
+    std::env::var_os("KM_GROUND_RULE_COMPILED").is_some()
         && std::env::var_os("KM_GROUND_RULE_HAS_RULES").is_none()
 }
 
@@ -2911,12 +2911,10 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_RULE_JOIN_ORDER"))
             .chain(std::iter::once("KM_GROUND_RULE_SOURCE"))
             .chain(std::iter::once("KM_GROUND_RULE_SOURCE_DEFERRED"))
+            .chain(std::iter::once("KM_GROUND_RULE_COMPILED"))
             .chain(std::iter::once("KM_GROUND_RULE_HAS_RULES"))
-            .chain(std::iter::once("KM_GROUND_PRIVATE_CLASS_FILE"))
-            .chain(std::iter::once("KM_GROUND_PRIVATE_SHORT_FILE"))
             .chain(std::iter::once("KM_BRIDGE_PUBLIC_SUBJECT_FILE"))
             .chain(std::iter::once("KM_PUBLIC_SUBJECT_IRIS_FILE"))
-            .chain(std::iter::once(crate::frontend::lenient::SKOLEM_ANON_ENV))
             .chain(std::iter::once("KM_DATA_ABOX_PROJECT"))
             .chain(std::iter::once("KM_EL_ABOX_CHECK"))
             .chain(std::iter::once("KM_NO_SEPARABLE_ABOX_ELISION"))
@@ -3479,6 +3477,9 @@ pub const WORKER_ONLY_KEYS: &[&str] = &[
     "KM_RULES_CLASSIFY_KNOWN",
     "KM_QUERIES",
     "KM_QUERIES_FILE",
+    "KM_QUERY_EXCLUDE_FILE",
+    "KM_GROUND_RULE_COMPILED",
+    crate::frontend::synthetic::SYNTHETIC_FILE_ENV,
 ];
 
 /// Remove every [`WORKER_ONLY_KEYS`] variable from this process's

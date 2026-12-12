@@ -83,6 +83,9 @@ pub(super) fn classify_text(text: String) -> Result<ClassificationEvidence, Orch
             data_roles: source.data_roles.clone(),
             nominal_abox: source.nominal_abox.clone(),
             separable_abox_export: source.separable_abox_export.clone(),
+            synthetic: source.synthetic.clone(),
+            synthetic_classes: source.synthetic_classes.clone(),
+            ground_private_classes: source.ground_private_classes.clone(),
             synthetic_individuals: source.synthetic_individuals.clone(),
             synthetic_roles: source.synthetic_roles.clone(),
         }

@@ -592,6 +592,18 @@ impl PropertyProbes {
         self.probes.contains_key(name)
     }
 
+    /// Exact IRIs of every probe class in this extension.
+    pub(super) fn probe_iris(&self) -> impl Iterator<Item = &str> {
+        self.probes.keys().map(String::as_str)
+    }
+
+    /// Exact IRI of the filler probe class in this extension.
+    pub(super) fn filler_iri(&self) -> Option<&str> {
+        self.probes
+            .iter()
+            .find_map(|(iri, kind)| matches!(kind, Probe::Filler).then_some(iri.as_str()))
+    }
+
     /// Ranges come from a second run with asserted pairs (plan 12, item 4).
     pub(super) fn ranges_by_assertion(&self) -> bool {
         self.shape.inverse_free
@@ -651,23 +663,28 @@ pub(super) fn range_extension(
     text: &str,
     probes: &PropertyProbes,
     hierarchy: &PropertyHierarchy,
-) -> (String, Vec<(usize, String)>) {
+) -> (String, Vec<(usize, String)>, Vec<String>) {
     let ns = fresh_namespace_for(text, "ranges");
     let empty: HashSet<&str> = hierarchy.bottom.iter().map(String::as_str).collect();
     let mut out = String::from("\n");
     let mut pairs = Vec::new();
+    let mut synthetic_individuals = Vec::new();
     for (index, token) in probes.tokens.iter().enumerate() {
         if empty.contains(probes.named(index)) {
             continue;
         }
-        let a = format!("<{ns}a{index}>");
-        let b = format!("<{ns}b{index}>");
+        let a_iri = format!("{ns}a{index}");
+        let b_iri = format!("{ns}b{index}");
+        let a = format!("<{a_iri}>");
+        let b = format!("<{b_iri}>");
         out.push_str(&format!(
             "Declaration(NamedIndividual({a}))\nDeclaration(NamedIndividual({b}))\nObjectPropertyAssertion({token} {a} {b})\n"
         ));
+        synthetic_individuals.push(a_iri);
+        synthetic_individuals.push(b_iri);
         pairs.push((index, b));
     }
-    (out, pairs)
+    (out, pairs, synthetic_individuals)
 }
 
 /// `RANGE` rows from the named types of the fresh range individuals.
@@ -1044,7 +1061,7 @@ mod tests {
         let roles = source_object_properties(text).unwrap();
         let (_, probes) = extension(text, &roles, INVERSE_FREE);
         let hierarchy = PropertyHierarchy { bottom: vec!["urn:e".into()], ..Default::default() };
-        let (assertions, pairs) = range_extension(text, &probes, &hierarchy);
+        let (assertions, pairs, _) = range_extension(text, &probes, &hierarchy);
         let ns = "http://km.invalid/ranges#";
         assert!(assertions.contains(&format!("ObjectPropertyAssertion(<urn:r> <{ns}a0> <{ns}b0>)")), "{assertions}");
         assert!(assertions.contains(&format!("ObjectPropertyAssertion(<urn:s> <{ns}a1> <{ns}b1>)")), "{assertions}");

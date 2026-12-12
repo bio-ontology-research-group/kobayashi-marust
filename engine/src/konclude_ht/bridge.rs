@@ -18259,9 +18259,11 @@ fn bridged_classify_opts_with_trigger_absorption_workers(
         for (index, &query) in tin.queries.iter().enumerate() {
             shards[index % subject_workers].push(query);
         }
+        let parent_synth = crate::frontend::synthetic::current();
         let pieces: Vec<Option<BridgedClassification>> = shards
             .par_iter()
             .map(|queries| {
+                let _synth = crate::frontend::synthetic::enter_exact(parent_synth.clone());
                 bridged_classify_opts_with_trigger_absorption_inner(
                     tin,
                     use_saturation,
@@ -18428,12 +18430,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // name heuristic only to non-query helper concepts.
     let declared_queries: crate::fxhash::FxHashSet<usize> =
         tin.queries.iter().map(|&query| query as usize).collect();
-    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
-        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
-            .and_then(|path| std::fs::read(path).ok())
-            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
-            .map(|v| v.into_iter().collect())
-            .unwrap_or_default();
+    let private_ground_shorts = crate::frontend::synthetic::current().ground_private_shorts;
     let universe: crate::fxhash::FxHashSet<usize> = tin
         .concepts
         .iter()
@@ -23899,12 +23896,7 @@ fn finish_bridge_export_model_from_live_state(
             *slot = true;
         }
     }
-    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
-        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
-            .and_then(|path| std::fs::read(path).ok())
-            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
-            .map(|v| v.into_iter().collect())
-            .unwrap_or_default();
+    let private_ground_shorts = crate::frontend::synthetic::current().ground_private_shorts;
     let is_export_subject = |s: &str| {
         (!crate::calc::is_internal_concept(s) || s.starts_with("__km_abox_probe_"))
             && !s.starts_with("__dt__")
@@ -36800,10 +36792,14 @@ mod bridge_equivalent_non_candidate_tests {
               SubClassOf(:ShiftedUnit DataSomeValuesFrom(:isShiftedBy xsd:decimal))\n\
             )";
         let props = vec![":hasDeltaH".to_string(), ":isShiftedBy".to_string()];
-        let (ext, _) = crate::orchestrate::data_properties::extension(base, &props);
+        let (ext, dp_probes) = crate::orchestrate::data_properties::extension(base, &props);
         let extended = base.strip_suffix(')').unwrap().to_string() + "\n" + &ext + ")";
         let _nom = crate::test_env::EnvVar::set("KM_NOMINALS", "1");
         let _unk = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
+        let mut dp_synth = crate::frontend::synthetic::SyntheticEntities::default();
+        dp_synth.add_probe_classes(dp_probes.probe_iris());
+        dp_synth.add_data_probe_datatype(dp_probes.free_datatype_iri());
+        let _synth_scope = crate::frontend::synthetic::enter(&dp_synth);
         crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(true));
         let fr = crate::frontend::ofn_to_clauses(&extended);
         crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(false));
@@ -36836,6 +36832,11 @@ mod bridge_equivalent_non_candidate_tests {
             res.subsumptions
                 .contains(&(id(&tin.concepts, "some1"), id(&tin.concepts, "some0"))),
             "isShiftedBy probe must be subsumed by hasDeltaH probe"
+        );
+        drop(_synth_scope);
+        assert!(
+            !datatype_bridge_route_exact(&tin, true),
+            "unregistered http://km.invalid/dataproperties#free must not be admitted by name prefix"
         );
     }
 

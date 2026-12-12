@@ -114,7 +114,7 @@ fn classify_process_inconsistent(doc: &str, limit: std::time::Duration) -> Optio
 /// `Some(Some(json))`: the process published an answer in time;
 /// `Some(None)`: it failed; `None`: deadline.
 fn classify_process_json(doc: &str, limit: std::time::Duration) -> Option<Option<serde_json::Value>> {
-    if limit.is_zero() {
+    if limit.is_zero() || !crate::frontend::synthetic::current().skolem_individuals.is_empty() {
         return None;
     }
     let path = crate::orchestrate::tmpfile::TempPath::new(".ofn");
@@ -1501,6 +1501,7 @@ impl Session {
 
     /// Classify one complete revision (init or replace).
     fn update(&mut self, text: String) -> Result<(Arc<Taxonomy>, Receipt), String> {
+        let _synth_root = crate::frontend::synthetic::enter_fresh();
         let (text, lenient_notes) = if crate::frontend::lenient::enabled() {
             let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)?;
             (rewritten.into_owned(), notes)

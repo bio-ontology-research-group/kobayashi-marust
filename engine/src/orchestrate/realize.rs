@@ -79,7 +79,7 @@ pub struct Realization {
 /// not named individuals and are skipped. Annotation values are IRIs, not
 /// individuals.
 pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
-    let active_skolems = crate::frontend::lenient::active_skolem_anon_iris();
+    let active_skolems = crate::frontend::synthetic::current().skolem_individuals;
     let prefixes = if !active_skolems.is_empty() {
         crate::frontend::fresh_iri::parse_prefixes(text)
     } else {
@@ -304,15 +304,25 @@ fn fresh_namespace(text: &str) -> String {
     fresh_namespace_for(text, "realize")
 }
 
-/// A namespace `http://km.invalid/<base>[N]#` whose IRIs do not occur in `text`.
+/// A namespace `http://km.invalid/<base>[N]#` whose IRIs do not occur in `text`
+/// (checked against both raw substrings and prefix-expanded tokens).
 pub(super) fn fresh_namespace_for(text: &str, base: &str) -> String {
-    let mut namespace = format!("http://km.invalid/{base}#");
+    let stem_prefix = format!("http://km.invalid/{base}");
+    let used = crate::frontend::fresh_iri::used_full_iris_with_prefix(text, &stem_prefix);
+    let mut namespace = format!("{stem_prefix}#");
     let mut nonce = 0u64;
-    while text.contains(namespace.trim_end_matches('#')) {
+    loop {
+        let stem = namespace.trim_end_matches('#');
+        let collides = text.contains(stem)
+            || used
+                .iter()
+                .any(|iri| iri.starts_with(&namespace) || namespace.starts_with(iri.as_str()));
+        if !collides {
+            return namespace;
+        }
         nonce += 1;
-        namespace = format!("http://km.invalid/{base}{nonce}#");
+        namespace = format!("{stem_prefix}{nonce}#");
     }
-    namespace
 }
 
 /// The source extended with one probe class `P ≡ {a}` per named individual,
@@ -1499,6 +1509,7 @@ pub fn classify_extended(
             "route {route:?} is not a {what}-safe production oracle; use auto"
         )));
     }
+    let _synth_root = crate::frontend::synthetic::enter_fresh();
     super::validate_user_input(ont)?;
     let prepared = super::input::prepare(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
@@ -1615,7 +1626,10 @@ pub fn classify_extended(
         None
     };
     let separate_data_run = !data_roles.is_empty()
-        && (need_ind_probes || property_probes.is_some() || want_model_abox)
+        && (need_ind_probes
+            || property_probes.is_some()
+            || want_model_abox
+            || text.contains("DLSafeRule("))
         && std::env::var_os("KM_COMBINED_DATA_PROBES").is_none();
     let data_probes = if data_roles.is_empty() {
         None
@@ -1640,9 +1654,32 @@ pub fn classify_extended(
         std::env::set_var("KM_EXPORT_ABOX_ONLY", "1");
     }
     let _free = (!separate_data_run && data_probes.is_some()).then(FreeDatatypes::enable);
+    let mut main_synth = crate::frontend::synthetic::SyntheticEntities::default();
+    main_synth.add_probe_classes(probes.iter().map(|(p, _)| p.as_str()));
+    if let Some(ref tp) = top_probe {
+        main_synth.add_probe_classes([tp.as_str()]);
+    }
+    if !separate_prop_run {
+        if let Some((_, ref pp)) = property_probes {
+            main_synth.add_probe_classes(pp.probe_iris());
+            if let Some(filler) = pp.filler_iri() {
+                main_synth.add_probe_filler(filler);
+            }
+        }
+    }
+    if let Some(ref ap) = abox_probes {
+        main_synth.add_probe_classes(ap.probe_iris());
+    }
+    if !separate_data_run {
+        if let Some((_, ref dp)) = data_probes {
+            main_synth.add_probe_classes(dp.probe_iris());
+            main_synth.add_data_probe_datatype(dp.free_datatype_iri());
+        }
+    }
     let main_res = if extension.is_empty() {
         super::classify_with_evidence(cfg, ont).map(|ev| ev.classification)
     } else {
+        let _main_probe_synth = crate::frontend::synthetic::enter(&main_synth);
         classify_probe_source(cfg, &text, &extension, "-probes.ofn")
     };
     drop(_free);
@@ -1651,6 +1688,7 @@ pub fn classify_extended(
     } else {
         None
     };
+    let _suppress_secondary_export = caller_export_active.then(SuppressExport::enter);
     let mut classification = main_res?;
     let individual_probes: HashSet<&str> = probes.iter().map(|(probe, _)| probe.as_str()).collect();
     let top_classes = match &top_probe {
@@ -1678,6 +1716,10 @@ pub fn classify_extended(
         let (ext_d, abox_pd) =
             super::abox_rows::extension(&text, &roles, &individuals, false, true);
         diff_ext.push_str(&ext_d);
+        let mut diff_synth = crate::frontend::synthetic::SyntheticEntities::default();
+        diff_synth.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+        diff_synth.add_probe_classes(abox_pd.probe_iris());
+        let _synth = crate::frontend::synthetic::enter(&diff_synth);
         let mut diff_cls =
             classify_probe_source(cfg, &text, &diff_ext, "-abox-diff-probes.ofn")?;
         let individual_of: BTreeMap<String, String> = ind_probes.into_iter().collect();
@@ -1692,6 +1734,10 @@ pub fn classify_extended(
                     Some(super::data_properties::DataPropertyHierarchy::default())
                 } else {
                     let _free = FreeDatatypes::enable();
+                    let mut data_synth = crate::frontend::synthetic::SyntheticEntities::default();
+                    data_synth.add_probe_classes(data_probes.probe_iris());
+                    data_synth.add_data_probe_datatype(data_probes.free_datatype_iri());
+                    let _synth = crate::frontend::synthetic::enter(&data_synth);
                     let mut data_cls =
                         classify_probe_source(cfg, &text, &data_ext, "-data-probes.ofn")?;
                     drop(_free);
@@ -1722,8 +1768,15 @@ pub fn classify_extended(
                 if !classification.consistent {
                     Some(super::properties::PropertyHierarchy::default())
                 } else {
-                    let mut prop_cls =
-                        classify_probe_source(cfg, &text, &prop_ext, "-prop-probes.ofn")?;
+                    let mut prop_synth = crate::frontend::synthetic::SyntheticEntities::default();
+                    prop_synth.add_probe_classes(property_probes.probe_iris());
+                    if let Some(filler) = property_probes.filler_iri() {
+                        prop_synth.add_probe_filler(filler);
+                    }
+                    let mut prop_cls = {
+                        let _synth = crate::frontend::synthetic::enter(&prop_synth);
+                        classify_probe_source(cfg, &text, &prop_ext, "-prop-probes.ofn")?
+                    };
                     let foreign = |_: &str| false;
                     let mut hierarchy =
                         super::properties::split(&mut prop_cls, &property_probes, &foreign)?;
@@ -1801,6 +1854,10 @@ pub fn classify_extended(
                     &plan,
                 );
                 if !res_ext.is_empty() {
+                    let mut res_synth = crate::frontend::synthetic::SyntheticEntities::default();
+                    res_synth.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+                    res_synth.add_probe_classes(abox_p.probe_iris());
+                    let _synth = crate::frontend::synthetic::enter(&res_synth);
                     let mut abox_cls =
                         classify_probe_source(cfg, &text, &res_ext, "-abox-val-probes.ofn")?;
                     require_consistent_probe_run(&abox_cls, "residual VALUE probes")?;
@@ -1821,6 +1878,10 @@ pub fn classify_extended(
                     &plan,
                 );
                 if !res_ext.is_empty() {
+                    let mut res_synth = crate::frontend::synthetic::SyntheticEntities::default();
+                    res_synth.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+                    res_synth.add_probe_classes(abox_p.probe_iris());
+                    let _synth = crate::frontend::synthetic::enter(&res_synth);
                     let mut abox_cls =
                         classify_probe_source(cfg, &text, &res_ext, "-abox-diff-probes.ofn")?;
                     require_consistent_probe_run(&abox_cls, "residual DIFFERENT probes")?;
@@ -1837,13 +1898,18 @@ pub fn classify_extended(
             };
         } else if values && different {
             let (ind_ext, ind_probes) = individual_extension(&text, &individuals);
-            let individual_of: BTreeMap<String, String> = ind_probes.into_iter().collect();
             let mut val_ext = ind_ext.clone();
             let (ext_v, abox_pv) =
                 super::abox_rows::extension(&text, &roles, &individuals, true, false);
             val_ext.push_str(&ext_v);
-            let mut val_cls =
-                classify_probe_source(cfg, &text, &val_ext, "-abox-val-probes.ofn")?;
+            let mut val_cls = {
+                let mut s = crate::frontend::synthetic::SyntheticEntities::default();
+                s.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+                s.add_probe_classes(abox_pv.probe_iris());
+                let _synth = crate::frontend::synthetic::enter(&s);
+                classify_probe_source(cfg, &text, &val_ext, "-abox-val-probes.ofn")?
+            };
+            let individual_of: BTreeMap<String, String> = ind_probes.iter().cloned().collect();
             require_consistent_probe_run(&val_cls, "VALUE probes")?;
             let val_rows = super::abox_rows::split(&mut val_cls, &abox_pv, &individual_of)?;
 
@@ -1851,8 +1917,13 @@ pub fn classify_extended(
             let (ext_d, abox_pd) =
                 super::abox_rows::extension(&text, &roles, &individuals, false, true);
             diff_ext.push_str(&ext_d);
-            let mut diff_cls =
-                classify_probe_source(cfg, &text, &diff_ext, "-abox-diff-probes.ofn")?;
+            let mut diff_cls = {
+                let mut s = crate::frontend::synthetic::SyntheticEntities::default();
+                s.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+                s.add_probe_classes(abox_pd.probe_iris());
+                let _synth = crate::frontend::synthetic::enter(&s);
+                classify_probe_source(cfg, &text, &diff_ext, "-abox-diff-probes.ofn")?
+            };
             require_consistent_probe_run(&diff_cls, "DIFFERENT probes")?;
             let diff_rows = super::abox_rows::split(&mut diff_cls, &abox_pd, &individual_of)?;
             abox = super::abox_rows::AboxRows {
@@ -1864,8 +1935,13 @@ pub fn classify_extended(
             let (ext2, abox_p) =
                 super::abox_rows::extension(&text, &roles, &individuals, values, different);
             abox_ext.push_str(&ext2);
-            let mut abox_cls =
-                classify_probe_source(cfg, &text, &abox_ext, "-abox-probes.ofn")?;
+            let mut abox_cls = {
+                let mut s = crate::frontend::synthetic::SyntheticEntities::default();
+                s.add_probe_classes(ind_probes.iter().map(|(p, _)| p.as_str()));
+                s.add_probe_classes(abox_p.probe_iris());
+                let _synth = crate::frontend::synthetic::enter(&s);
+                classify_probe_source(cfg, &text, &abox_ext, "-abox-probes.ofn")?
+            };
             require_consistent_probe_run(&abox_cls, "VALUE/DIFFERENT probes")?;
             let individual_of: BTreeMap<String, String> = ind_probes.into_iter().collect();
             abox = super::abox_rows::split(&mut abox_cls, &abox_p, &individual_of)?;
@@ -2018,6 +2094,27 @@ fn require_consistent_probe_run(
     )))
 }
 
+/// Temporarily removes `KM_EXPORT_MODEL_ACTIVE` while secondary extended-query
+/// probe runs execute after the primary classification has already captured the
+/// session model, restoring it on drop.
+struct SuppressExport(Option<std::ffi::OsString>);
+
+impl SuppressExport {
+    fn enter() -> Self {
+        let prev = std::env::var_os("KM_EXPORT_MODEL_ACTIVE");
+        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+        SuppressExport(prev)
+    }
+}
+
+impl Drop for SuppressExport {
+    fn drop(&mut self) {
+        if let Some(val) = self.0.take() {
+            std::env::set_var("KM_EXPORT_MODEL_ACTIVE", val);
+        }
+    }
+}
+
 /// Sets `KM_UNKNOWN_DATATYPES=free` for the probe run of the data property
 /// probes and restores the caller's value when dropped.
 struct FreeDatatypes(Option<std::ffi::OsString>);
@@ -2073,6 +2170,9 @@ fn classify_probe_source(
                 eprintln!("KM_TIMING probe run: positive EL ABox certificate declined; general route");
             }
             let guard = format!("{}guard", fresh_namespace_for(text, "guard"));
+            let mut guard_synth = crate::frontend::synthetic::SyntheticEntities::default();
+            guard_synth.add_roles([guard.as_str()]);
+            let _guard_scope = crate::frontend::synthetic::enter(&guard_synth);
             let guarded = format!(
                 "{extension}Declaration(ObjectProperty(<{guard}>))\nObjectPropertyRange(<{guard}> owl:Thing)\n"
             );
@@ -2093,7 +2193,8 @@ fn range_run(
     probes: &super::properties::PropertyProbes,
     hierarchy: &super::properties::PropertyHierarchy,
 ) -> Result<Vec<[String; 2]>, OrchestrateError> {
-    let (assertions, pairs) = super::properties::range_extension(text, probes, hierarchy);
+    let (assertions, pairs, synthetic_range_inds) =
+        super::properties::range_extension(text, probes, hierarchy);
     if pairs.is_empty() {
         return Ok(Vec::new());
     }
@@ -2106,6 +2207,10 @@ fn range_run(
     // The rewrite is the validated source plus fresh named individuals, one
     // assertion of a source object property per pair, and probe classes that
     // name only those individuals.
+    let mut range_synth = crate::frontend::synthetic::SyntheticEntities::default();
+    range_synth.add_probe_classes(individual_probes.iter().map(|(p, _)| p.as_str()));
+    range_synth.add_individuals(synthetic_range_inds.iter());
+    let _synth = crate::frontend::synthetic::enter(&range_synth);
     let classification = classify_probe_source(cfg, text, &extension, "-ranges.ofn")?;
     if !classification.consistent {
         return Err(OrchestrateError::InvalidOntology(

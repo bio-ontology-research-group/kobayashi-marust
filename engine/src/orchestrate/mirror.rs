@@ -74,7 +74,7 @@ use super::{Classification, Config, OrchestrateError};
 pub const PROXY_IRI_PREFIX: &str = "urn:km:mirror-proxy:";
 /// The engine-internal spelling of `PROXY_IRI_PREFIX` (`IriRegistry::short`
 /// keeps everything after the first colon of a `urn:` IRI). `Reasoner`'s
-/// `KM_QUERY_EXCLUDE_PREFIX` filter matches internal names, not IRIs.
+/// `KM_QUERY_EXCLUDE_FILE` filter matches internal names, not IRIs.
 const PROXY_INTERNAL_PREFIX: &str = "km:mirror-proxy:";
 
 /// The arm the projections are classified with. `ht_bridge` is the Konclude
@@ -1253,7 +1253,7 @@ struct Taxonomy {
     base_pairs: usize,
 }
 
-fn index(classification: &Classification) -> Taxonomy {
+fn index(classification: &Classification, proxies: &HashSet<&str>) -> Taxonomy {
     let mut taxonomy = Taxonomy {
         consistent: classification.consistent,
         base_base: HashMap::new(),
@@ -1266,8 +1266,8 @@ fn index(classification: &Classification) -> Taxonomy {
     for pair in &classification.subsumptions {
         let (left, right) = (&pair[0], &pair[1]);
         let (lp, rp) = (
-            left.starts_with(PROXY_IRI_PREFIX),
-            right.starts_with(PROXY_IRI_PREFIX),
+            proxies.contains(left.as_str()),
+            proxies.contains(right.as_str()),
         );
         match (lp, rp) {
             (false, false) => {
@@ -1350,7 +1350,7 @@ impl Fragment {
 /// neighbour slice over the base signature, or `None` when they agree. Both
 /// the base pair relation and the unsatisfiable base classes must match
 /// element for element; only proxy names may differ between the two.
-fn base_disagreement(base: &Taxonomy, slice: &Taxonomy) -> Option<String> {
+fn base_disagreement(base: &Taxonomy, slice: &Taxonomy, proxies: &HashSet<&str>) -> Option<String> {
     for (subject, supers) in &base.base_base {
         match slice.base_base.get(subject) {
             None => return Some(format!("slice lost every super of {subject}")),
@@ -1374,12 +1374,12 @@ fn base_disagreement(base: &Taxonomy, slice: &Taxonomy) -> Option<String> {
     let base_unsat: BTreeSet<&String> = base
         .unsat
         .iter()
-        .filter(|c| !c.starts_with(PROXY_IRI_PREFIX))
+        .filter(|c| !proxies.contains(c.as_str()))
         .collect();
     let slice_unsat: BTreeSet<&String> = slice
         .unsat
         .iter()
-        .filter(|c| !c.starts_with(PROXY_IRI_PREFIX))
+        .filter(|c| !proxies.contains(c.as_str()))
         .collect();
     if base_unsat != slice_unsat {
         let missing = base_unsat.difference(&slice_unsat).next();
@@ -1408,7 +1408,8 @@ fn reconstruct(
     // must agree on the base signature *exactly* — not merely in cardinality.
     // A disagreement means one of the two classifications lost or invented a
     // base consequence, and the reconstruction is built on both.
-    if let Some(detail) = base_disagreement(base, slice) {
+    let proxy_set: HashSet<&str> = fragment.mirrors.iter().map(|m| m.proxy.as_str()).collect();
+    if let Some(detail) = base_disagreement(base, slice, &proxy_set) {
         return Err(Premise::BaseTaxonomyDisagreement(detail));
     }
     // A proxy can never fall below a base class under the certified premises;
@@ -1543,7 +1544,8 @@ impl IncrementalProjection {
         &self,
         slice_classification: &Classification,
     ) -> Option<Classification> {
-        let slice = index(slice_classification);
+        let proxy_set: HashSet<&str> = self.fragment.mirrors.iter().map(|m| m.proxy.as_str()).collect();
+        let slice = index(slice_classification, &proxy_set);
         reconstruct(&self.fragment, &slice, &slice).ok()
     }
 }
@@ -1669,15 +1671,17 @@ pub fn try_classify(cfg: &Config, ont: &Path) -> Result<Option<Classification>, 
 
     let base_path = TempPath::new(".mirror-base.ofn");
     let slice_path = TempPath::new(".mirror-slice.ofn");
-    let retain_path = TempPath::new(".mirror-retain.txt");
+    let exclude_path = TempPath::new(".mirror-exclude.txt");
     write_projections(&text, &fragment, base_path.path(), slice_path.path())?;
     {
-        let mut retain = BufWriter::new(File::create(retain_path.path())?);
-        for proxy in &fragment.selected_proxies {
-            let internal = proxy.trim_start_matches(PROXY_IRI_PREFIX);
-            writeln!(retain, "{PROXY_INTERNAL_PREFIX}{internal}")?;
+        let mut exclude = BufWriter::new(File::create(exclude_path.path())?);
+        for mirror in &fragment.mirrors {
+            if !fragment.selected_proxies.contains(&mirror.proxy) {
+                let internal = mirror.proxy.trim_start_matches(PROXY_IRI_PREFIX);
+                writeln!(exclude, "{PROXY_INTERNAL_PREFIX}{internal}")?;
+            }
         }
-        retain.flush()?;
+        exclude.flush()?;
     }
     drop(text);
 
@@ -1688,20 +1692,6 @@ pub fn try_classify(cfg: &Config, ont: &Path) -> Result<Option<Classification>, 
     // The projections run on a route this module selects (`PROJECTION_ROUTE`),
     // not one a caller forced, also when `try_classify` is the outermost call.
     let _internal = super::InternalRoute::enter();
-    // The slice projection is an ELI terminology with a transitive mirror role,
-    // and the reconstruction needs it classified EXACTLY: an existential
-    // consequence reached through the mirror role's inverse (`X ⊑ ∃R.F` where
-    // `F` is conjunction-defined through `R⁻`) is a real entailment that the
-    // consequence-based arm does not derive. The Konclude bridge is the arm
-    // that is complete on this fragment and answers-or-defers, so the
-    // projection is routed to it and a defer is a refusal, not a fallback.
-    //
-    // `MirrorProxyConservativeExtension.oldEntails_iff_sliceEntails` proves
-    // that adding these fresh one-way/exact proxy predicates preserves every
-    // old-signature subsumption. The slice taxonomy therefore already is the
-    // exact base taxonomy; classifying the proxy-free projection a second time
-    // cannot strengthen the result. Keep the former dynamic cross-check behind
-    // an explicit diagnostic switch for same-binary differential measurements.
     let double_check = std::env::var_os("KM_MIRROR_DOUBLE_CHECK").is_some();
     let base = double_check.then(|| {
         let _route = EnvVar::set("KM_ROUTE", PROJECTION_ROUTE);
@@ -1711,10 +1701,12 @@ pub fn try_classify(cfg: &Config, ont: &Path) -> Result<Option<Classification>, 
     });
     let slice = {
         let _route = EnvVar::set("KM_ROUTE", PROJECTION_ROUTE);
-        let _exclude = EnvVar::set("KM_QUERY_EXCLUDE_PREFIX", PROXY_INTERNAL_PREFIX);
-        let _retain = EnvVar::set(
-            "KM_QUERY_RETAIN_FILE",
-            &retain_path.path().to_string_lossy(),
+        let _exclude = EnvVar::set(
+            "KM_QUERY_EXCLUDE_FILE",
+            &exclude_path.path().to_string_lossy(),
+        );
+        let _synth = crate::frontend::synthetic::enter_fresh_classes(
+            fragment.mirrors.iter().map(|m| m.proxy.as_str()),
         );
         super::classify(cfg, slice_path.path())
     };
@@ -1750,8 +1742,9 @@ pub fn try_classify(cfg: &Config, ont: &Path) -> Result<Option<Classification>, 
         }
     ));
 
-    let slice = index(&slice);
-    let base = base.as_ref().map(index);
+    let proxy_set: HashSet<&str> = fragment.mirrors.iter().map(|m| m.proxy.as_str()).collect();
+    let slice = index(&slice, &proxy_set);
+    let base = base.as_ref().map(|b| index(b, &proxy_set));
     if let Some(base) = &base {
         timing(format_args!(
             "base pairs {} / slice base pairs {}",

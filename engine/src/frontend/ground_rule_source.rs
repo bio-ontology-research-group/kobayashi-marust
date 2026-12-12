@@ -13,10 +13,18 @@ pub struct GroundedRuleSource {
     pub source_rules: u64,
     pub instances: usize,
     pub private_classes: BTreeSet<String>,
+    pub private_individuals: BTreeSet<String>,
+    pub private_roles: BTreeSet<String>,
 }
 
-static CACHED_GROUNDED_SOURCE: Mutex<Option<(Arc<str>, usize, Result<GroundedRuleSource, String>)>> =
-    Mutex::new(None);
+static CACHED_GROUNDED_SOURCE: Mutex<
+    Option<(
+        Arc<str>,
+        usize,
+        super::synthetic::SyntheticEntities,
+        Result<GroundedRuleSource, String>,
+    )>,
+> = Mutex::new(None);
 fn render(node: &Node<'_>) -> String {
     match node {
         Node::Atom(s) => s.to_string(),
@@ -132,17 +140,20 @@ fn retained_axiom(node: &Node<'_>, definitions:&mut BTreeMap<String,String>,
 
 pub fn compile(text: &str, max_instances: usize) -> Result<GroundedRuleSource, String> {
     if text.len() > 1024 * 1024 * 1024 { return Err("ground-rule source exceeds its size bound".into()); }
-    if let Some((_, _, cached)) = CACHED_GROUNDED_SOURCE
+    let active_synth = super::synthetic::current();
+    if let Some((_, _, _, cached)) = CACHED_GROUNDED_SOURCE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
-        .filter(|(src, max_inst, _)| *max_inst == max_instances && &**src == text)
+        .filter(|(src, max_inst, synth, _)| {
+            *max_inst == max_instances && synth == &active_synth && &**src == text
+        })
     {
         return cached.clone();
     }
     let result = compile_uncached(text, max_instances);
     *CACHED_GROUNDED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some((Arc::from(text), max_instances, result.clone()));
+        Some((Arc::from(text), max_instances, active_synth, result.clone()));
     result
 }
 
@@ -224,7 +235,7 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             scan.observe(node);
         }
     }).map_err(|e|e.0)?;
-    let active_skolems = super::lenient::active_skolem_anon_iris();
+    let active_skolems = super::synthetic::current().skolem_individuals;
     let source_prefixes = if !active_skolems.is_empty() {
         super::fresh_iri::parse_prefixes(text)
     } else {
@@ -578,11 +589,34 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
     // source's prefixed names as full IRIs. Spell them back as the source does.
     let compiled = if normalized.is_some() { respell_as_source(&compiled, original) } else { compiled };
     if let Some(path) = std::env::var_os("KM_GROUND_DUMP") { let _ = std::fs::write(path, &compiled); }
+    let mut private_individuals: BTreeSet<String> = BTreeSet::new();
+    if !plan.anchor.is_empty() {
+        if let Some(iri) = generated.get(&plan.anchor) {
+            private_individuals.insert(iri.trim_matches(['<', '>']).to_owned());
+        }
+    }
+    let mut private_roles: BTreeSet<String> = plan
+        .links
+        .values()
+        .chain(plan.cover.iter())
+        .filter_map(|n| generated.get(n).map(|iri| iri.trim_matches(['<', '>']).to_owned()))
+        .collect();
+    if !chain_rules.is_empty() && !names.is_empty() {
+        for chain in &chain_rules {
+            for (fresh, _) in &chain.loops {
+                if let Some(iri) = generated.get(fresh) {
+                    private_roles.insert(iri.trim_matches(['<', '>']).to_owned());
+                }
+            }
+        }
+    }
     Ok(GroundedRuleSource{text:compiled,
         source_rules:source.rule_axioms,instances:plan.instances + paths.instances,
         private_classes:definitions.values().chain(paths.domain.iter()).map(|n|generated[n].trim_matches(['<','>']).to_owned())
             .chain(assertion_definitions.values().map(|n|n.trim_matches(['<','>']).to_owned()))
-            .chain(chain_private).collect()})
+            .chain(chain_private).collect(),
+        private_individuals,
+        private_roles})
 }
 fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String,String> {
     let role=|r:&Role| match r {

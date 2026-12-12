@@ -191,11 +191,20 @@ pub struct DataPropertyProbes {
     probes: BTreeMap<String, Probe>,
     names: Vec<String>,
     pairs: bool,
+    free_datatype: String,
 }
 
 impl DataPropertyProbes {
     pub(super) fn is_probe(&self, name: &str) -> bool {
         self.probes.contains_key(name)
+    }
+
+    pub(crate) fn probe_iris(&self) -> impl Iterator<Item = &str> {
+        self.probes.keys().map(String::as_str)
+    }
+
+    pub(crate) fn free_datatype_iri(&self) -> &str {
+        &self.free_datatype
     }
 }
 
@@ -203,7 +212,8 @@ impl DataPropertyProbes {
 /// The probe run reads it under `--unknown-datatypes=free`.
 pub(crate) fn extension(text: &str, properties: &[String]) -> (String, DataPropertyProbes) {
     let ns = fresh_namespace_for(text, "dataproperties");
-    let literal = format!("\"v\"^^<{ns}free>");
+    let free_datatype = format!("{ns}free");
+    let literal = format!("\"v\"^^<{free_datatype}>");
     let mut out = String::with_capacity(properties.len() * 320 + 128);
     let mut probes = BTreeMap::new();
     let thing = format!("{ns}thing");
@@ -230,7 +240,7 @@ pub(crate) fn extension(text: &str, properties: &[String]) -> (String, DataPrope
             }
         }
     }
-    (out, DataPropertyProbes { probes, names, pairs })
+    (out, DataPropertyProbes { probes, names, pairs, free_datatype })
 }
 
 /// Remove the data property probes from the classification and read the

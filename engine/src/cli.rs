@@ -129,6 +129,12 @@ struct OfnMeta {
     nominal_abox: crate::json_io::NominalAboxMeta,
     #[serde(skip_serializing_if = "Option::is_none")]
     separable_abox_export: Option<crate::frontend::SeparableAboxExport>,
+    #[serde(skip_serializing_if = "crate::frontend::synthetic::SyntheticEntities::is_empty")]
+    synthetic: crate::frontend::synthetic::SyntheticEntities,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    synthetic_classes: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    ground_private_classes: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     synthetic_individuals: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -368,6 +374,9 @@ pub fn run_ofn(args: &[String]) {
                 crate::json_io::NominalAboxMeta::default()
             },
             separable_abox_export: result.separable_abox_export,
+            synthetic: result.synthetic,
+            synthetic_classes: result.synthetic_classes,
+            ground_private_classes: result.ground_private_classes,
             synthetic_individuals: result.synthetic_individuals,
             synthetic_roles: result.synthetic_roles,
         };
@@ -602,6 +611,7 @@ pub fn run_elc() {
 // ---------------------------------------------------------------------------
 
 pub fn run_incremental() {
+    crate::routing::strip_worker_only_environment();
     if crate::orchestrate::classification_check::enabled()
         || std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
         eprintln!("Strict classification checking does not certify normalized sessions; normalized clauses do not retain the original OWL source; no answer published");
@@ -619,6 +629,7 @@ pub fn run_incremental() {
 
 /// Source-level incremental OWL Functional Syntax session used by OWLAPI.
 pub fn run_source_incremental() {
+    crate::routing::strip_worker_only_environment();
     if std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
         eprintln!("Strict finite-cover checking supports outer classify, not source sessions; no answer published");
         exit(3);

@@ -2,8 +2,8 @@
 //!
 //! For an ontology `O` without `SameIndividual`, `HasKey`, non-tautological uses
 //! of `owl:topObjectProperty`, positive nominals (outside closed value-partition
-//! definitions whose defined class never occurs positively elsewhere, and query
-//! probe definitions in `http://km.invalid/`), or positive `ObjectMaxCardinality`
+//! definitions whose defined class never occurs positively elsewhere, and tracked
+//! query probe definitions), or positive `ObjectMaxCardinality`
 //! / `ObjectExactCardinality` with bound >= 1, every consistent model can be
 //! forest-unravelled from the named individuals `N` so that anonymous existential
 //! witnesses never merge with named individuals or connect two distinct named
@@ -141,7 +141,12 @@ fn mentions_universal_role(node: &Node<'_>) -> bool {
     }
 }
 
-fn mentions_disqualifying_construct(node: &Node<'_>, data_gen: &mut bool) -> bool {
+fn mentions_disqualifying_construct(
+    node: &Node<'_>,
+    data_gen: &mut bool,
+    probe_classes: &BTreeSet<String>,
+    prefixes: &[(String, String)],
+) -> bool {
     let Node::List(head, args) = node else {
         return matches!(node, Node::Atom(token) if is_universal_role_token(token));
     };
@@ -154,11 +159,15 @@ fn mentions_disqualifying_construct(node: &Node<'_>, data_gen: &mut bool) -> boo
             return false;
         }
         "EquivalentClasses" => {
-            let plain: Vec<&Node<'_>> =
-                args.iter().filter(|arg| arg.head() != Some("Annotation")).collect();
-            if let Some(Node::Atom(first)) = plain.first() {
-                if first.starts_with("<http://km.invalid/") {
-                    return false;
+            if !probe_classes.is_empty() {
+                let plain: Vec<&Node<'_>> =
+                    args.iter().filter(|arg| arg.head() != Some("Annotation")).collect();
+                if let Some(Node::Atom(first)) = plain.first() {
+                    let full = super::fresh_iri::expand_token(first, prefixes)
+                        .unwrap_or_else(|| first.trim_matches(['<', '>']).to_string());
+                    if probe_classes.contains(&full) {
+                        return false;
+                    }
                 }
             }
         }
@@ -173,11 +182,14 @@ fn mentions_disqualifying_construct(node: &Node<'_>, data_gen: &mut bool) -> boo
                     return false;
                 }
             }
-            return args.iter().any(|a| mentions_disqualifying_construct(a, data_gen));
+            return args
+                .iter()
+                .any(|a| mentions_disqualifying_construct(a, data_gen, probe_classes, prefixes));
         }
         _ => {}
     }
-    args.iter().any(|a| mentions_disqualifying_construct(a, data_gen))
+    args.iter()
+        .any(|a| mentions_disqualifying_construct(a, data_gen, probe_classes, prefixes))
 }
 
 fn extract_nominal_union(concept: &Concept, named: &BTreeSet<String>) -> Option<BTreeSet<String>> {
@@ -203,7 +215,9 @@ fn literal_identity_key(literal: &str) -> Option<String> {
         .or_else(|| super::data_rules::exact_rule_literal(literal).then(|| literal.to_owned()))
 }
 
-static CACHED_ROLE_BOUND: Mutex<Option<(Arc<str>, Option<NamedRoleBound>)>> = Mutex::new(None);
+static CACHED_ROLE_BOUND: Mutex<
+    Option<(Arc<str>, super::synthetic::SyntheticEntities, Option<NamedRoleBound>)>,
+> = Mutex::new(None);
 
 impl NamedRoleBound {
     pub fn bound_disabled() -> bool {
@@ -219,33 +233,46 @@ impl NamedRoleBound {
         if Self::bound_disabled() {
             return nrb_decline(line!());
         }
+        let active_synth = super::synthetic::current();
         if text.len() <= 16 * 1024 * 1024 {
-            if let Some((_, cached)) = CACHED_ROLE_BOUND
+            if let Some((_, _, cached)) = CACHED_ROLE_BOUND
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .as_ref()
-                .filter(|(src, _)| &**src == text)
+                .filter(|(src, synth, _)| synth == &active_synth && &**src == text)
             {
                 return cached.clone();
             }
         }
-        let result = Self::compute_uncached(text);
+        let result = Self::compute_uncached(text, &active_synth);
         if text.len() <= 16 * 1024 * 1024 {
             *CACHED_ROLE_BOUND.lock().unwrap_or_else(|e| e.into_inner()) =
-                Some((Arc::from(text), result.clone()));
+                Some((Arc::from(text), active_synth, result.clone()));
         }
         result
     }
 
-    fn compute_uncached(text: &str) -> Option<Self> {
+    fn compute_uncached(text: &str, active_synth: &super::synthetic::SyntheticEntities) -> Option<Self> {
         let mut has_disqualifying = false;
         let mut data_gen = false;
         let mut raw_rbox = RawRbox::default();
         let mut profile = super::profile::SourceProfileBuilder::new();
         let mut raw_data_assertions: Vec<(String, String, String)> = Vec::new();
         let mut registry = IriRegistry::new();
+        let source_prefixes = if !active_synth.probe_classes.is_empty()
+            || !active_synth.skolem_individuals.is_empty()
+        {
+            super::fresh_iri::parse_prefixes(text)
+        } else {
+            Vec::new()
+        };
         let mut ontology = super::parse::parse_axioms_observed(&mut registry, text, |node| {
-            if mentions_disqualifying_construct(node, &mut data_gen) {
+            if mentions_disqualifying_construct(
+                node,
+                &mut data_gen,
+                &active_synth.probe_classes,
+                &source_prefixes,
+            ) {
                 has_disqualifying = true;
             }
             raw_rbox.observe(node);
@@ -273,14 +300,9 @@ impl NamedRoleBound {
             return nrb_decline(line!());
         }
         let rbox = raw_rbox.resolve(&mut registry);
-        let active_skolems = super::lenient::active_skolem_anon_iris();
-        let source_prefixes = if !active_skolems.is_empty() {
-            super::fresh_iri::parse_prefixes(text)
-        } else {
-            Vec::new()
-        };
+        let active_skolems = &active_synth.skolem_individuals;
         let mut named: BTreeSet<String> = profile
-            .rule_individual_names_excluding(&active_skolems, |raw| {
+            .rule_individual_names_excluding(active_skolems, |raw| {
                 super::fresh_iri::expand_token(raw, &source_prefixes)
                     .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
             })
@@ -310,7 +332,7 @@ impl NamedRoleBound {
         let is_probe_class = |name: &str| -> bool {
             full_iris
                 .get(name)
-                .is_some_and(|iri| iri.starts_with("http://km.invalid/"))
+                .is_some_and(|iri| active_synth.probe_classes.contains(iri))
         };
 
         // Pass 1: identify probe axioms and value-partition candidate classes.
@@ -362,7 +384,7 @@ impl NamedRoleBound {
                     count_probes(rhs, &is_probe_class, &mut rhs_probes);
                     if rhs_probes
                         .keys()
-                        .all(|p| full_iris.get(p).is_some_and(|iri| iri.ends_with("#filler")))
+                        .all(|p| full_iris.get(p).is_some_and(|iri| active_synth.probe_fillers.contains(iri)))
                     {
                         skip_axiom[idx] = true;
                         continue;
@@ -796,7 +818,7 @@ impl NamedRoleBound {
                                 // in THIS run on its anchor individual occurs
                                 // in rule atoms only and derives no edge.
                                 let part_flag = matches!(c, Concept::Name(name)
-                                    if super::rule_components::is_active_part_class(&registry.full_iri(name)));
+                                    if active_synth.rule_part_classes.contains(&registry.full_iri(name)));
                                 if matches!(term, RuleTerm::Ind(_)) && !part_flag {
                                     return nrb_decline(line!());
                                 }
