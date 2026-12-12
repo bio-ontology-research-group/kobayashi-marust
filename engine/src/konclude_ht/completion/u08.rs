@@ -726,6 +726,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .clear_processing_restriction_flags(
                         super::satexp_absorb::VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS,
                     );
+            } else if succ_indi.is_some()
+                && super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
+                    calc_alg_context
+                        .process_context()
+                        .node(*process_indi)
+                        .processing_restriction_flags(),
+                )
+            {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(succ_indi)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                    );
             }
             // addIndividualToProcessingQueue(succIndi). The faithful router runs for its
             // flag bookkeeping, then the successor is enqueued so
@@ -4845,6 +4859,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED
                             | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                     )
+                && self.is_generating_concept_satisfiable_cached_absorpable(
+                    process_indi,
+                    con_des,
+                    calc_alg_context,
+                )
             {
                 self.saturation_cached_absorbed_generating_count += 1; // STATINC(SATCACHEDABSORBEDGENERATINGCONCEPTSCOUNT)
                 self.add_satisfiable_cached_absorbed_generating_concept(
@@ -4958,11 +4977,24 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return;
             }
-            let source_is_low_nominal = {
+            let (source_is_low_nominal, clear_anc_sat_block) = {
                 let source = calc_alg_context.process_context().node(*process_indi);
-                source.is_nominal_individual_node() && source.individual_nominal_level() <= 0
+                (
+                    source.is_nominal_individual_node() && source.individual_nominal_level() <= 0,
+                    super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
+                        source.processing_restriction_flags(),
+                    ),
+                )
             };
             for successor in created_successors {
+                if clear_anc_sat_block {
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(successor)
+                        .clear_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                        );
+                }
                 if source_is_low_nominal {
                     calc_alg_context
                         .process_context_mut()

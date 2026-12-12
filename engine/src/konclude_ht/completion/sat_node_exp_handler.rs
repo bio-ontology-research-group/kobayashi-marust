@@ -790,7 +790,8 @@ impl SaturationNodeExpansionCacheHandler {
             if (negation && con_code == CCATLEAST) || (!negation && con_code == CCATMOST) {
                 let role = concept.get_role();
                 let parameter = concept.get_parameter();
-                let cardinality = parameter + if negation { 1 } else { 0 };
+                // `¬(≥n R.C)` is `≤(n - 1) R.C`, not `≤(n + 1) R.C`.
+                let cardinality = parameter - if negation { 1 } else { 0 };
                 if Self::role_successor_count(individual_process_node, role, calc_alg_context)
                     >= cardinality
                 {

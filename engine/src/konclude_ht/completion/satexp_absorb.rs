@@ -94,6 +94,30 @@ pub(crate) const VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS: Cint64 =
         | super::super::process::node::IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
         | super::super::process::node::IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED;
 
+/// `true` when an unabsorbed successor created by `apply_some_rule` or
+/// `apply_atleast_rule` from a `PRF_SATURATIONBLOCKINGCACHED` parent (not
+/// itself `PRF_ANCESTORSATURATIONBLOCKINGCACHED`) should drop
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
+///
+/// Whenever a saturation-cached node refuses successor absorption — either
+/// because a tight at-most restriction cleared
+/// `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`, or because
+/// `is_generating_concept_satisfiable_cached_absorpable` detected a
+/// cardinality restriction on an ancestor link — the successor is created
+/// specifically to test merges/clashes with the parent's ancestor. Leaving
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on it freezes it and hides clashes
+/// with choose branches or `CCIMPLTRIG` consequences (e.g. `f_0023_card_disj`).
+/// Dropping only `PRF_ANCESTORSATURATIONBLOCKINGCACHED` preserves
+/// `PRF_ANCESTORSATISFIABLECACHED` and `PRF_ANCESTORSIGNATUREBLOCKINGCACHED`
+/// for cycle blocking. `KM_HT_SATEXP_ABSORB_LEGACY=1|all|value` disables this
+/// for negative-control tests.
+pub(crate) fn should_clear_unabsorbed_ancestor_sat_block(parent_flags: Cint64) -> bool {
+    use super::super::process::node::IndividualProcessNode as N;
+    !satexp_absorb_legacy_arm("value")
+        && parent_flags & N::PRF_SATURATIONBLOCKINGCACHED != 0
+        && parent_flags & N::PRF_ANCESTORSATURATIONBLOCKINGCACHED == 0
+}
+
 /// `true` when an `∃` (or `≥1`) with these operands is answered by Konclude's
 /// VALUE shortcut in `applySOMERule` and so never reaches the
 /// satisfiable-cached absorption: one operand, positive after `negate`, whose
