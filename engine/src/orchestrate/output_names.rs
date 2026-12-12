@@ -235,19 +235,19 @@ impl SourceAbbrev {
         if self.abs_to_source.is_empty() {
             return Cow::Borrowed(abs_iri);
         }
+        if let Some(source_name) = self.abs_to_source.get(abs_iri) {
+            return Cow::Borrowed(source_name.as_str());
+        }
         if let Some(inner) = abs_iri
             .strip_prefix("ObjectInverseOf(")
             .and_then(|rest| rest.strip_suffix(')'))
         {
-            return match self.name(inner) {
-                Cow::Borrowed(_) => Cow::Borrowed(abs_iri),
-                Cow::Owned(mapped) => Cow::Owned(format!("ObjectInverseOf({mapped})")),
-            };
+            let mapped = self.name(inner);
+            if mapped.as_ref() != inner {
+                return Cow::Owned(format!("ObjectInverseOf({mapped})"));
+            }
         }
-        match self.abs_to_source.get(abs_iri) {
-            Some(source_name) => Cow::Borrowed(source_name.as_str()),
-            None => Cow::Borrowed(abs_iri),
-        }
+        Cow::Borrowed(abs_iri)
     }
 
     fn list(&self, names: &mut Vec<String>) {
@@ -483,5 +483,53 @@ Ontology(<http://ex.org/o>
         let mut same = vec![["http://a.org/y".to_string(), "http://z.org/x".to_string()]];
         abbrev.pairs(&mut same, true);
         assert_eq!(same, vec![["a:x".to_string(), "z:y".to_string()]]);
+    }
+
+    #[test]
+    fn object_inverse_of_abbreviates_when_inner_abbreviates_and_keeps_full_on_collision() {
+        let _test_env = crate::test_env::read();
+        let doc = "\
+Prefix(:=<http://ex.org/d01#>)
+Prefix(tag:=<http://ex.org/d01#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d01>
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  Declaration(ObjectProperty(<tag:p>))
+  Declaration(ObjectProperty(tag:p))
+  InverseObjectProperties(:r :s)
+)";
+        let abbrev = SourceAbbrev::from_functional_source(doc).unwrap();
+        assert_eq!(abbrev.name("http://ex.org/d01#r"), ":r");
+        assert_eq!(
+            abbrev.name("ObjectInverseOf(http://ex.org/d01#s)"),
+            "ObjectInverseOf(:s)"
+        );
+        assert_eq!(
+            abbrev.name("ObjectInverseOf(http://ex.org/d01#p)"),
+            "ObjectInverseOf(http://ex.org/d01#p)"
+        );
+        assert_eq!(
+            abbrev.name("ObjectInverseOf(tag:p)"),
+            "ObjectInverseOf(tag:p)"
+        );
+        let mut subprops = vec![
+            [
+                "http://ex.org/d01#r".to_string(),
+                "ObjectInverseOf(http://ex.org/d01#s)".to_string(),
+            ],
+            [
+                "http://ex.org/d01#s".to_string(),
+                "ObjectInverseOf(http://ex.org/d01#r)".to_string(),
+            ],
+        ];
+        abbrev.pairs(&mut subprops, false);
+        assert_eq!(
+            subprops,
+            vec![
+                [":r".to_string(), "ObjectInverseOf(:s)".to_string()],
+                [":s".to_string(), "ObjectInverseOf(:r)".to_string()],
+            ]
+        );
     }
 }
