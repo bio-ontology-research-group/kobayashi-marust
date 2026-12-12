@@ -100,6 +100,10 @@ fn missing_declaration(message: &str) -> Option<String> {
     let rest = message.strip_suffix(" but has no matching declaration")?;
     let (name, kind) = rest.rsplit_once(" is used as ")?;
     let name = &name[name.find('<')?..];
+    let inner = name.strip_prefix('<')?.strip_suffix('>')?;
+    if inner.is_empty() || inner.contains(['<', '>', '\r', '\n']) {
+        return None;
+    }
     matches!(kind, "Class" | "Datatype" | "ObjectProperty" | "DataProperty" | "AnnotationProperty" | "NamedIndividual")
         .then(|| format!("Declaration({kind}({name}))"))
 }

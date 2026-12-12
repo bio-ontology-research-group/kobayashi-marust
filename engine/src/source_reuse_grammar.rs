@@ -52,11 +52,8 @@ mod tests {
         let _test_env = crate::test_env::read();
         for gap in [" ", "\t\n\r", "# comment\n", "# comment\r\n", "# comment\r"] {
             let text=format!("Ontology(Declaration(Class(<urn:A>)){gap}SubClassOf(<urn:A> <urn:A>)) # tail\r\n");
-            // The locality scanner treats CR-only comments differently; it may
-            // decline or omit a statement. The outer check must not grant reuse.
-            let s=scan(&text);
-            if gap=="# comment\r" { if let Ok(s)=s { assert!(!outer_grammar(&text,&s)); } }
-            else { assert!(outer_grammar(&text,&s.unwrap()),"{gap:?}"); }
+            let s=scan(&text).unwrap();
+            assert!(outer_grammar(&text,&s),"{gap:?}");
         }
         let good="Ontology(Annotation(rdfs:label \"x\") Declaration(Class(<urn:A>)))";
         assert!(outer_grammar(good,&scan(good).unwrap()));
@@ -71,20 +68,32 @@ mod tests {
     }
 
     #[test]
-    fn unicode_byte_class_split_is_a_fallible_scan() {
+    fn unicode_non_fss_whitespace_declines_outer_reuse_while_utf8_prefix_succeeds() {
         let _test_env = crate::test_env::read();
-        for gap in ["\u{0085}","\u{00a0}"] {
-            let text=format!("Ontology({gap}Declaration(Class(<urn:A>)))");
-            assert!(scan(&text).is_err());
+        for gap in ["\u{0085}", "\u{00a0}"] {
+            let text = format!("Ontology({gap}Declaration(Class(<urn:A>)))");
+            if let Ok(scanned) = scan(&text) {
+                assert!(!outer_grammar(&text, &scanned), "{gap:?}");
+            }
+        }
+        // UTF-8 prefix containing 0xA0 (à = C3 A0) or 0x85 (Å = C3 85) must scan cleanly.
+        for prefix in ["\u{00e0}", "\u{00c5}"] {
+            let text = format!(
+                "Prefix({prefix}:=<http://ex.org/o#>)\nOntology(<http://ex.org/o>\nDeclaration(Class({prefix}:A))\n)"
+            );
+            let scanned = scan(&text).expect("valid UTF-8 prefix must scan cleanly");
+            assert!(outer_grammar(&text, &scanned), "{prefix:?}");
         }
     }
 
     #[test]
     fn unsupported_or_hidden_gap_tokens_decline() {
         let _test_env = crate::test_env::read();
-        for gap in ["\x0b", "\x0c", "# hidden\rUnknown()\n"] {
+        for gap in ["\x0b", "\x0c"] {
             let text=format!("Ontology(Declaration(Class(<urn:A>)){gap}Declaration(Class(<urn:B>)))");
-            assert!(!outer_grammar(&text,&scan(&text).unwrap()));
+            if let Ok(scanned) = scan(&text) {
+                assert!(!outer_grammar(&text, &scanned), "{gap:?}");
+            }
         }
         for gap in ["\u{0085}","\u{00a0}","\u{2003}"] {
             let text=format!("Ontology(Declaration(Class(<urn:A>)){gap}Declaration(Class(<urn:B>)))");

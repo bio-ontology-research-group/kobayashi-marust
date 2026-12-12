@@ -831,7 +831,7 @@ Ontology ( <http://ex.org/d09m>
         (
             "comments_between_literal_and_datatype",
             r#"Prefix(# comment 1
-:# comment 2
+: # comment 2
 =# comment 3
 <http://ex.org/d09m#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)

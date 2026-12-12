@@ -49,10 +49,12 @@ const ATOM_END: u8 = 2;
 /// VT, FF and the bytes 0x85 and 0xA0; the last two occur inside the UTF-8
 /// encoding of characters such as `à` (C3 A0), so a bare word containing one
 /// was cut inside a character and the slice panicked. `ATOM_END` adds
-/// OWL 2 functional-syntax token delimiters `(`, `)`, `<`, `"`, `#`, `=`, `^`
+/// OWL 2 functional-syntax token delimiters `(`, `)`, `<`, `"`, `=`, `^`
 /// so adjacent terminals (`Prefix(p:=<...>)`, `SubClassOf(:A<http://b>)`,
-/// `:A#comment`, `"5"^^xsd:integer`, `"5"^^ xsd:integer`, `"5"^^<http://a(b)>`)
-/// always tokenize identically to the W3C OWL 2 FSS grammar.
+/// `"5"^^xsd:integer`, `"5"^^ xsd:integer`, `"5"^^<http://a(b)>`) tokenize
+/// consistently. `#` is intentionally NOT in `ATOM_END`: it starts a comment
+/// only at token start (outside IRIs, literals, abbreviated names, and OWLAPI
+/// blank-node IDs such as `_:http://...#genid1`).
 const BYTE_CLASS: [u8; 256] = {
     let mut table = [0u8; 256];
     let mut b = 0;
@@ -61,7 +63,7 @@ const BYTE_CLASS: [u8; 256] = {
             table[b] = WHITESPACE | ATOM_END;
         } else if matches!(
             b as u8,
-            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
+            b'(' | b')' | b'<' | b'"' | b'=' | b'^'
         ) {
             table[b] = ATOM_END;
         }
@@ -400,7 +402,7 @@ mod tests {
             assert_eq!(BYTE_CLASS[b as usize] & WHITESPACE != 0, space, "{b:#x}");
             assert_eq!(
                 BYTE_CLASS[b as usize] & ATOM_END != 0,
-                space || matches!(b, b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'),
+                space || matches!(b, b'(' | b')' | b'<' | b'"' | b'=' | b'^'),
                 "{b:#x}"
             );
         }
@@ -476,7 +478,18 @@ mod tests {
             vec!["SubClassOf", "(", ":A", "<http://ex.org/B>", ")"]
         );
         assert_eq!(
-            tokenize("SubClassOf(:A#comment\n:B)"),
+            tokenize("AnnotationAssertion(rdfs:comment _:http://ex.org/o#genid1 \"note\")"),
+            vec![
+                "AnnotationAssertion",
+                "(",
+                "rdfs:comment",
+                "_:http://ex.org/o#genid1",
+                "\"note\"",
+                ")"
+            ]
+        );
+        assert_eq!(
+            tokenize("SubClassOf(:A #comment\n:B)"),
             vec!["SubClassOf", "(", ":A", ":B", ")"]
         );
         assert_eq!(

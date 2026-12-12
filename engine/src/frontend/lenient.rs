@@ -176,8 +176,8 @@ fn unescape_tilde_in_ofn_pattern_literal(tok: &str) -> Option<String> {
     let mut decoded_backslashes = 0usize;
     while i < bytes.len() {
         if bytes[i] == b'\\' && i + 1 < bytes.len() {
-            let next = bytes[i + 1];
-            if next == b'\\' {
+            let next_ch = body[i + 1..].chars().next()?;
+            if next_ch == '\\' {
                 decoded_backslashes += 1;
                 out.push_str("\\\\");
                 i += 2;
@@ -185,8 +185,8 @@ fn unescape_tilde_in_ofn_pattern_literal(tok: &str) -> Option<String> {
             }
             decoded_backslashes = 0;
             out.push('\\');
-            out.push(next as char);
-            i += 2;
+            out.push(next_ch);
+            i += 1 + next_ch.len_utf8();
             continue;
         }
         if bytes[i] == b'~' && decoded_backslashes % 2 == 1 {
@@ -419,6 +419,7 @@ struct RewriteOptions {
     no_idle_data_properties: bool,
     no_closed_enumerations: bool,
     no_free_datatype_rewrite: bool,
+    unknown_datatypes_free: bool,
 }
 
 impl RewriteOptions {
@@ -432,6 +433,7 @@ impl RewriteOptions {
             no_idle_data_properties: std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some(),
             no_closed_enumerations: std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some(),
             no_free_datatype_rewrite: std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_some(),
+            unknown_datatypes_free: super::conformance::unknown_datatypes_free(),
         }
     }
 }
@@ -646,6 +648,9 @@ fn rewrite_source_uncached(
         if !missing.is_empty() {
             let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
             for (kind, iri) in missing {
+                if iri.is_empty() || iri.contains(['<', '>', '\r', '\n']) {
+                    continue;
+                }
                 *counts.entry(kind).or_default() += 1;
                 extra_declarations.push(format!("Declaration({kind}(<{iri}>))"));
             }

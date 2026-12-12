@@ -119,11 +119,11 @@ const CLASS: [u8; 256] = {
     let mut t = [0u8; 256];
     let mut b = 0;
     while b < 256 {
-        if matches!(b, 0x09..=0x0D | 0x20 | 0x85 | 0xA0) {
+        if matches!(b, 0x09 | 0x0A | 0x0D | 0x20) {
             t[b] = WS | END;
         } else if matches!(
             b as u8,
-            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
+            b'(' | b')' | b'<' | b'"' | b'=' | b'^'
         ) {
             t[b] = END;
         }
@@ -153,7 +153,7 @@ fn lex(b: &[u8], mut i: usize) -> Option<(usize, usize)> {
             return Some((s, i));
         }
         if c == b'#' {
-            while i < n && b[i] != b'\n' {
+            while i < n && b[i] != b'\n' && b[i] != b'\r' {
                 i += 1;
             }
             continue;
