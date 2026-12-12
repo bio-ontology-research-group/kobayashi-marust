@@ -33,6 +33,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::fxhash::FxHashSet;
+
 use super::closed_enumerations::axiom_end;
 use super::free_datatypes::Names;
 use super::parse::strip_annotations;
@@ -58,6 +60,48 @@ fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
         Node::List("Annotation", _) => {}
         Node::List(_, args) => for arg in args { atoms(arg, out); },
     }
+}
+
+fn collect_atom_tokens<'a>(node: &Node<'a>, out: &mut FxHashSet<&'a str>) {
+    match node {
+        Node::Atom(token) => {
+            out.insert(token);
+        }
+        Node::List("Annotation", _) => {}
+        Node::List(_, args) => {
+            for arg in args {
+                collect_atom_tokens(arg, out);
+            }
+        }
+    }
+}
+
+/// Exact single-pass lexical prefilter for [`existence_only_tracked`].
+/// Every `used_props.insert(...)` in `existence_only_tracked` occurs inside one
+/// of these 10 OWL functional-syntax keywords (all containing `"Data"`).
+fn has_existence_only_candidate(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut pos = 0;
+    while let Some(offset) = text[pos..].find("Data") {
+        let start = pos + offset;
+        let rest = &text[start..];
+        if rest.starts_with("DataSomeValuesFrom")
+            || rest.starts_with("DataAllValuesFrom")
+            || rest.starts_with("DataMinCardinality")
+            || rest.starts_with("DataMaxCardinality")
+            || rest.starts_with("DataExactCardinality")
+            || rest.starts_with("DataPropertyRange")
+            || rest.starts_with("DataPropertyDomain")
+            || rest.starts_with("DataProperties")
+            || (rest.starts_with("DataProperty")
+                && ((start >= 10 && &bytes[start - 10..start] == b"Functional")
+                    || (start >= 3 && &bytes[start - 3..start] == b"Sub")))
+        {
+            return true;
+        }
+        pos = start + 4;
+    }
+    false
 }
 
 /// The source without the axioms of idle data properties, or `None`.
@@ -89,15 +133,28 @@ pub fn encode(text: &str) -> Option<String> {
         classes: Vec<(String, String)>,
     }
     let mut axioms: Vec<IdleAxiom<'_>> = Vec::new();
-    let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
-    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
-    let mut declared_classes: BTreeSet<String> = BTreeSet::new();
+    let mut killed: FxHashSet<String> = FxHashSet::default();
+    killed.insert(TOP.to_string());
+    killed.insert(BOTTOM.to_string());
+    let mut killed_tokens: FxHashSet<&str> = FxHashSet::default();
+    let mut declared_individuals: FxHashSet<String> = FxHashSet::default();
+    let mut declared_classes: FxHashSet<String> = FxHashSet::default();
     let end_of_ontology = loop {
         match parser.peek() {
             None => return None,
             Some(")") => {
                 let token = parser.peek()?;
                 break token.as_ptr() as usize - base;
+            }
+            Some(
+                "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation",
+            ) => {
+                parser.skip_node().ok()?;
+                continue;
             }
             Some(_) => {
                 let Ok(node) = parser.parse() else { return None };
@@ -216,13 +273,16 @@ pub fn encode(text: &str) -> Option<String> {
                     _ => {}
                 }
                 // Every name in any other axiom is in use.
-                let mut used = Vec::new();
-                atoms(&node, &mut used);
-                killed.extend(used.into_iter().filter_map(|t| names.full(t)));
+                collect_atom_tokens(&node, &mut killed_tokens);
             }
         }
     };
     if axioms.is_empty() { return None; }
+    for tok in killed_tokens {
+        if let Some(iri) = names.full(tok) {
+            killed.insert(iri);
+        }
+    }
     loop {
         let mut changed = false;
         for ax in &axioms {
@@ -517,11 +577,10 @@ pub fn existence_only(text: &str) -> Option<String> {
 /// in this run.
 pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
-        || !text.contains("Data")
+        || !has_existence_only_candidate(text)
     {
         return None;
     }
-    let ns = super::fresh_iri::fresh_namespace(text, EXISTENCE_NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     let mut names = Names { prefixes: Vec::new() };
     while parser.peek() == Some("Prefix") {
@@ -553,25 +612,25 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
         Expr { start: usize, end: usize, prop: String, kind: ExprKind },
     }
 
-    let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
-    let mut functional: BTreeSet<String> = BTreeSet::new();
-    let mut needs_functional: BTreeSet<String> = BTreeSet::new();
+    let mut killed_tokens: FxHashSet<&str> = FxHashSet::default();
+    let mut functional: FxHashSet<String> = FxHashSet::default();
+    let mut needs_functional: FxHashSet<String> = FxHashSet::default();
     let mut sub_pairs: Vec<(String, String)> = Vec::new();
     let mut equiv_groups: Vec<Vec<String>> = Vec::new();
     let mut used_props: BTreeSet<String> = BTreeSet::new();
     let mut edits: Vec<Edit> = Vec::new();
 
-    struct ExprWalk<'a> {
-        text: &'a str,
+    struct ExprWalk<'a, 't> {
+        text: &'t str,
         base: usize,
         names: &'a Names,
-        killed: &'a mut BTreeSet<String>,
-        needs_functional: &'a mut BTreeSet<String>,
+        killed_tokens: &'a mut FxHashSet<&'t str>,
+        needs_functional: &'a mut FxHashSet<String>,
         used_props: &'a mut BTreeSet<String>,
         edits: &'a mut Vec<Edit>,
     }
 
-    impl ExprWalk<'_> {
+    impl<'t> ExprWalk<'_, 't> {
         fn is_literal(&self, node: &Node<'_>) -> bool {
             node.as_atom()
                 .and_then(|t| self.names.full(t))
@@ -579,12 +638,10 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
                 == Some(LITERAL)
         }
 
-        fn visit(&mut self, node: &Node<'_>) -> bool {
+        fn visit(&mut self, node: &Node<'t>) -> bool {
             match node {
                 Node::Atom(token) => {
-                    if let Some(iri) = self.names.full(token) {
-                        self.killed.insert(iri);
-                    }
+                    self.killed_tokens.insert(token);
                     true
                 }
                 Node::List("Annotation", _) => true,
@@ -678,6 +735,17 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
         if token == ")" {
             break token.as_ptr() as usize - base;
         }
+        if matches!(
+            token,
+            "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation"
+        ) {
+            parser.skip_node().ok()?;
+            continue;
+        }
         let Ok(node) = parser.parse() else { return None };
         let Node::List(kind, raw) = &node else { continue };
         let args = strip_annotations(raw);
@@ -736,7 +804,7 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
                                 text,
                                 base,
                                 names: &names,
-                                killed: &mut killed,
+                                killed_tokens: &mut killed_tokens,
                                 needs_functional: &mut needs_functional,
                                 used_props: &mut used_props,
                                 edits: &mut edits,
@@ -792,7 +860,7 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
             text,
             base,
             names: &names,
-            killed: &mut killed,
+            killed_tokens: &mut killed_tokens,
             needs_functional: &mut needs_functional,
             used_props: &mut used_props,
             edits: &mut edits,
@@ -804,6 +872,15 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
 
     if used_props.is_empty() {
         return None;
+    }
+
+    let mut killed: FxHashSet<String> = FxHashSet::default();
+    killed.insert(TOP.to_string());
+    killed.insert(BOTTOM.to_string());
+    for tok in killed_tokens {
+        if let Some(iri) = names.full(tok) {
+            killed.insert(iri);
+        }
     }
 
     // Close functionality downward along SubDataPropertyOf and across EquivalentDataProperties.
@@ -853,6 +930,11 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
             break;
         }
     }
+
+    if !used_props.iter().any(|prop| !killed.contains(prop)) {
+        return None;
+    }
+    let ns = super::fresh_iri::fresh_namespace(text, EXISTENCE_NAMESPACE_STEM, "#");
 
     let mut fresh_class: BTreeMap<String, String> = BTreeMap::new();
     let mut fresh_iris: BTreeSet<String> = BTreeSet::new();
@@ -1089,5 +1171,29 @@ mod tests {
             "SubDataPropertyOf(:p :q) FunctionalDataProperty(:q) SubClassOf(:A DataExactCardinality(1 :p))",
         );
         assert!(inherited.is_some());
+    }
+
+    #[test]
+    fn existence_only_prefilter_rejects_unrelated_data_substring_and_accepts_all_keywords() {
+        assert!(!has_existence_only_candidate(
+            "Ontology(<urn:t> AnnotationAssertion(rdfs:comment :A \"Database DataItem\") Declaration(DataProperty(:p)))"
+        ));
+        for kw in [
+            "DataSomeValuesFrom",
+            "DataAllValuesFrom",
+            "DataMinCardinality",
+            "DataMaxCardinality",
+            "DataExactCardinality",
+            "DataPropertyRange",
+            "DataPropertyDomain",
+            "FunctionalDataProperty",
+            "SubDataPropertyOf",
+            "EquivalentDataProperties",
+        ] {
+            assert!(
+                has_existence_only_candidate(&format!("Ontology(<urn:t> {kw}(:p))")),
+                "prefilter missed keyword {kw}"
+            );
+        }
     }
 }

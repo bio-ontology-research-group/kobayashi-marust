@@ -2979,9 +2979,13 @@ fn classify_with_evidence_inner(
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
-        // Unconstrained `rdfs:Literal`-only data properties become fresh classes
-        // (`frontend::idle_data_properties::existence_only`), removing inert data
-        // roles before rule handling and bridge datatype admission.
+        // Unconstrained `rdfs:Literal`-only data properties (`existence_only`)
+        // and positive-only object properties (`idle_object_properties`) run
+        // in memory before `idle_rules`, removing inert data/object roles
+        // without intermediate disk round-trips or redundant full-file scans.
+        let mut source = source;
+        let mut existence_fresh_classes: std::collections::BTreeSet<String> = Default::default();
+        let mut source_rewritten = false;
         if schedule_is_automatic
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
             && !crate::tableau::ht_lean_certification_requested()
@@ -2989,37 +2993,56 @@ fn classify_with_evidence_inner(
             if let Some((rewritten_src, fresh_classes)) =
                 crate::frontend::idle_data_properties::existence_only_tracked(&source)
             {
-                let rewritten = tmpfile::TempPath::new("-existence-data.ofn");
-                std::fs::write(rewritten.path(), rewritten_src)?;
-                let _trusted = TrustedRewrite::register(rewritten.path());
+                source = rewritten_src;
+                existence_fresh_classes.extend(fresh_classes);
+                source_rewritten = true;
                 timing_mark("existence-only data properties rewritten as classes");
-                let mut evidence =
-                    classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
-                debug_assert!(evidence.grouped_subsumptions.is_none());
-                let fresh = |name: &str| fresh_classes.contains(name);
-                strip_fresh_classes(&mut evidence.classification, fresh);
-                evidence.grouped_subsumptions = None;
-                return Ok(evidence);
+            }
+            while let Some((rewritten_src, removed_class_axiom)) =
+                crate::frontend::idle_object_properties::encode_report(&source)
+            {
+                source = rewritten_src;
+                source_rewritten = true;
+                timing_mark("idle object properties removed");
+                if !removed_class_axiom {
+                    break;
+                }
+                if let Some((edp_src, fresh_classes)) =
+                    crate::frontend::idle_data_properties::existence_only_tracked(&source)
+                {
+                    source = edp_src;
+                    existence_fresh_classes.extend(fresh_classes);
+                    timing_mark("existence-only data properties rewritten as classes");
+                }
             }
         }
-        // Unconstrained positive-only object properties (`frontend::idle_object_properties`):
-        // remove assertions and top-level `SubClassOf(LHS ObjectHasValue(r a))`
-        // for properties occurring nowhere else, preserving named individuals.
-        if schedule_is_automatic
-            && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
-            && !crate::tableau::ht_lean_certification_requested()
+        let finish_with_existence_strip =
+            |mut evidence: ClassificationEvidence| -> ClassificationEvidence {
+                if !existence_fresh_classes.is_empty() {
+                    debug_assert!(evidence.grouped_subsumptions.is_none());
+                    let fresh = |name: &str| existence_fresh_classes.contains(name);
+                    strip_fresh_classes(&mut evidence.classification, fresh);
+                    evidence.grouped_subsumptions = None;
+                }
+                evidence
+            };
+        // If rules read data values, give `data_rule_tables` a second chance
+        // on the rewritten source (removing an `ObjectHasValue` or rewriting an
+        // unrelated existence-only data property can make `data_rule_tables`
+        // applicable).
+        if source_rewritten
+            && source.contains("DLSafeRule")
+            && (source.contains("DataPropertyAtom") || source.contains("BuiltInAtom"))
         {
-            if let Some(rewritten_src) = crate::frontend::idle_object_properties::encode(&source) {
-                let rewritten = tmpfile::TempPath::new("-idle-obj-props.ofn");
-                std::fs::write(rewritten.path(), rewritten_src)?;
-                let _trusted = TrustedRewrite::register(rewritten.path());
-                timing_mark("idle object properties removed");
-                return classify_with_evidence_mode(
-                    initial_cfg,
-                    rewritten.path(),
-                    retain_grouped_output,
-                );
-            }
+            let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
+            std::fs::write(rewritten.path(), source)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            let evidence = classify_with_evidence_mode(
+                initial_cfg,
+                rewritten.path(),
+                retain_grouped_output && existence_fresh_classes.is_empty(),
+            )?;
+            return Ok(finish_with_existence_strip(evidence));
         }
         // Rules that cannot fire (`frontend::idle_rules`). Only a consistent
         // answer with every axiom is one of the source.
@@ -3074,7 +3097,7 @@ fn classify_with_evidence_inner(
                     let fresh = |name: &str| fresh_class.as_deref() == Some(name);
                     strip_fresh_classes(&mut evidence.classification, fresh);
                     evidence.grouped_subsumptions = None;
-                    return Ok(evidence);
+                    return Ok(finish_with_existence_strip(evidence));
                 }
                 Ok(evidence) if !evidence.classification.consistent => counters.restore(),
                 _ => {
@@ -3124,7 +3147,7 @@ fn classify_with_evidence_inner(
                             if export_was_active {
                                 model_export::record_inconsistent();
                             }
-                            return Ok(weak_evidence);
+                            return Ok(finish_with_existence_strip(weak_evidence));
                         }
                         if weak_src == strong0_src {
                             timing_mark("idle rules sandwich: zero named individuals");
@@ -3134,7 +3157,7 @@ fn classify_with_evidence_inner(
                                         .into(),
                                 );
                             }
-                            return Ok(weak_evidence);
+                            return Ok(finish_with_existence_strip(weak_evidence));
                         }
                         let mut tried_strong: Option<String> = None;
                         for prefer_classes in [false, true] {
@@ -3193,7 +3216,7 @@ fn classify_with_evidence_inner(
                                                     .into(),
                                             );
                                         }
-                                        return Ok(weak_evidence);
+                                        return Ok(finish_with_existence_strip(weak_evidence));
                                     }
                                     strong_counters.restore();
                                 }
@@ -3212,7 +3235,26 @@ fn classify_with_evidence_inner(
                 }
             }
         }
+        if source_rewritten {
+            let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
+            std::fs::write(rewritten.path(), source)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            let evidence = classify_after_source_rewrites(
+                initial_cfg,
+                rewritten.path(),
+                retain_grouped_output && existence_fresh_classes.is_empty(),
+            )?;
+            return Ok(finish_with_existence_strip(evidence));
+        }
     }
+    classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
+}
+
+fn classify_after_source_rewrites(
+    initial_cfg: &Config,
+    ont: &Path,
+    retain_grouped_output: bool,
+) -> Result<ClassificationEvidence, OrchestrateError> {
     timing_mark("second source check done");
     let automatic_requested = std::env::var("KM_ROUTE")
         .map(|route| route == crate::routing::Route::Auto.as_str())

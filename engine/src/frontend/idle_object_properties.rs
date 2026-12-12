@@ -71,7 +71,9 @@
 //! must skip it (property classification injects existential probes that kill
 //! every object property automatically).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+
+use crate::fxhash::FxHashSet;
 
 use super::closed_enumerations::{atoms, axiom_end};
 use super::free_datatypes::Names;
@@ -87,7 +89,7 @@ fn record_individual_tok(
     tok: &str,
     names: &Names,
     individuals: &mut Vec<(String, String)>,
-    killed: Option<&mut BTreeSet<String>>,
+    killed: Option<&mut FxHashSet<String>>,
 ) -> bool {
     if tok.starts_with("_:") {
         return true;
@@ -107,7 +109,7 @@ fn record_individual_tok(
     true
 }
 
-fn kill_obj_prop_expr(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) -> bool {
+fn kill_obj_prop_expr(node: &Node<'_>, names: &Names, killed: &mut FxHashSet<String>) -> bool {
     match node {
         Node::Atom(tok) => {
             let Some(iri) = names.full(tok) else { return false };
@@ -139,7 +141,7 @@ pub(super) fn collect_class_expr_entities(
     names: &Names,
     individuals: &mut Vec<(String, String)>,
     classes: &mut Vec<(String, String)>,
-    killed: &mut BTreeSet<String>,
+    killed: &mut FxHashSet<String>,
 ) -> bool {
     match node {
         Node::Atom(tok) => {
@@ -223,6 +225,24 @@ struct Candidate {
     /// True for assertions, `ObjectHasValue`, and `ObjectHasSelf` (so we only
     /// rewrite when at least one non-structural axiom is actually removed).
     material: bool,
+    /// True for `SubClassOf(LHS ObjectHasValue/ObjectHasSelf)`, whose removal
+    /// drops an arbitrary `LHS` class expression that might have referenced
+    /// another object or data property.
+    class_axiom: bool,
+}
+
+fn collect_atom_tokens<'a>(node: &Node<'a>, out: &mut FxHashSet<&'a str>) {
+    match node {
+        Node::Atom(token) => {
+            out.insert(token);
+        }
+        Node::List("Annotation", _) => {}
+        Node::List(_, args) => {
+            for arg in args {
+                collect_atom_tokens(arg, out);
+            }
+        }
+    }
 }
 
 /// Remove axioms of unconstrained positive-only object-property components,
@@ -230,6 +250,14 @@ struct Candidate {
 /// material axiom (`ObjectPropertyAssertion`, `ObjectHasValue`,
 /// `ObjectHasSelf`) can be removed.
 pub fn encode(text: &str) -> Option<String> {
+    encode_report(text).map(|(out, _)| out)
+}
+
+/// [`encode`], also reporting whether any `SubClassOf` axiom was removed (if
+/// `false`, only `ObjectPropertyAssertion` and idle-component RBox axioms were
+/// removed, so neither `idle_object_properties` nor `existence_only` can fire
+/// again on the rewritten output).
+pub fn encode_report(text: &str) -> Option<(String, bool)> {
     if std::env::var_os("KM_NO_IDLE_OBJECT_PROPERTIES").is_some()
         || (!text.contains("ObjectPropertyAssertion")
             && !text.contains("ObjectHasValue")
@@ -253,22 +281,30 @@ pub fn encode(text: &str) -> Option<String> {
         return None;
     }
     let base = text.as_ptr() as usize;
-    let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
-    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
-    let mut declared_classes: BTreeSet<String> = BTreeSet::new();
+    let mut killed: FxHashSet<String> = FxHashSet::default();
+    killed.insert(TOP.to_string());
+    killed.insert(BOTTOM.to_string());
+    let mut killed_tokens: FxHashSet<&str> = FxHashSet::default();
+    let mut declared_individuals: FxHashSet<String> = FxHashSet::default();
+    let mut declared_classes: FxHashSet<String> = FxHashSet::default();
     let mut linked: Vec<Vec<String>> = Vec::new();
     let mut candidates: Vec<Candidate> = Vec::new();
-
-    let kill_all = |node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>| {
-        let mut used = Vec::new();
-        atoms(node, &mut used);
-        killed.extend(used.into_iter().filter_map(|t| names.full(t)));
-    };
 
     let end_of_ontology = loop {
         let token = parser.peek()?;
         if token == ")" {
             break token.as_ptr() as usize - base;
+        }
+        if matches!(
+            token,
+            "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation"
+        ) {
+            parser.skip_node().ok()?;
+            continue;
         }
         let Ok(node) = parser.parse() else { return None };
         let Node::List(kind, raw) = &node else { continue };
@@ -323,6 +359,7 @@ pub fn encode(text: &str) -> Option<String> {
                                     individuals: inds,
                                     classes: Vec::new(),
                                     material: true,
+                                    class_axiom: false,
                                 });
                                 continue;
                             }
@@ -350,7 +387,7 @@ pub fn encode(text: &str) -> Option<String> {
                                             &mut killed,
                                         )
                                     {
-                                        kill_all(args[0], &names, &mut killed);
+                                        collect_atom_tokens(args[0], &mut killed_tokens);
                                         candidates.push(Candidate {
                                             start,
                                             end,
@@ -358,6 +395,7 @@ pub fn encode(text: &str) -> Option<String> {
                                             individuals: inds,
                                             classes,
                                             material: true,
+                                            class_axiom: true,
                                         });
                                         continue;
                                     }
@@ -383,7 +421,7 @@ pub fn encode(text: &str) -> Option<String> {
                                     &mut classes,
                                     &mut killed,
                                 ) {
-                                    kill_all(args[0], &names, &mut killed);
+                                    collect_atom_tokens(args[0], &mut killed_tokens);
                                     candidates.push(Candidate {
                                         start,
                                         end,
@@ -391,6 +429,7 @@ pub fn encode(text: &str) -> Option<String> {
                                         individuals: inds,
                                         classes,
                                         material: true,
+                                        class_axiom: true,
                                     });
                                     continue;
                                 }
@@ -415,6 +454,7 @@ pub fn encode(text: &str) -> Option<String> {
                                 individuals: Vec::new(),
                                 classes: Vec::new(),
                                 material: false,
+                                class_axiom: false,
                             });
                         } else {
                             linked.push(vec![sub.clone(), sup.clone()]);
@@ -425,6 +465,7 @@ pub fn encode(text: &str) -> Option<String> {
                                 individuals: Vec::new(),
                                 classes: Vec::new(),
                                 material: false,
+                                class_axiom: false,
                             });
                         }
                         continue;
@@ -452,6 +493,7 @@ pub fn encode(text: &str) -> Option<String> {
                             individuals: Vec::new(),
                             classes: Vec::new(),
                             material: false,
+                            class_axiom: false,
                         });
                         continue;
                     }
@@ -470,6 +512,7 @@ pub fn encode(text: &str) -> Option<String> {
                             individuals: Vec::new(),
                             classes: Vec::new(),
                             material: false,
+                            class_axiom: false,
                         });
                         continue;
                     }
@@ -477,8 +520,17 @@ pub fn encode(text: &str) -> Option<String> {
             }
             _ => {}
         }
-        kill_all(&node, &names, &mut killed);
+        collect_atom_tokens(&node, &mut killed_tokens);
     };
+
+    if !candidates.iter().any(|c| c.material) {
+        return None;
+    }
+    for tok in killed_tokens {
+        if let Some(iri) = names.full(tok) {
+            killed.insert(iri);
+        }
+    }
 
     // Close killed bidirectionally across SubObjectPropertyOf,
     // EquivalentObjectProperties, and InverseObjectProperties so every removed
@@ -501,12 +553,16 @@ pub fn encode(text: &str) -> Option<String> {
     let mut keep_individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut keep_classes: BTreeMap<String, String> = BTreeMap::new();
     let mut any_material = false;
+    let mut any_class_axiom = false;
     for cand in candidates {
         if cand.props.iter().any(|p| killed.contains(p)) {
             continue;
         }
         if cand.material {
             any_material = true;
+        }
+        if cand.class_axiom {
+            any_class_axiom = true;
         }
         spans.insert(cand.start, cand.end);
         for (iri, tok) in cand.individuals {
@@ -547,7 +603,7 @@ pub fn encode(text: &str) -> Option<String> {
             spans.len()
         );
     }
-    Some(out)
+    Some((out, any_class_axiom))
 }
 
 #[cfg(test)]

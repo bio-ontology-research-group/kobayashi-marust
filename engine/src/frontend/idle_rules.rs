@@ -307,7 +307,6 @@ fn encode_impl(
     if !allow_nominals && (text.contains("ObjectOneOf") || text.contains("ObjectHasValue")) {
         return None;
     }
-    let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
     let mut parser = Parser::new(text);
     let mut names = Names { prefixes: Vec::new() };
     while parser.peek() == Some("Prefix") {
@@ -359,6 +358,17 @@ fn encode_impl(
     let end = loop {
         let token = parser.peek()?;
         if token == ")" { break token.as_ptr() as usize - base; }
+        if matches!(
+            token,
+            "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation"
+        ) {
+            parser.skip_node().ok()?;
+            continue;
+        }
         let Ok(node) = parser.parse() else { return None };
         let Node::List(kind, raw) = &node else { continue };
         let args = strip_annotations(raw);
@@ -783,18 +793,24 @@ fn encode_impl(
         .unwrap_or(&of_rule[0]);
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
     }
-    let class_iri = format!("{ns}Unrelated");
-    let class = format!("<{class_iri}>");
-    let mut weak = String::with_capacity(text.len());
+    let mut strong = String::with_capacity(text.len());
     let mut copied = 0;
     for (start, stop) in &rules {
-        weak.push_str(&text[copied..*start]);
+        strong.push_str(&text[copied..*start]);
         copied = *stop;
     }
-    weak.push_str(&text[copied..end]);
-    let mut strong = weak.clone();
-    weak.push_str(&text[end..]);
+    strong.push_str(&text[copied..end]);
+    let weak = if allow_nominals {
+        let mut w = strong.clone();
+        w.push_str(&text[end..]);
+        w
+    } else {
+        String::new()
+    };
     let tracked_fresh = if !individuals.is_empty() {
+        let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
+        let class_iri = format!("{ns}Unrelated");
+        let class = format!("<{class_iri}>");
         strong.push_str(&format!("\nDeclaration(Class({class}))\n"));
         for property in &properties {
             strong.push_str(&format!(

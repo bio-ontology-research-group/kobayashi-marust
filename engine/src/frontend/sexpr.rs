@@ -217,6 +217,36 @@ impl<'a> Parser<'a> {
         Ok(self.scratch.drain(base..).collect())
     }
 
+    /// Consume one node without allocating a `Node` tree, skipping balanced
+    /// `(...)` argument lists. Matches [`Self::parse`] token for token and
+    /// returns `Err` on unexpected end of input.
+    pub fn skip_node(&mut self) -> Result<(), String> {
+        let t = self
+            .next_tok()
+            .ok_or_else(|| "unexpected end of input".to_string())?;
+        if t == "(" {
+            return self.skip_list_args();
+        }
+        if t.bytes().all(|b| b.is_ascii_alphabetic()) && self.peek() == Some("(") {
+            self.next_tok();
+            return self.skip_list_args();
+        }
+        Ok(())
+    }
+
+    fn skip_list_args(&mut self) -> Result<(), String> {
+        let mut depth = 1usize;
+        while depth > 0 {
+            match self.next_tok() {
+                Some("(") => depth += 1,
+                Some(")") => depth -= 1,
+                Some(_) => {}
+                None => return Err("unexpected end of input".to_string()),
+            }
+        }
+        Ok(())
+    }
+
     /// Parse one node. A token followed by `(` becomes `(token, args...)`.
     /// Anonymous lists (used by HasKey) have an empty head.
     pub fn parse(&mut self) -> Result<Node<'a>, String> {
@@ -269,6 +299,29 @@ mod tests {
         let mut p = Parser::new("A(B(c) ");
         assert!(p.parse().is_err());
         assert!(p.scratch.is_empty());
+    }
+
+    #[test]
+    fn skip_node_matches_parse_token_for_token() {
+        let _test_env = crate::test_env::read();
+        let samples = [
+            r#"AnnotationAssertion(Annotation(rdfs:comment "nested (parens) ) \"quoted\"") rdfs:label <http://ex/a)b> "v") SubClassOf(:A :B)"#,
+            "AnnotationAssertion SubClassOf(:A :B)",
+            "(a (b c) d) SubClassOf(:A :B)",
+            "AnnotationAssertion( # comment ) (\n rdfs:label :A \"x\") SubClassOf(:A :B)",
+        ];
+        for sample in samples {
+            let mut p_parse = Parser::new(sample);
+            let mut p_skip = Parser::new(sample);
+            p_parse.parse().unwrap();
+            p_skip.skip_node().unwrap();
+            assert_eq!(p_skip.parse().unwrap(), p_parse.parse().unwrap(), "{sample}");
+            assert_eq!(p_skip.peek(), p_parse.peek(), "{sample}");
+        }
+        for truncated in ["AnnotationAssertion(rdfs:label :A", "(a (b)"] {
+            assert!(Parser::new(truncated).parse().is_err());
+            assert!(Parser::new(truncated).skip_node().is_err());
+        }
     }
 
     #[test]
