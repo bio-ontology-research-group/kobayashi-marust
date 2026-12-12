@@ -1820,7 +1820,7 @@ mod tests {
             .sat_node_mut(base_node)
             .direct_status_flags
             .add_flags(
-                super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
+                crate::konclude_ht::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
             );
 
         let succ_map = {
