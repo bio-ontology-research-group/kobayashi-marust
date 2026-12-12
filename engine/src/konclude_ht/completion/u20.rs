@@ -975,15 +975,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .get_blocked_individuals_linker()
             .to_vec();
         for blocked_indi_node in blocked_indi_nodes {
+            let up_to_date = self.get_up_to_date_individual(blocked_indi_node, calc_alg_context);
+            if up_to_date.is_none() {
+                continue;
+            }
             if !calc_alg_context
                 .process_context()
-                .node(blocked_indi_node)
+                .node(up_to_date)
                 .has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED,
                 )
             {
                 let loc_blocked_indi_node =
-                    self.get_localized_individual(blocked_indi_node, true, calc_alg_context);
+                    self.get_localized_individual(up_to_date, false, calc_alg_context);
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(loc_blocked_indi_node)

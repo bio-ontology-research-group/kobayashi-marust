@@ -268,6 +268,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         new_loc_indi_node,
                         calc_alg_context,
                     );
+                    self.eliminiate_blocked_individuals(new_loc_indi_node, calc_alg_context);
                 } else {
                     // newDependencyTrackPoint = createNonDeterministicDependencyTrackPointBranch(reuseDepNode, false, ctx)
                     let _new_dependency_track_point = self

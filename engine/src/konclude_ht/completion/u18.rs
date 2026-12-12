@@ -551,6 +551,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         individual_node,
                         calc_alg_context,
                     );
+                    self.eliminiate_blocked_individuals(individual_node, calc_alg_context);
 
                     self.update_blocking_review_marking(individual_node, true, calc_alg_context);
                     blocked = true;
@@ -741,6 +742,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     individual_node,
                     calc_alg_context,
                 );
+                self.eliminiate_blocked_individuals(individual_node, calc_alg_context);
             } else if was_blocking_cached && !new_blocking_cached {
                 // deactivate caching status
                 calc_alg_context

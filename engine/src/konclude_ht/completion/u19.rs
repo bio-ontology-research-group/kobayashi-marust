@@ -1750,6 +1750,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     );
                 }
                 self.propagate_indirect_successor_blocking(loc_anc_test_indi, calc_alg_context);
+                self.eliminiate_blocked_individuals(loc_anc_test_indi, calc_alg_context);
                 blocked = true;
             }
         }

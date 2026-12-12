@@ -1618,6 +1618,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         individual_node,
                         calc_alg_context,
                     );
+                    // `PRF_SATISFIABLECACHED` is in `PRF_INVALIDATEBLOCKERFLAGSCOMPINATION`
+                    // (a cached node absorbs its remaining disjunctions and cannot serve as a
+                    // valid blocker), while `propagate_indirect_successor_satisfiable_cached`
+                    // only unblocks strict descendants. Unblock any node already directly
+                    // blocked by `individual_node` itself.
+                    self.eliminiate_blocked_individuals(individual_node, calc_alg_context);
                 }
             }
             if self.conf_sat_exp_cache_writing && !new_sat_cached {
