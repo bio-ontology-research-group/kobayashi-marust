@@ -1544,13 +1544,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 .has_partial_processing_restriction_flags(
                                     Node::PRF_INVALIDBLOCKINGORCACHING,
                                 )
-                            && self.query_root_no_sat_cache_blocking_id
-                                != Some(
-                                    calc_alg_context
-                                        .process_context()
-                                        .node(individual_node)
-                                        .individual_node_id(),
-                                )
+                            && !calc_alg_context
+                                .process_context()
+                                .node(individual_node)
+                                .no_sat_cache_blocking
                         {
                             let (without_branched, mut branch_linker) = {
                                 let entry_ref = handler_state

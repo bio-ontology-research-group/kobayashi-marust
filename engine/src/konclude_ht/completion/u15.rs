@@ -1006,12 +1006,48 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                 );
         }
-        let merged_individual_id = calc_alg_context
+        // Propagate query-root `no_sat_cache_blocking` through merges via the
+        // journaled node arena (`ProcessContext.nodes`), so backtracking rolls
+        // back both the merge and the target's flag cleanly while leaving the
+        // unmerged query root protected. If the merge target had already become
+        // `PRF_SATISFIABLECACHED`, clear that flag and replay any absorbed
+        // disjunctions/existentials so the merged root fully materializes.
+        let indi_no_sat_cache_blocking = calc_alg_context
             .process_context()
             .node(individual)
-            .individual_node_id();
-        if self.query_root_no_sat_cache_blocking_id == Some(merged_individual_id) {
-            self.query_root_no_sat_cache_blocking_id = Some(merge_into_node_id);
+            .no_sat_cache_blocking;
+        if indi_no_sat_cache_blocking {
+            let target_was_sat_cached = calc_alg_context
+                .process_context()
+                .node(merge_into_individual_node)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED,
+                );
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .no_sat_cache_blocking = true;
+            if target_was_sat_cached {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(merge_into_individual_node)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATISFIABLECACHED,
+                    );
+                self.reactivate_indirect_satisfiable_cached_successors(
+                    merge_into_individual_node,
+                    false,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_disjunction_concepts(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+            }
         }
 
         // ---- phase 10: exact-nominal dependency-tracking connection copy --------

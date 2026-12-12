@@ -428,6 +428,15 @@ pub struct IndividualProcessNode {
     /// distinct set and the remaining new-nominal count). Journaled with the
     /// node, so a branch epoch pop restores it. docs/HYBRID-CB-HT.md section 24.
     pub nn_atmost_states: Vec<NnAtmostState>,
+    /// True for a classification read-off query root (and any node it merges
+    /// into on the current branch) that must not be marked
+    /// `PRF_SATISFIABLECACHED`, so its own disjunctions and existentials
+    /// materialize for KPSet and `readoff_eq_markers` while cache writing stays
+    /// enabled for later successors. Lives directly on `IndividualProcessNode`
+    /// inside `ProcessContext.nodes`, so branch-epoch journaling restores it
+    /// automatically on backtracking and `merge_individuals` propagates it
+    /// through merges without un-journaled state on `CompletionTaskHandleAlgorithm`.
+    pub no_sat_cache_blocking: bool,
 }
 
 /// One at-most restriction's NN-rule state at a nominal node (section 24):
@@ -764,6 +773,7 @@ impl Default for IndividualProcessNode {
             merged_dep_track_point: Id::NONE,
             last_merged_into_individual_node: Id::NONE,
             nn_atmost_states: Vec::new(),
+            no_sat_cache_blocking: false,
         }
     }
 }

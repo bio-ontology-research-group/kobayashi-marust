@@ -6192,14 +6192,37 @@ fn independent_component_abox_profile(
 
 /// Disjoint-union ABox elision profile for TBox classification.
 ///
-/// When the TBox and all individual class assertions contain no nominals and no
-/// universal role (`owl:topObjectProperty`), and no role domain/range names a
-/// nominal, every model of the ABox (including role assertions, negative role
-/// assertions, `SameIndividual`, and `DifferentIndividuals`) can be combined by
-/// disjoint union with any model of the TBox+RBox. Therefore, once the full
-/// ABox is decided consistent in a single upfront consistency task, the ABox
-/// cannot affect any TBox class satisfiability or subsumption and may be elided
-/// from concept saturation and taxonomy probes.
+/// # Proof obligation
+///
+/// Eliding the ABox from concept saturation and taxonomy probes must preserve
+/// consistency (in particular, every inconsistent ontology must return
+/// `consistent = false`), every unsatisfiable class, and every named-class
+/// subsumption.
+///
+/// Preconditions checked below (and by `native_nominal_metadata_covered`):
+/// * `source_mode` holds with a complete typed ABox (`nominal_abox.complete`,
+///   no unsupported ABox constructs, no DL-safe rules).
+/// * Neither `source_axioms`, `role_domains`/`role_ranges`, nor any individual
+///   class assertion contains a nominal (`ObjectOneOf`/`ObjectHasValue`) or the
+///   universal role (`owl:topObjectProperty`), and `has_builtin_top_role(tin)`
+///   is false (no `owl:topObjectProperty` on any LHS/concept/role assertion).
+/// * Model export (`KM_EXPORT_MODEL_ACTIVE`) is inactive.
+///
+/// Under these preconditions:
+/// 1. The caller decides full ABox consistency upfront in a complete task
+///    (`native_nominal_consistency`, with `conf_inprocess_cow = true` when
+///    negative role assertions, `SameIndividual`, `DifferentIndividuals`, or
+///    uncoupled role assertions are present). If inconsistent, classification
+///    returns `consistent = false` immediately; if undecided, it defers.
+/// 2. Once a model `I_A` of `TBox union RBox union ABox` exists, for any model
+///    `I_T` of `TBox union RBox` witnessing `d in C \ D` (or `d in C`), the
+///    disjoint union `K = I_A + I_T` (interpreting every individual in `I_A`
+///    and every role as `r^{I_A} union r^{I_T}` with no cross-component edges)
+///    is a model of `TBox union RBox union ABox` witnessing `d in C \ D`
+///    because every SROIQ class and role axiom without nominals,
+///    `owl:topObjectProperty`, `HasKey`, or DL-safe rules is invariant under
+///    disjoint union. Thus `TBox union RBox union ABox` entails the exact same
+///    unsatisfiable classes and named-class subsumptions as `TBox union RBox`.
 fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
     fn coupled(concept: &SourceConcept) -> bool {
         match concept {
@@ -6221,6 +6244,8 @@ fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
 
     native_nominals
         && !tin.nominal_abox.individuals.is_empty()
+        && tin.rule_source_abox.is_none()
+        && tin.rule_source_classes.is_none()
         && !has_builtin_top_role(tin)
         && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
         && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()
@@ -9561,9 +9586,18 @@ fn bridged_unsat_rooted(
     let mut root = ctx
         .process_context_mut()
         .alloc_node(IndividualProcessNode::new(Id::NONE));
-    ctx.process_context_mut()
-        .node_mut(root)
-        .set_individual_node_id(id);
+    {
+        let root_node = ctx.process_context_mut().node_mut(root);
+        root_node.set_individual_node_id(id);
+        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so its
+        // own disjunctions and existentials always materialize for KPSet and
+        // `readoff_eq_markers`, while keeping satisfiable-cache writing on the
+        // root and Konclude's configured disjunction absorption
+        // (`mConfSatExpCachedDisjAbsorp`) on compatible `PRF_SATISFIABLECACHED`
+        // successors. Stored directly on the journaled node so branch-epoch
+        // backtracking restores it automatically across failed merges.
+        root_node.no_sat_cache_blocking = true;
+    }
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10127,9 +10161,18 @@ fn bridged_classify_subject_with_root(
     let mut root = ctx
         .process_context_mut()
         .alloc_node(IndividualProcessNode::new(Id::NONE));
-    ctx.process_context_mut()
-        .node_mut(root)
-        .set_individual_node_id(id);
+    {
+        let root_node = ctx.process_context_mut().node_mut(root);
+        root_node.set_individual_node_id(id);
+        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so its
+        // own disjunctions and existentials always materialize for KPSet and
+        // `readoff_eq_markers`, while keeping satisfiable-cache writing on the
+        // root and Konclude's configured disjunction absorption
+        // (`mConfSatExpCachedDisjAbsorp`) on compatible `PRF_SATISFIABLECACHED`
+        // successors. Stored directly on the journaled node so branch-epoch
+        // backtracking restores it automatically across failed merges.
+        root_node.no_sat_cache_blocking = true;
+    }
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10202,15 +10245,7 @@ fn bridged_classify_subject_with_root(
         ctx.process_context_mut()
             .indi_unsorted_proc_queue_mut(iq)
             .insert_indiviudal_process_node(root);
-        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so root
-        // disjunctions and existentials always materialize for KPSet, while
-        // keeping satisfiable-cache writing on the root and Konclude's
-        // configured disjunction absorption (`mConfSatExpCachedDisjAbsorp`) on
-        // compatible `PRF_SATISFIABLECACHED` successors.
-        let prev_no_sat_cache_root = algo.query_root_no_sat_cache_blocking_id;
-        algo.query_root_no_sat_cache_blocking_id = Some(id);
         let consistent = algo.run_completion_on(ctx);
-        algo.query_root_no_sat_cache_blocking_id = prev_no_sat_cache_root;
         if !consistent {
             return match ctx.pending_signal() {
                 super::completion::clash::CalcSignal::Clash(_) => {
@@ -10293,6 +10328,19 @@ fn bridged_classify_subject_with_root(
     let Some(label_root) = native_completion_merge_target(ctx, root, false) else {
         return None;
     };
+    // Belt-and-suspenders guard: a read-off root whose disjunctions could have
+    // been absorbed by satisfiable/completion-graph caching must never be
+    // treated as a countermodel by KPSet or `readoff_eq_markers`.
+    if ctx
+        .process_context()
+        .node(label_root)
+        .has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATISFIABLECACHED
+                | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+        )
+    {
+        return None;
+    }
     let ls = ctx
         .process_context_mut()
         .node_reapply_concept_label_set(label_root);

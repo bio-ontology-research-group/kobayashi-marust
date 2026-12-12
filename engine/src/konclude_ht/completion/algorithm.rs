@@ -1111,11 +1111,6 @@ pub struct CompletionTaskHandleAlgorithm {
     /// Optional early preparation has run for this calculation job.
     /// Final-fixpoint singleton processing is independent of this flag.
     pub singleton_base_prepared: bool,
-    /// Optional query-root individual ID that must not be marked
-    /// `PRF_SATISFIABLECACHED` during classification read-off so its own
-    /// disjunctions and existentials always materialize for KPSet, while still
-    /// allowing the root to write satisfiable cache entries for later successors.
-    pub query_root_no_sat_cache_blocking_id: Option<Cint64>,
     /// Node-arena index intervals `[at_push, at_pop)` created by REFUTED
     /// alternatives that were advanced/discarded WITHOUT a complete restore
     /// (no in-process COW): chronological backtracking leaves those nodes in
@@ -1761,7 +1756,6 @@ impl CompletionTaskHandleAlgorithm {
             applied_singleton_merge_count: 0,
             pruned_neighbours: Vec::new(),
             singleton_base_prepared: false,
-            query_root_no_sat_cache_blocking_id: None,
             phantom_node_intervals: Vec::new(),
 
             stat_var_binding_created_count: 0,
