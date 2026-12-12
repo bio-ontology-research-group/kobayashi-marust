@@ -444,4 +444,85 @@ ex:B a owl:Class .
             assert!(fulls.contains(expected), "missing {expected} in {fulls:?}");
         }
     }
+
+    #[test]
+    fn owlxml_unescapes_attributes_expands_dtd_entities_and_honours_child_xml_base() {
+        let _test_env = crate::test_env::write();
+        // D5a + D5b + D5c + D5d combined check.
+        let owx = r##"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY base "http://purl.obolibrary.org/">
+  <!ENTITY obo "&base;obo/">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+     xml:base="http://ex.org/base1"
+     ontologyIRI="http://ex.org/base1">
+  <Prefix name="p" IRI="http://ex.org/d05b?a=1&amp;b="/>
+  <Declaration><Class IRI="http://ex.org/d05a#a&amp;b"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d05a#a&#38;b"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d05a#a&#x26;b"/></Declaration>
+  <Declaration><Class abbreviatedIRI="p:C"/></Declaration>
+  <Declaration><Class IRI="&obo;GO_0001"/></Declaration>
+  <Declaration xml:base="http://ex.org/base2"><Class IRI="#Child"/></Declaration>
+  <Declaration xml:base="sub/"><Class xml:base="inner/" IRI="Leaf"/></Declaration>
+  <Declaration><Class IRI="#BackToBase1"/></Declaration>
+</Ontology>"##;
+        let result = convert(owx, ".owx", "owlxml");
+        let fulls: std::collections::BTreeSet<&str> =
+            result.iri_map.values().map(String::as_str).collect();
+        for expected in [
+            "http://ex.org/d05a#a&b",
+            "http://ex.org/d05b?a=1&b=C",
+            "http://purl.obolibrary.org/obo/GO_0001",
+            "http://ex.org/base2#Child",
+            "http://ex.org/sub/inner/Leaf",
+            "http://ex.org/base1#BackToBase1",
+        ] {
+            assert!(fulls.contains(expected), "missing {expected} in {fulls:?}");
+        }
+        assert!(
+            !fulls.iter().any(|s| s.contains("&amp;") || s.contains("&#38;") || s.contains("&obo;")),
+            "raw XML entity leaked into IRI: {fulls:?}"
+        );
+    }
+
+    #[test]
+    fn owlxml_refuses_undefined_external_and_parameter_entities() {
+        let _test_env = crate::test_env::write();
+        let cases = [
+            // Undefined general entity in attribute
+            r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="&missing;A"/></Declaration>
+</Ontology>"##,
+            // External entity referenced in attribute
+            r##"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY ext SYSTEM "http://example.invalid/ext.ent">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="&ext;A"/></Declaration>
+</Ontology>"##,
+            // Parameter entity reference in DOCTYPE internal subset
+            r##"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY % pe "<!ENTITY foo 'http://ex.org/'>">
+  %pe;
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="&foo;A"/></Declaration>
+</Ontology>"##,
+        ];
+        for (i, src) in cases.iter().enumerate() {
+            let path = TempPath::new(".owx");
+            std::fs::write(path.path(), src).unwrap();
+            let err = prepare_with_format(path.path(), InputFormat::OwlXml)
+                .err()
+                .unwrap_or_else(|| panic!("case {i} must be refused cleanly"));
+            assert!(
+                err.to_string().contains("entity") || err.to_string().contains("ENTITY"),
+                "case {i} error should name the entity problem: {err}"
+            );
+        }
+    }
 }
