@@ -290,9 +290,11 @@ pub(super) fn fresh_namespace_for(text: &str, base: &str) -> String {
     loop {
         let stem = namespace.trim_end_matches('#');
         let collides = text.contains(stem)
-            || used
-                .iter()
-                .any(|iri| iri.starts_with(&namespace) || namespace.starts_with(iri.as_str()));
+            || used.iter().any(|iri| {
+                iri.starts_with(&namespace)
+                    || iri == stem
+                    || (iri.ends_with('#') && namespace.starts_with(iri.as_str()))
+            });
         if !collides {
             return namespace;
         }

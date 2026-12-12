@@ -117,9 +117,11 @@ pub(crate) fn fresh_namespace(text: &str, stem: &str, sep: &str) -> String {
         let cand = format!("{stem_cand}{sep}");
         let collides = text.contains(&cand)
             || text.contains(&stem_cand)
-            || used
-                .iter()
-                .any(|iri| iri.starts_with(&cand) || cand.starts_with(iri.as_str()));
+            || used.iter().any(|iri| {
+                iri.starts_with(&cand)
+                    || iri == &stem_cand
+                    || (!sep.is_empty() && iri.ends_with(sep) && cand.starts_with(iri.as_str()))
+            });
         if !collides {
             return cand;
         }
@@ -157,6 +159,12 @@ mod tests {
         let escaped = r"Prefix(p:=<urn:km:internal:>) Ontology(Declaration(NamedIndividual(p:universal\-role\#hub)))";
         assert_eq!(
             fresh_namespace(escaped, "urn:km:internal:universal-role", "#"),
+            "urn:km:internal:universal-role-1#"
+        );
+
+        let exact_stem = "Ontology(Declaration(NamedIndividual(<urn:km:internal:universal-role>)))";
+        assert_eq!(
+            fresh_namespace(exact_stem, "urn:km:internal:universal-role", "#"),
             "urn:km:internal:universal-role-1#"
         );
 
