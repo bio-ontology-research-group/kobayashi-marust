@@ -124,10 +124,20 @@ fn dtype_local(tok: &str) -> Option<&str> {
 }
 
 /// Suffix of a parsed string literal (`@lang` or `^^ dt`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LitSuffix<'a> {
     Lang(&'a str),
     Datatype(&'a str),
+}
+
+impl LitSuffix<'_> {
+    fn format_value(token: &str, suffix: Option<Self>) -> String {
+        match suffix {
+            None => format!("__dt__val__{token}"),
+            Some(LitSuffix::Lang(lang)) => format!("__dt__val__{token}{lang}"),
+            Some(LitSuffix::Datatype(dt)) => format!("__dt__val__{token}^^{dt}"),
+        }
+    }
 }
 
 /// A literal split into lexical form and tag.
@@ -1120,7 +1130,7 @@ impl<'a> DataAbox<'a> {
         if self.dmax1.is_empty() {
             return true;
         }
-        let mut values: HashMap<&str, (&str, Option<&str>)> = HashMap::default();
+        let mut values: HashMap<&str, (&str, Option<LitSuffix<'a>>)> = HashMap::default();
         for &(p, _, token, suffix) in &self.assertions {
             for q in self.all_supers(p) {
                 if !self.dmax1.iter().any(|&(_, dp)| dp == q) {
@@ -1260,7 +1270,7 @@ impl<'a> DataAbox<'a> {
         // Keep the existing omission fence even when these checks succeed.
         if !self.finite_ranges.is_empty() {
             for &(property, _, token, suffix) in &self.assertions {
-                let value = format!("__dt__val__{token}{}", suffix.unwrap_or(""));
+                let value = LitSuffix::format_value(token, suffix);
                 for parent in self.all_supers(property) {
                     if let Some(ranges) = self.finite_ranges.get(parent) {
                         for values in ranges {
@@ -1311,7 +1321,7 @@ impl<'a> DataAbox<'a> {
         };
         // rule 2: two provably-distinct values on one (merged) individual for a
         // functional data property or a class-conditional `≤1 P` constraint
-        let mut by_key: HashMap<(&str, u32), Vec<(&str, Option<&str>)>> = HashMap::default();
+        let mut by_key: HashMap<(&str, u32), Vec<(&str, Option<LitSuffix<'a>>)>> = HashMap::default();
         for &(p, i, ltok, suf) in &self.assertions {
             let r = uf.find(ids[i]);
             for q in self.all_supers(p) {
