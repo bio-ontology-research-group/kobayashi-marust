@@ -582,3 +582,82 @@ Ontology(<http://example.org/a14r1/l_0167>
         &[("C7", "C1")],
     );
 }
+
+#[test]
+fn a27_d2b_clashed_extension_no_copy_chain() {
+    // Regression for `a20_r1/fa_0017` and `rand_a27/a27_f3_0056`: extending an
+    // already directly clashed saturation node with an opposite-polarity
+    // universal filler must short-circuit instead of spawning an unbounded
+    // chain of identical clashed copies.
+    check_inline_all_routes(
+        "d2b_clashed_no_copy_chain_fa0017",
+        "Prefix(:=<http://example.org/a20r1#>)
+Ontology(<http://example.org/a20r1/fa_0017>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(ObjectProperty(:p0))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:s0))
+  SubObjectPropertyOf(:r0 :s0)
+  SubObjectPropertyOf(:r1 :s0)
+  FunctionalObjectProperty(:s0)
+  DisjointClasses(:C0 :C2)
+  SubClassOf(:C0 ObjectSomeValuesFrom(:r0 :C1))
+  SubClassOf(:C0 ObjectMinCardinality(2 :r1 :C4))
+  SubClassOf(:C0 ObjectUnionOf(:C0 :C2))
+  SubClassOf(:C1 ObjectAllValuesFrom(:r0 :C3))
+  SubClassOf(:C4 ObjectUnionOf(:C0 :C3))
+  EquivalentClasses(:C5 ObjectSomeValuesFrom(:s0 :C4))
+  SubClassOf(:C2 ObjectMaxCardinality(2 :r0 :C3))
+  SubClassOf(:C0 ObjectUnionOf(:C3 :C2))
+  EquivalentClasses(:C4 ObjectSomeValuesFrom(:r1 :C4))
+  SubClassOf(:C0 ObjectMinCardinality(2 ObjectInverseOf(:r0) :C5))
+  SubClassOf(:C2 ObjectMaxCardinality(1 :s0 :C3))
+  SubClassOf(:C2 ObjectAllValuesFrom(ObjectInverseOf(:r0) :C2))
+  SubClassOf(:C3 ObjectAllValuesFrom(ObjectInverseOf(:s0) ObjectIntersectionOf(:C0 :C5)))
+)",
+        &["C0", "C4", "C5"],
+        &[],
+    );
+    check_inline_all_routes(
+        "d2b_clashed_no_copy_chain_f3_0056",
+        "Prefix(:=<http://example.org/a27rand#>)
+Ontology(<http://example.org/a27rand#a27_f3_0056>
+  Declaration(Class(:K0))
+  Declaration(Class(:K1))
+  Declaration(Class(:K2))
+  Declaration(Class(:K3))
+  Declaration(Class(:K4))
+  Declaration(Class(:K5))
+  Declaration(Class(:K6))
+  Declaration(Class(:K7))
+  Declaration(Class(:K8))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:q))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:s))
+  FunctionalObjectProperty(:f)
+  FunctionalObjectProperty(:q)
+  SubObjectPropertyOf(:r1 :f)
+  SubObjectPropertyOf(:r2 :f)
+  SubObjectPropertyOf(:r2 ObjectInverseOf(:q))
+  SubObjectPropertyOf(:r1 :s)
+  SubClassOf(:K0 ObjectMinCardinality(2 ObjectInverseOf(:r1) :K1))
+  SubClassOf(:K1 ObjectSomeValuesFrom(:r2 :K2))
+  SubClassOf(:K0 ObjectMinCardinality(3 :r1 ObjectAllValuesFrom(ObjectInverseOf(:r2) ObjectComplementOf(:K1))))
+  SubClassOf(:K1 ObjectIntersectionOf(ObjectIntersectionOf(:K3 ObjectComplementOf(:K6)) ObjectComplementOf(:K4)))
+  SubClassOf(:K8 ObjectMaxCardinality(2 ObjectInverseOf(:r1) ObjectAllValuesFrom(ObjectInverseOf(:r2) ObjectComplementOf(:K1))))
+  SubClassOf(:K2 ObjectUnionOf(ObjectMinCardinality(2 ObjectInverseOf(:s) :K0) ObjectMaxCardinality(0 ObjectInverseOf(:r2) :K1)))
+  SubClassOf(:K6 ObjectAllValuesFrom(ObjectInverseOf(:q) ObjectIntersectionOf(ObjectComplementOf(:K2) :K8)))
+  SubClassOf(:K7 ObjectUnionOf(ObjectUnionOf(:K1 :K1) ObjectMinCardinality(3 ObjectInverseOf(:f) :K7)))
+)",
+        &["K0", "K1"],
+        &[],
+    );
+}

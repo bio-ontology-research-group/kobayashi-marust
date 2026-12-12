@@ -68,9 +68,11 @@
 #![allow(unused_mut)]
 
 use super::super::completion::context::CalculationAlgorithmContextBase;
-use super::super::model::op::CCNOMINAL;
+use super::super::model::op::{
+    CCAND, CCAQAND, CCAQCHOOCE, CCBRANCHAQAND, CCIMPL, CCIMPLAQAND, CCNOMINAL, CCOR,
+};
 use super::super::model::substrate::{Cint64, Id, INVALID};
-use super::super::model::{ConceptId, IndividualId, RoleId};
+use super::super::model::{ConceptId, IndividualId, NegLink, RoleId};
 use super::super::process::sat_node::IndividualSaturationProcessNode;
 use super::super::process::SatNodeId;
 use super::satellites::{
@@ -619,6 +621,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         succ_con_ext_map: SaturationSuccessorConceptExtensionMapId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> SatNodeId {
+        if indi_proc_sat_node.is_some()
+            && calc_alg_context
+                .process_context()
+                .sat_node(indi_proc_sat_node)
+                .direct_status_flags
+                .has_clashed_flag()
+        {
+            return indi_proc_sat_node;
+        }
         // Resolution treats this map as an immutable snapshot. Intern equal
         // snapshots before walking them; a subsequent extension insertion
         // detaches only that map through Arc copy-on-write.
@@ -1147,6 +1158,74 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         copy_indi_proc_sat_node: &mut SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> SaturationIndividualNodeExtensionResolveDataId {
+        // An already directly clashed base node represents `⊥`; extending it
+        // with further concepts (in particular opposite-polarity concepts that
+        // clash without inserting into the label set) would otherwise spawn an
+        // unbounded chain of identical clashed copies (`node_k -> node_{k+1}`).
+        if copy_indi_proc_sat_node.is_some()
+            && calc_alg_context
+                .process_context()
+                .sat_node(*copy_indi_proc_sat_node)
+                .direct_status_flags
+                .has_clashed_flag()
+        {
+            return resolve_data;
+        }
+        // When `conf_force_all_concept_insertion` is false, mirror
+        // `add_concept_filtered_to_individual_label_set` (`s11.rs`) by
+        // unfolding filtered conjunctions/choices and skipping `CCIMPL`, so
+        // concepts that never enter the label set cannot cause duplicate copies.
+        if !self.conf_force_all_concept_insertion {
+            let op_code = calc_alg_context
+                .ontology_arenas()
+                .concept(concept)
+                .get_operator_code();
+            if (!negation
+                && (op_code == CCAND
+                    || op_code == CCAQAND
+                    || op_code == CCIMPLAQAND
+                    || op_code == CCBRANCHAQAND))
+                || (negation && op_code == CCOR)
+            {
+                let operands: Vec<NegLink<ConceptId>> = calc_alg_context
+                    .ontology_arenas()
+                    .concept(concept)
+                    .get_operand_list()
+                    .to_vec();
+                let mut cur = resolve_data;
+                for op in operands {
+                    cur = self.get_resolved_individual_node_extension(
+                        cur,
+                        op.target,
+                        op.negated ^ negation,
+                        copy_indi_proc_sat_node,
+                        calc_alg_context,
+                    );
+                }
+                return cur;
+            } else if op_code == CCAQCHOOCE {
+                let operands: Vec<NegLink<ConceptId>> = calc_alg_context
+                    .ontology_arenas()
+                    .concept(concept)
+                    .get_operand_list()
+                    .to_vec();
+                let mut cur = resolve_data;
+                for op in operands {
+                    if op.negated == negation {
+                        cur = self.get_resolved_individual_node_extension(
+                            cur,
+                            op.target,
+                            false,
+                            copy_indi_proc_sat_node,
+                            calc_alg_context,
+                        );
+                    }
+                }
+                return cur;
+            } else if self.conf_implication_adding_skipping && op_code == CCIMPL {
+                return resolve_data;
+            }
+        }
         let con_set = calc_alg_context
             .process_context_mut()
             .sat_node_reapply_concept_saturation_label_set(*copy_indi_proc_sat_node, false);
@@ -1721,5 +1800,40 @@ mod tests {
             ctx.process_context().sat_indi_node_ext_resolve_data_count(),
             resolve_count
         );
+    }
+
+    #[test]
+    fn s10_extension_resolve_short_circuits_directly_clashed_base_node() {
+        let _test_env = crate::test_env::read();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+        let base_node = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::default());
+        ctx.process_context_mut()
+            .sat_node_mut(base_node)
+            .init_individual_saturation_process_node(9700, Id::NONE, Id::NONE);
+        ctx.process_context_mut()
+            .sat_node_reapply_concept_saturation_label_set(base_node, true);
+        let c = atom(&mut ctx, 9701);
+        insert_label(&mut ctx, base_node, c, true);
+        ctx.process_context_mut()
+            .sat_node_mut(base_node)
+            .direct_status_flags
+            .add_flags(
+                super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
+            );
+
+        let succ_map = {
+            let mut map = SaturationSuccessorConceptExtensionMap::new();
+            assert!(map.add_extension_concept(c, false, 9701));
+            ctx.process_context_mut()
+                .alloc_sat_successor_concept_extension_map(map)
+        };
+        let nodes_before = ctx.process_context().sat_node_count();
+        let mut algo = super::super::algorithm::SaturationTaskHandleAlgorithm::new();
+        let resolved =
+            algo.get_resolved_individual_node_extension_successor(base_node, succ_map, &mut ctx);
+        assert_eq!(resolved, base_node);
+        assert_eq!(ctx.process_context().sat_node_count(), nodes_before);
     }
 }

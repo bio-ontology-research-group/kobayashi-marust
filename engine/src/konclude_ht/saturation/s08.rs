@@ -236,6 +236,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         creation_role_linker: Vec<NegLink<RoleId>>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
+        if calc_alg_context
+            .process_context()
+            .sat_node(anc_sat_node)
+            .indirect_status_flags
+            .has_clashed_flag()
+        {
+            return false;
+        }
         let mut anc_sat_node_ref = anc_sat_node;
         self.collect_linked_successor_nodes(&mut anc_sat_node_ref, calc_alg_context, INVALID);
         let inv_role = self.get_inverse_role(role, calc_alg_context);
