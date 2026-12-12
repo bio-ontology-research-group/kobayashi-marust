@@ -88,19 +88,21 @@ impl Query {
 
 struct IriResolver {
     prefixes: BTreeMap<String, String>,
-    /// Full IRIs written verbatim in `<...>` in logical positions of the
-    /// document whose scheme matches a declared or standard prefix (such as
-    /// `<owl:Thing>` or `<tag:P>`). An unbracketed CLI query matching one of
-    /// these refers to that full IRI verbatim rather than expanding through
-    /// `prefixes`.
-    verbatim_full_iris: HashSet<String>,
+    /// Full IRIs written verbatim in `<...>` in **class** positions of the
+    /// post-lenient document whose scheme matches a declared or standard prefix
+    /// (such as `Class(<owl:Thing>)` or `Class(<tag:P>)`). Non-class entities
+    /// (object/data/annotation properties, individuals, datatypes, SWRL
+    /// variables) and axioms dropped by lenient mode never enter this set, so
+    /// punned `ObjectProperty(<tag:P>)` or `Variable(<tag:P>)` never hijack a
+    /// class query `tag:P`.
+    verbatim_class_iris: HashSet<String>,
 }
 
 impl Default for IriResolver {
     fn default() -> Self {
         IriResolver {
             prefixes: crate::frontend::iri::standard_prefixes(),
-            verbatim_full_iris: HashSet::new(),
+            verbatim_class_iris: HashSet::new(),
         }
     }
 }
@@ -109,20 +111,21 @@ impl IriResolver {
     fn from_source(text: &str) -> Self {
         let prefixes = crate::frontend::iri::parse_prefixes(text)
             .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
-        let mut verbatim_full_iris = HashSet::new();
-        let _ = crate::frontend::iri::for_each_logical_token(text, |token| {
-            if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-                if inner
-                    .split_once(':')
-                    .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p))
-                {
-                    verbatim_full_iris.insert(inner.to_owned());
+        let mut verbatim_class_iris = HashSet::new();
+        let mut parser = Parser::new(text);
+        while parser.peek().is_some() {
+            let Ok(node) = parser.parse() else {
+                break;
+            };
+            if let Node::List("Ontology", args) = node {
+                for child in &args {
+                    collect_verbatim_class_iris_axiom(child, &prefixes, &mut verbatim_class_iris);
                 }
             }
-        });
+        }
         IriResolver {
             prefixes,
-            verbatim_full_iris,
+            verbatim_class_iris,
         }
     }
 
@@ -131,10 +134,110 @@ impl IriResolver {
         if let Some(inner) = raw.strip_prefix('<').and_then(|value| value.strip_suffix('>')) {
             return Cow::Borrowed(inner);
         }
-        if self.verbatim_full_iris.contains(raw) {
+        if self.verbatim_class_iris.contains(raw) {
             return Cow::Borrowed(raw);
         }
         crate::frontend::iri::resolve_token_or_self(raw, &self.prefixes)
+    }
+}
+
+fn record_verbatim_class_token(
+    token: &str,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        if inner
+            .split_once(':')
+            .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p))
+        {
+            out.insert(inner.to_owned());
+        }
+    }
+}
+
+fn collect_verbatim_class_iris_expr(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    match node {
+        Node::Atom(tok) => record_verbatim_class_token(tok, prefixes, out),
+        Node::List(head, args) => match *head {
+            "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                for arg in args {
+                    collect_verbatim_class_iris_expr(arg, prefixes, out);
+                }
+            }
+            "ObjectComplementOf" => {
+                if let Some(arg) = args.first() {
+                    collect_verbatim_class_iris_expr(arg, prefixes, out);
+                }
+            }
+            "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
+                if let Some(filler) = args.get(1) {
+                    collect_verbatim_class_iris_expr(filler, prefixes, out);
+                }
+            }
+            "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
+                if let Some(filler) = args.get(2) {
+                    collect_verbatim_class_iris_expr(filler, prefixes, out);
+                }
+            }
+            _ => {}
+        },
+    }
+}
+
+fn collect_verbatim_class_iris_axiom(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    let Node::List(head, args) = node else {
+        return;
+    };
+    let ops: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|arg| arg.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "Declaration" => {
+            if let Some(Node::List("Class", class_args)) = ops.first() {
+                if let Some(Node::Atom(tok)) = class_args.first() {
+                    record_verbatim_class_token(tok, prefixes, out);
+                }
+            }
+        }
+        "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
+            for op in ops {
+                collect_verbatim_class_iris_expr(op, prefixes, out);
+            }
+        }
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" => {
+            if let Some(ce) = ops.get(1) {
+                collect_verbatim_class_iris_expr(ce, prefixes, out);
+            }
+        }
+        "HasKey" | "ClassAssertion" => {
+            if let Some(ce) = ops.first() {
+                collect_verbatim_class_iris_expr(ce, prefixes, out);
+            }
+        }
+        "DLSafeRule" => {
+            for section in ops {
+                if let Node::List("Body" | "Head", atoms) = section {
+                    for atom in atoms {
+                        if let Node::List("ClassAtom", atom_args) = atom {
+                            if let Some(ce) = atom_args.first() {
+                                collect_verbatim_class_iris_expr(ce, prefixes, out);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -715,7 +818,15 @@ pub fn explain(
     super::validate_user_input(ontology)?;
     let source = std::fs::read_to_string(ontology)?;
     let document = SourceDocument::parse(&source, options.max_axioms)?;
-    let iri_resolver = IriResolver::from_source(&source);
+    let effective_source = if crate::frontend::lenient::enabled() {
+        crate::frontend::lenient::rewrite_source(&source)
+            .map_err(|error| ExplainError::Classify(OrchestrateError::from_conformance(error)))?
+            .0
+    } else {
+        Cow::Borrowed(source.as_str())
+    };
+    let iri_resolver = IriResolver::from_source(&effective_source);
+    drop(effective_source);
     drop(source);
 
     let candidate = TempPath::new(".explain.ofn");
@@ -1084,6 +1195,41 @@ Ontology(
         assert!(Query::SubClass {
             sub_class: "http://www.w3.org/2002/07/owl#Nothing".into(),
             super_class: "http://ex.org/A".into(),
+        }
+        .entailed_by(&classification, &iris));
+    }
+
+    #[test]
+    fn non_class_verbatim_full_iris_do_not_hijack_prefixed_class_queries() {
+        let _test_env = crate::test_env::write();
+        // D2a/D2b: <tag:P> appears as ObjectProperty and SWRL Variable, never as Class.
+        let iris = IriResolver::from_source(
+            "Prefix(tag:=<http://ex.org/d02#>)\n\
+             Ontology(\n\
+               Declaration(Class(tag:P))\n\
+               Declaration(ObjectProperty(<tag:P>))\n\
+               Declaration(NamedIndividual(<tag:Q>))\n\
+               SubClassOf(tag:P owl:Nothing)\n\
+               DLSafeRule(Body(ClassAtom(tag:P Variable(<tag:P>))) Head(ClassAtom(tag:P Variable(<tag:P>))))\n\
+             )",
+        );
+        let classification = Classification {
+            approximate: None,
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: vec!["http://ex.org/d02#P".into()],
+            dropped: 0,
+        };
+        assert!(Query::Unsatisfiable {
+            class_iri: "tag:P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "http://ex.org/d02#P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(!Query::Unsatisfiable {
+            class_iri: "<tag:P>".into(),
         }
         .entailed_by(&classification, &iris));
     }
