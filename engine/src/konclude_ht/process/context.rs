@@ -979,11 +979,20 @@ impl ProcessContext {
     fn release_large_partial_saturation_capacity(&mut self) {
         const RELEASE_THRESHOLD: usize = 256 << 20;
         let large_reserved = self
-            .sat_succ_datas
+            .sat_nodes
             .reserved_item_bytes()
+            .saturating_add(self.reapply_con_sat_label_sets.reserved_item_bytes())
+            .saturating_add(self.con_sat_proc_linkers.reserved_item_bytes())
+            .saturating_add(self.sat_succ_datas.reserved_item_bytes())
+            .saturating_add(self.sat_succ_ext_datas.reserved_item_bytes())
             .saturating_add(self.con_sat_descs.reserved_item_bytes())
             .saturating_add(self.backward_sat_prop_links.reserved_item_bytes())
+            .saturating_add(self.backward_sat_prop_reapply_descs.reserved_item_bytes())
+            .saturating_add(self.role_backward_sat_prop_hashes.reserved_item_bytes())
             .saturating_add(self.imp_reapply_con_sat_descs.reserved_item_bytes())
+            .saturating_add(self.indi_sat_node_ext_datas.reserved_item_bytes())
+            .saturating_add(self.sat_indi_node_ext_resolve_datas.reserved_item_bytes())
+            .saturating_add(self.sat_indi_node_ext_resolve_hashes.reserved_item_bytes())
             .saturating_add(
                 self.sat_successor_all_concept_ext_datas
                     .reserved_item_bytes(),
@@ -999,24 +1008,83 @@ impl ProcessContext {
         if large_reserved < RELEASE_THRESHOLD {
             return;
         }
+        // Release every saturation arena cleared by
+        // `clear_saturation_arenas_preserving_capacity` so an RSS-aborted pass
+        // returns all multi-GB backing pages to the allocator and OS before
+        // exact completion begins.
+        self.backward_sat_prop_links.clear_releasing_capacity();
+        self.backward_sat_prop_reapply_descs
+            .clear_releasing_capacity();
+        self.con_sat_descs.clear_releasing_capacity();
+        self.con_sat_proc_linkers.clear_releasing_capacity();
+        self.critical_sat_concept_queues.clear_releasing_capacity();
+        self.critical_sat_concept_type_queues
+            .clear_releasing_capacity();
+        self.extended_con_ref_linking_datas
+            .clear_releasing_capacity();
+        self.imp_reapply_con_sat_descs.clear_releasing_capacity();
+        self.indi_sat_node_ext_datas.clear_releasing_capacity();
+        self.indi_sat_process_node_linkers
+            .clear_releasing_capacity();
+        self.indi_sat_succ_link_data_linkers
+            .clear_releasing_capacity();
+        self.linked_role_sat_succ_datas.clear_releasing_capacity();
+        self.linked_role_sat_succ_hashes.clear_releasing_capacity();
+        self.reapply_con_sat_label_sets.clear_releasing_capacity();
+        self.role_backward_sat_prop_hashes
+            .clear_releasing_capacity();
+        self.role_sat_proc_linkers.clear_releasing_capacity();
+        self.sat_atmost_successor_merging_datas
+            .clear_releasing_capacity();
+        self.sat_atmost_successor_merging_hashes
+            .clear_releasing_capacity();
+        self.sat_concept_extension_maps.clear_releasing_capacity();
+        self.sat_critical_ind_node_con_test_sets
+            .clear_releasing_capacity();
+        self.sat_critical_ind_node_proc_queues
+            .clear_releasing_capacity();
+        self.sat_disjunct_common_concept_extraction_datas
+            .clear_releasing_capacity();
+        self.sat_disjunct_extraction_linkers
+            .clear_releasing_capacity();
+        self.sat_indi_node_all_concept_ext_datas
+            .clear_releasing_capacity();
+        self.sat_indi_node_datatype_datas.clear_releasing_capacity();
+        self.sat_indi_node_ext_resolve_datas
+            .clear_releasing_capacity();
+        self.sat_indi_node_ext_resolve_hashes
+            .clear_releasing_capacity();
+        self.sat_indi_node_functional_concept_ext_datas
+            .clear_releasing_capacity();
+        self.sat_indi_node_succ_ext_datas.clear_releasing_capacity();
+        self.sat_influenced_nominal_sets.clear_releasing_capacity();
+        self.sat_linked_succ_indi_all_concept_ext_datas
+            .clear_releasing_capacity();
+        self.sat_modified_process_update_linkers
+            .clear_releasing_capacity();
+        self.sat_nodes.clear_releasing_capacity();
+        self.sat_nominal_dependent_node_datas
+            .clear_releasing_capacity();
+        self.sat_nominal_dependent_node_hashes
+            .clear_releasing_capacity();
+        self.sat_nominal_handling_datas.clear_releasing_capacity();
         self.sat_succ_datas.clear_releasing_capacity();
         self.sat_succ_creation_role_cells.clear_releasing_capacity();
-        self.con_sat_descs.clear_releasing_capacity();
-        self.backward_sat_prop_links.clear_releasing_capacity();
-        self.imp_reapply_con_sat_descs.clear_releasing_capacity();
         self.sat_successor_all_concept_ext_datas
-            .clear_releasing_capacity();
-        self.sat_linked_succ_indi_all_concept_ext_datas
             .clear_releasing_capacity();
         self.sat_successor_concept_extension_maps
             .clear_releasing_capacity();
-        self.sat_concept_extension_maps.clear_releasing_capacity();
-        self.linked_role_sat_succ_datas.clear_releasing_capacity();
-        self.linked_role_sat_succ_hashes.clear_releasing_capacity();
-        self.role_sat_proc_linkers.clear_releasing_capacity();
         self.sat_successor_concept_map_interner = HashMap::default();
         self.sat_copy_init_role_linker_interner = HashMap::default();
         self.sat_copy_init_role_linker_sets = HashMap::default();
+        self.sat_successor_functional_concept_ext_datas
+            .clear_releasing_capacity();
+        self.sat_succ_ext_datas.clear_releasing_capacity();
+        self.sat_succ_ext_ind_node_proc_queues
+            .clear_releasing_capacity();
+        self.sat_succ_role_assertion_linkers
+            .clear_releasing_capacity();
+        crate::mem::release_before_worker_wait();
     }
 
     /// Invalidate and release an interrupted saturation task after its labels

@@ -14001,10 +14001,21 @@ fn build_saturation_seeds_with_deadline(
     // their effective alternatives. Auxiliary items are invalid special-item
     // references: substituting through one would conflate an alternative with
     // the class whose pseudo-model caused it to be saturated.
+    let rss_limit_kib = super::saturation::saturation_rss_limit_kib();
+    let mut rss_seed_steps = 0usize;
+    let rss_exceeded = |steps: &mut usize| -> bool {
+        *steps += 1;
+        (*steps & 4_095) == 0
+            && rss_limit_kib.is_some_and(|limit| {
+                crate::mem::current_rss_kib().is_some_and(|rss| rss >= limit)
+            })
+    };
     let mut invalid_special = crate::fxhash::FxHashSet::default();
     let mut extension_item = 0usize;
     while extension_item < seeds.len() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         let seed = seeds[extension_item];
@@ -14601,7 +14612,9 @@ fn build_saturation_seeds_with_deadline(
     // IDs. Successor-extension processing is keyed by negative individual ID,
     // so this reversal is required to process dependencies before dependents.
     for &item_index in order.iter().rev() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         let seed = seeds[item_index];
@@ -14647,7 +14660,9 @@ fn build_saturation_seeds_with_deadline(
     // list. Adding the reverse construction sequence reproduces the final
     // dependency-first list.
     for &item_index in order.iter().rev() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         ctx.processing_data_box_mut()
@@ -14694,11 +14709,22 @@ fn build_native_abox_saturation_seeds(
 ) -> Option<Vec<(Cint64, super::process::SatNodeId)>> {
     use super::process::sat_node::IndividualSaturationProcessNode;
 
+    let rss_limit_kib = super::saturation::saturation_rss_limit_kib();
+    let mut rss_abox_steps = 0usize;
+    let rss_exceeded = |steps: &mut usize| -> bool {
+        *steps += 1;
+        (*steps & 4_095) == 0
+            && rss_limit_kib.is_some_and(|limit| {
+                crate::mem::current_rss_kib().is_some_and(|rss| rss >= limit)
+            })
+    };
     let mut nodes = Vec::with_capacity(bridged.nominal_seeds.len());
     let mut by_tag = HashMap::with_capacity_and_hasher(bridged.nominal_seeds.len(), Default::default());
     let mut linkers = Vec::with_capacity(bridged.nominal_seeds.len());
     for seed in &bridged.nominal_seeds {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_abox_steps)
+        {
             return None;
         }
         let occupied = ctx
@@ -14740,12 +14766,16 @@ fn build_native_abox_saturation_seeds(
     // to the old label and the subsequent representative copy would erase
     // them.
     for seed in &bridged.nominal_seeds {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_abox_steps)
+        {
             return None;
         }
         let source = *by_tag.get(&seed.individual_tag)?;
         for &(role, target_tag) in &seed.role_assertions {
-            if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+            if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+                || rss_exceeded(&mut rss_abox_steps)
+            {
                 return None;
             }
             let target = *by_tag.get(&target_tag)?;
