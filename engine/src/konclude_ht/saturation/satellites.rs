@@ -3373,6 +3373,12 @@ pub struct SaturationIndividualNodeFunctionalConceptsExtensionData {
     pub predecessor_extension_process_linker: Cint64,
     /// `mForwardingPredMergedHash` (`CPROCESSHASH<CIndividualSaturationProcessNode*,CRole*>*`).
     pub forwarding_pred_merged_hash: HashMap<SatNodeId, HashSet<RoleId>>,
+    /// Monotonic maximum forwarded successor cardinality per
+    /// `(anc_sat_node, indi_proc_sat_node, creation_role)`.
+    /// Tracks late cardinality increases (`1 -> k`) without re-triggering when
+    /// `update_role_all_concepts_extensions` resolves `indi_proc_sat_node` to a
+    /// richer successor node and deactivates the original link entry.
+    pub forwarding_pred_merged_count: HashMap<(SatNodeId, SatNodeId, RoleId), Cint64>,
     /// `mQualifiedFunctionalAtmostConceptProcessSet` (`CPROCESSSET<CConceptSaturationDescriptor*>*`).
     pub qualified_functional_atmost_concept_process_set:
         crate::fxhash::FxHashSet<ConceptSaturationDescriptorId>,
@@ -3397,6 +3403,7 @@ impl Default for SaturationIndividualNodeFunctionalConceptsExtensionData {
             linked_predecessor_added_role_process_linker: RoleSaturationProcessLinkerId::NONE,
             predecessor_extension_process_linker: INVALID,
             forwarding_pred_merged_hash: HashMap::default(),
+            forwarding_pred_merged_count: HashMap::default(),
             qualified_functional_atmost_concept_process_set: Default::default(),
         }
     }
@@ -3429,6 +3436,7 @@ impl SaturationIndividualNodeFunctionalConceptsExtensionData {
             SaturationSuccessorFunctionalConceptExtensionDataId::NONE;
         self.predecessor_extension_process_linker = INVALID;
         self.forwarding_pred_merged_hash.clear();
+        self.forwarding_pred_merged_count.clear();
         self.qualified_functional_atmost_concept_process_set.clear();
         self
     }
@@ -3537,6 +3545,41 @@ impl SaturationIndividualNodeFunctionalConceptsExtensionData {
                 .entry(indi_node)
                 .or_default()
                 .insert(role);
+        }
+        self
+    }
+
+    /// Monotonic maximum cardinality already forwarded for
+    /// `(anc_node, indi_proc_node, creation_role)`.
+    pub fn get_individual_node_forwarding_predecessor_merged_count(
+        &self,
+        anc_node: SatNodeId,
+        indi_proc_node: SatNodeId,
+        role: RoleId,
+    ) -> Cint64 {
+        self.forwarding_pred_merged_count
+            .get(&(anc_node, indi_proc_node, role))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Record that `(anc_node, indi_proc_node, creation_role)` was forwarded at
+    /// least at `count` (monotone max).
+    pub fn set_individual_node_forwarding_predecessor_merged_count(
+        &mut self,
+        anc_node: SatNodeId,
+        indi_proc_node: SatNodeId,
+        role: RoleId,
+        count: Cint64,
+    ) -> &mut Self {
+        if anc_node.is_some() && indi_proc_node.is_some() && role.is_some() {
+            let entry = self
+                .forwarding_pred_merged_count
+                .entry((anc_node, indi_proc_node, role))
+                .or_insert(0);
+            if count > *entry {
+                *entry = count;
+            }
         }
         self
     }

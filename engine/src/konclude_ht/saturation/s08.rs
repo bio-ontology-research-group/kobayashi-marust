@@ -329,35 +329,46 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             for creation_role_linker_it in creation_role_linker {
                 if !creation_role_linker_it.negated {
                     let creation_role = creation_role_linker_it.target;
-                    let already_merged = calc_alg_context
-                        .process_context()
-                        .sat_indi_node_functional_concept_ext_data(func_con_ext_data)
-                        .has_individual_node_forwarding_predecessor_merged(
-                            anc_sat_node,
-                            creation_role,
-                        );
+                    let (already_merged, prev_forwarded_count) = {
+                        let ext = calc_alg_context
+                            .process_context()
+                            .sat_indi_node_functional_concept_ext_data(func_con_ext_data);
+                        (
+                            ext.has_individual_node_forwarding_predecessor_merged(
+                                anc_sat_node,
+                                creation_role,
+                            ),
+                            ext.get_individual_node_forwarding_predecessor_merged_count(
+                                anc_sat_node,
+                                *indi_proc_sat_node,
+                                creation_role,
+                            ),
+                        )
+                    };
                     let inv_creation_role =
                         self.get_inverse_role(creation_role, calc_alg_context);
-                    let needs_link_or_card_bump = inv_creation_role.is_some()
-                        && !calc_alg_context
-                            .process_context()
-                            .linked_role_successor_hash_has_active_linked_successor(
-                                anc_linked_succ_hash,
-                                inv_creation_role,
-                                *indi_proc_sat_node,
-                                None,
-                                anc_succ_count,
-                            );
+                    let needs_link_or_card_bump =
+                        inv_creation_role.is_some() && prev_forwarded_count < anc_succ_count;
                     if !already_merged || needs_link_or_card_bump {
                         updated = true;
-                        if !already_merged {
-                            calc_alg_context
+                        {
+                            let ext = calc_alg_context
                                 .process_context_mut()
-                                .sat_indi_node_functional_concept_ext_data_mut(func_con_ext_data)
-                                .set_individual_node_forwarding_predecessor_merged(
+                                .sat_indi_node_functional_concept_ext_data_mut(func_con_ext_data);
+                            if !already_merged {
+                                ext.set_individual_node_forwarding_predecessor_merged(
                                     anc_sat_node,
                                     creation_role,
                                 );
+                            }
+                            if needs_link_or_card_bump {
+                                ext.set_individual_node_forwarding_predecessor_merged_count(
+                                    anc_sat_node,
+                                    *indi_proc_sat_node,
+                                    creation_role,
+                                    anc_succ_count,
+                                );
+                            }
                         }
                         if needs_link_or_card_bump {
                             // KONCLUDE-PORT-NOTE[identity]: self-inclusive super-role list (see s02).
@@ -386,7 +397,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         true,
                                         calc_alg_context,
                                     );
-                                } else {
+                                } else if prev_forwarded_count == 0 {
                                     let mut back_prop_link =
                                         BackwardSaturationPropagationLink::new();
                                     back_prop_link.init_backward_propagation_link(
@@ -1032,16 +1043,29 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                 creation_role_it.target,
                                                 calc_alg_context,
                                             );
-                                            if inv_creation_role.is_none()
-                                                || !calc_alg_context
+                                            let forwarded_at_count = func_con_ext_data.is_some()
+                                                && calc_alg_context
                                                     .process_context()
-                                                    .linked_role_successor_hash_has_active_linked_successor(
-                                                        linked_succ_hash,
-                                                        inv_creation_role,
-                                                        *indi_proc_sat_node,
-                                                        None,
-                                                        anc_succ_count,
+                                                    .sat_indi_node_functional_concept_ext_data(
+                                                        func_con_ext_data,
                                                     )
+                                                    .get_individual_node_forwarding_predecessor_merged_count(
+                                                        source_indi,
+                                                        *indi_proc_sat_node,
+                                                        creation_role_it.target,
+                                                    )
+                                                    >= anc_succ_count;
+                                            if inv_creation_role.is_none()
+                                                || (!forwarded_at_count
+                                                    && !calc_alg_context
+                                                        .process_context()
+                                                        .linked_role_successor_hash_has_active_linked_successor(
+                                                            linked_succ_hash,
+                                                            inv_creation_role,
+                                                            *indi_proc_sat_node,
+                                                            None,
+                                                            anc_succ_count,
+                                                        ))
                                             {
                                                 roles_covered = false;
                                                 break;
@@ -3213,7 +3237,7 @@ mod tests {
                 negated: false,
             });
 
-        let mut node = ctx
+        let node = ctx
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(7601));
         ctx.process_context_mut()
@@ -3253,8 +3277,9 @@ mod tests {
 
         // Same node for `succ` and `anc` must still forward `inv_creation_role`
         // at count 2 while NOT creating a self-loop in copy dependents.
+        let mut node_ref = node;
         assert!(algo.create_ancestor_successor_merging_extension(
-            &mut node,
+            &mut node_ref,
             role,
             node,
             node,
@@ -3272,6 +3297,54 @@ mod tests {
                 node,
                 Some(inv_creation_role),
                 2,
+            ));
+        // Simulating `update_role_all_concepts_extensions` resolving `node` to
+        // a richer successor and deactivating the original entry must NOT
+        // re-trigger forwarding at the same cardinality (no ping-pong loop).
+        ctx.process_context_mut()
+            .linked_role_successor_hash_deactivate_linked_successor(
+                linked_hash,
+                creation_super_role,
+                node,
+                inv_creation_role,
+            );
+        assert!(
+            !algo.create_ancestor_successor_merging_extension(
+                &mut node_ref,
+                role,
+                node,
+                node,
+                vec![NegLink {
+                    target: creation_role,
+                    negated: false,
+                }],
+                &mut ctx,
+            ),
+            "deactivating resolved entry must not ping-pong at the same cardinality"
+        );
+        // Raising `anc_succ_count` from 2 -> 3 MUST still forward once.
+        ctx.process_context_mut()
+            .sat_succ_data_mut(succ_link)
+            .set_successor_count(3);
+        assert!(algo.create_ancestor_successor_merging_extension(
+            &mut node_ref,
+            role,
+            node,
+            node,
+            vec![NegLink {
+                target: creation_role,
+                negated: false,
+            }],
+            &mut ctx,
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                linked_hash,
+                creation_super_role,
+                node,
+                Some(inv_creation_role),
+                3,
             ));
         assert!(
             ctx.process_context()
