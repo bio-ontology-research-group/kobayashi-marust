@@ -11,16 +11,13 @@ use crate::vocab::OWL;
 use crate::vocab::OWL2Datatype;
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::io::BufRead;
 
 use quick_xml::NsReader;
 use quick_xml::events::BytesEnd;
 use quick_xml::events::BytesStart;
 use quick_xml::events::Event;
-
-const MAX_ENTITY_EXPANSION_DEPTH: usize = 8;
-const MAX_ENTITY_EXPANSION_BYTES: usize = 1 << 20;
 
 struct Read<'a, A: ForIRI, R>
 where
@@ -31,8 +28,6 @@ where
     base_stack: Vec<Option<oxiri::Iri<String>>>,
     empty_base: Option<oxiri::Iri<String>>,
     last_was_empty: bool,
-    entities: HashMap<String, String>,
-    external_entities: HashSet<String>,
     reader: NsReader<R>,
 }
 
@@ -56,12 +51,7 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     }
 
     fn unescape_str(&self, raw: &str) -> Result<String, HornedError> {
-        unescape_xml_with_entities(
-            raw,
-            &self.entities,
-            &self.external_entities,
-            self.reader.buffer_position(),
-        )
+        unescape_xml_standard(raw, self.reader.buffer_position())
     }
 
     fn get_attr_value_str(
@@ -97,15 +87,6 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
 
     fn handle_event_state(&mut self, ev: &Event<'_>) -> Result<(), HornedError> {
         match ev {
-            Event::DocType(dt) => {
-                let decoded = self.reader.decoder().decode(dt.as_ref())?.into_owned();
-                parse_doctype_entities(
-                    &decoded,
-                    &mut self.entities,
-                    &mut self.external_entities,
-                    self.reader.buffer_position(),
-                )?;
-            }
             Event::Start(e) => {
                 let next_base = match self.get_attr_value_str(e, b"xml:base")? {
                     Some(raw_base) if !raw_base.is_empty() => Some(self.resolve_xml_base(&raw_base)?),
@@ -155,179 +136,27 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     }
 }
 
-fn is_xml_ws(b: u8) -> bool {
-    matches!(b, b' ' | b'\t' | b'\r' | b'\n')
+/// XML 1.0 Fifth Edition §2.2 [2] `Char`.
+fn is_xml10_char(code: u32) -> bool {
+    matches!(
+        code,
+        0x09 | 0x0A | 0x0D | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF
+    )
 }
 
-fn skip_xml_ws(bytes: &[u8], mut i: usize) -> usize {
-    while i < bytes.len() && is_xml_ws(bytes[i]) {
-        i += 1;
-    }
-    i
-}
-
-fn skip_quoted(bytes: &[u8], i: usize, pos: u64) -> Result<usize, HornedError> {
-    let quote = bytes[i];
-    let mut j = i + 1;
-    while j < bytes.len() {
-        if bytes[j] == quote {
-            return Ok(j + 1);
-        }
-        j += 1;
-    }
-    Err(invalid!("Unterminated quoted string in DOCTYPE at {pos}"))
-}
-
-fn skip_dtd_decl(bytes: &[u8], mut i: usize, pos: u64) -> Result<usize, HornedError> {
-    while i < bytes.len() {
-        match bytes[i] {
-            b'"' | b'\'' => i = skip_quoted(bytes, i, pos)?,
-            b'>' => return Ok(i + 1),
-            _ => i += 1,
-        }
-    }
-    Err(invalid!("Unterminated declaration in DOCTYPE at {pos}"))
-}
-
-/// Parse `<!ENTITY ...>` declarations from the internal subset of an XML
-/// `<!DOCTYPE ... [ ... ]>` declaration.
-fn parse_doctype_entities(
-    doctype: &str,
-    entities: &mut HashMap<String, String>,
-    external_entities: &mut HashSet<String>,
-    pos: u64,
-) -> Result<(), HornedError> {
-    let bytes = doctype.as_bytes();
-    let mut i = 0usize;
-    let mut subset_start = None;
-    while i < bytes.len() {
-        if bytes[i..].starts_with(b"<!--") {
-            let Some(end) = doctype[i + 4..].find("-->") else {
-                return Err(invalid!("Unterminated comment in DOCTYPE at {pos}"));
-            };
-            i = i + 4 + end + 3;
-            continue;
-        }
-        match bytes[i] {
-            b'"' | b'\'' => i = skip_quoted(bytes, i, pos)?,
-            b'[' => {
-                subset_start = Some(i + 1);
-                break;
-            }
-            _ => i += 1,
-        }
-    }
-    let Some(mut i) = subset_start else {
-        return Ok(());
-    };
-    while i < bytes.len() {
-        i = skip_xml_ws(bytes, i);
-        if i >= bytes.len() || bytes[i] == b']' {
-            break;
-        }
-        if bytes[i..].starts_with(b"<!--") {
-            let Some(end) = doctype[i + 4..].find("-->") else {
-                return Err(invalid!("Unterminated comment in DOCTYPE internal subset at {pos}"));
-            };
-            i = i + 4 + end + 3;
-            continue;
-        }
-        if bytes[i..].starts_with(b"<?") {
-            let Some(end) = doctype[i + 2..].find("?>") else {
-                return Err(invalid!("Unterminated processing instruction in DOCTYPE at {pos}"));
-            };
-            i = i + 2 + end + 2;
-            continue;
-        }
-        if bytes[i] == b'%' {
-            return Err(invalid!(
-                "Unsupported XML parameter entity reference in DOCTYPE at {pos}"
-            ));
-        }
-        if bytes[i..].starts_with(b"<!ENTITY")
-            && bytes.get(i + 8).is_some_and(|&b| is_xml_ws(b))
-        {
-            i = skip_xml_ws(bytes, i + 8);
-            if i < bytes.len() && bytes[i] == b'%' && bytes.get(i + 1).is_some_and(|&b| is_xml_ws(b)) {
-                // Parameter entity declaration; unused declarations are harmless,
-                // while any `%name;` reference in the subset is refused above.
-                i = skip_dtd_decl(bytes, i + 1, pos)?;
-                continue;
-            }
-            let name_start = i;
-            while i < bytes.len() && !is_xml_ws(bytes[i]) && bytes[i] != b'>' {
-                i += 1;
-            }
-            let name = &doctype[name_start..i];
-            if name.is_empty() {
-                return Err(invalid!("Malformed <!ENTITY> declaration in DOCTYPE at {pos}"));
-            }
-            i = skip_xml_ws(bytes, i);
-            if i >= bytes.len() {
-                return Err(invalid!("Unterminated <!ENTITY> declaration in DOCTYPE at {pos}"));
-            }
-            if matches!(bytes[i], b'"' | b'\'') {
-                let end_quote = skip_quoted(bytes, i, pos)?;
-                let value = &doctype[i + 1..end_quote - 1];
-                // XML 1.0 Section 4.2: first declaration of an entity wins.
-                entities
-                    .entry(name.to_string())
-                    .or_insert_with(|| value.to_string());
-                i = skip_dtd_decl(bytes, end_quote, pos)?;
-            } else if (bytes[i..].starts_with(b"SYSTEM")
-                && bytes.get(i + 6).is_some_and(|&b| is_xml_ws(b) || matches!(b, b'"' | b'\'')))
-                || (bytes[i..].starts_with(b"PUBLIC")
-                    && bytes.get(i + 6).is_some_and(|&b| is_xml_ws(b) || matches!(b, b'"' | b'\'')))
-            {
-                external_entities.insert(name.to_string());
-                i = skip_dtd_decl(bytes, i + 6, pos)?;
-            } else {
-                return Err(invalid!(
-                    "Unsupported <!ENTITY {name}> declaration in DOCTYPE at {pos}"
-                ));
-            }
-            continue;
-        }
-        if bytes[i..].starts_with(b"<!") {
-            i = skip_dtd_decl(bytes, i + 2, pos)?;
-            continue;
-        }
-        return Err(invalid!("Malformed DOCTYPE internal subset at {pos}"));
-    }
-    Ok(())
-}
-
-/// Unescape XML 1.0 predefined entities, decimal/hex numeric character
-/// references, and internal general DTD entities with depth and size bounds.
-/// Refuses undefined, malformed, or external entities with a clear error.
-fn unescape_xml_with_entities(
-    raw: &str,
-    entities: &HashMap<String, String>,
-    external_entities: &HashSet<String>,
-    pos: u64,
-) -> Result<String, HornedError> {
+/// Unescape XML 1.0 predefined entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`,
+/// `&apos;`) and strict XML 1.0 §4.1 [66] numeric character references
+/// (`&#[0-9]+;` and `&#x[0-9a-fA-F]+;`, rejecting `#X`, signs, and code
+/// points outside XML 1.0 §2.2 [2]). Any other entity reference (including
+/// DTD `<!ENTITY>` references and undefined entities) is refused clearly.
+fn unescape_xml_standard(raw: &str, pos: u64) -> Result<String, HornedError> {
     if !raw.contains('&') {
         return Ok(raw.to_string());
     }
     let mut out = String::with_capacity(raw.len());
-    expand_xml_entities_into(raw, entities, external_entities, pos, 0, &mut out)?;
-    Ok(out)
-}
-
-fn expand_xml_entities_into(
-    raw: &str,
-    entities: &HashMap<String, String>,
-    external_entities: &HashSet<String>,
-    pos: u64,
-    depth: usize,
-    out: &mut String,
-) -> Result<(), HornedError> {
     let mut rest = raw;
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
-        if out.len() > MAX_ENTITY_EXPANSION_BYTES {
-            return Err(invalid!("XML entity expansion size limit exceeded at {pos}"));
-        }
         let after_amp = &rest[amp + 1..];
         let Some(semi) = after_amp.find(';') else {
             return Err(invalid!("Malformed XML entity reference in `{raw}` at {pos}"));
@@ -342,53 +171,54 @@ fn expand_xml_entities_into(
             "gt" => out.push('>'),
             "quot" => out.push('"'),
             "apos" => out.push('\''),
-            _ if ref_name.starts_with("#x") || ref_name.starts_with("#X") => {
+            _ if ref_name.starts_with("#x") => {
                 let hex = &ref_name[2..];
+                if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(invalid!("Invalid hex character reference `&{ref_name};` at {pos}"));
+                }
                 let code = u32::from_str_radix(hex, 16).map_err(|_| {
                     invalid!("Invalid hex character reference `&{ref_name};` at {pos}")
                 })?;
-                let ch = char::from_u32(code).filter(|&c| c != '\0').ok_or_else(|| {
+                if !is_xml10_char(code) {
+                    return Err(invalid!(
+                        "Illegal XML 1.0 character code `&{ref_name};` at {pos}"
+                    ));
+                }
+                let ch = char::from_u32(code).ok_or_else(|| {
                     invalid!("Invalid XML character code `&{ref_name};` at {pos}")
                 })?;
                 out.push(ch);
             }
             _ if ref_name.starts_with('#') => {
                 let dec = &ref_name[1..];
+                if dec.is_empty() || !dec.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(invalid!(
+                        "Invalid decimal character reference `&{ref_name};` at {pos}"
+                    ));
+                }
                 let code = dec.parse::<u32>().map_err(|_| {
                     invalid!("Invalid decimal character reference `&{ref_name};` at {pos}")
                 })?;
-                let ch = char::from_u32(code).filter(|&c| c != '\0').ok_or_else(|| {
+                if !is_xml10_char(code) {
+                    return Err(invalid!(
+                        "Illegal XML 1.0 character code `&{ref_name};` at {pos}"
+                    ));
+                }
+                let ch = char::from_u32(code).ok_or_else(|| {
                     invalid!("Invalid XML character code `&{ref_name};` at {pos}")
                 })?;
                 out.push(ch);
             }
-            _ if external_entities.contains(ref_name) => {
+            _ => {
                 return Err(invalid!(
-                    "Unsupported external XML entity `&{ref_name};` at {pos}"
+                    "Unsupported XML entity reference `&{ref_name};` (DTD entities are not supported) at {pos}"
                 ));
             }
-            _ => {
-                let Some(val) = entities.get(ref_name) else {
-                    return Err(invalid!("Undefined XML entity `&{ref_name};` at {pos}"));
-                };
-                if depth >= MAX_ENTITY_EXPANSION_DEPTH {
-                    return Err(invalid!(
-                        "XML entity expansion depth limit exceeded for `&{ref_name};` at {pos}"
-                    ));
-                }
-                expand_xml_entities_into(val, entities, external_entities, pos, depth + 1, out)?;
-            }
-        }
-        if out.len() > MAX_ENTITY_EXPANSION_BYTES {
-            return Err(invalid!("XML entity expansion size limit exceeded at {pos}"));
         }
         rest = &after_amp[semi + 1..];
     }
     out.push_str(rest);
-    if out.len() > MAX_ENTITY_EXPANSION_BYTES {
-        return Err(invalid!("XML entity expansion size limit exceeded at {pos}"));
-    }
-    Ok(())
+    Ok(out)
 }
 
 pub fn read<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
@@ -415,8 +245,6 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
         base_stack: Vec::new(),
         empty_base: None,
         last_was_empty: false,
-        entities: HashMap::new(),
-        external_entities: HashSet::new(),
     };
 
     loop {
@@ -1703,41 +1531,44 @@ from_xml! {IRI, r, end,
             // Capture the in-scope xml:base before Event::End pops it.
             let active_base = r.current_base().cloned();
             let mut text = String::new();
-            let mut saw_text = false;
-            let mut buf = Vec::new();
-            loop {
-                let e = r.read_owl_event_into(&mut buf)?;
-                match e {
-                    (_, Event::Text(ref t)) => {
-                        let decoded = r.reader.decoder().decode(t.as_ref())?;
-                        let unescaped = r.unescape_str(&decoded)?;
-                        text.push_str(&unescaped);
-                        saw_text = true;
-                    }
-                    (_, Event::CData(ref c)) => {
-                        let decoded = r.reader.decoder().decode(c.as_ref())?;
-                        text.push_str(&decoded);
-                        saw_text = true;
-                    }
-                    (in_owl, Event::End(ref e))
-                        if is_owl_name(in_owl, e, end) =>
-                    {
-                        if !saw_text {
-                            return Err(error_unexpected_end_tag(end, r));
+            if !r.last_was_empty {
+                let mut buf = Vec::new();
+                loop {
+                    let e = r.read_owl_event_into(&mut buf)?;
+                    match e {
+                        (_, Event::Text(ref t)) => {
+                            let decoded = r.reader.decoder().decode(t.as_ref())?;
+                            let unescaped = r.unescape_str(&decoded)?;
+                            text.push_str(&unescaped);
                         }
-                        let resolved = if end == b"AbbreviatedIRI" {
-                            expand_abbreviated_iri(r, Cow::Owned(text))?
-                        } else {
-                            resolve_full_iri_with_base(active_base.as_ref(), Cow::Owned(text))
-                        };
-                        return Ok(r.build.iri(resolved));
+                        (_, Event::CData(ref c)) => {
+                            let decoded = r.reader.decoder().decode(c.as_ref())?;
+                            text.push_str(&decoded);
+                        }
+                        (in_owl, Event::End(ref e))
+                            if is_owl_name(in_owl, e, end) =>
+                        {
+                            break;
+                        }
+                        (_, Event::Eof) => {
+                            return Err(error_eof(r));
+                        }
+                        _ => {}
                     }
-                    (_, Event::Eof) => {
-                        return Err(error_eof(r));
-                    }
-                    _ => {}
                 }
             }
+            let resolved = if end == b"AbbreviatedIRI" {
+                if text.is_empty() {
+                    return Err(error_unexpected_end_tag(end, r));
+                }
+                expand_abbreviated_iri(r, Cow::Owned(text))?
+            } else {
+                if text.is_empty() && active_base.is_none() {
+                    return Err(error_unexpected_end_tag(end, r));
+                }
+                resolve_full_iri_with_base(active_base.as_ref(), Cow::Owned(text))
+            };
+            Ok(r.build.iri(resolved))
         }
 }
 
