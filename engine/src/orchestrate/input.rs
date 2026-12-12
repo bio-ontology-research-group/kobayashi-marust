@@ -417,7 +417,7 @@ ex:B a owl:Class .
     #[test]
     fn owlxml_iri_attr_is_never_prefix_expanded() {
         let _test_env = crate::test_env::write();
-        let owx = r#"<?xml version="1.0"?>
+        let owx = r##"<?xml version="1.0"?>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#"
      xml:base="http://ex.org/w27"
      ontologyIRI="http://ex.org/w27">
@@ -430,7 +430,7 @@ ex:B a owl:Class .
     <Declaration><Class IRI="#Rel"/></Declaration>
     <Declaration><Class abbreviatedIRI="tag:Q"/></Declaration>
     <SubClassOf><Class IRI="tag:P"/><Class abbreviatedIRI="owl:Nothing"/></SubClassOf>
-</Ontology>"#;
+</Ontology>"##;
         let result = convert(owx, ".owx", "owlxml");
         let fulls: std::collections::BTreeSet<&str> =
             result.iri_map.values().map(String::as_str).collect();

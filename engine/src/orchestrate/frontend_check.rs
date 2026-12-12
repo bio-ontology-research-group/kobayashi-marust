@@ -287,7 +287,7 @@ pub(crate) fn compare_exact(
     reference: &ReferenceAnswer<'_>,
     answer: &KmAnswer<'_>,
 ) -> Outcome {
-    compare_with(reference, answer, Cow::Borrowed)
+    compare_with(reference, answer, |s| Cow::Borrowed(s))
 }
 
 fn compare_with(

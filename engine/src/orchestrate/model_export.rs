@@ -101,6 +101,7 @@ static SESSION: Mutex<ExportSession> = Mutex::new(ExportSession {
         rule_part_classes: BTreeSet::new(),
         data_probe_datatypes: BTreeSet::new(),
         skolem_individuals: BTreeSet::new(),
+        escaped_markers: BTreeSet::new(),
     },
     engine_meta: None,
     worker_model_path: None,

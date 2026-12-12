@@ -18,7 +18,7 @@ pub mod explain;
 pub mod features;
 mod flat_nf1;
 mod finite_cover;
-mod finite_cover_check;
+pub(crate) mod finite_cover_check;
 pub(crate) mod classification_check;
 mod publication_check;
 pub mod query_check;

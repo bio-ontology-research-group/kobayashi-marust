@@ -786,7 +786,7 @@ Ontology(<http://ex.org/meta>
 "#;
 
     // 5. OFN spaced prefixes + `#` comments inside axioms
-    let ofn_spaced_comments = r#"# leading comment
+    let ofn_spaced_comments = r##"# leading comment
 Prefix ( : = <http://ex.org/meta#> )
 Prefix ( tag: = <http://ex.org/meta#> )
 Prefix ( owl: = <http://www.w3.org/2002/07/owl#> )
@@ -827,7 +827,7 @@ Ontology ( <http://ex.org/meta>
   DataPropertyAssertion ( :dp :i1 "7"^^xsd:integer # trailing comment before close
   )
 )
-"#;
+"##;
 
     // 6. OFN with colliding Declaration(AnnotationProperty(<tag:P>)) (valid OWL 2 DL, tests --lenient)
     let ofn_with_ap = ofn_custom.replacen(
@@ -879,7 +879,7 @@ Ontology ( <http://ex.org/meta>
 "#;
 
     // 8. OWL/XML with xml:base relative IRI="#..." + absolute IRI="tag:P" & IRI="owl:Thing"
-    let owx_relative = r#"<?xml version="1.0"?>
+    let owx_relative = r##"<?xml version="1.0"?>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" xml:base="http://ex.org/meta" ontologyIRI="http://ex.org/meta">
   <Prefix name="tag" IRI="http://ex.org/meta#"/>
   <Prefix name="owl" IRI="http://www.w3.org/2002/07/owl#"/>
@@ -917,7 +917,7 @@ Ontology ( <http://ex.org/meta>
   <DifferentIndividuals><NamedIndividual IRI="#i1"/><NamedIndividual IRI="#i4"/></DifferentIndividuals>
   <DataPropertyAssertion><DataProperty IRI="#dp"/><NamedIndividual IRI="#i1"/><Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">7</Literal></DataPropertyAssertion>
 </Ontology>
-"#;
+"##;
 
     // 9. RDF/XML
     let rdf_xml = r#"<?xml version="1.0"?>
