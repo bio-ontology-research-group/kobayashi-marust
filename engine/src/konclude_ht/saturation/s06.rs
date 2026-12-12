@@ -239,7 +239,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut link_linker_it = last_link;
         while link_linker_it.is_some() && continue_iterate_links {
             let (
-                active_count,
                 value_nominal_connection,
                 succ_indi_node,
                 creation_role_counts,
@@ -249,7 +248,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .process_context()
                     .sat_succ_data(link_linker_it);
                 (
-                    link_ref.active_count,
                     link_ref.value_nominal_connection,
                     link_ref.succ_indi_node,
                     calc_alg_context
@@ -258,12 +256,30 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     link_ref.next_link,
                 )
             };
-            if active_count >= 1 && !value_nominal_connection {
+            if !value_nominal_connection {
+                // Keep walking deactivated links (matching Konclude's incremental
+                // `last_examined_link_linker` invariant: an extension target may
+                // already sit below `last_examined_link_linker`, so updating the
+                // base `(succ_indi_node, creation_role)` extension accumulator
+                // propagates new `∀` fillers to `last_resolved_indi_node`), while
+                // deduplicating each creation role and passing ONLY that creation
+                // role's own cardinality so sibling/super-role counts never bleed.
+                let mut distinct_role_counts: smallvec::SmallVec<[(RoleId, Cint64); 4]> =
+                    smallvec::SmallVec::new();
                 for (creation_role_linker_it, role_succ_count) in creation_role_counts {
-                    if creation_role_linker_it.negated {
-                        continue;
-                    }
                     let creation_role = creation_role_linker_it.target;
+                    if let Some((_, existing_count)) = distinct_role_counts
+                        .iter_mut()
+                        .find(|(r, _)| *r == creation_role)
+                    {
+                        if role_succ_count > *existing_count {
+                            *existing_count = role_succ_count;
+                        }
+                    } else {
+                        distinct_role_counts.push((creation_role, role_succ_count));
+                    }
+                }
+                for (creation_role, role_succ_count) in distinct_role_counts {
                     let linked_succ_indi_all_ext = calc_alg_context
                         .process_context_mut()
                         .sat_all_linked_successor_individual_concepts_extension_data(
