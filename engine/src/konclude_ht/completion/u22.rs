@@ -697,6 +697,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // STARTS with the role itself; the bridge builds STRICT lists, so the
             // role is walked explicitly first.
             let mut super_roles: smallvec::SmallVec<[RoleId; 8]> = smallvec::SmallVec::new();
+            let mut inv_func_super_roles: smallvec::SmallVec<[RoleId; 4]> =
+                smallvec::SmallVec::new();
             super_roles.push(role);
             for sr in calc_alg_context
                 .ontology_arenas()
@@ -704,13 +706,44 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .get_indirect_super_role_list()
             {
                 if !sr.negated {
-                    super_roles.push(sr.target);
+                    if !super_roles.contains(&sr.target) {
+                        super_roles.push(sr.target);
+                    }
+                } else {
+                    let sr_obj = calc_alg_context.ontology_arenas().role(sr.target);
+                    let sr_inv = sr_obj.get_inverse_role();
+                    if sr_inv.is_some() && !super_roles.contains(&sr_inv) {
+                        super_roles.push(sr_inv);
+                    }
+                    if sr_obj.is_inverse_functional() && !inv_func_super_roles.contains(&sr.target)
+                    {
+                        inv_func_super_roles.push(sr.target);
+                    }
                 }
             }
             let ancestor_indi_id = calc_alg_context
                 .process_context()
                 .node(ancestor_indi_node)
                 .individual_node_id();
+            if !inv_func_super_roles.is_empty() {
+                let process_indi_id = calc_alg_context
+                    .process_context()
+                    .node(*process_indi)
+                    .individual_node_id();
+                for inv_func_role in inv_func_super_roles {
+                    if calc_alg_context
+                        .process_context_mut()
+                        .node_has_role_successor_to_individual_id(
+                            ancestor_indi_node,
+                            inv_func_role,
+                            process_indi_id,
+                            true,
+                        )
+                    {
+                        return false;
+                    }
+                }
+            }
             for super_role in super_roles {
                 if calc_alg_context
                     .process_context_mut()
@@ -1021,6 +1054,49 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             return false;
         }
+        let (prev_sat_cached, prev_succ_creation_blocked, succ_ineligible) = {
+            let n = calc_alg_context.process_context().node(succ_indi);
+            (
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                ),
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                ),
+                n.is_nominal_individual_node()
+                    || n.no_sat_cache_blocking
+                    || n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                            | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                    ),
+            )
+        };
+        if succ_ineligible {
+            if prev_sat_cached || prev_succ_creation_blocked {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(succ_indi)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                    );
+                if prev_sat_cached {
+                    self.reactivate_indirect_saturation_cached_successors(
+                        succ_indi,
+                        false,
+                        calc_alg_context,
+                    );
+                }
+                if prev_succ_creation_blocked {
+                    self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                        succ_indi,
+                        calc_alg_context,
+                    );
+                }
+                self.add_individual_to_processing_queue(succ_indi, calc_alg_context);
+            }
+            return false;
+        }
         let (initialized, completed, flags) = {
             let sat_node = calc_alg_context
                 .process_context()
@@ -1144,7 +1220,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .individual_saturation_blocking_data(false)
                     .is_some();
             if !keep_existing {
-                let confirmed_con_des = if !existing_successor || !label_uncovered {
+                let confirmed_con_des = if caching_establishment_possible
+                    || (!label_uncovered
+                        && (flags & SatF::INDSATFLAGNOMINALCONNECTION == 0
+                            || self.conf_saturation_caching_with_nominals))
+                {
                     *last_sat_cach_possible_con_des
                 } else {
                     ConDescId::NONE
@@ -1193,6 +1273,29 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     );
                 } else {
                     self.saturation_cache_establish_cardinality_problematic_count += 1;
+                    if prev_succ_creation_blocked {
+                        // A reused functional successor moved from a clean saturation
+                        // node to one with `INDSATFLAGCARDINALITYPROPLEMATIC`. Clear
+                        // the stale successor-creation block, wake any indirect
+                        // saturation-cached descendants, and reapply any generating
+                        // concepts absorbed under the old flag.
+                        calc_alg_context
+                            .process_context_mut()
+                            .node_mut(succ_indi)
+                            .clear_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                            );
+                        self.reactivate_indirect_saturation_cached_successors(
+                            succ_indi,
+                            false,
+                            calc_alg_context,
+                        );
+                        self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                            succ_indi,
+                            calc_alg_context,
+                        );
+                        self.add_individual_to_processing_queue(succ_indi, calc_alg_context);
+                    }
                 }
                 if trace {
                     eprintln!(
@@ -1208,6 +1311,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     );
                 }
                 return true;
+            } else if !keep_existing && (prev_sat_cached || prev_succ_creation_blocked) {
+                // We overwrote `sat_blocking_data` with a saturation node that failed
+                // establishment; drop stale saturation-cache flags and re-process so
+                // absorbed generating concepts are not stranded.
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(succ_indi)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                    );
+                if prev_sat_cached {
+                    self.reactivate_indirect_saturation_cached_successors(
+                        succ_indi,
+                        false,
+                        calc_alg_context,
+                    );
+                }
+                if prev_succ_creation_blocked {
+                    self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                        succ_indi,
+                        calc_alg_context,
+                    );
+                }
+                self.add_individual_to_processing_queue(succ_indi, calc_alg_context);
             }
         }
 

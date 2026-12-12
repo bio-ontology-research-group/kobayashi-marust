@@ -84,9 +84,11 @@ use super::super::model::{ConceptId, RoleId};
 use super::super::process::dependency::DependencyLink;
 use super::super::process::node::IndividualProcessNode as Node;
 use super::super::process::reapply_sat::ReapplyConceptDescriptor;
+use super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags;
 use super::super::process::stubs::NominalConnectionSetId;
 use super::super::process::{
-    ClashDescId, ConDescId, DepLinkId, LabelSetId, NodeId, RestrictionSpecId, TrackPointId,
+    ClashDescId, ConDescId, DepLinkId, LabelSetId, NodeId, RestrictionSpecId, SatNodeId,
+    TrackPointId,
 };
 use super::context::CalculationAlgorithmContextBase;
 use super::stubs::SatisfiableExpanderCacheHandler;
@@ -1284,11 +1286,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
         }
         let mut still_saturation_cached = false;
-        if !calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED)
-        {
+        let sat_cache_eligible = {
+            let n = calc_alg_context.process_context().node(individual_node);
+            !n.has_partial_processing_restriction_flags(
+                Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
+                    | Node::PRF_INVALIDBLOCKINGORCACHING,
+            ) && !n.no_sat_cache_blocking
+                && !n.is_nominal_individual_node()
+        };
+        if sat_cache_eligible {
             // CSaturationNodeExpansionCacheHandler* satNodeExpCacheHandler = calcAlgContext->getSaturationNodeExpansionCacheHandler();
             if !still_saturation_cached
                 && calc_alg_context.sat_node_exp_cache_handler.is_some()
@@ -1369,6 +1375,76 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                                 Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                                             );
                                         self.propagate_indirect_successor_saturation_blocked(
+                                            individual_node,
+                                            calc_alg_context,
+                                        );
+                                    }
+                                }
+                            } else {
+                                // Fast path (`is_node_satisfiable_cached` confirmed the label
+                                // directly against `saturation_node`, returning `expansion = NONE`).
+                                // Re-validate nominal-connection eligibility and cardinality
+                                // status on `saturation_node` so a reused functional successor
+                                // never retains a stale `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`
+                                // or bypasses `conf_saturation_caching_with_nominals = false`.
+                                let sat_node = {
+                                    let pc = calc_alg_context.process_context();
+                                    let sbd = pc
+                                        .node(individual_node)
+                                        .individual_saturation_blocking_data(false);
+                                    if sbd.is_some() {
+                                        pc.indi_sat_block_data(sbd).get_saturation_individual_node()
+                                    } else {
+                                        SatNodeId::NONE
+                                    }
+                                };
+                                if sat_node.is_some() {
+                                    let sat_flags = calc_alg_context
+                                        .process_context()
+                                        .sat_node(sat_node)
+                                        .indirect_status_flags
+                                        .get_flags();
+                                    if sat_flags
+                                        & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGNOMINALCONNECTION
+                                        != 0
+                                    {
+                                        if !self.conf_saturation_caching_with_nominals {
+                                            still_saturation_cached = false;
+                                        } else {
+                                            let succ_conn_nominal_set = calc_alg_context
+                                                .process_context_mut()
+                                                .sat_node_successor_connected_nominal_set_existing(
+                                                    sat_node,
+                                                );
+                                            if succ_conn_nominal_set.is_none()
+                                                || !self.try_install_saturation_caching_reactivation(
+                                                    individual_node,
+                                                    succ_conn_nominal_set,
+                                                    calc_alg_context,
+                                                )
+                                            {
+                                                still_saturation_cached = false;
+                                            }
+                                        }
+                                    }
+                                    if still_saturation_cached
+                                        && prev_sat_succ_creation_blocked
+                                        && sat_flags
+                                            & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC
+                                            != 0
+                                    {
+                                        calc_alg_context
+                                            .process_context_mut()
+                                            .node_mut(individual_node)
+                                            .clear_processing_restriction_flags(
+                                                Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                                            );
+                                        self.reactivate_indirect_saturation_cached_successors(
+                                            individual_node,
+                                            false,
+                                            calc_alg_context,
+                                        );
+                                        self.reapply_satisfiable_cached_absorbed_generating_concepts(
                                             individual_node,
                                             calc_alg_context,
                                         );

@@ -1005,6 +1005,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             link,
             calc_alg_context,
         );
+        self.reapply_absorbed_generating_after_new_outgoing_link(source, calc_alg_context);
         // KONCLUDE-PORT-NOTE[api]: Konclude installs ONE link PER indirect super-role
         // (`createNewIndividualsLinksReapplyed`'s roleLinkerIt loop), so each
         // super-role's reapply queue fires on its own install. The port installs a
@@ -1115,6 +1116,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 destination,
                 inv_reapply_it,
                 inv_link,
+                calc_alg_context,
+            );
+            self.reapply_absorbed_generating_after_new_outgoing_link(
+                destination,
                 calc_alg_context,
             );
         }

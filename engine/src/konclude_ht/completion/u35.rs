@@ -2142,6 +2142,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             succ_link_count,
             calc_alg_context,
         );
+        self.reapply_absorbed_generating_after_new_outgoing_link(*source_indi, calc_alg_context);
     }
 
     /// Port of `installIndividualNodeRoleLinkReapplied`. cpp 22272–22292.
@@ -2175,7 +2176,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             succ_link_count,
             calc_alg_context,
         );
+        self.reapply_absorbed_generating_after_new_outgoing_link(*source_indi, calc_alg_context);
         reapply_iterator
+    }
+
+    /// A new outgoing role link on `source_indi` (e.g. an inverse link to an
+    /// ancestor from functional reuse, merge relocation, `Self`, or role
+    /// assertions) can invalidate prior `is_generating_concept_satisfiable_cached_absorpable`
+    /// decisions. Flush any absorbed generating concepts on `source_indi` so
+    /// they re-check against the updated neighbourhood.
+    pub(crate) fn reapply_absorbed_generating_after_new_outgoing_link(
+        &mut self,
+        source_indi: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if calc_alg_context.has_pending_signal() || source_indi.is_none() {
+            return;
+        }
+        if calc_alg_context
+            .process_context()
+            .node(source_indi)
+            .satisfiable_cached_absorbed_generating_linker()
+            .is_some()
+        {
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                source_indi,
+                calc_alg_context,
+            );
+            self.add_individual_to_processing_queue(source_indi, calc_alg_context);
+        }
     }
 
     fn update_role_link_occurrence_statistics(
