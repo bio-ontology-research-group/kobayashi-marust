@@ -533,6 +533,36 @@ fn rule_atom_binds(atom: &RuleAtom, v: &str) -> bool {
     }
 }
 
+/// Whether a rule atom (including an `owl:Thing` class atom) mentions the
+/// object variable `v`.
+fn rule_atom_mentions_object_var(atom: &RuleAtom, v: &str) -> bool {
+    let is = |term: &RuleTerm| matches!(term, RuleTerm::Var(name) if name == v);
+    match atom {
+        RuleAtom::Class(_, t) | RuleAtom::Data(_, t, _) => is(t),
+        RuleAtom::Role(_, a, b) | RuleAtom::Same(a, b) | RuleAtom::Diff(a, b) => is(a) || is(b),
+        RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => false,
+    }
+}
+
+/// Append every distinct object variable occurring in `atom` to `out`.
+fn collect_rule_object_vars(atom: &RuleAtom, out: &mut Vec<String>) {
+    let mut push = |term: &RuleTerm| {
+        if let RuleTerm::Var(name) = term {
+            if !out.iter().any(|existing| existing == name) {
+                out.push(name.clone());
+            }
+        }
+    };
+    match atom {
+        RuleAtom::Class(_, t) | RuleAtom::Data(_, t, _) => push(t),
+        RuleAtom::Role(_, a, b) | RuleAtom::Same(a, b) | RuleAtom::Diff(a, b) => {
+            push(a);
+            push(b);
+        }
+        RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => {}
+    }
+}
+
 fn parse_rule_term(reg: &mut IriRegistry, node: &Node) -> Option<RuleTerm> {
     match node {
         Node::List(h, a) if *h == "Variable" && a.len() == 1 => {
@@ -873,11 +903,33 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
                     // (Rules that say nothing are rare and stay as written, so
                     // that the count of source rules and parsed rules agrees.)
                     let mut false_head = false;
+                    let mut dropped_head_vars: Vec<String> = Vec::new();
                     if hvec.iter().any(|a| matches!(a, RuleAtom::Class(Concept::Bottom, _))) {
+                        for atom in &hvec {
+                            collect_rule_object_vars(atom, &mut dropped_head_vars);
+                        }
                         hvec.clear();
                         false_head = true;
                     } else if hvec.iter().any(|a| !matches!(a, RuleAtom::Class(Concept::Top, _))) {
+                        for atom in &hvec {
+                            if matches!(atom, RuleAtom::Class(Concept::Top, _)) {
+                                collect_rule_object_vars(atom, &mut dropped_head_vars);
+                            }
+                        }
                         hvec.retain(|a| !matches!(a, RuleAtom::Class(Concept::Top, _)));
+                    }
+                    // Preserve the DL-safe universal domain `N_I(O)` of any
+                    // head-only object variable that was removed above: when
+                    // `N_I(O)` is empty, `∀y ∈ N_I(O). ⊥` is vacuously true,
+                    // not an unconditional ground contradiction.
+                    for var in dropped_head_vars {
+                        if !bvec
+                            .iter()
+                            .chain(&hvec)
+                            .any(|atom| rule_atom_mentions_object_var(atom, &var))
+                        {
+                            bvec.push(RuleAtom::Class(Concept::Top, RuleTerm::Var(var)));
+                        }
                     }
                     for index in (0..bvec.len()).rev() {
                         let RuleAtom::Class(Concept::Top, term) = &bvec[index] else { continue };
@@ -1848,6 +1900,95 @@ mod rule_tests {
             "Ontology(DLSafeRule(Body(ClassAtom(<A> Variable(<x>))) Head(BuiltInAtom(<http://sqwrl.stanford.edu/ontologies/built-ins/3.4/sqwrl.owl#select> Variable(<x>)))))").unwrap();
         assert_eq!(observer.rules().count(), 0);
         assert_eq!(observer.datatype_rules().count(), 0);
+    }
+
+    #[test]
+    fn head_only_object_variables_survive_bottom_and_top_head_simplification() {
+        let _test_env = crate::test_env::read();
+        // A16-5: empty body + owl:Nothing(?y) must retain ?y via owl:Thing(?y) in body.
+        let a16_5 = parse_axioms(
+            &mut IriRegistry::new(),
+            "Ontology(DLSafeRule(Body() Head(ClassAtom(owl:Nothing Variable(<http://e#y>)))))",
+        )
+        .unwrap();
+        let rules: Vec<_> = a16_5.rules().collect();
+        assert_eq!(rules.len(), 1);
+        assert!(
+            matches!(
+                rules[0],
+                Axiom::Rule(body, head)
+                    if head.is_empty()
+                        && body.len() == 1
+                        && matches!(&body[0], RuleAtom::Class(Concept::Top, RuleTerm::Var(_)))
+            ),
+            "got {:?}",
+            rules[0]
+        );
+
+        // Multi-atom head with owl:Nothing(?y) and ClassAtom(:A ?z) preserves both head-only vars.
+        let multi = parse_axioms(
+            &mut IriRegistry::new(),
+            "Ontology(DLSafeRule(Body() Head(ClassAtom(owl:Nothing Variable(<http://e#y>)) ClassAtom(<http://e#A> Variable(<http://e#z>)))))",
+        )
+        .unwrap();
+        let rules: Vec<_> = multi.rules().collect();
+        assert!(
+            matches!(rules[0], Axiom::Rule(body, head) if head.is_empty() && body.len() == 2),
+            "got {:?}",
+            rules[0]
+        );
+
+        // Body-bound variable is NOT duplicated as owl:Thing(?x).
+        let bound = parse_axioms(
+            &mut IriRegistry::new(),
+            "Ontology(DLSafeRule(Body(ClassAtom(<http://e#A> Variable(<http://e#x>))) Head(ClassAtom(owl:Nothing Variable(<http://e#x>)))))",
+        )
+        .unwrap();
+        let rules: Vec<_> = bound.rules().collect();
+        assert!(
+            matches!(
+                rules[0],
+                Axiom::Rule(body, head)
+                    if head.is_empty()
+                        && body.len() == 1
+                        && matches!(&body[0], RuleAtom::Class(Concept::Name(_), RuleTerm::Var(_)))
+            ),
+            "got {:?}",
+            rules[0]
+        );
+
+        // Ground owl:Nothing(:a) remains an unconditional empty-body constraint.
+        let ground = parse_axioms(
+            &mut IriRegistry::new(),
+            "Ontology(DLSafeRule(Body() Head(ClassAtom(owl:Nothing <http://e#a>))))",
+        )
+        .unwrap();
+        let rules: Vec<_> = ground.rules().collect();
+        assert!(
+            matches!(rules[0], Axiom::Rule(body, head) if body.is_empty() && head.is_empty()),
+            "got {:?}",
+            rules[0]
+        );
+
+        // Dropped owl:Thing(?y) beside DataRangeAtom preserves ?y in body.
+        let top_with_data = parse_axioms(
+            &mut IriRegistry::new(),
+            "Ontology(DLSafeRule(Body() Head(ClassAtom(owl:Thing Variable(<http://e#y>)) DataRangeAtom(<http://www.w3.org/2001/XMLSchema#string> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer>))))",
+        )
+        .unwrap();
+        let data_rules: Vec<_> = top_with_data.datatype_rules().collect();
+        assert_eq!(data_rules.len(), 1);
+        assert!(
+            matches!(
+                data_rules[0],
+                Axiom::DataRule(body, head)
+                    if head.len() == 1
+                        && body.len() == 1
+                        && matches!(&body[0], RuleAtom::Class(Concept::Top, RuleTerm::Var(_)))
+            ),
+            "got {:?}",
+            data_rules[0]
+        );
     }
 
     #[test]

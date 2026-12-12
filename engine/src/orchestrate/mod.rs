@@ -3107,12 +3107,25 @@ fn classify_with_evidence_inner(
                     std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
                 }
                 let zero_named_individuals = weak_src == strong0_src;
+                let apply_closed_enums = crate::frontend::lenient::enabled()
+                    && crate::frontend::conformance::tolerate::full_repair();
+                let (weak_src, weak_closed_removed) = if apply_closed_enums {
+                    match crate::frontend::closed_enumerations::encode(&weak_src) {
+                        Some(plain) => (plain, true),
+                        None => (weak_src, false),
+                    }
+                } else {
+                    (weak_src, false)
+                };
                 let weak_counters = PublicationCounters::capture();
                 let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
                 std::fs::write(weak_file.path(), &weak_src)?;
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    if weak_closed_removed {
+                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    }
                     classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
                 };
                 if export_was_active {
@@ -3156,6 +3169,14 @@ fn classify_with_evidence_inner(
                                 break;
                             }
                             tried_strong = Some(strong_src.clone());
+                            let (strong_src, strong_closed_removed) = if apply_closed_enums {
+                                match crate::frontend::closed_enumerations::encode(&strong_src) {
+                                    Some(plain) => (plain, true),
+                                    None => (strong_src, false),
+                                }
+                            } else {
+                                (strong_src, false)
+                            };
                             let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
                             std::fs::write(strong_file.path(), &strong_src)?;
                             let _trusted_strong = TrustedRewrite::register(strong_file.path());
@@ -3168,6 +3189,9 @@ fn classify_with_evidence_inner(
                             let strong_attempt = {
                                 let _probe_environment =
                                     crate::routing::EnvironmentGuard::capture();
+                                if strong_closed_removed {
+                                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                                }
                                 classify_with_evidence_mode(
                                     initial_cfg,
                                     strong_file.path(),
