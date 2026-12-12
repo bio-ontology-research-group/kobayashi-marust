@@ -5,14 +5,19 @@
 //! to functional syntax before clausification. This keeps one normalization,
 //! profiling, routing, and reasoning path for every accepted syntax.
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use horned_owl::io::ParserConfiguration;
-use horned_owl::model::{RcAnnotatedComponent, RcStr};
+use horned_owl::model::{
+    AnnotatedComponent, Annotation, AnonymousIndividual, Component, IRI, Literal,
+    RcAnnotatedComponent, RcStr, Variable,
+};
 use horned_owl::ontology::component_mapped::ComponentMappedOntology;
 use horned_owl::ontology::set::SetOntology;
+use horned_owl::visitor::immutable::{Visit, Walk};
 
 use super::tmpfile::TempPath;
 use super::OrchestrateError;
@@ -42,6 +47,7 @@ impl InputFormat {
 pub struct PreparedInput<'a> {
     original: &'a Path,
     converted: Option<TempPath>,
+    dropped_annotations: usize,
 }
 
 impl PreparedInput<'_> {
@@ -55,6 +61,13 @@ impl PreparedInput<'_> {
             .as_ref()
             .map(TempPath::path)
             .unwrap_or(self.original)
+    }
+
+    /// Number of non-logical annotations omitted during external-syntax
+    /// conversion under `--lenient` because they contained an invalid language
+    /// tag or blank-node ID that cannot be safely serialized to OFN.
+    pub fn dropped_annotations(&self) -> usize {
+        self.dropped_annotations
     }
 }
 
@@ -156,15 +169,322 @@ fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> 
     }
 }
 
+fn is_pn_chars_base(c: char) -> bool {
+    c.is_ascii_alphabetic()
+        || ('\u{00C0}'..='\u{00D6}').contains(&c)
+        || ('\u{00D8}'..='\u{00F6}').contains(&c)
+        || ('\u{00F8}'..='\u{02FF}').contains(&c)
+        || ('\u{0370}'..='\u{037D}').contains(&c)
+        || ('\u{037F}'..='\u{1FFF}').contains(&c)
+        || ('\u{200C}'..='\u{200D}').contains(&c)
+        || ('\u{2070}'..='\u{218F}').contains(&c)
+        || ('\u{2C00}'..='\u{2FEF}').contains(&c)
+        || ('\u{3001}'..='\u{D7FF}').contains(&c)
+        || ('\u{F900}'..='\u{FDCF}').contains(&c)
+        || ('\u{FDF0}'..='\u{FFFD}').contains(&c)
+        || ('\u{10000}'..='\u{EFFFF}').contains(&c)
+}
+
+fn is_pn_chars_u(c: char) -> bool {
+    is_pn_chars_base(c) || c == '_'
+}
+
+fn is_pn_chars(c: char) -> bool {
+    is_pn_chars_u(c)
+        || c == '-'
+        || c.is_ascii_digit()
+        || c == '\u{00B7}'
+        || ('\u{0300}'..='\u{036F}').contains(&c)
+        || ('\u{203F}'..='\u{2040}').contains(&c)
+}
+
+fn is_sparql_pn_local(local: &str) -> bool {
+    let mut chars = local.chars().peekable();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(is_pn_chars_u(first) || first.is_ascii_digit()) {
+        return false;
+    }
+    while let Some(c) = chars.next() {
+        if c == '.' {
+            match chars.peek().copied() {
+                Some(next) if is_pn_chars(next) => {}
+                _ => return false,
+            }
+        } else if !is_pn_chars(c) {
+            return false;
+        }
+    }
+    true
+}
+
+fn has_ofn_strict_forbidden_iri_char(iri: &str) -> bool {
+    iri.chars().any(|c| {
+        c.is_control()
+            || matches!(
+                c,
+                ' ' | '<' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\'
+            )
+    })
+}
+
+fn has_ofn_lenient_forbidden_iri_char(iri: &str) -> bool {
+    iri.chars().any(|c| {
+        c.is_control()
+            || matches!(
+                c,
+                ' ' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\'
+            )
+    })
+}
+
+fn is_safe_iri_for_ofn(iri: &str, lenient: bool) -> bool {
+    if iri.is_empty() {
+        return false;
+    }
+    let bracketed = format!("<{iri}>");
+    if lenient {
+        !has_ofn_lenient_forbidden_iri_char(iri)
+            && km_owl_functional_syntax::full_iri_lenient_valid(&bracketed)
+    } else {
+        !has_ofn_strict_forbidden_iri_char(iri)
+            && km_owl_functional_syntax::full_iri_valid(&bracketed)
+    }
+}
+
+fn is_safe_lang_for_ofn(lang: &str) -> bool {
+    !lang.is_empty()
+        && lang.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        && oxilangtag::LanguageTag::parse(lang).is_ok()
+}
+
+fn is_safe_anon_id_for_ofn(node_id: &str, lenient: bool) -> bool {
+    let Some(local) = node_id.strip_prefix("_:") else {
+        return false;
+    };
+    if local.is_empty() {
+        return false;
+    }
+    if lenient {
+        // Must serialize as a single unbroken OFN atom (no delimiters, spaces,
+        // quotes, or control chars; '#' is allowed in lenient blank nodes like
+        // OWLAPI's `_:http://...#genid1` because '#' is not in sexpr ATOM_END).
+        !node_id.chars().any(|c| {
+            c.is_control()
+                || matches!(
+                    c,
+                    ' ' | '\t' | '\r' | '\n' | '(' | ')' | '<' | '>' | '"' | '=' | '^'
+                )
+        })
+    } else {
+        is_sparql_pn_local(local)
+    }
+}
+
+struct OfnLeafChecker<'a> {
+    lenient: bool,
+    seen_iris: &'a mut crate::fxhash::FxHashSet<RcStr>,
+    bad_iri: Option<String>,
+    bad_lang: Option<String>,
+    bad_anon: Option<String>,
+}
+
+impl OfnLeafChecker<'_> {
+    fn check_iri(&mut self, iri: &IRI<RcStr>) {
+        if self.bad_iri.is_some() {
+            return;
+        }
+        let s: &str = iri.as_ref();
+        if self.seen_iris.contains(s) {
+            return;
+        }
+        if is_safe_iri_for_ofn(s, self.lenient) {
+            self.seen_iris.insert(iri.underlying());
+        } else {
+            self.bad_iri = Some(s.to_string());
+        }
+    }
+}
+
+impl Visit<RcStr> for OfnLeafChecker<'_> {
+    fn visit_iri(&mut self, iri: &IRI<RcStr>) {
+        self.check_iri(iri);
+    }
+
+    fn visit_variable(&mut self, v: &Variable<RcStr>) {
+        self.check_iri(&v.0);
+    }
+
+    fn visit_literal(&mut self, lit: &Literal<RcStr>) {
+        if self.bad_lang.is_none() {
+            if let Literal::Language { lang, .. } = lit {
+                if !is_safe_lang_for_ofn(lang) {
+                    self.bad_lang = Some(lang.clone());
+                }
+            }
+        }
+    }
+
+    fn visit_anonymous_individual(&mut self, anon: &AnonymousIndividual<RcStr>) {
+        if self.bad_anon.is_none() {
+            let id: &str = anon.as_ref();
+            if !is_safe_anon_id_for_ofn(id, self.lenient) {
+                self.bad_anon = Some(id.to_string());
+            }
+        }
+    }
+}
+
+fn check_component_leaves(
+    component: &Component<RcStr>,
+    lenient: bool,
+    seen_iris: &mut crate::fxhash::FxHashSet<RcStr>,
+) -> (Option<String>, Option<String>, Option<String>) {
+    let mut walk = Walk::new(OfnLeafChecker {
+        lenient,
+        seen_iris,
+        bad_iri: None,
+        bad_lang: None,
+        bad_anon: None,
+    });
+    walk.component(component);
+    let v = walk.into_visit();
+    (v.bad_iri, v.bad_lang, v.bad_anon)
+}
+
+fn check_annotation_leaves(
+    ann: &Annotation<RcStr>,
+    lenient: bool,
+    seen_iris: &mut crate::fxhash::FxHashSet<RcStr>,
+) -> (Option<String>, Option<String>, Option<String>) {
+    let mut walk = Walk::new(OfnLeafChecker {
+        lenient,
+        seen_iris,
+        bad_iri: None,
+        bad_lang: None,
+        bad_anon: None,
+    });
+    walk.annotation(ann);
+    let v = walk.into_visit();
+    (v.bad_iri, v.bad_lang, v.bad_anon)
+}
+
+/// Validate every `IRI`, `Variable`, `Literal::Language`, and
+/// `AnonymousIndividual` before handing an ontology to Horned-OWL's functional
+/// syntax writer so unescaped tokens can never inject OFN syntax.
+///
+/// - Any forbidden IRI is refused immediately (`InvalidOntology`, never written).
+/// - In strict mode, any invalid BCP 47 language tag or non-SPARQL blank-node
+///   ID is refused immediately (`InvalidOntology`, never written).
+/// - In lenient mode, invalid language tags or unsafe blank-node IDs inside
+///   non-logical annotations (`AnnotationAssertion`, `OntologyAnnotation`, or
+///   axiom-level `Annotation`) are omitted before serialization; in logical
+///   axioms they are still refused immediately.
+fn validate_and_sanitize_for_ofn(
+    ontology: ComponentMappedOntology<RcStr, RcAnnotatedComponent>,
+) -> Result<(ComponentMappedOntology<RcStr, RcAnnotatedComponent>, usize), OrchestrateError> {
+    let lenient = crate::frontend::lenient::enabled();
+    let mut seen_iris: crate::fxhash::FxHashSet<RcStr> = crate::fxhash::FxHashSet::default();
+    let mut needs_sanitize = false;
+
+    for ac in ontology.i().iter() {
+        let is_pure_ann = matches!(
+            ac.component,
+            Component::AnnotationAssertion(_) | Component::OntologyAnnotation(_)
+        );
+        let (bad_iri, bad_lang, bad_anon) =
+            check_component_leaves(&ac.component, lenient, &mut seen_iris);
+        if let Some(iri) = bad_iri {
+            return Err(OrchestrateError::InvalidOntology(format!(
+                "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
+            )));
+        }
+        if bad_lang.is_some() || bad_anon.is_some() {
+            if lenient && is_pure_ann {
+                needs_sanitize = true;
+            } else if let Some(lang) = bad_lang {
+                return Err(OrchestrateError::InvalidOntology(format!(
+                    "invalid OWL 2 DL input: malformed language tag @{lang}"
+                )));
+            } else if let Some(anon) = bad_anon {
+                return Err(OrchestrateError::InvalidOntology(format!(
+                    "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
+                )));
+            }
+        }
+        for ann in &ac.ann {
+            let (bad_iri, bad_lang, bad_anon) =
+                check_annotation_leaves(ann, lenient, &mut seen_iris);
+            if let Some(iri) = bad_iri {
+                return Err(OrchestrateError::InvalidOntology(format!(
+                    "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
+                )));
+            }
+            if bad_lang.is_some() || bad_anon.is_some() {
+                if lenient {
+                    needs_sanitize = true;
+                } else if let Some(lang) = bad_lang {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: malformed language tag @{lang}"
+                    )));
+                } else if let Some(anon) = bad_anon {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
+                    )));
+                }
+            }
+        }
+    }
+
+    if !needs_sanitize {
+        return Ok((ontology, 0));
+    }
+
+    let mut dropped_annotations = 0usize;
+    let mut cleaned = Vec::new();
+    for ac in ontology.into_iter() {
+        let is_pure_ann = matches!(
+            ac.component,
+            Component::AnnotationAssertion(_) | Component::OntologyAnnotation(_)
+        );
+        if is_pure_ann {
+            let (_, bad_lang, bad_anon) =
+                check_component_leaves(&ac.component, lenient, &mut seen_iris);
+            if bad_lang.is_some() || bad_anon.is_some() {
+                dropped_annotations += 1;
+                continue;
+            }
+        }
+        let mut kept_ann = BTreeSet::new();
+        for ann in ac.ann {
+            let (_, bad_lang, bad_anon) = check_annotation_leaves(&ann, lenient, &mut seen_iris);
+            if bad_lang.is_some() || bad_anon.is_some() {
+                dropped_annotations += 1;
+            } else {
+                kept_ann.insert(ann);
+            }
+        }
+        cleaned.push(AnnotatedComponent {
+            component: ac.component,
+            ann: kept_ann,
+        });
+    }
+    let rebuilt: ComponentMappedOntology<RcStr, RcAnnotatedComponent> =
+        cleaned.into_iter().collect();
+    Ok((rebuilt, dropped_annotations))
+}
+
 fn write_functional(
-    ontology: &ComponentMappedOntology<RcStr, RcAnnotatedComponent>,
+    ontology: ComponentMappedOntology<RcStr, RcAnnotatedComponent>,
     mapping: Option<&horned_owl::curie::PrefixMapping>,
-) -> Result<TempPath, OrchestrateError> {
+) -> Result<(TempPath, usize), OrchestrateError> {
+    let (ontology, dropped_annotations) = validate_and_sanitize_for_ofn(ontology)?;
     let output = TempPath::new(".input.ofn");
     let file = File::create(output.path())?;
-    horned_owl::io::ofn::writer::write(file, ontology, mapping)
+    horned_owl::io::ofn::writer::write(file, &ontology, mapping)
         .map_err(|error| OrchestrateError::OutOfFragment(format!("OWL serialization: {error}")))?;
-    Ok(output)
+    Ok((output, dropped_annotations))
 }
 
 fn prepare_with_format(
@@ -175,12 +495,13 @@ fn prepare_with_format(
         return Ok(PreparedInput {
             original: path,
             converted: None,
+            dropped_annotations: 0,
         });
     }
 
     let file = File::open(path)?;
     let mut reader = BufReader::new(file);
-    let converted = match format {
+    let (converted, dropped_annotations) = match format {
         InputFormat::OwlXml => {
             let (ontology, prefixes): (SetOntology<RcStr>, _) =
                 horned_owl::io::owx::reader::read(&mut reader, ParserConfiguration::default())
@@ -193,7 +514,7 @@ fn prepare_with_format(
             // it to a relative form such as `/A`, which is not functional
             // syntax (issue #6).
             let _ = prefixes;
-            write_functional(&mapped, None)?
+            write_functional(mapped, None)?
         }
         InputFormat::RdfXml | InputFormat::Turtle => {
             let rdf_format = match format {
@@ -229,7 +550,7 @@ fn prepare_with_format(
                 )));
             }
             let mapped: ComponentMappedOntology<RcStr, RcAnnotatedComponent> = ontology.into();
-            write_functional(&mapped, None)?
+            write_functional(mapped, None)?
         }
         InputFormat::Functional => unreachable!(),
     };
@@ -237,6 +558,7 @@ fn prepare_with_format(
     Ok(PreparedInput {
         original: path,
         converted: Some(converted),
+        dropped_annotations,
     })
 }
 
@@ -495,14 +817,11 @@ ex:B a owl:Class .
     }
 
     #[test]
-    fn owlxml_unescapes_attributes_expands_dtd_entities_and_honours_child_xml_base() {
+    fn owlxml_unescapes_standard_entities_and_honours_child_xml_base() {
         let _test_env = crate::test_env::write();
-        // D5a + D5b + D5c + D5d combined check.
+        // D5a + D5b + D5d + D9a/D9b combined check (predefined entities & numeric char-refs,
+        // nested xml:base, and self-closing / empty <IRI>).
         let owx = r##"<?xml version="1.0"?>
-<!DOCTYPE Ontology [
-  <!ENTITY base "http://purl.obolibrary.org/">
-  <!ENTITY obo "&base;obo/">
-]>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#"
      xml:base="http://ex.org/base1"
      ontologyIRI="http://ex.org/base1">
@@ -511,10 +830,14 @@ ex:B a owl:Class .
   <Declaration><Class IRI="http://ex.org/d05a#a&#38;b"/></Declaration>
   <Declaration><Class IRI="http://ex.org/d05a#a&#x26;b"/></Declaration>
   <Declaration><Class abbreviatedIRI="p:C"/></Declaration>
-  <Declaration><Class IRI="&obo;GO_0001"/></Declaration>
   <Declaration xml:base="http://ex.org/base2"><Class IRI="#Child"/></Declaration>
   <Declaration xml:base="sub/"><Class xml:base="inner/" IRI="Leaf"/></Declaration>
   <Declaration><Class IRI="#BackToBase1"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty abbreviatedIRI="rdfs:seeAlso"/>
+    <IRI xml:base="http://ex.org/d09a#A"/>
+    <IRI xml:base="http://ex.org/d09b#B"></IRI>
+  </AnnotationAssertion>
 </Ontology>"##;
         let result = convert(owx, ".owx", "owlxml");
         let fulls: std::collections::BTreeSet<&str> =
@@ -522,7 +845,6 @@ ex:B a owl:Class .
         for expected in [
             "http://ex.org/d05a#a&b",
             "http://ex.org/d05b?a=1&b=C",
-            "http://purl.obolibrary.org/obo/GO_0001",
             "http://ex.org/base2#Child",
             "http://ex.org/sub/inner/Leaf",
             "http://ex.org/base1#BackToBase1",
@@ -530,15 +852,23 @@ ex:B a owl:Class .
             assert!(fulls.contains(expected), "missing {expected} in {fulls:?}");
         }
         assert!(
-            !fulls.iter().any(|s| s.contains("&amp;") || s.contains("&#38;") || s.contains("&obo;")),
+            !fulls.iter().any(|s| s.contains("&amp;") || s.contains("&#38;")),
             "raw XML entity leaked into IRI: {fulls:?}"
         );
     }
 
     #[test]
-    fn owlxml_refuses_undefined_external_and_parameter_entities() {
+    fn owlxml_refuses_dtd_undefined_external_and_malformed_charref_entities() {
         let _test_env = crate::test_env::write();
         let cases = [
+            // Internal DTD entity referenced in attribute (D2/D3/D8 policy: refused clearly)
+            r##"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY obo "http://purl.obolibrary.org/obo/">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="&obo;GO_0001"/></Declaration>
+</Ontology>"##,
             // Undefined general entity in attribute
             r##"<?xml version="1.0"?>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
@@ -561,6 +891,23 @@ ex:B a owl:Class .
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
   <Declaration><Class IRI="&foo;A"/></Declaration>
 </Ontology>"##,
+            // Malformed XML 1.0 §4.1 char-refs (D7a) and illegal XML 1.0 §2.2 control chars (D7b)
+            r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="http://ex.org/u#&#X41;"/></Declaration>
+</Ontology>"##,
+            r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="http://ex.org/u#&#+66;"/></Declaration>
+</Ontology>"##,
+            r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#label"/>
+    <IRI>http://ex.org/u#A</IRI>
+    <Literal>a&#1;b</Literal>
+  </AnnotationAssertion>
+</Ontology>"##,
         ];
         for (i, src) in cases.iter().enumerate() {
             let path = TempPath::new(".owx");
@@ -568,10 +915,98 @@ ex:B a owl:Class .
             let err = prepare_with_format(path.path(), InputFormat::OwlXml)
                 .err()
                 .unwrap_or_else(|| panic!("case {i} must be refused cleanly"));
+            let msg = err.to_string();
             assert!(
-                err.to_string().contains("entity") || err.to_string().contains("ENTITY"),
-                "case {i} error should name the entity problem: {err}"
+                msg.contains("entity")
+                    || msg.contains("ENTITY")
+                    || msg.contains("character"),
+                "case {i} error should name the entity/charref problem: {msg}"
             );
         }
+    }
+
+    #[test]
+    fn owlxml_blocks_iri_lang_and_nodeid_ofn_injection() {
+        let _test_env = crate::test_env::write();
+        let iri_inj = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01a">
+  <Declaration><Class IRI="http://ex.org/d01a#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01a#B"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://ex.org/d01a#p&gt; &lt;http://ex.org/d01a#A&gt; &quot;x&quot;) SubClassOf(&lt;http://ex.org/d01a#A&gt; &lt;http://ex.org/d01a#B&gt;) AnnotationAssertion(&lt;http://ex.org/d01a#p"/>
+    <IRI>http://ex.org/d01a#A</IRI>
+    <Literal>note</Literal>
+  </AnnotationAssertion>
+</Ontology>"##;
+        let lang_inj = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01c">
+  <Declaration><Class IRI="http://ex.org/d01c#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01c#B"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#label"/>
+    <IRI>http://ex.org/d01c#A</IRI>
+    <Literal xml:lang="en) SubClassOf(&lt;http://ex.org/d01c#A&gt; &lt;http://ex.org/d01c#B&gt;) AnnotationAssertion(&lt;http://www.w3.org/2000/01/rdf-schema#label&gt; &lt;http://ex.org/d01c#A&gt; &quot;y&quot;@en">hi</Literal>
+  </AnnotationAssertion>
+</Ontology>"##;
+        let node_inj = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01n">
+  <Declaration><Class IRI="http://ex.org/d01n#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01n#B"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#label"/>
+    <AnonymousIndividual nodeID="_:a _:b) SubClassOf(owl:Thing owl:Nothing) AnnotationAssertion(rdfs:label _:c"/>
+    <Literal>hi</Literal>
+  </AnnotationAssertion>
+</Ontology>"##;
+        for (label, src) in [("iri", iri_inj), ("lang", lang_inj), ("node", node_inj)] {
+            let path = TempPath::new(".owx");
+            std::fs::write(path.path(), src).unwrap();
+            let err = prepare_with_format(path.path(), InputFormat::OwlXml)
+                .err()
+                .unwrap_or_else(|| panic!("strict {label} injection must be refused"));
+            assert_eq!(err.exit_code(), 2, "strict {label} exit code: {err}");
+        }
+        // In lenient mode, IRI injection is still refused, while invalid lang/nodeID
+        // inside non-logical AnnotationAssertion is omitted before OFN serialization.
+        let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let path_iri = TempPath::new(".owx");
+        std::fs::write(path_iri.path(), iri_inj).unwrap();
+        assert!(prepare_with_format(path_iri.path(), InputFormat::OwlXml).is_err());
+
+        for (label, src) in [("lang", lang_inj), ("node", node_inj)] {
+            let path = TempPath::new(".owx");
+            std::fs::write(path.path(), src).unwrap();
+            let prep = prepare_with_format(path.path(), InputFormat::OwlXml)
+                .unwrap_or_else(|e| panic!("lenient {label}: {e}"));
+            assert_eq!(prep.dropped_annotations(), 1, "lenient {label} should drop bad annotation");
+            let ofn = std::fs::read_to_string(prep.path()).unwrap();
+            assert!(!ofn.contains("SubClassOf"), "lenient {label} leaked SubClassOf into OFN: {ofn}");
+        }
+    }
+
+    #[test]
+    fn xml_sniffer_handles_comments_custom_rdf_prefix_and_malformed_rdf_without_panic() {
+        let _test_env = crate::test_env::write();
+        let owx_comment = r##"<?xml version="1.0"?>
+<!-- This OWL/XML ontology is not rdf:RDF -->
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d11a">
+  <Declaration><Class IRI="http://ex.org/d11a#A"/></Declaration>
+</Ontology>"##;
+        let p1 = TempPath::new(".owx");
+        std::fs::write(p1.path(), owx_comment).unwrap();
+        assert_eq!(sniff(p1.path()).unwrap(), InputFormat::OwlXml);
+
+        let rdf_custom = r##"<?xml version="1.0"?>
+<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+       xmlns:owl="http://www.w3.org/2002/07/owl#">
+  <owl:Ontology r:about="http://ex.org/d11b"/>
+</r:RDF>"##;
+        let p2 = TempPath::new(".rdf");
+        std::fs::write(p2.path(), rdf_custom).unwrap();
+        assert_eq!(sniff(p2.path()).unwrap(), InputFormat::RdfXml);
+
+        // Feeding OWL/XML explicitly to the RDF/XML reader must return Err, never panic.
+        let err = prepare_with_format(p1.path(), InputFormat::RdfXml).err().unwrap();
+        assert_eq!(err.exit_code(), 3, "malformed RDF must return exit code 3: {err}");
     }
 }

@@ -2046,8 +2046,17 @@ fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, Orchest
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
-        let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
+        let (rewritten, mut notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
+        if prepared.dropped_annotations() > 0 {
+            notes.insert(
+                0,
+                format!(
+                    "ignored {} annotation(s) with invalid language tag or blank-node ID during OWL conversion",
+                    prepared.dropped_annotations()
+                ),
+            );
+        }
         // Parts of the input that were ignored are also a warning on standard
         // error, once per run (the notes go into the answer as well).
         static WARNED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -2910,8 +2919,17 @@ fn classify_with_evidence_inner(
         let prepared_input = input::prepare_for_reasoning(ont)?;
         let source = std::fs::read_to_string(prepared_input.path())?;
         if !is_trusted_rewrite(ont) && crate::frontend::lenient::enabled() {
-            let (rewritten_text, notes) = crate::frontend::lenient::rewrite_source(&source)
+            let (rewritten_text, mut notes) = crate::frontend::lenient::rewrite_source(&source)
                 .map_err(OrchestrateError::from_conformance)?;
+            if prepared_input.dropped_annotations() > 0 {
+                notes.insert(
+                    0,
+                    format!(
+                        "ignored {} annotation(s) with invalid language tag or blank-node ID during OWL conversion",
+                        prepared_input.dropped_annotations()
+                    ),
+                );
+            }
             crate::frontend::lenient::record_published_notes(notes);
             if let std::borrow::Cow::Owned(rewritten_text) = rewritten_text {
                 if crate::frontend::conformance::has_imports(&rewritten_text)

@@ -591,17 +591,23 @@ fn a28_d05_owlxml_unescape_dtd_and_child_xml_base() {
         "D5b: {j5b}"
     );
 
-    // Witness D5c: DTD <!ENTITY obo ...> -> GO_0001 <= GO_0002 (HermiT).
+    // Witness D5c: DTD <!ENTITY obo ...> is cleanly refused (RC3) rather than
+    // silently emitting an unexpanded bogus IRI or exposing DTD expansion bugs.
     let f5c = witness("d05c_owx_dtd_entity.owx");
-    let j5c = km_json(&["classify", "--iris", "full"], &f5c);
-    assert_eq!(j5c["consistent"], true);
+    let out5c = clean_km()
+        .args(["classify", "--iris", "full", f5c.to_str().unwrap()])
+        .output()
+        .unwrap();
     assert_eq!(
-        json_pair_set(&j5c, "subsumptions"),
-        BTreeSet::from([(
-            "http://purl.obolibrary.org/obo/GO_0001".into(),
-            "http://purl.obolibrary.org/obo/GO_0002".into(),
-        )]),
-        "D5c: {j5c}"
+        out5c.status.code(),
+        Some(3),
+        "D5c DTD entity must be refused cleanly: {}",
+        String::from_utf8_lossy(&out5c.stderr)
+    );
+    let err5c = String::from_utf8_lossy(&out5c.stderr);
+    assert!(
+        err5c.contains("entity") || err5c.contains("ENTITY"),
+        "D5c error should report unsupported XML entity: {err5c}"
     );
 
     // Witness D5d: child xml:base -> http://ex.org/base2#A <= http://ex.org/base2#B (HermiT).
