@@ -134,7 +134,7 @@ impl LitSuffix<'_> {
     fn format_value(token: &str, suffix: Option<Self>) -> String {
         match suffix {
             None => format!("__dt__val__{token}"),
-            Some(LitSuffix::Lang(lang)) => format!("__dt__val__{token}{lang}"),
+            Some(LitSuffix::Lang(lang)) => format!("__dt__val__{token}@{lang}"),
             Some(LitSuffix::Datatype(dt)) => format!("__dt__val__{token}^^{dt}"),
         }
     }
@@ -1861,5 +1861,21 @@ mod tests {
             "DataPropertyAssertion(<http://x#p> <http://x#a> \"x\"@de)",
         ]);
         assert!(diff.is_inconsistent());
+    }
+
+    #[test]
+    fn finite_range_clashes_with_language_tagged_literal() {
+        let _test_env = crate::test_env::read();
+        let src = "\
+Prefix(:=<http://ex.org/d05#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d05>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp DataOneOf(\"hello\"^^xsd:string))
+  DataPropertyAssertion(:dp :a \"hello\"@en)
+)";
+        let fr = crate::frontend::ofn_to_clauses(src).unwrap();
+        assert!(fr.abox_inconsistent, "language-tagged literal must clash with xsd:string DataOneOf");
     }
 }
