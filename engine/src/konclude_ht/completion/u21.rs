@@ -1218,10 +1218,65 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         individual_node: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        if calc_alg_context
+        let (prev_self_sat_cached, prev_anc_sat_cached, prev_sat_succ_creation_blocked, sat_cache_eligible) = {
+            let n = calc_alg_context.process_context().node(individual_node);
+            (
+                n.has_partial_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHED),
+                n.has_partial_processing_restriction_flags(
+                    Node::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                ),
+                n.has_partial_processing_restriction_flags(
+                    Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                ),
+                !n.has_partial_processing_restriction_flags(
+                    Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
+                        | Node::PRF_INVALIDBLOCKINGORCACHING,
+                ) && !n.no_sat_cache_blocking
+                    && !n.is_nominal_individual_node(),
+            )
+        };
+
+        // Always process ancestor-block abolition / ineligibility BEFORE the
+        // self-cached early return: otherwise a node carrying both
+        // `PRF_SATURATIONBLOCKINGCACHED` and an abolished
+        // `PRF_ANCESTORSATURATIONBLOCKINGCACHED` would return early without
+        // clearing the ancestor block, staying permanently frozen in
+        // `is_saturation_cached_processing_blocked`.
+        if prev_anc_sat_cached {
+            let anc_abolished = calc_alg_context
+                .process_context()
+                .node(individual_node)
+                .has_partial_processing_restriction_flags(
+                    Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+            if anc_abolished || !sat_cache_eligible {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(individual_node)
+                    .clear_processing_restriction_flags(
+                        Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED
+                            | Node::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                    );
+            } else {
+                return true;
+            }
+        } else if calc_alg_context
             .process_context()
             .node(individual_node)
-            .has_partial_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHED)
+            .has_partial_processing_restriction_flags(
+                Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+            )
+        {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(individual_node)
+                .clear_processing_restriction_flags(
+                    Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+        }
+
+        if prev_self_sat_cached
+            && sat_cache_eligible
             && !calc_alg_context
                 .process_context()
                 .node(individual_node)
@@ -1229,47 +1284,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     Node::PRF_RETESTSATURATIONBLOCKINGCACHEDDUEDIRECTMODIFIED,
                 )
         {
-            return true;
-        }
-
-        let prev_sat_cached = calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(
-                Node::PRF_SATURATIONBLOCKINGCACHED | Node::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
-            );
-        let prev_sat_succ_creation_blocked = calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(
-                Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
-            );
-
-        if calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(Node::PRF_ANCESTORSATURATIONBLOCKINGCACHED)
-        {
-            if calc_alg_context
-                .process_context()
-                .node(individual_node)
-                .has_partial_processing_restriction_flags(
-                    Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-                )
-            {
-                calc_alg_context
-                    .process_context_mut()
-                    .node_mut(individual_node)
-                    .clear_processing_restriction_flags(
-                        Node::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-                    );
-                calc_alg_context
-                    .process_context_mut()
-                    .node_mut(individual_node)
-                    .clear_processing_restriction_flags(Node::PRF_ANCESTORSATURATIONBLOCKINGCACHED);
-            } else {
-                return true;
+            // If an ancestor block was just abolished and this node only holds
+            // a leaf-only saturation block (no successor-creation block), wake
+            // any descendants that inherited the ancestor's block.
+            if prev_anc_sat_cached && !prev_sat_succ_creation_blocked {
+                self.reactivate_indirect_saturation_cached_successors(
+                    individual_node,
+                    false,
+                    calc_alg_context,
+                );
             }
+            return true;
         }
         if calc_alg_context
             .process_context()
@@ -1286,14 +1311,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
         }
         let mut still_saturation_cached = false;
-        let sat_cache_eligible = {
-            let n = calc_alg_context.process_context().node(individual_node);
-            !n.has_partial_processing_restriction_flags(
-                Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
-                    | Node::PRF_INVALIDBLOCKINGORCACHING,
-            ) && !n.no_sat_cache_blocking
-                && !n.is_nominal_individual_node()
-        };
         if sat_cache_eligible {
             // CSaturationNodeExpansionCacheHandler* satNodeExpCacheHandler = calcAlgContext->getSaturationNodeExpansionCacheHandler();
             if !still_saturation_cached
@@ -1469,12 +1486,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             self.saturation_cache_reconfirm_count += 1;
         }
         if !still_saturation_cached {
-            if prev_sat_cached {
+            if prev_self_sat_cached {
                 self.saturation_cache_lose_count += 1; // STATINC(SATURATIONCACHELOSECOUNT)
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHED);
+            }
+            if prev_self_sat_cached || prev_anc_sat_cached {
                 self.reactivate_indirect_saturation_cached_successors(
                     individual_node,
                     false,
@@ -1493,13 +1512,38 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
-        } else if !prev_sat_cached {
-            // STATINC(SATURATIONCACHEESTABLISHCOUNT, …);  // W3-DEFER[api]
-            calc_alg_context
-                .process_context_mut()
-                .node_mut(individual_node)
-                .add_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHED);
-            self.propagate_indirect_successor_saturation_blocked(individual_node, calc_alg_context);
+        } else {
+            let now_sat_succ_creation_blocked = calc_alg_context
+                .process_context()
+                .node(individual_node)
+                .has_partial_processing_restriction_flags(
+                    Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                );
+            if !prev_self_sat_cached {
+                // STATINC(SATURATIONCACHEESTABLISHCOUNT, …);  // W3-DEFER[api]
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(individual_node)
+                    .add_processing_restriction_flags(Node::PRF_SATURATIONBLOCKINGCACHED);
+                if now_sat_succ_creation_blocked {
+                    self.propagate_indirect_successor_saturation_blocked(
+                        individual_node,
+                        calc_alg_context,
+                    );
+                } else if prev_anc_sat_cached {
+                    self.reactivate_indirect_saturation_cached_successors(
+                        individual_node,
+                        false,
+                        calc_alg_context,
+                    );
+                }
+            } else if prev_anc_sat_cached && !now_sat_succ_creation_blocked {
+                self.reactivate_indirect_saturation_cached_successors(
+                    individual_node,
+                    false,
+                    calc_alg_context,
+                );
+            }
         }
         still_saturation_cached
     }
@@ -1519,42 +1563,45 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         individual_node: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        let prev_sat_cached = calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(
-                Node::PRF_SATISFIABLECACHED | Node::PRF_ANCESTORSATISFIABLECACHED,
-            );
+        let (prev_self_sat_cached, prev_anc_sat_cached) = {
+            let n = calc_alg_context.process_context().node(individual_node);
+            (
+                n.has_partial_processing_restriction_flags(Node::PRF_SATISFIABLECACHED),
+                n.has_partial_processing_restriction_flags(Node::PRF_ANCESTORSATISFIABLECACHED),
+            )
+        };
 
-        if calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(Node::PRF_ANCESTORSATISFIABLECACHED)
-        {
-            if calc_alg_context
-                .process_context()
-                .node(individual_node)
-                .no_sat_cache_blocking
-                || calc_alg_context
-                    .process_context()
-                    .node(individual_node)
-                    .has_partial_processing_restriction_flags(
-                        Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+        if prev_anc_sat_cached {
+            let anc_invalid = {
+                let n = calc_alg_context.process_context().node(individual_node);
+                n.no_sat_cache_blocking
+                    || n.is_nominal_individual_node()
+                    || n.has_partial_processing_restriction_flags(
+                        Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED
+                            | Node::PRF_INVALIDBLOCKINGORCACHING
+                            | Node::PRF_SUCCESSORNOMINALCONNECTION,
                     )
-            {
+            };
+            if anc_invalid {
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(
-                        Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                        Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED
+                            | Node::PRF_ANCESTORSATISFIABLECACHED,
                     );
-                calc_alg_context
-                    .process_context_mut()
-                    .node_mut(individual_node)
-                    .clear_processing_restriction_flags(Node::PRF_ANCESTORSATISFIABLECACHED);
             } else {
                 return true;
             }
+        } else if calc_alg_context
+            .process_context()
+            .node(individual_node)
+            .has_partial_processing_restriction_flags(Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED)
+        {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(individual_node)
+                .clear_processing_restriction_flags(Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED);
         }
         if calc_alg_context
             .process_context()
@@ -1700,7 +1747,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     calc_alg_context.restore_used_satisfiable_expander_cache_handler(handler_state);
                 }
-                if new_sat_cached && !prev_sat_cached {
+                if new_sat_cached && !prev_self_sat_cached {
                     calc_alg_context
                         .process_context_mut()
                         .node_mut(individual_node)
@@ -1742,27 +1789,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
-        if !new_sat_cached {
-            if prev_sat_cached {
+        if !new_sat_cached && (prev_self_sat_cached || prev_anc_sat_cached) {
+            if prev_self_sat_cached {
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(Node::PRF_SATISFIABLECACHED);
-                self.reactivate_indirect_satisfiable_cached_successors(
-                    individual_node,
-                    false,
-                    calc_alg_context,
-                );
-
-                self.reapply_satisfiable_cached_absorbed_disjunction_concepts(
-                    individual_node,
-                    calc_alg_context,
-                );
-                self.reapply_satisfiable_cached_absorbed_generating_concepts(
-                    individual_node,
-                    calc_alg_context,
-                );
             }
+            self.reactivate_indirect_satisfiable_cached_successors(
+                individual_node,
+                false,
+                calc_alg_context,
+            );
+
+            self.reapply_satisfiable_cached_absorbed_disjunction_concepts(
+                individual_node,
+                calc_alg_context,
+            );
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                individual_node,
+                calc_alg_context,
+            );
         }
         new_sat_cached
     }
