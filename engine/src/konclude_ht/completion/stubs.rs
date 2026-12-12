@@ -711,14 +711,19 @@ impl SatisfiableExpanderCacheHandler {
             || (negated && (operator_code == CCALL || operator_code == CCATMOST)))
             && role.is_some()
         {
-            let super_roles = ontology.role(role).get_indirect_super_role_list().to_vec();
-            for super_role in super_roles {
-                if super_role.negated {
-                    continue;
+            // `get_indirect_super_role_list()` is strict in KM (excludes `role`
+            // itself); include `role` alongside its positive indirect super-roles.
+            let mut super_roles = smallvec::SmallVec::<[RoleId; 4]>::new();
+            super_roles.push(role);
+            for sr in ontology.role(role).get_indirect_super_role_list() {
+                if !sr.negated && !super_roles.contains(&sr.target) {
+                    super_roles.push(sr.target);
                 }
+            }
+            for super_role in super_roles {
                 let mut reapply_iterator = process_context.node_role_reapply_iterator(
                     individual_node,
-                    super_role.target,
+                    super_role,
                     false,
                 );
                 while reapply_iterator.has_next() {
@@ -742,7 +747,7 @@ impl SatisfiableExpanderCacheHandler {
                         let cardinality =
                             reapply_concept.get_parameter() - Cint64::from(reapply_negated);
                         if process_context
-                            .node_role_successor_count(individual_node, super_role.target)
+                            .node_role_successor_count(individual_node, super_role)
                             >= cardinality
                         {
                             // `hasInverseSubRole(reapplyRole)` returns true.

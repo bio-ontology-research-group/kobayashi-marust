@@ -1610,16 +1610,21 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         None,
                         calc_alg_context,
                     );
-                // KM_BRIDGE_DUMP_CLASH: an after-tag descriptor whose unwind
-                // produces NOTHING silently erases its branch taint from the
-                // stored closure (dedup-freed causes are fine; a NONE unwind
-                // is the suspect) — surface both counts.
-                if super::bridge_dump_clash_enabled() && new_tracked_clashed_descriptor_it.is_none()
-                {
-                    eprintln!(
-                        "DDB-UNWIND-NONE after-tag desc: {}",
-                        self.ht_fmt_tracked_closure(tracked_clashed_descriptor, calc_alg_context)
-                    );
+                // An after-tag descriptor whose deterministic unwind produces
+                // nothing dropped its dependency chain; taint `tracking_line`
+                // before Site 4 (`u29.rs:1150`) can cache the resulting subset
+                // as an unconditional unsat nogood.
+                if new_tracked_clashed_descriptor_it.is_none() {
+                    tracking_line.set_incomplete_branch_refutation();
+                    if super::bridge_dump_clash_enabled() {
+                        eprintln!(
+                            "DDB-UNWIND-NONE after-tag desc: {}",
+                            self.ht_fmt_tracked_closure(
+                                tracked_clashed_descriptor,
+                                calc_alg_context
+                            )
+                        );
+                    }
                 }
                 let mut unwind_inserted = 0usize;
                 let mut unwind_deduped = 0usize;
@@ -1686,7 +1691,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         calc_alg_context,
                     );
 
-                let mut all_indi_id_continued = true;
+                let mut all_indi_id_continued = new_tracked_clashed_descriptors.is_some();
+                if new_tracked_clashed_descriptors.is_none() {
+                    tracking_line.set_incomplete_branch_refutation();
+                }
                 let mut new_tracked_clashed_descriptor_it = new_tracked_clashed_descriptors;
                 while new_tracked_clashed_descriptor_it.is_some() && all_indi_id_continued {
                     if calc_alg_context

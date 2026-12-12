@@ -211,14 +211,36 @@ pub(crate) fn should_clear_unabsorbed_ancestor_sat_block(
                 }
             }
         } else {
-            if onto.role(sr.target).is_functional() {
+            // `role ⊑ sr.target⁻`: `sr.target` functional constrains `succ`
+            // (merging `parent` with a child of `succ`), while `sr.target`
+            // inverse-functional makes `sr.target⁻` functional on `parent`
+            // (merging `succ` with another `role`-child of `parent`).
+            let r = onto.role(sr.target);
+            if r.is_functional() || r.is_inverse_functional() {
                 return true;
             }
             if !reverse_roles.contains(&sr.target) {
                 reverse_roles.push(sr.target);
             }
+            let sr_inv = r.get_inverse_role();
+            if sr_inv.is_some() {
+                if onto.role(sr_inv).is_functional() {
+                    return true;
+                }
+                if !forward_roles.contains(&sr_inv) {
+                    forward_roles.push(sr_inv);
+                }
+            }
         }
     }
+    // At creation time `succ`'s label holds its generating filler(s) and any
+    // immediate `∀` consequences. If a reverse at-most restriction arrives on
+    // `succ` later (e.g. via `∀` or disjunction expansion), `u36` abolishes
+    // `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on `succ` when the at-most is
+    // inserted. A TBox implication `D ⊑ ≤n S.C` on `succ`'s filler `D` that
+    // could interact with `parent` is already tested on `sat(D)` during
+    // saturation (`mark_atmost_restricted_ancestors_as_insufficient` marks
+    // `sat(parent)` insufficient, so `parent` cannot be saturation-cached).
     label_has_atmost_for_roles(pc, onto, parent, &forward_roles)
         || label_has_atmost_for_roles(pc, onto, succ, &reverse_roles)
 }
