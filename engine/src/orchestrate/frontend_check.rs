@@ -180,11 +180,7 @@ pub fn check(ontology: &Path, answer: &KmAnswer<'_>, timing: bool) -> Outcome {
         Ok(reference) => reference,
         Err(reason) => return declined(reason),
     };
-    let full_iris = match super::output_names::FullIris::for_input(ontology) {
-        Ok(full_iris) => full_iris,
-        Err(reason) => return declined(reason.to_string()),
-    };
-    compare_with_full_iris(&reference, answer, &full_iris)
+    compare_exact(&reference, answer)
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -217,10 +213,9 @@ pub(crate) fn parse_reference(stdout: &[u8]) -> Result<ReferenceAnswer<'_>, Stri
     Ok(parsed)
 }
 
-/// The expanded IRI of a name as km prints it, via the shared `FullIris` resolver.
+/// Expand a Functional-Syntax entity name using `prefixes`.
 pub(crate) fn expand<'n>(name: &'n str, prefixes: &BTreeMap<String, String>) -> Cow<'n, str> {
-    let resolver = super::output_names::FullIris::from_parts(prefixes.clone(), Default::default());
-    Cow::Owned(resolver.name(name))
+    crate::frontend::iri::resolve_token_or_self(name, prefixes)
 }
 
 #[derive(Default)]
@@ -276,23 +271,30 @@ fn sides(km_holds: bool) -> &'static str {
     }
 }
 
-/// Compare km's answer with the reference answer in the digest's normal form.
+/// Compare km's answer (in source spellings) with the reference answer in the digest's normal form.
 pub(crate) fn compare(
     reference: &ReferenceAnswer<'_>,
     answer: &KmAnswer<'_>,
     prefixes: &BTreeMap<String, String>,
 ) -> Outcome {
-    let full_iris = super::output_names::FullIris::from_parts(prefixes.clone(), Default::default());
-    compare_with_full_iris(reference, answer, &full_iris)
+    compare_with(reference, answer, |name| {
+        crate::frontend::iri::resolve_token_or_self(name, prefixes)
+    })
 }
 
-/// [`compare`], expanding km's printed source names via the shared `FullIris` resolver.
-pub(crate) fn compare_with_full_iris(
+/// Compare km's exact absolute-IRI answer directly against `reference`.
+pub(crate) fn compare_exact(
     reference: &ReferenceAnswer<'_>,
     answer: &KmAnswer<'_>,
-    full_iris: &super::output_names::FullIris,
 ) -> Outcome {
-    let expand = |name: &'_ str| -> String { full_iris.name(name) };
+    compare_with(reference, answer, Cow::Borrowed)
+}
+
+fn compare_with(
+    reference: &ReferenceAnswer<'_>,
+    answer: &KmAnswer<'_>,
+    expand: impl Fn(&str) -> Cow<'_, str>,
+) -> Outcome {
     let procedure = reference.procedure.clone();
     let disagreed = |first: String| Outcome::Disagreed {
         procedure: procedure.clone(),

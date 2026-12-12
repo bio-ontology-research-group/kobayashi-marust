@@ -53,7 +53,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::frontend::sexpr::Node;
 
-use super::realize::{check_one_spelling, fresh_namespace_for, public_name};
+use super::realize::{check_one_spelling, fresh_namespace_for, prefix_bindings, resolved_name};
 use super::{Classification, OrchestrateError};
 
 const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
@@ -83,14 +83,9 @@ impl Default for DataPropertyHierarchy {
     }
 }
 
-fn is_builtin_data_property(token: &str) -> bool {
-    matches!(
-        token,
-        "owl:topDataProperty"
-            | "owl:bottomDataProperty"
-            | "<http://www.w3.org/2002/07/owl#topDataProperty>"
-            | "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
-    )
+fn is_builtin_data_property(token: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    crate::frontend::iri::resolve_token(token, prefixes)
+        .is_some_and(|abs| crate::frontend::iri::is_builtin_data_property_iri(abs.as_ref()))
 }
 
 fn push<'a>(node: Option<&&Node<'a>>, out: &mut Vec<&'a str>) {
@@ -153,13 +148,14 @@ fn data_properties_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
 /// The source spelling of every named data property, in first-occurrence
 /// order, other than `owl:topDataProperty` and `owl:bottomDataProperty`.
 pub fn source_data_properties(text: &str) -> Result<Vec<String>, OrchestrateError> {
+    let prefixes = prefix_bindings(text)?;
     let mut seen: HashSet<&str> = HashSet::new();
     let mut ordered = Vec::new();
     crate::frontend::parse::for_each_ontology_child(text, |node| {
         let mut found = Vec::new();
         data_properties_in(node, &mut found);
         for token in found {
-            if !is_builtin_data_property(token) && seen.insert(token) {
+            if !is_builtin_data_property(token, &prefixes) && seen.insert(token) {
                 ordered.push(token.to_string());
             }
         }
@@ -211,6 +207,7 @@ impl DataPropertyProbes {
 /// The datatype IRI of the fresh literal of an extension built for `text`.
 /// The probe run reads it under `--unknown-datatypes=free`.
 pub(crate) fn extension(text: &str, properties: &[String]) -> (String, DataPropertyProbes) {
+    let prefixes = prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let ns = fresh_namespace_for(text, "dataproperties");
     let free_datatype = format!("{ns}free");
     let literal = format!("\"v\"^^<{free_datatype}>");
@@ -221,7 +218,7 @@ pub(crate) fn extension(text: &str, properties: &[String]) -> (String, DataPrope
     probes.insert(thing, Probe::Thing);
     let mut names = Vec::with_capacity(properties.len());
     for (index, token) in properties.iter().enumerate() {
-        names.push(public_name(token));
+        names.push(resolved_name(token, &prefixes));
         let some = format!("{ns}some{index}");
         out.push_str(&format!(
             "Declaration(Class(<{some}>))\nEquivalentClasses(<{some}> DataHasValue({token} {literal}))\n"

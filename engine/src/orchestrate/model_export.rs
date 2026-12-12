@@ -1787,15 +1787,10 @@ fn declined_fallback(
     let text = source_text(ont).map_err(|e| Some(format!("no finite model searched (source: {e})")))?;
     let parsed = super::model_check::parse_source(&text).map_err(|e| Some(format!("no finite model searched ({e})")))?;
     let universe = super::model_check::source_classes(&parsed);
-    // The answer names classes as the source spells them; the check reads
-    // full IRIs.
-    let names = super::output_names::FullIris::for_input(ont)
-        .map_err(|e| Some(format!("no finite model searched (names: {e})")))?;
-    let full: Vec<(String, String)> = pairs.iter().map(|[a, b]| (names.name(a), names.name(b))).collect();
-    let unsat_full: Vec<String> = unsat.iter().map(|c| names.name(c)).collect();
-    let unsat: BTreeSet<&str> = unsat_full.iter().map(String::as_str).collect();
+    // Internal classification answers already carry exact absolute IRIs.
+    let unsat: BTreeSet<&str> = unsat.iter().map(String::as_str).collect();
     let mut supers: HashMap<&str, BTreeSet<&str>> = HashMap::new();
-    for (a, b) in &full {
+    for [a, b] in pairs {
         supers.entry(a.as_str()).or_default().insert(b.as_str());
     }
     let witnessed: Vec<&String> = universe.iter().filter(|c| !unsat.contains(c.as_str())).collect();

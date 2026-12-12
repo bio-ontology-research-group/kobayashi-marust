@@ -7,6 +7,8 @@
 //! (it used to be built in full AND deep-cloned for the rbox/declared scans,
 //! which dominated peak memory on 500 MB ontologies).
 
+use std::collections::BTreeMap;
+
 use smallvec::SmallVec;
 
 use super::iri::IriRegistry;
@@ -266,11 +268,11 @@ fn property_axiom_roles(
 /// The test is syntactic so that it registers no name: the class names of the
 /// rbox path keep their registry order. Builtins arrive in one of their two
 /// canonical spellings (`builtin_aliases::canonicalize`).
-fn complex_domain_operand(node: Option<&Node>) -> bool {
+fn complex_domain_operand(reg: &IriRegistry, node: Option<&Node>) -> bool {
     match node {
         Some(Node::List(..)) => true,
         Some(Node::Atom(token)) => {
-            matches!(*token, "owl:Nothing" | "<http://www.w3.org/2002/07/owl#Nothing>")
+            super::iri::resolve_equals(token, reg.prefixes(), super::iri::OWL_NOTHING_IRI)
         }
         None => false,
     }
@@ -311,6 +313,35 @@ pub(crate) fn glue_literal(args: &[&Node], i: usize) -> Option<(String, usize)> 
     Some((first.to_string(), 1))
 }
 
+/// Like [`glue_literal`], resolving any `^^datatype` IRI token against
+/// `prefixes` into `<abs_iri>` so distinct spellings of the same datatype
+/// (e.g. `xsd:date` vs `<http://www.w3.org/2001/XMLSchema#date>` under
+/// `--unknown-datatypes=free`, or user datatypes) unify, while user full IRIs
+/// such as `<xsd:integer>` remain verbatim.
+pub(crate) fn glue_literal_resolved(
+    args: &[&Node],
+    i: usize,
+    prefixes: &BTreeMap<String, String>,
+) -> Option<(String, usize)> {
+    let first = args.get(i)?.as_atom()?;
+    if !first.starts_with('"') {
+        return None;
+    }
+    if let Some(next) = args.get(i + 1).and_then(|n| n.as_atom()) {
+        if let Some(dt) = next.strip_prefix("^^") {
+            let resolved = match super::iri::resolve_token(dt, prefixes) {
+                Some(abs) => format!("{first}^^<{abs}>"),
+                None => format!("{first}{next}"),
+            };
+            return Some((resolved, 2));
+        }
+        if next.starts_with('@') {
+            return Some((format!("{first}{next}"), 2));
+        }
+    }
+    Some((first.to_string(), 1))
+}
+
 /// Canonical text of a data-range node, used to key the abstraction concept
 /// for complex ranges (facet restrictions, DataOneOf, …).  Adjacent
 /// string-atom + `^^dt`/`@lang` pairs are re-glued into one literal token so
@@ -343,19 +374,59 @@ pub(super) fn serialize_node(n: &Node) -> String {
     }
 }
 
+/// Like [`serialize_node`], resolving every IRI atom and literal datatype
+/// token via `prefixes` into `<abs_iri>` so complex data ranges are invariant
+/// under prefix spelling.
+pub(super) fn serialize_node_resolved(
+    n: &Node,
+    prefixes: &BTreeMap<String, String>,
+) -> String {
+    match n {
+        Node::Atom(s) => match super::iri::resolve_token(s, prefixes) {
+            Some(abs) => format!("<{abs}>"),
+            None => (*s).to_string(),
+        },
+        Node::List(h, args) => {
+            let refs: Vec<&Node> = args.iter().collect();
+            let mut out = String::from(*h);
+            out.push('(');
+            let mut i = 0;
+            let mut first = true;
+            while i < refs.len() {
+                if !first {
+                    out.push(' ');
+                }
+                first = false;
+                if let Some((lit, used)) = glue_literal_resolved(&refs, i, prefixes) {
+                    out.push_str(&lit);
+                    i += used;
+                } else {
+                    out.push_str(&serialize_node_resolved(refs[i], prefixes));
+                    i += 1;
+                }
+            }
+            out.push(')');
+            out
+        }
+    }
+}
+
 /// Port of `_dt_concept`.  Complex ranges are keyed by their canonical text:
 /// the old shared `__dt__opaque` name collapsed *different* facet
 /// restrictions to one concept, which can invent subsumptions between their
 /// consumers (the same hazard `dt_value_concept` fixed for literals).
 /// Distinct ranges as distinct concepts can only lose an unsatisfiability,
 /// never invent a subsumption.
-fn dt_concept(node: &Node) -> Concept {
+fn dt_concept(reg: &IriRegistry, node: &Node) -> Concept {
     match node {
         Node::Atom(s) => Concept::Name(format!(
             "__dt__{}",
-            super::datatypes::datatype_concept_key(s)
+            super::datatypes::datatype_concept_key_with_prefixes(s, reg.prefixes())
         )),
-        _ => Concept::Name(format!("__dt__c__{}", serialize_node(node))),
+        _ => Concept::Name(format!(
+            "__dt__c__{}",
+            serialize_node_resolved(node, reg.prefixes())
+        )),
     }
 }
 
@@ -367,8 +438,8 @@ fn dt_concept(node: &Node) -> Concept {
 /// the `^^datatype`/`@lang` suffix the tokeniser splits off) keeps distinct
 /// typed values distinct; the datatype-oracle pass then derives the genuine
 /// equalities/memberships between them.
-fn dt_value_concept(args: &[&Node], i: usize) -> Concept {
-    match glue_literal(args, i) {
+fn dt_value_concept(reg: &IriRegistry, args: &[&Node], i: usize) -> Concept {
+    match glue_literal_resolved(args, i, reg.prefixes()) {
         Some((v, _)) => Concept::Name(format!("__dt__val__{}", v)),
         None => Concept::Name("__dt__val__opaque".to_string()),
     }
@@ -457,17 +528,17 @@ pub(crate) fn cls(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFr
             // the native completion bridge defer to much slower calculi.
             "DataSomeValuesFrom" => Ok(data_some(
                 Role::Name(reg.short(arg(args, 0)?.as_atom().unwrap_or(""))),
-                dt_concept(arg(args, 1)?),
+                dt_concept(reg, arg(args, 1)?),
             )),
             "DataAllValuesFrom" => Ok(data_all(
                 Role::Name(reg.short(arg(args, 0)?.as_atom().unwrap_or(""))),
-                dt_concept(arg(args, 1)?),
+                dt_concept(reg, arg(args, 1)?),
             )),
             "DataHasValue" => {
                 let refs: Vec<&Node> = args.iter().collect();
                 Ok(Concept::Exists(
                     Role::Name(reg.short(arg(args, 0)?.as_atom().unwrap_or(""))),
-                    Box::new(dt_value_concept(&refs, 1)),
+                    Box::new(dt_value_concept(reg, &refs, 1)),
                 ))
             }
             "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
@@ -482,7 +553,7 @@ pub(crate) fn cls(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFr
                 // successors (their classes are `__dt__val__<v>`, not
                 // `__dt__val`).  `⊤` is the correct unqualified filler.
                 let filler = if args.len() > 2 {
-                    dt_concept(arg(args, 2)?)
+                    dt_concept(reg, arg(args, 2)?)
                 } else {
                     Concept::Top
                 };
@@ -578,7 +649,7 @@ fn parse_rule_data_terms(reg: &mut IriRegistry, args: &[Node<'_>]) -> Option<Vec
     let mut result = Vec::new();
     let mut i = 0;
     while i < refs.len() {
-        if let Some((literal, used)) = glue_literal(&refs, i) {
+        if let Some((literal, used)) = glue_literal_resolved(&refs, i, reg.prefixes()) {
             result.push(RuleDataTerm::Literal(literal));
             i += used;
             continue;
@@ -639,12 +710,21 @@ pub(crate) fn parse_rule_atoms(reg: &mut IriRegistry, node: &Node) -> Option<Vec
                 out.push(RuleAtom::Data(role_str(reg, &aa[0]).ok()?,
                     parse_rule_term(reg, &aa[1])?, value.clone()));
             }
-            "BuiltInAtom" if !aa.is_empty() => out.push(RuleAtom::Builtin(
-                aa[0].as_atom()?.to_string(), parse_rule_data_terms(reg, &aa[1..])?)),
+            "BuiltInAtom" if !aa.is_empty() => {
+                let raw = aa[0].as_atom()?;
+                let resolved = match super::iri::resolve_token(raw, reg.prefixes()) {
+                    Some(abs) => format!("<{abs}>"),
+                    None => raw.to_string(),
+                };
+                out.push(RuleAtom::Builtin(resolved, parse_rule_data_terms(reg, &aa[1..])?));
+            }
             "DataRangeAtom" if aa.len() >= 2 => {
                 let values = parse_rule_data_terms(reg, &aa[1..])?;
                 let [value] = values.as_slice() else { return None };
-                out.push(RuleAtom::DataRange(serialize_node(&aa[0]), value.clone()));
+                out.push(RuleAtom::DataRange(
+                    serialize_node_resolved(&aa[0], reg.prefixes()),
+                    value.clone(),
+                ));
             }
             _ => return None,
         }
@@ -807,10 +887,10 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
                 && matches!(op(&args, 1)?, Node::Atom(_)) =>
         {
             let refs: Vec<&Node> = std::iter::once(op(&args, 0)?).chain(args[2..].iter().copied()).collect();
-            if let Some((literal, used)) = glue_literal(&refs, 1) {
+            if let Some((literal, used)) = glue_literal_resolved(&refs, 1, reg.prefixes()) {
                 if refs.len() == 1 + used {
                     let role = Role::Name(reg.short(op(&args, 0)?.as_atom().unwrap_or("")));
-                    let value = dt_value_concept(&refs, 1);
+                    let value = dt_value_concept(reg, &refs, 1);
                     let individual = reg.short(op(&args, 1)?.as_atom().unwrap_or(""));
                     o.defer_data_assertion_as_class(
                         Axiom::ConceptAssertion(Concept::Exists(role, Box::new(value)), individual),
@@ -976,7 +1056,7 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
         }
         "ObjectPropertyDomain"
             if matches!(args.first(), Some(Node::Atom(_)))
-                && complex_domain_operand(args.get(1).copied()) =>
+                && complex_domain_operand(reg, args.get(1).copied()) =>
         {
             // domain(R) = C ≡ ∃R.⊤ ⊑ C. The simple (named-class) case stays on
             // the rbox path (byte-identical routing/clauses); only a COMPLEX
@@ -993,7 +1073,7 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
         }
         "ObjectPropertyRange"
             if matches!(args.first(), Some(Node::Atom(_)))
-                && complex_domain_operand(args.get(1).copied()) =>
+                && complex_domain_operand(reg, args.get(1).copied()) =>
         {
             // range(R) = C ≡ ⊤ ⊑ ∀R.C; complex-range case on a named role only,
             // and `owl:Nothing` (see the domain arm above).
@@ -1121,7 +1201,7 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             // `⊤ ⊑ ∀p.⊥`, i.e. p has no value anywhere.
             let range = data_all(
                 Role::Name(reg.short(op(&args, 0)?.as_atom().unwrap_or(""))),
-                dt_concept(op(&args, 1)?),
+                dt_concept(reg, op(&args, 1)?),
             );
             if range != Concept::Top {
                 o.add(Axiom::SubClassOf(Concept::Top, range));
@@ -1129,8 +1209,8 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
         }
         "DatatypeDefinition" => {
             o.add(Axiom::EquivalentClasses(
-                dt_concept(op(&args, 0)?),
-                dt_concept(op(&args, 1)?),
+                dt_concept(reg, op(&args, 0)?),
+                dt_concept(reg, op(&args, 1)?),
             ));
         }
         other if other.starts_with("Data") || other == "HasKey" => {
@@ -1158,10 +1238,10 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
                 && matches!(op(&args, 1)?, Node::Atom(_)) =>
         {
             let refs: Vec<&Node> = std::iter::once(op(&args, 0)?).chain(args[2..].iter().copied()).collect();
-            if let Some((_, used)) = glue_literal(&refs, 1) {
+            if let Some((_, used)) = glue_literal_resolved(&refs, 1, reg.prefixes()) {
                 if refs.len() == 1 + used {
                     let role = Role::Name(reg.short(op(&args, 0)?.as_atom().unwrap_or("")));
-                    let value = dt_value_concept(&refs, 1);
+                    let value = dt_value_concept(reg, &refs, 1);
                     let individual = reg.short(op(&args, 1)?.as_atom().unwrap_or(""));
                     o.add_negative_data_assertion(Axiom::ConceptAssertion(
                         Concept::Not(Box::new(Concept::Exists(role, Box::new(value)))),
@@ -1276,6 +1356,7 @@ pub fn parse_axioms_filtered_into<'a, F>(
 where
     F: FnMut(&Node<'a>) -> bool,
 {
+    reg.load_prefixes_from_source(text);
     for_each_ontology_child(text, |node| {
         if retain(node) {
             add_axiom(reg, ontology, node)?;
@@ -1318,18 +1399,14 @@ where
 /// `bottomObjectProperty⁻` is handled without an inverse-role inference.
 /// Sources that mention neither are unchanged.
 fn add_bottom_property_axioms(reg: &IriRegistry, ontology: &mut Ontology) {
-    const DATA: [&str; 2] =
-        ["owl:bottomDataProperty", "http://www.w3.org/2002/07/owl#bottomDataProperty"];
-    const OBJECT: [&str; 2] =
-        ["owl:bottomObjectProperty", "http://www.w3.org/2002/07/owl#bottomObjectProperty"];
     let empty = |role: Role| Axiom::SubClassOf(
         Concept::Exists(role, Box::new(Concept::Top)),
         Concept::Bottom,
     );
-    if let Some(name) = DATA.iter().find_map(|spelling| reg.assigned(spelling)) {
+    if let Some(name) = reg.assigned_abs(super::iri::OWL_BOTTOM_DATA_PROPERTY_IRI) {
         ontology.add(empty(Role::Name(name.to_string())));
     }
-    if let Some(name) = OBJECT.iter().find_map(|spelling| reg.assigned(spelling)) {
+    if let Some(name) = reg.assigned_abs(super::iri::OWL_BOTTOM_OBJECT_PROPERTY_IRI) {
         ontology.add(empty(Role::Name(name.to_string())));
         ontology.add(empty(Role::Inverse(name.to_string())));
     }

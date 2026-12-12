@@ -38,37 +38,24 @@
 //! universal-role-free terminology KM actually classifies; on `ore_ont_16303`
 //! the vacuous inclusion alone kept a typed object ABox on eager nominal CB.
 
-use super::iri::IriRegistry;
+use std::collections::BTreeMap;
+
+use super::iri::{self, IriRegistry};
 use super::rbox::RboxRecord;
 use super::sexpr::Node;
 use super::syntax::{Axiom, Ontology};
 
-const TOP_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
-const TOP_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
-
-/// Does this source token spell one of the builtin top properties?
-///
-/// `owl:topDataProperty` is the ΔI × Δ_D of the data domain, so it carries the
-/// same tautology for `SubDataPropertyOf`.
-fn is_top_property_token(token: &str) -> bool {
-    matches!(
-        token.trim().trim_matches(['<', '>']),
-        "owl:topObjectProperty"
-            | "owl:topDataProperty"
-            | TOP_OBJECT_PROPERTY_IRI
-            | TOP_DATA_PROPERTY_IRI
-    )
+/// Does this source token resolve to one of the builtin top properties?
+/// Strictly distinguishes `<FullIRI>` (never prefix-expanded, so user full IRI
+/// `<owl:topObjectProperty>` is NOT a builtin) from abbreviated names.
+fn is_top_property_token(token: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    iri::resolve_token(token, prefixes).is_some_and(|abs| iri::is_top_property_iri(abs.as_ref()))
 }
 
 /// Does this internal role name denote one of the builtin top properties?
-///
-/// `IriRegistry::short` canonicalises only `owl:Thing` / `owl:Nothing`, so the
-/// builtin's internal name is whatever the local-name and collision rules
-/// produced (`owl:topObjectProperty`, `topObjectProperty`,
-/// `topObjectProperty__owl`, ...). Mapping the internal name back through the
-/// registry is exact where a spelling table would have to guess at suffixes.
+/// Recognized strictly by the exact absolute IRI registered in `reg`.
 pub fn is_builtin_top_role(reg: &IriRegistry, internal: &str) -> bool {
-    is_top_property_token(&reg.full_iri(internal))
+    iri::is_top_property_iri(&reg.full_iri(internal))
 }
 
 /// Whether every occurrence of a builtin top property in a document is the
@@ -77,13 +64,27 @@ pub fn is_builtin_top_role(reg: &IriRegistry, internal: &str) -> bool {
 /// Fed the same `Ontology(...)` children as the parser, during the parse itself.
 /// Both builtins share one verdict: an ontology that really uses either one is
 /// left alone entirely.
-#[derive(Default)]
 pub struct TopRoleScan {
+    prefixes: BTreeMap<String, String>,
     vacuous_super: usize,
     other_occurrence: bool,
 }
 
+impl Default for TopRoleScan {
+    fn default() -> Self {
+        Self::with_prefixes(iri::standard_prefixes())
+    }
+}
+
 impl TopRoleScan {
+    pub fn with_prefixes(prefixes: BTreeMap<String, String>) -> Self {
+        Self {
+            prefixes,
+            vacuous_super: 0,
+            other_occurrence: false,
+        }
+    }
+
     /// Record one `Ontology(...)` child.
     pub fn observe(&mut self, node: &Node<'_>) {
         if self.other_occurrence {
@@ -97,7 +98,7 @@ impl TopRoleScan {
         let (head, args) = match node {
             Node::List(head, args) => (*head, args),
             Node::Atom(token) => {
-                self.other_occurrence |= is_top_property_token(token);
+                self.other_occurrence |= is_top_property_token(token, &self.prefixes);
                 return;
             }
         };
@@ -112,7 +113,7 @@ impl TopRoleScan {
                 // list) is scanned like any other position.
                 self.scan(logical[0]);
                 match logical[1] {
-                    Node::Atom(token) if is_top_property_token(token) => {
+                    Node::Atom(token) if is_top_property_token(token, &self.prefixes) => {
                         self.vacuous_super += 1;
                     }
                     other => self.scan(other),
@@ -131,7 +132,9 @@ impl TopRoleScan {
             return;
         }
         match node {
-            Node::Atom(token) => self.other_occurrence |= is_top_property_token(token),
+            Node::Atom(token) => {
+                self.other_occurrence |= is_top_property_token(token, &self.prefixes);
+            }
             Node::List(_, args) => {
                 for arg in args {
                     self.scan(arg);

@@ -1957,7 +1957,7 @@ impl Session {
                     let old_total = self.memo[bi].statements.as_ref().expect("selected statements").total;
                     let mut tax = Taxonomy::empty(); tax.consistent = false;
                     if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
-                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_from_text(&new.text) {
+                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text) {
                             for c in classes {
                                 let id = tax.id(&c);
                                 tax.unsat.insert(id);
@@ -2146,7 +2146,7 @@ impl Session {
                 if let Some(certificate) = early_object_support_with(new, scanned, &mut verify_support) {
                     let mut tax = Taxonomy::empty(); tax.consistent = false;
                     if INCONSISTENCY_SUPPORT_HAS_UNSAT.with(|flag| flag.replace(false)) {
-                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_from_text(&new.text) {
+                        if let Ok(classes) = crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text) {
                             for c in classes {
                                 let id = tax.id(&c);
                                 tax.unsat.insert(id);
@@ -2273,8 +2273,7 @@ impl Session {
                 }
                 let path;
                 if let Some(file) = &file {
-                    std::fs::write(file.path(), serde_json::to_vec(&names).map_err(|e| e.to_string())?)
-                        .map_err(|e| e.to_string())?;
+                    write_public_subject_iris_file(file.path(), text, &names)?;
                     path = file.path().to_string_lossy().into_owned();
                     settings.push(("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str()));
                 }
@@ -2668,13 +2667,13 @@ impl Session {
                     // bridge's subject probes to them (other routes ignore it).
                     // A small module skips the restriction: its two extra
                     // temporary files cost more than the probes they save.
-                    let names: Vec<&str> = relevant.iter().map(|&s| &*index.names[s as usize]).collect();
+                    let symbols: Vec<&str> = relevant.iter().map(|&s| &*index.symbols[s as usize]).collect();
                     let file = (module.len() >= MODULE_RESTRICT_MIN_AXIOMS)
                         .then(|| crate::orchestrate::tmpfile::TempPath::new("-module-subjects.json"));
                     let mut settings: Vec<(&str, &str)> = module_settings.to_vec();
                     let path;
                     if let Some(file) = &file {
-                        std::fs::write(file.path(), serde_json::to_vec(&names).map_err(|e| e.to_string())?)
+                        std::fs::write(file.path(), serde_json::to_vec(&symbols).map_err(|e| e.to_string())?)
                             .map_err(|e| e.to_string())?;
                         path = file.path().to_string_lossy().into_owned();
                         settings.push(("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str()));
@@ -2918,13 +2917,38 @@ fn common_full_base(text: &str, scanned: &Scan, new: Arc<Statements>, full: Arc<
         anonymous: anonymous_assertions(text, scanned), source_bytes: text.len() }
 }
 
+/// Write `names` (public `--iris source` subject spellings) to `path` as exact
+/// absolute IRIs for `KM_PUBLIC_SUBJECT_IRIS_FILE`, matching `meta.iri_map`.
+fn write_public_subject_iris_file(
+    path: &std::path::Path,
+    text: &str,
+    names: &[impl AsRef<str>],
+) -> Result<(), String> {
+    let abbrev = crate::orchestrate::output_names::SourceAbbrev::from_functional_source(text)
+        .unwrap_or_else(|_| crate::orchestrate::output_names::SourceAbbrev::identity());
+    if abbrev.is_identity() {
+        let slice: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+        return std::fs::write(path, serde_json::to_vec(&slice).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string());
+    }
+    let src_to_abs = abbrev.source_to_abs_map();
+    let abs: Vec<&str> = names
+        .iter()
+        .map(|n| {
+            let s = n.as_ref();
+            src_to_abs.get(s).map(String::as_str).unwrap_or(s)
+        })
+        .collect();
+    std::fs::write(path, serde_json::to_vec(&abs).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
+}
+
 /// `certified`: the caller holds a derived admission certificate for `text`
 /// (the one that let the common path skip `check_user_source`), so the pipeline
 /// does not validate the whole source a second and third time.
 fn classify_requested_rows(text: &str, names: &[String], certified: bool) -> Result<TaxonomyRows, String> {
     let file = crate::orchestrate::tmpfile::TempPath::new("-subjects.json");
-    std::fs::write(file.path(), serde_json::to_vec(names).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    write_public_subject_iris_file(file.path(), text, names)?;
     let path = file.path().to_string_lossy().into_owned();
     classify_rows_impl(text, &[("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str())], certified)
 }
@@ -2937,8 +2961,7 @@ fn restricted_complete(text: &str, names: &[String], base_tax: &Taxonomy,
 {
     {
         let file = crate::orchestrate::tmpfile::TempPath::new("-subjects.json");
-        std::fs::write(file.path(), serde_json::to_vec(&names).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
+        write_public_subject_iris_file(file.path(), text, names)?;
         let path = file.path().to_string_lossy().into_owned();
         stage("subject file", started);
         let complete = classify_rows_with(text, &[("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str())])

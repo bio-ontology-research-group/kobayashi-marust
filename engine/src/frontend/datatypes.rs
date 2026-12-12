@@ -22,7 +22,8 @@
 //! nothing, so unsupported corners (patterns, dateTime arithmetic, …) degrade
 //! to the old sound-but-incomplete abstraction, never to a wrong clause.
 
-use std::collections::BTreeSet;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::clauses::{clause, Atom, DLClause, Term};
 use super::sexpr::{Node, Parser};
@@ -446,89 +447,107 @@ struct NamedDt {
     finite_bool: bool,
 }
 
-const XSD_NS: &str = "http://www.w3.org/2001/XMLSchema#";
-const RDF_PLAIN_LITERAL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral";
-const RDFS_LITERAL_IRI: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
-const RDF_XML_LITERAL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral";
-const OWL_REAL_IRI: &str = "http://www.w3.org/2002/07/owl#real";
-const OWL_RATIONAL_IRI: &str = "http://www.w3.org/2002/07/owl#rational";
+use super::iri::{
+    OWL_NS, OWL_RATIONAL_IRI, OWL_REAL_IRI, RDF_NS, RDF_PLAIN_LITERAL_IRI, RDF_XML_LITERAL_IRI,
+    RDFS_LITERAL_IRI, RDFS_NS, XSD_NS,
+};
 
-fn unwrapped_iri(name: &str) -> &str {
+/// Resolve a datatype or facet token using the four standard OWL 2 prefixes
+/// (`owl`, `rdf`, `rdfs`, `xsd`), strictly distinguishing `<FullIRI>` (kept
+/// verbatim, never prefix-expanded) from abbreviated `prefix:local` spellings.
+fn resolve_standard_iri(name: &str) -> Cow<'_, str> {
     let raw = name.trim();
-    raw.strip_prefix('<')
-        .and_then(|value| value.strip_suffix('>'))
-        .unwrap_or(raw)
+    if let Some(inner) = raw.strip_prefix('<').and_then(|value| value.strip_suffix('>')) {
+        return Cow::Borrowed(inner);
+    }
+    if let Some((prefix, local)) = raw.split_once(':') {
+        if !local.starts_with('=') && !local.starts_with("//") {
+            let ns = match prefix {
+                "xsd" => Some(XSD_NS),
+                "owl" => Some(OWL_NS),
+                "rdf" => Some(RDF_NS),
+                "rdfs" => Some(RDFS_NS),
+                _ => None,
+            };
+            if let Some(base) = ns {
+                return Cow::Owned(format!("{base}{local}"));
+            }
+        }
+    }
+    Cow::Borrowed(raw)
 }
 
-/// Return the canonical key of a datatype only when the complete source IRI
-/// is one of the standard spellings understood by this module.  Matching a
-/// local name is unsound: `ex:boolean` is a legal user datatype and does not
-/// acquire the value space of `xsd:boolean` merely by sharing its suffix.
-fn builtin_datatype_key(name: &str) -> Option<&str> {
-    let raw = unwrapped_iri(name);
-    let xsd_local = raw
-        .strip_prefix("xsd:")
-        .or_else(|| raw.strip_prefix(XSD_NS));
-    if let Some(local) = xsd_local {
+/// Return the canonical key of a datatype strictly by its resolved absolute IRI.
+/// Abbreviated spellings such as `"xsd:integer"` or `"rdfs:Literal"` never match
+/// here — callers must resolve source tokens first so user full IRIs such as
+/// `<xsd:integer>` or `<rdfs:Literal>` are never confused with built-ins.
+pub(crate) fn builtin_datatype_key_abs(abs_iri: &str) -> Option<&'static str> {
+    if let Some(local) = abs_iri.strip_prefix(XSD_NS) {
         // W7: under `--unknown-datatypes=free` the XSD datatypes outside the
         // OWL 2 datatype map are fresh datatypes like any user IRI: no
         // partition, no lexical space, opaque literals.
-        if matches!(local, "date" | "time" | "gYear" | "gMonth" | "gDay" | "gYearMonth"
-            | "gMonthDay" | "duration")
-            && super::conformance::unknown_datatypes_free()
+        if matches!(
+            local,
+            "date" | "time" | "gYear" | "gMonth" | "gDay" | "gYearMonth" | "gMonthDay" | "duration"
+        ) && super::conformance::unknown_datatypes_free()
         {
             return None;
         }
-        return matches!(
-            local,
-            "decimal"
-                | "float"
-                | "double"
-                | "integer"
-                | "nonNegativeInteger"
-                | "positiveInteger"
-                | "nonPositiveInteger"
-                | "negativeInteger"
-                | "long"
-                | "int"
-                | "short"
-                | "byte"
-                | "unsignedLong"
-                | "unsignedInt"
-                | "unsignedShort"
-                | "unsignedByte"
-                | "string"
-                | "normalizedString"
-                | "token"
-                | "language"
-                | "Name"
-                | "NCName"
-                | "NMTOKEN"
-                | "boolean"
-                | "anyURI"
-                | "hexBinary"
-                | "base64Binary"
-                | "dateTime"
-                | "dateTimeStamp"
-                | "date"
-                | "time"
-                | "gYear"
-                | "gMonth"
-                | "gDay"
-                | "gYearMonth"
-                | "gMonthDay"
-                | "duration"
-        )
-        .then_some(local);
+        return match local {
+            "decimal" => Some("decimal"),
+            "float" => Some("float"),
+            "double" => Some("double"),
+            "integer" => Some("integer"),
+            "nonNegativeInteger" => Some("nonNegativeInteger"),
+            "positiveInteger" => Some("positiveInteger"),
+            "nonPositiveInteger" => Some("nonPositiveInteger"),
+            "negativeInteger" => Some("negativeInteger"),
+            "long" => Some("long"),
+            "int" => Some("int"),
+            "short" => Some("short"),
+            "byte" => Some("byte"),
+            "unsignedLong" => Some("unsignedLong"),
+            "unsignedInt" => Some("unsignedInt"),
+            "unsignedShort" => Some("unsignedShort"),
+            "unsignedByte" => Some("unsignedByte"),
+            "string" => Some("string"),
+            "normalizedString" => Some("normalizedString"),
+            "token" => Some("token"),
+            "language" => Some("language"),
+            "Name" => Some("Name"),
+            "NCName" => Some("NCName"),
+            "NMTOKEN" => Some("NMTOKEN"),
+            "boolean" => Some("boolean"),
+            "anyURI" => Some("anyURI"),
+            "hexBinary" => Some("hexBinary"),
+            "base64Binary" => Some("base64Binary"),
+            "dateTime" => Some("dateTime"),
+            "dateTimeStamp" => Some("dateTimeStamp"),
+            "date" => Some("date"),
+            "time" => Some("time"),
+            "gYear" => Some("gYear"),
+            "gMonth" => Some("gMonth"),
+            "gDay" => Some("gDay"),
+            "gYearMonth" => Some("gYearMonth"),
+            "gMonthDay" => Some("gMonthDay"),
+            "duration" => Some("duration"),
+            _ => None,
+        };
     }
-    match raw {
-        "owl:real" | OWL_REAL_IRI => Some("real"),
-        "owl:rational" | OWL_RATIONAL_IRI => Some("rational"),
-        "rdfs:Literal" | RDFS_LITERAL_IRI => Some("rdfs:Literal"),
-        "rdf:PlainLiteral" | RDF_PLAIN_LITERAL_IRI => Some("rdf:PlainLiteral"),
-        "rdf:XMLLiteral" | RDF_XML_LITERAL_IRI => Some("XMLLiteral"),
+    match abs_iri {
+        OWL_REAL_IRI => Some("real"),
+        OWL_RATIONAL_IRI => Some("rational"),
+        RDFS_LITERAL_IRI => Some("rdfs:Literal"),
+        RDF_PLAIN_LITERAL_IRI => Some("rdf:PlainLiteral"),
+        RDF_XML_LITERAL_IRI => Some("XMLLiteral"),
         _ => None,
     }
+}
+
+/// Return the canonical key of a datatype token (resolving standard prefixes
+/// only on unbracketed abbreviated names; `<FullIRI>` is matched verbatim).
+fn builtin_datatype_key(name: &str) -> Option<&'static str> {
+    builtin_datatype_key_abs(resolve_standard_iri(name).as_ref())
 }
 
 /// Whether a source datatype token is `rdfs:Literal`, the top data range
@@ -537,37 +556,60 @@ pub(crate) fn is_top_data_range(name: &str) -> bool {
     builtin_datatype_key(name) == Some("rdfs:Literal")
 }
 
-/// Canonical, collision-free key for a named data range in the internal
-/// `__dt__` symbol space.  Known builtins retain the historical compact key;
-/// every other source token is encoded byte-for-byte instead of losing its
-/// namespace through `short_base`.
-pub(crate) fn datatype_concept_key(name: &str) -> String {
-    if let Some(key) = builtin_datatype_key(name) {
+/// Whether a source datatype token resolves to `rdfs:Literal` under `prefixes`.
+pub(crate) fn is_top_data_range_with_prefixes(
+    name: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> bool {
+    super::iri::resolve_equals(name, prefixes, RDFS_LITERAL_IRI)
+}
+
+/// Canonical, collision-free key for an already-resolved absolute datatype IRI
+/// in the internal `__dt__` symbol space.
+pub(crate) fn datatype_concept_key_abs(abs_iri: &str) -> String {
+    if let Some(key) = builtin_datatype_key_abs(abs_iri) {
         return match key {
             "rdfs:Literal" => "Literal".to_string(),
             "rdf:PlainLiteral" => "PlainLiteral".to_string(),
             other => other.to_string(),
         };
     }
-    let raw = unwrapped_iri(name);
-    let mut encoded = String::with_capacity(raw.len() * 2);
-    for byte in raw.as_bytes() {
+    let mut encoded = String::with_capacity(abs_iri.len() * 2);
+    for byte in abs_iri.as_bytes() {
         use std::fmt::Write;
         let _ = write!(encoded, "{byte:02x}");
     }
-    format!("iri__{}_{}", raw.len(), encoded)
+    format!("iri__{}_{}", abs_iri.len(), encoded)
 }
 
-fn builtin_facet_key(name: &str) -> Option<&str> {
-    let raw = unwrapped_iri(name);
-    let local = raw
-        .strip_prefix("xsd:")
-        .or_else(|| raw.strip_prefix(XSD_NS))?;
-    matches!(
-        local,
-        "minInclusive" | "minExclusive" | "maxInclusive" | "maxExclusive"
-    )
-    .then_some(local)
+/// Canonical, collision-free key for a datatype token resolved under `prefixes`.
+pub(crate) fn datatype_concept_key_with_prefixes(
+    name: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> String {
+    let abs = super::iri::resolve_token_or_self(name, prefixes);
+    datatype_concept_key_abs(abs.as_ref())
+}
+
+/// Canonical, collision-free key for a named data range in the internal
+/// `__dt__` symbol space. Known builtins retain the historical compact key;
+/// every other source token is resolved with standard prefixes and encoded
+/// byte-for-byte instead of losing its namespace through `short_base`.
+pub(crate) fn datatype_concept_key(name: &str) -> String {
+    let abs = resolve_standard_iri(name);
+    datatype_concept_key_abs(abs.as_ref())
+}
+
+fn builtin_facet_key(name: &str) -> Option<&'static str> {
+    let abs = resolve_standard_iri(name);
+    let local = abs.strip_prefix(XSD_NS)?;
+    match local {
+        "minInclusive" => Some("minInclusive"),
+        "minExclusive" => Some("minExclusive"),
+        "maxInclusive" => Some("maxInclusive"),
+        "maxExclusive" => Some("maxExclusive"),
+        _ => None,
+    }
 }
 
 fn named_dt(name: &str) -> Option<NamedDt> {
@@ -772,7 +814,10 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         // not canonical; a form it cannot decide stays opaque.
         Some("XMLLiteral") => match xml_canonical(lex) {
             Some(true) => Val::Xml(lex.to_string()),
-            _ => Val::Opaque(tok.to_string()),
+            _ => {
+            let abs_dt = resolve_standard_iri(&dt);
+            Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+        }
         },
         Some("dateTime" | "dateTimeStamp") => super::datetime_value::parse(
             lex, builtin == Some("dateTimeStamp"),
@@ -792,7 +837,10 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
             };
             match derived_string_member(kind, &normal) {
                 Some(true) => Val::Str(normal, None),
-                _ => Val::Opaque(tok.to_string()),
+                _ => {
+            let abs_dt = resolve_standard_iri(&dt);
+            Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+        }
             }
         }
         // OWL uses IEEE binary32/binary64 value spaces.  Parsing a decimal
@@ -834,7 +882,10 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
                 None => Val::Opaque(tok.to_string()),
             }
         }
-        _ => Val::Opaque(tok.to_string()),
+        _ => {
+            let abs_dt = resolve_standard_iri(&dt);
+            Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+        }
     };
     Some((val, Some(dt)))
 }
@@ -1412,8 +1463,8 @@ fn string_facets(facets: &[String]) -> Option<std::sync::Arc<strlang::Lang>> {
     }
     let mut langs: Vec<std::sync::Arc<strlang::Lang>> = Vec::new();
     for pair in facets.chunks_exact(2) {
-        let raw = unwrapped_iri(&pair[0]);
-        let facet = raw.strip_prefix("xsd:").or_else(|| raw.strip_prefix(XSD_NS))?;
+        let abs = resolve_standard_iri(&pair[0]);
+        let facet = abs.strip_prefix(XSD_NS)?;
         let (value, _) = parse_literal(&pair[1])?;
         let count = |value: &Val| match value {
             Val::Num(n) if n.is_integer() => u32::try_from(n.num).ok(),

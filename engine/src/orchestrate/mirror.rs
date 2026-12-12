@@ -227,29 +227,20 @@ impl std::fmt::Display for Premise {
 // detection
 // ---------------------------------------------------------------------------
 
-/// The frontend's identity for an entity token: `IriRegistry::short` strips the
-/// angle brackets of a full IRI and otherwise keys on the token as written, so
-/// `<ex:A>` and `ex:A` name the same class and a prefixed name never needs
-/// expanding. Using the same key here is what keeps the projection's declared
-/// universe and the classifier's output IRIs in step for every spelling OWL
-/// functional syntax allows.
-fn entity_key(token: &str) -> String {
-    let raw = token.trim();
-    raw.strip_prefix('<')
-        .and_then(|s| s.strip_suffix('>'))
-        .unwrap_or(raw)
-        .to_string()
+/// Resolve a Functional-Syntax entity token via the document's prefix table
+/// into its exact absolute IRI (`<FullIRI>` verbatim; `prefix:local` expanded),
+/// matching `frontend::iri::IriRegistry`.
+fn entity_key(token: &str, prefixes: &BTreeMap<String, String>) -> String {
+    crate::frontend::iri::resolve_token_or_self(token, prefixes).into_owned()
 }
 
-/// `entity_key` plus the frontend's builtin canonicalisation: both spellings of
-/// `owl:Thing` and `owl:Nothing` are the semantic constants, never source
-/// classes (`iri::owl_builtin_class`).
-fn class_key(token: &str) -> ClassRef {
-    let raw = entity_key(token);
-    match raw.as_str() {
-        "owl:Thing" | OWL_THING => ClassRef::Top,
-        "owl:Nothing" | OWL_NOTHING => ClassRef::Bottom,
-        _ => ClassRef::Iri(raw),
+/// `entity_key` plus exact built-in class recognition strictly by absolute IRI.
+fn class_key(token: &str, prefixes: &BTreeMap<String, String>) -> ClassRef {
+    let abs = entity_key(token, prefixes);
+    match abs.as_str() {
+        OWL_THING => ClassRef::Top,
+        OWL_NOTHING => ClassRef::Bottom,
+        _ => ClassRef::Iri(abs),
     }
 }
 
@@ -306,6 +297,7 @@ impl Fragment {
 /// Prefix map plus the raw facts one streaming pass over the document
 /// collects. Everything here is checked before a projection is written.
 struct Scan {
+    prefixes: BTreeMap<String, String>,
     declared_classes: BTreeSet<String>,
     /// class IRI -> number of logical axioms mentioning it
     occurrences: HashMap<String, u32>,
@@ -341,8 +333,9 @@ struct Scan {
 }
 
 impl Scan {
-    fn new() -> Scan {
+    fn new(prefixes: BTreeMap<String, String>) -> Scan {
         Scan {
+            prefixes,
             declared_classes: BTreeSet::new(),
             occurrences: HashMap::new(),
             mirrors: BTreeMap::new(),
@@ -366,7 +359,7 @@ impl Scan {
         let atom = node
             .as_atom()
             .ok_or_else(|| Premise::NotPositiveResidual(serialize(node)))?;
-        Ok(class_key(atom))
+        Ok(class_key(atom, &self.prefixes))
     }
 
     /// A named object property. `ObjectInverseOf` and the two builtin roles are
@@ -375,11 +368,11 @@ impl Scan {
         let atom = node
             .as_atom()
             .ok_or_else(|| Premise::UnsupportedAxiom(serialize(node)))?;
-        let name = entity_key(atom);
-        if name == "owl:topObjectProperty" || name == OWL_TOP_ROLE {
+        let name = entity_key(atom, &self.prefixes);
+        if name == OWL_TOP_ROLE {
             return Err(Premise::UniversalRole);
         }
-        if name == "owl:bottomObjectProperty" || name == OWL_BOTTOM_ROLE {
+        if name == OWL_BOTTOM_ROLE {
             return Err(Premise::UnsupportedAxiom(name));
         }
         Ok(name)
@@ -426,7 +419,7 @@ impl Scan {
     fn note_occurrences(&mut self, node: &Node) {
         let mut seen: BTreeSet<String> = BTreeSet::new();
         collect_atoms(node, &mut |tok| {
-            if let ClassRef::Iri(iri) = class_key(tok) {
+            if let ClassRef::Iri(iri) = class_key(tok, &self.prefixes) {
                 seen.insert(iri);
             }
         });
@@ -677,7 +670,9 @@ pub fn detect(text: &str) -> Result<Option<Fragment>, Premise> {
     if !text.contains("ObjectComplementOf") {
         return Ok(None);
     }
-    let mut scan = Scan::new();
+    let prefixes = crate::frontend::iri::parse_prefixes(text)
+        .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
+    let mut scan = Scan::new(prefixes);
     let mut saw_mirror = false;
     walk(text, |item| match item {
         // Prefix declarations need no interpretation: entity identity follows
@@ -708,7 +703,7 @@ fn scan_axiom(scan: &mut Scan, node: &Node, saw_mirror: &mut bool) -> Result<(),
             };
             match kind {
                 "Class" => {
-                    if let ClassRef::Iri(iri) = class_key(token) {
+                    if let ClassRef::Iri(iri) = class_key(token, &scan.prefixes) {
                         if iri.starts_with(PROXY_IRI_PREFIX) {
                             return Err(Premise::ProxyNamespaceInUse(iri));
                         }
@@ -1177,6 +1172,8 @@ fn write_projections(
     writeln!(base, "Ontology(<urn:km:mirror-projection:base>")?;
     writeln!(slice, "Ontology(<urn:km:mirror-projection:slice>")?;
 
+    let prefixes = crate::frontend::iri::parse_prefixes(text)
+        .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let mut error: Option<OrchestrateError> = None;
     walk(text, |item| {
         let Item::Axiom(node) = item else {
@@ -1187,8 +1184,8 @@ fn write_projections(
             Node::List(h, args) => match *h {
                 "Declaration" => match declaration_entity(args) {
                     Some(("Class", token)) => {
-                        let iri = token.trim_start_matches('<').trim_end_matches('>');
-                        !negatives.contains(iri)
+                        let iri = entity_key(token, &prefixes);
+                        !negatives.contains(iri.as_str())
                     }
                     _ => true,
                 },

@@ -188,28 +188,63 @@ pub struct SourceIncrementalClassifier {
     revision: u64,
     route: String,
     frontend: FrontendResult,
+    /// Internal exact absolute-IRI classification (matches `frontend.iri_map`).
     classification: Classification,
+    /// Public `--iris source` classification returned by `classification()`.
+    public_classification: Classification,
     backend: SourceBackend,
 }
 
 impl SourceIncrementalClassifier {
+    fn finish(
+        revision: u64,
+        route: String,
+        frontend: FrontendResult,
+        classification: Classification,
+        backend: SourceBackend,
+    ) -> Self {
+        let public_classification = classification.clone();
+        Self {
+            revision,
+            route,
+            frontend,
+            classification,
+            public_classification,
+            backend,
+        }
+    }
+
+    fn refresh_public_classification(&mut self, source: &str) {
+        let mut public = self.classification.clone();
+        if let Ok(abbrev) = crate::orchestrate::output_names::SourceAbbrev::from_functional_source(source) {
+            abbrev.classification(&mut public);
+        }
+        self.public_classification = public;
+    }
+
     pub fn new(source: &str) -> Result<Self, String> {
+        let mut this = Self::new_inner(source)?;
+        this.refresh_public_classification(source);
+        Ok(this)
+    }
+
+    fn new_inner(source: &str) -> Result<Self, String> {
         validate_incremental_source(source)?;
         let frontend = normalize_automatic(source)?;
         let route = frontend.route.clone();
         let source_covered = source_locality_requested() && positive_source_coverage(source, &frontend);
         if !retained_backend_allowed(&frontend) {
             let classification = classify_source_exact(source)?;
-            return Ok(Self { revision: 0, route, frontend, classification, backend: SourceBackend::ExactBatch });
+            return Ok(Self::finish(0, route, frontend, classification, SourceBackend::ExactBatch));
         }
         if let Some((classifier, classification)) = IncrementalMirrorClassifier::new(source)? {
-            return Ok(Self {
-                revision: 0,
-                route: "mirror_private".into(),
+            return Ok(Self::finish(
+                0,
+                "mirror_private".into(),
                 frontend,
                 classification,
-                backend: SourceBackend::Mirror(classifier),
-            });
+                SourceBackend::Mirror(classifier),
+            ));
         }
         if clause_state_is_complete(&frontend) {
             if let Ok(classifier) = with_route_environment(&route, || {
@@ -217,17 +252,17 @@ impl SourceIncrementalClassifier {
             })? {
                 let ids = classifier.clause_ids();
                 let classification = map_incremental_result(&frontend, classifier.result());
-                return Ok(Self {
-                    revision: 0,
+                return Ok(Self::finish(
+                    0,
                     route,
                     frontend,
                     classification,
-                    backend: SourceBackend::Incremental {
+                    SourceBackend::Incremental {
                         classifier,
                         clauses: Vec::new(), // filled below
                         ids,
                     },
-                }
+                )
                 .with_live_clauses());
             }
         }
@@ -237,13 +272,13 @@ impl SourceIncrementalClassifier {
             {
                 let mut classification = map_el_result(&frontend, result);
                 classification.consistent = consistent;
-                return Ok(Self {
-                    revision: 0,
+                return Ok(Self::finish(
+                    0,
                     route,
                     frontend,
                     classification,
-                    backend: SourceBackend::PositiveAbox(classifier),
-                });
+                    SourceBackend::PositiveAbox(classifier),
+                ));
             }
         }
         if let Some((input, certificate)) = with_route_environment(&route, || {
@@ -257,16 +292,16 @@ impl SourceIncrementalClassifier {
                     classifier.result(),
                 ) {
                     let classification = map_incremental_result(&frontend, result);
-                    return Ok(Self {
-                        revision: 0,
+                    return Ok(Self::finish(
+                        0,
                         route,
                         frontend,
                         classification,
-                        backend: SourceBackend::ProxyCard {
+                        SourceBackend::ProxyCard {
                             classifier,
                             clauses: Vec::new(),
                         },
-                    }
+                    )
                     .with_live_clauses());
                 }
             }
@@ -278,18 +313,18 @@ impl SourceIncrementalClassifier {
                 IncrementalHtClassifier::new_card_typed(&frontend.clauses, input)
             {
                 let classification = map_incremental_result(&frontend, classifier.result());
-                return Ok(Self {
-                    revision: 0,
+                return Ok(Self::finish(
+                    0,
                     route,
                     frontend,
                     classification,
-                    backend: SourceBackend::TypedHt {
+                    SourceBackend::TypedHt {
                         classifier,
                         clauses: Vec::new(),
                         card: true,
                         nominal_ni: false,
                     },
-                }
+                )
                 .with_live_clauses());
             }
         }
@@ -300,18 +335,18 @@ impl SourceIncrementalClassifier {
                 IncrementalHtClassifier::new_nominal_ni_typed(&frontend.clauses, input)
             {
                 let classification = map_incremental_result(&frontend, classifier.result());
-                return Ok(Self {
-                    revision: 0,
+                return Ok(Self::finish(
+                    0,
                     route,
                     frontend,
                     classification,
-                    backend: SourceBackend::TypedHt {
+                    SourceBackend::TypedHt {
                         classifier,
                         clauses: Vec::new(),
                         card: false,
                         nominal_ni: true,
                     },
-                }
+                )
                 .with_live_clauses());
             }
         }
@@ -323,17 +358,17 @@ impl SourceIncrementalClassifier {
                     IncrementalBridgeClassifier::new_typed(&frontend.clauses, input)
                 {
                     let classification = map_incremental_result(&frontend, classifier.result());
-                    return Ok(Self {
-                        revision: 0,
+                    return Ok(Self::finish(
+                        0,
                         route,
                         frontend,
                         classification,
-                        backend: SourceBackend::Bridge {
+                        SourceBackend::Bridge {
                             classifier,
                             source_covered,
                             publication_exact: true,
                         },
-                    }
+                    )
                     .with_live_clauses());
                 }
             }
@@ -353,18 +388,18 @@ impl SourceIncrementalClassifier {
         if let Some(input) = generic_ht_input {
             if let Ok(classifier) = IncrementalHtClassifier::new_typed(&frontend.clauses, input) {
                 let classification = map_incremental_result(&frontend, classifier.result());
-                return Ok(Self {
-                    revision: 0,
+                return Ok(Self::finish(
+                    0,
                     route,
                     frontend,
                     classification,
-                    backend: SourceBackend::TypedHt {
+                    SourceBackend::TypedHt {
                         classifier,
                         clauses: Vec::new(),
                         card: false,
                         nominal_ni: false,
                     },
-                }
+                )
                 .with_live_clauses());
             }
         }
@@ -379,16 +414,16 @@ impl SourceIncrementalClassifier {
         };
         if let Some(classifier) = quasi_order_classifier {
             let classification = map_incremental_result(&frontend, classifier.result());
-            return Ok(Self {
-                revision: 0,
+            return Ok(Self::finish(
+                0,
                 route,
                 frontend,
                 classification,
-                backend: SourceBackend::QuasiOrder {
+                SourceBackend::QuasiOrder {
                     classifier,
                     clauses: Vec::new(),
                 },
-            }
+            )
             .with_live_clauses());
         }
         let classification = classify_source_exact(source)?;
@@ -422,13 +457,7 @@ impl SourceIncrementalClassifier {
         } else {
             SourceBackend::ExactBatch
         };
-        Ok(Self {
-            revision: 0,
-            route,
-            frontend,
-            classification,
-            backend,
-        })
+        Ok(Self::finish(0, route, frontend, classification, backend))
     }
 
     fn with_live_clauses(mut self) -> Self {
@@ -449,6 +478,12 @@ impl SourceIncrementalClassifier {
 
     /// Atomically replace the complete flattened source ontology.
     pub fn replace_source(&mut self, source: &str) -> Result<SourceIncrementalReceipt, String> {
+        let receipt = self.replace_source_inner(source)?;
+        self.refresh_public_classification(source);
+        Ok(receipt)
+    }
+
+    fn replace_source_inner(&mut self, source: &str) -> Result<SourceIncrementalReceipt, String> {
         let timing = std::env::var_os("KM_TIMING").is_some();
         let mut phase_started = std::time::Instant::now();
         let mut lap = |phase: &str| {
@@ -1353,7 +1388,7 @@ impl SourceIncrementalClassifier {
     }
 
     pub fn classification(&self) -> &Classification {
-        &self.classification
+        &self.public_classification
     }
 
     pub fn revision(&self) -> u64 {
@@ -1721,7 +1756,9 @@ fn classify_source_exact(source: &str) -> Result<Classification, String> {
     let _guard = crate::routing::EnvironmentGuard::capture();
     std::env::set_var("KM_ROUTE", "auto");
     let cfg = Config::from_env();
-    crate::orchestrate::classify(&cfg, path.path()).map_err(|error| error.to_string())
+    crate::orchestrate::classify_with_abbrev(&cfg, path.path())
+        .map(|(classification, _)| classification)
+        .map_err(|error| error.to_string())
 }
 
 fn classify_source_selected(source: &str, route: &str) -> Result<Classification, String> {
@@ -1737,7 +1774,9 @@ fn classify_source_selected(source: &str, route: &str) -> Result<Classification,
     // automatically); it is not a caller's forced route.
     let _internal = crate::orchestrate::InternalRoute::enter();
     let cfg = Config::from_env();
-    crate::orchestrate::classify(&cfg, path.path()).map_err(|error| error.to_string())
+    crate::orchestrate::classify_with_abbrev(&cfg, path.path())
+        .map(|(classification, _)| classification)
+        .map_err(|error| error.to_string())
 }
 
 fn with_route_environment<T>(route: &str, operation: impl FnOnce() -> T) -> Result<T, String> {

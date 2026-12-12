@@ -81,9 +81,9 @@ pub struct Realization {
 pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
     let active_skolems = crate::frontend::synthetic::current().skolem_individuals;
     let prefixes = if !active_skolems.is_empty() {
-        crate::frontend::fresh_iri::parse_prefixes(text)
+        prefix_bindings(text)?
     } else {
-        Vec::new()
+        BTreeMap::new()
     };
     let mut seen: HashSet<&str> = HashSet::new();
     let mut ordered: Vec<String> = Vec::new();
@@ -92,9 +92,8 @@ pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
         individuals_in(node, &mut found);
         for token in found {
             if !active_skolems.is_empty() {
-                let full = crate::frontend::fresh_iri::expand_token(token, &prefixes)
-                    .unwrap_or_else(|| token.trim_matches(['<', '>']).to_string());
-                if active_skolems.contains(&full) {
+                let full = crate::frontend::iri::resolve_token_or_self(token, &prefixes);
+                if active_skolems.contains(full.as_ref()) {
                     continue;
                 }
             }
@@ -244,8 +243,15 @@ pub(super) fn check_one_spelling(canonical: &str, tokens: &[String], what: &str)
     Ok(())
 }
 
-/// The public name of a source token, as the classification output spells
-/// class names: the IRI without its angle brackets, otherwise the token.
+/// The resolved absolute IRI of a source token (with lenient unescaping),
+/// matching `IriRegistry`'s internal exact-IRI representation.
+pub(super) fn resolved_name(token: &str, prefixes: &BTreeMap<String, String>) -> String {
+    let abs = crate::frontend::iri::resolve_token_or_self(token, prefixes);
+    crate::frontend::lenient::unescape_iri(abs.as_ref()).into_owned()
+}
+
+/// Legacy source-token unwrapper (kept temporarily for `abox_rows` until
+/// Commit 2 migrates it fully to `resolved_name`).
 pub(super) fn public_name(token: &str) -> String {
     let raw = token
         .strip_prefix('<')
@@ -318,6 +324,7 @@ fn probe_source(text: &str, individuals: &[String]) -> Result<(String, Vec<(Stri
 /// The probe axioms `P ≡ {a}`, one per named individual, and the probe IRI
 /// (as the output spells it) for each individual's public name.
 fn individual_extension(text: &str, individuals: &[String]) -> (String, Vec<(String, String)>) {
+    let prefixes = prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let namespace = fresh_namespace(text);
     let mut extension = String::with_capacity(individuals.len() * 128 + 2);
     let mut probes = Vec::with_capacity(individuals.len());
@@ -327,7 +334,7 @@ fn individual_extension(text: &str, individuals: &[String]) -> (String, Vec<(Str
         extension.push_str(&format!(
             "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectOneOf({token}))\n"
         ));
-        probes.push((probe, public_name(token)));
+        probes.push((probe, resolved_name(token, &prefixes)));
     }
     (extension, probes)
 }
@@ -980,7 +987,10 @@ fn nominal_free_individual_extension<'a>(
         if members.len() < 2 {
             continue;
         }
-        let names: Vec<String> = members.iter().map(|&i| public_name(&individuals[i])).collect();
+        let names: Vec<String> = members
+            .iter()
+            .map(|&i| resolved_name(&individuals[i], &scan.prefixes))
+            .collect();
         for i in 0..names.len() {
             for j in (i + 1)..names.len() {
                 if names[i] != names[j] {
@@ -1041,7 +1051,7 @@ fn nominal_free_individual_extension<'a>(
         for (comp, members) in comp_members.iter().enumerate() {
             let probe = format!("{namespace}individual{}", comp_probe[comp]);
             for &idx in members {
-                probes.push((probe.clone(), public_name(&individuals[idx])));
+                probes.push((probe.clone(), resolved_name(&individuals[idx], &scan.prefixes)));
             }
         }
         let mut extension = String::with_capacity(ordered.len() * 128 + 2);
@@ -1195,7 +1205,7 @@ fn nominal_free_individual_extension<'a>(
     for (comp, members) in comp_members.iter().enumerate() {
         let probe = format!("{namespace}individual{}", color[comp]);
         for &idx in members {
-            probes.push((probe.clone(), public_name(&individuals[idx])));
+            probes.push((probe.clone(), resolved_name(&individuals[idx], &scan.prefixes)));
         }
     }
     let mut extension = String::with_capacity(n_colors * 160 + 2);
@@ -1445,7 +1455,9 @@ fn split_top(
 /// query, and split the answer (see [`realize`] for the route policy, which
 /// covers both queries: the property probes contain inverse roles and the
 /// universal role, which several non-nominal routes do not handle exactly).
-pub fn classify_extended(
+/// Like [`classify_extended`], returning exact absolute IRIs together with the
+/// validated `--iris source` inverse abbreviation table.
+pub fn classify_extended_with_abbrev(
     cfg: &Config,
     ont: &Path,
     mode: Option<TypeMode>,
@@ -1454,7 +1466,7 @@ pub fn classify_extended(
     data_properties: bool,
     values: bool,
     different: bool,
-) -> Result<Extended, OrchestrateError> {
+) -> Result<(Extended, super::output_names::SourceAbbrev), OrchestrateError> {
     // Classifying a probe extension does not certify the final extracted rows
     // against the original source. Keep the library boundary as strict as the CLI.
     if super::classification_check::enabled() || super::finite_cover_check::enabled() {
@@ -1478,7 +1490,7 @@ pub fn classify_extended(
         )));
     }
     let _synth_root = crate::frontend::synthetic::enter_fresh();
-    super::validate_user_input(ont)?;
+    let source_abbrev = super::validate_user_input(ont)?;
     let prepared = super::input::prepare(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
     let text = if crate::frontend::lenient::enabled() {
@@ -1494,14 +1506,18 @@ pub fn classify_extended(
     } else {
         (canonical_source(&text)?, Vec::new())
     };
+    let prefixes = prefix_bindings(&text)?;
     // `⊤ ⊑ {o}`: every individual equals `o`, so the rows of `o` are the rows
     // of every individual. Probing only `o` avoids one nominal probe per
     // individual (review/e10/found/hang_f808_194.ofn).
     let singleton = singleton_domain_individual(&text, &individuals);
     let (individuals, collapsed_names) = match singleton {
         Some(o) => {
-            let names: Vec<String> = individuals.iter().map(|t| public_name(t)).collect();
-            (vec![o.clone()], Some((public_name(&o), names)))
+            let names: Vec<String> = individuals
+                .iter()
+                .map(|t| resolved_name(t, &prefixes))
+                .collect();
+            (vec![o.clone()], Some((resolved_name(&o, &prefixes), names)))
         }
         None => (individuals, None),
     };
@@ -1532,7 +1548,10 @@ pub fn classify_extended(
     if individuals.is_empty() && (roles.is_empty() || !properties) && data_roles.is_empty() && !top {
         let classification = super::classify_with_evidence(cfg, ont)?.classification;
         let realization = Realization { classification, types: Vec::new(), same: Vec::new() };
-        return Ok(Extended { realization, properties: empty_properties, data_properties: empty_data, abox: empty_abox, top: None });
+        return Ok((
+            Extended { realization, properties: empty_properties, data_properties: empty_data, abox: empty_abox, top: None },
+            source_abbrev,
+        ));
     }
     let bound_disabled = crate::frontend::named_role_bound::NamedRoleBound::bound_disabled();
     let want_model_abox = (values || different)
@@ -1922,7 +1941,34 @@ pub fn classify_extended(
     if let Some((o, names)) = collapsed_names {
         expand_singleton_domain(&o, &names, mode.is_some(), &mut realization, &mut abox);
     }
-    Ok(Extended { realization, properties: hierarchy, data_properties: data_hierarchy, abox, top: top_classes })
+    Ok((
+        Extended { realization, properties: hierarchy, data_properties: data_hierarchy, abox, top: top_classes },
+        source_abbrev,
+    ))
+}
+
+pub fn classify_extended(
+    cfg: &Config,
+    ont: &Path,
+    mode: Option<TypeMode>,
+    properties: bool,
+    top: bool,
+    data_properties: bool,
+    values: bool,
+    different: bool,
+) -> Result<Extended, OrchestrateError> {
+    let (mut extended, source_abbrev) = classify_extended_with_abbrev(
+        cfg,
+        ont,
+        mode,
+        properties,
+        top,
+        data_properties,
+        values,
+        different,
+    )?;
+    source_abbrev.extended(&mut extended);
+    Ok(extended)
 }
 
 /// The individual `o` of an asserted `SubClassOf(owl:Thing ObjectOneOf(o))`

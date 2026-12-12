@@ -96,6 +96,8 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
 ) -> Result<Vec<String>, OrchestrateError> {
     let canonical = crate::frontend::builtin_aliases::canonicalize(text)
         .map_err(OrchestrateError::from_conformance)?;
+    let prefixes = crate::frontend::iri::parse_prefixes(&canonical)
+        .map_err(OrchestrateError::InvalidOntology)?;
     let mut builder = crate::frontend::profile::SourceProfileBuilder::new();
     crate::frontend::parse::for_each_ontology_child(&canonical, |node| {
         builder.observe(&node);
@@ -105,29 +107,37 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
     let mut out = std::collections::BTreeSet::new();
     for raw in builder.class_names() {
         let raw = raw.trim();
-        if raw.is_empty()
-            || raw.starts_with("_:")
-            || matches!(
-                raw,
-                "owl:Thing"
-                    | "owl:Nothing"
-                    | "<http://www.w3.org/2002/07/owl#Thing>"
-                    | "<http://www.w3.org/2002/07/owl#Nothing>"
-                    | "\u{22a4}"
-                    | "\u{22a5}"
-            )
+        if raw.is_empty() || raw.starts_with("_:") || matches!(raw, "\u{22a4}" | "\u{22a5}") {
+            continue;
+        }
+        let abs = crate::frontend::iri::resolve_token_or_self(raw, &prefixes);
+        if abs.is_empty()
+            || abs.starts_with("_:")
+            || crate::frontend::iri::is_builtin_class_iri(abs.as_ref())
         {
             continue;
         }
-        let iri = raw
-            .strip_prefix('<')
-            .and_then(|s| s.strip_suffix('>'))
-            .unwrap_or(raw);
-        if !iri.is_empty() && !iri.starts_with("_:") {
-            out.insert(crate::frontend::lenient::unescape_iri(iri).into_owned());
-        }
+        out.insert(crate::frontend::lenient::unescape_iri(abs.as_ref()).into_owned());
     }
     Ok(out.into_iter().collect())
+}
+
+/// Like [`inconsistent_unsatisfiable_classes_from_text`], formatted in
+/// `--iris source` spellings via the exact inverse of the parser's resolution
+/// table.
+pub(crate) fn inconsistent_unsatisfiable_classes_source_from_text(
+    text: &str,
+) -> Result<Vec<String>, OrchestrateError> {
+    let mut classes = inconsistent_unsatisfiable_classes_from_text(text)?;
+    let abbrev = output_names::SourceAbbrev::from_functional_source(text)?;
+    if !abbrev.is_identity() {
+        for c in &mut classes {
+            *c = abbrev.name(c).into_owned();
+        }
+        classes.sort();
+        classes.dedup();
+    }
+    Ok(classes)
 }
 
 pub(crate) fn inconsistent_unsatisfiable_classes(
@@ -1645,17 +1655,30 @@ fn try_inproc_elc(
 // ---------------------------------------------------------------------------
 // the conductor
 // ---------------------------------------------------------------------------
-pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
-    validate_user_input(ont)?;
-    match classify_with_evidence(initial_cfg, ont) {
+/// Classify `ont` returning exact absolute IRIs together with the validated
+/// `--iris source` inverse abbreviation table.
+pub fn classify_with_abbrev(
+    initial_cfg: &Config,
+    ont: &Path,
+) -> Result<(Classification, output_names::SourceAbbrev), OrchestrateError> {
+    let mut abbrev = validate_user_input(ont)?;
+    let evidence = match classify_with_evidence(initial_cfg, ont) {
         Err(error) if retry_without_builtin_rules(&error, ont) => {
             let _flag = BuiltinRulesDropped::set();
-            validate_user_input(ont)?;
+            abbrev = validate_user_input(ont)?;
             classify_with_evidence(initial_cfg, ont)
         }
         other => other,
+    }?;
+    Ok((evidence.classification, abbrev))
+}
+
+pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
+    let (mut classification, abbrev) = classify_with_abbrev(initial_cfg, ont)?;
+    if !classification_check::enabled() && !finite_cover_check::enabled() {
+        abbrev.classification(&mut classification);
     }
-    .map(|evidence| evidence.classification)
+    Ok(classification)
 }
 
 /// Tolerant mode: the rules of `ont` were refused by every route and some of
@@ -1907,29 +1930,50 @@ impl serde::Serialize for JsonClassificationEncoding<'_> {
 }
 
 /// Classify for the normal JSON CLI without forcing grouped taxonomy rows into
-/// the flat public representation first.
-pub fn classify_json(
+/// the flat public representation first, returning exact absolute IRIs together
+/// with the validated `--iris source` inverse abbreviation table.
+pub fn classify_json_with_abbrev(
     initial_cfg: &Config,
     ont: &Path,
-) -> Result<JsonClassification, OrchestrateError> {
+) -> Result<(JsonClassification, output_names::SourceAbbrev), OrchestrateError> {
     // A registered rewrite names a document whose validation the caller already
     // established (`TrustedRewrite`); unregistered input is always validated.
-    if !is_trusted_rewrite(ont) {
-        validate_user_input(ont)?;
-    }
+    let mut abbrev = if !is_trusted_rewrite(ont) {
+        validate_user_input(ont)?
+    } else {
+        output_names::SourceAbbrev::identity()
+    };
     timing_mark("validate_user_input done");
     let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
         Err(error) if !is_trusted_rewrite(ont) && retry_without_builtin_rules(&error, ont) => {
             let _flag = BuiltinRulesDropped::set();
-            validate_user_input(ont)?;
+            abbrev = validate_user_input(ont)?;
             classify_with_evidence_mode(initial_cfg, ont, true)
         }
         other => other,
     };
-    result.map(|evidence| JsonClassification {
-        classification: evidence.classification,
-        grouped_subsumptions: evidence.grouped_subsumptions,
+    result.map(|evidence| {
+        (
+            JsonClassification {
+                classification: evidence.classification,
+                grouped_subsumptions: evidence.grouped_subsumptions,
+            },
+            abbrev,
+        )
     })
+}
+
+/// Classify for the normal JSON CLI, formatting entity names in `--iris source`
+/// spellings (except under strict classification checking, which emits full IRIs).
+pub fn classify_json(
+    initial_cfg: &Config,
+    ont: &Path,
+) -> Result<JsonClassification, OrchestrateError> {
+    let (mut result, abbrev) = classify_json_with_abbrev(initial_cfg, ont)?;
+    if !classification_check::enabled() && !finite_cover_check::enabled() {
+        abbrev.json(&mut result);
+    }
+    Ok(result)
 }
 
 /// `KM_TIMING` diagnostic marker; output only, no behavior.
@@ -2001,7 +2045,7 @@ pub(crate) fn timing_mark(label: &str) {
 
 // Public source validation is separate from generated projections and
 // explanation candidates, which can intentionally omit entity declarations.
-fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
+fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, OrchestrateError> {
     timing_mark("validation starts");
     let prepared = input::prepare(ont)?;
     let source = std::fs::read_to_string(prepared.path())?;
@@ -2031,7 +2075,13 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     // has_imports, check_source, check_iri_prefixes, check_declarations: same
     // order and messages, one shared parse (see check_user_source).
     match crate::frontend::conformance::check_user_source(&source) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            if prepared.converted_path().is_some() {
+                Ok(output_names::SourceAbbrev::identity())
+            } else {
+                output_names::SourceAbbrev::from_functional_source(&source)
+            }
+        }
         Err(crate::frontend::conformance::UserSourceError::Imports) => Err(OrchestrateError::OutOfFragment(
             "cannot validate or reason over unresolved owl:imports; provide a self-contained ontology with its complete import closure".into())),
         Err(crate::frontend::conformance::UserSourceError::Invalid(message)) =>
@@ -2713,7 +2763,7 @@ fn strip_fresh_classes(
 /// - All entity names in `cls` (which are `source`-mode names emitted for
 ///   `S'`) and in `closed_told_supers` (which are full IRIs parsed by
 ///   `frontend::iri::resolve_token`) are resolved through the single parser-based
-///   resolver `full_iris = FullIris::from_functional_source(&S')`, which tracks
+///   internal classification `cls` already carries exact absolute IRIs, matching
 ///   verbatim full IRIs from `builtin_aliases::canonicalize(&S')` and never
 ///   mis-expands `<owl:Thing>`, `<tag:P>`, or canonicalized full IRIs.
 ///
@@ -2747,36 +2797,31 @@ fn closed_enumerations_exact_in_strong(
     cls: &Classification,
     closed_told_supers: &std::collections::BTreeMap<String, Vec<String>>,
     fresh_class: Option<&str>,
-    full_iris: &output_names::FullIris,
 ) -> bool {
     const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
     const OWL_NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
-    let unsat: HashSet<String> = cls
-        .unsatisfiable
-        .iter()
-        .map(|u| full_iris.name(u))
-        .collect();
+    let unsat: HashSet<&str> = cls.unsatisfiable.iter().map(String::as_str).collect();
     if closed_told_supers
         .keys()
         .any(|enum_cls| unsat.contains(enum_cls.as_str()))
     {
         return false;
     }
-    let mut adj: HashMap<String, Vec<String>> = HashMap::new();
+    let mut adj: HashMap<&str, Vec<&str>> = HashMap::new();
     for [a, b] in &cls.subsumptions {
-        let a_full = full_iris.name(a);
-        let b_full = full_iris.name(b);
-        if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full.as_str()) {
+        let a_full = a.as_str();
+        let b_full = b.as_str();
+        if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full) {
             continue;
         }
-        if closed_told_supers.contains_key(b_full.as_str()) {
+        if closed_told_supers.contains_key(b_full) {
             // A satisfiable class other than `b` is subsumed by a closed
             // enumeration class: fail closed to the two-run sandwich.
             return false;
         }
         adj.entry(a_full).or_default().push(b_full);
     }
-    fn reachable<'a>(adj: &'a HashMap<String, Vec<String>>, starts: &[&'a str]) -> HashSet<&'a str> {
+    fn reachable<'a>(adj: &HashMap<&'a str, Vec<&'a str>>, starts: &[&'a str]) -> HashSet<&'a str> {
         let mut seen: HashSet<&'a str> = HashSet::new();
         let mut stack: Vec<&'a str> = Vec::new();
         for &s in starts {
@@ -2786,9 +2831,9 @@ fn closed_enumerations_exact_in_strong(
         }
         while let Some(u) = stack.pop() {
             if let Some(nexts) = adj.get(u) {
-                for v in nexts {
-                    if seen.insert(v.as_str()) {
-                        stack.push(v.as_str());
+                for &v in nexts {
+                    if seen.insert(v) {
+                        stack.push(v);
                     }
                 }
             }
@@ -3279,11 +3324,6 @@ fn classify_with_evidence_inner(
                 if !closed.all_enumerations_closed {
                     break;
                 }
-                let Ok(full_iris) =
-                    output_names::FullIris::from_functional_source(&closed.text)
-                else {
-                    break;
-                };
                 let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
                 std::fs::write(rewritten.path(), &closed.text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
@@ -3317,7 +3357,6 @@ fn classify_with_evidence_inner(
                             &evidence.classification,
                             &closed.closed_told_supers,
                             fresh_class.as_deref(),
-                            &full_iris,
                         ) {
                             timing_mark(
                                 "idle rules (closed-enums): single-run exact taxonomy verified",
@@ -8240,22 +8279,7 @@ mod finite_cover_gate_tests {
     }
 
     #[test]
-    fn closed_enumerations_exact_in_strong_expands_prefixed_names() {
-        let doc = "\
-Prefix(:=<http://ex.org/t#>)
-Prefix(tag:=<http://ex.org/t#>)
-Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
-Ontology(<http://ex.org/t>
-  Declaration(Class(:X))
-  Declaration(Class(:P))
-  Declaration(Class(:SuperP))
-  Declaration(Class(:Q))
-  Declaration(Class(:Other))
-  Declaration(Class(<owl:Thing>))
-  Declaration(Class(<tag:P>))
-  Declaration(Class(<tag:X>))
-)";
-        let full_iris = super::output_names::FullIris::from_functional_source(doc).unwrap();
+    fn closed_enumerations_exact_in_strong_handles_exact_absolute_iris() {
         let mut told = std::collections::BTreeMap::new();
         told.insert(
             "http://ex.org/t#X".to_string(),
@@ -8271,43 +8295,44 @@ Ontology(<http://ex.org/t>
             dropped: 0,
             approximate: None,
         };
-        // Exact told + transitive superclass via prefixed source spellings passes.
-        let ok = mk(&[(":X", ":P"), (":X", ":SuperP"), (":P", ":SuperP")], &[]);
-        assert!(super::closed_enumerations_exact_in_strong(
-            &ok, &told, None, &full_iris
-        ));
-        // Spurious extra superclass on `:X` (prefixed) must fail closed.
-        let extra = mk(&[(":X", ":P"), (":X", ":Q")], &[]);
+        let x = "http://ex.org/t#X";
+        let p = "http://ex.org/t#P";
+        let super_p = "http://ex.org/t#SuperP";
+        let q = "http://ex.org/t#Q";
+        let other = "http://ex.org/t#Other";
+        let c = "http://ex.org/t#C";
+        // Exact told + transitive superclass passes.
+        let ok = mk(&[(x, p), (x, super_p), (p, super_p)], &[]);
+        assert!(super::closed_enumerations_exact_in_strong(&ok, &told, None));
+        // Spurious extra superclass on X must fail closed.
+        let extra = mk(&[(x, p), (x, q)], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(&extra, &told, None));
+        // X becoming unsatisfiable must fail closed.
+        let unsat_x = mk(&[], &[x]);
+        assert!(!super::closed_enumerations_exact_in_strong(&unsat_x, &told, None));
+        // Satisfiable class subsumed by X must fail closed.
+        let sub_of_x = mk(&[(c, x)], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(&sub_of_x, &told, None));
+        // A21-1a: full IRI `<owl:Thing>` (abs IRI `"owl:Thing"`) must NOT be skipped as builtin owl:Thing.
+        let owl_thing_spurious = mk(&[(x, p), (x, "owl:Thing")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &extra, &told, None, &full_iris
+            &owl_thing_spurious,
+            &told,
+            None
         ));
-        // Prefixed `:X` becoming unsatisfiable must fail closed.
-        let unsat_x = mk(&[], &[":X"]);
+        // A21-1b/d: full IRI `<tag:P>` (abs IRI `"tag:P"`) must NOT alias P or pull Other into allowed.
+        let tag_p_spurious = mk(&[(x, p), (x, "tag:P"), (x, other), ("tag:P", other)], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &unsat_x, &told, None, &full_iris
+            &tag_p_spurious,
+            &told,
+            None
         ));
-        // Satisfiable class subsumed by prefixed `:X` must fail closed.
-        let sub_of_x = mk(&[(":C", ":X")], &[]);
+        // A21-1c: full IRI `<tag:X>` (abs IRI `"tag:X"`) must NOT be skipped as self-edge X <= X.
+        let tag_x_spurious = mk(&[(x, p), (x, "tag:X")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &sub_of_x, &told, None, &full_iris
-        ));
-        // A21-1a: full IRI `<owl:Thing>` must NOT be skipped as builtin owl:Thing.
-        let owl_thing_spurious = mk(&[(":X", ":P"), (":X", "owl:Thing")], &[]);
-        assert!(!super::closed_enumerations_exact_in_strong(
-            &owl_thing_spurious, &told, None, &full_iris
-        ));
-        // A21-1b/d: full IRI `<tag:P>` must NOT alias `:P` or pull `:Other` into allowed.
-        let tag_p_spurious = mk(
-            &[(":X", ":P"), (":X", "tag:P"), (":X", ":Other"), ("tag:P", ":Other")],
-            &[],
-        );
-        assert!(!super::closed_enumerations_exact_in_strong(
-            &tag_p_spurious, &told, None, &full_iris
-        ));
-        // A21-1c: full IRI `<tag:X>` must NOT be skipped as self-edge `:X <= :X`.
-        let tag_x_spurious = mk(&[(":X", ":P"), (":X", "tag:X")], &[]);
-        assert!(!super::closed_enumerations_exact_in_strong(
-            &tag_x_spurious, &told, None, &full_iris
+            &tag_x_spurious,
+            &told,
+            None
         ));
     }
 }

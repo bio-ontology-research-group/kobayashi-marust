@@ -201,6 +201,7 @@ fn collect_nominal_abox(
     abox: &[DLClause],
     hooks: &normalise::GroundHooks,
     source: &profile::SourceStatistics,
+    reg: &IriRegistry,
 ) -> crate::json_io::NominalAboxMeta {
     use crate::json_io::{NominalAboxMeta, NominalIndividualMeta, NominalRoleAssertionMeta};
     use syntax::Axiom;
@@ -318,13 +319,7 @@ fn collect_nominal_abox(
             }
             Axiom::RoleAssertion(role, source, target) => {
                 parsed_role += 1;
-                if matches!(
-                    role.as_str(),
-                    "owl:topObjectProperty"
-                        | "topObjectProperty"
-                        | "owl:bottomObjectProperty"
-                        | "bottomObjectProperty"
-                ) {
+                if iri::is_builtin_object_property_iri(&reg.full_iri(role)) {
                     unsupported.insert(format!("ObjectPropertyAssertion uses builtin role {role}"));
                     continue;
                 }
@@ -349,13 +344,7 @@ fn collect_nominal_abox(
             }
             Axiom::NegativeRoleAssertion(role, source, target) => {
                 parsed_negative_role += 1;
-                if matches!(
-                    role.as_str(),
-                    "owl:topObjectProperty"
-                        | "topObjectProperty"
-                        | "owl:bottomObjectProperty"
-                        | "bottomObjectProperty"
-                ) {
+                if iri::is_builtin_object_property_iri(&reg.full_iri(role)) {
                     unsupported.insert(format!(
                         "NegativeObjectPropertyAssertion uses builtin role {role}"
                     ));
@@ -1221,14 +1210,14 @@ fn ofn_to_clauses_representation_with(
     };
     let text = universal_source.text.as_ref();
     let mut t = StageTimer::new();
-    let mut reg = IriRegistry::new();
+    let mut reg = IriRegistry::from_source(text);
     // Pass 1: stream the document into SROIQ axioms. No token vector and no
     // document AST is ever materialised (both used to be O(document) with a
     // heap string per token, and the AST was additionally deep-cloned for the
     // rbox/declared scans — together the 20 GB peak on 500 MB ontologies).
     let mut profile_builder = profile::SourceProfileBuilder::new();
     let mut rule_certificate_scan = rule_certificate::RuleCertificateScan::default();
-    let mut top_role_scan = top_role::TopRoleScan::default();
+    let mut top_role_scan = top_role::TopRoleScan::with_prefixes(reg.prefixes().clone());
     // Side-channel observers retain only borrowed tokens, compact derived data,
     // and the RBox axiom subtrees that must be replayed after normalization.
     // None touches `reg`, so first-use internal-name assignment remains exactly
@@ -1304,15 +1293,7 @@ fn ofn_to_clauses_representation_with(
     let active_skolems = &active_synthetic.skolem_individuals;
     let synthetic_ind_full = &active_synthetic.individuals;
     let synthetic_role_full = &active_synthetic.roles;
-    let source_prefixes = if !synthetic_ind_full.is_empty() || !synthetic_role_full.is_empty() {
-        fresh_iri::parse_prefixes(text)
-    } else {
-        Vec::new()
-    };
-    let resolve_raw = |raw: &str| -> String {
-        fresh_iri::expand_token(raw, &source_prefixes)
-            .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
-    };
+    let resolve_raw = |raw: &str| -> String { reg.resolve(raw).into_owned() };
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let export_all_individuals = if export_active {
         profile_builder
@@ -1811,7 +1792,7 @@ fn ofn_to_clauses_representation_with(
         // its nominal inclusion `{a} ⊑ C`, no longer as an ABox axiom.
         let mut source = profile.source.clone();
         source.class_assertions -= guard_moved_assertions.min(source.class_assertions);
-        collect_nominal_abox(&ontology, &abox, &hooks, &source)
+        collect_nominal_abox(&ontology, &abox, &hooks, &source, &reg)
     };
     // Project the named-class ABox-consistency data before the AST is dropped
     // (cheap: `None` unless the ontology has named-class disjointness). The
@@ -2021,11 +2002,11 @@ fn ofn_to_clauses_representation_with(
             let mut normalized = Vec::new();
             for (left, right) in pairs {
                 let lookup = |raw: &str| {
-                    let full = raw.trim_start_matches('<').trim_end_matches('>');
+                    let full = reg.resolve(raw);
                     nominal_abox
                         .individuals
                         .iter()
-                        .find(|entry| reg.full_iri(&entry.individual) == full)
+                        .find(|entry| reg.full_iri(&entry.individual) == full.as_ref())
                         .map(|entry| entry.individual.clone())
                 };
                 normalized.push((lookup(left)?, lookup(right)?));

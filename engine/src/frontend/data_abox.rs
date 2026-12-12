@@ -63,19 +63,30 @@ const RDFS_IRI: &str = "http://www.w3.org/2000/01/rdf-schema#";
 /// `None` for unknown datatypes AND for the top-like ranges
 /// (`rdfs:Literal`, `rdf:PlainLiteral`), neither of which may ever clash.
 fn dtype_family(tok: &str) -> Option<Family> {
-    let t = tok.trim_start_matches('<').trim_end_matches('>');
-    let local = if let Some(rest) = t.strip_prefix(XSD_IRI) {
+    let raw = tok.trim();
+    let local = if let Some(inner) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        if let Some(rest) = inner.strip_prefix(XSD_IRI) {
+            rest
+        } else if let Some(rest) = inner.strip_prefix(RDF_IRI) {
+            return match rest {
+                "langString" => Some(Family::LangString),
+                "XMLLiteral" => Some(Family::XmlLiteral),
+                _ => None,
+            };
+        } else if inner.starts_with(RDFS_IRI) {
+            return None;
+        } else {
+            return None;
+        }
+    } else if let Some(rest) = raw.strip_prefix("xsd:") {
         rest
-    } else if let Some(rest) = t.strip_prefix("xsd:") {
-        rest
-    } else if let Some(rest) = t.strip_prefix(RDF_IRI).or_else(|| t.strip_prefix("rdf:")) {
+    } else if let Some(rest) = raw.strip_prefix("rdf:") {
         return match rest {
             "langString" => Some(Family::LangString),
             "XMLLiteral" => Some(Family::XmlLiteral),
             _ => None, // incl. rdf:PlainLiteral (contains string AND langString)
         };
-    } else if let Some(rest) = t.strip_prefix(RDFS_IRI).or_else(|| t.strip_prefix("rdfs:")) {
-        let _ = rest; // rdfs:Literal is the top datatype: compatible with all
+    } else if raw.starts_with("rdfs:") {
         return None;
     } else {
         return None;
@@ -99,13 +110,17 @@ fn dtype_family(tok: &str) -> Option<Family> {
 }
 
 fn dtype_local(tok: &str) -> Option<&str> {
-    let t = tok.trim_start_matches('<').trim_end_matches('>');
-    t.strip_prefix(XSD_IRI)
-        .or_else(|| t.strip_prefix("xsd:"))
-        .or_else(|| t.strip_prefix(RDF_IRI))
-        .or_else(|| t.strip_prefix("rdf:"))
-        .or_else(|| t.strip_prefix(RDFS_IRI))
-        .or_else(|| t.strip_prefix("rdfs:"))
+    let raw = tok.trim();
+    if let Some(inner) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        inner
+            .strip_prefix(XSD_IRI)
+            .or_else(|| inner.strip_prefix(RDF_IRI))
+            .or_else(|| inner.strip_prefix(RDFS_IRI))
+    } else {
+        raw.strip_prefix("xsd:")
+            .or_else(|| raw.strip_prefix("rdf:"))
+            .or_else(|| raw.strip_prefix("rdfs:"))
+    }
 }
 
 /// A literal split into lexical form and tag. The tokeniser ends a quoted
@@ -284,16 +299,22 @@ fn is_plain_string(l: &Lit) -> bool {
     match l {
         Lit::Plain(_) => true,
         Lit::Typed(_, dt) => {
-            let t = dt.trim_start_matches('<').trim_end_matches('>');
-            t == "xsd:string" || t.strip_prefix(XSD_IRI) == Some("string")
+            let raw = dt.trim();
+            raw == "xsd:string"
+                || raw
+                    .strip_prefix('<')
+                    .and_then(|s| s.strip_suffix('>'))
+                    .and_then(|inner| inner.strip_prefix(XSD_IRI))
+                    == Some("string")
         }
         Lit::Lang(..) => false,
     }
 }
 
 fn is_top_data_property(property: &str) -> bool {
-    let trimmed = property.trim_start_matches('<').trim_end_matches('>');
-    trimmed == "owl:topDataProperty" || trimmed == "http://www.w3.org/2002/07/owl#topDataProperty"
+    let raw = property.trim();
+    raw == "owl:topDataProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#topDataProperty>"
 }
 
 /// Union-find over interned individual ids (path-halving).

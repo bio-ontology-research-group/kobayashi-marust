@@ -177,18 +177,25 @@ fn an_ontology_without_complements_is_not_the_fragment() {
         .is_none());
 }
 
-/// Entity identity follows the frontend: a prefixed name is keyed on the token
-/// as written, `owl:Thing` and its full IRI are the same semantic constant, and
-/// `<ex:A>` and `ex:A` are the same class. Nothing here needs a prefix map.
+/// Entity identity follows the frontend: every token is resolved once via the
+/// document's prefix table into its exact absolute IRI (`<FullIRI>` verbatim;
+/// `prefix:local` expanded), and built-ins are recognized strictly by absolute IRI.
 #[test]
 fn entity_identity_matches_the_frontend() {
     let _test_env = crate::test_env::write();
-    assert_eq!(class_key("owl:Thing"), ClassRef::Top);
-    assert_eq!(class_key(&format!("<{OWL_THING}>")), ClassRef::Top);
-    assert_eq!(class_key("owl:Nothing"), ClassRef::Bottom);
-    assert_eq!(class_key(&format!("<{OWL_NOTHING}>")), ClassRef::Bottom);
-    assert_eq!(class_key("<ex:A>"), class_key("ex:A"));
-    assert_eq!(class_key("ex:A"), ClassRef::Iri("ex:A".into()));
+    let mut prefixes = crate::frontend::iri::standard_prefixes();
+    prefixes.insert("ex".into(), "http://example.org/mirror#".into());
+    assert_eq!(class_key("owl:Thing", &prefixes), ClassRef::Top);
+    assert_eq!(class_key(&format!("<{OWL_THING}>"), &prefixes), ClassRef::Top);
+    assert_eq!(class_key("<owl:Thing>", &prefixes), ClassRef::Iri("owl:Thing".into()));
+    assert_eq!(class_key("owl:Nothing", &prefixes), ClassRef::Bottom);
+    assert_eq!(class_key(&format!("<{OWL_NOTHING}>"), &prefixes), ClassRef::Bottom);
+    assert_eq!(class_key("<ex:A>", &prefixes), ClassRef::Iri("ex:A".into()));
+    assert_eq!(
+        class_key("ex:A", &prefixes),
+        ClassRef::Iri("http://example.org/mirror#A".into())
+    );
+    assert_ne!(class_key("<ex:A>", &prefixes), class_key("ex:A", &prefixes));
 }
 
 /// A prefixed-name ontology is detected exactly like a full-IRI one, in every

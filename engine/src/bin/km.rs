@@ -1036,26 +1036,8 @@ fn classify_cmd(rest: &[String]) {
         eprintln!("Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published");
         exit(3);
     }
-    // `--iris full`: every printed entity name as its full IRI
-    // (`orchestrate::output_names`, docs/INPUT-FORMATS.md, "Entity names in output"). Read before
-    // classification so a malformed prefix header fails at once.
-    let full_iris = match iris {
-        orchestrate::output_names::IriMode::Source => None,
-        // Strictly checked output already contains complete source IRIs.
-        // Expanding again would reinterpret an ordinary IRI such as the
-        // bracketed source `<owl:Nothing>` as an OWL shorthand.
-        orchestrate::output_names::IriMode::Full
-            if strict_classification => None,
-        orchestrate::output_names::IriMode::Full => {
-            match orchestrate::output_names::FullIris::for_input(Path::new(ontology)) {
-                Ok(names) => Some(names),
-                Err(error) => {
-                    eprintln!("{error}");
-                    exit(error.exit_code());
-                }
-            }
-        }
-    };
+    let abbreviate_source =
+        iris == orchestrate::output_names::IriMode::Source && !strict_classification;
     if el_front_checker.is_some() && cbalg_checker.is_some() {
         eprintln!("--el-front-checker and --cbalg-checker select different routes; give one of them");
         exit(2);
@@ -1281,7 +1263,7 @@ fn classify_cmd(rest: &[String]) {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
         }
-        let realized = orchestrate::realize::classify_extended(
+        let realized = orchestrate::realize::classify_extended_with_abbrev(
             &cfg,
             Path::new(ontology),
             realize,
@@ -1294,9 +1276,9 @@ fn classify_cmd(rest: &[String]) {
         lean_gate(lean_run);
         cbalg_gate(&cbalg_log);
         match realized {
-            Ok(mut res) => {
-                if let Some(names) = &full_iris {
-                    names.extended(&mut res);
+            Ok((mut res, source_abbrev)) => {
+                if abbreviate_source {
+                    source_abbrev.extended(&mut res);
                 }
                 use std::io::{BufWriter, Write};
                 let stdout = std::io::stdout();
@@ -1328,19 +1310,19 @@ fn classify_cmd(rest: &[String]) {
     }
     if !lines {
         orchestrate::request_full_repair();
-        let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
+        let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));
         lean_gate(lean_run);
         el_front_gate(&el_front_log);
         cbalg_gate(&cbalg_log);
         match classified {
-            Ok(mut res) => {
+            Ok((mut res, source_abbrev)) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
                 cbalg_audit(&cbalg_log, &|| res.cbalg_published());
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: classify_json returned");
                 }
-                if let Some(names) = &full_iris {
-                    names.json(&mut res);
+                if abbreviate_source {
+                    source_abbrev.json(&mut res);
                 }
                 use std::io::{BufWriter, Write};
                 let stdout = std::io::stdout();
@@ -1375,16 +1357,16 @@ fn classify_cmd(rest: &[String]) {
         }
     }
     orchestrate::request_full_repair();
-    let classified = orchestrate::classify(&cfg, Path::new(ontology));
+    let classified = orchestrate::classify_with_abbrev(&cfg, Path::new(ontology));
     lean_gate(lean_run);
     el_front_gate(&el_front_log);
     cbalg_gate(&cbalg_log);
     match classified {
-        Ok(mut res) => {
+        Ok((mut res, source_abbrev)) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));
             cbalg_audit(&cbalg_log, &|| res.cbalg_published());
-            if let Some(names) = &full_iris {
-                names.classification(&mut res);
+            if abbreviate_source {
+                source_abbrev.classification(&mut res);
             }
             use std::io::{BufWriter, Write};
             let stdout = std::io::stdout();

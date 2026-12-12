@@ -1,25 +1,29 @@
 //! Entity names in `km classify` output (`--iris source|full`,
 //! docs/INPUT-FORMATS.md, "Entity names in output").
 //!
-//! By default (`source`) every row names an entity as the source wrote it: a
-//! prefixed name keeps its prefix (`ex:A`), a full IRI is printed without
-//! angle brackets, and an entity written in more than one spelling is printed
-//! as its full IRI (docs/REALIZATION.md). Inputs in another syntax are
-//! converted to Functional Syntax without prefixes, so their names are full
-//! IRIs already.
+//! Internally, KM's parser (`frontend::iri::IriRegistry`) resolves every entity
+//! token once into its exact absolute IRI, and every internal stage works on
+//! absolute IRIs. Therefore `--iris full` needs no post-hoc name translation.
 //!
-//! With `full` the CLI passes the finished result through [`FullIris`] right
-//! before it writes it: every entity name becomes its full IRI, expanded with
-//! the input's own `Prefix` declarations and the four standard prefixes
-//! (`owl`, `rdf`, `rdfs`, `xsd`). Each list is then sorted again (and the
-//! unordered `SAME` and `DIFFERENT` pairs put in order) by the same string
-//! order the writers use, so the output does not depend on how the input
-//! spelled its names. Names that are already full IRIs, anonymous
-//! individuals and anything with an undeclared prefix stay as they are.
+//! By default (`--iris source`), [`SourceAbbrev`] applies the exact inverse of
+//! the parser's resolution table at the output boundary:
+//! - an entity spelled with one unique unambiguous abbreviated name (`ex:A`,
+//!   `:a`) is printed with that source spelling;
+//! - an entity written as a full IRI `<...>`, written in more than one
+//!   spelling, or whose abbreviated text would collide with another entity's
+//!   printed full IRI (such as `<tag:P>` or `<urn:x_B>`) is printed as its
+//!   exact absolute IRI;
+//! - inputs in non-Functional syntaxes (OWL/XML, RDF/XML, Turtle) and full-IRI
+//!   Functional-Syntax documents (such as OBO) use [`SourceAbbrev::identity`],
+//!   doing zero work at output time.
 
-use std::collections::{BTreeMap, HashSet};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
+
+use crate::frontend::iri;
+use crate::fxhash::{FxHashMap, FxHashSet};
 
 use super::OrchestrateError;
 
@@ -50,122 +54,226 @@ impl IriMode {
     }
 }
 
-/// The prefix map and verbatim full-IRI collision set of one input, applied to
-/// printed `source`-mode output names.
-pub struct FullIris {
-    prefixes: BTreeMap<String, String>,
-    /// Full IRIs `<p:local>` present in logical positions of the canonicalized
-    /// document whose scheme `p` collides with a key in `prefixes`. Because
-    /// `source`-mode output strips angle brackets and `builtin_aliases::canonicalize`
-    /// respells any colliding abbreviated `p:local` to its full IRI, any printed
-    /// name in this set is already a full IRI and must never be prefix-expanded.
-    verbatim: HashSet<String>,
+/// Strictly injective inverse of the parser's IRI resolution table, mapping
+/// resolved absolute IRIs back to their unambiguous `--iris source` spellings.
+///
+/// Built from the exact validated, post-lenient Functional-Syntax document that
+/// KM classifies. Empty (`is_identity() == true`) whenever no non-builtin user
+/// entity has an abbreviated source spelling (including all non-Functional
+/// syntaxes and all full-IRI OBO ontologies).
+#[derive(Clone, Debug, Default)]
+pub struct SourceAbbrev {
+    /// Absolute IRI -> unambiguous abbreviated source spelling (only entries
+    /// where `source_spelling != abs_iri`).
+    abs_to_source: HashMap<String, String>,
 }
 
-impl FullIris {
-    /// Identity mapper for non-Functional inputs (OWL/XML, RDF/XML, Turtle),
-    /// whose Functional-Syntax conversion already writes every entity as a full IRI.
+impl SourceAbbrev {
+    /// Identity mapper (zero work at output): used for `--iris full`,
+    /// non-Functional syntaxes (OWL/XML, RDF/XML, Turtle), and full-IRI
+    /// Functional-Syntax inputs.
     pub fn identity() -> Self {
-        FullIris {
-            prefixes: BTreeMap::new(),
-            verbatim: HashSet::new(),
+        SourceAbbrev {
+            abs_to_source: HashMap::new(),
         }
     }
 
-    /// Build from an explicit prefix map and verbatim full-IRI set.
-    pub(crate) fn from_parts(prefixes: BTreeMap<String, String>, verbatim: HashSet<String>) -> Self {
-        FullIris { prefixes, verbatim }
+    pub fn is_identity(&self) -> bool {
+        self.abs_to_source.is_empty()
     }
 
-    /// Build from a Functional-Syntax document string using the parser's
-    /// prefix resolver and `builtin_aliases::verbatim_source_names`.
-    pub fn from_functional_source(text: &str) -> Result<Self, OrchestrateError> {
-        let prefixes = crate::frontend::iri::parse_prefixes(text)
-            .map_err(OrchestrateError::InvalidOntology)?;
-        let verbatim = match crate::frontend::builtin_aliases::verbatim_source_names(text, &prefixes)
-        {
-            Ok(verbatim) => verbatim,
-            // A malformed source (for example, one that lenient mode has not
-            // yet repaired) falls back to collecting bracketed `<p:local>` tokens
-            // so `for_input` never masks the pipeline's own conformance/lenient handling.
-            Err(_) => {
-                let mut fallback = HashSet::new();
-                for token in crate::frontend::sexpr::tokens(text) {
-                    let body = token.strip_prefix("^^").unwrap_or(token);
-                    if let Some(iri) = body.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-                        if iri
-                            .split_once(':')
-                            .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p))
-                        {
-                            fallback.insert(iri.to_owned());
-                        }
-                    }
-                }
-                fallback
-            }
-        };
-        Ok(FullIris { prefixes, verbatim })
-    }
-
-    /// The prefixes and verbatim full IRIs of `path`. Non-Functional inputs
-    /// convert to prefix-free full IRIs and use [`Self::identity`].
+    /// Build a [`SourceAbbrev`] from an ontology path (applying lenient source
+    /// rewriting first when lenient mode is enabled). Non-Functional syntaxes
+    /// (OWL/XML, RDF/XML, Turtle) always return [`SourceAbbrev::identity`].
     pub fn for_input(path: &Path) -> Result<Self, OrchestrateError> {
         if super::input::sniff(path)? != super::input::InputFormat::Functional {
             return Ok(Self::identity());
         }
-        let text = std::fs::read_to_string(path)?;
-        Self::from_functional_source(&text)
-    }
-
-    #[cfg(test)]
-    fn with(prefixes: &[(&str, &str)]) -> Self {
-        let mut map = crate::frontend::iri::standard_prefixes();
-        for (name, iri) in prefixes {
-            map.insert((*name).to_string(), (*iri).to_string());
-        }
-        FullIris {
-            prefixes: map,
-            verbatim: HashSet::new(),
-        }
-    }
-
-    /// The full IRI of one printed name. `ObjectInverseOf(r)` (a property
-    /// expression of `--properties`) keeps its form with `r` expanded.
-    pub fn name(&self, name: &str) -> String {
-        if let Some(inner) = name.strip_prefix("ObjectInverseOf(").and_then(|rest| rest.strip_suffix(')')) {
-            return format!("ObjectInverseOf({})", self.name(inner));
-        }
-        if let Some(iri) = name.strip_prefix('<').and_then(|rest| rest.strip_suffix('>')) {
-            return iri.to_string();
-        }
-        if self.verbatim.contains(name) {
-            return name.to_string();
-        }
-        let Some((prefix, local)) = name.split_once(':') else {
-            return name.to_string();
+        let raw = std::fs::read_to_string(path)?;
+        let source = if crate::frontend::lenient::enabled() {
+            let _synth = crate::frontend::synthetic::enter_fresh();
+            let (rewritten, _) = crate::frontend::lenient::rewrite_source(&raw)
+                .map_err(OrchestrateError::from_conformance)?;
+            rewritten
+        } else {
+            Cow::Borrowed(raw.as_str())
         };
-        // `scheme://...` is a full IRI even if a prefix of that name exists.
-        if local.starts_with("//") {
-            return name.to_string();
+        Self::from_functional_source(&source)
+    }
+
+    /// Exact inverse map (`printed_source_name -> exact_abs_iri`) for every
+    /// entity abbreviated by this table. Because `SourceAbbrev` is strictly
+    /// injective, any printed name not present as a key is already its own
+    /// exact absolute IRI.
+    pub fn source_to_abs_map(&self) -> HashMap<String, String> {
+        self.abs_to_source
+            .iter()
+            .map(|(abs, src)| (src.clone(), abs.clone()))
+            .collect()
+    }
+
+    /// Build the exact inverse source-spelling map from a Functional-Syntax
+    /// document using the parser's prefix resolver and streaming logical-token
+    /// walker (`frontend::iri::for_each_logical_token`).
+    pub fn from_functional_source(text: &str) -> Result<Self, OrchestrateError> {
+        let prefixes = iri::parse_prefixes(text).map_err(OrchestrateError::InvalidOntology)?;
+        let bases: Vec<&str> = prefixes.values().map(String::as_str).collect();
+
+        #[derive(Clone)]
+        enum Spelling {
+            Single(String),
+            Multiple,
         }
-        match self.prefixes.get(prefix) {
-            Some(base) => format!("{base}{local}"),
-            None => name.to_string(),
+
+        let mut full_seen: FxHashSet<&str> = FxHashSet::default();
+        let mut spellings: FxHashMap<String, Spelling> = FxHashMap::default();
+        let mut abbrev_seen: FxHashSet<&str> = FxHashSet::default();
+
+        let walk = iri::for_each_logical_token(text, |token| {
+            // Skip literals, language tags, typed-literal datatype suffixes,
+            // and blank nodes: only named classes, properties, and individuals
+            // appear in reasoning output.
+            if token.is_empty()
+                || token.starts_with(['"', '@'])
+                || token.starts_with("_:")
+                || token.starts_with("^^")
+            {
+                return;
+            }
+            if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+                let scheme_collides = inner
+                    .split_once(':')
+                    .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p));
+                if scheme_collides || bases.iter().any(|b| inner.starts_with(b)) {
+                    full_seen.insert(inner);
+                }
+                return;
+            }
+            if !abbrev_seen.insert(token) {
+                return;
+            }
+            let Some((prefix, local)) = token.split_once(':') else {
+                return;
+            };
+            if local.starts_with('=') || local.starts_with("//") {
+                return;
+            }
+            let Some(base) = prefixes.get(prefix) else {
+                return;
+            };
+            let abs_iri = format!("{base}{local}");
+            if iri::builtin_by_iri(&abs_iri).is_some()
+                || abs_iri == iri::RDFS_LITERAL_IRI
+                || abs_iri == iri::OWL_REAL_IRI
+                || crate::frontend::conformance::datatypes::builtin(&abs_iri)
+            {
+                return;
+            }
+            spellings
+                .entry(abs_iri)
+                .and_modify(|existing| match existing {
+                    Spelling::Single(prev) if prev == token => {}
+                    _ => *existing = Spelling::Multiple,
+                })
+                .or_insert_with(|| Spelling::Single(token.to_owned()));
+        });
+
+        if walk.is_err() || spellings.is_empty() {
+            return Ok(Self::identity());
+        }
+
+        let mut preferred: HashMap<String, String> = HashMap::new();
+        let mut claimed_full: HashSet<String> = full_seen
+            .iter()
+            .map(|s| crate::frontend::lenient::unescape_iri(s).into_owned())
+            .collect();
+
+        for (abs_iri, spelling) in spellings {
+            let unescaped_abs = crate::frontend::lenient::unescape_iri(&abs_iri).into_owned();
+            if full_seen.contains(abs_iri.as_str()) {
+                claimed_full.insert(unescaped_abs);
+                continue;
+            }
+            match spelling {
+                Spelling::Single(src) if src != unescaped_abs => {
+                    preferred.insert(unescaped_abs, src);
+                }
+                _ => {
+                    claimed_full.insert(unescaped_abs);
+                }
+            }
+        }
+
+        // Collision fixpoint: if any entity's abbreviated spelling equals
+        // another entity's printed full IRI, switch the colliding abbreviated
+        // entity to its own absolute IRI until no collision remains.
+        loop {
+            let collided: Vec<String> = preferred
+                .iter()
+                .filter(|(_, src_name)| claimed_full.contains(src_name.as_str()))
+                .map(|(abs, _)| abs.clone())
+                .collect();
+            if collided.is_empty() {
+                break;
+            }
+            for abs in collided {
+                preferred.remove(&abs);
+                claimed_full.insert(abs);
+            }
+        }
+
+        Ok(SourceAbbrev {
+            abs_to_source: preferred,
+        })
+    }
+
+    /// Map one resolved absolute IRI (or `ObjectInverseOf(<abs>)`) to its
+    /// `--iris source` printed name.
+    pub fn name<'a>(&'a self, abs_iri: &'a str) -> Cow<'a, str> {
+        if self.abs_to_source.is_empty() {
+            return Cow::Borrowed(abs_iri);
+        }
+        if let Some(inner) = abs_iri
+            .strip_prefix("ObjectInverseOf(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        {
+            return match self.name(inner) {
+                Cow::Borrowed(_) => Cow::Borrowed(abs_iri),
+                Cow::Owned(mapped) => Cow::Owned(format!("ObjectInverseOf({mapped})")),
+            };
+        }
+        match self.abs_to_source.get(abs_iri) {
+            Some(source_name) => Cow::Borrowed(source_name.as_str()),
+            None => Cow::Borrowed(abs_iri),
         }
     }
 
     fn list(&self, names: &mut Vec<String>) {
+        if self.is_identity() {
+            return;
+        }
         for name in names.iter_mut() {
-            *name = self.name(name);
+            if let Some(mapped) = self.abs_to_source.get(name.as_str()) {
+                *name = mapped.clone();
+            } else if name.starts_with("ObjectInverseOf(") {
+                *name = self.name(name).into_owned();
+            }
         }
         names.sort();
         names.dedup();
     }
 
     fn pairs(&self, pairs: &mut Vec<[String; 2]>, unordered: bool) {
+        if self.is_identity() {
+            return;
+        }
         for pair in pairs.iter_mut() {
             for name in pair.iter_mut() {
-                *name = self.name(name);
+                if let Some(mapped) = self.abs_to_source.get(name.as_str()) {
+                    *name = mapped.clone();
+                } else if name.starts_with("ObjectInverseOf(") {
+                    *name = self.name(name).into_owned();
+                }
             }
             if unordered && pair[0] > pair[1] {
                 pair.swap(0, 1);
@@ -176,30 +284,46 @@ impl FullIris {
     }
 
     fn triples(&self, rows: &mut Vec<[String; 3]>) {
+        if self.is_identity() {
+            return;
+        }
         for row in rows.iter_mut() {
             for name in row.iter_mut() {
-                *name = self.name(name);
+                if let Some(mapped) = self.abs_to_source.get(name.as_str()) {
+                    *name = mapped.clone();
+                } else if name.starts_with("ObjectInverseOf(") {
+                    *name = self.name(name).into_owned();
+                }
             }
         }
         rows.sort();
         rows.dedup();
     }
 
-    /// The plain classification (`--lines`, and the JSON of the extended
-    /// outputs).
+    /// Apply `--iris source` abbreviation to a plain classification result.
     pub fn classification(&self, c: &mut super::Classification) {
+        if self.is_identity() {
+            return;
+        }
         self.pairs(&mut c.subsumptions, false);
         self.list(&mut c.unsatisfiable);
     }
 
-    /// The JSON classification, including its grouped taxonomy (default
-    /// JSON and `--json-edges`). The grouped form is renumbered so that ids
-    /// follow the sorted full IRIs, as they follow the sorted names of a
-    /// full-IRI input.
+    /// Apply `--iris source` abbreviation to a JSON classification result,
+    /// renumbering grouped taxonomy IDs to match sorted source spellings.
     pub fn json(&self, j: &mut super::JsonClassification) {
+        if self.is_identity() {
+            return;
+        }
         self.classification(&mut j.classification);
-        let Some(grouped) = j.grouped_subsumptions.as_mut() else { return };
-        let names: Vec<String> = grouped.iris.iter().map(|iri| self.name(iri)).collect();
+        let Some(grouped) = j.grouped_subsumptions.as_mut() else {
+            return;
+        };
+        let names: Vec<String> = grouped
+            .iris
+            .iter()
+            .map(|iri| self.name(iri).into_owned())
+            .collect();
         let mut order: Vec<usize> = (0..names.len()).collect();
         order.sort_by(|&a, &b| names[a].cmp(&names[b]));
         let mut new_id = vec![0u32; names.len()];
@@ -223,12 +347,18 @@ impl FullIris {
             }
             *graph = renumbered;
         }
-        grouped.iris = order.iter().map(|&old| Arc::from(names[old].as_str())).collect();
+        grouped.iris = order
+            .iter()
+            .map(|&old| Arc::from(names[old].as_str()))
+            .collect();
     }
 
-    /// Every row of `--realize`, `--values`, `--different`, `--properties`,
-    /// `--data-properties` and `--top`.
+    /// Apply `--iris source` abbreviation to every row of `--realize`,
+    /// `--values`, `--different`, `--properties`, `--data-properties`, and `--top`.
     pub fn extended(&self, e: &mut super::realize::Extended) {
+        if self.is_identity() {
+            return;
+        }
         self.classification(&mut e.realization.classification);
         self.pairs(&mut e.realization.types, false);
         self.pairs(&mut e.realization.same, true);
@@ -263,73 +393,93 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names_expand_with_declared_and_standard_prefixes_only() {
-        let _test_env = crate::test_env::read();
-        let iris = FullIris::with(&[("ex", "http://example.org/"), ("", "urn:t#")]);
-        assert_eq!(iris.name("ex:A"), "http://example.org/A");
-        assert_eq!(iris.name(":A"), "urn:t#A");
-        assert_eq!(iris.name("owl:Thing"), "http://www.w3.org/2002/07/owl#Thing");
-        assert_eq!(iris.name("http://example.org/B"), "http://example.org/B");
-        assert_eq!(iris.name("urn:t#r"), "urn:t#r");
-        assert_eq!(iris.name("<urn:x>"), "urn:x");
-        assert_eq!(iris.name("_:b0"), "_:b0");
-        assert_eq!(iris.name("ObjectInverseOf(ex:r)"), "ObjectInverseOf(http://example.org/r)");
-    }
-
-    #[test]
-    fn unordered_pairs_are_reordered_after_expansion() {
-        let _test_env = crate::test_env::read();
-        let iris = FullIris::with(&[("z", "http://a.org/"), ("a", "http://z.org/")]);
-        let mut same = vec![["a:x".to_string(), "z:y".to_string()]];
-        iris.pairs(&mut same, true);
-        assert_eq!(same, vec![["http://a.org/y".to_string(), "http://z.org/x".to_string()]]);
-    }
-
-    #[test]
-    fn verbatim_full_iris_with_prefix_like_schemes_are_never_expanded() {
+    fn full_iri_obo_document_uses_identity_fast_path() {
         let _test_env = crate::test_env::read();
         let doc = "\
-Prefix(:=<http://ex.org/w5#>)
-Prefix(tag:=<http://ex.org/w5#>)
+Prefix(:=<http://km-benchmark.example/obo-bfo#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
-Ontology(<http://ex.org/w5>
-  Declaration(Class(:P))
-  Declaration(Class(<tag:P>))
-  Declaration(Class(<owl:Thing>))
-  SubClassOf(<tag:P> owl:Nothing)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://km-benchmark.example/obo-bfo>
+  Declaration(Class(<http://purl.obolibrary.org/obo/BFO_0000001>))
+  Declaration(DataProperty(<http://purl.obolibrary.org/obo/dp>))
+  DataPropertyRange(<http://purl.obolibrary.org/obo/dp> xsd:string)
+  SubClassOf(<http://purl.obolibrary.org/obo/BFO_0000001> owl:Thing)
 )";
-        let iris = FullIris::from_functional_source(doc).unwrap();
-        assert_eq!(iris.name(":P"), "http://ex.org/w5#P");
-        assert_eq!(iris.name("tag:P"), "tag:P");
-        assert_eq!(iris.name("owl:Thing"), "owl:Thing");
-        assert_eq!(iris.name("ObjectInverseOf(tag:P)"), "ObjectInverseOf(tag:P)");
+        let abbrev = SourceAbbrev::from_functional_source(doc).unwrap();
+        assert!(abbrev.is_identity());
     }
 
     #[test]
-    fn annotation_only_full_iri_does_not_block_logical_prefixed_expansion() {
+    fn unique_prefixed_spellings_abbreviate_and_mixed_spellings_stay_full() {
         let _test_env = crate::test_env::read();
         let doc = "\
-Prefix(tag:=<http://ex.org/w5#>)
-Ontology(<http://ex.org/w5>
-  AnnotationAssertion(rdfs:comment <tag:P> \"note\")
+Prefix(p:=<http://x/o#>)
+Prefix(q:=<http://x/o#>)
+Ontology(<http://x/o>
+  Declaration(Class(p:A))
+  Declaration(Class(p:C))
+  Declaration(Class(q:D))
+  SubClassOf(p:A p:C)
+  SubClassOf(q:C q:D)
+)";
+        let abbrev = SourceAbbrev::from_functional_source(doc).unwrap();
+        assert_eq!(abbrev.name("http://x/o#A"), "p:A");
+        assert_eq!(abbrev.name("http://x/o#C"), "http://x/o#C");
+        assert_eq!(abbrev.name("http://x/o#D"), "q:D");
+    }
+
+    #[test]
+    fn collision_with_verbatim_full_iri_and_lenient_declaration_stays_injective() {
+        let _test_env = crate::test_env::read();
+        // A24-1a: AnnotationProperty(<tag:P>) does not block abbreviating Class(tag:P).
+        let ap_doc = "\
+Prefix(tag:=<http://ex.org/w01#>)
+Ontology(<http://ex.org/w01>
+  Declaration(Class(tag:P))
+  Declaration(AnnotationProperty(<tag:P>))
+  SubClassOf(tag:P owl:Nothing)
+)";
+        let ap_abbrev = SourceAbbrev::from_functional_source(ap_doc).unwrap();
+        assert_eq!(ap_abbrev.name("http://ex.org/w01#P"), "tag:P");
+
+        // Coexisting logical <tag:P> and tag:P must stay disjoint.
+        let both_doc = "\
+Prefix(tag:=<http://ex.org/w01#>)
+Ontology(<http://ex.org/w01>
+  Declaration(Class(<tag:P>))
   Declaration(Class(tag:P))
 )";
-        let iris = FullIris::from_functional_source(doc).unwrap();
-        assert_eq!(iris.name("tag:P"), "http://ex.org/w5#P");
+        let both_abbrev = SourceAbbrev::from_functional_source(both_doc).unwrap();
+        assert_eq!(both_abbrev.name("tag:P"), "tag:P");
+        assert_eq!(both_abbrev.name("http://ex.org/w01#P"), "http://ex.org/w01#P");
+
+        // A24-1f: a:B (urn:x_B) + lenient-injected <urn:x_B> + urn:x_B (http://evil.org/x_B).
+        let urn_doc = "\
+Prefix(a:=<urn:x_>)
+Prefix(urn:=<http://evil.org/>)
+Ontology(<http://ex.org/w06>
+  Declaration(Class(urn:x_B))
+  Declaration(Class(<urn:x_B>))
+  SubClassOf(a:B owl:Nothing)
+)";
+        let urn_abbrev = SourceAbbrev::from_functional_source(urn_doc).unwrap();
+        assert_eq!(urn_abbrev.name("urn:x_B"), "urn:x_B");
+        assert_eq!(urn_abbrev.name("http://evil.org/x_B"), "http://evil.org/x_B");
     }
 
     #[test]
-    fn canonicalized_dual_prefix_iri_is_not_double_expanded() {
+    fn unordered_pairs_reorder_after_source_abbreviation() {
         let _test_env = crate::test_env::read();
         let doc = "\
-Prefix(a:=<urn:x#>)
-Prefix(b:=<urn:x#>)
-Prefix(urn:=<http://evil.org/>)
+Prefix(z:=<http://a.org/>)
+Prefix(a:=<http://z.org/>)
 Ontology(<http://ex.org/o>
-  Declaration(Class(a:B))
-  SubClassOf(b:B owl:Nothing)
+  Declaration(NamedIndividual(z:y))
+  Declaration(NamedIndividual(a:x))
 )";
-        let iris = FullIris::from_functional_source(doc).unwrap();
-        assert_eq!(iris.name("urn:x#B"), "urn:x#B");
+        let abbrev = SourceAbbrev::from_functional_source(doc).unwrap();
+        let mut same = vec![["http://a.org/y".to_string(), "http://z.org/x".to_string()]];
+        abbrev.pairs(&mut same, true);
+        assert_eq!(same, vec![["a:x".to_string(), "z:y".to_string()]]);
     }
 }
