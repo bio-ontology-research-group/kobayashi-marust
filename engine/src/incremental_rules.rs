@@ -213,7 +213,7 @@ fn rules_consistent(frontend: &FrontendResult) -> Result<bool, String> {
             released.concepts.join(","),
         );
     }
-    let tin = cb_to_ht::convert(
+    let tin = cb_to_ht::convert_with_synthetic_individuals(
         &clauses,
         None,
         &named,
@@ -223,6 +223,7 @@ fn rules_consistent(frontend: &FrontendResult) -> Result<bool, String> {
         false,
         &frontend.rules,
         true,
+        &frontend.synthetic_individuals,
     );
     let input = serde_json::to_string(&tin).map_err(|error| error.to_string())?;
     let _environment = crate::routing::EnvironmentGuard::capture();

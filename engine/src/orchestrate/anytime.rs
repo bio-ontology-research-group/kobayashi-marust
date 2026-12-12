@@ -770,6 +770,8 @@ fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
         nominal_abox: result.nominal_abox.clone(),
         data_roles: result.data_roles.clone(),
         separable_abox_export: result.separable_abox_export,
+        synthetic_individuals: result.synthetic_individuals,
+        synthetic_roles: result.synthetic_roles,
     };
     // The worker input exactly as the classification builds it
     // (`frontend_run::run_ofn_in_process`).

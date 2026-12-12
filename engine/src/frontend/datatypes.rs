@@ -3032,6 +3032,16 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             (Val::Float64(_), Some("double")) => Some("double"),
             (Val::Uri(_), Some("anyURI")) => Some("anyURI"),
             (Val::Xml(_), Some("XMLLiteral")) => Some("XMLLiteral"),
+            // Language-tagged literals (`"s"@lang` and `"s@lang"^^rdf:PlainLiteral`)
+            // lie in `rdf:PlainLiteral` outside `xsd:string`; untagged
+            // `"s@"^^rdf:PlainLiteral` denotes the `xsd:string` value `s`.
+            (Val::Str(_, Some(lang)), None) if datatype.is_none() && !lang.is_empty() => {
+                Some("langString")
+            }
+            (Val::Str(_, Some(lang)), Some("rdf:PlainLiteral")) if !lang.is_empty() => {
+                Some("langString")
+            }
+            (Val::Str(_, None), Some("rdf:PlainLiteral")) => Some("string"),
             // xsd:decimal values are exact rationals; the decimal lexical space
             // has no exponent (XSD 1.1 decimalLexicalRep), so require it.
             (Val::Num(_), Some("decimal")) if exact_decimal_lexical(literal) => Some("decimal"),
@@ -3982,11 +3992,20 @@ impl ParsedBridgeValue {
         }
         let literal = name.strip_prefix("__dt__val__")?;
         let (value, datatype) = parse_literal(literal)?;
-        let is_extended = matches!(
-            value,
-            Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_)
-        );
         let builtin = datatype.as_deref().and_then(builtin_datatype_key);
+        let is_extended = matches!(
+            (&value, builtin),
+            (
+                Val::Float32(_)
+                    | Val::Float64(_)
+                    | Val::Num(_)
+                    | Val::DateTime(_)
+                    | Val::Uri(_)
+                    | Val::Xml(_),
+                _,
+            ) | (Val::Str(_, Some(_)), None | Some("rdf:PlainLiteral"))
+                | (Val::Str(_, None), Some("rdf:PlainLiteral"))
+        );
         let exact_ok = match (&value, builtin) {
             (Val::Bool(_), Some("boolean")) => true,
             (Val::Num(number), Some("integer")) if number.is_integer() => true,
@@ -4100,8 +4119,8 @@ pub(crate) fn bridge_exact_value_equal(left: &str, right: &str) -> Option<bool> 
     // IEEE values compare by identity of the parsed binary32/binary64 datum
     // (OWL 2 section 4.2: +0 and -0 are distinct data values, NaN is one
     // value identical to itself); the two widths are disjoint value spaces.
-    if matches!(left_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_))
-        || matches!(right_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_)) {
+    if matches!(left_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..))
+        || matches!(right_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..)) {
         return val_eq(&left_value, &right_value);
     }
     exact_literal_value_equal(left, right)
@@ -4706,8 +4725,10 @@ pub(crate) fn bridge_value_identity_key(name: &str) -> Option<String> {
     let decided = match (&value, builtin) {
         (Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_), _) => true,
         (Val::Bool(_), Some("boolean")) => true,
-        (Val::Str(_, None), Some("string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN")) => true,
+        (Val::Str(_, None), Some("string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN" | "rdf:PlainLiteral")) => true,
         (Val::Str(_, None), None) => datatype.is_none(),
+        (Val::Str(_, Some(lang)), None) => datatype.is_none() && !lang.is_empty(),
+        (Val::Str(_, Some(lang)), Some("rdf:PlainLiteral")) => !lang.is_empty(),
         _ => false,
     };
     decided.then(|| value_key(&value)).flatten()
@@ -6268,6 +6289,29 @@ mod tests {
         assert_eq!(bridge_exact_value_equal(&dec("2.0"), "__dt__val__\"2\"^^xsd:integer"), Some(true));
         assert_eq!(bridge_exact_atomic_disjoint(&dec("1.5"), "__dt__integer"), Some(true));
         assert_eq!(bridge_exact_atomic_subsumed(&dec("1.5"), "__dt__decimal"), Some(true));
+        // Language-tagged string literals (`"s"@lang` and `rdf:PlainLiteral`).
+        let en = "__dt__val__\"hello\"@en";
+        let en_upper = "__dt__val__\"hello\"@EN";
+        let fr = "__dt__val__\"hello\"@fr";
+        let plain_en = "__dt__val__\"hello@en\"^^rdf:PlainLiteral";
+        let plain_bare = "__dt__val__\"hello@\"^^rdf:PlainLiteral";
+        let bare_str = "__dt__val__\"hello\"^^xsd:string";
+        assert_eq!(bridge_tbox_atomic_family(en), Some("langString"));
+        assert_eq!(bridge_tbox_atomic_family(plain_en), Some("langString"));
+        assert_eq!(bridge_tbox_atomic_family(plain_bare), Some("string"));
+        assert!(!bridge_tbox_atomic_name("__dt__val__\"hello\"@"));
+        assert_eq!(bridge_value_identity_key(en), bridge_value_identity_key(en_upper));
+        assert_eq!(bridge_value_identity_key(en), bridge_value_identity_key(plain_en));
+        assert_ne!(bridge_value_identity_key(en), bridge_value_identity_key(fr));
+        assert_ne!(bridge_value_identity_key(en), bridge_value_identity_key(bare_str));
+        assert_eq!(bridge_value_identity_key(plain_bare), bridge_value_identity_key(bare_str));
+        assert_eq!(bridge_exact_value_equal(en, en_upper), Some(true));
+        assert_eq!(bridge_exact_value_equal(en, plain_en), Some(true));
+        assert_eq!(bridge_exact_value_equal(en, fr), Some(false));
+        assert_eq!(bridge_exact_value_equal(en, bare_str), Some(false));
+        assert_eq!(bridge_exact_atomic_disjoint(en, "__dt__string"), Some(true));
+        assert_eq!(bridge_exact_atomic_subsumed(en, "__dt__Literal"), Some(true));
+        assert_eq!(bridge_exact_atomic_subsumed(plain_bare, "__dt__string"), Some(true));
     }
 
     #[test]

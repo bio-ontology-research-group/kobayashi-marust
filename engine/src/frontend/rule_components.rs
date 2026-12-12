@@ -20,12 +20,59 @@
 //! `KM_NO_RULE_COMPONENTS` disables the rewrite.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::sexpr::{tokens, Node, Parser};
 
-/// Namespace of the fresh classes. A source that mentions it is left as is.
+/// Base stem of the fresh classes. On collision with the source,
+/// `fresh_iri::fresh_namespace` selects a non-colliding sibling namespace.
+const NAMESPACE_STEM: &str = "urn:km:internal:rule-part";
+
+/// Default namespace of the fresh classes (used by tests and callers only as a
+/// stem; live runs track the exact generated IRIs via [`EncodedRuleComponents`]).
 pub const NAMESPACE: &str = "urn:km:internal:rule-part#";
+
+thread_local! {
+    static ACTIVE_PART_CLASSES: RefCell<Vec<BTreeSet<String>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// RAII guard registering the exact fresh part-flag class IRIs introduced by
+/// `rule_components` during the current classification run.
+pub(crate) struct ActivePartClassesGuard;
+
+impl Drop for ActivePartClassesGuard {
+    fn drop(&mut self) {
+        ACTIVE_PART_CLASSES.with(|stack| {
+            stack.borrow_mut().pop();
+        });
+    }
+}
+
+pub(crate) fn enter_active_part_classes(classes: &BTreeSet<String>) -> ActivePartClassesGuard {
+    ACTIVE_PART_CLASSES.with(|stack| {
+        stack.borrow_mut().push(classes.clone());
+    });
+    ActivePartClassesGuard
+}
+
+/// Whether `full_iri` is one of the exact fresh part-flag classes introduced
+/// by `rule_components` in the active run (never matches user classes by name).
+pub(crate) fn is_active_part_class(full_iri: &str) -> bool {
+    ACTIVE_PART_CLASSES.with(|stack| {
+        stack
+            .borrow()
+            .iter()
+            .any(|set| set.contains(full_iri))
+    })
+}
+
+/// Result of [`encode_tracked`], carrying the exact fresh class IRIs (without
+/// `<...>`) introduced in this run.
+pub struct EncodedRuleComponents {
+    pub text: String,
+    pub fresh_classes: BTreeSet<String>,
+}
 
 fn variable<'a>(node: &Node<'a>) -> Option<&'a str> {
     match node {
@@ -70,8 +117,8 @@ fn render(node: &Node<'_>, rename: &BTreeMap<&str, &str>, out: &mut String) {
     }
 }
 
-/// The rewritten rule and its fresh class names, or `None` when it stays.
-fn rule(args: &[Node<'_>], anchor: &str, fresh: &mut usize) -> Option<(String, Vec<String>)> {
+/// The rewritten rule and its fresh class full IRIs (without `<...>`), or `None` when it stays.
+fn rule(args: &[Node<'_>], anchor: &str, ns: &str, fresh: &mut usize) -> Option<(String, Vec<String>)> {
     let body = args.iter().find_map(|n| match n { Node::List("Body", atoms) => Some(atoms), _ => None })?;
     let head = args.iter().find_map(|n| match n { Node::List("Head", atoms) => Some(atoms), _ => None })?;
     let object_only = |atoms: &[Node<'_>]| atoms.iter().all(|atom| matches!(atom,
@@ -159,12 +206,13 @@ fn rule(args: &[Node<'_>], anchor: &str, fresh: &mut usize) -> Option<(String, V
     let mut classes = Vec::new();
     let mut flags = Vec::new();
     for atoms in loose.values() {
-        let class = format!("<{NAMESPACE}{}>", *fresh);
+        let class_iri = format!("{ns}{}", *fresh);
+        let class = format!("<{class_iri}>");
         *fresh += 1;
         let part_text: Vec<&str> = atoms.iter().map(|&i| body_text[i].as_str()).collect();
         out.push_str(&format!("DLSafeRule(Body({}) Head(ClassAtom({class} {anchor})))\n", part_text.join(" ")));
         flags.push(format!("ClassAtom({class} {anchor})"));
-        classes.push(class);
+        classes.push(class_iri);
     }
     let mut main_text: Vec<String> = main.iter().map(|&i| body_text[i].clone()).collect();
     main_text.extend(flags);
@@ -172,17 +220,28 @@ fn rule(args: &[Node<'_>], anchor: &str, fresh: &mut usize) -> Option<(String, V
     Some((out, classes))
 }
 
-/// Rewrite every qualifying rule (see the module docs).
-pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
-    if !text.contains("DLSafeRule") || text.contains(NAMESPACE) || std::env::var_os("KM_NO_RULE_COMPONENTS").is_some() {
-        return Ok(Cow::Borrowed(text));
+/// Rewrite every qualifying rule and return the exact fresh class IRIs
+/// introduced in this run (see the module docs).
+pub fn encode_tracked(text: &str) -> Result<Option<EncodedRuleComponents>, String> {
+    if !text.contains("DLSafeRule") || std::env::var_os("KM_NO_RULE_COMPONENTS").is_some() {
+        return Ok(None);
     }
+    let prefixes = super::fresh_iri::parse_prefixes(text);
+    let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
+    let is_named_anchor = |tok: &str| -> bool {
+        if tok.starts_with("_:") || tok.starts_with('"') {
+            return false;
+        }
+        let full = super::fresh_iri::expand_token(tok, &prefixes)
+            .unwrap_or_else(|| tok.trim_matches(['<', '>']).to_string());
+        !super::lenient::is_tracked_skolem_anon_iri(&full)
+    };
     let mut parser = Parser::new(text);
     while parser.peek() == Some("Prefix") {
         parser.parse()?;
     }
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
-        return Ok(Cow::Borrowed(text));
+        return Ok(None);
     }
     let base = text.as_ptr() as usize;
     let mut rules: Vec<(usize, Vec<Node<'_>>)> = Vec::new();
@@ -192,26 +251,28 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
             None => return Err("rule parts rewrite: unterminated Ontology".into()),
             Some(")") => break,
             Some(_) => match parser.parse()? {
+                Node::List("Import", _) => return Ok(None),
                 Node::List(head @ "DLSafeRule", args) => rules.push((head.as_ptr() as usize - base, args)),
                 Node::List("Declaration", args) if anchor.is_none() => {
                     if let Some(Node::List("NamedIndividual", inner)) = args.iter().find(|n| n.head() != Some("Annotation")) {
-                        anchor = inner.first().and_then(|n| n.as_atom());
+                        anchor = inner.first().and_then(|n| n.as_atom()).filter(|name| is_named_anchor(name));
                     }
                 }
                 Node::List("ClassAssertion", args) if anchor.is_none() => {
                     let plain: Vec<&Node<'_>> = args.iter().filter(|n| n.head() != Some("Annotation")).collect();
-                    anchor = plain.get(1).and_then(|n| n.as_atom()).filter(|name| !name.starts_with("_:"));
+                    anchor = plain.get(1).and_then(|n| n.as_atom()).filter(|name| is_named_anchor(name));
                 }
                 _ => {}
             },
         }
     }
-    let Some(anchor) = anchor else { return Ok(Cow::Borrowed(text)) };
+    let Some(anchor) = anchor else { return Ok(None) };
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut declarations = String::new();
+    let mut fresh_classes: BTreeSet<String> = BTreeSet::new();
     let mut fresh = 0usize;
     for (start, args) in &rules {
-        let Some((rewritten, classes)) = rule(args, anchor, &mut fresh) else { continue };
+        let Some((rewritten, classes)) = rule(args, anchor, &ns, &mut fresh) else { continue };
         let mut depth = 0usize;
         let mut end = None;
         for token in tokens(&text[start + "DLSafeRule".len()..]) {
@@ -224,13 +285,14 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
                 _ => {}
             }
         }
-        for class in classes {
-            declarations.push_str(&format!("Declaration(Class({class}))\n"));
+        for class_iri in classes {
+            declarations.push_str(&format!("Declaration(Class(<{class_iri}>))\n"));
+            fresh_classes.insert(class_iri);
         }
         edits.push((*start, end.ok_or("rule parts rewrite: unterminated rule")?, rewritten));
     }
     if edits.is_empty() {
-        return Ok(Cow::Borrowed(text));
+        return Ok(None);
     }
     let mut out = String::with_capacity(text.len() + declarations.len() + 256);
     let mut copied = 0;
@@ -244,7 +306,15 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!("KM_TIMING rule parts: {fresh} independent body part(s) split off");
     }
-    Ok(Cow::Owned(out))
+    Ok(Some(EncodedRuleComponents { text: out, fresh_classes }))
+}
+
+/// Rewrite every qualifying rule (see the module docs).
+pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
+    Ok(match encode_tracked(text)? {
+        Some(encoded) => Cow::Owned(encoded.text),
+        None => Cow::Borrowed(text),
+    })
 }
 
 #[cfg(test)]

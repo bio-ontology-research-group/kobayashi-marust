@@ -46,6 +46,7 @@ use super::syntax::{RuleAtom, RuleDataTerm};
 
 const MAX_INSTANCES: usize = 200_000;
 const MAX_STEPS: usize = 50_000_000;
+const TOP_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Pol {
@@ -73,21 +74,78 @@ fn flip(p: Pol) -> Pol {
     }
 }
 
+fn is_obj_prop_expr(node: &Node<'_>) -> bool {
+    match node {
+        Node::Atom(_) => true,
+        Node::List("ObjectInverseOf", args) => args.len() == 1 && args[0].as_atom().is_some(),
+        _ => false,
+    }
+}
+
 fn polarity(node: &Node<'_>) -> Pol {
     let Node::List(kind, raw) = node else { return Pol::Stable };
     let args = strip_annotations(raw);
-    let of = |i: usize| args.get(i).map(|n| polarity(n)).unwrap_or(Pol::Stable);
     match *kind {
-        "ObjectIntersectionOf" | "ObjectUnionOf" => args.iter().fold(Pol::Stable, |p, n| join(p, polarity(n))),
-        "ObjectComplementOf" => flip(of(0)),
-        "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => of(1),
-        "ObjectMinCardinality" => of(2),
-        "ObjectMaxCardinality" => flip(of(2)),
-        "ObjectExactCardinality" => if of(2) == Pol::Stable { Pol::Stable } else { Pol::Mixed },
-        "ObjectHasValue" | "ObjectHasSelf" | "ObjectOneOf" => Pol::Stable,
-        "DataSomeValuesFrom" | "DataHasValue" => Pol::Down,
-        "DataMinCardinality" => if args.first().and_then(|n| n.as_atom()) == Some("0") { Pol::Stable } else { Pol::Down },
-        "DataAllValuesFrom" | "DataMaxCardinality" => Pol::Up,
+        "ObjectIntersectionOf" | "ObjectUnionOf" if !args.is_empty() => {
+            args.iter().fold(Pol::Stable, |p, n| join(p, polarity(n)))
+        }
+        "ObjectComplementOf" if args.len() == 1 => flip(polarity(args[0])),
+        "ObjectSomeValuesFrom" | "ObjectAllValuesFrom"
+            if args.len() == 2 && is_obj_prop_expr(args[0]) =>
+        {
+            polarity(args[1])
+        }
+        "ObjectMinCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && is_obj_prop_expr(args[1]) =>
+        {
+            args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable)
+        }
+        "ObjectMaxCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && is_obj_prop_expr(args[1]) =>
+        {
+            flip(args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable))
+        }
+        "ObjectExactCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && is_obj_prop_expr(args[1]) =>
+        {
+            if args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable) == Pol::Stable {
+                Pol::Stable
+            } else {
+                Pol::Mixed
+            }
+        }
+        "ObjectHasValue"
+            if args.len() == 2 && is_obj_prop_expr(args[0]) && args[1].as_atom().is_some() =>
+        {
+            Pol::Stable
+        }
+        "ObjectHasSelf" if args.len() == 1 && is_obj_prop_expr(args[0]) => Pol::Stable,
+        "ObjectOneOf" if !args.is_empty() && args.iter().all(|n| n.as_atom().is_some()) => {
+            Pol::Stable
+        }
+        "DataSomeValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => Pol::Down,
+        "DataHasValue" if args.len() >= 2 && args[0].as_atom().is_some() => Pol::Down,
+        "DataMinCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && args[1].as_atom().is_some() =>
+        {
+            if args[0].as_atom() == Some("0") { Pol::Stable } else { Pol::Down }
+        }
+        "DataAllValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => Pol::Up,
+        "DataMaxCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && args[1].as_atom().is_some() =>
+        {
+            Pol::Up
+        }
         _ => Pol::Mixed,
     }
 }
@@ -103,44 +161,199 @@ fn mentions(node: &Node<'_>, kinds: &[&str]) -> bool {
     }
 }
 
-/// Whether removing unasserted data values keeps `axiom` true.
-fn preserved(axiom: &Node<'_>) -> bool {
+fn mentions_top_data_property(node: &Node<'_>, names: &Names) -> bool {
+    match node {
+        Node::Atom(tok) => names.full(tok) == TOP_DATA_PROPERTY,
+        Node::List("Annotation", _) => false,
+        Node::List(_, args) => args.iter().any(|n| mentions_top_data_property(n, names)),
+    }
+}
+
+/// Strict allow-list: whether a class expression is invariant under copying
+/// domain elements once per individual name (element duplication).
+/// Any construct that can force individual equalities (nominals, object
+/// cardinalities of any kind including `ObjectMinCardinality`, or any unknown
+/// constructor) fails closed (`false`).
+fn is_equality_free_class_expr(node: &Node<'_>) -> bool {
+    let Node::List(kind, raw) = node else { return true };
+    let args = strip_annotations(raw);
+    match *kind {
+        "ObjectIntersectionOf" | "ObjectUnionOf" => {
+            !args.is_empty() && args.iter().all(|n| is_equality_free_class_expr(n))
+        }
+        "ObjectComplementOf" => args.len() == 1 && is_equality_free_class_expr(args[0]),
+        "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
+            args.len() == 2 && is_obj_prop_expr(args[0]) && is_equality_free_class_expr(args[1])
+        }
+        "ObjectHasSelf" => args.len() == 1 && is_obj_prop_expr(args[0]),
+        "DataSomeValuesFrom" | "DataAllValuesFrom" => {
+            args.len() == 2 && args[0].as_atom().is_some()
+        }
+        "DataHasValue" => args.len() >= 2 && args[0].as_atom().is_some(),
+        "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
+            (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && args[1].as_atom().is_some()
+        }
+        _ => false,
+    }
+}
+
+/// Strict allow-list: whether `axiom` is preserved by duplicating each domain
+/// element into distinct copies for distinct individual names (including giving
+/// anonymous individuals copies separate from all named individuals).
+/// Rejects `SameIndividual`, `FunctionalObjectProperty`,
+/// `InverseFunctionalObjectProperty`, `HasKey`, `ObjectOneOf`,
+/// `ObjectHasValue`, `ObjectMinCardinality`, `ObjectMaxCardinality`,
+/// `ObjectExactCardinality`, `SameIndividualAtom`, `DifferentIndividualsAtom`,
+/// and any unrecognized construct.
+fn is_equality_free_axiom(axiom: &Node<'_>) -> bool {
     let Node::List(kind, raw) = axiom else { return false };
     let args = strip_annotations(raw);
-    let all = |want: Pol| args.iter().all(|n| fits(polarity(n), want));
     match *kind {
-        "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
-        | "AnnotationPropertyRange" | "Annotation" => true,
-        "SubClassOf" => args.len() == 2 && fits(polarity(args[0]), Pol::Down) && fits(polarity(args[1]), Pol::Up),
-        "EquivalentClasses" | "DisjointUnion" => all(Pol::Stable),
-        "DisjointClasses" => all(Pol::Down),
-        "ClassAssertion" => args.first().is_some_and(|n| fits(polarity(n), Pol::Up)),
-        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" =>
-            args.get(1).is_some_and(|n| fits(polarity(n), Pol::Up)),
-        "HasKey" => args.first().is_some_and(|n| fits(polarity(n), Pol::Down)),
+        "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf"
+        | "AnnotationPropertyDomain" | "AnnotationPropertyRange" | "Annotation" => true,
+        "SubClassOf" => args.len() == 2 && args.iter().all(|n| is_equality_free_class_expr(n)),
+        "EquivalentClasses" | "DisjointClasses" => {
+            args.len() >= 2 && args.iter().all(|n| is_equality_free_class_expr(n))
+        }
+        "DisjointUnion" => args.len() >= 3 && args.iter().all(|n| is_equality_free_class_expr(n)),
+        "ClassAssertion" => args.len() == 2 && is_equality_free_class_expr(args[0]),
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" => {
+            args.len() == 2 && is_equality_free_class_expr(args[1])
+        }
+        "SubObjectPropertyOf"
+        | "EquivalentObjectProperties"
+        | "InverseObjectProperties"
+        | "DisjointObjectProperties"
+        | "TransitiveObjectProperty"
+        | "SymmetricObjectProperty"
+        | "AsymmetricObjectProperty"
+        | "ReflexiveObjectProperty"
+        | "IrreflexiveObjectProperty"
+        | "SubDataPropertyOf"
+        | "EquivalentDataProperties"
+        | "DisjointDataProperties"
+        | "DataPropertyRange"
+        | "FunctionalDataProperty"
+        | "DataPropertyAssertion"
+        | "NegativeDataPropertyAssertion"
+        | "ObjectPropertyAssertion"
+        | "NegativeObjectPropertyAssertion"
+        | "DifferentIndividuals"
+        | "DatatypeDefinition" => true,
         "DLSafeRule" => args.iter().all(|part| match part {
             Node::List("Body", atoms) => atoms.iter().all(|atom| match atom {
-                Node::List("ClassAtom", a) => a.first().is_some_and(|n| fits(polarity(n), Pol::Down)),
-                Node::List("DataRangeAtom", _) => false,
-                Node::List("ObjectPropertyAtom" | "DataPropertyAtom" | "BuiltInAtom" | "SameIndividualAtom"
-                    | "DifferentIndividualsAtom", _) => true,
+                Node::List("ClassAtom", a) => a.len() == 2 && is_equality_free_class_expr(&a[0]),
+                Node::List("ObjectPropertyAtom", a) => a.len() == 3,
+                Node::List("DataPropertyAtom", a) => a.len() >= 3,
+                Node::List("DataRangeAtom", a) => a.len() == 2,
+                Node::List("BuiltInAtom", a) => a.len() >= 2,
                 _ => false,
             }),
             Node::List("Head", atoms) => atoms.iter().all(|atom| match atom {
-                Node::List("ClassAtom", a) => a.first().is_some_and(|n| fits(polarity(n), Pol::Up)),
-                Node::List("ObjectPropertyAtom" | "DataPropertyAtom" | "SameIndividualAtom"
-                    | "DifferentIndividualsAtom", _) => true,
+                Node::List("ClassAtom", a) => a.len() == 2 && is_equality_free_class_expr(&a[0]),
+                Node::List("ObjectPropertyAtom", a) => a.len() == 3,
+                Node::List("DataPropertyAtom", a) => a.len() >= 3,
                 _ => false,
             }),
             Node::List("Annotation", _) => true,
             _ => false,
         }),
-        "SubObjectPropertyOf" | "EquivalentObjectProperties" | "InverseObjectProperties" | "DisjointObjectProperties"
-        | "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" | "TransitiveObjectProperty"
-        | "SymmetricObjectProperty" | "AsymmetricObjectProperty" | "ReflexiveObjectProperty"
-        | "IrreflexiveObjectProperty" | "SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"
-        | "DataPropertyRange" | "FunctionalDataProperty" | "DataPropertyAssertion" | "NegativeDataPropertyAssertion"
-        | "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" | "SameIndividual" | "DifferentIndividuals"
+        _ => false,
+    }
+}
+
+/// Strict allow-list: whether removing unasserted data values keeps `axiom` true.
+fn preserved(axiom: &Node<'_>, names: &Names) -> bool {
+    let Node::List(kind, raw) = axiom else { return false };
+    let args = strip_annotations(raw);
+    if matches!(
+        *kind,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Annotation"
+    ) {
+        return true;
+    }
+    // `owl:topDataProperty` denotes ΔI × ΔD in every interpretation and cannot
+    // be shrunk to asserted pairs; only the tautology `p ⊑ owl:topDataProperty`
+    // (with `p != owl:topDataProperty`) is preserved.
+    if *kind == "SubDataPropertyOf" {
+        if args.len() != 2 || args[0].as_atom().is_none() || args[1].as_atom().is_none() {
+            return false;
+        }
+        return !mentions_top_data_property(args[0], names);
+    }
+    if mentions_top_data_property(axiom, names) {
+        return false;
+    }
+    let all = |want: Pol| args.iter().all(|n| fits(polarity(n), want));
+    match *kind {
+        "SubClassOf" => {
+            args.len() == 2 && fits(polarity(args[0]), Pol::Down) && fits(polarity(args[1]), Pol::Up)
+        }
+        "EquivalentClasses" => args.len() >= 2 && all(Pol::Stable),
+        "DisjointUnion" => args.len() >= 3 && all(Pol::Stable),
+        "DisjointClasses" => args.len() >= 2 && all(Pol::Down),
+        "ClassAssertion" => args.len() == 2 && fits(polarity(args[0]), Pol::Up),
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" => {
+            args.len() == 2 && fits(polarity(args[1]), Pol::Up)
+        }
+        "HasKey" => args.len() == 3 && fits(polarity(args[0]), Pol::Down),
+        "DLSafeRule" => {
+            let has_body = args.iter().any(|p| matches!(p, Node::List("Body", _)));
+            let has_head = args.iter().any(|p| matches!(p, Node::List("Head", _)));
+            has_body
+                && has_head
+                && args.iter().all(|part| match part {
+                    Node::List("Body", atoms) => atoms.iter().all(|atom| match atom {
+                        Node::List("ClassAtom", a) => a.len() == 2 && fits(polarity(&a[0]), Pol::Down),
+                        Node::List("ObjectPropertyAtom", a) => a.len() == 3,
+                        Node::List("DataPropertyAtom", a) => a.len() >= 3,
+                        Node::List("BuiltInAtom", a) => a.len() >= 2,
+                        Node::List("SameIndividualAtom" | "DifferentIndividualsAtom", a) => {
+                            a.len() == 2
+                        }
+                        _ => false,
+                    }),
+                    Node::List("Head", atoms) => atoms.iter().all(|atom| match atom {
+                        Node::List("ClassAtom", a) => a.len() == 2 && fits(polarity(&a[0]), Pol::Up),
+                        Node::List("ObjectPropertyAtom", a) => a.len() == 3,
+                        Node::List("DataPropertyAtom", a) => a.len() >= 3,
+                        Node::List("SameIndividualAtom" | "DifferentIndividualsAtom", a) => {
+                            a.len() == 2
+                        }
+                        _ => false,
+                    }),
+                    Node::List("Annotation", _) => true,
+                    _ => false,
+                })
+        }
+        "SubObjectPropertyOf"
+        | "EquivalentObjectProperties"
+        | "InverseObjectProperties"
+        | "DisjointObjectProperties"
+        | "FunctionalObjectProperty"
+        | "InverseFunctionalObjectProperty"
+        | "TransitiveObjectProperty"
+        | "SymmetricObjectProperty"
+        | "AsymmetricObjectProperty"
+        | "ReflexiveObjectProperty"
+        | "IrreflexiveObjectProperty"
+        | "EquivalentDataProperties"
+        | "DisjointDataProperties"
+        | "DataPropertyRange"
+        | "FunctionalDataProperty"
+        | "DataPropertyAssertion"
+        | "NegativeDataPropertyAssertion"
+        | "ObjectPropertyAssertion"
+        | "NegativeObjectPropertyAssertion"
+        | "SameIndividual"
+        | "DifferentIndividuals"
         | "DatatypeDefinition" => true,
         _ => false,
     }
@@ -486,41 +699,50 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         return Err("no Ontology".into());
     }
     let mut axioms: Vec<Node<'_>> = Vec::new();
-    loop {
+    let base = text.as_ptr() as usize;
+    let close = loop {
         match parser.peek() {
             None => return Err("unterminated Ontology".into()),
-            Some(")") => break,
+            Some(")") => {
+                let tok = parser.next_tok().ok_or("unterminated Ontology")?;
+                break (tok.as_ptr() as usize).checked_sub(base).ok_or("foreign token")?;
+            }
             Some(_) => axioms.push(parser.parse()?),
         }
-    }
+    };
+    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
+    let mut raw_data_assertions: Vec<(String, &str, String)> = Vec::new();
     let mut rows: Vec<Row<'_>> = Vec::new();
     let mut by_property: HashMap<String, Vec<usize>> = HashMap::new();
     let mut supers: HashMap<String, Vec<String>> = HashMap::new();
+    let mut have: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut equality_free = true;
     for axiom in &axioms {
         let Node::List(kind, raw) = axiom else { continue };
         if *kind == "Import" { return Err("imports".into()); }
-        if !preserved(axiom) {
+        if !preserved(axiom, &names) {
             let mut shown = String::new();
             render(axiom, &HashMap::new(), &mut shown);
             return Err(format!("an axiom can force an unasserted data value: {}", shown.chars().take(200).collect::<String>()));
         }
-        if !matches!(*kind, "AnnotationAssertion" | "Declaration") && mentions(axiom, &[
-            "SameIndividual", "FunctionalObjectProperty", "InverseFunctionalObjectProperty", "ObjectMaxCardinality",
-            "ObjectExactCardinality", "ObjectOneOf", "ObjectHasValue", "HasKey", "SameIndividualAtom"]) {
+        if equality_free && !is_equality_free_axiom(axiom) {
             equality_free = false;
         }
         let args = strip_annotations(raw);
         match *kind {
+            "Declaration" => {
+                if let Some(Node::List("NamedIndividual", inner)) = args.first() {
+                    if let Some(tok) = inner.first().and_then(Node::as_atom) {
+                        declared_individuals.insert(names.full(tok));
+                    }
+                }
+            }
             "DataPropertyAssertion" => {
                 let property = args.first().and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
                 let individual = args.get(1).and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
                 let (literal, used) = glue_literal(&args, 2).ok_or("malformed data assertion")?;
                 if args.len() != 2 + used { return Err("malformed data assertion".into()); }
-                // An anonymous individual is not a value of a rule variable.
-                if individual.starts_with("_:") { continue; }
-                by_property.entry(names.full(property)).or_default().push(rows.len());
-                rows.push(Row { individual: Some(individual), individual_iri: names.full(individual), literal, asserted: true });
+                raw_data_assertions.push((names.full(property), individual, literal));
             }
             "SubDataPropertyOf" => {
                 let (Some(sub), Some(sup)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
@@ -535,7 +757,42 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
             _ => {}
         }
     }
-    const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+    // Materialize data-property assertion rows after `equality_free` is known
+    // across the entire ontology. When `equality_free` holds, element
+    // duplication separates every anonymous individual from every named
+    // individual, so anonymous rows can never bind a DL-safe variable. When
+    // `!equality_free`, an anonymous individual (or tracked lenient Skolem
+    // anonymous individual) can merge with a named individual via functional
+    // roles / cardinalities / nominals: keep its value as an unconstrained
+    // non-asserted row (`individual: None, asserted: false`) so matching rules
+    // retain `DataPropertyAtom(p subject literal)` and fire iff a named
+    // individual inherits the value.
+    for (prop_iri, individual, literal) in raw_data_assertions {
+        let ind_iri = names.full(individual);
+        if individual.starts_with("_:") || super::lenient::is_tracked_skolem_anon_iri(&ind_iri) {
+            if equality_free {
+                continue;
+            }
+            if have.insert((prop_iri.clone(), String::new(), literal.clone())) {
+                by_property.entry(prop_iri).or_default().push(rows.len());
+                rows.push(Row {
+                    individual: None,
+                    individual_iri: String::new(),
+                    literal,
+                    asserted: false,
+                });
+            }
+        } else {
+            by_property.entry(prop_iri).or_default().push(rows.len());
+            rows.push(Row {
+                individual: Some(individual),
+                individual_iri: ind_iri,
+                literal,
+                asserted: true,
+            });
+        }
+    }
+    const TOP: &str = TOP_DATA_PROPERTY;
     // The properties whose rows count for `property`: itself and its sub-properties.
     let mut below_cache: HashMap<String, BTreeSet<String>> = HashMap::new();
     let mut below = |property: &str, known: &BTreeSet<String>| -> BTreeSet<String> {
@@ -554,12 +811,13 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         below_cache.insert(property.to_string(), found.clone());
         found
     };
-    let base = text.as_ptr() as usize;
     let mut rules: Vec<Rule<'_>> = Vec::new();
+    let mut rule_individuals: BTreeMap<String, &str> = BTreeMap::new();
     let mut known_properties: BTreeSet<String> = by_property.keys().cloned().collect();
     for axiom in &axioms {
         let Node::List(head @ "DLSafeRule", raw) = axiom else { continue };
         if !mentions(axiom, &["DataPropertyAtom", "BuiltInAtom"]) { continue; }
+        collect_rule_individuals(axiom, &names, &mut rule_individuals);
         let body = raw.iter().find_map(|n| match n { Node::List("Body", atoms) => Some(atoms), _ => None })
             .ok_or("rule without Body")?;
         let rule_head = raw.iter().find_map(|n| match n { Node::List("Head", atoms) => Some(atoms.as_slice()), _ => None })
@@ -619,7 +877,6 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
     if !rules.iter().any(open) { return Ok(None); }
     // Rows the rules can add, to a fixpoint; the last pass gives the instances.
     let mut equal: HashMap<(String, String), Option<bool>> = HashMap::new();
-    let mut have: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut outputs: Vec<BTreeSet<Instance<'_>>> = Vec::new();
     for round in 0.. {
         if round > 64 { return Err("the rules keep producing new data values".into()); }
@@ -714,8 +971,77 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         out.push_str(&replacement);
         copied = end;
     }
-    out.push_str(&text[copied..]);
+    // Preserve every undeclared named individual constant from replaced rules
+    // in `N_I(O)`: a rule with 0 matching data rows becomes empty, which would
+    // otherwise shrink `N_I(O)` for any remaining DL-safe rule in the ontology.
+    let mut preserved_decls = String::new();
+    for (iri, tok) in &rule_individuals {
+        if !declared_individuals.contains(iri) {
+            preserved_decls.push_str(&format!("\nDeclaration(NamedIndividual({tok}))"));
+        }
+    }
+    if !preserved_decls.is_empty() {
+        out.push_str(&text[copied..close]);
+        out.push_str(&preserved_decls);
+        out.push('\n');
+        out.push_str(&text[close..]);
+    } else {
+        out.push_str(&text[copied..]);
+    }
     Ok(Some(out))
+}
+
+fn collect_rule_individuals<'a>(node: &Node<'a>, names: &Names, out: &mut BTreeMap<String, &'a str>) {
+    let record = |node: Option<&&Node<'a>>, out: &mut BTreeMap<String, &'a str>| {
+        if let Some(Node::Atom(tok)) = node.copied() {
+            if !tok.starts_with(['"', '@'])
+                && !tok.starts_with("^^")
+                && !tok.starts_with("_:")
+            {
+                let iri = names.full(tok);
+                if !super::lenient::is_tracked_skolem_anon_iri(&iri) {
+                    out.entry(iri).or_insert(tok);
+                }
+            }
+        }
+    };
+    let Node::List(kind, raw) = node else { return };
+    if *kind == "Annotation" { return; }
+    let args = strip_annotations(raw);
+    match *kind {
+        "ClassAtom" => {
+            if let Some(ce) = args.first() { collect_rule_individuals(ce, names, out); }
+            record(args.get(1), out);
+        }
+        "ObjectPropertyAtom" => {
+            record(args.get(1), out);
+            record(args.get(2), out);
+        }
+        "DataPropertyAtom" => record(args.get(1), out),
+        "SameIndividualAtom" | "DifferentIndividualsAtom" | "ObjectOneOf" => {
+            for arg in &args { record(Some(arg), out); }
+        }
+        "ObjectHasValue" => record(args.get(1), out),
+        "BuiltInAtom" => {
+            let mut i = 1;
+            while i < args.len() {
+                if let Some((_, used)) = glue_literal(&args, i) {
+                    i += used;
+                    continue;
+                }
+                if let Node::Atom(tok) = args[i] {
+                    if tok.starts_with('<') || tok.contains(':') {
+                        record(Some(&args[i]), out);
+                    }
+                }
+                i += 1;
+            }
+        }
+        "DataRangeAtom" | "Variable" => {}
+        _ => {
+            for arg in args { collect_rule_individuals(arg, names, out); }
+        }
+    }
 }
 
 fn parse_data_atom<'a>(a: &[Node<'a>], names: &Names) -> Result<DataAtom<'a>, String> {
@@ -835,5 +1161,60 @@ mod tests {
         assert_eq!(compare_literals("http://www.w3.org/2003/11/swrlb#notEqual", "\"1\"^^xsd:int", "\"1\""), Some(true));
         // Two exact numbers stay with the rational evaluator.
         assert_eq!(compare_literals(lt, "\"1\"^^xsd:integer", "\"2\"^^xsd:decimal"), None);
+    }
+
+    #[test]
+    fn empty_data_rule_expansion_preserves_undeclared_rule_constant_individual() {
+        let out = rewritten(
+            "ReflexiveObjectProperty(:rf) SubClassOf(:Bad owl:Nothing) \
+             DLSafeRule(Body(ObjectPropertyAtom(:rf Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x)))) \
+             DLSafeRule(Body(DataPropertyAtom(:dp :c Variable(:v))) Head(ClassAtom(:Bad :c)))"
+        ).unwrap();
+        assert!(out.contains("Declaration(NamedIndividual(:c))"), "{out}");
+    }
+
+    #[test]
+    fn object_min_cardinality_and_diff_atom_disable_equality_free() {
+        let rule = "DLSafeRule(Body(DataPropertyAtom(:dp1 Variable(:u) Variable(:v)) DataPropertyAtom(:dp2 Variable(:u) Variable(:v))) \
+            Head(ClassAtom(:Bad Variable(:u))))";
+        let facts = "DataPropertyAssertion(:dp1 :a \"5\"^^xsd:integer) DataPropertyAssertion(:dp2 :b \"5\"^^xsd:integer)";
+        for extra in [
+            "ClassAssertion(ObjectComplementOf(ObjectMinCardinality(2 :r owl:Thing)) :x)",
+            "SubClassOf(ObjectMinCardinality(2 :r owl:Thing) owl:Nothing)",
+            "DisjointClasses(:X ObjectMinCardinality(2 :r owl:Thing))",
+            "DLSafeRule(Body(DifferentIndividualsAtom(Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))",
+        ] {
+            let out = rewritten(&format!("{extra} {facts} {rule}")).unwrap();
+            assert!(out.contains("SameIndividualAtom("), "{extra}: {out}");
+        }
+    }
+
+    #[test]
+    fn anonymous_data_assertion_kept_when_not_equality_free() {
+        let out = rewritten(
+            "FunctionalObjectProperty(:f) \
+             ObjectPropertyAssertion(:f :x :a) \
+             ObjectPropertyAssertion(:f :x _:b0) \
+             DataPropertyAssertion(:dp1 _:b0 \"5\"^^xsd:integer) \
+             DataPropertyAssertion(:dp2 :a \"5\"^^xsd:integer) \
+             DLSafeRule(Body(DataPropertyAtom(:dp1 Variable(:u) Variable(:v)) DataPropertyAtom(:dp2 Variable(:u) Variable(:v))) \
+             Head(ClassAtom(:Bad Variable(:u))))"
+        ).unwrap();
+        assert!(
+            out.contains("DataPropertyAtom(:dp1 :a \"5\"^^xsd:integer)"),
+            "anonymous row must emit kept DataPropertyAtom for :a: {out}"
+        );
+    }
+
+    #[test]
+    fn top_data_property_fails_closed() {
+        assert!(rewritten(
+            "Declaration(NamedIndividual(:a)) \
+             DLSafeRule(Body(DataPropertyAtom(owl:topDataProperty Variable(:x) Variable(:v))) Head(ClassAtom(:Bad Variable(:x))))"
+        ).is_none());
+        assert!(rewritten(
+            "SubDataPropertyOf(owl:topDataProperty :p) \
+             DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:Bad Variable(:x))))"
+        ).is_none());
     }
 }

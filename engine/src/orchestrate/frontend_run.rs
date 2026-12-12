@@ -54,6 +54,10 @@ pub struct Meta {
     pub nominal_abox: crate::json_io::NominalAboxMeta,
     #[serde(default)]
     pub separable_abox_export: Option<crate::frontend::SeparableAboxExport>,
+    #[serde(default)]
+    pub synthetic_individuals: Vec<String>,
+    #[serde(default)]
+    pub synthetic_roles: Vec<String>,
 }
 
 fn manual_route() -> String {
@@ -325,6 +329,8 @@ fn run_ofn_in_process(
             crate::json_io::NominalAboxMeta::default()
         },
         separable_abox_export: result.separable_abox_export,
+        synthetic_individuals: result.synthetic_individuals,
+        synthetic_roles: result.synthetic_roles,
     };
     if crate::konclude_ht::bridge::ht_cert_dir().is_some() {
         crate::konclude_ht::bridge::ht_cert_set_iri_map(
@@ -766,6 +772,8 @@ pub fn run_ofn_for_reference(
                 nominal_abox: result.nominal_abox,
                 data_roles: result.data_roles,
                 separable_abox_export: result.separable_abox_export,
+                synthetic_individuals: result.synthetic_individuals,
+                synthetic_roles: result.synthetic_roles,
             };
             return Ok((result.clauses, meta));
         }

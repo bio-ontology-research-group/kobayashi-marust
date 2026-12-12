@@ -1006,6 +1006,70 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                 );
         }
+        // Propagate query-root `no_sat_cache_blocking` through merges via the
+        // journaled node arena (`ProcessContext.nodes`), so backtracking rolls
+        // back both the merge and the target's flag cleanly while leaving the
+        // unmerged query root protected. If the merge target had already become
+        // `PRF_SATISFIABLECACHED`, `PRF_ANCESTORSATISFIABLECACHED`, or
+        // `PRF_COMPLETIONGRAPHCACHED`, clear those flags, replay any absorbed
+        // disjunctions/existentials, and re-queue the merged root so it fully
+        // materializes.
+        let indi_no_sat_cache_blocking = calc_alg_context
+            .process_context()
+            .node(individual)
+            .no_sat_cache_blocking;
+        if indi_no_sat_cache_blocking {
+            let (target_was_sat_cached, target_was_comp_graph_cached) = {
+                let target = calc_alg_context
+                    .process_context()
+                    .node(merge_into_individual_node);
+                (
+                    target.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATISFIABLECACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+                    ),
+                    target.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+                    ),
+                )
+            };
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .no_sat_cache_blocking = true;
+            if target_was_sat_cached {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(merge_into_individual_node)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATISFIABLECACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                    );
+                self.reactivate_indirect_satisfiable_cached_successors(
+                    merge_into_individual_node,
+                    false,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_disjunction_concepts(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+            }
+            if target_was_comp_graph_cached {
+                self.clear_completion_graph_caching(merge_into_individual_node, calc_alg_context);
+            }
+            if target_was_sat_cached || target_was_comp_graph_cached {
+                self.add_individual_to_processing_queue(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+            }
+        }
 
         // ---- phase 10: exact-nominal dependency-tracking connection copy --------
         if self.conf_exact_nominal_dependency_tracking {
@@ -1770,6 +1834,63 @@ mod tests {
             .node(merge_into)
             .has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+            ));
+    }
+
+    #[test]
+    fn merge_individual_node_into_clears_all_sat_cache_flags_for_protected_root() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut calc_ctx = CalculationAlgorithmContextBase::new();
+
+        let merge_into = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let individual = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+
+        calc_ctx
+            .process_context_mut()
+            .node_mut(individual)
+            .no_sat_cache_blocking = true;
+        calc_ctx
+            .process_context_mut()
+            .node_mut(merge_into)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_SATISFIABLECACHED
+                    | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                    | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+            );
+
+        algo.merge_individual_node_into(merge_into, individual, TrackPointId::NONE, &mut calc_ctx);
+
+        let target = calc_ctx.process_context().node(merge_into);
+        assert!(target.no_sat_cache_blocking);
+        assert!(!target.has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATISFIABLECACHED
+                | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+        ));
+
+        // Even if `PRF_ANCESTORSATISFIABLECACHED` were ever present on a
+        // protected node, `detect_individual_node_satisfiable_expanded_cached`
+        // must clear it and return `false` instead of early-returning `true`.
+        calc_ctx
+            .process_context_mut()
+            .node_mut(merge_into)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+            );
+        assert!(!algo.detect_individual_node_satisfiable_expanded_cached(
+            merge_into,
+            &mut calc_ctx,
+        ));
+        assert!(!calc_ctx
+            .process_context()
+            .node(merge_into)
+            .has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
             ));
     }
 

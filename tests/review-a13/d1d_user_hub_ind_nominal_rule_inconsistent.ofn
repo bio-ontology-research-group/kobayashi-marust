@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/a13#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a13/d1d_user_hub_ind_nominal_rule_inconsistent>
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:rf))
+ReflexiveObjectProperty(:rf)
+SubClassOf(:Bad owl:Nothing)
+DLSafeRule(Body(ClassAtom(ObjectOneOf(<urn:km:internal:universal-role#hub>) Variable(:x)) ObjectPropertyAtom(:rf Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))
+)

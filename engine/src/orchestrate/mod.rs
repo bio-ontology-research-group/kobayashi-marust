@@ -2004,6 +2004,7 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     let prepared = input::prepare(ont)?;
     let source = std::fs::read_to_string(prepared.path())?;
     timing_mark("source read");
+    crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
@@ -2021,7 +2022,6 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
         crate::frontend::lenient::set_published_notes(notes);
         rewritten
     } else {
-        crate::frontend::lenient::clear_published_notes();
         std::borrow::Cow::Borrowed(source.as_str())
     };
     timing_mark("lenient rewrite done");
@@ -2536,6 +2536,240 @@ fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
     evidence.classification.unsatisfiable.dedup();
 }
 
+/// Remove internal fresh classes from `classification` while preserving the
+/// exact transitive closure over all remaining public classes.
+///
+/// `classify_with_evidence_mode(..., false)` returns transitively closed
+/// subsumptions today, so on closed inputs no edge is added (fast path).
+/// Contracting paths `a -> f_1 -> ... -> f_k -> b` through fresh nodes `f_i`
+/// before stripping them makes closure preservation explicit and independent of
+/// whether the underlying classifier emitted closed or direct edges.
+fn strip_fresh_classes(
+    classification: &mut Classification,
+    is_fresh: impl Fn(&str) -> bool,
+) {
+    const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    if !classification.consistent {
+        classification
+            .subsumptions
+            .retain(|[a, b]| !is_fresh(a) && !is_fresh(b));
+        classification.unsatisfiable.retain(|a| !is_fresh(a));
+        return;
+    }
+
+    let mut fresh_succ: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut non_fresh_preds: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut touches_fresh = false;
+    for [a, b] in &classification.subsumptions {
+        let af = is_fresh(a);
+        let bf = is_fresh(b);
+        if af {
+            touches_fresh = true;
+            fresh_succ.entry(a.as_str()).or_default().push(b.as_str());
+        } else if bf {
+            touches_fresh = true;
+            non_fresh_preds.entry(b.as_str()).or_default().push(a.as_str());
+        }
+    }
+
+    if !touches_fresh {
+        classification.unsatisfiable.retain(|a| !is_fresh(a));
+        return;
+    }
+
+    let mut extra_edges: Vec<[String; 2]> = Vec::new();
+    let mut extra_unsat: Vec<String> = Vec::new();
+    if !non_fresh_preds.is_empty() {
+        let all_preds: HashSet<&str> = non_fresh_preds
+            .values()
+            .flat_map(|ps| ps.iter().copied())
+            .collect();
+        let mut existing: HashMap<&str, HashSet<&str>> = HashMap::new();
+        for [a, b] in &classification.subsumptions {
+            if !is_fresh(a) && !is_fresh(b) && all_preds.contains(a.as_str()) {
+                existing.entry(a.as_str()).or_default().insert(b.as_str());
+            }
+        }
+        let fresh_unsat: HashSet<&str> = classification
+            .unsatisfiable
+            .iter()
+            .map(String::as_str)
+            .filter(|c| is_fresh(c))
+            .collect();
+        let existing_unsat: HashSet<&str> = classification
+            .unsatisfiable
+            .iter()
+            .map(String::as_str)
+            .filter(|c| !is_fresh(c))
+            .collect();
+        let mut inserted_edges: HashSet<(&str, &str)> = HashSet::new();
+        let mut inserted_unsat: HashSet<&str> = HashSet::new();
+
+        for (&fresh_start, preds) in &non_fresh_preds {
+            let mut visited_fresh: HashSet<&str> = HashSet::new();
+            let mut stack: Vec<&str> = vec![fresh_start];
+            visited_fresh.insert(fresh_start);
+            let mut non_fresh_targets: Vec<&str> = Vec::new();
+            let mut reaches_unsat = fresh_unsat.contains(fresh_start);
+            while let Some(f) = stack.pop() {
+                if let Some(nexts) = fresh_succ.get(f) {
+                    for &next in nexts {
+                        if is_fresh(next) {
+                            if visited_fresh.insert(next) {
+                                reaches_unsat |= fresh_unsat.contains(next);
+                                stack.push(next);
+                            }
+                        } else if next != OWL_THING {
+                            non_fresh_targets.push(next);
+                        }
+                    }
+                }
+            }
+            non_fresh_targets.sort_unstable();
+            non_fresh_targets.dedup();
+            if reaches_unsat {
+                for &pred in preds {
+                    if !existing_unsat.contains(pred) && inserted_unsat.insert(pred) {
+                        extra_unsat.push(pred.to_string());
+                    }
+                }
+                continue;
+            }
+            for &pred in preds {
+                if existing_unsat.contains(pred) {
+                    continue;
+                }
+                let known = existing.get(pred);
+                for &tgt in &non_fresh_targets {
+                    if tgt != pred
+                        && !known.is_some_and(|set| set.contains(tgt))
+                        && inserted_edges.insert((pred, tgt))
+                    {
+                        extra_edges.push([pred.to_string(), tgt.to_string()]);
+                    }
+                }
+            }
+        }
+    }
+
+    classification
+        .subsumptions
+        .retain(|[a, b]| !is_fresh(a) && !is_fresh(b));
+    if !extra_edges.is_empty() {
+        classification.subsumptions.extend(extra_edges);
+        classification.subsumptions.sort_unstable();
+        classification.subsumptions.dedup();
+    }
+    classification.unsatisfiable.retain(|a| !is_fresh(a));
+    if !extra_unsat.is_empty() {
+        // Propagate newly discovered unsatisfiability backwards along remaining
+        // non-fresh edges in case the input graph was unclosed.
+        let mut unsat_set: HashSet<String> =
+            classification.unsatisfiable.iter().cloned().collect();
+        let mut queue: Vec<String> = Vec::new();
+        for u in extra_unsat {
+            if unsat_set.insert(u.clone()) {
+                queue.push(u);
+            }
+        }
+        let mut rev: HashMap<String, Vec<String>> = HashMap::new();
+        for [a, b] in &classification.subsumptions {
+            rev.entry(b.clone()).or_default().push(a.clone());
+        }
+        while let Some(u) = queue.pop() {
+            if let Some(preds) = rev.get(&u) {
+                for p in preds {
+                    if unsat_set.insert(p.clone()) {
+                        queue.push(p.clone());
+                    }
+                }
+            }
+        }
+        classification.unsatisfiable = unsat_set.into_iter().collect();
+        classification.unsatisfiable.sort_unstable();
+    }
+}
+
+/// Exact preorder equivalence of two consistent classifications (ignoring
+/// reflexive pairs, trivial `C <= owl:Thing` pairs, and pairs whose subject is
+/// unsatisfiable, while preserving top-equivalent pairs `owl:Thing <= C`).
+fn same_taxonomy_closure<'a>(weak: &'a Classification, strong: &'a Classification) -> bool {
+    const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    fn collect_edges<'a>(
+        cls: &'a Classification,
+        unsat: &HashSet<&str>,
+    ) -> HashSet<(&'a str, &'a str)> {
+        cls.subsumptions
+            .iter()
+            .filter_map(|[a, b]| {
+                let (a, b) = (a.as_str(), b.as_str());
+                if a == b || b == OWL_THING || unsat.contains(a) {
+                    None
+                } else {
+                    Some((a, b))
+                }
+            })
+            .collect()
+    }
+    fn build_adj<'a>(edges: &HashSet<(&'a str, &'a str)>) -> HashMap<&'a str, Vec<&'a str>> {
+        let mut adj: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
+        for &(a, b) in edges {
+            adj.entry(a).or_default().push(b);
+        }
+        adj
+    }
+    fn subset_of_closure<'a>(
+        missing: Vec<(&'a str, &'a str)>,
+        adj: &HashMap<&'a str, Vec<&'a str>>,
+    ) -> bool {
+        let mut by_src: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
+        for (a, b) in missing {
+            by_src.entry(a).or_default().push(b);
+        }
+        for (src, targets) in by_src {
+            let mut visited: HashSet<&'a str> = HashSet::new();
+            let mut stack: Vec<&'a str> = vec![src];
+            visited.insert(src);
+            while let Some(u) = stack.pop() {
+                if let Some(nexts) = adj.get(u) {
+                    for &v in nexts {
+                        if visited.insert(v) {
+                            stack.push(v);
+                        }
+                    }
+                }
+            }
+            if !targets.iter().all(|t| visited.contains(t)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    if !weak.consistent || !strong.consistent {
+        return false;
+    }
+    let unsat_w: HashSet<&str> = weak.unsatisfiable.iter().map(String::as_str).collect();
+    let unsat_s: HashSet<&str> = strong.unsatisfiable.iter().map(String::as_str).collect();
+    if unsat_w != unsat_s {
+        return false;
+    }
+    let edges_w = collect_edges(weak, &unsat_w);
+    let edges_s = collect_edges(strong, &unsat_s);
+    if edges_w == edges_s {
+        return true;
+    }
+    let only_s: Vec<(&str, &str)> = edges_s.difference(&edges_w).copied().collect();
+    if !only_s.is_empty() && !subset_of_closure(only_s, &build_adj(&edges_w)) {
+        return false;
+    }
+    let only_w: Vec<(&str, &str)> = edges_w.difference(&edges_s).copied().collect();
+    if !only_w.is_empty() && !subset_of_closure(only_w, &build_adj(&edges_s)) {
+        return false;
+    }
+    true
+}
+
 fn classify_with_evidence_inner(
     initial_cfg: &Config,
     ont: &Path,
@@ -2570,6 +2804,12 @@ fn classify_with_evidence_inner(
                 let rewritten = tmpfile::TempPath::new("-lenient.ofn");
                 std::fs::write(rewritten.path(), rewritten_text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
+                let _skolem_env_guard = crate::routing::EnvironmentGuard::capture();
+                let active_skolems = crate::frontend::lenient::active_skolem_anon_iris();
+                if !active_skolems.is_empty() {
+                    let joined: String = active_skolems.into_iter().collect::<Vec<_>>().join("\n");
+                    std::env::set_var(crate::frontend::lenient::SKOLEM_ANON_ENV, joined);
+                }
                 timing_mark("lenient source rewritten");
                 let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
                 std::env::remove_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
@@ -2675,20 +2915,24 @@ fn classify_with_evidence_inner(
             .map(|route| route.is_empty() || route == crate::routing::Route::Auto.as_str())
             .unwrap_or(true);
         let parts = if schedule_is_automatic {
-            crate::frontend::rule_components::encode(&source).map_err(OrchestrateError::OutOfFragment)?
+            crate::frontend::rule_components::encode_tracked(&source)
+                .map_err(OrchestrateError::OutOfFragment)?
         } else {
-            std::borrow::Cow::Borrowed(source.as_str())
+            None
         };
-        if let std::borrow::Cow::Owned(rules) = parts {
+        if let Some(encoded) = parts {
             let rewritten = tmpfile::TempPath::new("-rule-parts.ofn");
-            std::fs::write(rewritten.path(), rules)?;
+            std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
+            let _part_guard =
+                crate::frontend::rule_components::enter_active_part_classes(&encoded.fresh_classes);
             timing_mark("independent rule body parts split");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            // The flat answer: the fresh classes are filtered from it below.
+            // The flat answer: only the exact fresh classes introduced in this
+            // run are contracted and filtered from it below.
             let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
@@ -2698,26 +2942,28 @@ fn classify_with_evidence_inner(
                     model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                 }
             }
-            let fresh = |name: &str| name.starts_with(crate::frontend::rule_components::NAMESPACE);
-            evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-            evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+            debug_assert!(evidence.grouped_subsumptions.is_none());
+            let fresh = |name: &str| encoded.fresh_classes.contains(name);
+            strip_fresh_classes(&mut evidence.classification, fresh);
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
         // W8: a lone data variable of a rule body is a data restriction
         // (`frontend::rule_data_atoms`), rewritten before the rule gates too.
-        if let std::borrow::Cow::Owned(rules) = crate::frontend::rule_data_atoms::encode(&source)
+        if let Some(encoded) = crate::frontend::rule_data_atoms::encode_tracked(&source)
             .map_err(OrchestrateError::OutOfFragment)?
         {
             let rewritten = tmpfile::TempPath::new("-rule-data-atoms.ofn");
-            std::fs::write(rewritten.path(), rules)?;
+            std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             timing_mark("rule data variables rewritten as data restrictions");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output)?;
+            // The flat answer: only the exact fresh classes introduced in this
+            // run are contracted and stripped below.
+            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 if !evidence.classification.consistent {
@@ -2726,23 +2972,71 @@ fn classify_with_evidence_inner(
                     model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                 }
             }
-            let fresh = |name: &str| name.starts_with(crate::frontend::rule_data_atoms::NAMESPACE);
-            evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-            evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+            debug_assert!(evidence.grouped_subsumptions.is_none());
+            let fresh = |name: &str| encoded.fresh_classes.contains(name);
+            strip_fresh_classes(&mut evidence.classification, fresh);
             // The grouped form would still name the fresh classes.
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
+        }
+        // Unconstrained `rdfs:Literal`-only data properties become fresh classes
+        // (`frontend::idle_data_properties::existence_only`), removing inert data
+        // roles before rule handling and bridge datatype admission.
+        if schedule_is_automatic
+            && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some((rewritten_src, fresh_classes)) =
+                crate::frontend::idle_data_properties::existence_only_tracked(&source)
+            {
+                let rewritten = tmpfile::TempPath::new("-existence-data.ofn");
+                std::fs::write(rewritten.path(), rewritten_src)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                timing_mark("existence-only data properties rewritten as classes");
+                let mut evidence =
+                    classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
+                debug_assert!(evidence.grouped_subsumptions.is_none());
+                let fresh = |name: &str| fresh_classes.contains(name);
+                strip_fresh_classes(&mut evidence.classification, fresh);
+                evidence.grouped_subsumptions = None;
+                return Ok(evidence);
+            }
+        }
+        // Unconstrained positive-only object properties (`frontend::idle_object_properties`):
+        // remove assertions and top-level `SubClassOf(LHS ObjectHasValue(r a))`
+        // for properties occurring nowhere else, preserving named individuals.
+        if schedule_is_automatic
+            && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some(rewritten_src) = crate::frontend::idle_object_properties::encode(&source) {
+                let rewritten = tmpfile::TempPath::new("-idle-obj-props.ofn");
+                std::fs::write(rewritten.path(), rewritten_src)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                timing_mark("idle object properties removed");
+                return classify_with_evidence_mode(
+                    initial_cfg,
+                    rewritten.path(),
+                    retain_grouped_output,
+                );
+            }
         }
         // Rules that cannot fire (`frontend::idle_rules`). Only a consistent
         // answer with every axiom is one of the source.
         // An inconsistent rewrite says nothing; the second choice of atoms
         // (class atoms first) is then tried once.
         let mut tried: Option<String> = None;
+        let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
             if !schedule_is_automatic {
                 break;
             }
-            let Some(rule_free) = crate::frontend::idle_rules::encode_with(&source, prefer_classes) else { break };
+            let Some((rule_free, fresh_class)) =
+                crate::frontend::idle_rules::encode_with_tracked(&source, prefer_classes)
+            else {
+                break;
+            };
+            single_run_idle_attempted = true;
             if tried.as_deref() == Some(rule_free.as_str()) {
                 break;
             }
@@ -2769,15 +3063,16 @@ fn classify_with_evidence_inner(
                 Ok(mut evidence)
                     if evidence.classification.consistent
                         && evidence.classification.dropped == 0
+                        && evidence.classification.approximate.is_none()
                         && PublicationCounters::capture().omitted() == counters.omitted() =>
                 {
                     timing_mark("idle rules: rule-free source classified");
                     if export_was_active {
                         model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                     }
-                    let fresh = |name: &str| name.starts_with(crate::frontend::idle_rules::NAMESPACE);
-                    evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-                    evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+                    debug_assert!(evidence.grouped_subsumptions.is_none());
+                    let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                    strip_fresh_classes(&mut evidence.classification, fresh);
                     evidence.grouped_subsumptions = None;
                     return Ok(evidence);
                 }
@@ -2785,6 +3080,135 @@ fn classify_with_evidence_inner(
                 _ => {
                     counters.restore();
                     break;
+                }
+            }
+        }
+        // Nominal / `SameIndividual` / `topObjectProperty` sandwich check for
+        // idle rules (`frontend::idle_rules::encode_sandwich`):
+        //   Mod(S) <= Mod(O) <= Mod(O \ R).
+        // If `O \ R` is inconsistent then `O` is inconsistent. Otherwise, when
+        // both `O \ R` and `S` are consistent and exact and agree on every
+        // unsatisfiable class and subsumption closure (after removing N), the
+        // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
+        if schedule_is_automatic
+            && !single_run_idle_attempted
+            && !crate::tableau::ht_lean_certification_requested()
+        {
+            if let Some((weak_src, strong0_src, fresh0_class)) =
+                crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
+            {
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
+                let weak_counters = PublicationCounters::capture();
+                let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
+                std::fs::write(weak_file.path(), &weak_src)?;
+                let _trusted_weak = TrustedRewrite::register(weak_file.path());
+                let weak_attempt = {
+                    let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
+                };
+                if export_was_active {
+                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                }
+                match weak_attempt {
+                    Ok(weak_evidence)
+                        if weak_evidence.classification.dropped == 0
+                            && weak_evidence.classification.approximate.is_none()
+                            && PublicationCounters::capture().omitted()
+                                == weak_counters.omitted() =>
+                    {
+                        if !weak_evidence.classification.consistent {
+                            timing_mark("idle rules sandwich: rule-free subset inconsistent");
+                            if export_was_active {
+                                model_export::record_inconsistent();
+                            }
+                            return Ok(weak_evidence);
+                        }
+                        if weak_src == strong0_src {
+                            timing_mark("idle rules sandwich: zero named individuals");
+                            if export_was_active {
+                                model_export::record_declined(
+                                    "DL-safe SWRL rules are outside the model export fragment"
+                                        .into(),
+                                );
+                            }
+                            return Ok(weak_evidence);
+                        }
+                        let mut tried_strong: Option<String> = None;
+                        for prefer_classes in [false, true] {
+                            let (strong_src, fresh_class) = if !prefer_classes {
+                                (strong0_src.clone(), fresh0_class.clone())
+                            } else {
+                                match crate::frontend::idle_rules::encode_sandwich_tracked(&source, true) {
+                                    Some((_, s, f)) => (s, f),
+                                    None => break,
+                                }
+                            };
+                            if tried_strong.as_deref() == Some(strong_src.as_str()) {
+                                break;
+                            }
+                            tried_strong = Some(strong_src.clone());
+                            let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
+                            std::fs::write(strong_file.path(), &strong_src)?;
+                            let _trusted_strong = TrustedRewrite::register(strong_file.path());
+                            if export_was_active {
+                                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                            }
+                            let strong_counters = PublicationCounters::capture();
+                            let strong_attempt = {
+                                let _probe_environment =
+                                    crate::routing::EnvironmentGuard::capture();
+                                classify_with_evidence_mode(
+                                    initial_cfg,
+                                    strong_file.path(),
+                                    false,
+                                )
+                            };
+                            if export_was_active {
+                                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                            }
+                            match strong_attempt {
+                                Ok(mut strong_evidence)
+                                    if strong_evidence.classification.consistent
+                                        && strong_evidence.classification.dropped == 0
+                                        && strong_evidence.classification.approximate.is_none()
+                                        && PublicationCounters::capture().omitted()
+                                            == strong_counters.omitted() =>
+                                {
+                                    debug_assert!(strong_evidence.grouped_subsumptions.is_none());
+                                    let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                                    strip_fresh_classes(&mut strong_evidence.classification, fresh);
+                                    if same_taxonomy_closure(
+                                        &weak_evidence.classification,
+                                        &strong_evidence.classification,
+                                    ) {
+                                        timing_mark(
+                                            "idle rules sandwich: exact taxonomy verified",
+                                        );
+                                        if export_was_active {
+                                            model_export::record_declined(
+                                                "DL-safe SWRL rules are outside the model export fragment"
+                                                    .into(),
+                                            );
+                                        }
+                                        return Ok(weak_evidence);
+                                    }
+                                    strong_counters.restore();
+                                }
+                                Ok(strong_evidence) if !strong_evidence.classification.consistent => {
+                                    strong_counters.restore();
+                                }
+                                _ => {
+                                    strong_counters.restore();
+                                    break;
+                                }
+                            }
+                        }
+                        weak_counters.restore();
+                    }
+                    _ => weak_counters.restore(),
                 }
             }
         }
@@ -2893,9 +3317,10 @@ fn classify_with_evidence_inner(
                 model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
             }
         }
-        evidence.classification.subsumptions.retain(|[a,b]|
-            !grounded.private_classes.contains(a) && !grounded.private_classes.contains(b));
-        evidence.classification.unsatisfiable.retain(|a| !grounded.private_classes.contains(a));
+        debug_assert!(evidence.grouped_subsumptions.is_none());
+        strip_fresh_classes(&mut evidence.classification, |name| {
+            grounded.private_classes.contains(name)
+        });
         return Ok(evidence);
     }
     // Each attempt uses an exact source reduction and the native bridge's
@@ -3346,34 +3771,63 @@ fn classify_with_evidence_inner(
     }
     // Owned here so it is released with this classification on every path.
     let mut positive_el_input = frontend_run::take_positive_el_input(clauses_path.path());
-    let _public_subject_file = if let Some(path) = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE") {
-        let private: std::collections::BTreeSet<String> = serde_json::from_slice(&std::fs::read(path)?)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-        let wanted = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE")
-            .map(|path| -> Result<std::collections::BTreeSet<String>, OrchestrateError> {
+    let (_public_subject_file, _private_short_file) =
+        if let Some(path) = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE") {
+            let private: std::collections::BTreeSet<String> =
                 serde_json::from_slice(&std::fs::read(path)?)
-                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
-            }).transpose()?;
-        let names = public_subjects::select_restricted(
-            &meta.named, &meta.iri_map, &private, wanted.as_ref())
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+            let wanted = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE")
+                .map(|path| -> Result<std::collections::BTreeSet<String>, OrchestrateError> {
+                    serde_json::from_slice(&std::fs::read(path)?)
+                        .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
+                })
+                .transpose()?;
+            let names = public_subjects::select_restricted(
+                &meta.named,
+                &meta.iri_map,
+                &private,
+                wanted.as_ref(),
+            )
             .map_err(OrchestrateError::OutOfFragment)?;
-        let file=tmpfile::TempPath::new("-public-subjects.json");
-        std::fs::write(file.path(),serde_json::to_vec(&names)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?)?;
-        std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE",file.path());
-        Some(file)
-    } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
-        // Retained-session subject restriction: the complete revision is
-        // classified; only the bridge's subject probes are restricted.
-        let wanted: std::collections::BTreeSet<String> = serde_json::from_slice(&std::fs::read(path)?)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-        let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
-        let file = tmpfile::TempPath::new("-public-subjects.json");
-        std::fs::write(file.path(), serde_json::to_vec(&names)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?)?;
-        std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
-        Some(file)
-    } else { None };
+            let file = tmpfile::TempPath::new("-public-subjects.json");
+            std::fs::write(
+                file.path(),
+                serde_json::to_vec(&names)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+            let private_shorts: Vec<String> = meta
+                .iri_map
+                .iter()
+                .filter(|(_, full)| private.contains(full.as_str()))
+                .map(|(short, _)| short.clone())
+                .collect();
+            let short_file = tmpfile::TempPath::new("-private-shorts.json");
+            std::fs::write(
+                short_file.path(),
+                serde_json::to_vec(&private_shorts)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_GROUND_PRIVATE_SHORT_FILE", short_file.path());
+            (Some(file), Some(short_file))
+        } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
+            // Retained-session subject restriction: the complete revision is
+            // classified; only the bridge's subject probes are restricted.
+            let wanted: std::collections::BTreeSet<String> =
+                serde_json::from_slice(&std::fs::read(path)?)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+            let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            let file = tmpfile::TempPath::new("-public-subjects.json");
+            std::fs::write(
+                file.path(),
+                serde_json::to_vec(&names)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+            )?;
+            std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+            (Some(file), None)
+        } else {
+            (None, None)
+        };
 
     // Source-checked publication path: the source admission gate permits an
     // isolated fresh object for every Boolean class valuation. A verified
@@ -6209,10 +6663,17 @@ fn rules_consistency(
     // semantics still reach the tableau through the frontend's bridge clauses
     // inside `input.clauses`, so a detected clash remains a real clash.
     let mut tin = if require_source_model {
-        cb_to_ht::convert_rule_model(&input.clauses, &named, &input.cardinalities,
-            &input.definers, &input.source_axioms, &input.rules)
+        cb_to_ht::convert_rule_model_with_synthetic_individuals(
+            &input.clauses,
+            &named,
+            &input.cardinalities,
+            &input.definers,
+            &input.source_axioms,
+            &input.rules,
+            &meta.synthetic_individuals,
+        )
     } else {
-        cb_to_ht::convert(
+        cb_to_ht::convert_with_synthetic_individuals(
             &input.clauses,
             None,
             &named,
@@ -6222,6 +6683,7 @@ fn rules_consistency(
             false, // keep the clausal cardinality (Eq-heads) for the default Tableau
             &input.rules,
             true, // ht_rules: seed the ABox + emit rule clauses
+            &meta.synthetic_individuals,
         )
     };
     cb_to_ht::attach_data_roles(&mut tin, &input.data_roles);
@@ -7395,5 +7857,80 @@ mod finite_cover_gate_tests {
         // `--export-model` together with realization stays declined
         assert!(mode(&[("KM_EXPORT_MODEL_ACTIVE", "1"), ("KM_LEAN_CHECKERS", "/d"), ("KM_EXPORT_ABOX_ONLY", "1")]));
         assert!(!mode(&[("KM_LEAN_CHECKERS", "")]));
+    }
+
+    #[test]
+    fn same_taxonomy_closure_compares_unsat_and_transitive_preorder() {
+        let mk = |subs: &[(&str, &str)], unsat: &[&str]| super::Classification {
+            consistent: true,
+            subsumptions: subs
+                .iter()
+                .map(|(a, b)| [(*a).to_string(), (*b).to_string()])
+                .collect(),
+            unsatisfiable: unsat.iter().map(|s| (*s).to_string()).collect(),
+            dropped: 0,
+            approximate: None,
+        };
+        let direct = mk(&[("A", "B"), ("B", "C")], &["U"]);
+        let closed = mk(
+            &[
+                ("A", "B"),
+                ("B", "C"),
+                ("A", "C"),
+                ("A", "http://www.w3.org/2002/07/owl#Thing"),
+                ("U", "A"),
+            ],
+            &["U"],
+        );
+        assert!(super::same_taxonomy_closure(&direct, &closed));
+        // Extra non-implied subsumption fails closed.
+        let stronger = mk(&[("A", "B"), ("B", "C"), ("B", "A")], &["U"]);
+        assert!(!super::same_taxonomy_closure(&direct, &stronger));
+        // Extra top-equivalence `owl:Thing <= C` fails closed.
+        let top_eq = mk(
+            &[
+                ("A", "B"),
+                ("B", "C"),
+                ("http://www.w3.org/2002/07/owl#Thing", "C"),
+            ],
+            &["U"],
+        );
+        assert!(!super::same_taxonomy_closure(&direct, &top_eq));
+        // Different unsatisfiable set fails closed.
+        let more_unsat = mk(&[("A", "B"), ("B", "C")], &["U", "A"]);
+        assert!(!super::same_taxonomy_closure(&direct, &more_unsat));
+    }
+
+    #[test]
+    fn strip_fresh_classes_contracts_paths_through_fresh_nodes_before_filtering() {
+        let mut cls = super::Classification {
+            consistent: true,
+            subsumptions: vec![
+                ["A".into(), "urn:km:internal:f1".into()],
+                ["urn:km:internal:f1".into(), "urn:km:internal:f2".into()],
+                ["urn:km:internal:f2".into(), "B".into()],
+                ["urn:km:internal:f2".into(), "http://www.w3.org/2002/07/owl#Thing".into()],
+                ["http://www.w3.org/2002/07/owl#Thing".into(), "urn:km:internal:ftop".into()],
+                ["urn:km:internal:ftop".into(), "TopEq".into()],
+                ["SubOfBad".into(), "Bad".into()],
+                ["Bad".into(), "urn:km:internal:funsat".into()],
+            ],
+            unsatisfiable: vec!["urn:km:internal:funsat".into()],
+            dropped: 0,
+            approximate: None,
+        };
+        super::strip_fresh_classes(&mut cls, |name| name.starts_with("urn:km:internal:"));
+        assert!(cls
+            .subsumptions
+            .iter()
+            .all(|[a, b]| !a.starts_with("urn:km:internal:") && !b.starts_with("urn:km:internal:")));
+        assert!(cls.subsumptions.contains(&["A".into(), "B".into()]));
+        assert!(cls
+            .subsumptions
+            .contains(&["http://www.w3.org/2002/07/owl#Thing".into(), "TopEq".into()]));
+        assert!(!cls
+            .subsumptions
+            .contains(&["A".into(), "http://www.w3.org/2002/07/owl#Thing".into()]));
+        assert_eq!(cls.unsatisfiable, vec!["Bad".to_string(), "SubOfBad".to_string()]);
     }
 }

@@ -2030,6 +2030,8 @@ fn parse_for_export(
         data_roles: result.data_roles.clone(),
         nominal_abox: result.nominal_abox.clone(),
         separable_abox_export: result.separable_abox_export,
+        synthetic_individuals: result.synthetic_individuals,
+        synthetic_roles: result.synthetic_roles,
     };
     let input = crate::json_io::JInput {
         clauses: result.clauses,
@@ -2356,6 +2358,13 @@ fn write_model<W: Write>(
         }};
     }
     let iri = |short: &str| -> String { iri_ref!(short).to_string() };
+    let synthetic_ind_shorts: HashSet<&str> = meta
+        .synthetic_individuals
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let synthetic_role_shorts: HashSet<&str> =
+        meta.synthetic_roles.iter().map(String::as_str).collect();
     // Source classes: the frontend's named (non-fresh) classes.
     let source: HashSet<&str> = meta
         .named
@@ -2366,22 +2375,23 @@ fn write_model<W: Write>(
             !matches!(
                 s,
                 "owl:Thing" | "Thing" | "owl:Nothing" | "Nothing" | "⊤" | "⊥"
-            ) && !s.starts_with("urn:km:")
-                && !s.starts_with("http://km.invalid/")
-                && !s.starts_with("__ground_assertion_")
+            ) && !s.starts_with("http://km.invalid/")
                 && !meta
                     .iri_map
                     .get(s)
                     .is_some_and(|u| {
                         u.starts_with("_:")
-                            || u.starts_with("urn:km:")
                             || u.starts_with("http://km.invalid/")
                     })
         })
         .collect();
     let data: HashSet<&str> = data_roles.iter().map(String::as_str).collect();
-    let is_source_role =
-        |r: &str| !r.starts_with("__") && !r.starts_with("Q_") && meta.iri_map.contains_key(r);
+    let is_source_role = |r: &str| {
+        !r.starts_with("__")
+            && !r.starts_with("Q_")
+            && !synthetic_role_shorts.contains(r)
+            && meta.iri_map.contains_key(r)
+    };
 
     // Precompute data-cell membership in O(V + E).
     let mut is_cell_vec = vec![false; raw.contexts.len()];
@@ -2407,8 +2417,11 @@ fn write_model<W: Write>(
     let need_ind_to_eid = !raw.extra_values.is_empty();
     for (i, label) in raw.labels.iter().enumerate() {
         for name in label.iter().chain(std::iter::once(&raw.contexts[i])) {
-            if let Some(a) = name.strip_prefix(NOMINAL_PREFIX) {
-                let a = iri(a);
+            if let Some(a_short) = name.strip_prefix(NOMINAL_PREFIX) {
+                if synthetic_ind_shorts.contains(a_short) {
+                    continue;
+                }
+                let a = iri(a_short);
                 if a.starts_with("http://km.invalid/") {
                     continue;
                 }

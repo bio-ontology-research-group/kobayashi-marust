@@ -129,6 +129,10 @@ struct OfnMeta {
     nominal_abox: crate::json_io::NominalAboxMeta,
     #[serde(skip_serializing_if = "Option::is_none")]
     separable_abox_export: Option<crate::frontend::SeparableAboxExport>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    synthetic_individuals: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    synthetic_roles: Vec<String>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -364,6 +368,8 @@ pub fn run_ofn(args: &[String]) {
                 crate::json_io::NominalAboxMeta::default()
             },
             separable_abox_export: result.separable_abox_export,
+            synthetic_individuals: result.synthetic_individuals,
+            synthetic_roles: result.synthetic_roles,
         };
         match std::fs::File::create(mp) {
             Ok(f) => {

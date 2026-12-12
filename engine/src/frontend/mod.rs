@@ -18,6 +18,7 @@ pub mod data_range;
 pub(crate) mod datatype_defs;
 pub mod datatypes;
 pub mod data_rules;
+pub(crate) mod fresh_iri;
 pub mod ground_rules;
 mod rule_paths;
 mod rule_chains;
@@ -52,6 +53,7 @@ pub(crate) mod closed_enumerations;
 pub(crate) mod data_rule_tables;
 pub(crate) mod free_datatypes;
 pub(crate) mod idle_data_properties;
+pub(crate) mod idle_object_properties;
 pub(crate) mod idle_rules;
 pub(crate) mod rule_components;
 pub(crate) mod rule_data_atoms;
@@ -171,6 +173,13 @@ pub struct FrontendResult {
     /// such a stream.
     pub one_sorted_data_successors: bool,
     pub separable_abox_export: Option<SeparableAboxExport>,
+    /// Short names of synthetic individuals introduced by KM in THIS run
+    /// (e.g. `universal_role` hub individual or `lenient` Skolem anonymous
+    /// individuals). Empty when KM synthesized none.
+    pub synthetic_individuals: Vec<String>,
+    /// Short names of synthetic roles introduced by KM in THIS run
+    /// (e.g. `universal_role` hub link/all roles). Empty when KM synthesized none.
+    pub synthetic_roles: Vec<String>,
 }
 
 /// Preserve every parsed object ABox assertion together with the exact nominal
@@ -1190,11 +1199,15 @@ fn ofn_to_clauses_representation_with(
     let key_source = has_key::encode(text).map_err(parse::OutOfFragment)?;
     let text = key_source.as_ref();
     let universal_source = if std::env::var_os("KM_NO_UNIVERSAL_ROLE_HUB").is_none() {
-        universal_role::encode(text).map_err(parse::OutOfFragment)?
+        universal_role::encode_tracked(text).map_err(parse::OutOfFragment)?
     } else {
-        std::borrow::Cow::Borrowed(text)
+        universal_role::EncodedUniversalRole {
+            text: std::borrow::Cow::Borrowed(text),
+            hub_individual: None,
+            hub_roles: Vec::new(),
+        }
     };
-    let text = universal_source.as_ref();
+    let text = universal_source.text.as_ref();
     let mut t = StageTimer::new();
     let mut reg = IriRegistry::new();
     // Pass 1: stream the document into SROIQ axioms. No token vector and no
@@ -1269,18 +1282,43 @@ fn ofn_to_clauses_representation_with(
     // Source features are now complete and their borrowed distinct-entity sets
     // can be freed before clausification. The learned router also makes its
     // pre-normalisation choice at this exact boundary.
+    let active_skolems = lenient::active_skolem_anon_iris();
+    let mut synthetic_ind_full = active_skolems.clone();
+    if let Some(hub) = &universal_source.hub_individual {
+        synthetic_ind_full.insert(hub.clone());
+    }
+    let synthetic_role_full: std::collections::BTreeSet<String> =
+        universal_source.hub_roles.iter().cloned().collect();
+    let source_prefixes = if !synthetic_ind_full.is_empty() || !synthetic_role_full.is_empty() {
+        fresh_iri::parse_prefixes(text)
+    } else {
+        Vec::new()
+    };
+    let resolve_raw = |raw: &str| -> String {
+        fresh_iri::expand_token(raw, &source_prefixes)
+            .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
+    };
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let export_all_individuals = if export_active {
-        profile_builder.all_individual_names()
+        profile_builder
+            .all_individual_names()
+            .into_iter()
+            .filter(|raw| synthetic_ind_full.is_empty() || !synthetic_ind_full.contains(&resolve_raw(raw)))
+            .collect()
     } else {
         Vec::new()
     };
     let export_object_properties = if export_active {
-        profile_builder.object_property_names()
+        profile_builder
+            .object_property_names()
+            .into_iter()
+            .filter(|raw| synthetic_role_full.is_empty() || !synthetic_role_full.contains(&resolve_raw(raw)))
+            .collect()
     } else {
         Vec::new()
     };
-    let rule_individual_names = profile_builder.rule_individual_names();
+    let rule_individual_names =
+        profile_builder.rule_individual_names_excluding(&synthetic_ind_full, &resolve_raw);
     let data_property_raw = profile_builder.data_property_names();
     let class_raw = profile_builder.class_names();
     let (mut profile, source_class_raw) =
@@ -1707,6 +1745,8 @@ fn ofn_to_clauses_representation_with(
                 data_roles: Vec::new(),
                 one_sorted_data_successors: false,
                 separable_abox_export: None,
+                synthetic_individuals: Vec::new(),
+                synthetic_roles: Vec::new(),
             });
         }
     }
@@ -2130,8 +2170,12 @@ fn ofn_to_clauses_representation_with(
     }
     tbox.extend(domain_range);
     // All consumers are in place (augment encodings + domain/range), so dead
-    // inverse bridges can be identified and dropped.
-    let no_prune = std::env::var_os("KM_NO_PRUNE").is_some();
+    // inverse bridges can be identified and dropped. When DL-safe rules are
+    // active (`ht_rules`), rule bodies live outside `tbox`, so role-relevance
+    // pruning over `tbox` alone cannot see roles consumed by rules (such as
+    // inverse or symmetric bridges feeding a self-loop chain) and must not drop
+    // any reverse-edge bridge.
+    let no_prune = ht_rules || std::env::var_os("KM_NO_PRUNE").is_some();
     if !no_prune {
         preprocess::prune_dead_inverse_bridges(&mut tbox, &role_inverses);
     }
@@ -2147,7 +2191,7 @@ fn ofn_to_clauses_representation_with(
     // affect pruning or routing. Avoid its full clause/index pass and retain
     // the established strict RBox screen below.
     let has_reverse_role_bridges = !role_inverses.is_empty() || !symmetric_roles.is_empty();
-    let relevant = if has_reverse_role_bridges {
+    let relevant = if has_reverse_role_bridges && !ht_rules {
         preprocess::concept_relevant_roles(&tbox)
     } else {
         Default::default()
@@ -2160,10 +2204,13 @@ fn ofn_to_clauses_representation_with(
             &relevant,
         );
     }
-    let inverses_inert = role_inverses
-        .iter()
-        .all(|(r, s)| !relevant.contains(r) && !relevant.contains(s));
-    let rbox_safe = if has_reverse_role_bridges {
+    let inverses_inert = !ht_rules
+        && role_inverses
+            .iter()
+            .all(|(r, s)| !relevant.contains(r) && !relevant.contains(s));
+    let rbox_safe = if ht_rules {
+        false
+    } else if has_reverse_role_bridges {
         rbox::el_rbox_safe_relaxed(&rbox, &relevant)
     } else {
         rbox::el_rbox_safe(&rbox)
@@ -2188,6 +2235,43 @@ fn ofn_to_clauses_representation_with(
         }));
         declared.sort_unstable();
         declared.dedup();
+    }
+    if ht_rules && !rule_individual_names.is_empty() {
+        // DL-safe rules quantify over every named individual in the ontology,
+        // including declared-only (`Declaration(NamedIndividual(a))`) and
+        // nominal-only individuals that carry no ABox assertion. Emit a
+        // tautological `owl:Thing(a)` ground fact for each individual not
+        // already present in `tbox` (after RBox and declaration names have
+        // claimed their established short names) so `cb_to_ht` seeds its
+        // nominal / `__O__` root in the rule tableau.
+        let mut present_inds: HashSet<String> = HashSet::new();
+        for c in &tbox {
+            for atom in c.body.iter().chain(c.head.iter()) {
+                match atom {
+                    Atom::Concept(_, Term::Ind(i)) => {
+                        present_inds.insert(i.clone());
+                    }
+                    Atom::Role(_, s, t) | Atom::Eq(s, t) => {
+                        if let Term::Ind(i) = s {
+                            present_inds.insert(i.clone());
+                        }
+                        if let Term::Ind(i) = t {
+                            present_inds.insert(i.clone());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for raw in &rule_individual_names {
+            let short = reg.short(raw);
+            if present_inds.insert(short.clone()) {
+                tbox.push(clauses::fact([Atom::Concept(
+                    "owl:Thing".to_string(),
+                    Term::Ind(short),
+                )]));
+            }
+        }
     }
     // Resolve complex role constraints only after declarations have claimed
     // their established internal names. The prepass then materializes proven
@@ -2574,10 +2658,18 @@ fn ofn_to_clauses_representation_with(
     } else {
         None
     };
+    let synthetic_individuals: Vec<String> = synthetic_ind_full
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
+    let synthetic_roles: Vec<String> = synthetic_role_full
+        .iter()
+        .filter_map(|iri| reg.assigned(iri).map(str::to_string))
+        .collect();
     let mut iri_entries: Vec<(String, String)> = reg
         .owned_entries()
         .filter(|(_, iri)| {
-            (keep_blank_in_iri_map || !iri.starts_with("_:")) && !lenient::is_skolem_anon_iri(iri)
+            (keep_blank_in_iri_map || !iri.starts_with("_:")) && !active_skolems.contains(*iri)
         })
         .map(|(internal, iri)| (internal.to_string(), iri.to_string()))
         .collect();
@@ -2644,6 +2736,8 @@ fn ofn_to_clauses_representation_with(
         data_roles: used_data_roles,
         one_sorted_data_successors,
         separable_abox_export,
+        synthetic_individuals,
+        synthetic_roles,
     })
 }
 

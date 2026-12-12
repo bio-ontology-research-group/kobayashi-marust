@@ -6209,6 +6209,82 @@ fn independent_component_abox_profile(
             .all(|assertion| !coupled(assertion))
 }
 
+/// Disjoint-union ABox elision profile for TBox classification.
+///
+/// # Proof obligation
+///
+/// Eliding the ABox from concept saturation and taxonomy probes must preserve
+/// consistency (in particular, every inconsistent ontology must return
+/// `consistent = false`), every unsatisfiable class, and every named-class
+/// subsumption.
+///
+/// Preconditions checked below (and by `native_nominal_metadata_covered`):
+/// * `source_mode` holds with a complete typed ABox (`nominal_abox.complete`,
+///   no unsupported ABox constructs, no DL-safe rules).
+/// * Neither `source_axioms`, `role_domains`/`role_ranges`, nor any individual
+///   class assertion contains a nominal (`ObjectOneOf`/`ObjectHasValue`) or the
+///   universal role (`owl:topObjectProperty`), and `has_builtin_top_role(tin)`
+///   is false (no `owl:topObjectProperty` on any LHS/concept/role assertion).
+/// * Model export (`KM_EXPORT_MODEL_ACTIVE`) is inactive.
+///
+/// Under these preconditions:
+/// 1. The caller decides full ABox consistency upfront in a complete task
+///    (`native_nominal_consistency`, with `conf_inprocess_cow = true` when
+///    negative role assertions, `SameIndividual`, `DifferentIndividuals`, or
+///    uncoupled role assertions are present). If inconsistent, classification
+///    returns `consistent = false` immediately; if undecided, it defers.
+/// 2. Once a model `I_A` of `TBox union RBox union ABox` exists, for any model
+///    `I_T` of `TBox union RBox` witnessing `d in C \ D` (or `d in C`), the
+///    disjoint union `K = I_A + I_T` (interpreting every individual in `I_A`
+///    and every role as `r^{I_A} union r^{I_T}` with no cross-component edges)
+///    is a model of `TBox union RBox union ABox` witnessing `d in C \ D`
+///    because every SROIQ class and role axiom without nominals,
+///    `owl:topObjectProperty`, `HasKey`, or DL-safe rules is invariant under
+///    disjoint union. Thus `TBox union RBox union ABox` entails the exact same
+///    unsatisfiable classes and named-class subsumptions as `TBox union RBox`.
+fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
+    fn coupled(concept: &SourceConcept) -> bool {
+        match concept {
+            SourceConcept::Nominal(_) => true,
+            SourceConcept::Not(inner) => coupled(inner),
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                operands.iter().any(coupled)
+            }
+            SourceConcept::Exists(role, filler)
+            | SourceConcept::Forall(role, filler)
+            | SourceConcept::AtLeast(_, role, filler)
+            | SourceConcept::AtMost(_, role, filler) => {
+                matches!(role, SourceRole::Universal) || coupled(filler)
+            }
+            SourceConcept::HasSelf(role) => matches!(role, SourceRole::Universal),
+            SourceConcept::Name(_) | SourceConcept::Top | SourceConcept::Bottom => false,
+        }
+    }
+
+    native_nominals
+        && !tin.nominal_abox.individuals.is_empty()
+        && tin.rule_source_abox.is_none()
+        && tin.rule_source_classes.is_none()
+        && !has_builtin_top_role(tin)
+        && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+        && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()
+        && !tin
+            .role_domains
+            .iter()
+            .chain(&tin.role_ranges)
+            .any(|&(_, concept)| tin.nominals.contains(&concept))
+        && tin
+            .source_axioms
+            .iter()
+            .all(|axiom| !coupled(&axiom.left) && !coupled(&axiom.right))
+        && tin
+            .nominal_abox
+            .individuals
+            .iter()
+            .flat_map(|entry| entry.assertions.iter())
+            .all(|assertion| !coupled(assertion))
+}
+
 /// Connected components of the exact numeric positive-ABox graph, expressed
 /// as native completion tags. Isolated asserted individuals are singleton
 /// components. Invalid indices fail closed.
@@ -9524,9 +9600,18 @@ fn bridged_unsat_rooted(
     let mut root = ctx
         .process_context_mut()
         .alloc_node(IndividualProcessNode::new(Id::NONE));
-    ctx.process_context_mut()
-        .node_mut(root)
-        .set_individual_node_id(id);
+    {
+        let root_node = ctx.process_context_mut().node_mut(root);
+        root_node.set_individual_node_id(id);
+        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so its
+        // own disjunctions and existentials always materialize for KPSet and
+        // `readoff_eq_markers`, while keeping satisfiable-cache writing on the
+        // root and Konclude's configured disjunction absorption
+        // (`mConfSatExpCachedDisjAbsorp`) on compatible `PRF_SATISFIABLECACHED`
+        // successors. Stored directly on the journaled node so branch-epoch
+        // backtracking restores it automatically across failed merges.
+        root_node.no_sat_cache_blocking = true;
+    }
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10090,9 +10175,18 @@ fn bridged_classify_subject_with_root(
     let mut root = ctx
         .process_context_mut()
         .alloc_node(IndividualProcessNode::new(Id::NONE));
-    ctx.process_context_mut()
-        .node_mut(root)
-        .set_individual_node_id(id);
+    {
+        let root_node = ctx.process_context_mut().node_mut(root);
+        root_node.set_individual_node_id(id);
+        // Protect the query root from becoming `PRF_SATISFIABLECACHED` so its
+        // own disjunctions and existentials always materialize for KPSet and
+        // `readoff_eq_markers`, while keeping satisfiable-cache writing on the
+        // root and Konclude's configured disjunction absorption
+        // (`mConfSatExpCachedDisjAbsorp`) on compatible `PRF_SATISFIABLECACHED`
+        // successors. Stored directly on the journaled node so branch-epoch
+        // backtracking restores it automatically across failed merges.
+        root_node.no_sat_cache_blocking = true;
+    }
     ctx.processing_data_box_mut()
         .individual_process_node_vector_mut()
         .set_local_data(id, root);
@@ -10142,6 +10236,7 @@ fn bridged_classify_subject_with_root(
     BridgeReadOffTiming::advance(&mut phase_timer);
     let backtracks_before = algo.or_backtrack_count;
     let branch_opens_before = algo.or_branch_open_count;
+    let absorbed_disj_before = algo.saturation_cached_absorbed_disjunction_count;
     // GLOBAL fixpoint: break only when a full re-drive pass inserts NO concept
     // on ANY node. Breaking on the root-label COUNT (the earlier criterion) is
     // order-dependent — a pass can add nothing to the root while reapply /
@@ -10164,16 +10259,7 @@ fn bridged_classify_subject_with_root(
         ctx.process_context_mut()
             .indi_unsorted_proc_queue_mut(iq)
             .insert_indiviudal_process_node(root);
-        // SAT caching can park disjunctions without expanding their model.
-        // That suffices for a satisfiability verdict, but not for KPSet's
-        // negative evidence from absent named labels. Materialize those
-        // choices during classification read-off; ordinary pair probes keep
-        // the configured absorption optimization. Branch counters below then
-        // distinguish deterministic consequences from candidate subsumers.
-        let cached_disjunction_absorption = algo.conf_sat_exp_cached_disj_absorp;
-        algo.conf_sat_exp_cached_disj_absorp = false;
         let consistent = algo.run_completion_on(ctx);
-        algo.conf_sat_exp_cached_disj_absorp = cached_disjunction_absorption;
         if !consistent {
             return match ctx.pending_signal() {
                 super::completion::clash::CalcSignal::Clash(_) => {
@@ -10228,7 +10314,8 @@ fn bridged_classify_subject_with_root(
     // backtrack-only gate). The read-off still runs — its positives become
     // the CANDIDATE set for pairwise verification.
     let authoritative = algo.or_backtrack_count == backtracks_before
-        && algo.or_branch_open_count == branch_opens_before;
+        && algo.or_branch_open_count == branch_opens_before
+        && algo.saturation_cached_absorbed_disjunction_count == absorbed_disj_before;
 
     if std::env::var_os("KM_BRIDGE_TRACE2").is_some() {
         for index in 0..ctx.process_context().node_count() {
@@ -10255,6 +10342,20 @@ fn bridged_classify_subject_with_root(
     let Some(label_root) = native_completion_merge_target(ctx, root, false) else {
         return None;
     };
+    // Belt-and-suspenders guard: a read-off root whose disjunctions could have
+    // been absorbed by satisfiable/ancestor-satisfiable/completion-graph caching
+    // must never be treated as a countermodel by KPSet or `readoff_eq_markers`.
+    if ctx
+        .process_context()
+        .node(label_root)
+        .has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATISFIABLECACHED
+                | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+        )
+    {
+        return None;
+    }
     let ls = ctx
         .process_context_mut()
         .node_reapply_concept_label_set(label_root);
@@ -16495,8 +16596,11 @@ fn bridged_saturate_with_trigger_absorption(
     if !datatype_bridge_route_exact(tin, source_mode) {
         return None;
     }
-    let (_completion_algo, mut ctx, bridged) =
+    let (_completion_algo, mut ctx, mut bridged) =
         fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+    if abox_decided {
+        bridged.abox_elided = true;
+    }
     if bridged.unsupported > 0 || bridged.saturates_abox() {
         return None;
     }
@@ -16628,7 +16732,14 @@ fn refine_outcome_with_disjunct_choices(
         if refute {
             bounds.open_candidates(outcome);
         }
-        let fired = bounds.add_pass(tin, trigger_absorb, policy == "last", policy == "mixed", progress);
+        let fired = bounds.add_pass(
+            tin,
+            trigger_absorb,
+            bridged.abox_elided,
+            policy == "last",
+            policy == "mixed",
+            progress,
+        );
         bounds.refute.clear();
         // A first pass that never chose is an ordinary saturation: there is
         // nothing to bound. A pass that settles nothing ends the plan: the
@@ -16708,14 +16819,18 @@ impl DisjunctChoiceBounds {
         &mut self,
         tin: &TInput,
         trigger_absorb: bool,
+        abox_elided: bool,
         pick_last: bool,
         mixed: bool,
         progress: bool,
     ) -> Option<u64> {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
         let started = std::time::Instant::now();
-        let (_algo, mut ctx, choice_bridged) =
+        let (_algo, mut ctx, mut choice_bridged) =
             fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+        if abox_elided {
+            choice_bridged.abox_elided = true;
+        }
         if choice_bridged.unsupported > 0 || choice_bridged.named.len() != self.upper.len() {
             return None;
         }
@@ -18395,11 +18510,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         return None;
     }
     let native_nominals = native_nominal_metadata_covered(tin, source_mode);
+    let component_abox_enabled = std::env::var_os("KM_HT_COMPONENT_ABOX").is_some();
     let independent_abox_elided = independent_component_abox_profile(
         tin,
         native_nominals,
-        std::env::var_os("KM_HT_COMPONENT_ABOX").is_some(),
-    );
+        component_abox_enabled,
+    ) || disjoint_union_abox_profile(tin, native_nominals);
     // A universal role used in a class expression couples every disjoint-union
     // component and remains unsupported. A top-role name occurring only as the
     // target of the tautology R <= top is semantically inert for the certified
@@ -18460,7 +18576,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // name heuristic only to non-query helper concepts.
     let declared_queries: crate::fxhash::FxHashSet<usize> =
         tin.queries.iter().map(|&query| query as usize).collect();
-    let filter_ground_assertions = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE").is_some();
+    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
+        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
+            .and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
+            .map(|v| v.into_iter().collect())
+            .unwrap_or_default();
     let universe: crate::fxhash::FxHashSet<usize> = tin
         .concepts
         .iter()
@@ -18468,7 +18589,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         .filter(|(index, n)| {
             (declared_queries.contains(index) || !crate::orchestrate::cb_to_ht::is_internal(n))
                 && !crate::orchestrate::cb_to_ht::is_bottom(n)
-                && !(filter_ground_assertions && n.contains("__ground_assertion_"))
+                && !private_ground_shorts.contains(n.as_str())
         })
         .map(|(i, _)| i)
         .collect();
@@ -18493,8 +18614,15 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // O(TBox) rebuild per subject AND per pairwise probe.
     let t_env = std::time::Instant::now();
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-    let (mut algo, mut ctx, bridged) =
+    let (mut algo, mut ctx, mut bridged) =
         fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+    let preserve_cow = (bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none())
+        || std::env::var_os("KM_HT_COW").is_some()
+        || std::env::var_os("KM_TRIGGER_ABSORB").is_some();
+    if independent_abox_elided && !export_active {
+        bridged.abox_elided = true;
+        algo.conf_inprocess_cow = preserve_cow;
+    }
     report_bridge_memory("fresh-env");
     if progress {
         eprintln!(
@@ -18601,21 +18729,36 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     if bridged.has_native_nominals() {
         if independent_abox_elided && !export_active {
             // Role-free duplicate assertion signatures need one root each.
-            // Otherwise decide every complete connected ABox component in a
-            // fresh task. The disjoint-union certificate above is what permits
-            // successful components to be omitted from taxonomy probes.
-            let components = if tin.native_abox.role_assertions.is_empty() {
-                vec![independent_abox_representative_tags(&bridged)]
-            } else {
-                independent_abox_component_tags(tin, &bridged)?
-            };
+            // Pure positive component ABoxes can check connected components
+            // independently. Any nominal-free TBox with general ABox axioms
+            // (role assertions, negative role assertions, Same/Different) is
+            // checked as one complete ABox task (`None`); once consistent, the
+            // disjoint-union theorem permits eliding the ABox from all taxonomy
+            // probes and running pure TBox concept saturation.
+            let simple_positive_abox = tin.nominal_abox.negative_role_assertions.is_empty()
+                && tin.nominal_abox.different.is_empty()
+                && tin.nominal_abox.same.is_empty();
+            let components: Vec<Option<HashSet<Cint64>>> =
+                if simple_positive_abox && tin.native_abox.role_assertions.is_empty() {
+                    vec![Some(independent_abox_representative_tags(&bridged))]
+                } else if simple_positive_abox && component_abox_enabled {
+                    independent_abox_component_tags(tin, &bridged)?
+                        .into_iter()
+                        .map(Some)
+                        .collect()
+                } else {
+                    vec![None]
+                };
             for selected_tags in components {
                 reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
+                if selected_tags.is_none() {
+                    algo.conf_inprocess_cow = true;
+                }
                 if !initialize_native_nominal_state_for_tags(
                     &mut algo,
                     &mut ctx,
                     &bridged,
-                    Some(&selected_tags),
+                    selected_tags.as_ref(),
                 ) {
                     return None;
                 }
@@ -18651,6 +18794,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     None => return None,
                 }
             }
+            algo.conf_inprocess_cow = preserve_cow;
         } else {
             let model_certified =
                 !export_active && empty_role_nominal_model_certificate(tin, &bridged);
@@ -23944,11 +24088,16 @@ fn finish_bridge_export_model_from_live_state(
             *slot = true;
         }
     }
+    let private_ground_shorts: crate::fxhash::FxHashSet<String> =
+        std::env::var_os("KM_GROUND_PRIVATE_SHORT_FILE")
+            .and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
+            .map(|v| v.into_iter().collect())
+            .unwrap_or_default();
     let is_export_subject = |s: &str| {
         (!crate::calc::is_internal_concept(s) || s.starts_with("__km_abox_probe_"))
             && !s.starts_with("__dt__")
-            && !s.starts_with("urn:km:")
-            && !s.starts_with("__ground_assertion_")
+            && !private_ground_shorts.contains(s)
             && s != "__sort__data"
     };
     let active_name_to_idx: HashMap<&str, usize> = (0..n_named)
@@ -26405,6 +26554,23 @@ mod tests {
         assert!(selected.contains(&distinct.individual_tag));
         assert!(!selected.contains(&10_001));
         assert!(!selected.contains(&10_002));
+    }
+
+    #[test]
+    fn disjoint_union_abox_profile_accepts_different_and_rejects_tbox_nominals() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        let mut clean = cached_native_role_input();
+        clean.source_axioms = vec![source_subclass(C::Name("A".into()), C::Top)];
+        clean.nominal_abox.different.push(("a".into(), "b".into()));
+        assert!(disjoint_union_abox_profile(&clean, true));
+        assert!(!disjoint_union_abox_profile(&clean, false));
+
+        let mut with_nominal = clean.clone();
+        with_nominal.source_axioms =
+            vec![source_subclass(C::Name("A".into()), C::Nominal("a".into()))];
+        assert!(!disjoint_union_abox_profile(&with_nominal, true));
     }
 
     fn exact_atomic_datatype_input() -> TInput {
@@ -34037,6 +34203,100 @@ mod tests {
                 "an untested OR alternative must remain unconfirmed"
             );
         }
+    }
+
+    #[test]
+    fn production_read_off_protects_root_and_absorbs_cached_successor_disjunctions() {
+        let _test_env = crate::test_env::read();
+        let ofn = format!(
+            "{PREFIX}\
+             Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))\n\
+             Declaration(ObjectProperty(:R))\n\
+             SubClassOf(:A ObjectSomeValuesFrom(:R :B))\n\
+             SubClassOf(:B ObjectUnionOf(:C :D))\n)"
+        );
+        let env = bridge_ofn(&ofn);
+        let (mut algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        install_bridge_satisfiable_expander_cache(&mut ctx);
+        let arm_cache = |algo: &mut CompletionTaskHandleAlgorithm| {
+            configure_production_search(algo);
+            algo.conf_sat_exp_cache_retrieval = true;
+            algo.conf_sat_exp_cache_concept_expansion = true;
+            algo.conf_sat_exp_cache_satisfiable_blocking = true;
+            algo.conf_sat_exp_cache_writing = true;
+            algo.conf_sat_exp_cached_disj_absorp = true;
+            algo.conf_sat_exp_cached_merg_absorp = true;
+            algo.conf_sat_exp_cached_succ_absorp = true;
+        };
+        arm_cache(&mut algo);
+        let n = bridged.named.len();
+        let (a, b) = (env.con_id["A"], env.con_id["B"]);
+
+        // First read-off seeds B as root and writes its satisfiable cache entry.
+        let mut next_id = 1_000;
+        let (_, b_auth, b_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, b, n)
+                .expect("B read-off");
+        assert!(!b_auth, "root B expands its own disjunction");
+        assert!(
+            !ctx.process_context()
+                .node(b_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                ),
+            "query root must never become PRF_SATISFIABLECACHED"
+        );
+
+        // Re-running B as query root still expands B's own disjunction rather
+        // than marking the root PRF_SATISFIABLECACHED.
+        reset_classification_probe_env(&mut algo, &mut ctx, &bridged, false, false);
+        arm_cache(&mut algo);
+        next_id = 1_000;
+        let (_, b2_auth, b2_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, b, n)
+                .expect("second B read-off");
+        assert!(!b2_auth, "second root B must still materialize its own disjunction");
+        assert!(
+            !ctx.process_context()
+                .node(b2_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                ),
+            "query root must never become PRF_SATISFIABLECACHED"
+        );
+        assert!(
+            algo.or_branch_open_count > 0,
+            "query root B must open its own OR branch"
+        );
+
+        // Running A creates a B successor that hits the satisfiable expander
+        // cache written by root B and absorbs B's disjunction without branching.
+        reset_classification_probe_env(&mut algo, &mut ctx, &bridged, false, false);
+        arm_cache(&mut algo);
+        next_id = 1_000;
+        let (_, a_auth, a_root) =
+            bridged_classify_subject_with_root(&mut algo, &mut ctx, &bridged, &mut next_id, a, n)
+                .expect("A read-off");
+        assert!(
+            !ctx.process_context()
+                .node(a_root)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                ),
+            "query root A must never become PRF_SATISFIABLECACHED"
+        );
+        assert_eq!(
+            algo.or_branch_open_count, 0,
+            "cached successor B must absorb its disjunction instead of branching"
+        );
+        assert!(
+            algo.saturation_cached_absorbed_disjunction_count > 0,
+            "cached successor B must record an absorbed disjunction"
+        );
+        assert!(
+            !a_auth,
+            "a read-off with an absorbed cached disjunction must not be marked authoritative"
+        );
     }
 
     #[test]

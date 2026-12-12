@@ -79,12 +79,25 @@ pub struct Realization {
 /// not named individuals and are skipped. Annotation values are IRIs, not
 /// individuals.
 pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
+    let active_skolems = crate::frontend::lenient::active_skolem_anon_iris();
+    let prefixes = if !active_skolems.is_empty() {
+        crate::frontend::fresh_iri::parse_prefixes(text)
+    } else {
+        Vec::new()
+    };
     let mut seen: HashSet<&str> = HashSet::new();
     let mut ordered: Vec<String> = Vec::new();
     crate::frontend::parse::for_each_ontology_child(text, |node| {
         let mut found = Vec::new();
         individuals_in(node, &mut found);
         for token in found {
+            if !active_skolems.is_empty() {
+                let full = crate::frontend::fresh_iri::expand_token(token, &prefixes)
+                    .unwrap_or_else(|| token.trim_matches(['<', '>']).to_string());
+                if active_skolems.contains(&full) {
+                    continue;
+                }
+            }
             if seen.insert(token) {
                 ordered.push(token.to_string());
             }
@@ -97,10 +110,7 @@ pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
 
 fn push_individual<'a>(node: Option<&&Node<'a>>, out: &mut Vec<&'a str>) {
     if let Some(Node::Atom(token)) = node.copied() {
-        if !token.starts_with('"')
-            && !token.starts_with("_:")
-            && !crate::frontend::lenient::is_skolem_anon_iri(token)
-        {
+        if !token.starts_with('"') && !token.starts_with("_:") {
             out.push(token);
         }
     }
@@ -118,9 +128,7 @@ fn individuals_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
         "Declaration" => {
             if let Some(Node::List("NamedIndividual", inner)) = plain.first().copied() {
                 if let Some(Node::Atom(token)) = inner.first() {
-                    if !token.starts_with("_:")
-                        && !crate::frontend::lenient::is_skolem_anon_iri(token)
-                    {
+                    if !token.starts_with("_:") {
                         out.push(token);
                     }
                 }
@@ -161,7 +169,25 @@ fn individuals_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
             push_individual(plain.first(), out);
             push_individual(plain.get(1), out);
         }
-        "BuiltInAtom" | "DataRangeAtom" => {}
+        "BuiltInAtom" => {
+            let mut i = 1;
+            while i < plain.len() {
+                if let Some((_, used)) = crate::frontend::parse::glue_literal(&plain, i) {
+                    i += used;
+                    continue;
+                }
+                if let Node::Atom(tok) = plain[i] {
+                    if !tok.starts_with(['"', '@'])
+                        && !tok.starts_with("^^")
+                        && (tok.starts_with('<') || tok.contains(':'))
+                    {
+                        push_individual(Some(&plain[i]), out);
+                    }
+                }
+                i += 1;
+            }
+        }
+        "DataRangeAtom" => {}
         _ => {
             for arg in &plain {
                 individuals_in(arg, out);

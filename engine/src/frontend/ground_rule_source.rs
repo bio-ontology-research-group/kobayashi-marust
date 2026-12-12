@@ -224,7 +224,20 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             scan.observe(node);
         }
     }).map_err(|e|e.0)?;
-    let names = profile.rule_individual_names().iter().map(|n|registry.short(n)).collect::<BTreeSet<_>>();
+    let active_skolems = super::lenient::active_skolem_anon_iris();
+    let source_prefixes = if !active_skolems.is_empty() {
+        super::fresh_iri::parse_prefixes(text)
+    } else {
+        Vec::new()
+    };
+    let names = profile
+        .rule_individual_names_excluding(&active_skolems, |raw| {
+            super::fresh_iri::expand_token(raw, &source_prefixes)
+                .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
+        })
+        .iter()
+        .map(|n| registry.short(n))
+        .collect::<BTreeSet<_>>();
     let source = profile.finish(text.len() as u64).source;
     if source.imports != 0 { return Err("ground-rule source imports require closure evidence".into()); }
     if source.rule_axioms == 0 && text.len() > 4 * 1024 * 1024 {
@@ -268,6 +281,11 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
     }
     let mut occupied: BTreeSet<_> = registry.owned_names().into_iter().collect();
     occupied.extend(super::sexpr::tokens(text).map(super::iri::short_base));
+    for iri in super::fresh_iri::used_full_iris_with_prefix(text, "urn:km:ground-rule#") {
+        if let Some(local) = iri.strip_prefix("urn:km:ground-rule#") {
+            occupied.insert(local.to_string());
+        }
+    }
     // Keep concrete restrictions in independently checked source definitions.
     // The grounded object joins then refer to atomic classes, without moving a
     // datatype expression into an unsupported compound source-axiom position.
@@ -285,6 +303,27 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             }).clone();
             alias_definitions.insert(alias.clone(), c.clone());
             *c=Concept::Name(alias);
+        }
+    }
+    // Every rule constant individual must belong to the named domain collected
+    // by `SourceProfileBuilder`. Fail closed before `rule_chains` or any other
+    // compiler can consume a rule that omits a constant from `ObjectOneOf`.
+    for rule in &rules {
+        if let Axiom::Rule(body, head) = rule {
+            for atom in body.iter().chain(head.iter()) {
+                let ind_terms: &[&super::syntax::RuleTerm] = match atom {
+                    RuleAtom::Class(_, a) => &[a],
+                    RuleAtom::Role(_, a, b) | RuleAtom::Same(a, b) | RuleAtom::Diff(a, b) => &[a, b],
+                    _ => &[],
+                };
+                for term in ind_terms {
+                    if let super::syntax::RuleTerm::Ind(ind) = term {
+                        if !names.contains(ind) {
+                            return Err("rule constant missing from named domain".into());
+                        }
+                    }
+                }
+            }
         }
     }
     // Rules with one object-property head atom and a tree-shaped body become
@@ -317,19 +356,60 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
         }
         if !candidates.is_empty() {
             let source_name = |n: &str| -> Option<String> {
-                if n.starts_with("__ground_chain_") { return Some(format!("<urn:km:ground-rule#{n}>")) }
+                if n == chain_guard || chain_fresh.iter().any(|f| f == n) {
+                    return Some(format!("<urn:km:ground-rule#{n}>"));
+                }
                 if !registry.is_named_iri(n) { return None }
                 let iri = registry.full_iri(n);
                 if iri.contains("://") || iri.starts_with("urn:") { Some(format!("<{iri}>")) }
                 else if iri.contains(':') { Some(iri) } else { None }
             };
+            fn collect_has_self<'a>(c: &'a Concept, out: &mut Vec<&'a Role>) {
+                match c {
+                    Concept::HasSelf(r) => out.push(r),
+                    Concept::Not(inner)
+                    | Concept::Exists(_, inner)
+                    | Concept::Forall(_, inner)
+                    | Concept::AtLeast(_, _, inner)
+                    | Concept::AtMost(_, _, inner) => collect_has_self(inner, out),
+                    Concept::And(cs) | Concept::Or(cs) => {
+                        for d in cs {
+                            collect_has_self(d, out);
+                        }
+                    }
+                    Concept::Top | Concept::Bottom | Concept::Name(_) | Concept::Nominal(_) => {}
+                }
+            }
             let chain_text = |chain: &super::rule_chains::ChainRule| -> Option<String> {
                 let steps: Option<Vec<String>> = chain.chain.iter().map(|r| match r {
                     Role::Name(n) => source_name(n),
                     Role::Inverse(n) => source_name(n).map(|n| format!("ObjectInverseOf({n})")),
                     Role::Universal => None,
                 }).collect();
-                Some(format!("SubObjectPropertyOf(ObjectPropertyChain({}) {})", steps?.join(" "), source_name(&chain.head)?))
+                let mut axioms = format!(
+                    "SubObjectPropertyOf(ObjectPropertyChain({}) {})\n",
+                    steps?.join(" "),
+                    source_name(&chain.head)?
+                );
+                // `rule_chains` compiles `r(?x, ?x)` into `ObjectHasSelf(r)`
+                // inside `chain.loops`; include every emitted `ObjectHasSelf`
+                // in the role-conformance trial so non-simple roles (transitive,
+                // property-chain targets, superproperties thereof, or targets
+                // of other chain rules) are rejected cleanly and left to
+                // `ground_rules`.
+                let mut self_roles = Vec::new();
+                for (_, class) in &chain.loops {
+                    collect_has_self(class, &mut self_roles);
+                }
+                for r in self_roles {
+                    let rendered = match r {
+                        Role::Name(n) => source_name(n)?,
+                        Role::Inverse(n) => format!("ObjectInverseOf({})", source_name(n)?),
+                        Role::Universal => "owl:topObjectProperty".to_string(),
+                    };
+                    axioms.push_str(&format!("SubClassOf(owl:Thing ObjectHasSelf({rendered}))\n"));
+                }
+                Some(axioms)
             };
             // The source axioms that the role checks read.
             fn role_relevant(node: &Node<'_>) -> bool {
@@ -353,15 +433,16 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             if regular(&context) {
                 let mut accepted: BTreeSet<usize> = BTreeSet::new();
                 for (index, chain) in candidates {
-                    let Some(axiom) = chain_text(&chain) else { continue };
-                    let trial = format!("{context}{axiom}\n");
+                    let Some(axioms) = chain_text(&chain) else { continue };
+                    let trial = format!("{context}{axioms}");
                     if regular(&trial) {
                         context = trial;
                         accepted.insert(index);
                         chain_rules.push(chain);
                     } else if std::env::var_os("KM_TIMING").is_some() {
-                        eprintln!("KM_TIMING rule chain not admitted: {}: {axiom}",
-                            super::conformance::check_roles(&format!("{trial})\n"), &prefixes).err().unwrap_or_default());
+                        eprintln!("KM_TIMING rule chain not admitted: {}: {}",
+                            super::conformance::check_roles(&format!("{trial})\n"), &prefixes).err().unwrap_or_default(),
+                            axioms.trim());
                     }
                 }
                 let mut index = 0;
@@ -512,8 +593,22 @@ fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String
         Concept::Top=>"owl:Thing".into(), Concept::Bottom=>"owl:Nothing".into(),
         Concept::Name(n)=>name(n)?, Concept::Nominal(n)=>format!("ObjectOneOf({})",name(n)?),
         Concept::Not(c)=>format!("ObjectComplementOf({})",concept(c,name)?),
-        Concept::And(cs)|Concept::Or(cs)=>format!("{}({})",if matches!(c,Concept::And(_)){"ObjectIntersectionOf"}else{"ObjectUnionOf"},
-            cs.iter().map(|c|concept(c,name)).collect::<Result<Vec<_>,_>>()?.join(" ")),
+        Concept::And(cs) => match cs.len() {
+            0 => "owl:Thing".into(),
+            1 => concept(cs.iter().next().unwrap(), name)?,
+            _ => format!(
+                "ObjectIntersectionOf({})",
+                cs.iter().map(|c| concept(c, name)).collect::<Result<Vec<_>, _>>()?.join(" ")
+            ),
+        },
+        Concept::Or(cs) => match cs.len() {
+            0 => "owl:Nothing".into(),
+            1 => concept(cs.iter().next().unwrap(), name)?,
+            _ => format!(
+                "ObjectUnionOf({})",
+                cs.iter().map(|c| concept(c, name)).collect::<Result<Vec<_>, _>>()?.join(" ")
+            ),
+        },
         Concept::Exists(Role::Name(r),f) if matches!(f.as_ref(),Concept::Name(n) if n.starts_with("__dt__val__"))=> {
             let Concept::Name(n)=f.as_ref() else {unreachable!()};
             let literal=n.strip_prefix("__dt__val__").unwrap();
@@ -612,5 +707,73 @@ mod tests {
         }
         assert_eq!(definitions.len(), 4);
         assert_eq!(next, 7);
+    }
+
+    #[test]
+    fn single_individual_rule_compiles_without_unary_object_union() {
+        let _test_env = crate::test_env::read();
+        let source = r#"Prefix(:=<http://ex.org/t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/t>
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:rf))
+Declaration(NamedIndividual(:a))
+ReflexiveObjectProperty(:rf)
+SubClassOf(:Bad owl:Nothing)
+DLSafeRule(Body(ObjectPropertyAtom(:rf Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))
+)"#;
+        let compiled = compile(source, 16).expect("single-individual rule compiles");
+        assert!(!compiled.text.contains("DLSafeRule("));
+        let mut reg = IriRegistry::new();
+        let parsed = parse::parse_axioms(&mut reg, &compiled.text)
+            .expect("compiled source must parse as valid OWL 2");
+        assert_eq!(parsed.rules().count(), 0);
+    }
+
+    #[test]
+    fn rule_chain_includes_rule_only_constant_in_domain_guard() {
+        let _test_env = crate::test_env::read();
+        let source = r#"Prefix(:=<http://ex.org/t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/t>
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:p))
+Declaration(ObjectProperty(:q))
+ReflexiveObjectProperty(:p)
+SubClassOf(:Bad owl:Nothing)
+SubClassOf(owl:Thing ObjectAllValuesFrom(:q :Bad))
+DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y)) ObjectPropertyAtom(:p Variable(:x) :c)) Head(ObjectPropertyAtom(:q Variable(:x) Variable(:y))))
+)"#;
+        let compiled = compile(source, 16).expect("rule-only constant chain rule compiles");
+        assert!(!compiled.text.contains("DLSafeRule("));
+        assert!(compiled.text.contains("ObjectOneOf(:c)"), "{}", compiled.text);
+        assert!(compiled.text.contains("ObjectPropertyChain("), "{}", compiled.text);
+        super::super::conformance::check_source(&compiled.text)
+            .expect("compiled source must satisfy OWL 2 DL conformance");
+    }
+
+    #[test]
+    fn rule_chain_rejects_has_self_on_non_simple_role_and_falls_back_to_grounding() {
+        let _test_env = crate::test_env::read();
+        let source = r#"Prefix(:=<http://ex.org/t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/t>
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:p))
+Declaration(ObjectProperty(:q))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+TransitiveObjectProperty(:r)
+ObjectPropertyAssertion(:r :a :b)
+ObjectPropertyAssertion(:r :b :a)
+ObjectPropertyAssertion(:p :a :b)
+NegativeObjectPropertyAssertion(:q :a :b)
+DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:x)) ObjectPropertyAtom(:p Variable(:x) Variable(:y))) Head(ObjectPropertyAtom(:q Variable(:x) Variable(:y))))
+)"#;
+        let compiled = compile(source, 100).expect("non-simple self atom falls back to ground_rules");
+        assert!(!compiled.text.contains("DLSafeRule("));
+        assert!(!compiled.text.contains("ObjectHasSelf(:r)"), "{}", compiled.text);
+        super::super::conformance::check_source(&compiled.text)
+            .expect("compiled source must satisfy OWL 2 DL conformance");
     }
 }

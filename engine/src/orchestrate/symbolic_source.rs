@@ -83,6 +83,8 @@ pub(super) fn classify_text(text: String) -> Result<ClassificationEvidence, Orch
             data_roles: source.data_roles.clone(),
             nominal_abox: source.nominal_abox.clone(),
             separable_abox_export: source.separable_abox_export.clone(),
+            synthetic_individuals: source.synthetic_individuals.clone(),
+            synthetic_roles: source.synthetic_roles.clone(),
         }
     });
     // The native input owns the complete source evidence now. Do not retain
