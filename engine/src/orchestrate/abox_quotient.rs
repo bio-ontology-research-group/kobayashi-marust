@@ -282,9 +282,19 @@ fn parse_document(text: &str) -> Result<Document<'_>, ()> {
                 if lexer.next()?.map(|t| t.1) != Some(Tok::Open) {
                     return Err(());
                 }
-                let (_, name) = lexer.next()?.ok_or(())?;
-                let Tok::Word(name) = name else { return Err(()) };
-                let name = name.strip_suffix(":=").ok_or(())?;
+                let (_, name_tok) = lexer.next()?.ok_or(())?;
+                let Tok::Word(name_raw) = name_tok else { return Err(()) };
+                let name = if let Some(n) = name_raw.strip_suffix(":=") {
+                    n
+                } else if let Some(n) = name_raw.strip_suffix(':') {
+                    let (_, eq_tok) = lexer.next()?.ok_or(())?;
+                    if eq_tok != Tok::Word("=") {
+                        return Err(());
+                    }
+                    n
+                } else {
+                    return Err(());
+                };
                 let (_, iri) = lexer.next()?.ok_or(())?;
                 let Tok::Iri(iri) = iri else { return Err(()) };
                 if lexer.next()?.map(|t| t.1) != Some(Tok::Close) {

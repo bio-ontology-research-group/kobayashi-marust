@@ -141,17 +141,12 @@ pub(crate) fn check_operands(node: &Node) -> Result<(), OutOfFragment> {
     }
     let operands = strip_annotations(args);
     if let Some((min, max, atoms)) = operand_spec(head) {
-        // Logical operands: a literal and its `^^dt` / `@lang` suffix are one.
+        // Logical operands: a literal and its `^^ dt` / `@lang` suffix are one.
         let mut glued: SmallVec<[&Node; 4]> = SmallVec::new();
         let mut i = 0;
         while i < operands.len() {
             glued.push(operands[i]);
-            let literal = operands[i].as_atom().is_some_and(|t| t.starts_with('"'));
-            let suffix = operands
-                .get(i + 1)
-                .and_then(|n| n.as_atom())
-                .is_some_and(|t| t.starts_with("^^") || t.starts_with('@'));
-            i += if literal && suffix { 2 } else { 1 };
+            i += literal_operand_span(&operands, i);
         }
         let n = glued.len();
         if n < min || n > max {
@@ -295,19 +290,51 @@ fn role_cls(reg: &mut IriRegistry, node: &Node) -> Result<Role, OutOfFragment> {
     }
 }
 
-/// The tokeniser ends a string token at its closing quote, so a typed or
-/// language-tagged literal `"lex"^^dt` / `"lex"@lang` arrives as TWO sibling
-/// atoms.  Re-glue them: returns the joined literal when `args[i]` is a
-/// string atom whose successor is a `^^`/`@` suffix (and how many atoms were
-/// consumed).
+/// Number of sibling AST atoms consumed by a literal at `args[i]` (including
+/// any `^^ dt`, `^ ^ dt`, `^^dt`, or `@lang` suffix). Returns `1` when
+/// `args[i]` is not a string literal or has no datatype/language suffix.
+pub(crate) fn literal_operand_span(args: &[&Node], i: usize) -> usize {
+    let Some(first) = args.get(i).and_then(|n| n.as_atom()) else {
+        return 1;
+    };
+    if !first.starts_with('"') {
+        return 1;
+    }
+    match args.get(i + 1).and_then(|n| n.as_atom()) {
+        Some("^^") if args.get(i + 2).and_then(|n| n.as_atom()).is_some() => 3,
+        Some("^")
+            if args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
+                && args.get(i + 3).and_then(|n| n.as_atom()).is_some() =>
+        {
+            4
+        }
+        Some(next) if (next.starts_with("^^") && next.len() > 2) || next.starts_with('@') => 2,
+        _ => 1,
+    }
+}
+
+/// The tokeniser emits a string literal and its datatype/language suffix as
+/// sibling atoms (`"lex"`, `"^^"`, `dt` or `"lex"`, `@lang`). Re-glue them
+/// into one canonical literal string (`"lex"^^dt` / `"lex"@lang` / `"lex"`)
+/// and return how many atoms were consumed.
 pub(crate) fn glue_literal(args: &[&Node], i: usize) -> Option<(String, usize)> {
     let first = args.get(i)?.as_atom()?;
     if !first.starts_with('"') {
         return None;
     }
     if let Some(next) = args.get(i + 1).and_then(|n| n.as_atom()) {
-        if next.starts_with("^^") || next.starts_with('@') {
-            return Some((format!("{}{}", first, next), 2));
+        if next == "^^" {
+            if let Some(dt) = args.get(i + 2).and_then(|n| n.as_atom()) {
+                return Some((format!("{first}^^{dt}"), 3));
+            }
+        } else if next == "^"
+            && args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
+        {
+            if let Some(dt) = args.get(i + 3).and_then(|n| n.as_atom()) {
+                return Some((format!("{first}^^{dt}"), 4));
+            }
+        } else if (next.starts_with("^^") && next.len() > 2) || next.starts_with('@') {
+            return Some((format!("{first}{next}"), 2));
         }
     }
     Some((first.to_string(), 1))
@@ -327,18 +354,27 @@ pub(crate) fn glue_literal_resolved(
     if !first.starts_with('"') {
         return None;
     }
+    let resolve_dt = |dt: &str| match super::iri::resolve_token(dt, prefixes) {
+        Some(abs) => format!(
+            "{first}^^{}",
+            super::datatypes::canonical_literal_datatype_token(abs.as_ref())
+        ),
+        None => format!("{first}^^{dt}"),
+    };
     if let Some(next) = args.get(i + 1).and_then(|n| n.as_atom()) {
-        if let Some(dt) = next.strip_prefix("^^") {
-            let resolved = match super::iri::resolve_token(dt, prefixes) {
-                Some(abs) => format!(
-                    "{first}^^{}",
-                    super::datatypes::canonical_literal_datatype_token(abs.as_ref())
-                ),
-                None => format!("{first}{next}"),
-            };
-            return Some((resolved, 2));
-        }
-        if next.starts_with('@') {
+        if next == "^^" {
+            if let Some(dt) = args.get(i + 2).and_then(|n| n.as_atom()) {
+                return Some((resolve_dt(dt), 3));
+            }
+        } else if next == "^"
+            && args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
+        {
+            if let Some(dt) = args.get(i + 3).and_then(|n| n.as_atom()) {
+                return Some((resolve_dt(dt), 4));
+            }
+        } else if let Some(dt) = next.strip_prefix("^^").filter(|s| !s.is_empty()) {
+            return Some((resolve_dt(dt), 2));
+        } else if next.starts_with('@') {
             return Some((format!("{first}{next}"), 2));
         }
     }

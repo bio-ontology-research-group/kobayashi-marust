@@ -129,11 +129,21 @@ impl SourceAbbrev {
         let mut spellings: FxHashMap<String, Spelling> = FxHashMap::default();
         let mut abbrev_seen: FxHashSet<&str> = FxHashSet::default();
 
+        let mut skip_datatype_after_caret = false;
         let walk = iri::for_each_logical_token(text, |token| {
-            // Skip literals, language tags, typed-literal datatype suffixes,
-            // and blank nodes: only named classes, properties, and individuals
-            // appear in reasoning output.
+            // Skip literals, language tags, typed-literal datatype suffixes
+            // (`^^` followed by datatype token), and blank nodes: only named
+            // classes, properties, and individuals appear in reasoning output.
+            if token == "^^" || token == "^" {
+                skip_datatype_after_caret = true;
+                return;
+            }
+            if skip_datatype_after_caret {
+                skip_datatype_after_caret = false;
+                return;
+            }
             if token.is_empty()
+                || token == "="
                 || token.starts_with(['"', '@'])
                 || token.starts_with("_:")
                 || token.starts_with("^^")

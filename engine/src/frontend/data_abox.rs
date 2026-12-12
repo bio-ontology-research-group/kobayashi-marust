@@ -123,9 +123,14 @@ fn dtype_local(tok: &str) -> Option<&str> {
     }
 }
 
-/// A literal split into lexical form and tag. The tokeniser ends a quoted
-/// string at its closing quote, so `"lex"@lang` / `"lex"^^dt` arrive as TWO
-/// atoms: the quoted token and a suffix atom (`@lang` / `^^dt`).
+/// Suffix of a parsed string literal (`@lang` or `^^ dt`).
+#[derive(Clone, Copy, Debug)]
+enum LitSuffix<'a> {
+    Lang(&'a str),
+    Datatype(&'a str),
+}
+
+/// A literal split into lexical form and tag.
 #[derive(Debug)]
 enum Lit<'a> {
     Plain(&'a str),          // "lex" == "lex"^^xsd:string in OWL 2
@@ -133,20 +138,15 @@ enum Lit<'a> {
     Typed(&'a str, &'a str), // (lex, datatype token)
 }
 
-fn parse_lit<'b>(tok: &'b str, suffix: Option<&'b str>) -> Option<Lit<'b>> {
+fn parse_lit<'b>(tok: &'b str, suffix: Option<LitSuffix<'b>>) -> Option<Lit<'b>> {
     if tok.len() < 2 || !tok.starts_with('"') || !tok.ends_with('"') {
         return None;
     }
     let lex = &tok[1..tok.len() - 1];
     match suffix {
         None => Some(Lit::Plain(lex)),
-        Some(s) => {
-            if let Some(dt) = s.strip_prefix("^^") {
-                Some(Lit::Typed(lex, dt))
-            } else {
-                s.strip_prefix('@').map(|lang| Lit::Lang(lex, lang))
-            }
-        }
+        Some(LitSuffix::Datatype(dt)) => Some(Lit::Typed(lex, dt)),
+        Some(LitSuffix::Lang(lang)) => Some(Lit::Lang(lex, lang)),
     }
 }
 
@@ -366,8 +366,8 @@ pub struct DataAbox<'a> {
     functional: HashSet<&'a str>,
     /// SubDataPropertyOf edges: sub -> direct supers
     supers: HashMap<&'a str, Vec<&'a str>>,
-    /// (property, individual, literal-token, suffix atom `@lang`/`^^dt`)
-    assertions: Vec<(&'a str, &'a str, &'a str, Option<&'a str>)>,
+    /// (property, individual, literal-token, optional suffix `@lang`/`^^ dt`)
+    assertions: Vec<(&'a str, &'a str, &'a str, Option<LitSuffix<'a>>)>,
     /// data at-most-1 constraints from `C ⊑ ≤1 P` / `C ⊑ =1 P` (class, prop)
     dmax1: Vec<(&'a str, &'a str)>,
     // ---- ground object-level data for ≤1-driven individual merging ----
@@ -627,10 +627,18 @@ impl<'a> DataAbox<'a> {
                     args.get(1).map(|n| n.as_atom()),
                     args.get(2).map(|n| n.as_atom()),
                 ) {
-                    let suffix = args
-                        .get(3)
-                        .and_then(|n| n.as_atom())
-                        .filter(|s| s.starts_with('@') || s.starts_with("^^"));
+                    let suffix = match args.get(3).and_then(|n| n.as_atom()) {
+                        Some(s) if s.starts_with('@') => Some(LitSuffix::Lang(&s[1..])),
+                        Some("^^") => args.get(4).and_then(|n| n.as_atom()).map(LitSuffix::Datatype),
+                        Some("^") if args.get(4).and_then(|n| n.as_atom()) == Some("^") => {
+                            args.get(5).and_then(|n| n.as_atom()).map(LitSuffix::Datatype)
+                        }
+                        Some(s) => s
+                            .strip_prefix("^^")
+                            .filter(|d| !d.is_empty())
+                            .map(LitSuffix::Datatype),
+                        None => None,
+                    };
                     self.assertions.push((p, i, l, suffix));
                 } else {
                     self.global_omission_unsafe = true;

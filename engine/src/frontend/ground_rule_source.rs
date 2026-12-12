@@ -28,7 +28,33 @@ static CACHED_GROUNDED_SOURCE: Mutex<
 fn render(node: &Node<'_>) -> String {
     match node {
         Node::Atom(s) => s.to_string(),
-        Node::List(h,args) => format!("{h}({})", args.iter().map(render).collect::<Vec<_>>().join(" ")),
+        Node::List("Prefix", args) if args.iter().all(|a| a.as_atom().is_some()) => {
+            format!(
+                "Prefix({})",
+                args.iter().filter_map(Node::as_atom).collect::<String>()
+            )
+        }
+        Node::List(h, args) => {
+            let refs: Vec<&Node<'_>> = args.iter().collect();
+            let mut out = format!("{h}(");
+            let mut i = 0;
+            let mut first = true;
+            while i < refs.len() {
+                if !first {
+                    out.push(' ');
+                }
+                first = false;
+                if let Some((glued, used)) = super::parse::glue_literal(&refs, i) {
+                    out.push_str(&glued);
+                    i += used;
+                } else {
+                    out.push_str(&render(refs[i]));
+                    i += 1;
+                }
+            }
+            out.push(')');
+            out
+        }
     }
 }
 

@@ -518,28 +518,29 @@ fn render_node(node: &Node<'_>) -> String {
         Node::List(head, args) => {
             let mut out = String::from(*head);
             out.push('(');
+            if *head == "Prefix" && args.iter().all(|a| a.as_atom().is_some()) {
+                for arg in args {
+                    if let Node::Atom(atom) = arg {
+                        out.push_str(atom);
+                    }
+                }
+                out.push(')');
+                return out;
+            }
+            let refs: Vec<&Node<'_>> = args.iter().collect();
             let mut index = 0usize;
             let mut first = true;
-            while index < args.len() {
+            while index < refs.len() {
                 if !first {
                     out.push(' ');
                 }
                 first = false;
-                if let Node::Atom(literal) = &args[index] {
-                    if literal.starts_with('"') {
-                        out.push_str(literal);
-                        if let Some(Node::Atom(suffix)) = args.get(index + 1) {
-                            if suffix.starts_with("^^") || suffix.starts_with('@') {
-                                out.push_str(suffix);
-                                index += 2;
-                                continue;
-                            }
-                        }
-                        index += 1;
-                        continue;
-                    }
+                if let Some((glued, used)) = crate::frontend::parse::glue_literal(&refs, index) {
+                    out.push_str(&glued);
+                    index += used;
+                    continue;
                 }
-                out.push_str(&render_node(&args[index]));
+                out.push_str(&render_node(refs[index]));
                 index += 1;
             }
             out.push(')');

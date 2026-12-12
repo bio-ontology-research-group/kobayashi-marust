@@ -119,9 +119,12 @@ const CLASS: [u8; 256] = {
     let mut t = [0u8; 256];
     let mut b = 0;
     while b < 256 {
-        if matches!(b, 0x09..=0x0D | 0x20 | 0x85 | 0xA0) {
+        if matches!(b, 0x09 | 0x0A | 0x0D | 0x20) {
             t[b] = WS | END;
-        } else if b == b'(' as usize || b == b')' as usize {
+        } else if matches!(
+            b as u8,
+            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
+        ) {
             t[b] = END;
         }
         b += 1;
@@ -150,12 +153,18 @@ fn lex(b: &[u8], mut i: usize) -> Option<(usize, usize)> {
             return Some((s, i));
         }
         if c == b'#' {
-            while i < n && b[i] != b'\n' {
+            while i < n && b[i] != b'\n' && b[i] != b'\r' {
                 i += 1;
             }
             continue;
         }
-        if c == b'(' || c == b')' {
+        if c == b'(' || c == b')' || c == b'=' {
+            return Some((i, i + 1));
+        }
+        if c == b'^' {
+            if b.get(i + 1) == Some(&b'^') {
+                return Some((i, i + 2));
+            }
             return Some((i, i + 1));
         }
         if c == b'"' {
@@ -730,8 +739,9 @@ impl Builder<'_> {
             ("ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion", 3) =>
                 self.individual(a[1]) && self.individual(a[2]) && self.collect_local_role(a[0], out),
             ("DataPropertyAssertion" | "NegativeDataPropertyAssertion", n)
-                if (n == 3 || n == 4 && a[3].as_atom().is_some_and(|s| s.starts_with("^^") || s.starts_with('@')))
-                    && a[2].as_atom().is_some_and(|s| s.starts_with('"') && s.ends_with('"')) =>
+                if n >= 3
+                    && a[2].as_atom().is_some_and(|s| s.starts_with('"') && s.ends_with('"'))
+                    && 2 + crate::frontend::parse::literal_operand_span(a, 2) == n =>
                 self.individual(a[1]) && matches!(a[0], Node::Atom(_)) && self.collect_local_role(a[0], out),
             ("SameIndividual" | "DifferentIndividuals", n) if n >= 2 =>
                 a.iter().all(|n| self.individual(n)),

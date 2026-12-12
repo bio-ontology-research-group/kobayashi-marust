@@ -946,15 +946,30 @@ pub(super) fn desugar_domain_range(text: &str) -> Result<String, Decline> {
             crate::frontend::sexpr::Node::List(head, args) => {
                 out.push_str(head);
                 out.push('(');
-                for (i, arg) in args.iter().enumerate() {
-                    let glue = i > 0
-                        && arg
-                            .as_atom()
-                            .is_some_and(|s| s.starts_with('@') || s.starts_with("^^"));
-                    if i > 0 && !glue {
+                if *head == "Prefix" && args.iter().all(|a| a.as_atom().is_some()) {
+                    for arg in args {
+                        if let Some(s) = arg.as_atom() {
+                            out.push_str(s);
+                        }
+                    }
+                    out.push(')');
+                    return;
+                }
+                let refs: Vec<&crate::frontend::sexpr::Node<'_>> = args.iter().collect();
+                let mut i = 0;
+                let mut first = true;
+                while i < refs.len() {
+                    if !first {
                         out.push(' ');
                     }
-                    render(arg, out);
+                    first = false;
+                    if let Some((glued, used)) = crate::frontend::parse::glue_literal(&refs, i) {
+                        out.push_str(&glued);
+                        i += used;
+                    } else {
+                        render(refs[i], out);
+                        i += 1;
+                    }
                 }
                 out.push(')');
             }

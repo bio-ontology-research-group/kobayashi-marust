@@ -413,9 +413,20 @@ pub fn check_literal_datatypes(text: &str) -> Result<(), String> {
             stream.next();
             continue;
         }
-        let Some(datatype) = suffix.strip_prefix("^^") else { continue };
-        stream.next();
-        let datatype = if datatype.is_empty() { stream.next().unwrap_or("") } else { datatype };
+        let datatype = if let Some(rest) = suffix.strip_prefix("^^") {
+            stream.next();
+            if rest.is_empty() { stream.next().unwrap_or("") } else { rest }
+        } else if suffix == "^" {
+            stream.next();
+            if stream.peek().copied() == Some("^") {
+                stream.next();
+                stream.next().unwrap_or("")
+            } else {
+                continue;
+            }
+        } else {
+            continue;
+        };
         let expanded = expand(datatype, &prefixes);
         if expanded == "http://www.w3.org/2000/01/rdf-schema#Literal" {
             if unknown_datatypes_free() {
