@@ -773,7 +773,7 @@ impl SaturationNodeExpansionCacheHandler {
         true
     }
 
-    fn has_tight_at_most_restriction(
+    pub(super) fn has_tight_at_most_restriction(
         individual_process_node: NodeId,
         con_des: ConDescId,
         calc_alg_context: &CalculationAlgorithmContextBase,
@@ -806,6 +806,24 @@ impl SaturationNodeExpansionCacheHandler {
                 }
             }
             con_des_it = descriptor.get_next_concept_descriptor();
+        }
+        // Also check functional role flags directly on the node's own outgoing
+        // role links (`role.is_functional()` with `link_count >= 1`) so an
+        // unmaterialized `FunctionalObjectProperty` cannot miss tight-atmost
+        // detection at expansion-cache write time without tainting ancestors.
+        let role_succ_hash = process_context
+            .node(individual_process_node)
+            .use_reapply_role_succ_hash;
+        if role_succ_hash.is_some() {
+            let arenas = calc_alg_context.ontology_arenas();
+            for (&role, data) in &process_context
+                .role_succ_hash(role_succ_hash)
+                .role_successor_data_hash
+            {
+                if data.link_count >= 1 && arenas.role(role).is_functional() {
+                    return true;
+                }
+            }
         }
         false
     }

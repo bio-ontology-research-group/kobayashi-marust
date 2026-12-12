@@ -29429,3 +29429,42 @@ fn a27_u16_nominal_cache_invalidation_rearms_blocking_retest() {
         "nominal cache invalidation must re-arm PRF_BLOCKINGRETESTDUEDIRECTMODIFIED"
     );
 }
+
+#[test]
+fn a27_satexp_has_tight_at_most_detects_functional_role_link() {
+    let _test_env = crate::test_env::read();
+    use super::super::model::role::Role;
+    use super::sat_node_exp_handler::SaturationNodeExpansionCacheHandler;
+
+    let mut env = build_env();
+    let parent = env.root;
+    let child = attach_deeper_child(&mut env, parent, 9401, 1);
+    let func_role = {
+        let mut r = Role::new();
+        r.set_role_tag(9402).set_functional(true);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    assert!(
+        !SaturationNodeExpansionCacheHandler::has_tight_at_most_restriction(
+            parent,
+            ConDescId::NONE,
+            &env.ctx,
+        ),
+        "no outgoing functional edge must not mark tight at-most"
+    );
+    let _ = env.algo.ht_install_role_successor_edge(
+        parent,
+        child,
+        func_role,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
+    assert!(
+        SaturationNodeExpansionCacheHandler::has_tight_at_most_restriction(
+            parent,
+            ConDescId::NONE,
+            &env.ctx,
+        ),
+        "outgoing edge on functional role must mark tight at-most even without CCATMOST in label"
+    );
+}

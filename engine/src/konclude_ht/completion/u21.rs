@@ -1378,11 +1378,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 let sat_has_nominal_conn = sat_flags
                                     & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGNOMINALCONNECTION
                                     != 0;
-                                let sat_card_problematic = sat_flags
-                                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC
-                                    != 0;
-                                let succ_creation_disallowed =
-                                    has_tight_at_most_restriction || sat_card_problematic;
+                                // An `expansion.is_some()` hit is a completion-verified
+                                // `AssociatedConceptExpansion` whose own
+                                // `has_tight_at_most_restriction` already tests every local
+                                // at-most and functional role on the completed node
+                                // (`sat_node_exp_handler.rs`). Do NOT OR in the saturation
+                                // node's indirect `INDSATFLAGCARDINALITYPROPLEMATIC`, which
+                                // propagates up from unrelated descendants and disables
+                                // successor-creation caching across large OBO hierarchies
+                                // (`xpo`, `ecto`, `hp`). The unexpanded fast path below
+                                // (`expansion.is_none()`) continues to check
+                                // `INDSATFLAGCARDINALITYPROPLEMATIC`.
+                                let succ_creation_disallowed = has_tight_at_most_restriction;
                                 if (dependent_nominal_set.is_some() || sat_has_nominal_conn)
                                     && !self.conf_saturation_caching_with_nominals
                                 {
