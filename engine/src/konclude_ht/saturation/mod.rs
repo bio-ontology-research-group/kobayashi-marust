@@ -55,13 +55,16 @@ pub(crate) fn saturation_budget_seconds(concepts: i64) -> u64 {
 }
 
 /// Default ceiling on the saturation worker's resident memory (KiB) when
-/// `KM_HT_SATURATION_RSS_GB` is unset: 72% of the process's cgroup/physical
-/// usable memory, capped at 48 GiB so large ontologies whose saturation graphs
-/// fit well inside a 64 GiB budget (e.g. mondo ~36 GiB, pbpko ~12 GiB)
-/// complete normally while unbounded saturation growth aborts cleanly before
-/// exhausting the host or process-tree memory cap and falls back to exact
-/// completion.
-const DEFAULT_SATURATION_RSS_CAP_KIB: u64 = 48 * 1024 * 1024;
+/// `KM_HT_SATURATION_RSS_GB` is unset: 56% of the process's cgroup/physical
+/// usable memory, capped at 38 GiB. Keeping this strictly below the race
+/// supervisor's `ht_memory_cap_bytes` (60% of usable memory: 42 GiB on a
+/// 70 GiB Slurm job, 38.4 GiB on a 64 GiB cgroup, 12 GiB on a 20 GiB cgroup)
+/// ensures unbounded saturation growth (e.g. `phipo` after `idle_rules`
+/// removes its rules and enters `race.rs`) aborts cleanly inside the HT worker,
+/// frees its arenas, and falls back to exact completion before `race.rs` kills
+/// the HT worker, while leaving headroom above `mondo`'s ~34.3 GiB saturation
+/// peak on 64 GiB+ allocations.
+const DEFAULT_SATURATION_RSS_CAP_KIB: u64 = 38 * 1024 * 1024;
 
 pub(crate) fn compute_saturation_rss_limit_kib(
     env_gb: Option<&str>,
@@ -78,7 +81,7 @@ pub(crate) fn compute_saturation_rss_limit_kib(
         }
     }
     let usable = usable_bytes?;
-    let share_kib = ((u128::from(usable) * 72 / 100) / 1024) as u64;
+    let share_kib = ((u128::from(usable) * 56 / 100) / 1024) as u64;
     if share_kib == 0 {
         return None;
     }
@@ -173,19 +176,20 @@ mod rss_limit_tests {
     use super::{compute_saturation_rss_limit_kib, DEFAULT_SATURATION_RSS_CAP_KIB};
 
     #[test]
-    fn default_rss_limit_scales_with_usable_memory_and_caps_at_48_gib() {
+    fn default_rss_limit_scales_below_ht_race_cap_and_caps_at_38_gib() {
         let gib = 1024u64 * 1024 * 1024;
-        // 20 GiB container -> 72% = 14.4 GiB
+        // 20 GiB container -> 56% = 11.2 GiB (< 12 GiB HT race cap)
         assert_eq!(
             compute_saturation_rss_limit_kib(None, Some(20 * gib)),
-            Some((20u64 * 1024 * 1024 * 72) / 100)
+            Some((20u64 * 1024 * 1024 * 56) / 100)
         );
-        // 64 GiB container -> 72% = 46.08 GiB
+        // 64 GiB container -> 56% = 35.84 GiB (> 34.3 GiB mondo, < 38.4 GiB HT race cap)
         assert_eq!(
             compute_saturation_rss_limit_kib(None, Some(64 * gib)),
-            Some((64u64 * 1024 * 1024 * 72) / 100)
+            Some((64u64 * 1024 * 1024 * 56) / 100)
         );
-        // 70 GiB Slurm allocation and 512 GiB uncapped node both cap at 48 GiB
+        // 70 GiB Slurm allocation (56% = 39.2 GiB) and 512 GiB uncapped node both cap at 38 GiB
+        // (< 42 GiB HT race cap on 70 GiB)
         assert_eq!(
             compute_saturation_rss_limit_kib(None, Some(70 * gib)),
             Some(DEFAULT_SATURATION_RSS_CAP_KIB)
