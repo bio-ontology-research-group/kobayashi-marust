@@ -701,14 +701,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     // its positive polarity (`negated = false`), NOT the
                                     // polarity-blind `contains_individual_node_concepts` overload
                                     // which also returns true when `¬C` is in the successor's label.
-                                    if op_linker.is_empty()
-                                        || self.contains_individual_node_concepts_negated(
+                                    // Under the section 25 negative-control switch
+                                    // `KM_HT_NO_SAT578_FIX=1`, restore the legacy polarity-blind
+                                    // check so `bridge_satcache` negative control on `sat1096min`
+                                    // still reaches the legacy absorption path.
+                                    let qualifier_matches = if op_linker.is_empty() {
+                                        true
+                                    } else if super::no_sat578_fix() {
+                                        self.contains_individual_node_concepts(
+                                            &mut succ_indi_node,
+                                            &op_linker,
+                                            calc_alg_context,
+                                        )
+                                    } else {
+                                        self.contains_individual_node_concepts_negated(
                                             &mut succ_indi_node,
                                             &op_linker,
                                             false,
                                             calc_alg_context,
                                         )
-                                    {
+                                    };
+                                    if qualifier_matches {
                                         min_role_cardinality += 1;
                                         if min_role_cardinality >= blocker_min_succ_cardinality {
                                             blocked = false;
