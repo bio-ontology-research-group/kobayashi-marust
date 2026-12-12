@@ -789,6 +789,7 @@ Ontology(<http://ex.org/d07>
   Declaration(DataProperty(ex:pattern))
   Declaration(NamedIndividual(:a))
   FunctionalDataProperty(:dp)
+  FunctionalDataProperty(ex:pattern)
   DataPropertyAssertion(:dp :a "InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)")
   DataPropertyAssertion(:dp :a "")
   DataPropertyAssertion(ex:pattern :a "a\\~b")

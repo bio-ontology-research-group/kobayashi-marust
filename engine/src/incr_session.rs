@@ -3741,7 +3741,7 @@ mod tests {
         let new = certificate_source("Declaration(ObjectProperty(:r)) ReflexiveObjectProperty(:r) SubClassOf(:B :E)");
         let mut session = early_support_session(&old);
         let mut tax = Taxonomy::empty();
-        let e=tax.id(":E"); let a=tax.id(":A");
+        let e=tax.id("urn:cert#E"); let a=tax.id("urn:cert#A");
         tax.rows[e as usize]=Some(vec![a].into());
         session.memo[0].taxonomy=Arc::new(tax);
         let before=(session.current,session.clock,session.memo.len());

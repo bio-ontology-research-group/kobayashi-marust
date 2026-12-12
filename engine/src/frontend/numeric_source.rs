@@ -11,8 +11,24 @@ fn canonical(s:&str,p:&Prefixes)->String {
     }
     s.into()
 }
+fn render_children(args:&[Node<'_>],p:&Prefixes)->Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        if args[i].as_atom() == Some("^^") {
+            if let Some(dt) = args.get(i + 1).and_then(Node::as_atom) {
+                out.push(format!("^^{}", canonical(dt, p)));
+                i += 2;
+                continue;
+            }
+        }
+        out.push(render(&args[i], p));
+        i += 1;
+    }
+    out
+}
 fn render(n:&Node<'_>,p:&Prefixes)->String {
-    match n {Node::Atom(s)=>canonical(s,p),Node::List(h,a)=>format!("{h}({})",a.iter().map(|n|render(n,p)).collect::<Vec<_>>().join(" "))}
+    match n {Node::Atom(s)=>canonical(s,p),Node::List(h,a)=>format!("{h}({})",render_children(a,p).join(" "))}
 }
 fn facet(n:&Node<'_>)->bool {match n {Node::List(h,a)=>*h=="DatatypeRestriction"||a.iter().any(facet),_=>false}}
 fn role_range<'a>(h:&str,a:&'a[Node<'a>])->Option<(usize,Option<&'a Node<'a>>)> {
@@ -107,7 +123,19 @@ fn rewrite(n:&Node<'_>,p:&Prefixes,plans:&BTreeMap<String,Plan>)->Result<String,
             return Ok(format!("{h}({})",out.join(" ")));
         }
     }
-    let mut out=args.iter().map(|n|rewrite(n,p,plans)).collect::<Result<Vec<_>,_>>()?;
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        if args[i].as_atom() == Some("^^") {
+            if let Some(dt) = args.get(i + 1).and_then(Node::as_atom) {
+                out.push(format!("^^{}", canonical(dt, p)));
+                i += 2;
+                continue;
+            }
+        }
+        out.push(rewrite(&args[i], p, plans)?);
+        i += 1;
+    }
     if *h=="Ontology" {for (role,plan) in plans {
         out.push(if plan.allowed.is_empty() {
             format!("SubClassOf(<http://www.w3.org/2002/07/owl#Thing> DataMaxCardinality(0 {role}))")
@@ -120,7 +148,8 @@ pub fn normalize(text:&str,limit:usize)->Result<Option<String>,String> {
     while parser.peek().is_some(){nodes.push(parser.parse()?);}
     let mut prefixes=Prefixes::from([("owl".into(),"http://www.w3.org/2002/07/owl#".into()),("xsd".into(),"http://www.w3.org/2001/XMLSchema#".into()),("rdfs".into(),"http://www.w3.org/2000/01/rdf-schema#".into())]);
     for n in &nodes {if let Node::List("Prefix",a)=n {
-        let spec=a.first().and_then(Node::as_atom).ok_or("bad prefix declaration")?;
+        let parts: Option<Vec<_>> = a.iter().map(Node::as_atom).collect();
+        let spec = parts.ok_or("bad prefix declaration")?.concat();
         let (prefix,iri)=spec.split_once(":=<").ok_or("bad prefix declaration")?;
         prefixes.insert(prefix.into(),iri.strip_suffix('>').ok_or("bad prefix IRI")?.into());
     }}
