@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01ci">
+  <Declaration><Class IRI="http://ex.org/d01ci#A"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#label"/>
+    <IRI>http://ex.org/d01ci#A</IRI>
+    <Literal xml:lang="en) SubClassOf(&lt;http://www.w3.org/2002/07/owl#Thing&gt; &lt;http://www.w3.org/2002/07/owl#Nothing&gt;) AnnotationAssertion(&lt;http://www.w3.org/2000/01/rdf-schema#label&gt; &lt;http://ex.org/d01ci#A&gt; &quot;y&quot;@en">hi</Literal>
+  </AnnotationAssertion>
+</Ontology>

@@ -1,0 +1,10 @@
+Prefix(:=<http://ex.org/d06#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d06>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  FunctionalDataProperty(:dp)
+  DataPropertyAssertion(:dp :a "5" ^ # invalid comment inside ^^
+  ^ xsd:integer)
+  DataPropertyAssertion(:dp :a "6" ^ ^ xsd:integer)
+)

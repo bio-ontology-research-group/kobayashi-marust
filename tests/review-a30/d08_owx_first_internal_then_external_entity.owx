@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY foo "http://ex.org/d08#">
+  <!ENTITY foo SYSTEM "file:///etc/passwd">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d08">
+  <Declaration><Class IRI="&foo;A"/></Declaration>
+  <Declaration><Class IRI="&foo;B"/></Declaration>
+  <SubClassOf><Class IRI="&foo;A"/><Class IRI="&foo;B"/></SubClassOf>
+</Ontology>

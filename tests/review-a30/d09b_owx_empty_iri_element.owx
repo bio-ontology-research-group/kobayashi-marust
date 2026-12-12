@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+          xml:base="http://ex.org/d09b#A"
+          ontologyIRI="http://ex.org/d09b">
+  <Prefix name="rdfs" IRI="http://www.w3.org/2000/01/rdf-schema#"/>
+  <Declaration><Class IRI="http://ex.org/d09b#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d09b#B"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty abbreviatedIRI="rdfs:seeAlso"/>
+    <IRI xml:base="http://ex.org/d09b#A"></IRI>
+    <IRI>http://ex.org/d09b#B</IRI>
+  </AnnotationAssertion>
+  <SubClassOf><Class IRI="http://ex.org/d09b#A"/><Class IRI="http://ex.org/d09b#B"/></SubClassOf>
+</Ontology>

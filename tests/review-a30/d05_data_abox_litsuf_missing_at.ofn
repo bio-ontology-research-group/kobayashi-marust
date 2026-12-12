@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/d05#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d05>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp DataOneOf("hello"^^xsd:string))
+  DataPropertyAssertion(:dp :a "hello"@en)
+)

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- This OWL/XML ontology is not rdf:RDF -->
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d11a">
+  <Declaration><Class IRI="http://ex.org/d11a#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d11a#B"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/d11a#A"/><Class IRI="http://ex.org/d11a#B"/></SubClassOf>
+</Ontology>

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01a">
+  <Declaration><Class IRI="http://ex.org/d01a#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01a#B"/></Declaration>
+  <Declaration><AnnotationProperty IRI="http://ex.org/d01a#p"/></Declaration>
+  <AnnotationAssertion>
+    <AnnotationProperty IRI="http://ex.org/d01a#p&gt; &lt;http://ex.org/d01a#A&gt; &quot;x&quot;) SubClassOf(&lt;http://ex.org/d01a#A&gt; &lt;http://ex.org/d01a#B&gt;) AnnotationAssertion(&lt;http://ex.org/d01a#p"/>
+    <IRI>http://ex.org/d01a#A</IRI>
+    <Literal>note</Literal>
+  </AnnotationAssertion>
+</Ontology>
