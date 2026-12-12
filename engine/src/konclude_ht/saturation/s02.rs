@@ -464,26 +464,48 @@ impl SaturationTaskHandleAlgorithm {
                     let node = calc_alg_context
                         .process_context_mut()
                         .sat_node_mut(*indi_proc_sat_node);
-                    node.direct_status_flags = blocked_direct.0;
-                    node.propagated_direct_status_flags = blocked_direct.1;
-                    node.indirect_status_flags = blocked_indirect.0;
-                    node.propagated_indirect_status_flags = blocked_indirect.1;
                     node.set_substitute_individual_node(special_indi_node); // 5539
                     node.set_reference_mode(1); // 5540
                     node.clear_concept_saturation_process_linker(); // 5541
                 }
                 add_initialization_concepts = false; // 5542
                 initialized = true; // 5543
-                self.update_direct_adding_individual_status_flags_with_flags(
-                    *indi_proc_sat_node,
-                    &blocked_direct.1,
-                    calc_alg_context,
-                ); // 5545
-                self.update_indirect_adding_individual_status_flags(
-                    *indi_proc_sat_node,
-                    &blocked_indirect.1,
-                    calc_alg_context,
-                ); // 5546
+                // Propagate the blocked node's dependent flags BEFORE setting
+                // `propagated_*_status_flags`, so the delta checks in `s11`
+                // actually fan out to copy dependents and predecessors instead
+                // of turning into no-ops.
+                if blocked_direct.1.get_flags() != 0 {
+                    self.update_direct_adding_individual_status_flags_with_flags(
+                        *indi_proc_sat_node,
+                        &blocked_direct.1,
+                        calc_alg_context,
+                    ); // 5545
+                }
+                let non_dep_direct_bits =
+                    blocked_direct.0.get_flags() & !blocked_direct.1.get_flags();
+                if non_dep_direct_bits != 0 {
+                    let mut non_dep_direct = IndividualSaturationProcessNodeStatusFlags::new();
+                    non_dep_direct.add_flags_code(non_dep_direct_bits);
+                    self.update_direct_not_dependent_adding_individual_status_flags_with_flags(
+                        *indi_proc_sat_node,
+                        &non_dep_direct,
+                        calc_alg_context,
+                    );
+                }
+                if blocked_indirect.1.get_flags() != 0 {
+                    self.update_indirect_adding_individual_status_flags(
+                        *indi_proc_sat_node,
+                        &blocked_indirect.1,
+                        calc_alg_context,
+                    ); // 5546
+                }
+                {
+                    let node = calc_alg_context
+                        .process_context_mut()
+                        .sat_node_mut(*indi_proc_sat_node);
+                    node.direct_status_flags.add_flags(&blocked_direct.0);
+                    node.indirect_status_flags.add_flags(&blocked_indirect.0);
+                }
                 let blocked_nominal_set = calc_alg_context
                     .process_context_mut()
                     .sat_node_successor_connected_nominal_set(blocked_indi_node, false);
