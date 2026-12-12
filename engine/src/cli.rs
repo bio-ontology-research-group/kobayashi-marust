@@ -639,12 +639,53 @@ pub fn run_source_incremental() {
         eprintln!("Strict source classification checking requires the current source session; legacy session publication is unsupported; no answer published");
         exit(3);
     }
-    for arg in std::env::args().skip(2) {
-        match arg.as_str() {
+    if let Err(error) = crate::orchestrate::output_names::IriMode::from_env() {
+        eprintln!("KM_IRIS: {error}");
+        exit(2);
+    }
+    let args: Vec<String> = std::env::args().skip(2).collect();
+    let mut index = 0;
+    while index < args.len() {
+        let arg = args[index].as_str();
+        match arg {
             "--unknown-datatypes=strict" => std::env::remove_var("KM_UNKNOWN_DATATYPES"),
             "--unknown-datatypes=free" => std::env::set_var("KM_UNKNOWN_DATATYPES", "free"),
             "--lenient" | "--lenient=true" | "--lenient=1" => std::env::set_var("KM_LENIENT", "1"),
             "--lenient=false" | "--lenient=0" => std::env::remove_var("KM_LENIENT"),
+            "--iris" => {
+                index += 1;
+                let Some(value) = args.get(index) else {
+                    eprintln!("--iris requires source or full");
+                    exit(2);
+                };
+                match crate::orchestrate::output_names::IriMode::parse(value) {
+                    Ok(crate::orchestrate::output_names::IriMode::Source) => {
+                        std::env::set_var("KM_IRIS", "source");
+                    }
+                    Ok(crate::orchestrate::output_names::IriMode::Full) => {
+                        std::env::set_var("KM_IRIS", "full");
+                    }
+                    Err(error) => {
+                        eprintln!("{error}");
+                        exit(2);
+                    }
+                }
+            }
+            value if value.starts_with("--iris=") => {
+                let mode = value.trim_start_matches("--iris=");
+                match crate::orchestrate::output_names::IriMode::parse(mode) {
+                    Ok(crate::orchestrate::output_names::IriMode::Source) => {
+                        std::env::set_var("KM_IRIS", "source");
+                    }
+                    Ok(crate::orchestrate::output_names::IriMode::Full) => {
+                        std::env::set_var("KM_IRIS", "full");
+                    }
+                    Err(error) => {
+                        eprintln!("{error}");
+                        exit(2);
+                    }
+                }
+            }
             value if value.starts_with("--lenient=") => {
                 eprintln!("--lenient takes true or false, got {value:?}");
                 exit(2);
@@ -658,6 +699,7 @@ pub fn run_source_incremental() {
                 exit(2);
             }
         }
+        index += 1;
     }
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
