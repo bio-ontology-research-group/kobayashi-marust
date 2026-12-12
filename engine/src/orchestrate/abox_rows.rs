@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::frontend::sexpr::Node;
 
-use super::realize::{fresh_namespace_for, prefix_bindings, public_name, Realization};
+use super::realize::{fresh_namespace_for, prefix_bindings, resolved_name, Realization};
 use super::{Classification, OrchestrateError};
 
 /// The rows of `--values` and `--different`.
@@ -70,6 +70,8 @@ pub(super) fn extension(
     values: bool,
     different: bool,
 ) -> (String, AboxProbes) {
+    let prefixes =
+        prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let ns = fresh_namespace_for(text, "aboxrows");
     let mut out = String::new();
     let mut probes = BTreeMap::new();
@@ -78,13 +80,13 @@ pub(super) fn extension(
             .then(|| crate::frontend::named_role_bound::NamedRoleBound::compute(text))
             .flatten();
         for (r, role) in roles.iter().enumerate() {
-            let pub_role = public_name(role);
+            let pub_role = resolved_name(role, &prefixes);
             if let Some(bound) = &role_bound {
                 let has_self = bound.role_has_self_by_full_iri(&pub_role);
                 if !has_self {
                     let targets = bound.reachable_targets_by_full_iri(&pub_role);
                     for (b, individual) in individuals.iter().enumerate() {
-                        if !targets.contains(&public_name(individual)) {
+                        if !targets.contains(&resolved_name(individual, &prefixes)) {
                             continue;
                         }
                         let probe = format!("{ns}value{r}_{b}");
@@ -116,8 +118,11 @@ pub(super) fn extension(
     }
     let probes = AboxProbes {
         probes,
-        roles: roles.iter().map(|r| public_name(r)).collect(),
-        individuals: individuals.iter().map(|a| public_name(a)).collect(),
+        roles: roles.iter().map(|r| resolved_name(r, &prefixes)).collect(),
+        individuals: individuals
+            .iter()
+            .map(|a| resolved_name(a, &prefixes))
+            .collect(),
         values,
         different,
     };
@@ -193,6 +198,8 @@ pub(super) fn residual_extension(
     different: bool,
     plan: &ModelAboxPlan,
 ) -> (String, Vec<(String, String)>, AboxProbes) {
+    let prefixes =
+        prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let ind_ns = fresh_namespace_for(text, "realize");
     let ns = fresh_namespace_for(text, "aboxrows");
     let mut need_ind_probes: BTreeSet<usize> = BTreeSet::new();
@@ -205,10 +212,10 @@ pub(super) fn residual_extension(
         for &(r, b) in &plan.residual_value_targets {
             if let (Some(role), Some(ind)) = (roles.get(r), individuals.get(b)) {
                 if let Some(bound) = &role_bound {
-                    let pub_role = public_name(role);
+                    let pub_role = resolved_name(role, &prefixes);
                     if !bound.role_has_self_by_full_iri(&pub_role) {
                         let targets = bound.reachable_targets_by_full_iri(&pub_role);
-                        if !targets.contains(&public_name(ind)) {
+                        if !targets.contains(&resolved_name(ind, &prefixes)) {
                             continue;
                         }
                     }
@@ -234,7 +241,7 @@ pub(super) fn residual_extension(
             out.push_str(&format!(
                 "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectOneOf({ind}))\n"
             ));
-            ind_probes.push((probe, public_name(ind)));
+            ind_probes.push((probe, resolved_name(ind, &prefixes)));
         }
     }
     let mut probes = BTreeMap::new();
@@ -260,8 +267,11 @@ pub(super) fn residual_extension(
     }
     let abox_probes = AboxProbes {
         probes,
-        roles: roles.iter().map(|r| public_name(r)).collect(),
-        individuals: individuals.iter().map(|a| public_name(a)).collect(),
+        roles: roles.iter().map(|r| resolved_name(r, &prefixes)).collect(),
+        individuals: individuals
+            .iter()
+            .map(|a| resolved_name(a, &prefixes))
+            .collect(),
         values,
         different,
     };
@@ -304,59 +314,70 @@ pub(super) fn from_exported_model(
         return None;
     }
 
-    let prefixes = prefix_bindings(text).ok()?;
-    let expand_tok = |token: &str| -> String {
-        crate::frontend::iri::resolve_token_or_self(token, &prefixes).into_owned()
-    };
+    const OWL_THING_IRI: &str = crate::frontend::iri::OWL_THING_IRI;
+    const OWL_NOTHING_IRI: &str = crate::frontend::iri::OWL_NOTHING_IRI;
 
-    let mut ind_lookup: HashMap<String, String> = HashMap::new();
+    let prefixes = prefix_bindings(text).ok()?;
+    let expand_tok = |token: &str| -> String { resolved_name(token, &prefixes) };
+
     let mut pub_ind_to_idx: HashMap<String, usize> = HashMap::new();
     let mut pub_individuals: Vec<String> = Vec::with_capacity(individuals.len());
     for (idx, tok) in individuals.iter().enumerate() {
-        let pub_ind = public_name(tok);
-        let exp_ind = expand_tok(tok);
-        ind_lookup.insert(pub_ind.clone(), pub_ind.clone());
-        ind_lookup.insert(exp_ind, pub_ind.clone());
-        pub_ind_to_idx.insert(pub_ind.clone(), idx);
-        pub_individuals.push(pub_ind);
+        let abs_ind = resolved_name(tok, &prefixes);
+        pub_ind_to_idx.insert(abs_ind.clone(), idx);
+        pub_individuals.push(abs_ind);
     }
-    for (short, full) in &meta.iri_map {
-        if let Some(pub_ind) = ind_lookup.get(full).cloned() {
-            ind_lookup.entry(short.clone()).or_insert(pub_ind);
+    // Separate source-token individual resolution from internal-short-name
+    // resolution so a full IRI such as `<urn:x_b>` can never collide with a
+    // prefixed name `urn:x_b` or an internal short name.
+    let resolve_source_ind = |tok: &str| -> Option<String> {
+        let abs = resolved_name(tok, &prefixes);
+        pub_ind_to_idx.contains_key(&abs).then_some(abs)
+    };
+    let resolve_meta_ind = |name: &str| -> Option<String> {
+        if let Some(abs) = meta.iri_map.get(name) {
+            return pub_ind_to_idx.contains_key(abs).then(|| abs.clone());
         }
-    }
+        pub_ind_to_idx.contains_key(name).then(|| name.to_string())
+    };
+    let resolve_abs_ind = |abs: &str| -> Option<String> {
+        pub_ind_to_idx.contains_key(abs).then(|| abs.to_string())
+    };
 
-    let mut role_lookup: HashMap<String, String> = HashMap::new();
     let mut pub_role_to_idx: HashMap<String, usize> = HashMap::new();
     for (idx, tok) in roles.iter().enumerate() {
-        let pub_r = public_name(tok);
-        let exp_r = expand_tok(tok);
-        role_lookup.insert(pub_r.clone(), pub_r.clone());
-        role_lookup.insert(exp_r, pub_r.clone());
-        pub_role_to_idx.insert(pub_r, idx);
+        let abs_r = resolved_name(tok, &prefixes);
+        pub_role_to_idx.insert(abs_r, idx);
     }
     let mut full_to_short: HashMap<&str, &str> = HashMap::with_capacity(meta.iri_map.len());
     for (short, full) in &meta.iri_map {
         full_to_short.entry(full.as_str()).or_insert(short.as_str());
-        if let Some(pub_r) = role_lookup.get(full).cloned() {
-            role_lookup.entry(short.clone()).or_insert(pub_r);
-        }
     }
+    // Map a source role token to its internal `meta` short name (without
+    // mixing source tokens and already-resolved absolute IRIs).
     let resolve_role_short = |tok: &str| -> String {
-        let pub_r = public_name(tok);
-        let exp_r = expand_tok(tok);
-        if let Some(&short) = full_to_short
-            .get(exp_r.as_str())
-            .or_else(|| full_to_short.get(pub_r.as_str()))
-        {
-            return short.to_string();
-        }
-        pub_r
+        let abs = resolved_name(tok, &prefixes);
+        full_to_short
+            .get(abs.as_str())
+            .map(|&short| short.to_string())
+            .unwrap_or(abs)
     };
-    let resolve_class_iri = |tok: &str| -> String {
-        let exp = expand_tok(tok);
-        meta.iri_map.get(&exp).cloned().unwrap_or(exp)
+    // Map an already-resolved absolute role IRI (from `iri_map` or
+    // `closed_data_assertions`) to its internal `meta` short name without
+    // prefix re-expansion.
+    let resolve_abs_role_short = |abs: &str| -> String {
+        full_to_short
+            .get(abs)
+            .map(|&short| short.to_string())
+            .unwrap_or_else(|| abs.to_string())
     };
+    // Map an internal `meta` short role name back to its exact absolute role IRI
+    // if it belongs to `roles`.
+    let resolve_internal_role_pub = |short: &str| -> Option<String> {
+        let abs = meta.iri_map.get(short).map(String::as_str).unwrap_or(short);
+        pub_role_to_idx.contains_key(abs).then(|| abs.to_string())
+    };
+    let resolve_class_iri = |tok: &str| -> String { resolved_name(tok, &prefixes) };
 
     let mut one_refl: HashSet<(usize, String, usize)> = HashSet::new();
     let _ = crate::engine::close_edges_under_rbox_rows(&meta.rbox, 1, &mut one_refl);
@@ -385,12 +406,7 @@ pub(super) fn from_exported_model(
                         .iter()
                         .filter(|a| a.head() != Some("Annotation"))
                         .filter_map(|n| n.as_atom())
-                        .filter_map(|t| {
-                            ind_lookup
-                                .get(&expand_tok(t))
-                                .or_else(|| ind_lookup.get(&public_name(t)))
-                                .cloned()
-                        })
+                        .filter_map(resolve_source_ind)
                         .collect();
                     for w in inds.windows(2) {
                         init_same.push((w[0].clone(), w[1].clone()));
@@ -447,12 +463,7 @@ pub(super) fn from_exported_model(
         for (u, lbl) in labels.iter().enumerate() {
             for item in lbl.iter().chain(raw.contexts.get(u)) {
                 if let Some(rest) = item.strip_prefix("__nom__") {
-                    let full = meta.iri_map.get(rest).map(String::as_str).unwrap_or(rest);
-                    if let Some(pub_ind) = ind_lookup
-                        .get(full)
-                        .or_else(|| ind_lookup.get(rest))
-                        .cloned()
-                    {
+                    if let Some(pub_ind) = resolve_meta_ind(rest) {
                         if !elem_inds[u].contains(&pub_ind) {
                             elem_inds[u].push(pub_ind.clone());
                         }
@@ -502,24 +513,16 @@ pub(super) fn from_exported_model(
     }
     for [ind_pub, class_pub] in &realization.types {
         if let Some(&u) = ind_to_elem.get(ind_pub) {
-            let exp = expand_tok(class_pub);
-            elem_classes[u].insert(exp.clone());
             elem_classes[u].insert(class_pub.clone());
-            entailed_elem_classes[u].insert(exp);
             entailed_elem_classes[u].insert(class_pub.clone());
         }
     }
 
     let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
     for [sub, sup] in &classification.subsumptions {
-        let sub_exp = expand_tok(sub);
-        let sup_exp = expand_tok(sup);
         if !meta.synthetic.classes.contains(sub.as_str())
             && !meta.synthetic.classes.contains(sup.as_str())
-            && !meta.synthetic.classes.contains(&sub_exp)
-            && !meta.synthetic.classes.contains(&sup_exp)
         {
-            subs_map.entry(sub_exp).or_default().push(sup_exp);
             subs_map.entry(sub.clone()).or_default().push(sup.clone());
         }
     }
@@ -677,12 +680,7 @@ pub(super) fn from_exported_model(
                 let inds: Vec<String> = plain
                     .iter()
                     .filter_map(|n| n.as_atom())
-                    .filter_map(|t| {
-                        ind_lookup
-                            .get(&expand_tok(t))
-                            .or_else(|| ind_lookup.get(&public_name(t)))
-                            .cloned()
-                    })
+                    .filter_map(resolve_source_ind)
                     .collect();
                 for w in inds.windows(2) {
                     same_pairs.push((w[0].clone(), w[1].clone()));
@@ -692,12 +690,7 @@ pub(super) fn from_exported_model(
                 let inds: Vec<String> = plain
                     .iter()
                     .filter_map(|n| n.as_atom())
-                    .filter_map(|t| {
-                        ind_lookup
-                            .get(&expand_tok(t))
-                            .or_else(|| ind_lookup.get(&public_name(t)))
-                            .cloned()
-                    })
+                    .filter_map(resolve_source_ind)
                     .collect();
                 if inds.len() >= 2 {
                     diff_ind_groups.push(inds);
@@ -718,12 +711,7 @@ pub(super) fn from_exported_model(
                         let group: Vec<String> = inds
                             .iter()
                             .filter_map(|n| n.as_atom())
-                            .filter_map(|t| {
-                                ind_lookup
-                                    .get(&expand_tok(t))
-                                    .or_else(|| ind_lookup.get(&public_name(t)))
-                                    .cloned()
-                            })
+                            .filter_map(resolve_source_ind)
                             .collect();
                         if !group.is_empty() {
                             one_ofs.push(group);
@@ -751,11 +739,7 @@ pub(super) fn from_exported_model(
                         class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
                     }
                     for (r_tok, inv, ind_tok) in hvs {
-                        if let Some(pub_ind) = ind_lookup
-                            .get(&expand_tok(ind_tok))
-                            .or_else(|| ind_lookup.get(&public_name(ind_tok)))
-                            .cloned()
-                        {
+                        if let Some(pub_ind) = resolve_source_ind(ind_tok) {
                             class_has_value.push((
                                 lhs_iri.clone(),
                                 resolve_role_short(r_tok),
@@ -770,11 +754,7 @@ pub(super) fn from_exported_model(
                         } else if let Some(Node::List("ObjectOneOf", inds)) = inner.first() {
                             for n in inds {
                                 if let Some(t) = n.as_atom() {
-                                    if let Some(pub_ind) = ind_lookup
-                                        .get(&expand_tok(t))
-                                        .or_else(|| ind_lookup.get(&public_name(t)))
-                                        .cloned()
-                                    {
+                                    if let Some(pub_ind) = resolve_source_ind(t) {
                                         class_disjoint_inds.push((lhs_iri.clone(), pub_ind));
                                     }
                                 }
@@ -785,10 +765,7 @@ pub(super) fn from_exported_model(
                     {
                         if c_args.len() >= 2 && c_args[0].as_atom() == Some("1") {
                             if let Some(p) = c_args[1].as_atom() {
-                                if matches!(
-                                    lhs,
-                                    "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>"
-                                ) {
+                                if lhs_iri == OWL_THING_IRI {
                                     func_data_props.insert(expand_tok(p));
                                 }
                             }
@@ -801,16 +778,10 @@ pub(super) fn from_exported_model(
                         if c_args.len() >= 2 && c_args[0].as_atom() == Some("1") {
                             if c_args.len() == 2
                                 || c_args.get(2).and_then(Node::as_atom).is_some_and(|f| {
-                                    matches!(
-                                        f,
-                                        "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>"
-                                    )
+                                    resolve_class_iri(f) == OWL_THING_IRI
                                 })
                             {
-                                if matches!(
-                                    lhs,
-                                    "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>"
-                                ) {
+                                if lhs_iri == OWL_THING_IRI {
                                     if let Some(r) = c_args[1].as_atom() {
                                         func_obj_roles.insert(resolve_role_short(r));
                                     }
@@ -821,9 +792,7 @@ pub(super) fn from_exported_model(
                 } else if let (Node::List("ObjectIntersectionOf", inter), Some(rhs)) =
                     (plain[0], plain[1].as_atom())
                 {
-                    if matches!(rhs, "owl:Nothing" | "<http://www.w3.org/2002/07/owl#Nothing>")
-                        && inter.len() == 2
-                    {
+                    if resolve_class_iri(rhs) == OWL_NOTHING_IRI && inter.len() == 2 {
                         if let (Some(c1), Some(c2)) = (inter[0].as_atom(), inter[1].as_atom()) {
                             disjoint_class_groups
                                 .push(vec![resolve_class_iri(c1), resolve_class_iri(c2)]);
@@ -846,11 +815,7 @@ pub(super) fn from_exported_model(
                                 class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
                             }
                             for (r_tok, inv, ind_tok) in hvs {
-                                if let Some(pub_ind) = ind_lookup
-                                    .get(&expand_tok(ind_tok))
-                                    .or_else(|| ind_lookup.get(&public_name(ind_tok)))
-                                    .cloned()
-                                {
+                                if let Some(pub_ind) = resolve_source_ind(ind_tok) {
                                     class_has_value.push((
                                         lhs_iri.clone(),
                                         resolve_role_short(r_tok),
@@ -871,9 +836,8 @@ pub(super) fn from_exported_model(
             }
             "ClassAssertion" if plain.len() == 2 => {
                 if let Some(ind_tok) = plain[1].as_atom() {
-                    if let Some(&u) = ind_lookup
-                        .get(&expand_tok(ind_tok))
-                        .or_else(|| ind_lookup.get(&public_name(ind_tok)))
+                    if let Some(&u) = resolve_source_ind(ind_tok)
+                        .as_deref()
                         .and_then(|pub_i| ind_to_elem.get(pub_i))
                     {
                         if let Some(c_tok) = plain[0].as_atom() {
@@ -890,14 +854,12 @@ pub(super) fn from_exported_model(
             }
             "ObjectPropertyAssertion" if plain.len() == 3 => {
                 if let (Some(a_tok), Some(b_tok)) = (plain[1].as_atom(), plain[2].as_atom()) {
-                    let ua = ind_lookup
-                        .get(&expand_tok(a_tok))
-                        .or_else(|| ind_lookup.get(&public_name(a_tok)))
+                    let ua = resolve_source_ind(a_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                         .copied();
-                    let ub = ind_lookup
-                        .get(&expand_tok(b_tok))
-                        .or_else(|| ind_lookup.get(&public_name(b_tok)))
+                    let ub = resolve_source_ind(b_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                         .copied();
                     if let (Some(ua), Some(ub)) = (ua, ub) {
@@ -921,14 +883,12 @@ pub(super) fn from_exported_model(
             }
             "NegativeObjectPropertyAssertion" if plain.len() == 3 => {
                 if let (Some(a_tok), Some(b_tok)) = (plain[1].as_atom(), plain[2].as_atom()) {
-                    let ua = ind_lookup
-                        .get(&expand_tok(a_tok))
-                        .or_else(|| ind_lookup.get(&public_name(a_tok)))
+                    let ua = resolve_source_ind(a_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                         .copied();
-                    let ub = ind_lookup
-                        .get(&expand_tok(b_tok))
-                        .or_else(|| ind_lookup.get(&public_name(b_tok)))
+                    let ub = resolve_source_ind(b_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                         .copied();
                     if let (Some(ua), Some(ub)) = (ua, ub) {
@@ -1039,9 +999,8 @@ pub(super) fn from_exported_model(
             }
             "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
                 if let Some(ind_tok) = plain[1].as_atom() {
-                    if let Some(&u) = ind_lookup
-                        .get(&expand_tok(ind_tok))
-                        .or_else(|| ind_lookup.get(&public_name(ind_tok)))
+                    if let Some(&u) = resolve_source_ind(ind_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                     {
                         negative_data_elems.insert(u);
@@ -1050,9 +1009,8 @@ pub(super) fn from_exported_model(
             }
             "DataPropertyAssertion" if plain.len() >= 3 => {
                 if let (Some(p_tok), Some(ind_tok)) = (plain[0].as_atom(), plain[1].as_atom()) {
-                    if let Some(&u) = ind_lookup
-                        .get(&expand_tok(ind_tok))
-                        .or_else(|| ind_lookup.get(&public_name(ind_tok)))
+                    if let Some(&u) = resolve_source_ind(ind_tok)
+                        .as_deref()
                         .and_then(|p| ind_to_elem.get(p))
                     {
                         let lit_parts: Option<Vec<&str>> =
@@ -1060,13 +1018,10 @@ pub(super) fn from_exported_model(
                         if let Some(parts) = lit_parts {
                             let raw_lit = parts.concat();
                             let lit = if let Some((lex, dt_tok)) = raw_lit.rsplit_once("^^") {
-                                if !dt_tok.starts_with('<') {
-                                    let exp_dt = expand_tok(dt_tok);
-                                    if exp_dt.contains("://") {
-                                        format!("{lex}^^<{exp_dt}>")
-                                    } else {
-                                        raw_lit
-                                    }
+                                if let Some(abs_dt) =
+                                    crate::frontend::iri::resolve_token(dt_tok, &prefixes)
+                                {
+                                    format!("{lex}^^<{abs_dt}>")
                                 } else {
                                     raw_lit
                                 }
@@ -1095,11 +1050,11 @@ pub(super) fn from_exported_model(
         }
     }
     for (owner_iri, prop_iri, lit) in &raw.extra_values {
-        if let Some(&u) = ind_lookup
-            .get(owner_iri)
+        if let Some(&u) = resolve_abs_ind(owner_iri)
+            .as_deref()
             .and_then(|pub_i| ind_to_elem.get(pub_i))
         {
-            source_data_assertions.push((u, expand_tok(prop_iri), lit.clone()));
+            source_data_assertions.push((u, prop_iri.clone(), lit.clone()));
         }
     }
     let mut closed_data_assertions: Vec<(usize, String, String)> = Vec::new();
@@ -1245,8 +1200,8 @@ pub(super) fn from_exported_model(
             let mut out = Vec::new();
             atoms(node, &mut out);
             for t in out {
-                if let Some(p) = ind_lookup.get(&expand_tok(t)).or_else(|| ind_lookup.get(&public_name(t))) {
-                    mentioned.insert(p.clone());
+                if let Some(p) = resolve_source_ind(t) {
+                    mentioned.insert(p);
                 }
             }
             Ok(())
@@ -1372,8 +1327,7 @@ pub(super) fn from_exported_model(
                 if *u >= n_elems || *v >= n_elems {
                     continue;
                 }
-                let full_r = meta.iri_map.get(r).map(String::as_str).unwrap_or(r.as_str());
-                let Some(pub_r) = role_lookup.get(full_r).or_else(|| role_lookup.get(r)) else {
+                let Some(pub_r) = resolve_internal_role_pub(r) else {
                     continue;
                 };
                 if u != v {
@@ -1415,38 +1369,28 @@ pub(super) fn from_exported_model(
     }
 
     let canon_concept = |c: &str| -> String {
-        if matches!(
-            c,
-            "owl:Thing" | "Thing" | "⊤" | "http://www.w3.org/2002/07/owl#Thing"
-        ) {
-            return "owl:Thing".to_string();
+        // Resolve registered user symbols FIRST so a user class with full IRI
+        // `<owl:Thing>` (internal short name `km_src_owl:Thing`, iri_map value
+        // `"owl:Thing"`) is never conflated with builtin `OWL_THING_IRI`.
+        if let Some(abs) = f_res.iri_map.get(c).or_else(|| meta.iri_map.get(c)) {
+            return abs.clone();
         }
-        if matches!(
-            c,
-            "owl:Nothing" | "Nothing" | "⊥" | "http://www.w3.org/2002/07/owl#Nothing"
-        ) {
-            return "owl:Nothing".to_string();
+        if matches!(c, "owl:Thing" | "Thing" | "⊤" | OWL_THING_IRI) {
+            return OWL_THING_IRI.to_string();
+        }
+        if matches!(c, "owl:Nothing" | "Nothing" | "⊥" | OWL_NOTHING_IRI) {
+            return OWL_NOTHING_IRI.to_string();
         }
         if let Some(rest) = c.strip_prefix("__nom__") {
-            let full = f_res
+            let abs = f_res
                 .iri_map
                 .get(rest)
                 .or_else(|| meta.iri_map.get(rest))
                 .map(String::as_str)
                 .unwrap_or(rest);
-            let pub_i = ind_lookup
-                .get(full)
-                .or_else(|| ind_lookup.get(rest))
-                .map(String::as_str)
-                .unwrap_or(full);
-            return format!("__nom__{pub_i}");
+            return format!("__nom__{abs}");
         }
-        f_res
-            .iri_map
-            .get(c)
-            .or_else(|| meta.iri_map.get(c))
-            .cloned()
-            .unwrap_or_else(|| c.to_string())
+        c.to_string()
     };
     let canon_role = |r: &str| -> (String, bool) {
         if let Some(base) = r.strip_prefix("__inv__") {
@@ -1456,7 +1400,7 @@ pub(super) fn from_exported_model(
                 .or_else(|| meta.iri_map.get(base))
                 .map(String::as_str)
                 .unwrap_or(base);
-            (resolve_role_short(full), true)
+            (resolve_abs_role_short(full), true)
         } else {
             let full = f_res
                 .iri_map
@@ -1464,18 +1408,17 @@ pub(super) fn from_exported_model(
                 .or_else(|| meta.iri_map.get(r))
                 .map(String::as_str)
                 .unwrap_or(r);
-            (resolve_role_short(full), false)
+            (resolve_abs_role_short(full), false)
         }
     };
     let resolve_ind_elem = |ind_name: &str| -> Option<usize> {
-        let full = f_res
+        let abs = f_res
             .iri_map
             .get(ind_name)
             .or_else(|| meta.iri_map.get(ind_name))
             .map(String::as_str)
             .unwrap_or(ind_name);
-        let pub_i = ind_lookup.get(full).or_else(|| ind_lookup.get(ind_name))?;
-        ind_to_elem.get(pub_i).copied()
+        ind_to_elem.get(abs).copied()
     };
 
     #[derive(Clone, Debug)]
@@ -1560,9 +1503,9 @@ pub(super) fn from_exported_model(
         } else {
             crate::frontend::sorts::OBJECT_SORT
         };
-        elem_classes[u].insert("owl:Thing".to_string());
+        elem_classes[u].insert(OWL_THING_IRI.to_string());
         elem_classes[u].insert(sort.to_string());
-        entailed_elem_classes[u].insert("owl:Thing".to_string());
+        entailed_elem_classes[u].insert(OWL_THING_IRI.to_string());
         entailed_elem_classes[u].insert(sort.to_string());
         for ind in &elem_inds[u] {
             let nom_c = format!("__nom__{ind}");
@@ -2000,7 +1943,7 @@ pub(super) fn from_exported_model(
                             target: JTerm::Var { name: t },
                         } if s == t => {
                             let (rs, _) = canon_role(role);
-                            if b_concepts.is_empty() || b_concepts == ["owl:Thing"] {
+                            if b_concepts.is_empty() || b_concepts == [OWL_THING_IRI] {
                                 for u in 0..n_elems {
                                     edge_set.insert((u, rs.clone(), u));
                                     proved_edge_set.insert((u, rs.clone(), u));
@@ -2038,7 +1981,7 @@ pub(super) fn from_exported_model(
                     for a in &head {
                         if let JAtom::Concept { concept, .. } = a {
                             let cc = canon_concept(concept);
-                            if cc != "owl:Nothing" {
+                            if cc != OWL_NOTHING_IRI {
                                 if head.len() == 1 {
                                     if let Some(pub_i) = cc.strip_prefix("__nom__") {
                                         nom_merge = ind_to_elem.get(pub_i).copied();
@@ -2093,7 +2036,7 @@ pub(super) fn from_exported_model(
                     JAtom::Role { .. } => {}
                     JAtom::Concept { concept, term } => {
                         let cc = canon_concept(concept);
-                        if cc == "owl:Thing" {
+                        if cc == OWL_THING_IRI {
                             continue;
                         }
                         if term == x_term {
@@ -2112,7 +2055,7 @@ pub(super) fn from_exported_model(
                     [] => Some(RoleHeadAction::Clash),
                     [JAtom::Concept { concept, term }] => {
                         let cc = canon_concept(concept);
-                        if cc == "owl:Nothing" {
+                        if cc == OWL_NOTHING_IRI {
                             Some(RoleHeadAction::Clash)
                         } else if term == x_term {
                             if let Some(pub_i) = cc.strip_prefix("__nom__") {
@@ -2273,7 +2216,7 @@ pub(super) fn from_exported_model(
                     for a in &body {
                         if let JAtom::Concept { concept, term } = a {
                             let cc = canon_concept(concept);
-                            if cc == "owl:Thing" {
+                            if cc == OWL_THING_IRI {
                                 continue;
                             }
                             if term == center {
@@ -2309,10 +2252,11 @@ pub(super) fn from_exported_model(
         if let Some((ref r_short, inv)) = grp.role {
             for f in &grp.fillers {
                 if let Some(rest) = f.strip_prefix("__nom__") {
-                    if let Some(&target_elem) = ind_to_elem
-                        .get(rest)
-                        .or_else(|| ind_lookup.get(rest).and_then(|p| ind_to_elem.get(p)))
-                    {
+                    if let Some(&target_elem) = ind_to_elem.get(rest).or_else(|| {
+                        resolve_meta_ind(rest)
+                            .as_deref()
+                            .and_then(|p| ind_to_elem.get(p))
+                    }) {
                         has_value_rules.push(HasValueClauseRule {
                             body: grp.body.clone(),
                             role: r_short.clone(),
@@ -2840,14 +2784,14 @@ pub(super) fn from_exported_model(
                         crate::frontend::sorts::OBJECT_SORT
                     };
                     let mut f_set: HashSet<String> = grp.fillers.iter().cloned().collect();
-                    f_set.insert("owl:Thing".to_string());
+                    f_set.insert(OWL_THING_IRI.to_string());
                     f_set.insert(sort_tag.to_string());
                     elem_classes.push(f_set.clone());
                     entailed_elem_classes.push(if in_entailed {
                         f_set
                     } else {
                         let mut s = HashSet::new();
-                        s.insert("owl:Thing".to_string());
+                        s.insert(OWL_THING_IRI.to_string());
                         s.insert(sort_tag.to_string());
                         s
                     });
@@ -2976,8 +2920,7 @@ pub(super) fn from_exported_model(
                 if *u >= n_elems || *v >= n_elems {
                     continue;
                 }
-                let full_r = meta.iri_map.get(r).map(String::as_str).unwrap_or(r.as_str());
-                let Some(pub_r) = role_lookup.get(full_r).or_else(|| role_lookup.get(r)) else {
+                let Some(pub_r) = resolve_internal_role_pub(r) else {
                     continue;
                 };
                 if u != v {
@@ -3003,11 +2946,10 @@ pub(super) fn from_exported_model(
             if *u >= n_elems || *v >= n_elems {
                 continue;
             }
-            let full_r = meta.iri_map.get(r).map(String::as_str).unwrap_or(r.as_str());
-            let Some(pub_r) = role_lookup.get(full_r).or_else(|| role_lookup.get(r)) else {
+            let Some(pub_r) = resolve_internal_role_pub(r) else {
                 continue;
             };
-            let Some(&r_idx) = pub_role_to_idx.get(pub_r) else {
+            let Some(&r_idx) = pub_role_to_idx.get(&pub_r) else {
                 continue;
             };
             for a in &elem_inds[*u] {
@@ -3043,11 +2985,10 @@ pub(super) fn from_exported_model(
             let nominal = spec.input.merge_into_named || !spec.input.nominal_roles.is_empty();
             let fresh_roles = crate::frontend::named_role_bound::excursion_roles(&meta.rbox, &input);
             for r in &fresh_roles {
-                let full_r = meta.iri_map.get(r).map(String::as_str).unwrap_or(r.as_str());
-                let Some(pub_r) = role_lookup.get(full_r).or_else(|| role_lookup.get(r)) else {
+                let Some(pub_r) = resolve_internal_role_pub(r) else {
                     continue;
                 };
-                let Some(&r_idx) = pub_role_to_idx.get(pub_r) else {
+                let Some(&r_idx) = pub_role_to_idx.get(&pub_r) else {
                     continue;
                 };
                 for &x in &fresh_inds {
@@ -3081,16 +3022,15 @@ pub(super) fn from_exported_model(
                 .map(|(a, u)| (a, bound.comp[u]))
                 .collect();
             for r in &bound.roles {
-                let full_r = meta.iri_map.get(r).map(String::as_str).unwrap_or(r.as_str());
-                let Some(pub_r) = role_lookup.get(full_r).or_else(|| role_lookup.get(r)) else {
+                let Some(pub_r) = resolve_internal_role_pub(r) else {
                     continue;
                 };
-                let Some(&r_idx) = pub_role_to_idx.get(pub_r) else {
+                let Some(&r_idx) = pub_role_to_idx.get(&pub_r) else {
                     continue;
                 };
                 let mut proved_into: HashMap<&str, usize> = HashMap::new();
                 for [pr, a, b] in &plan.proved_values {
-                    if pr == pub_r && comp_of_ind.get(a.as_str()) == comp_of_ind.get(b.as_str()) {
+                    if pr == &pub_r && comp_of_ind.get(a.as_str()) == comp_of_ind.get(b.as_str()) {
                         *proved_into.entry(b.as_str()).or_default() += 1;
                     }
                 }
@@ -3126,9 +3066,7 @@ pub(super) fn from_exported_model(
         // entailed, and its excursion candidates need no probe
         // (ore_ont_14012: 112 probe targets, 300 s timeout before).
         if !plan.residual_value_targets.is_empty() || !plan.residual_value_sources.is_empty() {
-            let bare = bare_unconstrained_individuals(text, &|t: &str| {
-                ind_lookup.get(&expand_tok(t)).or_else(|| ind_lookup.get(&public_name(t))).cloned()
-            }, &expand_tok);
+            let bare = bare_unconstrained_individuals(text, &resolve_source_ind, &expand_tok);
             if !bare.is_empty() {
                 let is_bare = |i: usize| bare.contains(pub_individuals[i].as_str());
                 let before = plan.residual_value_targets.len();
@@ -3479,14 +3417,13 @@ pub(super) fn from_exported_model(
         restricted_data_roles.extend(data_restricted_props.iter().cloned());
         for qf in &qual_func_rules {
             restricted_data_roles.insert(qf.role.clone());
-            if let Some(spelled) = f_res.iri_map.get(&qf.role) {
-                restricted_data_roles.insert(spelled.clone());
-                restricted_data_roles.insert(expand_tok(spelled));
+            if let Some(abs) = f_res.iri_map.get(&qf.role) {
+                restricted_data_roles.insert(abs.clone());
             }
         }
         let mut restricted_data_elem = vec![false; n_elems];
         for (u, p, _) in &closed_data_assertions {
-            let short = resolve_role_short(p);
+            let short = resolve_abs_role_short(p);
             let restricted = restricted_data_roles.contains(p)
                 || restricted_data_roles.contains(&short)
                 || full_to_short.get(p.as_str()).is_some_and(|s| restricted_data_roles.contains(*s))
@@ -4424,7 +4361,7 @@ pub(super) fn from_exported_model(
                                         }?;
                                         let o_set =
                                             c_overrides.get(&other).unwrap_or(&base_c[other]);
-                                        (f_c == "owl:Thing" || o_set.contains(&f_c))
+                                        (f_c == OWL_THING_IRI || o_set.contains(&f_c))
                                             .then_some(other)
                                     })
                                     .collect();
@@ -5187,9 +5124,9 @@ fn holds_at_bare(text: &str, s_a: &BTreeSet<String>, expand: &dyn Fn(&str) -> St
         match n {
             Node::Atom(t) => {
                 let iri = expand(t);
-                if iri.ends_with("#Thing") && iri.contains("2002/07/owl") || *t == "owl:Thing" {
+                if iri == crate::frontend::iri::OWL_THING_IRI {
                     Some(true)
-                } else if iri.ends_with("#Nothing") && iri.contains("2002/07/owl") || *t == "owl:Nothing" {
+                } else if iri == crate::frontend::iri::OWL_NOTHING_IRI {
                     Some(false)
                 } else {
                     Some(s_a.contains(&iri))

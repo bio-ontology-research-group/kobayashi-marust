@@ -18,7 +18,7 @@
 //! classification per source axiom.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::Path;
 
 use serde::Serialize;
@@ -58,91 +58,92 @@ impl Query {
         match self {
             Query::Inconsistent => false,
             Query::Unsatisfiable { class_iri } => {
-                is_bottom(class_iri, iris)
+                let target = iris.resolve_query(class_iri);
+                is_bottom_abs(target.as_ref())
                     || classification
                         .unsatisfiable
                         .iter()
-                        .any(|candidate| same_iri(candidate, class_iri, iris))
+                        .any(|candidate| candidate.as_str() == target.as_ref())
             }
             Query::SubClass {
                 sub_class,
                 super_class,
             } => {
-                same_iri(sub_class, super_class, iris)
-                    || is_bottom(sub_class, iris)
-                    || is_top(super_class, iris)
+                let sub = iris.resolve_query(sub_class);
+                let sup = iris.resolve_query(super_class);
+                sub.as_ref() == sup.as_ref()
+                    || is_bottom_abs(sub.as_ref())
+                    || is_top_abs(sup.as_ref())
                     || classification
                         .unsatisfiable
                         .iter()
-                        .any(|candidate| same_iri(candidate, sub_class, iris))
+                        .any(|candidate| candidate.as_str() == sub.as_ref())
                     || classification.subsumptions.iter().any(|pair| {
-                        same_iri(&pair[0], sub_class, iris) && same_iri(&pair[1], super_class, iris)
+                        pair[0].as_str() == sub.as_ref() && pair[1].as_str() == sup.as_ref()
                     })
             }
         }
     }
 }
 
-fn unbracketed(iri: &str) -> &str {
-    let iri = iri.trim();
-    iri.strip_prefix('<')
-        .and_then(|value| value.strip_suffix('>'))
-        .unwrap_or(iri)
+struct IriResolver {
+    prefixes: BTreeMap<String, String>,
+    /// Full IRIs written verbatim in `<...>` in logical positions of the
+    /// document whose scheme matches a declared or standard prefix (such as
+    /// `<owl:Thing>` or `<tag:P>`). An unbracketed CLI query matching one of
+    /// these refers to that full IRI verbatim rather than expanding through
+    /// `prefixes`.
+    verbatim_full_iris: HashSet<String>,
 }
 
-#[derive(Default)]
-struct IriResolver {
-    prefixes: HashMap<String, String>,
+impl Default for IriResolver {
+    fn default() -> Self {
+        IriResolver {
+            prefixes: crate::frontend::iri::standard_prefixes(),
+            verbatim_full_iris: HashSet::new(),
+        }
+    }
 }
 
 impl IriResolver {
-    fn from_preamble(items: &[String]) -> Self {
-        let mut prefixes = HashMap::new();
-        for item in items {
-            let Some(body) = item
-                .strip_prefix("Prefix(")
-                .and_then(|body| body.strip_suffix(')'))
-            else {
-                continue;
-            };
-            let Some((prefix, iri)) = body.split_once("=<") else {
-                continue;
-            };
-            if let Some(base) = iri.strip_suffix('>') {
-                prefixes.insert(prefix.to_string(), base.to_string());
+    fn from_source(text: &str) -> Self {
+        let prefixes = crate::frontend::iri::parse_prefixes(text)
+            .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
+        let mut verbatim_full_iris = HashSet::new();
+        let _ = crate::frontend::iri::for_each_logical_token(text, |token| {
+            if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+                if inner
+                    .split_once(':')
+                    .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p))
+                {
+                    verbatim_full_iris.insert(inner.to_owned());
+                }
             }
+        });
+        IriResolver {
+            prefixes,
+            verbatim_full_iris,
         }
-        IriResolver { prefixes }
     }
 
-    fn resolve<'a>(&self, iri: &'a str) -> Cow<'a, str> {
-        let iri = unbracketed(iri);
-        if let Some(colon) = iri.find(':') {
-            let (prefix, local) = iri.split_at(colon + 1);
-            if let Some(base) = self.prefixes.get(prefix) {
-                return Cow::Owned(format!("{base}{local}"));
-            }
+    fn resolve_query<'a>(&self, iri: &'a str) -> Cow<'a, str> {
+        let raw = iri.trim();
+        if let Some(inner) = raw.strip_prefix('<').and_then(|value| value.strip_suffix('>')) {
+            return Cow::Borrowed(inner);
         }
-        Cow::Borrowed(iri)
+        if self.verbatim_full_iris.contains(raw) {
+            return Cow::Borrowed(raw);
+        }
+        crate::frontend::iri::resolve_token_or_self(raw, &self.prefixes)
     }
 }
 
-fn same_iri(left: &str, right: &str, iris: &IriResolver) -> bool {
-    iris.resolve(left) == iris.resolve(right)
+fn is_top_abs(abs_iri: &str) -> bool {
+    abs_iri == crate::frontend::iri::OWL_THING_IRI
 }
 
-fn is_top(iri: &str, iris: &IriResolver) -> bool {
-    matches!(
-        iris.resolve(iri).as_ref(),
-        "owl:Thing" | "http://www.w3.org/2002/07/owl#Thing"
-    )
-}
-
-fn is_bottom(iri: &str, iris: &IriResolver) -> bool {
-    matches!(
-        iris.resolve(iri).as_ref(),
-        "owl:Nothing" | "http://www.w3.org/2002/07/owl#Nothing" | "⊥"
-    )
+fn is_bottom_abs(abs_iri: &str) -> bool {
+    abs_iri == crate::frontend::iri::OWL_NOTHING_IRI || abs_iri == "⊥"
 }
 
 #[derive(Clone, Debug)]
@@ -714,8 +715,8 @@ pub fn explain(
     super::validate_user_input(ontology)?;
     let source = std::fs::read_to_string(ontology)?;
     let document = SourceDocument::parse(&source, options.max_axioms)?;
+    let iri_resolver = IriResolver::from_source(&source);
     drop(source);
-    let iri_resolver = IriResolver::from_preamble(&document.top_level);
 
     let candidate = TempPath::new(".explain.ofn");
     let enumeration = enumerate(
@@ -1010,14 +1011,13 @@ Ontology(
     #[test]
     fn query_resolves_source_prefixes_without_local_name_matching() {
         let _test_env = crate::test_env::write();
-        let iris = IriResolver::from_preamble(&[
-            "Prefix(:=<http://example.org/>)".into(),
-            "Prefix(other:=<http://other.example/>)".into(),
-        ]);
+        let iris = IriResolver::from_source(
+            "Prefix( : = <http://example.org/> )\nPrefix(other:=<http://other.example/>)\nOntology(Declaration(Class(:A)) Declaration(Class(:B)))",
+        );
         let classification = Classification {
             approximate: None,
             consistent: true,
-            subsumptions: vec![[":A".into(), ":B".into()]],
+            subsumptions: vec![["http://example.org/A".into(), "http://example.org/B".into()]],
             unsatisfiable: Vec::new(),
             dropped: 0,
         };
@@ -1026,9 +1026,64 @@ Ontology(
             super_class: "http://example.org/B".into(),
         }
         .entailed_by(&classification, &iris));
+        assert!(Query::SubClass {
+            sub_class: ":A".into(),
+            super_class: ":B".into(),
+        }
+        .entailed_by(&classification, &iris));
         assert!(!Query::SubClass {
             sub_class: "http://other.example/A".into(),
             super_class: "http://example.org/B".into(),
+        }
+        .entailed_by(&classification, &iris));
+    }
+
+    #[test]
+    fn query_isolates_verbatim_user_owl_and_prefixed_full_iris() {
+        let _test_env = crate::test_env::write();
+        let iris = IriResolver::from_source(
+            "Prefix(tag:=<http://ex.org/w19#>)\nOntology(Declaration(Class(<tag:P>)) Declaration(Class(tag:P)) Declaration(Class(<owl:Thing>)) Declaration(Class(<owl:Nothing>)) Declaration(Class(<http://ex.org/A>)))",
+        );
+        let classification = Classification {
+            approximate: None,
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: vec!["tag:P".into()],
+            dropped: 0,
+        };
+        // A24-4a: satisfiable http://ex.org/w19#P is not entailed unsatisfiable by <tag:P>.
+        assert!(!Query::Unsatisfiable {
+            class_iri: "http://ex.org/w19#P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "tag:P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "<tag:P>".into(),
+        }
+        .entailed_by(&classification, &iris));
+        // A24-4b: user <owl:Thing> and <owl:Nothing> are not OWL tautologies.
+        assert!(!Query::SubClass {
+            sub_class: "http://ex.org/A".into(),
+            super_class: "owl:Thing".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(!Query::SubClass {
+            sub_class: "owl:Nothing".into(),
+            super_class: "http://ex.org/A".into(),
+        }
+        .entailed_by(&classification, &iris));
+        // Real OWL built-ins by full IRI remain tautologies.
+        assert!(Query::SubClass {
+            sub_class: "http://ex.org/A".into(),
+            super_class: "http://www.w3.org/2002/07/owl#Thing".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::SubClass {
+            sub_class: "http://www.w3.org/2002/07/owl#Nothing".into(),
+            super_class: "http://ex.org/A".into(),
         }
         .entailed_by(&classification, &iris));
     }

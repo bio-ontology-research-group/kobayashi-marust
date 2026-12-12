@@ -250,16 +250,6 @@ pub(super) fn resolved_name(token: &str, prefixes: &BTreeMap<String, String>) ->
     crate::frontend::lenient::unescape_iri(abs.as_ref()).into_owned()
 }
 
-/// Legacy source-token unwrapper (kept temporarily for `abox_rows` until
-/// Commit 2 migrates it fully to `resolved_name`).
-pub(super) fn public_name(token: &str) -> String {
-    let raw = token
-        .strip_prefix('<')
-        .and_then(|inner| inner.strip_suffix('>'))
-        .unwrap_or(token);
-    crate::frontend::lenient::unescape_iri(raw).into_owned()
-}
-
 /// Byte offset of the `)` that closes the document's `Ontology(` node.
 fn ontology_close_offset(text: &str) -> Option<usize> {
     let mut depth = 0usize;
