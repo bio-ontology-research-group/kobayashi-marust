@@ -1413,7 +1413,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let succ_indi_node = linked_succ_ref.succ_indi_node;
                     let creation_roles = calc_alg_context
                         .process_context()
-                        .creation_roles(linked_succ_ref.creation_role_linker);
+                        .creation_roles(linked_succ_ref.creation_role_linker)
+                        .to_vec();
                     active_successors.push((succ_indi_node, creation_roles));
                 }
                 linked_succ_it = next;
