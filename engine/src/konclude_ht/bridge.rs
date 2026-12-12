@@ -36419,6 +36419,106 @@ mod bridge_role_disjointness_tests {
     }
 
     #[test]
+    fn saturation_atmost_and_disjunction_agree_with_completion_on_random_ontologies() {
+        let _test_env = crate::test_env::write();
+        let _trigger_absorb = crate::test_env::EnvVar::set("KM_TRIGGER_ABSORB", "1");
+        let _probe_budget = crate::test_env::EnvVar::set("KM_BRIDGE_PROBE_BUDGET_S", "1");
+        let _retry_rounds = crate::test_env::EnvVar::set("KM_BRIDGE_RETRY_ROUNDS", "0");
+        let classes = ["A", "B", "C", "D", "F", "H"];
+        let roles = ["r", "s", "t"];
+        let mut state: u64 = 0x517C_C1B7_2722_0A95;
+        let mut next = |bound: usize| -> usize {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as usize) % bound
+        };
+        let mut checked = 0usize;
+        for _round in 0..160 {
+            let mut axioms = String::new();
+            // Always seed a role hierarchy + at-most/exact + disjunction interaction.
+            let count = 6 + next(7);
+            for _ in 0..count {
+                let x = classes[next(6)];
+                let y = classes[next(6)];
+                let z = classes[next(6)];
+                let p = roles[next(3)];
+                let p2 = roles[next(3)];
+                let role = if next(3) == 0 {
+                    format!("ObjectInverseOf(:{p})")
+                } else {
+                    format!(":{p}")
+                };
+                let n = 1 + next(2);
+                let axiom = match next(15) {
+                    0 | 1 => format!("SubClassOf(:{x} ObjectSomeValuesFrom({role} :{y}))"),
+                    2 | 3 => format!("SubClassOf(:{x} ObjectUnionOf(:{y} :{z}))"),
+                    4 => format!("SubClassOf(:{x} ObjectMaxCardinality({n} {role} :{y}))"),
+                    5 => format!("SubClassOf(:{x} ObjectMaxCardinality({n} {role}))"),
+                    6 => format!("SubClassOf(:{x} ObjectExactCardinality({n} {role} :{y}))"),
+                    7 => format!(
+                        "SubClassOf(:{x} ObjectComplementOf(ObjectMinCardinality({} {role} :{y})))",
+                        n + 1
+                    ),
+                    8 => format!("SubObjectPropertyOf(:{p} :{p2})"),
+                    9 | 10 => format!("DisjointClasses(:{x} :{y})"),
+                    11 => format!("SubClassOf(:{x} :{y})"),
+                    12 => format!("SubClassOf(ObjectSomeValuesFrom({role} :{x}) :{y})"),
+                    13 => format!("SubClassOf(:{x} ObjectAllValuesFrom({role} :{y}))"),
+                    _ => format!("SymmetricObjectProperty(:{p})"),
+                };
+                axioms.push_str(&axiom);
+                axioms.push(' ');
+            }
+            let text = ontology(&axioms);
+            let tin = tinput(&text);
+            let user: std::collections::HashSet<usize> = tin
+                .concepts
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| {
+                    classes.iter().any(|class| {
+                        name.as_str() == *class
+                            || name.ends_with(&format!("#{class}"))
+                            || name.ends_with(&format!(":{class}"))
+                            || name.ends_with(&format!("/{class}"))
+                    })
+                })
+                .map(|(index, _)| index)
+                .collect();
+            let mut answers = Vec::new();
+            for (saturation, satcache) in [(false, false), (true, false), (true, true)] {
+                if let Some(r) =
+                    bridged_classify_opts_with_trigger_absorption(&tin, saturation, satcache, true)
+                {
+                    let unsat: Vec<usize> = sorted(&r.unsatisfiable)
+                        .into_iter()
+                        .filter(|c| user.contains(c))
+                        .collect();
+                    let rows: Vec<(usize, usize)> = sorted_pairs(&r.subsumptions)
+                        .into_iter()
+                        .filter(|(sub, sup)| {
+                            user.contains(sub) && user.contains(sup) && !unsat.contains(sub)
+                        })
+                        .collect();
+                    answers.push(((saturation, satcache), (r.consistent, unsat, rows)));
+                }
+            }
+            for other in answers.iter().skip(1) {
+                assert_eq!(
+                    other.1, answers[0].1,
+                    "configurations {:?} and {:?} disagree on: {axioms}",
+                    other.0, answers[0].0
+                );
+            }
+            if answers.len() == 3 {
+                checked += 1;
+            }
+        }
+        assert!(checked > 100, "only {checked} random ontologies settled across all 3 configs");
+    }
+
+    #[test]
     fn bridge_role_disjointness_asymmetric_clause_shape() {
         let _test_env = crate::test_env::read();
         let role = |r, s, t| HAtom::Role { r, s, t };
