@@ -33596,13 +33596,59 @@ mod tests {
                Declaration(Class(:PosLeaf)) Declaration(Class(:B))\n\
                SubClassOf(:S5 :S3)\n\
                SubClassOf(:PosLeaf :S3)\n\
-               SubClassOf(:S3 ObjectUnionOf(ObjectComplementOf(:S5) :B))\n\
              )",
         );
         let (_algo, mut ctx, bridged) = fresh_bridge_env(&env.tin);
+        let s3 = bridged.named[env.con_id["S3"]];
+        let s5 = bridged.named[env.con_id["S5"]];
+        let pos_leaf = bridged.named[env.con_id["PosLeaf"]];
+        let b = bridged.named[env.con_id["B"]];
+        let next_tag = (0..ctx.ontology_arenas().concept_count())
+            .map(|index| {
+                ctx.ontology_arenas()
+                    .concept(ConceptId::new(index))
+                    .get_concept_tag()
+            })
+            .max()
+            .unwrap_or(TAG_BASE)
+            + 1;
+        let disjunction = {
+            let mut builder = Builder {
+                ctx: &mut ctx,
+                next_tag,
+            };
+            builder.or_of(&[(s5, true), (b, false)]).0
+        };
+        // Wire `S5 ⊑ S3`, `PosLeaf ⊑ S3`, and `S3 ⊑ (¬S5 ⊔ B)` directly as
+        // CCSUB operands (not a 2-trigger implication), so only the
+        // opposite-polarity reachability check distinguishes `S5` from `PosLeaf`.
+        ctx.ontology_arenas_mut()
+            .concept_mut(s5)
+            .set_operator_code(op::CCSUB)
+            .set_operand_list(vec![super::super::model::NegLink {
+                target: s3,
+                negated: false,
+            }])
+            .set_operand_count(1);
+        ctx.ontology_arenas_mut()
+            .concept_mut(pos_leaf)
+            .set_operator_code(op::CCSUB)
+            .set_operand_list(vec![super::super::model::NegLink {
+                target: s3,
+                negated: false,
+            }])
+            .set_operand_count(1);
+        ctx.ontology_arenas_mut()
+            .concept_mut(s3)
+            .set_operator_code(op::CCSUB)
+            .set_operand_list(vec![super::super::model::NegLink {
+                target: disjunction,
+                negated: false,
+            }])
+            .set_operand_count(1);
         build_saturation_seeds(&mut ctx, &bridged);
 
-        let mode_for = |name: &str, ctx: &CalculationAlgorithmContextBase| {
+        let item_for = |name: &str, ctx: &CalculationAlgorithmContextBase| {
             let concept = bridged.named[env.con_id[name]];
             let process_data = super::super::model::concept_process::ConceptProcessDataId::new(
                 ctx.ontology_arenas().concept(concept).get_concept_data(),
@@ -33611,21 +33657,26 @@ mod tests {
                 .ontology_arenas()
                 .concept_process_data(process_data)
                 .get_concept_reference_linking();
-            let item = ctx
-                .ontology_arenas()
-                .concept_saturation_reference_linking_data(reference_data)
-                .get_concept_saturation_reference_linking_data(false);
             ctx.ontology_arenas()
-                .saturation_concept_reference_linking(item)
-                .get_special_reference_mode()
+                .concept_saturation_reference_linking_data(reference_data)
+                .get_concept_saturation_reference_linking_data(false)
         };
+        let s3_item = item_for("S3", &ctx);
+        let s5_data = ctx
+            .ontology_arenas()
+            .saturation_concept_reference_linking(item_for("S5", &ctx));
+        let pos_data = ctx
+            .ontology_arenas()
+            .saturation_concept_reference_linking(item_for("PosLeaf", &ctx));
+        assert_eq!(s5_data.get_special_item_reference(), s3_item);
+        assert_eq!(pos_data.get_special_item_reference(), s3_item);
         assert_eq!(
-            mode_for("S5", &ctx),
+            s5_data.get_special_reference_mode(),
             SATURATION_COPY_MODE,
             "S5 has ¬S5 reachable in S3's disjunction and must not substitute S3"
         );
         assert_eq!(
-            mode_for("PosLeaf", &ctx),
+            pos_data.get_special_reference_mode(),
             SATURATION_SUBSTITUTE_MODE,
             "PosLeaf has no opposite polarity reachable and keeps SUBSTITUTE mode"
         );

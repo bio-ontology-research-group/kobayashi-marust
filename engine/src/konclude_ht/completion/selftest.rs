@@ -29438,19 +29438,32 @@ fn a27_satexp_has_tight_at_most_detects_functional_role_link() {
 
     let mut env = build_env();
     let parent = env.root;
-    let child = attach_deeper_child(&mut env, parent, 9401, 1);
+    let child = test_node_at_depth(&mut env, 9401, 1);
+    register_test_node(&mut env, child);
+    let plain_role = {
+        let mut r = Role::new();
+        r.set_role_tag(9401);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
     let func_role = {
         let mut r = Role::new();
         r.set_role_tag(9402).set_functional(true);
         env.ctx.ontology_arenas_mut().alloc_role(r)
     };
+    let _ = env.algo.ht_install_role_successor_edge(
+        parent,
+        child,
+        plain_role,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
     assert!(
         !SaturationNodeExpansionCacheHandler::has_tight_at_most_restriction(
             parent,
             ConDescId::NONE,
             &env.ctx,
         ),
-        "no outgoing functional edge must not mark tight at-most"
+        "outgoing edge on non-functional role must not mark tight at-most"
     );
     let _ = env.algo.ht_install_role_successor_edge(
         parent,
