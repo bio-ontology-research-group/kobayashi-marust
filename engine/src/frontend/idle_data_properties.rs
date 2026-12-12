@@ -1,15 +1,31 @@
 //! Exact source rewrite: axioms about data properties that no axiom uses.
 //!
-//! A data property is idle when, outside annotations and declarations, it
-//! occurs only in `DataPropertyRange`, `DataPropertyDomain`,
-//! `FunctionalDataProperty`, a binary `DisjointDataProperties`, as the
-//! sub-property of a `SubDataPropertyOf`, as the super-property of one whose
-//! sub-property is idle, or in an `EquivalentDataProperties` of idle
-//! properties. These axioms are removed. The remaining ontology is a subset
-//! of the source, and each of its models becomes a model of the source by
-//! giving every idle property no value at all, which satisfies each removed
-//! axiom and changes no class extension. So the class hierarchy, the
-//! unsatisfiable classes and consistency are the same.
+//! # Proof obligation (`encode`)
+//!
+//! A data property `p` is idle when, outside annotations and declarations, it
+//! occurs only in `DataPropertyRange`, `DataPropertyDomain` (as the subject
+//! property, with its domain class expression scanned for every nested
+//! property, named individual, and class), `FunctionalDataProperty`, a binary
+//! `DisjointDataProperties`, as the sub-property of a `SubDataPropertyOf`, as
+//! the super-property of one whose sub-property is idle, or in an
+//! `EquivalentDataProperties` of idle properties.
+//!
+//! Removing these axioms while preserving `Declaration(NamedIndividual(a))` for
+//! any named individual and `Declaration(Class(C))` for any non-built-in class
+//! occurring inside a removed `DataPropertyDomain` class expression is exact:
+//!
+//! * Every model of `O` satisfies `O'` (a subset of axioms plus declarations of
+//!   already-occurring entities).
+//! * Conversely, any model `I` of `O'` extends to a model `J` of `O` with the
+//!   same domain, class extensions, named individuals, object properties, and
+//!   non-idle data properties by setting `p^J = empty` for every idle `p`. The
+//!   empty relation vacuously satisfies every removed domain, range (even an
+//!   empty data range), functionality, disjointness, inclusion, and equivalence
+//!   axiom. Every property mentioned inside a `DataPropertyDomain` class
+//!   expression is marked used (`killed`), and preserving declarations keeps
+//!   `N_I(O') = N_I(O)` and `N_C(O') = N_C(O)`, so DL-safe rules and all
+//!   non-idle facts between named individuals have identical truth values. In
+//!   particular, an inconsistent `O` remains inconsistent in `O'`.
 //!
 //! Without this, a data range that the tableau has no exact reading for (a
 //! union with an enumeration, say) keeps an ontology away from it although no
@@ -60,13 +76,24 @@ pub fn encode(text: &str) -> Option<String> {
         return None;
     }
     let base = text.as_ptr() as usize;
-    // Candidate axioms: (start, kind, properties).
-    let mut axioms: Vec<(usize, &str, Vec<String>)> = Vec::new();
+    struct IdleAxiom<'a> {
+        start: usize,
+        kind: &'a str,
+        members: Vec<String>,
+        individuals: Vec<(String, String)>,
+        classes: Vec<(String, String)>,
+    }
+    let mut axioms: Vec<IdleAxiom<'_>> = Vec::new();
     let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
-    loop {
+    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
+    let mut declared_classes: BTreeSet<String> = BTreeSet::new();
+    let end_of_ontology = loop {
         match parser.peek() {
             None => return None,
-            Some(")") => break,
+            Some(")") => {
+                let token = parser.peek()?;
+                break token.as_ptr() as usize - base;
+            }
             Some(_) => {
                 let Ok(node) = parser.parse() else { return None };
                 let Node::List(kind, raw) = &node else { continue };
@@ -74,20 +101,108 @@ pub fn encode(text: &str) -> Option<String> {
                 let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
                 let start = kind.as_ptr() as usize - base;
                 match *kind {
-                    "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
+                    "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
                     | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
-                    "DataPropertyRange" | "DataPropertyDomain" | "FunctionalDataProperty" => {
+                    "Declaration" => {
+                        match args.first() {
+                            Some(Node::List("NamedIndividual", inner)) => {
+                                if let Some(iri) = inner
+                                    .first()
+                                    .and_then(Node::as_atom)
+                                    .and_then(|t| names.full(t))
+                                {
+                                    declared_individuals.insert(iri);
+                                }
+                            }
+                            Some(Node::List("Class", inner)) => {
+                                if let Some(iri) = inner
+                                    .first()
+                                    .and_then(Node::as_atom)
+                                    .and_then(|t| names.full(t))
+                                {
+                                    declared_classes.insert(iri);
+                                }
+                            }
+                            _ => {}
+                        }
+                        continue;
+                    }
+                    "FunctionalDataProperty" if args.len() == 1 => {
                         if let Some(p) = name(0) {
-                            axioms.push((start, kind, vec![p]));
-                            // A domain mentions classes only; a range no property.
+                            axioms.push(IdleAxiom {
+                                start,
+                                kind: *kind,
+                                members: vec![p],
+                                individuals: Vec::new(),
+                                classes: Vec::new(),
+                            });
                             continue;
+                        }
+                    }
+                    "DataPropertyRange" if args.len() == 2 => {
+                        if let Some(p) = name(0) {
+                            // A data range cannot mention classes or individuals,
+                            // but kill any IRI atoms inside defensively against punning.
+                            let mut used = Vec::new();
+                            atoms(args[1], &mut used);
+                            killed.extend(used.into_iter().filter_map(|t| names.full(t)));
+                            axioms.push(IdleAxiom {
+                                start,
+                                kind: *kind,
+                                members: vec![p],
+                                individuals: Vec::new(),
+                                classes: Vec::new(),
+                            });
+                            continue;
+                        }
+                    }
+                    "DataPropertyDomain" if args.len() == 2 => {
+                        if let Some(p) = name(0) {
+                            // `DataPropertyDomain(p CE)` takes an arbitrary class
+                            // expression `CE`: mark every property/name inside `CE`
+                            // as used (`killed`) so nested expressions like
+                            // `DataSomeValuesFrom(q rdfs:Literal)` keep `q` alive,
+                            // and collect any named individuals / undeclared classes
+                            // so removing the domain axiom never shrinks `N_I(O)`
+                            // or `N_C(O)`. Fail closed on unrecognized syntax.
+                            let mut inds = Vec::new();
+                            let mut classes = Vec::new();
+                            if super::idle_object_properties::collect_class_expr_entities(
+                                args[1],
+                                &names,
+                                &mut inds,
+                                &mut classes,
+                                &mut killed,
+                            ) {
+                                let mut used = Vec::new();
+                                atoms(args[1], &mut used);
+                                killed.extend(used.into_iter().filter_map(|t| names.full(t)));
+                                axioms.push(IdleAxiom {
+                                    start,
+                                    kind: *kind,
+                                    members: vec![p],
+                                    individuals: inds,
+                                    classes,
+                                });
+                                continue;
+                            }
                         }
                     }
                     "SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties" => {
                         let members: Option<Vec<String>> = (0..args.len()).map(name).collect();
                         if let Some(members) = members {
-                            if *kind != "DisjointDataProperties" || members.len() == 2 {
-                                axioms.push((start, kind, members));
+                            let valid_arity = match *kind {
+                                "SubDataPropertyOf" | "DisjointDataProperties" => members.len() == 2,
+                                _ => members.len() >= 2,
+                            };
+                            if valid_arity {
+                                axioms.push(IdleAxiom {
+                                    start,
+                                    kind: *kind,
+                                    members,
+                                    individuals: Vec::new(),
+                                    classes: Vec::new(),
+                                });
                                 continue;
                             }
                         }
@@ -100,19 +215,19 @@ pub fn encode(text: &str) -> Option<String> {
                 killed.extend(used.into_iter().filter_map(|t| names.full(t)));
             }
         }
-    }
+    };
     if axioms.is_empty() { return None; }
     loop {
         let mut changed = false;
-        for (_, kind, members) in &axioms {
-            match *kind {
-                "SubDataPropertyOf" if members.len() == 2 => {
-                    if killed.contains(&members[0]) && killed.insert(members[1].clone()) { changed = true; }
+        for ax in &axioms {
+            match ax.kind {
+                "SubDataPropertyOf" if ax.members.len() == 2 => {
+                    if killed.contains(&ax.members[0]) && killed.insert(ax.members[1].clone()) { changed = true; }
                 }
-                "SubDataPropertyOf" => for m in members { changed |= killed.insert(m.clone()); },
+                "SubDataPropertyOf" => for m in &ax.members { changed |= killed.insert(m.clone()); },
                 "EquivalentDataProperties" => {
-                    if members.iter().any(|m| killed.contains(m)) {
-                        for m in members { changed |= killed.insert(m.clone()); }
+                    if ax.members.iter().any(|m| killed.contains(m)) {
+                        for m in &ax.members { changed |= killed.insert(m.clone()); }
                     }
                 }
                 _ => {}
@@ -121,20 +236,35 @@ pub fn encode(text: &str) -> Option<String> {
         if !changed { break; }
     }
     let mut spans: BTreeMap<usize, usize> = BTreeMap::new();
-    for (start, kind, members) in &axioms {
-        let removable = match *kind {
-            "DisjointDataProperties" => members.iter().any(|m| !killed.contains(m)),
-            "SubDataPropertyOf" => !killed.contains(&members[0]),
-            _ => members.iter().all(|m| !killed.contains(m)),
+    let mut keep_individuals: BTreeMap<String, String> = BTreeMap::new();
+    let mut keep_classes: BTreeMap<String, String> = BTreeMap::new();
+    for ax in &axioms {
+        let removable = match ax.kind {
+            "DisjointDataProperties" => ax.members.iter().any(|m| !killed.contains(m)),
+            "SubDataPropertyOf" => !killed.contains(&ax.members[0]),
+            _ => ax.members.iter().all(|m| !killed.contains(m)),
         };
         if !removable { continue; }
         let mut depth = 0usize;
-        for token in tokens(&text[start + kind.len()..]) {
+        for token in tokens(&text[ax.start + ax.kind.len()..]) {
             match token {
                 "(" => depth += 1,
                 ")" => {
                     depth = depth.checked_sub(1)?;
-                    if depth == 0 { spans.insert(*start, token.as_ptr() as usize - base + 1); break; }
+                    if depth == 0 {
+                        spans.insert(ax.start, token.as_ptr() as usize - base + 1);
+                        for (iri, tok) in &ax.individuals {
+                            if !declared_individuals.contains(iri) {
+                                keep_individuals.entry(iri.clone()).or_insert_with(|| tok.clone());
+                            }
+                        }
+                        for (iri, tok) in &ax.classes {
+                            if !declared_classes.contains(iri) {
+                                keep_classes.entry(iri.clone()).or_insert_with(|| tok.clone());
+                            }
+                        }
+                        break;
+                    }
                 }
                 _ => {}
             }
@@ -147,7 +277,17 @@ pub fn encode(text: &str) -> Option<String> {
         out.push_str(&text[copied..*start]);
         copied = *end;
     }
-    out.push_str(&text[copied..]);
+    out.push_str(&text[copied..end_of_ontology]);
+    if !keep_individuals.is_empty() || !keep_classes.is_empty() {
+        out.push('\n');
+        for tok in keep_individuals.values() {
+            out.push_str(&format!("Declaration(NamedIndividual({tok}))\n"));
+        }
+        for tok in keep_classes.values() {
+            out.push_str(&format!("Declaration(Class({tok}))\n"));
+        }
+    }
+    out.push_str(&text[end_of_ontology..]);
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!("KM_TIMING idle data properties: {} axiom(s) removed", spans.len());
     }
@@ -303,6 +443,8 @@ pub fn value_blind(text: &str) -> Option<String> {
 /// Exact rewrite of unconstrained `rdfs:Literal`-only data properties to
 /// ordinary fresh classes.
 ///
+/// # Proof obligation
+///
 /// Suppose a closed `SubDataPropertyOf`/`EquivalentDataProperties` component
 /// `P` of named data properties (excluding `owl:topDataProperty` and
 /// `owl:bottomDataProperty`) occurs, outside annotations and declarations,
@@ -320,14 +462,32 @@ pub fn value_blind(text: &str) -> Option<String> {
 ///   `DataExactCardinality(1 p [rdfs:Literal])` and
 ///   `DataMaxCardinality(1 p [rdfs:Literal])`.
 ///
+/// Note that no removed axiom (`Declaration(DataProperty(p))`,
+/// `DataPropertyRange(p rdfs:Literal)`, `FunctionalDataProperty(p)`,
+/// `SubDataPropertyOf(p owl:topDataProperty)`) mentions any named individual or
+/// source class, and `DataPropertyDomain(p C)` preserves `C` verbatim as
+/// `SubClassOf(Has_p C)` (recursively rewriting nested `P` expressions inside
+/// `C`). Hence `N_I(O') = N_I(O)` and `N_C(O') = N_C(O) union {Has_p : p in P}`.
+///
 /// Replacing each `p in P` by a fresh class `Has_p` (`Has_p^I = {x : exists v,
-/// (x, v) in p^I}`) is exact: every model of the source satisfies the rewrite
-/// under that definition, and every model of the rewrite becomes a model of
-/// the source by picking one fixed value `v_0` of the non-empty OWL 2 data
-/// domain and interpreting `p^J = {(x, v_0) : x in Has_p^J}`, which satisfies
-/// `FunctionalDataProperty`, `rdfs:Literal` range, inclusions, domains, and
-/// every rewritten cardinality/existential expression without altering any
-/// source class or individual interpretation.
+/// (x, v) in p^I}`) is a model-preserving bijection modulo `P` and `{Has_p}`:
+/// * Every model `I` of `O` expands to a model of `O'` via that definition of
+///   `Has_p^I` without changing any source class, individual, object property,
+///   or non-`P` data property (in particular, every `DLSafeRule` ground
+///   instance has the exact same truth value, including rules whose `ClassAtom`
+///   contained a rewritten `DataSomeValuesFrom(p rdfs:Literal)`).
+/// * Conversely, every model `J` of `O'` expands to a model of `O` without
+///   altering any source class, individual, object property, or non-`P` data
+///   property by picking one fixed value `v_0` of the non-empty OWL 2 data
+///   domain `rdfs:Literal^J` and setting `p^J = {(x, v_0) : x in Has_p^J}`,
+///   which satisfies `FunctionalDataProperty`, `rdfs:Literal` range, inclusions,
+///   equivalences, domains, and every rewritten existential/cardinality
+///   expression (including `DataExactCardinality(1)` / `DataMaxCardinality(1)`
+///   on functional properties).
+/// * Therefore `O` and `O'` are equisatisfiable (an inconsistent `O` stays
+///   inconsistent), preserve all facts between named individuals outside `P`,
+///   and have identical named-class subsumptions and unsatisfiable classes once
+///   [`EXISTENCE_NAMESPACE`] is filtered out of a transitively closed output.
 ///
 /// `KM_NO_IDLE_DATA_PROPERTIES` disables this rewrite. The caller must filter
 /// [`EXISTENCE_NAMESPACE`] from published subsumptions and unsatisfiable lists.
@@ -791,9 +951,21 @@ mod tests {
             "SubDataPropertyOf(owl:topDataProperty :p) DataPropertyRange(:p xsd:integer)",
             "DataPropertyDomain(owl:topDataProperty :A)",
             "DisjointDataProperties(:p :q :r)",
+            // `DataPropertyDomain` with nested data-property expression keeps `:q` alive.
+            "DataPropertyDomain(:p DataSomeValuesFrom(:q rdfs:Literal)) DataPropertyDomain(:q :B) \
+             SubClassOf(:A DataMinCardinality(1 :p))",
         ] {
             assert!(rewritten(source).is_none(), "{source}");
         }
+        // Removing an idle `DataPropertyDomain` whose class expression mentions an
+        // undeclared named individual or class must preserve their declarations.
+        let preserved = rewritten(
+            "DataPropertyDomain(:p ObjectIntersectionOf(:UndeclaredC ObjectOneOf(:a)))",
+        )
+        .unwrap();
+        assert!(!preserved.contains("DataPropertyDomain"), "{preserved}");
+        assert!(preserved.contains("Declaration(NamedIndividual(:a))"), "{preserved}");
+        assert!(preserved.contains("Declaration(Class(:UndeclaredC))"), "{preserved}");
     }
 
     fn blind(body: &str) -> Option<String> {

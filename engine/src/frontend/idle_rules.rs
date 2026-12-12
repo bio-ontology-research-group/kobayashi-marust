@@ -1,38 +1,52 @@
 //! Exact source rewrite: DL-safe rules that cannot fire.
 //!
-//! Let O be an ontology, R its `DLSafeRule` axioms, and let every rule have
-//! an `ObjectPropertyAtom(p s t)` in its body, with `p` not the top property,
-//! or a `ClassAtom(C t)` with a class name `C` other than `owl:Thing`.
-//! The result S is O without R, plus, for a fresh class N, per rule one of
-//! `SubClassOf(N ObjectAllValuesFrom(p ObjectComplementOf(N)))` for such a `p`
-//! or `SubClassOf(N ObjectComplementOf(C))` for such a `C`, and
-//! `ClassAssertion(N a)` for every named individual a of O.
+//! # Proof obligation
 //!
-//! A DL-safe rule binds its variables only to named individuals of O. In a
-//! model of S every named individual is in N, has no `p`-successor in N (while
-//! still permitting anonymous `p`-successors outside N) and is not in `C`, so
-//! every DL-safe grounding of every rule body is false: every model of S is a
-//! model of O. So when S is consistent, O is consistent. Which atom is taken
-//! per rule only decides how often S is consistent: an atom is preferred whose
-//! property is neither asserted between individuals nor reflexive (nor a told
-//! super property of one that is), then one whose class no individual is
-//! asserted to be in.
+//! Let `O` be an ontology, `R` its `DLSafeRule` axioms, and `N_I(O)` the exact
+//! set of all named individuals occurring anywhere in `O` (declarations,
+//! assertions, `SameIndividual`, `DifferentIndividuals`, `ObjectOneOf`,
+//! `ObjectHasValue`, and rule atoms; excluding anonymous `_:...` and lenient
+//! Skolem anonymous IRIs). Every rule in `R` must have a body
+//! `ObjectPropertyAtom(p s t)` (with `p` not `owl:topObjectProperty`) or
+//! `ClassAtom(C t)` (with named `C` other than `owl:Thing`), and no anonymous
+//! individual constant in its rule atoms.
 //!
-//! When O has neither a nominal nor a key, no `SameIndividual`, and the top
-//! property only as the super property of an inclusion (`encode_with`), its
-//! axioms without an individual are closed under disjoint unions, and the
-//! class hierarchy of a consistent O is theirs: a model of them with an
-//! element in C and not in D, next to a model of S that interprets all
-//! individuals (and sets N empty on the added copy), is a model of S and O.
-//! So a consistent S directly gives the exact class hierarchy and
-//! unsatisfiable classes of O, once N is left out.
+//! Construct `O \ R` by removing only `R`, and `S` from `O \ R` by adding
+//! (when `N_I(O)` is non-empty) a fresh class `N`, `ClassAssertion(N a)` for
+//! every `a in N_I(O)`, and per rule one of
+//! `SubClassOf(N ObjectAllValuesFrom(p ObjectComplementOf(N)))` or
+//! `SubClassOf(N ObjectComplementOf(C))`.
 //!
-//! When O contains nominals, `SameIndividual`, or `owl:topObjectProperty`
-//! (`encode_sandwich`), Mod(S) ⊆ Mod(O) ⊆ Mod(O \ R) still holds
-//! unconditionally. Classifying both `O \ R` and `S` and verifying that both
-//! are consistent with identical unsatisfiable classes and subsumption
-//! closures (after dropping N) certifies that `O \ R` already has the exact
-//! taxonomy of O. If `O \ R` is inconsistent, O is inconsistent.
+//! 1. **Unconditional inclusion `Mod(S) <= Mod(O) <= Mod(O \ R)`**:
+//!    * `O \ R` is a subset of `O`, so `Mod(O) <= Mod(O \ R)`. In particular, if
+//!      `O \ R` is inconsistent, `O` is inconsistent.
+//!    * If `N_I(O)` is empty, every accepted rule has a body `ObjectPropertyAtom`
+//!      or `ClassAtom` whose individual term(s) must be variables (any named
+//!      constant would make `N_I(O)` non-empty, and anonymous constants fail
+//!      closed), so no rule has any DL-safe grounding and `Mod(O \ R) = Mod(O)`.
+//!    * If `N_I(O)` is non-empty, every model `I` of `S` puts every `a^I`
+//!      (`a in N_I(O)`) into `N^I`, falsifying the chosen body atom for every
+//!      DL-safe grounding (whether variable or constant), while still permitting
+//!      anonymous `p`-successors outside `N^I`. Thus `I |= R`, so `Mod(S) <= Mod(O)`.
+//!    * Consequently, if `O` is inconsistent then `S` is ALWAYS inconsistent
+//!      (an inconsistent ontology can never become consistent in `S`!).
+//! 2. **Single-run exactness (`encode_with`, no nominals/keys/`SameIndividual`/
+//!    `owl:topObjectProperty`)**: when `S` is consistent, `O` is consistent, and
+//!    `O \ R`'s non-ABox axioms are closed under disjoint unions: placing any
+//!    model of `O` witnessing `d in C \ D` beside a model of `S` (with `N`
+//!    empty on the added copy and all individuals interpreted in the `S` copy)
+//!    yields a model of `S` witnessing `d in C \ D`. Hence a consistent exact
+//!    `S` gives the exact class hierarchy and unsatisfiable classes of `O` once
+//!    `N` is removed. If `S` is inconsistent, the rewrite fails closed (never
+//!    publishes).
+//! 3. **Sandwich exactness (`encode_sandwich`, with nominals / `SameIndividual` /
+//!    `owl:topObjectProperty`)**: `Mod(S) <= Mod(O) <= Mod(O \ R)` holds
+//!    unconditionally. If `O \ R` is inconsistent, `O` is inconsistent. If both
+//!    `O \ R` and `S` are consistent and exact and agree on every unsatisfiable
+//!    class and subsumption closure (after dropping `N`), then every class
+//!    entailment of `O` is sandwiched between identical bounds and `O \ R`'s
+//!    taxonomy is exact. Otherwise the rewrite fails closed.
+//!
 //! `KM_NO_IDLE_RULES` disables both rewrites.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -250,7 +264,9 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                             _ => return None,
                         };
                         for tok in named.into_iter().flatten().filter_map(|t| t.as_atom()) {
-                            if tok.starts_with("_:") {
+                            if tok.starts_with("_:")
+                                || super::lenient::is_skolem_anon_iri(&key(tok))
+                            {
                                 return None;
                             }
                             record_named_individual(tok, &key, &mut individuals);
@@ -324,10 +340,12 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                 }
             }
             "ClassAssertion" => {
-                if let Some(tok) = args.last().and_then(|n| n.as_atom()) {
-                    record_named_individual(tok, &key, &mut individuals);
+                if args.len() == 2 {
+                    if let Some(tok) = args[1].as_atom() {
+                        record_named_individual(tok, &key, &mut individuals);
+                    }
+                    asserted_classes.extend(args[0].as_atom().map(key));
                 }
-                asserted_classes.extend(args.first().and_then(|n| n.as_atom()).map(key));
             }
             "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
                 for tok in args.iter().skip(1).filter_map(|n| n.as_atom()) {
