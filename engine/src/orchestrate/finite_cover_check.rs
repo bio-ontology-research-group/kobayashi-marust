@@ -17,7 +17,7 @@ const POLICY: Policy = Policy {
     record: "finite-cover-source",
 };
 
-pub(super) fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     std::env::var(ENABLE_ENV).as_deref() == Ok("1")
 }
 
