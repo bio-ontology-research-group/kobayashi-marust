@@ -161,7 +161,9 @@ pub fn validate_lenient_iris(source: &str) -> Result<(), String> {
         if tags_ok {
             return Ok(());
         }
-        return validate_original(source);
+        // Never fall back to strict `validate_original`: a valid-in-lenient
+        // non-RFC3987 IRI earlier in the document would hijack the error.
+        return validate_iri_cached_with_policy(source, true, true);
     }
     validate_iri_cached_with_policy(source, true, true)
 }
@@ -214,12 +216,20 @@ fn validate_iri_cached_with_policy(
 ) -> Result<(), String> {
     let parsed = match iri_cached::Syntax::parse(iri_cached::Rule::OntologyDocument, source) {
         Ok(parsed) => parsed,
-        Err(_) => return validate_original(source),
+        Err(error) => {
+            if lenient_iris {
+                return Err(format!("invalid OWL 2 DL input: {error}"));
+            }
+            return validate_original(source);
+        }
     };
     let mut validated = std::collections::HashSet::new();
     for pair in parsed.flatten() {
         match pair.as_rule() {
             iri_cached::Rule::DGRule | iri_cached::Rule::DGAxiom => {
+                if lenient_iris {
+                    return Err("invalid OWL 2 DL input: description-graph extensions are outside OWL 2 DL plus DL-safe SWRL".into());
+                }
                 return validate_original(source);
             }
             iri_cached::Rule::FullIRI => {
@@ -231,6 +241,15 @@ fn validate_iri_cached_with_policy(
                         full_iri_accepted(iri, ascii_fast_path)
                     };
                     if !valid {
+                        if lenient_iris {
+                            let err = pest::error::Error::<iri_cached::Rule>::new_from_span(
+                                pest::error::ErrorVariant::CustomError {
+                                    message: format!("invalid FullIRI {iri}"),
+                                },
+                                pair.as_span(),
+                            );
+                            return Err(format!("invalid OWL 2 DL input: {err}"));
+                        }
                         // Preserve the original error text and source location.
                         // This slower path is reached only for an invalid IRI.
                         return validate_original(source);
@@ -437,5 +456,44 @@ mod tests {
         let source = format!("Ontology(Declaration(Class(<{iri}>)))");
         let count = FunctionalSyntax::parse(Rule::OntologyDocument, &source).unwrap().flatten().count();
         assert!(count < 20, "validation retained {count} pairs for one IRI");
+    }
+
+    #[test]
+    fn spaced_or_comment_split_double_caret_is_rejected() {
+        for bad in [
+            r#"Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a "5" ^ ^ xsd:integer))"#,
+            "Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a \"5\" ^ # c\n ^ xsd:integer))",
+        ] {
+            assert!(validate(bad).is_err(), "{bad}");
+            assert!(validate_original(bad).is_err(), "{bad}");
+            assert!(validate_lenient_iris(bad).is_err(), "{bad}");
+        }
+        let good = "Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a \"5\" # c\n ^^ # c\n xsd:integer))";
+        assert!(validate(good).is_ok());
+        assert!(validate_lenient_iris(good).is_ok());
+    }
+
+    #[test]
+    fn lenient_iris_reports_real_dg_and_invalid_iri_errors_without_blaming_lenient_iri() {
+        let dg = "\
+Prefix(:=<http://ex.org/d10#>)
+Ontology(<http://ex.org/d10>
+  Declaration(Class(<http://ex.org/d10#C[1]>))
+  Declaration(Class(:B))
+  SubClassOf(<http://ex.org/d10#C[1]> :B)
+  DescriptionGraphRule(Body(ClassAtom(:B Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)";
+        let err = validate_lenient_iris(dg).unwrap_err();
+        assert!(err.contains("description-graph extensions"), "{err}");
+
+        let noscheme = "\
+Prefix(:=<http://ex.org/d10#>)
+Ontology(<http://ex.org/d10>
+  Declaration(Class(<http://ex.org/d10#C[1]>))
+  SubClassOf(<noscheme> :B)
+)";
+        let err2 = validate_lenient_iris(noscheme).unwrap_err();
+        assert!(err2.contains("<noscheme>"), "{err2}");
+        assert!(!err2.contains("C[1]"), "{err2}");
     }
 }
