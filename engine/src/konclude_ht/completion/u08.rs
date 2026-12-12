@@ -742,6 +742,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     )
                 };
                 if needs_abolish {
+                    succ_indi = self.get_localized_individual(succ_indi, false, calc_alg_context);
                     calc_alg_context
                         .process_context_mut()
                         .node_mut(succ_indi)

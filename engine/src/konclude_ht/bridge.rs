@@ -11270,6 +11270,8 @@ fn reset_classification_algorithm_on_retained_base(
     // Immutable index of the same retained base (u20 `BlockingBaseIndex`).
     fresh.blocking_base_index = algo.blocking_base_index.clone();
     fresh.retained_singleton_base = algo.retained_singleton_base.clone();
+    // Immutable per-ontology role-cardinality index (`satexp_absorb::RoleAtmostUnblockIndex`).
+    fresh.role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     *algo = fresh;
     if let Some(snapshot) = replay_snapshot {
         // Only immutable input is shared; every mutable per-job field is fresh.
@@ -11756,6 +11758,7 @@ fn reset_probe_env_impl(
     } else {
         HashMap::default()
     };
+    let role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     let mut a = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut a);
     if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
@@ -11769,6 +11772,7 @@ fn reset_probe_env_impl(
     if cache_oriented_or_ordering {
         a.or_branch_learning_stats = branch_learning;
     }
+    a.role_atmost_unblock_index = role_atmost_unblock_index;
     if card_nominal_profile {
         a.conf_dependency_backtracking = dependency_backtracking;
         a.conf_dependency_backjumping = dependency_backjumping;
@@ -34223,7 +34227,34 @@ mod tests {
         let retained_capacity = ctx.process_context().node_arena_capacity();
         assert!(retained_capacity > 0, "the cold probe allocated nodes");
 
+        // Trigger the lazy per-ontology role-cardinality unblock index and
+        // confirm both probe-reset paths share the same Arc without rebuilding.
+        let _ = algo.role_has_any_atmost_in_ontology(ctx.ontology_arenas(), RoleId::NONE);
+        let idx_before = algo
+            .role_atmost_unblock_index
+            .clone()
+            .expect("role_atmost_unblock_index built on demand");
+
         reset_probe_env(&mut algo, &mut ctx, &bridged, false);
+        let idx_after_probe_reset = algo
+            .role_atmost_unblock_index
+            .as_ref()
+            .expect("role_atmost_unblock_index must survive reset_probe_env");
+        assert!(
+            std::sync::Arc::ptr_eq(&idx_before, idx_after_probe_reset),
+            "reset_probe_env must share the per-ontology role unblock index without rebuilding"
+        );
+        let mut base_algo = CompletionTaskHandleAlgorithm::new();
+        base_algo.role_atmost_unblock_index = Some(std::sync::Arc::clone(&idx_before));
+        reset_classification_algorithm_on_retained_base(&mut base_algo, &bridged, None);
+        let idx_after_base_reset = base_algo
+            .role_atmost_unblock_index
+            .as_ref()
+            .expect("role_atmost_unblock_index must survive retained-base reset");
+        assert!(
+            std::sync::Arc::ptr_eq(&idx_before, idx_after_base_reset),
+            "retained-base reset must share the per-ontology role unblock index without rebuilding"
+        );
         assert_eq!(
             ctx.process_context().node_count(),
             0,

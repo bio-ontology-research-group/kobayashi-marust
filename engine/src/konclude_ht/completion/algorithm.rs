@@ -1377,8 +1377,10 @@ pub struct CompletionTaskHandleAlgorithm {
     /// a driving-clash dependency-chain dump.
     pub ddb_walk_chain_dumps: u64,
     /// Lazy per-ontology role index for unabsorbed cached-parent successor
-    /// unblocking (`satexp_absorb::RoleAtmostUnblockIndex`).
-    pub(crate) role_atmost_unblock_index: Option<super::satexp_absorb::RoleAtmostUnblockIndex>,
+    /// unblocking (`satexp_absorb::RoleAtmostUnblockIndex`). Shared via `Arc`
+    /// across probe resets on the same `OntologyArenas`.
+    pub(crate) role_atmost_unblock_index:
+        Option<std::sync::Arc<super::satexp_absorb::RoleAtmostUnblockIndex>>,
 }
 
 impl CompletionTaskHandleAlgorithm {
@@ -1961,10 +1963,11 @@ impl CompletionTaskHandleAlgorithm {
             .as_ref()
             .is_none_or(|idx| !idx.matches(onto));
         if needs_build {
-            self.role_atmost_unblock_index =
-                Some(super::satexp_absorb::RoleAtmostUnblockIndex::build(onto));
+            self.role_atmost_unblock_index = Some(std::sync::Arc::new(
+                super::satexp_absorb::RoleAtmostUnblockIndex::build(onto),
+            ));
         }
-        self.role_atmost_unblock_index.as_ref().unwrap()
+        self.role_atmost_unblock_index.as_deref().unwrap()
     }
 
     #[inline]
