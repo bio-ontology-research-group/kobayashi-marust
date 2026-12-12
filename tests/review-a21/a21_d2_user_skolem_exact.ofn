@@ -1,0 +1,15 @@
+Prefix(:=<http://ex.org/w2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/w2>
+Declaration(Class(:A))
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:r))
+SubClassOf(:Bad owl:Nothing)
+ObjectPropertyAssertion(:r <urn:km:lenient:anon#km_lenient_anon_b0> <urn:km:lenient:anon#km_lenient_anon_b1>)
+ObjectPropertyAssertion(:r <urn:km:lenient:anon#km_lenient_anon_b1> <urn:km:lenient:anon#km_lenient_anon_b0>)
+ClassAssertion(:A <urn:km:lenient:anon#km_lenient_anon_b0>)
+DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:Bad Variable(:x))))
+
+Declaration(NamedIndividual(<urn:km:lenient:anon#km_lenient_anon_b0>))
+Declaration(NamedIndividual(<urn:km:lenient:anon#km_lenient_anon_b1>))
+)

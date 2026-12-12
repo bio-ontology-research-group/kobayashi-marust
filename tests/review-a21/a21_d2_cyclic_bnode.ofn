@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/w2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/w2>
+Declaration(Class(:A))
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:r))
+SubClassOf(:Bad owl:Nothing)
+ObjectPropertyAssertion(:r _:b0 _:b1)
+ObjectPropertyAssertion(:r _:b1 _:b0)
+ClassAssertion(:A _:b0)
+DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:Bad Variable(:x))))
+)
