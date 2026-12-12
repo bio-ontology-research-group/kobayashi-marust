@@ -5021,7 +5021,7 @@ mod tests {
                 && unsat.contains("http://ex.org/u#D"),
             "unsat={unsat:?}"
         );
-        let pub_tax2 = publish_taxonomy_for_source(&Arc::new(tax2), &s2.text);
+        let pub_tax2 = publish_taxonomy_for_source(&tax2, &s2.text);
         let pub_unsat: BTreeSet<String> = pub_tax2
             .unsat
             .iter()
