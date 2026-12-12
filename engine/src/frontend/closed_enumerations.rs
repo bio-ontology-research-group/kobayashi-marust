@@ -55,6 +55,15 @@ pub(super) fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     }
 }
 
+fn count_one_of(node: &Node<'_>) -> usize {
+    match node {
+        Node::Atom(_) | Node::List("Annotation", _) => 0,
+        Node::List(head, args) => {
+            usize::from(*head == "ObjectOneOf") + args.iter().map(count_one_of).sum::<usize>()
+        }
+    }
+}
+
 /// The end of the axiom whose keyword starts at `start`.
 pub(super) fn axiom_end(text: &str, start: usize) -> Option<usize> {
     let base = text.as_ptr() as usize;
@@ -123,6 +132,7 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
     // The loop keeps the tokens as written; they are expanded once below.
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut read: Vec<&str> = Vec::new();
+    let mut total_one_of = 0usize;
     loop {
         match parser.peek() {
             None => return None,
@@ -155,6 +165,11 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
                     "Import" | "DLSafeRule" | "HasKey" => return None,
                     "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
                     | "AnnotationPropertyRange" | "Annotation" => continue,
+                    _ => {
+                        total_one_of += count_one_of(&node);
+                    }
+                }
+                match *kind {
                     "EquivalentClasses" if args.len() == 2 => {
                         let (class, list) = match (args[0], args[1]) {
                             (class, Node::List("ObjectOneOf", list)) | (Node::List("ObjectOneOf", list), class) => {
@@ -289,8 +304,8 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
     }
     if spans.is_empty() { return None; }
     let replaced = spans.len();
-    let other_enumerations = text.matches("ObjectOneOf").count() - replaced;
-    if other_enumerations == 0
+    let all_enumerations_closed = total_one_of == replaced;
+    if all_enumerations_closed
         && !["ObjectHasValue", "topObjectProperty", "HasKey", "DLSafeRule"].iter().any(|word| text.contains(word))
     {
         for start in inequalities {
@@ -311,7 +326,7 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
     Some(ClosedEnumerationsEncoded {
         text: out,
         closed_told_supers,
-        all_enumerations_closed: other_enumerations == 0,
+        all_enumerations_closed,
     })
 }
 

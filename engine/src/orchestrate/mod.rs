@@ -2697,23 +2697,48 @@ fn strip_fresh_classes(
 /// composed with `closed_enumerations::encode_tracked` on `S`:
 ///
 /// Suppose `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
-/// `HasKey`, or `Import`, every `ObjectOneOf` in `O` is a closed enumeration
-/// `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`, and `S'`
-/// is consistent and exact (with `N` stripped).
+/// Exact single-run certificate for `idle_rules` + `closed_enumerations`.
 ///
-/// 1. Because `Mod(S) <= Mod(O)` and `closed_enumerations` is exact on rule-free `S`,
-///    every entailment of `O` holds in `S'`.
+/// Preconditions (enforced by callers):
+/// - Prior in-memory passes (`existence_only`, `idle_object_properties`) are
+///   model-conservative on all remaining symbols (`N_I(O) = N_I(O_0)` and
+///   `N_C(O) = N_C(O_0)` modulo tracked fresh classes `F_ex`), so the ontology
+///   `O` reaching this stage has the exact same consistency, unsatisfiable
+///   classes, and named-class hierarchy as `O_0`.
+/// - `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
+///   `HasKey`, or `Import`; every `ObjectOneOf` in `O` is a closed enumeration
+///   `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`
+///   (`all_enumerations_closed == true`); and `S'` is consistent and exact
+///   (with `N` stripped).
+/// - All entity names in `cls` (which are `source`-mode names emitted for
+///   `S'`) and in `closed_told_supers` (which are full IRIs parsed by
+///   `frontend::iri::resolve_token`) are resolved through the single parser-based
+///   resolver `full_iris = FullIris::from_functional_source(&S')`, which tracks
+///   verbatim full IRIs from `builtin_aliases::canonicalize(&S')` and never
+///   mis-expands `<owl:Thing>`, `<tag:P>`, or canonicalized full IRIs.
+///
+/// Proof of exactness:
+/// 1. `Mod(S) <= Mod(O)` (proven in `idle_rules`) and `closed_enumerations` is
+///    exact on rule-free `S`, so `S'` is consistent => `O` is consistent, and
+///    every class entailment of `O` holds in `S'`.
 /// 2. For any source class `C` outside `{X_k}`, any model `I |= O` witnessing
-///    `d in C^I \ D^I` combines with any model `J |= S` into the disjoint union
-///    `U = J uplus I` (interpreting all named individuals, `N`, and every `X_k`
-///    inside `J` only), which is a model of `S` witnessing `d in C^U \ D^U`.
-///    Thus `S'` is exact for every `C` outside `{X_k}` (both satisfiability and
-///    all subsumptions).
+///    `d in C^I \ D^I` (including `D = bot` or `D = X_j`) combines with any
+///    model `J |= S` into the disjoint union `U = J uplus I` (interpreting all
+///    individuals, `N`, and every `X_k` inside `J` only, and every other class
+///    and role as the disjoint union). Since `X_k` occurs only in
+///    `EquivalentClasses(X_k ObjectOneOf(...))`, `SubClassOf(X_k E)`, and
+///    `ClassAssertion(X_k a)`, and no other axiom of `S` mentions `X_k`, `N`,
+///    nominals, keys, `SameIndividual`, or `owl:topObjectProperty`, `U |= S`
+///    and `d in C^U \ D^U`. Thus for every `C notin {X_k}` and every `D`,
+///    `O |= C <= D  <=>  S |= C <= D  <=>  S' |= C <= D`.
 /// 3. For each closed-enumeration class `X_k`, if `X_k` is satisfiable in `S'`,
 ///    no satisfiable `C != X_k` is subsumed by `X_k` in `S'`, and every inferred
-///    superclass `D` of `X_k` in `S'` is either a direct told named superclass
-///    `P != N` of `X_k` in `O \ R` or a superclass of such a `P` in `S'`, then
-///    by (2) `O |= P <= D`, hence `O |= X_k <= D` by transitivity.
+///    superclass `D != X_k, top` of `X_k` in `S'` is reachable in `S'` from a
+///    direct told named superclass `P` of `X_k` in `O \ R` (`P notin {N, top,
+///    bot} union {X_j}` and `P` satisfiable in `S'`), then `O |= X_k <= P` and
+///    by (2) `O |= P <= D`, hence `O |= X_k <= D`. (If `existence_only` fresh
+///    classes were stripped from `cls`, `allowed` can only shrink, failing
+///    closed.)
 ///
 /// Therefore `S' \ {N}` has the exact unsatisfiable classes and class hierarchy
 /// of `O` in a single classification run. Otherwise we fail closed and fall
@@ -2722,43 +2747,14 @@ fn closed_enumerations_exact_in_strong(
     cls: &Classification,
     closed_told_supers: &std::collections::BTreeMap<String, Vec<String>>,
     fresh_class: Option<&str>,
-    prefixes: &std::collections::BTreeMap<String, String>,
+    full_iris: &output_names::FullIris,
 ) -> bool {
     const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
-    fn expand<'a>(
-        prefixes: &std::collections::BTreeMap<String, String>,
-        name: &'a str,
-    ) -> std::borrow::Cow<'a, str> {
-        if let Some(iri) = name.strip_prefix('<').and_then(|rest| rest.strip_suffix('>')) {
-            return std::borrow::Cow::Borrowed(iri);
-        }
-        if let Some((prefix, local)) = name.split_once(':') {
-            if !local.starts_with("//") {
-                if let Some(base) = prefixes.get(prefix) {
-                    return std::borrow::Cow::Owned(format!("{base}{local}"));
-                }
-            }
-        }
-        std::borrow::Cow::Borrowed(name)
-    }
-    // Fail closed if any closed-enumeration IRI or direct told superclass IRI
-    // has a scheme that collides with a declared Prefix name (where source-style
-    // output names could be ambiguous with prefixed names).
-    for (enum_cls, told_supers) in closed_told_supers {
-        if expand(prefixes, enum_cls).as_ref() != enum_cls.as_str() {
-            return false;
-        }
-        if told_supers
-            .iter()
-            .any(|p| expand(prefixes, p).as_ref() != p.as_str())
-        {
-            return false;
-        }
-    }
+    const OWL_NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
     let unsat: HashSet<String> = cls
         .unsatisfiable
         .iter()
-        .map(|u| expand(prefixes, u).into_owned())
+        .map(|u| full_iris.name(u))
         .collect();
     if closed_told_supers
         .keys()
@@ -2768,8 +2764,8 @@ fn closed_enumerations_exact_in_strong(
     }
     let mut adj: HashMap<String, Vec<String>> = HashMap::new();
     for [a, b] in &cls.subsumptions {
-        let a_full = expand(prefixes, a).into_owned();
-        let b_full = expand(prefixes, b).into_owned();
+        let a_full = full_iris.name(a);
+        let b_full = full_iris.name(b);
         if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full.as_str()) {
             continue;
         }
@@ -2811,6 +2807,7 @@ fn closed_enumerations_exact_in_strong(
             .filter(|&p| {
                 Some(p) != fresh_class
                     && p != OWL_THING
+                    && p != OWL_NOTHING
                     && !closed_told_supers.contains_key(p)
                     && !unsat.contains(p)
             })
@@ -3256,85 +3253,89 @@ fn classify_with_evidence_inner(
             && !crate::tableau::ht_lean_certification_requested()
             && crate::frontend::lenient::enabled()
             && crate::frontend::conformance::tolerate::full_repair()
+            && !crate::frontend::lenient::has_escaped_iri(&source)
             && source.contains("ObjectOneOf")
             && !source.contains("ObjectHasValue")
         {
-            if let Ok(prefixes) = crate::frontend::conformance::prefixes(&source) {
-                let mut tried_closed: Option<String> = None;
-                for prefer_classes in [false, true] {
-                    let Some((strong_src, fresh_class)) =
-                        crate::frontend::idle_rules::encode_with_closed_enums_tracked(
-                            &source,
-                            prefer_classes,
-                        )
-                    else {
-                        break;
-                    };
-                    if tried_closed.as_deref() == Some(strong_src.as_str()) {
-                        break;
-                    }
-                    tried_closed = Some(strong_src.clone());
-                    let Some(closed) =
-                        crate::frontend::closed_enumerations::encode_tracked(&strong_src)
-                    else {
-                        break;
-                    };
-                    if !closed.all_enumerations_closed {
-                        break;
-                    }
-                    let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
-                    std::fs::write(rewritten.path(), &closed.text)?;
-                    let _trusted = TrustedRewrite::register(rewritten.path());
-                    let _fresh_guard =
-                        crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-                    let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-                    if export_was_active {
-                        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                    }
-                    let counters = PublicationCounters::capture();
-                    let attempt = {
-                        let _probe_environment = crate::routing::EnvironmentGuard::capture();
-                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
-                        classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
-                    };
-                    if export_was_active {
-                        std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                    }
-                    match attempt {
-                        Ok(mut evidence)
-                            if evidence.classification.consistent
-                                && evidence.classification.dropped == 0
-                                && evidence.classification.approximate.is_none()
-                                && PublicationCounters::capture().omitted() == counters.omitted() =>
-                        {
-                            debug_assert!(evidence.grouped_subsumptions.is_none());
-                            let fresh = |name: &str| fresh_class.as_deref() == Some(name);
-                            strip_fresh_classes(&mut evidence.classification, fresh);
-                            evidence.grouped_subsumptions = None;
-                            if closed_enumerations_exact_in_strong(
-                                &evidence.classification,
-                                &closed.closed_told_supers,
-                                fresh_class.as_deref(),
-                                &prefixes,
-                            ) {
-                                timing_mark(
-                                    "idle rules (closed-enums): single-run exact taxonomy verified",
+            let mut tried_closed: Option<String> = None;
+            for prefer_classes in [false, true] {
+                let Some((strong_src, fresh_class)) =
+                    crate::frontend::idle_rules::encode_with_closed_enums_tracked(
+                        &source,
+                        prefer_classes,
+                    )
+                else {
+                    break;
+                };
+                if tried_closed.as_deref() == Some(strong_src.as_str()) {
+                    break;
+                }
+                tried_closed = Some(strong_src.clone());
+                let Some(closed) =
+                    crate::frontend::closed_enumerations::encode_tracked(&strong_src)
+                else {
+                    break;
+                };
+                if !closed.all_enumerations_closed {
+                    break;
+                }
+                let Ok(full_iris) =
+                    output_names::FullIris::from_functional_source(&closed.text)
+                else {
+                    break;
+                };
+                let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
+                std::fs::write(rewritten.path(), &closed.text)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                let _fresh_guard =
+                    crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
+                let counters = PublicationCounters::capture();
+                let attempt = {
+                    let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
+                };
+                if export_was_active {
+                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                }
+                match attempt {
+                    Ok(mut evidence)
+                        if evidence.classification.consistent
+                            && evidence.classification.dropped == 0
+                            && evidence.classification.approximate.is_none()
+                            && PublicationCounters::capture().omitted() == counters.omitted() =>
+                    {
+                        debug_assert!(evidence.grouped_subsumptions.is_none());
+                        let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                        strip_fresh_classes(&mut evidence.classification, fresh);
+                        evidence.grouped_subsumptions = None;
+                        if closed_enumerations_exact_in_strong(
+                            &evidence.classification,
+                            &closed.closed_told_supers,
+                            fresh_class.as_deref(),
+                            &full_iris,
+                        ) {
+                            timing_mark(
+                                "idle rules (closed-enums): single-run exact taxonomy verified",
+                            );
+                            if export_was_active {
+                                model_export::record_declined(
+                                    "DL-safe SWRL rules are outside the model export fragment"
+                                        .into(),
                                 );
-                                if export_was_active {
-                                    model_export::record_declined(
-                                        "DL-safe SWRL rules are outside the model export fragment"
-                                            .into(),
-                                    );
-                                }
-                                return Ok(finish_with_existence_strip(evidence));
                             }
-                            counters.restore();
+                            return Ok(finish_with_existence_strip(evidence));
                         }
-                        Ok(evidence) if !evidence.classification.consistent => counters.restore(),
-                        _ => {
-                            counters.restore();
-                            break;
-                        }
+                        counters.restore();
+                    }
+                    Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                    _ => {
+                        counters.restore();
+                        break;
                     }
                 }
             }
@@ -8240,10 +8241,21 @@ mod finite_cover_gate_tests {
 
     #[test]
     fn closed_enumerations_exact_in_strong_expands_prefixed_names() {
-        let prefixes = crate::frontend::conformance::prefixes(
-            "Prefix(:=<http://ex.org/t#>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n",
-        )
-        .unwrap();
+        let doc = "\
+Prefix(:=<http://ex.org/t#>)
+Prefix(tag:=<http://ex.org/t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/t>
+  Declaration(Class(:X))
+  Declaration(Class(:P))
+  Declaration(Class(:SuperP))
+  Declaration(Class(:Q))
+  Declaration(Class(:Other))
+  Declaration(Class(<owl:Thing>))
+  Declaration(Class(<tag:P>))
+  Declaration(Class(<tag:X>))
+)";
+        let full_iris = super::output_names::FullIris::from_functional_source(doc).unwrap();
         let mut told = std::collections::BTreeMap::new();
         told.insert(
             "http://ex.org/t#X".to_string(),
@@ -8262,22 +8274,40 @@ mod finite_cover_gate_tests {
         // Exact told + transitive superclass via prefixed source spellings passes.
         let ok = mk(&[(":X", ":P"), (":X", ":SuperP"), (":P", ":SuperP")], &[]);
         assert!(super::closed_enumerations_exact_in_strong(
-            &ok, &told, None, &prefixes
+            &ok, &told, None, &full_iris
         ));
         // Spurious extra superclass on `:X` (prefixed) must fail closed.
         let extra = mk(&[(":X", ":P"), (":X", ":Q")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &extra, &told, None, &prefixes
+            &extra, &told, None, &full_iris
         ));
         // Prefixed `:X` becoming unsatisfiable must fail closed.
         let unsat_x = mk(&[], &[":X"]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &unsat_x, &told, None, &prefixes
+            &unsat_x, &told, None, &full_iris
         ));
         // Satisfiable class subsumed by prefixed `:X` must fail closed.
         let sub_of_x = mk(&[(":C", ":X")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &sub_of_x, &told, None, &prefixes
+            &sub_of_x, &told, None, &full_iris
+        ));
+        // A21-1a: full IRI `<owl:Thing>` must NOT be skipped as builtin owl:Thing.
+        let owl_thing_spurious = mk(&[(":X", ":P"), (":X", "owl:Thing")], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &owl_thing_spurious, &told, None, &full_iris
+        ));
+        // A21-1b/d: full IRI `<tag:P>` must NOT alias `:P` or pull `:Other` into allowed.
+        let tag_p_spurious = mk(
+            &[(":X", ":P"), (":X", "tag:P"), (":X", ":Other"), ("tag:P", ":Other")],
+            &[],
+        );
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &tag_p_spurious, &told, None, &full_iris
+        ));
+        // A21-1c: full IRI `<tag:X>` must NOT be skipped as self-edge `:X <= :X`.
+        let tag_x_spurious = mk(&[(":X", ":P"), (":X", "tag:X")], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &tag_x_spurious, &told, None, &full_iris
         ));
     }
 }
