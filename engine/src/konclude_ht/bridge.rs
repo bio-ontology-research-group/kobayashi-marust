@@ -10329,13 +10329,14 @@ fn bridged_classify_subject_with_root(
         return None;
     };
     // Belt-and-suspenders guard: a read-off root whose disjunctions could have
-    // been absorbed by satisfiable/completion-graph caching must never be
-    // treated as a countermodel by KPSet or `readoff_eq_markers`.
+    // been absorbed by satisfiable/ancestor-satisfiable/completion-graph caching
+    // must never be treated as a countermodel by KPSet or `readoff_eq_markers`.
     if ctx
         .process_context()
         .node(label_root)
         .has_partial_processing_restriction_flags(
             IndividualProcessNode::PRF_SATISFIABLECACHED
+                | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
                 | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
         )
     {

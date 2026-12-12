@@ -874,6 +874,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .node(succ_indi)
                 .individual_ancestor_depth();
             if succ_anc_depth > anc_depth {
+                if (add_restriction_flags & IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED)
+                    != 0
+                    && calc_alg_context
+                        .process_context()
+                        .node(succ_indi)
+                        .no_sat_cache_blocking
+                {
+                    continue;
+                }
                 if !calc_alg_context
                     .process_context()
                     .node(succ_indi)

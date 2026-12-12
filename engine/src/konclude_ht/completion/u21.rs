@@ -567,6 +567,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         Node::PRF_COMPLETIONGRAPHCACHINGINVALID
                             | Node::PRF_INVALIDBLOCKINGORCACHING,
                     )
+                    && !calc_alg_context
+                        .process_context()
+                        .node(individual_node)
+                        .no_sat_cache_blocking
                 {
                     let mut concept_set_extended = false;
                     // W6-DEFER[api]: indiNodeCompGraphCached =
@@ -1442,9 +1446,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context
                 .process_context()
                 .node(individual_node)
-                .has_partial_processing_restriction_flags(
-                    Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
-                )
+                .no_sat_cache_blocking
+                || calc_alg_context
+                    .process_context()
+                    .node(individual_node)
+                    .has_partial_processing_restriction_flags(
+                        Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                    )
             {
                 calc_alg_context
                     .process_context_mut()
