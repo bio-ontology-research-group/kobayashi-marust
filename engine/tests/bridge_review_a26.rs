@@ -661,3 +661,53 @@ Ontology(<http://example.org/a27rand#a27_f3_0056>
         &[],
     );
 }
+
+#[test]
+fn a27_opt_b3_polarity_s_0102() {
+    // Regression for `a14_r2/s_0102`: OPT B3 (`u19.rs`) previously called the
+    // polarity-blind `contains_individual_node_concepts` overload, miscounting
+    // blocker role-successors explicitly qualified with `¬C` as satisfying `C`
+    // and preventing pairwise/A-blocking from terminating.
+    check_inline_all_routes(
+        "opt_b3_polarity_s_0102",
+        "Prefix(:=<http://example.org/a14r2#>)
+Ontology(<http://example.org/a14r2/s_0102>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(Class(:C6))
+  Declaration(Class(:C7))
+  Declaration(Class(:C8))
+  Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:s0))
+  Declaration(ObjectProperty(:s1))
+  Declaration(ObjectProperty(:t0))
+  SubObjectPropertyOf(:s0 :t0)
+  SubObjectPropertyOf(:s1 :t0)
+  DisjointClasses(:C5 :C6)
+  DisjointClasses(:C7 :C1)
+  SubClassOf(:C8 ObjectUnionOf(:C5 :C6))
+  SubClassOf(:C6 ObjectUnionOf(:C1 :C7))
+  SubClassOf(:C0 ObjectComplementOf(ObjectMinCardinality(2 ObjectInverseOf(:t0) :C2)))
+  SubClassOf(:C5 ObjectComplementOf(ObjectMaxCardinality(2 ObjectInverseOf(:s1) :C0)))
+  SubClassOf(:C7 ObjectAllValuesFrom(:t0 ObjectUnionOf(:C6 :C7)))
+  SubClassOf(:C5 ObjectExactCardinality(1 ObjectInverseOf(:t0) :C3))
+  SubClassOf(:C5 ObjectAllValuesFrom(:s1 ObjectUnionOf(:C5 :C6)))
+  SubClassOf(:C3 ObjectExactCardinality(1 ObjectInverseOf(:s0) :C3))
+  SubClassOf(:C8 ObjectComplementOf(ObjectMaxCardinality(2 :s1 :C2)))
+  SubClassOf(:C4 ObjectSomeValuesFrom(ObjectInverseOf(:q0) :C7))
+  SubClassOf(:C2 ObjectSomeValuesFrom(ObjectInverseOf(:t0) :C5))
+  SubClassOf(:C7 ObjectSomeValuesFrom(ObjectInverseOf(:t0) :C8))
+  SubClassOf(:C2 ObjectSomeValuesFrom(ObjectInverseOf(:s0) :C4))
+  SubClassOf(:C3 ObjectSomeValuesFrom(:s1 :C4))
+  SubClassOf(:C7 ObjectAllValuesFrom(ObjectInverseOf(:s0) ObjectUnionOf(:C3 :C2)))
+  SubClassOf(:C8 :C6)
+  SubClassOf(:C3 ObjectAllValuesFrom(:t0 ObjectUnionOf(:C8 :C3)))
+)",
+        &[],
+        &[("C5", "C3"), ("C8", "C6")],
+    );
+}

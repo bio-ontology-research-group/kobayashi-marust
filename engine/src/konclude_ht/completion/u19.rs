@@ -696,10 +696,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     );
                                 }
                                 if succ_qualifies {
+                                    // Konclude C++ (cpp 18655): `containsIndividualNodeConcepts(
+                                    // succIndiNode, opLinker, false, ...)` — check the qualifier at
+                                    // its positive polarity (`negated = false`), NOT the
+                                    // polarity-blind `contains_individual_node_concepts` overload
+                                    // which also returns true when `¬C` is in the successor's label.
                                     if op_linker.is_empty()
-                                        || self.contains_individual_node_concepts(
+                                        || self.contains_individual_node_concepts_negated(
                                             &mut succ_indi_node,
                                             &op_linker,
+                                            false,
                                             calc_alg_context,
                                         )
                                     {
