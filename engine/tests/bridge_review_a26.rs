@@ -761,3 +761,305 @@ Ontology(<http://example.org/a26r3#a26_r3f3_0073>
         &[],
     );
 }
+
+fn run_km_classify_full_iri(
+    name: &str,
+    ofn_text: &str,
+    extra_args: &[&str],
+    env: &[(&str, &str)],
+    timeout: Duration,
+) -> Answer {
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let ofn_path = tmp_dir.join(format!("a27-d10-{name}-{}-{seq}.ofn", std::process::id()));
+    std::fs::write(&ofn_path, ofn_text).expect("write inline d10 fixture");
+    let stdout_path = tmp_dir.join(format!("a27-d10-{name}-{}-{seq}.out", std::process::id()));
+    let stderr_path = tmp_dir.join(format!("a27-d10-{name}-{}-{seq}.err", std::process::id()));
+    let stdout_file = std::fs::File::create(&stdout_path).expect("create stdout capture");
+    let stderr_file = std::fs::File::create(&stderr_path).expect("create stderr capture");
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (k, _) in std::env::vars() {
+        if k.starts_with("KM_") {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("KM_THREADS", "1");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    cmd.args(["classify", "--iris", "full"])
+        .args(extra_args)
+        .arg(&ofn_path)
+        .stdout(Stdio::from(stdout_file))
+        .stderr(Stdio::from(stderr_file));
+
+    let started = Instant::now();
+    let mut child = cmd.spawn().expect("spawn km classify");
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("poll km classify") {
+            break status;
+        }
+        if started.elapsed() >= timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            let stderr = std::fs::read_to_string(&stderr_path).unwrap_or_default();
+            let _ = std::fs::remove_file(&ofn_path);
+            let _ = std::fs::remove_file(&stdout_path);
+            let _ = std::fs::remove_file(&stderr_path);
+            panic!("{name} ({extra_args:?}, {env:?}) timed out; stderr:\n{stderr}");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let stdout = std::fs::read(&stdout_path).unwrap_or_default();
+    let stderr = std::fs::read_to_string(&stderr_path).unwrap_or_default();
+    let _ = std::fs::remove_file(&ofn_path);
+    let _ = std::fs::remove_file(&stdout_path);
+    let _ = std::fs::remove_file(&stderr_path);
+    assert!(
+        status.success(),
+        "{name} ({extra_args:?}, {env:?}) failed (status {status:?}): {stderr}"
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&stdout).unwrap();
+    let consistent = parsed["consistent"].as_bool().unwrap();
+    if !consistent {
+        return (false, BTreeSet::new(), BTreeSet::new());
+    }
+    let top = "http://www.w3.org/2002/07/owl#Thing";
+    let bot = "http://www.w3.org/2002/07/owl#Nothing";
+    let unsat: BTreeSet<String> = parsed["unsatisfiable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .filter(|s| s != top && s != bot)
+        .collect();
+    let edges: Vec<(String, String)> = parsed["subsumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| {
+            let arr = pair.as_array().unwrap();
+            (
+                arr[0].as_str().unwrap().to_string(),
+                arr[1].as_str().unwrap().to_string(),
+            )
+        })
+        .filter(|(a, b)| a != top && b != top && a != bot && b != bot)
+        .collect();
+    let subs = transitive_closure(&edges, &unsat);
+    (true, subs, unsat)
+}
+
+#[test]
+fn a27_d10a_ht_bridge_plain_and_extended_modes() {
+    // Regression for review-a28 witness `d10a_ht_bridge_incompleteness_plain.ofn`
+    // (commit 73f6c72e8): `tag:_u1 ⊑ b:a.b` and `b:a.b ⊑ café ⊔ ¬tag:_u1` with
+    // `EquivalentClasses(b:a.b x:y)` and native ABox assertions. Previously
+    // regressed on plain `classify` by `8ea05dabd` (enabling per-node `or_choice`
+    // on native-ABox ontologies), exposing the `SATURATION_SUBSTITUTE_MODE`
+    // opposite-polarity bug fixed by `9b205790e`.
+    let ofn = r#"Prefix(:=<http://ex.org/f1v2_524/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(a:=<http://ex.org/f1v2_524/nest/>)
+Prefix(b:=<http://ex.org/f1v2_524/nest/x_>)
+Prefix(tag:=<http://ex.org/f1v2_524/t#>)
+Ontology(<http://ex.org/f1v2_524>
+  Declaration(Class(:A))
+  Declaration(Class(tag:_u1))
+  Declaration(Class(b:a.b))
+  Declaration(Class(<http://ex.org/f1v2_524/café>))
+  Declaration(Class(<http://ex.org/f1v2_524/x:y>))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(a:x_r2))
+  Declaration(DataProperty(:d0))
+  Declaration(NamedIndividual(:i0))
+  Declaration(NamedIndividual(:i1))
+  Declaration(NamedIndividual(:i2))
+  SubClassOf(<http://ex.org/f1v2_524/café> ObjectAllValuesFrom(:r1 <http://ex.org/f1v2_524/x:y>))
+  DisjointClasses(:A <http://ex.org/f1v2_524/café>)
+  SubClassOf(<http://ex.org/f1v2_524/café> ObjectSomeValuesFrom(:r1 <http://ex.org/f1v2_524/x:y>))
+  SubClassOf(tag:_u1 b:a.b)
+  SubClassOf(b:a.b ObjectSomeValuesFrom(a:x_r2 :A))
+  SubClassOf(b:a.b ObjectUnionOf(<http://ex.org/f1v2_524/café> ObjectComplementOf(tag:_u1)))
+  SubClassOf(<http://ex.org/f1v2_524/x:y> ObjectSomeValuesFrom(:r1 :A))
+  EquivalentClasses(b:a.b <http://ex.org/f1v2_524/x:y>)
+  SubObjectPropertyOf(b:r2 :r0)
+  SubObjectPropertyOf(:r1 a:x_r2)
+  SameIndividual(:i1 :i2)
+  ObjectPropertyAssertion(a:x_r2 :i0 :i1)
+  FunctionalObjectProperty(:r0)
+  FunctionalObjectProperty(:r1)
+  ObjectPropertyAssertion(:r0 :i2 :i2)
+)
+"#;
+    let want_subs: BTreeSet<(String, String)> = [
+        (
+            "http://ex.org/f1v2_524/nest/x_a.b",
+            "http://ex.org/f1v2_524/x:y",
+        ),
+        (
+            "http://ex.org/f1v2_524/t#_u1",
+            "http://ex.org/f1v2_524/café",
+        ),
+        (
+            "http://ex.org/f1v2_524/t#_u1",
+            "http://ex.org/f1v2_524/nest/x_a.b",
+        ),
+        (
+            "http://ex.org/f1v2_524/t#_u1",
+            "http://ex.org/f1v2_524/x:y",
+        ),
+        (
+            "http://ex.org/f1v2_524/x:y",
+            "http://ex.org/f1v2_524/nest/x_a.b",
+        ),
+    ]
+    .into_iter()
+    .map(|(a, b)| (a.to_string(), b.to_string()))
+    .collect();
+    let want: Answer = (true, want_subs, BTreeSet::new());
+
+    let modes: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("auto", &[], &[]),
+        ("ht_bridge", &[], &[("KM_ROUTE", "ht_bridge")]),
+        (
+            "ht_bridge_nosat",
+            &[],
+            &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+        ),
+        ("data_properties", &["--data-properties"], &[]),
+        ("realize_values", &["--realize", "--values"], &[]),
+    ];
+    for &(label, args, env) in modes {
+        let got = run_km_classify_full_iri(
+            &format!("d10a_{label}"),
+            ofn,
+            args,
+            env,
+            Duration::from_secs(15),
+        );
+        assert_eq!(got, want, "d10a mismatch in mode {label}");
+    }
+}
+
+#[test]
+fn a27_d10b_ht_bridge_domain_negated_disjunct_all_modes() {
+    // Regression for review-a28 witness `d10b_ht_bridge_incompleteness_extended.ofn`
+    // (commit 73f6c72e8): `Z ⊑ U ⊑ ∃r0.V`, `Domain(r0, X)`, `X ⊑ Y ⊔ ¬Z` must
+    // derive `Z ⊑ Y` across plain `auto`, `ht_bridge`, `ht_bridge + nosat`,
+    // `--data-properties`, and `--realize --values`.
+    let clean_ofn = r#"Prefix(:=<http://ex.org/d10b/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d10b>
+  Declaration(Class(:Z))
+  Declaration(Class(:U))
+  Declaration(Class(:V))
+  Declaration(Class(:X))
+  Declaration(Class(:Y))
+  Declaration(ObjectProperty(:r0))
+  Declaration(DataProperty(:d0))
+  Declaration(NamedIndividual(:i0))
+  SubClassOf(:X ObjectUnionOf(:Y ObjectComplementOf(:Z)))
+  SubClassOf(:Z :U)
+  SubClassOf(:U ObjectSomeValuesFrom(:r0 :V))
+  ObjectPropertyDomain(:r0 :X)
+)
+"#;
+    let want_clean_subs: BTreeSet<(String, String)> = [
+        ("http://ex.org/d10b/U", "http://ex.org/d10b/X"),
+        ("http://ex.org/d10b/Z", "http://ex.org/d10b/U"),
+        ("http://ex.org/d10b/Z", "http://ex.org/d10b/X"),
+        ("http://ex.org/d10b/Z", "http://ex.org/d10b/Y"),
+    ]
+    .into_iter()
+    .map(|(a, b)| (a.to_string(), b.to_string()))
+    .collect();
+    let want_clean: Answer = (true, want_clean_subs, BTreeSet::new());
+
+    let literal_d10b = r#"Prefix(:=<http://ex.org/f1v2_889/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(a:=<http://ex.org/f1v2_889/nest/>)
+Prefix(b:=<http://ex.org/f1v2_889/nest/x_>)
+Prefix(tag:=<http://ex.org/f1v2_889/t#>)
+Ontology(<http://ex.org/f1v2_889>
+  Declaration(Class(<http://ex.org/f1v2_889/a.b>))
+  Declaration(Class(:café))
+  Declaration(Class(tag:_u1))
+  Declaration(Class(a:x_A))
+  Declaration(Class(<http://ex.org/f1v2_889/x:y>))
+  Declaration(Class(<tag:A>))
+  Declaration(Class(tag:A))
+  Declaration(Class(<owl:Thing>))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(a:x_r2))
+  Declaration(ObjectProperty(:café))
+  Declaration(DataProperty(:d0))
+  Declaration(NamedIndividual(:i0))
+  Declaration(NamedIndividual(:i1))
+  Declaration(NamedIndividual(:i2))
+  Declaration(NamedIndividual(<http://ex.org/f1v2_889/a.b>))
+  SubClassOf(a:x_A ObjectUnionOf(<http://ex.org/f1v2_889/x:y> ObjectComplementOf(<tag:A>)))
+  SubClassOf(<tag:A> tag:_u1)
+  SubClassOf(tag:_u1 ObjectSomeValuesFrom(:r0 <http://ex.org/f1v2_889/a.b>))
+  ObjectPropertyDomain(:r0 a:x_A)
+)
+"#;
+
+    let modes: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("auto", &[], &[]),
+        ("ht_bridge", &[], &[("KM_ROUTE", "ht_bridge")]),
+        (
+            "ht_bridge_nosat",
+            &[],
+            &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+        ),
+        ("data_properties", &["--data-properties"], &[]),
+        ("realize_values", &["--realize", "--values"], &[]),
+    ];
+    for &(label, args, env) in modes {
+        let got_clean = run_km_classify_full_iri(
+            &format!("d10b_clean_{label}"),
+            clean_ofn,
+            args,
+            env,
+            Duration::from_secs(15),
+        );
+        assert_eq!(got_clean, want_clean, "d10b clean shape mismatch in {label}");
+
+        let (cons, subs, unsat) = run_km_classify_full_iri(
+            &format!("d10b_lit_{label}"),
+            literal_d10b,
+            args,
+            env,
+            Duration::from_secs(15),
+        );
+        assert!(cons && unsat.is_empty(), "d10b literal consistency/unsat in {label}");
+        // Accept either post-635253125 `<tag:A>` -> `"tag:A"` or pre-635253125
+        // expansion `"http://ex.org/f1v2_889/t#A"` so this engine regression
+        // holds cleanly both before and after merging the parallel frontend branch.
+        let has_entailed = subs.contains(&(
+            "tag:A".to_string(),
+            "http://ex.org/f1v2_889/x:y".to_string(),
+        )) || subs.contains(&(
+            "http://ex.org/f1v2_889/t#A".to_string(),
+            "http://ex.org/f1v2_889/x:y".to_string(),
+        ));
+        assert!(
+            has_entailed,
+            "d10b literal missed `<tag:A> ⊑ x:y` in {label}: got {subs:?}"
+        );
+        assert_eq!(
+            subs.len(),
+            4,
+            "d10b literal expected 4 subsumptions in {label}: got {subs:?}"
+        );
+    }
+}
