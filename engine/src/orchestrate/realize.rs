@@ -161,7 +161,25 @@ fn individuals_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
             push_individual(plain.first(), out);
             push_individual(plain.get(1), out);
         }
-        "BuiltInAtom" | "DataRangeAtom" => {}
+        "BuiltInAtom" => {
+            let mut i = 1;
+            while i < plain.len() {
+                if let Some((_, used)) = crate::frontend::parse::glue_literal(&plain, i) {
+                    i += used;
+                    continue;
+                }
+                if let Node::Atom(tok) = plain[i] {
+                    if !tok.starts_with(['"', '@'])
+                        && !tok.starts_with("^^")
+                        && (tok.starts_with('<') || tok.contains(':'))
+                    {
+                        push_individual(Some(&plain[i]), out);
+                    }
+                }
+                i += 1;
+            }
+        }
+        "DataRangeAtom" => {}
         _ => {
             for arg in &plain {
                 individuals_in(arg, out);

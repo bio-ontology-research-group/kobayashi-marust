@@ -94,6 +94,13 @@ const HUB_UNIVERSAL: &str = "<urn:km:internal:universal-role#all>";
 const THING: &str = "<http://www.w3.org/2002/07/owl#Thing>";
 const NOTHING: &str = "<http://www.w3.org/2002/07/owl#Nothing>";
 
+/// Whether `name` is the synthetic hub individual added by this rewrite.
+/// The hub's denotation is arbitrary and must not enter a DL-safe rule's
+/// named-individual domain `N_I(O)`.
+pub(crate) fn is_hub_individual(name: &str) -> bool {
+    matches!(name, HUB_INDIVIDUAL | "urn:km:internal:universal-role#hub")
+}
+
 fn is_universal_role(token: &str) -> bool {
     matches!(
         token,
@@ -153,6 +160,8 @@ struct Rewriter<'a> {
     edits: Vec<(usize, usize, Cow<'static, str>)>,
     needs_hub: bool,
     needs_universal: bool,
+    declared_individuals: std::collections::BTreeSet<&'a str>,
+    dropped_individuals: std::collections::BTreeSet<&'a str>,
 }
 
 impl<'a> Rewriter<'a> {
@@ -206,7 +215,14 @@ impl<'a> Rewriter<'a> {
                     ));
                 }
             }
-            Node::List(head, _) if *head == "Declaration" || is_annotation_node(head) => {}
+            Node::List("Declaration", args) => {
+                if let [Node::List("NamedIndividual", inner)] = logical_args(args).as_slice() {
+                    if let [Node::Atom(tok)] = inner.as_slice() {
+                        self.declared_individuals.insert(tok);
+                    }
+                }
+            }
+            Node::List(head, _) if is_annotation_node(head) => {}
             Node::List("SubObjectPropertyOf", args) => {
                 let logical = logical_args(args);
                 match logical.as_slice() {
@@ -315,6 +331,15 @@ impl<'a> Rewriter<'a> {
                 if matches!(args.as_slice(), [role, _] if is_universal_role_expression(role)) =>
             {
                 // `U hasValue a ≡ ⊤`: every element is U-related to `a`.
+                // Preserve `a` in `N_I(O)` when `ObjectHasValue` is folded away.
+                if let Some(Node::Atom(ind)) = args.get(1) {
+                    if !ind.starts_with('"')
+                        && !ind.starts_with("_:")
+                        && !super::lenient::is_skolem_anon_iri(ind)
+                    {
+                        self.dropped_individuals.insert(ind);
+                    }
+                }
                 self.replace(node, THING)?;
             }
             Node::List(head @ ("ObjectPropertyDomain" | "ObjectPropertyRange"), args) => {
@@ -398,7 +423,19 @@ impl<'a> Rewriter<'a> {
         let constant = match filler {
             Node::Atom(name) if is_thing(name) => Some(THING),
             Node::Atom(name) if is_nothing(name) => Some(NOTHING),
-            Node::List("ObjectOneOf", members) if existential && !members.is_empty() => Some(THING),
+            Node::List("ObjectOneOf", members) if existential && !members.is_empty() => {
+                for member in members {
+                    if let Node::Atom(ind) = member {
+                        if !ind.starts_with('"')
+                            && !ind.starts_with("_:")
+                            && !super::lenient::is_skolem_anon_iri(ind)
+                        {
+                            self.dropped_individuals.insert(ind);
+                        }
+                    }
+                }
+                Some(THING)
+            }
             _ => None,
         };
         if let Some(constant) = constant {
@@ -446,7 +483,14 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return Ok(Cow::Borrowed(text));
     }
-    let mut rewriter = Rewriter { text, edits: Vec::new(), needs_hub: false, needs_universal: false };
+    let mut rewriter = Rewriter {
+        text,
+        edits: Vec::new(),
+        needs_hub: false,
+        needs_universal: false,
+        declared_individuals: std::collections::BTreeSet::new(),
+        dropped_individuals: std::collections::BTreeSet::new(),
+    };
     let close = loop {
         match parser.peek() {
             None => return Err("universal-role rewrite: unterminated Ontology".into()),
@@ -465,6 +509,12 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
     if rewriter.edits.is_empty() {
         return Ok(Cow::Borrowed(text));
     }
+    let mut tail = String::new();
+    for ind in &rewriter.dropped_individuals {
+        if !rewriter.declared_individuals.contains(ind) {
+            tail.push_str(&format!(" Declaration(NamedIndividual({ind}))"));
+        }
+    }
     if rewriter.needs_hub {
         let universal = if rewriter.needs_universal {
             format!(
@@ -475,14 +525,14 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
         } else {
             String::new()
         };
-        rewriter.edits.push((
-            close,
-            close,
-            Cow::Owned(format!(
-                " Declaration(ObjectProperty({HUB_ROLE})) Declaration(NamedIndividual({HUB_INDIVIDUAL})) \
-                 SubClassOf({THING} ObjectHasValue({HUB_ROLE} {HUB_INDIVIDUAL})){universal}\n"
-            )),
+        tail.push_str(&format!(
+            " Declaration(ObjectProperty({HUB_ROLE})) Declaration(NamedIndividual({HUB_INDIVIDUAL})) \
+             SubClassOf({THING} ObjectHasValue({HUB_ROLE} {HUB_INDIVIDUAL})){universal}"
         ));
+    }
+    if !tail.is_empty() {
+        tail.push('\n');
+        rewriter.edits.push((close, close, Cow::Owned(tail)));
     }
     let mut edits = rewriter.edits;
     edits.sort_by_key(|(start, end, _)| (*start, *end));
@@ -522,6 +572,7 @@ mod tests {
         assert!(out.contains(&format!("SubClassOf(:B {NOTHING})")), "{out}");
         assert!(out.contains(&format!("SubClassOf(:C {THING})")), "{out}");
         assert!(out.contains(&format!("SubClassOf(:D {THING})")), "{out}");
+        assert!(out.contains("Declaration(NamedIndividual(:a))"), "{out}");
     }
 
     #[test]

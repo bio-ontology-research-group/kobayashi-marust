@@ -1090,7 +1090,11 @@ impl<'a> SourceProfileBuilder<'a> {
     pub(super) fn rule_individual_names(&self) -> Vec<&'a str> {
         if self.stats.rule_axioms == 0 { return Vec::new(); }
         let mut names: Vec<_> = self.individuals.iter().copied()
-            .filter(|name| !name.starts_with("_:") && !super::lenient::is_skolem_anon_iri(name))
+            .filter(|name| {
+                !name.starts_with("_:")
+                    && !super::lenient::is_skolem_anon_iri(name)
+                    && !super::universal_role::is_hub_individual(name)
+            })
             .collect();
         names.sort_unstable();
         names
@@ -1894,25 +1898,79 @@ impl<'a> SourceProfileBuilder<'a> {
     }
     fn rule_atoms(&mut self, args: &[&Node<'a>]) -> bool {
         fn walk<'a>(this: &mut SourceProfileBuilder<'a>, node: &Node<'a>) {
-            if let Node::List(h, args) = node {
-                match *h {
-                    "ClassAtom" => {
-                        if let Some(c) = args.first() {
-                            this.concept(c, 1);
-                        }
+            let Node::List(h, raw_args) = node else {
+                return;
+            };
+            if *h == "Annotation" {
+                return;
+            }
+            let args: SmallVec<[&Node<'a>; 4]> = raw_args
+                .iter()
+                .filter(|n| n.head() != Some("Annotation"))
+                .collect();
+            match *h {
+                "Body" | "Head" => {
+                    for n in args {
+                        walk(this, n);
                     }
-                    "ObjectPropertyAtom" => {
-                        if let Some(r) = args.first() {
-                            this.object_role(r);
-                        }
-                    }
-                    "DataPropertyAtom" | "DataRangeAtom" | "BuiltInAtom" => {
-                        this.expr.datatype = true;
-                    }
-                    _ => {}
                 }
-                for n in args {
-                    walk(this, n);
+                "ClassAtom" => {
+                    if let Some(c) = args.first() {
+                        this.concept(c, 1);
+                    }
+                    this.individual_arg(args.get(1).copied());
+                }
+                "ObjectPropertyAtom" => {
+                    if let Some(r) = args.first() {
+                        this.object_role(r);
+                    }
+                    this.individual_arg(args.get(1).copied());
+                    this.individual_arg(args.get(2).copied());
+                }
+                "DataPropertyAtom" => {
+                    this.expr.datatype = true;
+                    if let Some(r) = args.first().and_then(|n| n.as_atom()) {
+                        this.data_properties.insert(r);
+                    }
+                    this.individual_arg(args.get(1).copied());
+                }
+                "SameIndividualAtom" | "DifferentIndividualsAtom" => {
+                    for n in &args {
+                        this.individual_arg(Some(*n));
+                    }
+                }
+                "DataRangeAtom" => {
+                    this.expr.datatype = true;
+                    if let Some(dr) = args.first() {
+                        this.data_range(dr);
+                    }
+                }
+                "BuiltInAtom" => {
+                    this.expr.datatype = true;
+                    // `args[0]` is the built-in predicate IRI; skip glued
+                    // literals (`"..."`, `^^dt`, `@lang`) and `Variable(...)`,
+                    // collecting any bare IRI constant in `args[1..]`.
+                    let mut i = 1;
+                    while i < args.len() {
+                        if let Some((_, used)) = super::parse::glue_literal(&args, i) {
+                            i += used;
+                            continue;
+                        }
+                        if let Node::Atom(tok) = args[i] {
+                            if !tok.starts_with(['"', '@'])
+                                && !tok.starts_with("^^")
+                                && (tok.starts_with('<') || tok.contains(':'))
+                            {
+                                this.individual_arg(Some(args[i]));
+                            }
+                        }
+                        i += 1;
+                    }
+                }
+                _ => {
+                    for n in args {
+                        walk(this, n);
+                    }
                 }
             }
         }
@@ -2930,6 +2988,7 @@ mod tests {
         );
         assert_eq!(supported.source.rule_axioms, 1);
         assert_eq!(supported.source.unsupported_rule_axioms, 0);
+        assert_eq!(supported.source.distinct_individuals, 1);
 
         for text in [
             "Ontology(DLSafeRule(Body(BuiltInAtom(<p> Variable(<x>))) Head(ClassAtom(<B> Variable(<x>)))))",
@@ -2940,6 +2999,46 @@ mod tests {
             assert_eq!(unsupported.source.rule_axioms, 1);
             assert_eq!(unsupported.source.unsupported_rule_axioms, 1);
         }
+    }
+
+    #[test]
+    fn rule_constant_individuals_are_collected_from_every_rule_atom() {
+        let _test_env = crate::test_env::read();
+        let text = r#"Prefix(:=<http://ex.org/p#>)
+            Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+            Prefix(swrlb:=<http://www.w3.org/2003/11/swrlb#>)
+            Prefix(sqwrl:=<http://sqwrl.stanford.edu/ontologies/built-ins/3.4/sqwrl.owl#>)
+            Ontology(
+                DLSafeRule(
+                    Body(
+                        ClassAtom(:A :c_cls)
+                        ClassAtom(ObjectOneOf(:c_nom) Variable(:x))
+                        ObjectPropertyAtom(:p :c_obj1 Variable(:x))
+                        ObjectPropertyAtom(:p Variable(:x) :c_obj2)
+                        DataPropertyAtom(:dp :c_data "42"^^xsd:integer)
+                        SameIndividualAtom(:c_same Variable(:x))
+                        DifferentIndividualsAtom(Variable(:x) :c_diff)
+                        DataRangeAtom(xsd:integer Variable(:v))
+                        BuiltInAtom(swrlb:greaterThan Variable(:v) "0"^^xsd:integer)
+                        BuiltInAtom(swrlb:equal Variable(:s) "hi"@en)
+                    )
+                    Head(BuiltInAtom(sqwrl:select :c_bi))
+                )
+            )"#;
+        let mut builder = SourceProfileBuilder::new();
+        super::super::parse::for_each_ontology_child(text, |node| {
+            builder.observe(node);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            builder.rule_individual_names(),
+            vec![":c_bi", ":c_cls", ":c_data", ":c_diff", ":c_nom", ":c_obj1", ":c_obj2", ":c_same"]
+        );
+        assert_eq!(builder.data_property_names(), vec![":dp"]);
+        let prof = builder.finish(text.len() as u64);
+        assert_eq!(prof.source.distinct_individuals, 8);
+        assert_eq!(prof.source.distinct_data_properties, 1);
     }
 
     #[test]

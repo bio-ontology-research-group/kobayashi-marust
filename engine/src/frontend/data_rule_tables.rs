@@ -486,13 +486,18 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         return Err("no Ontology".into());
     }
     let mut axioms: Vec<Node<'_>> = Vec::new();
-    loop {
+    let base = text.as_ptr() as usize;
+    let close = loop {
         match parser.peek() {
             None => return Err("unterminated Ontology".into()),
-            Some(")") => break,
+            Some(")") => {
+                let tok = parser.next_tok().ok_or("unterminated Ontology")?;
+                break (tok.as_ptr() as usize).checked_sub(base).ok_or("foreign token")?;
+            }
             Some(_) => axioms.push(parser.parse()?),
         }
-    }
+    };
+    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
     let mut rows: Vec<Row<'_>> = Vec::new();
     let mut by_property: HashMap<String, Vec<usize>> = HashMap::new();
     let mut supers: HashMap<String, Vec<String>> = HashMap::new();
@@ -512,6 +517,13 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         }
         let args = strip_annotations(raw);
         match *kind {
+            "Declaration" => {
+                if let Some(Node::List("NamedIndividual", inner)) = args.first() {
+                    if let Some(tok) = inner.first().and_then(Node::as_atom) {
+                        declared_individuals.insert(names.full(tok));
+                    }
+                }
+            }
             "DataPropertyAssertion" => {
                 let property = args.first().and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
                 let individual = args.get(1).and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
@@ -554,12 +566,13 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         below_cache.insert(property.to_string(), found.clone());
         found
     };
-    let base = text.as_ptr() as usize;
     let mut rules: Vec<Rule<'_>> = Vec::new();
+    let mut rule_individuals: BTreeMap<String, &str> = BTreeMap::new();
     let mut known_properties: BTreeSet<String> = by_property.keys().cloned().collect();
     for axiom in &axioms {
         let Node::List(head @ "DLSafeRule", raw) = axiom else { continue };
         if !mentions(axiom, &["DataPropertyAtom", "BuiltInAtom"]) { continue; }
+        collect_rule_individuals(axiom, &names, &mut rule_individuals);
         let body = raw.iter().find_map(|n| match n { Node::List("Body", atoms) => Some(atoms), _ => None })
             .ok_or("rule without Body")?;
         let rule_head = raw.iter().find_map(|n| match n { Node::List("Head", atoms) => Some(atoms.as_slice()), _ => None })
@@ -714,8 +727,78 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         out.push_str(&replacement);
         copied = end;
     }
-    out.push_str(&text[copied..]);
+    // Preserve every undeclared named individual constant from replaced rules
+    // in `N_I(O)`: a rule with 0 matching data rows becomes empty, which would
+    // otherwise shrink `N_I(O)` for any remaining DL-safe rule in the ontology.
+    let mut preserved_decls = String::new();
+    for (iri, tok) in &rule_individuals {
+        if !declared_individuals.contains(iri) {
+            preserved_decls.push_str(&format!("\nDeclaration(NamedIndividual({tok}))"));
+        }
+    }
+    if !preserved_decls.is_empty() {
+        out.push_str(&text[copied..close]);
+        out.push_str(&preserved_decls);
+        out.push('\n');
+        out.push_str(&text[close..]);
+    } else {
+        out.push_str(&text[copied..]);
+    }
     Ok(Some(out))
+}
+
+fn collect_rule_individuals<'a>(node: &Node<'a>, names: &Names, out: &mut BTreeMap<String, &'a str>) {
+    let record = |node: Option<&&Node<'a>>, out: &mut BTreeMap<String, &'a str>| {
+        if let Some(Node::Atom(tok)) = node.copied() {
+            if !tok.starts_with(['"', '@'])
+                && !tok.starts_with("^^")
+                && !tok.starts_with("_:")
+                && !super::lenient::is_skolem_anon_iri(tok)
+            {
+                let iri = names.full(tok);
+                if !super::lenient::is_skolem_anon_iri(&iri) {
+                    out.entry(iri).or_insert(tok);
+                }
+            }
+        }
+    };
+    let Node::List(kind, raw) = node else { return };
+    if *kind == "Annotation" { return; }
+    let args = strip_annotations(raw);
+    match *kind {
+        "ClassAtom" => {
+            if let Some(ce) = args.first() { collect_rule_individuals(ce, names, out); }
+            record(args.get(1), out);
+        }
+        "ObjectPropertyAtom" => {
+            record(args.get(1), out);
+            record(args.get(2), out);
+        }
+        "DataPropertyAtom" => record(args.get(1), out),
+        "SameIndividualAtom" | "DifferentIndividualsAtom" | "ObjectOneOf" => {
+            for arg in &args { record(Some(arg), out); }
+        }
+        "ObjectHasValue" => record(args.get(1), out),
+        "BuiltInAtom" => {
+            let mut i = 1;
+            while i < args.len() {
+                if let Some((_, used)) = glue_literal(&args, i) {
+                    i += used;
+                    continue;
+                }
+                if let Node::Atom(tok) = args[i] {
+                    if tok.starts_with('<') || tok.contains(':') {
+                        record(Some(&args[i]), out);
+                    }
+                }
+                i += 1;
+            }
+        }
+        "DataRangeAtom" | "Variable" => {}
+        _ => {
+            for arg in args { collect_rule_individuals(arg, names, out); }
+        }
+    }
 }
 
 fn parse_data_atom<'a>(a: &[Node<'a>], names: &Names) -> Result<DataAtom<'a>, String> {
@@ -835,5 +918,15 @@ mod tests {
         assert_eq!(compare_literals("http://www.w3.org/2003/11/swrlb#notEqual", "\"1\"^^xsd:int", "\"1\""), Some(true));
         // Two exact numbers stay with the rational evaluator.
         assert_eq!(compare_literals(lt, "\"1\"^^xsd:integer", "\"2\"^^xsd:decimal"), None);
+    }
+
+    #[test]
+    fn empty_data_rule_expansion_preserves_undeclared_rule_constant_individual() {
+        let out = rewritten(
+            "ReflexiveObjectProperty(:rf) SubClassOf(:Bad owl:Nothing) \
+             DLSafeRule(Body(ObjectPropertyAtom(:rf Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x)))) \
+             DLSafeRule(Body(DataPropertyAtom(:dp :c Variable(:v))) Head(ClassAtom(:Bad :c)))"
+        ).unwrap();
+        assert!(out.contains("Declaration(NamedIndividual(:c))"), "{out}");
     }
 }

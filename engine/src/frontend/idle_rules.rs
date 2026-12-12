@@ -256,20 +256,47 @@ fn encode_impl(text: &str, prefer_classes: bool, allow_nominals: bool) -> Option
                                 collect_nominal_individuals(cls_expr, &key, &mut individuals);
                             }
                         }
-                        let named = match *atom_kind {
-                            "ClassAtom" | "DataPropertyAtom" => terms.get(1..2),
-                            "ObjectPropertyAtom" => terms.get(1..),
-                            "SameIndividualAtom" | "DifferentIndividualsAtom" => terms.get(..),
-                            "DataRangeAtom" | "BuiltInAtom" => None,
-                            _ => return None,
-                        };
-                        for tok in named.into_iter().flatten().filter_map(|t| t.as_atom()) {
-                            if tok.starts_with("_:")
-                                || super::lenient::is_skolem_anon_iri(&key(tok))
-                            {
-                                return None;
+                        if *atom_kind == "BuiltInAtom" {
+                            // `terms[0]` is the built-in predicate IRI; skip
+                            // glued literals (`"..."`, `^^dt`, `@lang`) and
+                            // `Variable(...)`, collecting any bare IRI constant.
+                            let mut i = 1;
+                            while i < terms.len() {
+                                if let Some((_, used)) = super::parse::glue_literal(&terms, i) {
+                                    i += used;
+                                    continue;
+                                }
+                                if let Some(tok) = terms[i].as_atom() {
+                                    if !tok.starts_with(['"', '@'])
+                                        && !tok.starts_with("^^")
+                                        && (tok.starts_with('<') || tok.contains(':'))
+                                    {
+                                        if tok.starts_with("_:")
+                                            || super::lenient::is_skolem_anon_iri(&key(tok))
+                                        {
+                                            return None;
+                                        }
+                                        record_named_individual(tok, &key, &mut individuals);
+                                    }
+                                }
+                                i += 1;
                             }
-                            record_named_individual(tok, &key, &mut individuals);
+                        } else {
+                            let named = match *atom_kind {
+                                "ClassAtom" | "DataPropertyAtom" => terms.get(1..2),
+                                "ObjectPropertyAtom" => terms.get(1..),
+                                "SameIndividualAtom" | "DifferentIndividualsAtom" => terms.get(..),
+                                "DataRangeAtom" => None,
+                                _ => return None,
+                            };
+                            for tok in named.into_iter().flatten().filter_map(|t| t.as_atom()) {
+                                if tok.starts_with("_:")
+                                    || super::lenient::is_skolem_anon_iri(&key(tok))
+                                {
+                                    return None;
+                                }
+                                record_named_individual(tok, &key, &mut individuals);
+                            }
                         }
                         if *side != "Body" { continue; }
                         if *atom_kind == "ObjectPropertyAtom" {
