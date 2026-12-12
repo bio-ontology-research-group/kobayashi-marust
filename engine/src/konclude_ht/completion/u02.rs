@@ -1959,17 +1959,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let mut it = clash;
         let mut parts: Vec<String> = Vec::new();
         let mut n = 0;
+        let onto_concepts = onto.concept_count() as usize;
         while it.is_some() && n < 16 {
+            if it.index() >= ctx.clash_desc_count() {
+                parts.push(format!("clash(rolled-back:{:?})", it));
+                break;
+            }
             let cd = ctx.clash_desc(it);
             match cd.kind {
                 super::super::process::descriptor::ClashDescriptorKind::Concept {
                     concept_descriptor,
                     individual_node,
                 } => {
-                    if concept_descriptor.is_some() {
+                    if concept_descriptor.is_some()
+                        && concept_descriptor.index() < ctx.con_desc_count()
+                    {
                         let des = ctx.con_desc(concept_descriptor);
-                        let tag = onto.concept(des.get_concept()).get_concept_tag();
-                        let node_id = if individual_node.is_some() {
+                        let con = des.get_concept();
+                        let tag = if con.is_some() && con.index() < onto_concepts {
+                            onto.concept(con).get_concept_tag()
+                        } else {
+                            -1
+                        };
+                        let node_id = if individual_node.is_some()
+                            && individual_node.index() < ctx.node_count()
+                        {
                             ctx.node(individual_node).individual_node_id()
                         } else {
                             -1
@@ -1979,9 +1993,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         // level-0 tp on a branch-dependent concept is the
                         // wrong-root-cancel smoking gun.
                         let des_tp = des.get_dependency_track_point();
-                        let lvl = if des_tp.is_some() {
+                        let lvl = if des_tp.is_some()
+                            && des_tp.index() < ctx.track_point_count()
+                        {
                             let bn = ctx.track_point(des_tp).get_branch_node();
-                            if bn.is_some() {
+                            if bn.is_some() && bn.index() < ctx.branch_node_count() {
                                 ctx.branch_node(bn).get_branching_level()
                             } else {
                                 -1
@@ -1997,6 +2013,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             des_tp,
                             lvl
                         ));
+                    } else if concept_descriptor.is_some() {
+                        parts.push(format!("concept(rolled-back:{:?})", concept_descriptor));
                     } else {
                         parts.push("concept(NONE)".into());
                     }
@@ -2036,17 +2054,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let mut it2 = clash;
         let mut n2 = 0;
         while it2.is_some() && n2 < 4 {
+            if it2.index() >= ctx.clash_desc_count() {
+                eprintln!("DEP-CHAIN[{n2}] (rolled-back:{:?})", it2);
+                break;
+            }
             let (des_tp, kind_str) = {
                 let cd = ctx.clash_desc(it2);
                 match cd.kind {
                     super::super::process::descriptor::ClashDescriptorKind::Concept {
                         concept_descriptor,
                         ..
-                    } if concept_descriptor.is_some() => (
-                        ctx.con_desc(concept_descriptor)
-                            .get_dependency_track_point(),
-                        "concept",
-                    ),
+                    } if concept_descriptor.is_some()
+                        && concept_descriptor.index() < ctx.con_desc_count() =>
+                    {
+                        (
+                            ctx.con_desc(concept_descriptor)
+                                .get_dependency_track_point(),
+                            "concept",
+                        )
+                    }
                     _ => (cd.dep_track_point, "other"),
                 }
             };
@@ -2066,6 +2092,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     eprintln!("{:indent$}(NONE prev)", "", indent = d * 2);
                     continue;
                 }
+                if t.index() >= ctx.track_point_count() {
+                    lines += 1;
+                    eprintln!("{:indent$}(rolled-back tp#{})", "", t.index(), indent = d * 2);
+                    continue;
+                }
                 if !seen.insert(t.index()) {
                     lines += 1;
                     eprintln!("{:indent$}(dup tp#{})", "", t.index(), indent = d * 2);
@@ -2074,12 +2105,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 lines += 1;
                 let tpr = ctx.track_point(t);
                 let dn = tpr.dependency_node();
-                if dn.is_none() {
+                if dn.is_none() || dn.index() >= ctx.dep_node_count() {
                     eprintln!(
-                        "{:indent$}tp#{} tag={} (BASE)",
+                        "{:indent$}tp#{} tag={} ({})",
                         "",
                         t.index(),
                         tpr.process_tag,
+                        if dn.is_none() { "BASE" } else { "ROLLED-BACK" },
                         indent = d * 2
                     );
                     continue;
@@ -2097,7 +2129,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
                 stack.push((base.dep_track_point, d + 1));
                 let mut al = base.additional_after;
-                while al.is_some() {
+                while al.is_some() && al.index() < ctx.dep_link_count() {
                     stack.push((ctx.dep_link(al).dep_track_point, d + 1));
                     al = ctx.dep_link(al).next;
                 }

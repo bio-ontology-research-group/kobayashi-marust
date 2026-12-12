@@ -303,6 +303,11 @@ pub struct SaturationTaskHandleAlgorithm {
     /// disjunct-choice, or refutation reopen. Nodes at or above this index may
     /// be late copies that inherited critical concepts without queuing them.
     pub reopen_node_watermark: Option<usize>,
+    /// `sat_succ_data_count()` immediately before the first reopen. Any role
+    /// bucket whose `last_successor_link_data` index is at or above this
+    /// watermark gained a new or extended successor during reopen even if
+    /// `collect_linked_successor_nodes` already cleared `linked_stale`.
+    pub reopen_succ_data_watermark: Option<usize>,
     /// Look-ahead, disjunct choice, or refutation node creation mutated the
     /// saturation graph since the last end-of-fixpoint critical recheck.
     pub critical_recheck_needed: bool,
@@ -467,6 +472,7 @@ impl SaturationTaskHandleAlgorithm {
             critical_atmost_roles: Default::default(),
             critical_forall_roles: Default::default(),
             reopen_node_watermark: None,
+            reopen_succ_data_watermark: None,
             critical_recheck_needed: false,
             or_lookahead_stats: (0, 0, 0),
             or_lookahead_common: 0,

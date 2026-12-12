@@ -1031,7 +1031,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context()
             .node(indi_node)
             .has_partial_processing_restriction_flags(
-                Node::PRF_INVALIDATEBLOCKERFLAGSCOMPINATION | Node::PRF_SUCCESSORNOMINALCONNECTION,
+                Node::PRF_INVALIDATEBLOCKERFLAGSCOMPINATION
+                    | Node::PRF_SUCCESSORNOMINALCONNECTION
+                    | Node::PRF_SATURATIONBLOCKINGCACHED,
             )
             || !self.satisfiable_cache_write_in_completion_graph_range(indi_node, calc_alg_context)
         {
@@ -1167,7 +1169,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .node(indi_node)
                     .has_partial_processing_restriction_flags(
                         Node::PRF_INVALIDATEBLOCKERFLAGSCOMPINATION
-                            | Node::PRF_SUCCESSORNOMINALCONNECTION,
+                            | Node::PRF_SUCCESSORNOMINALCONNECTION
+                            | Node::PRF_SATURATIONBLOCKINGCACHED,
                     )
                 && self
                     .satisfiable_cache_write_in_completion_graph_range(indi_node, calc_alg_context)
@@ -1630,6 +1633,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         individual_node,
                         calc_alg_context,
                     );
+                    // `PRF_SATISFIABLECACHED` is in `PRF_INVALIDATEBLOCKERFLAGSCOMPINATION`
+                    // (a cached node absorbs its remaining disjunctions and cannot serve as a
+                    // valid blocker), while `propagate_indirect_successor_satisfiable_cached`
+                    // only unblocks strict descendants. Unblock any node already directly
+                    // blocked by `individual_node` itself.
+                    self.eliminiate_blocked_individuals(individual_node, calc_alg_context);
                 }
             }
             if self.conf_sat_exp_cache_writing && !new_sat_cached {
@@ -1992,34 +2001,34 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 || (concept_negated && (operator_code == CCALL || operator_code == CCATMOST))
             {
                 if role.is_some() {
-                    let mut min_super_role = RoleId::NONE;
-                    let mut min_super_role_count = 0usize;
+                    // `get_indirect_super_role_list()` is strict in KM (excludes
+                    // `role` itself) and includes negated super-roles (`role ⊑ S⁻`).
+                    // Check `role` itself and every positive indirect super-role `S`
+                    // so we neither miss self-restrictions nor confuse inverse
+                    // super-roles with forward super-roles.
+                    let mut check_roles = smallvec::SmallVec::<[RoleId; 4]>::new();
+                    check_roles.push(role);
                     for super_role in calc_alg_context
                         .ontology_arenas()
                         .role(role)
                         .get_indirect_super_role_list()
                     {
-                        let super_role_count = calc_alg_context
-                            .ontology_arenas()
-                            .role(super_role.target)
-                            .get_indirect_super_role_list()
-                            .len();
-                        if min_super_role.is_none() || super_role_count < min_super_role_count {
-                            min_super_role = super_role.target;
-                            min_super_role_count = super_role_count;
+                        if !super_role.negated && !check_roles.contains(&super_role.target) {
+                            check_roles.push(super_role.target);
                         }
                     }
-                    if min_super_role.is_some()
-                        && calc_alg_context
+                    for check_role in check_roles {
+                        if calc_alg_context
                             .process_context_mut()
                             .node_has_role_successor_to_individual_id(
                                 individual_node,
-                                min_super_role,
+                                check_role,
                                 ancestor_id,
                                 true,
                             )
-                    {
-                        return false;
+                        {
+                            return false;
+                        }
                     }
                 }
             } else if !super::satexp_absorb::self_satexp_compat_disabled()

@@ -2827,12 +2827,64 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // if (conceptDescriptor->getConcept()->getOperatorCode() == CCMARKER)
             //   ctx->getProcessingDataBox()->getMarkerIndividualNodeHash(true)
             //       ->addMarkerIndividualNode(conceptDescriptor->getConcept(), processIndi, nondeterministically);
-            if calc_alg_context
+            let op_code = calc_alg_context
                 .ontology_arenas()
                 .concept(new_concept)
-                .get_operator_code()
-                == super::super::model::op::CCMARKER
+                .get_operator_code();
+            // Late reverse at-most arrival on an ancestor-saturation-cached
+            // successor: if `≤n S.C` / `¬≥n S.C` is added to a frozen child
+            // whose ancestor is an `S`-neighbour, abolish the ancestor
+            // saturation block so `apply_atmost_rule` runs on the child.
+            if ((!new_negated && op_code == super::super::model::op::CCATMOST)
+                || (new_negated && op_code == super::super::model::op::CCATLEAST))
+                && calc_alg_context
+                    .process_context()
+                    .node(*process_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                    )
+                && !calc_alg_context
+                    .process_context()
+                    .node(*process_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                    )
             {
+                let atmost_role = calc_alg_context
+                    .ontology_arenas()
+                    .concept(new_concept)
+                    .get_role();
+                if atmost_role.is_some() {
+                    let mut cur = *process_indi;
+                    let anc = self.get_ancestor_individual(&mut cur, calc_alg_context);
+                    if anc.is_some() {
+                        let anc_id = calc_alg_context
+                            .process_context()
+                            .node(anc)
+                            .individual_node_id();
+                        if calc_alg_context
+                            .process_context_mut()
+                            .node_has_role_successor_to_individual_id(
+                                cur,
+                                atmost_role,
+                                anc_id,
+                                true,
+                            )
+                        {
+                            let loc = self.get_localized_individual(cur, false, calc_alg_context);
+                            calc_alg_context
+                                .process_context_mut()
+                                .node_mut(loc)
+                                .add_processing_restriction_flags(
+                                    IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                                );
+                            self.add_individual_to_processing_queue(loc, calc_alg_context);
+                            *process_indi = loc;
+                        }
+                    }
+                }
+            }
+            if op_code == super::super::model::op::CCMARKER {
                 let marker_hash = calc_alg_context.marker_individual_node_hash(true);
                 MarkerIndividualNodeHash::add_marker_individual_node(
                     calc_alg_context.process_context_mut(),

@@ -241,8 +241,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let (
                 value_nominal_connection,
                 succ_indi_node,
-                creation_role_linker,
-                succ_count,
+                creation_role_counts,
                 next_link,
             ) = {
                 let link_ref = calc_alg_context
@@ -251,14 +250,36 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 (
                     link_ref.value_nominal_connection,
                     link_ref.succ_indi_node,
-                    calc_alg_context.process_context().creation_roles(link_ref.creation_role_linker),
-                    link_ref.succ_count,
+                    calc_alg_context
+                        .process_context()
+                        .creation_roles_with_counts(link_ref.creation_role_linker),
                     link_ref.next_link,
                 )
             };
             if !value_nominal_connection {
-                for creation_role_linker_it in creation_role_linker {
+                // Keep walking deactivated links (matching Konclude's incremental
+                // `last_examined_link_linker` invariant: an extension target may
+                // already sit below `last_examined_link_linker`, so updating the
+                // base `(succ_indi_node, creation_role)` extension accumulator
+                // propagates new `∀` fillers to `last_resolved_indi_node`), while
+                // deduplicating each creation role and passing ONLY that creation
+                // role's own cardinality so sibling/super-role counts never bleed.
+                let mut distinct_role_counts: smallvec::SmallVec<[(RoleId, Cint64); 4]> =
+                    smallvec::SmallVec::new();
+                for (creation_role_linker_it, role_succ_count) in creation_role_counts {
                     let creation_role = creation_role_linker_it.target;
+                    if let Some((_, existing_count)) = distinct_role_counts
+                        .iter_mut()
+                        .find(|(r, _)| *r == creation_role)
+                    {
+                        if role_succ_count > *existing_count {
+                            *existing_count = role_succ_count;
+                        }
+                    } else {
+                        distinct_role_counts.push((creation_role, role_succ_count));
+                    }
+                }
+                for (creation_role, role_succ_count) in distinct_role_counts {
                     let linked_succ_indi_all_ext = calc_alg_context
                         .process_context_mut()
                         .sat_all_linked_successor_individual_concepts_extension_data(
@@ -274,10 +295,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             true,
                         );
 
+                    // Use this creation role's own required cardinality rather
+                    // than the super-role bucket's shared `succ_count`, so a
+                    // super-role or sibling sub-role count never bleeds onto
+                    // `creation_role`.
                     let mut concepts_for_succ_indi_node_modified = calc_alg_context
                         .process_context_mut()
                         .sat_successor_all_concept_ext_data_mut(all_con_succ_ext_data)
-                        .add_required_successor_cardinality(succ_count);
+                        .add_required_successor_cardinality(role_succ_count);
 
                     let mut continue_iterate_all_reap_con_des = true;
                     let mut back_reapply_it = backward_prop_data.reapply_linker;
@@ -530,6 +555,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     last_resolved_indi_node,
                                     role,
                                 );
+                            if indi_node.is_some()
+                                && indi_node != last_resolved_indi_node
+                                && indi_node != resolved_indi_node
+                            {
+                                calc_alg_context
+                                    .process_context_mut()
+                                    .linked_role_successor_hash_deactivate_linked_successor(
+                                        linked_succ_hash,
+                                        super_role_it.target,
+                                        indi_node,
+                                        role,
+                                    );
+                            }
                         }
                     }
                 }

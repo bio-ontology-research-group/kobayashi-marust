@@ -212,6 +212,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     }
 
     fn s07_add_linked_successors_for_resolved_node(
+        &mut self,
+        indi_proc_sat_node: &mut SatNodeId,
         linked_role_succ_hash: LinkedRoleSaturationSuccessorHashId,
         role: RoleId,
         creation_role: RoleId,
@@ -225,6 +227,92 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             || role.index() >= calc_alg_context.ontology_arenas().role_count() as usize
         {
             return;
+        }
+        // If `(successor_node, creation_role)` was already ∀-extended by `s06`
+        // to `last_resolved != successor_node` (deactivating the un-extended
+        // base across all positive super-roles), a later syntactic existential
+        // with the same `(successor_node, creation_role)` must NOT re-activate
+        // the stale un-extended base alongside its extension. When the new
+        // existential increases the required cardinality above `last_card`,
+        // raise and queue the extension record directly instead.
+        if !nominal_successor && indi_proc_sat_node.is_some() && successor_node.is_some() {
+            let (all_ext, ext_id) = {
+                let pc = calc_alg_context.process_context_mut();
+                let succ_ext = pc.sat_node_ext_successor_extension_data(*indi_proc_sat_node, false);
+                let all_ext = if succ_ext.is_some() {
+                    pc.sat_successor_extension_all_concepts_extension_data(succ_ext, false)
+                } else {
+                    super::satellites::SaturationIndividualNodeAllConceptsExtensionDataId::NONE
+                };
+                let linked_succ_all = if all_ext.is_some() {
+                    pc.sat_all_linked_successor_individual_concepts_extension_data(
+                        all_ext,
+                        successor_node,
+                        false,
+                    )
+                } else {
+                    super::satellites::SaturationLinkedSuccessorIndividualAllConceptsExtensionDataId::NONE
+                };
+                let ext_id = if linked_succ_all.is_some() {
+                    pc.sat_role_successor_all_concept_extension_data(
+                        linked_succ_all,
+                        creation_role,
+                        false,
+                    )
+                } else {
+                    super::satellites::SaturationSuccessorAllConceptExtensionDataId::NONE
+                };
+                (all_ext, ext_id)
+            };
+            if ext_id.is_some() {
+                let (last_resolved, last_card) = {
+                    let ext = calc_alg_context
+                        .process_context()
+                        .sat_successor_all_concept_ext_data(ext_id);
+                    (
+                        ext.get_last_resolved_individual_node(),
+                        ext.get_last_connected_successor_cardinality(),
+                    )
+                };
+                if last_resolved.is_some() && last_resolved != successor_node {
+                    let raised = calc_alg_context
+                        .process_context_mut()
+                        .sat_successor_all_concept_ext_data_mut(ext_id)
+                        .add_required_successor_cardinality(successor_count);
+                    if raised || successor_count > last_card {
+                        if !calc_alg_context
+                            .process_context()
+                            .sat_successor_all_concept_ext_data(ext_id)
+                            .is_extension_processing_queued()
+                        {
+                            let old_head = calc_alg_context
+                                .process_context()
+                                .sat_indi_node_all_concept_ext_data(all_ext)
+                                .get_extension_process_data_linker();
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_successor_all_concept_ext_data_mut(ext_id)
+                                .next = old_head;
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_successor_all_concept_ext_data_mut(ext_id)
+                                .set_extension_processing_queued(true);
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_indi_node_all_concept_ext_data_mut(all_ext)
+                                .add_extension_process_data(ext_id);
+                        }
+                        self.add_successor_extension_to_processing_queue(
+                            indi_proc_sat_node,
+                            calc_alg_context,
+                        );
+                        if self.reopen_node_watermark.is_some() {
+                            self.critical_recheck_needed = true;
+                        }
+                    }
+                    return;
+                }
+            }
         }
         // KONCLUDE-PORT-NOTE[identity]: Konclude's indirect super-role lists START
         // with the role itself; the bridge builds strict lists. Without the identity
@@ -1688,7 +1776,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             Self::s07_existential_successor_reference_node(concept, calc_alg_context);
         if exist_indi_node.is_some() {
             found_special_indi_node = true;
-            Self::s07_add_linked_successors_for_resolved_node(
+            self.s07_add_linked_successors_for_resolved_node(
+                indi_proc_sat_node,
                 linked_role_succ_hash,
                 role,
                 role,
@@ -1715,7 +1804,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let exist_indi_node =
                     Self::s07_concept_reference_node(op_concept, op_con_negation, calc_alg_context);
                 if exist_indi_node.is_some() {
-                    Self::s07_add_linked_successors_for_resolved_node(
+                    self.s07_add_linked_successors_for_resolved_node(
+                        indi_proc_sat_node,
                         linked_role_succ_hash,
                         role,
                         role,
@@ -1745,7 +1835,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let exist_indi_node =
                 Self::s07_concept_reference_node(base_top_concept, false, calc_alg_context);
             if exist_indi_node.is_some() {
-                Self::s07_add_linked_successors_for_resolved_node(
+                self.s07_add_linked_successors_for_resolved_node(
+                    indi_proc_sat_node,
                     linked_role_succ_hash,
                     role,
                     role,
@@ -1757,7 +1848,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
             }
         }
-        let _ = indi_proc_sat_node;
     }
 
     // =======================================================================

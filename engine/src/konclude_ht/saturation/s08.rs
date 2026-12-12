@@ -1264,7 +1264,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .process_context()
                     .sat_node(*indi_proc_sat_node)
                     .get_nominal_individual();
-                if operants_contained
+                // A single bucket entry under `role` has `succ_cardinality` equal
+                // to the max per-creation-role count across active creation roles
+                // `r ⊑* role`. Each such count comes from a single `≥k r.C` (or
+                // `¬≤(k-1) r.C`) axiom and therefore witnesses `k` pairwise-distinct
+                // `role`-successors satisfying `succ_node`'s label. When every
+                // qualification operand holds positively on `succ_node` (and neither
+                // node is a nominal), `succ_cardinality > allowed_cardinality` is a
+                // sound contradiction; sibling sub-roles and super-roles do not
+                // bleed counts into this bucket.
+                if !value_nominal_connection
+                    && operants_contained
                     && operants_contained_positive
                     && nominal_individual.is_none()
                     && succ_cardinality > allowed_cardinality

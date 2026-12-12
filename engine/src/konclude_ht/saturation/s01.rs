@@ -585,8 +585,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // per-node flag is trustworthy — the caller must discard the whole pass.
         let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
         let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());
-        self.track_critical_concepts =
-            self.or_lookahead || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some();
+        self.track_critical_concepts = self.or_lookahead
+            || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some()
+            || !super::s03::OR_CHOICE_REFUTE.with(|pairs| pairs.borrow().is_empty());
         let t0 = std::time::Instant::now();
         macro_rules! in_budget {
             () => {

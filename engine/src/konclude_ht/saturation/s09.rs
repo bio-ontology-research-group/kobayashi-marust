@@ -1466,6 +1466,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if self.reopen_node_watermark.is_none() {
             self.reopen_node_watermark = Some(calc_alg_context.process_context().sat_node_count());
         }
+        if self.reopen_succ_data_watermark.is_none() {
+            self.reopen_succ_data_watermark =
+                Some(calc_alg_context.process_context().sat_succ_data_count());
+        }
         self.critical_recheck_needed = true;
     }
 
@@ -1498,6 +1502,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
 
         let watermark = self.reopen_node_watermark.unwrap_or(0);
+        let succ_watermark = self.reopen_succ_data_watermark.unwrap_or(0);
         let node_count = calc_alg_context.process_context().sat_node_count();
         let test_set = if self.has_critical_forall || self.has_critical_eqcand {
             Some(calc_alg_context.saturation_critical_individual_node_concept_test_set(true))
@@ -1523,6 +1528,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 label_head,
                 linked_succ_hash,
                 linked_stale,
+                post_reopen_forall_succ,
             ) = {
                 let pc = calc_alg_context.process_context();
                 let sn = pc.sat_node(node);
@@ -1542,6 +1548,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         IndividualId::NONE,
                         ConceptSaturationDescriptorId::NONE,
                         LinkedRoleSaturationSuccessorHashId::NONE,
+                        false,
                         false,
                     )
                 } else {
@@ -1570,6 +1577,39 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         && pc
                             .role_backward_sat_prop_hash(sn.role_back_prop_hash)
                             .self_connected;
+                    let post_reopen_forall_succ = self.has_critical_forall
+                        && (df & F::INDSATFLAGCRITICAL != 0)
+                        && !sn.propagated_direct_status_flags.has_insufficient_flag()
+                        && linked.is_some()
+                        && {
+                            let succ_map =
+                                &pc.linked_role_sat_succ_hash(linked).role_succ_data_hash;
+                            if self.has_critical_data_forall {
+                                true
+                            } else if succ_map.len() <= self.critical_forall_roles.len() {
+                                succ_map.iter().any(|(r, d)| {
+                                    d.is_some()
+                                        && self.critical_forall_roles.contains(r)
+                                        && {
+                                            let last = pc
+                                                .linked_role_sat_succ_data(*d)
+                                                .get_last_successor_link_data();
+                                            last.is_some() && last.index() >= succ_watermark
+                                        }
+                                })
+                            } else {
+                                self.critical_forall_roles.iter().any(|r| {
+                                    succ_map.get(r).is_some_and(|d| {
+                                        d.is_some() && {
+                                            let last = pc
+                                                .linked_role_sat_succ_data(*d)
+                                                .get_last_successor_link_data();
+                                            last.is_some() && last.index() >= succ_watermark
+                                        }
+                                    })
+                                })
+                            }
+                        };
                     (
                         true,
                         df,
@@ -1581,6 +1621,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         label_head,
                         linked,
                         stale,
+                        post_reopen_forall_succ,
                     )
                 }
             };
@@ -1597,7 +1638,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut check_forall = self.has_critical_forall
                 && (direct_flags & F::INDSATFLAGCRITICAL != 0)
                 && !prop_direct_insuff
-                && (is_late || linked_stale || direct_not_dep_insuff);
+                && (is_late || linked_stale || direct_not_dep_insuff || post_reopen_forall_succ);
             let check_eqcand = self.has_critical_eqcand
                 && is_late
                 && (direct_flags & F::INDSATFLAGEQCANDPROPLEMATIC == 0);
@@ -1830,18 +1871,29 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             && calc_alg_context.ontology_arenas().role(role).is_data_role();
                         (concept, role, is_data)
                     };
-                    if !is_data_role
-                        && !(current_linked.is_some()
-                            && calc_alg_context
-                                .process_context()
-                                .linked_role_sat_succ_hash(current_linked)
-                                .role_succ_data_hash
-                                .get(&role)
-                                .is_some_and(|d| d.is_some()))
-                    {
+                    let role_succ_data = if !is_data_role && current_linked.is_some() {
+                        calc_alg_context
+                            .process_context()
+                            .linked_role_sat_succ_hash(current_linked)
+                            .role_succ_data_hash
+                            .get(&role)
+                            .copied()
+                            .filter(|d| d.is_some())
+                    } else {
+                        None
+                    };
+                    if !is_data_role && role_succ_data.is_none() {
                         continue;
                     }
+                    let role_post_reopen_succ = role_succ_data.is_some_and(|d| {
+                        let last = calc_alg_context
+                            .process_context()
+                            .linked_role_sat_succ_data(d)
+                            .get_last_successor_link_data();
+                        last.is_some() && last.index() >= succ_watermark
+                    });
                     if !linked_stale
+                        && !role_post_reopen_succ
                         && test_set.is_some_and(|ts| {
                             calc_alg_context
                                 .process_context()
@@ -2966,7 +3018,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     last_successor_creation_role_linker;
                             }
                         }
-                        if found_cardinality - mergeable_cardinality > allowed_cardinality {
+                        if found_cardinality - mergeable_cardinality > allowed_cardinality
+                            || min_cardinality > allowed_cardinality
+                        {
                             return true;
                         }
                     }
