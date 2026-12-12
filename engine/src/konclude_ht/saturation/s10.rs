@@ -1819,7 +1819,7 @@ mod tests {
         ctx.process_context_mut()
             .sat_node_mut(base_node)
             .direct_status_flags
-            .add_flags(
+            .add_flags_code(
                 crate::konclude_ht::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
             );
 
