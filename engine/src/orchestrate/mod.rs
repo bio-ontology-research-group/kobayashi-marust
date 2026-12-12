@@ -2693,6 +2693,136 @@ fn strip_fresh_classes(
     }
 }
 
+/// Single-run exactness certificate for `idle_rules::encode_with_closed_enums_tracked`
+/// composed with `closed_enumerations::encode_tracked` on `S`:
+///
+/// Suppose `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
+/// `HasKey`, or `Import`, every `ObjectOneOf` in `O` is a closed enumeration
+/// `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`, and `S'`
+/// is consistent and exact (with `N` stripped).
+///
+/// 1. Because `Mod(S) <= Mod(O)` and `closed_enumerations` is exact on rule-free `S`,
+///    every entailment of `O` holds in `S'`.
+/// 2. For any source class `C` outside `{X_k}`, any model `I |= O` witnessing
+///    `d in C^I \ D^I` combines with any model `J |= S` into the disjoint union
+///    `U = J uplus I` (interpreting all named individuals, `N`, and every `X_k`
+///    inside `J` only), which is a model of `S` witnessing `d in C^U \ D^U`.
+///    Thus `S'` is exact for every `C` outside `{X_k}` (both satisfiability and
+///    all subsumptions).
+/// 3. For each closed-enumeration class `X_k`, if `X_k` is satisfiable in `S'`,
+///    no satisfiable `C != X_k` is subsumed by `X_k` in `S'`, and every inferred
+///    superclass `D` of `X_k` in `S'` is either a direct told named superclass
+///    `P != N` of `X_k` in `O \ R` or a superclass of such a `P` in `S'`, then
+///    by (2) `O |= P <= D`, hence `O |= X_k <= D` by transitivity.
+///
+/// Therefore `S' \ {N}` has the exact unsatisfiable classes and class hierarchy
+/// of `O` in a single classification run. Otherwise we fail closed and fall
+/// through to the two-run `idle_rules` sandwich.
+fn closed_enumerations_exact_in_strong(
+    cls: &Classification,
+    closed_told_supers: &std::collections::BTreeMap<String, Vec<String>>,
+    fresh_class: Option<&str>,
+    prefixes: &std::collections::BTreeMap<String, String>,
+) -> bool {
+    const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    fn expand<'a>(
+        prefixes: &std::collections::BTreeMap<String, String>,
+        name: &'a str,
+    ) -> std::borrow::Cow<'a, str> {
+        if let Some(iri) = name.strip_prefix('<').and_then(|rest| rest.strip_suffix('>')) {
+            return std::borrow::Cow::Borrowed(iri);
+        }
+        if let Some((prefix, local)) = name.split_once(':') {
+            if !local.starts_with("//") {
+                if let Some(base) = prefixes.get(prefix) {
+                    return std::borrow::Cow::Owned(format!("{base}{local}"));
+                }
+            }
+        }
+        std::borrow::Cow::Borrowed(name)
+    }
+    // Fail closed if any closed-enumeration IRI or direct told superclass IRI
+    // has a scheme that collides with a declared Prefix name (where source-style
+    // output names could be ambiguous with prefixed names).
+    for (enum_cls, told_supers) in closed_told_supers {
+        if expand(prefixes, enum_cls).as_ref() != enum_cls.as_str() {
+            return false;
+        }
+        if told_supers
+            .iter()
+            .any(|p| expand(prefixes, p).as_ref() != p.as_str())
+        {
+            return false;
+        }
+    }
+    let unsat: HashSet<String> = cls
+        .unsatisfiable
+        .iter()
+        .map(|u| expand(prefixes, u).into_owned())
+        .collect();
+    if closed_told_supers
+        .keys()
+        .any(|enum_cls| unsat.contains(enum_cls.as_str()))
+    {
+        return false;
+    }
+    let mut adj: HashMap<String, Vec<String>> = HashMap::new();
+    for [a, b] in &cls.subsumptions {
+        let a_full = expand(prefixes, a).into_owned();
+        let b_full = expand(prefixes, b).into_owned();
+        if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full.as_str()) {
+            continue;
+        }
+        if closed_told_supers.contains_key(b_full.as_str()) {
+            // A satisfiable class other than `b` is subsumed by a closed
+            // enumeration class: fail closed to the two-run sandwich.
+            return false;
+        }
+        adj.entry(a_full).or_default().push(b_full);
+    }
+    fn reachable<'a>(adj: &'a HashMap<String, Vec<String>>, starts: &[&'a str]) -> HashSet<&'a str> {
+        let mut seen: HashSet<&'a str> = HashSet::new();
+        let mut stack: Vec<&'a str> = Vec::new();
+        for &s in starts {
+            if seen.insert(s) {
+                stack.push(s);
+            }
+        }
+        while let Some(u) = stack.pop() {
+            if let Some(nexts) = adj.get(u) {
+                for v in nexts {
+                    if seen.insert(v.as_str()) {
+                        stack.push(v.as_str());
+                    }
+                }
+            }
+        }
+        seen
+    }
+    for (enum_cls, told_supers) in closed_told_supers {
+        let mut inferred = reachable(&adj, &[enum_cls.as_str()]);
+        inferred.remove(enum_cls.as_str());
+        if inferred.is_empty() {
+            continue;
+        }
+        let valid_told: Vec<&str> = told_supers
+            .iter()
+            .map(String::as_str)
+            .filter(|&p| {
+                Some(p) != fresh_class
+                    && p != OWL_THING
+                    && !closed_told_supers.contains_key(p)
+                    && !unsat.contains(p)
+            })
+            .collect();
+        let allowed = reachable(&adj, &valid_told);
+        if !inferred.is_subset(&allowed) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Exact preorder equivalence of two consistent classifications (ignoring
 /// reflexive pairs, trivial `C <= owl:Thing` pairs, and pairs whose subject is
 /// unsatisfiable, while preserving top-equivalent pairs `owl:Thing <= C`).
@@ -3113,6 +3243,99 @@ fn classify_with_evidence_inner(
                 _ => {
                     counters.restore();
                     break;
+                }
+            }
+        }
+        // Single-run exactness when the only nominals in `source` are closed
+        // enumerations eliminated from rule-free `S` under lenient full repair
+        // (verified by `closed_enumerations_exact_in_strong`; fails closed to
+        // the two-run sandwich if any closed enumeration gains an extra
+        // superclass or becomes unsatisfiable in `S'`).
+        if schedule_is_automatic
+            && !single_run_idle_attempted
+            && !crate::tableau::ht_lean_certification_requested()
+            && crate::frontend::lenient::enabled()
+            && crate::frontend::conformance::tolerate::full_repair()
+            && source.contains("ObjectOneOf")
+            && !source.contains("ObjectHasValue")
+        {
+            if let Ok(prefixes) = crate::frontend::conformance::prefixes(&source) {
+                let mut tried_closed: Option<String> = None;
+                for prefer_classes in [false, true] {
+                    let Some((strong_src, fresh_class)) =
+                        crate::frontend::idle_rules::encode_with_closed_enums_tracked(
+                            &source,
+                            prefer_classes,
+                        )
+                    else {
+                        break;
+                    };
+                    if tried_closed.as_deref() == Some(strong_src.as_str()) {
+                        break;
+                    }
+                    tried_closed = Some(strong_src.clone());
+                    let Some(closed) =
+                        crate::frontend::closed_enumerations::encode_tracked(&strong_src)
+                    else {
+                        break;
+                    };
+                    if !closed.all_enumerations_closed {
+                        break;
+                    }
+                    let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
+                    std::fs::write(rewritten.path(), &closed.text)?;
+                    let _trusted = TrustedRewrite::register(rewritten.path());
+                    let _fresh_guard =
+                        crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
+                    let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                    if export_was_active {
+                        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                    }
+                    let counters = PublicationCounters::capture();
+                    let attempt = {
+                        let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                        classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
+                    };
+                    if export_was_active {
+                        std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                    }
+                    match attempt {
+                        Ok(mut evidence)
+                            if evidence.classification.consistent
+                                && evidence.classification.dropped == 0
+                                && evidence.classification.approximate.is_none()
+                                && PublicationCounters::capture().omitted() == counters.omitted() =>
+                        {
+                            debug_assert!(evidence.grouped_subsumptions.is_none());
+                            let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                            strip_fresh_classes(&mut evidence.classification, fresh);
+                            evidence.grouped_subsumptions = None;
+                            if closed_enumerations_exact_in_strong(
+                                &evidence.classification,
+                                &closed.closed_told_supers,
+                                fresh_class.as_deref(),
+                                &prefixes,
+                            ) {
+                                timing_mark(
+                                    "idle rules (closed-enums): single-run exact taxonomy verified",
+                                );
+                                if export_was_active {
+                                    model_export::record_declined(
+                                        "DL-safe SWRL rules are outside the model export fragment"
+                                            .into(),
+                                    );
+                                }
+                                return Ok(finish_with_existence_strip(evidence));
+                            }
+                            counters.restore();
+                        }
+                        Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                        _ => {
+                            counters.restore();
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -8013,5 +8236,48 @@ mod finite_cover_gate_tests {
             .subsumptions
             .contains(&["A".into(), "http://www.w3.org/2002/07/owl#Thing".into()]));
         assert_eq!(cls.unsatisfiable, vec!["Bad".to_string(), "SubOfBad".to_string()]);
+    }
+
+    #[test]
+    fn closed_enumerations_exact_in_strong_expands_prefixed_names() {
+        let prefixes = crate::frontend::conformance::prefixes(
+            "Prefix(:=<http://ex.org/t#>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n",
+        )
+        .unwrap();
+        let mut told = std::collections::BTreeMap::new();
+        told.insert(
+            "http://ex.org/t#X".to_string(),
+            vec!["http://ex.org/t#P".to_string()],
+        );
+        let mk = |subs: &[(&str, &str)], unsat: &[&str]| super::Classification {
+            consistent: true,
+            subsumptions: subs
+                .iter()
+                .map(|(a, b)| [(*a).to_string(), (*b).to_string()])
+                .collect(),
+            unsatisfiable: unsat.iter().map(|u| (*u).to_string()).collect(),
+            dropped: 0,
+            approximate: None,
+        };
+        // Exact told + transitive superclass via prefixed source spellings passes.
+        let ok = mk(&[(":X", ":P"), (":X", ":SuperP"), (":P", ":SuperP")], &[]);
+        assert!(super::closed_enumerations_exact_in_strong(
+            &ok, &told, None, &prefixes
+        ));
+        // Spurious extra superclass on `:X` (prefixed) must fail closed.
+        let extra = mk(&[(":X", ":P"), (":X", ":Q")], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &extra, &told, None, &prefixes
+        ));
+        // Prefixed `:X` becoming unsatisfiable must fail closed.
+        let unsat_x = mk(&[], &[":X"]);
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &unsat_x, &told, None, &prefixes
+        ));
+        // Satisfiable class subsumed by prefixed `:X` must fail closed.
+        let sub_of_x = mk(&[(":C", ":X")], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(
+            &sub_of_x, &told, None, &prefixes
+        ));
     }
 }

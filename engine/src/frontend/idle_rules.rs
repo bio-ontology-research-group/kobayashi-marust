@@ -132,21 +132,33 @@ fn check_obj_prop_expr(node: &Node<'_>, allow_top: bool, names: &Names) -> bool 
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NominalMode {
+    /// Reject `ObjectOneOf`, `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
+    None,
+    /// Allow `ObjectOneOf` (and collect its named individuals + closed-enum
+    /// `SubClassOf(X N)` hints for `strong`) while still rejecting
+    /// `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
+    ClosedEnumsOnly,
+    /// Allow all nominal / universal-role constructs for the two-run sandwich.
+    All,
+}
+
 /// Strict allow-list walker over OWL 2 class expressions:
 /// * rejects any unrecognized constructor or malformed arity (fail closed),
-/// * when `!allow_nominals`, rejects `ObjectOneOf`, `ObjectHasValue`, and
-///   `owl:topObjectProperty`,
-/// * when `allow_nominals`, collects every named individual from `ObjectOneOf`
-///   and `ObjectHasValue`, and
+/// * rejects `owl:topObjectProperty` and `ObjectHasValue` unless `mode == NominalMode::All`,
+/// * rejects `ObjectOneOf` when `mode == NominalMode::None`, and otherwise
+///   collects every named individual from `ObjectOneOf`, and
 /// * always records `ObjectHasSelf` properties in `self_loop_properties`.
 fn walk_class_expr(
     node: &Node<'_>,
-    allow_nominals: bool,
+    mode: NominalMode,
     names: &Names,
     key: &impl Fn(&str) -> String,
     individuals: &mut BTreeMap<String, String>,
     self_loop_properties: &mut BTreeSet<String>,
 ) -> bool {
+    let allow_top = mode == NominalMode::All;
     match node {
         Node::Atom(_) => true,
         Node::List("Annotation", _) => true,
@@ -158,7 +170,7 @@ fn walk_class_expr(
                         && args.iter().all(|a| {
                             walk_class_expr(
                                 a,
-                                allow_nominals,
+                                mode,
                                 names,
                                 key,
                                 individuals,
@@ -170,7 +182,7 @@ fn walk_class_expr(
                     args.len() == 1
                         && walk_class_expr(
                             args[0],
-                            allow_nominals,
+                            mode,
                             names,
                             key,
                             individuals,
@@ -179,10 +191,10 @@ fn walk_class_expr(
                 }
                 "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
                     args.len() == 2
-                        && check_obj_prop_expr(args[0], allow_nominals, names)
+                        && check_obj_prop_expr(args[0], allow_top, names)
                         && walk_class_expr(
                             args[1],
-                            allow_nominals,
+                            mode,
                             names,
                             key,
                             individuals,
@@ -190,7 +202,7 @@ fn walk_class_expr(
                         )
                 }
                 "ObjectHasSelf" => {
-                    if args.len() != 1 || !check_obj_prop_expr(args[0], allow_nominals, names) {
+                    if args.len() != 1 || !check_obj_prop_expr(args[0], allow_top, names) {
                         return false;
                     }
                     let prop = match args[0] {
@@ -204,11 +216,11 @@ fn walk_class_expr(
                 "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
                     (args.len() == 2 || args.len() == 3)
                         && args[0].as_atom().is_some()
-                        && check_obj_prop_expr(args[1], allow_nominals, names)
+                        && check_obj_prop_expr(args[1], allow_top, names)
                         && (args.len() == 2
                             || walk_class_expr(
                                 args[2],
-                                allow_nominals,
+                                mode,
                                 names,
                                 key,
                                 individuals,
@@ -216,7 +228,7 @@ fn walk_class_expr(
                             ))
                 }
                 "ObjectOneOf" => {
-                    if !allow_nominals || args.is_empty() {
+                    if mode == NominalMode::None || args.is_empty() {
                         return false;
                     }
                     for arg in args {
@@ -229,9 +241,9 @@ fn walk_class_expr(
                     true
                 }
                 "ObjectHasValue" => {
-                    if !allow_nominals
+                    if mode != NominalMode::All
                         || args.len() != 2
-                        || !check_obj_prop_expr(args[0], allow_nominals, names)
+                        || !check_obj_prop_expr(args[0], allow_top, names)
                     {
                         return false;
                     }
@@ -272,7 +284,18 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
 /// [`encode_with`], also returning the exact fresh class full IRI (without
 /// `<...>`) introduced in this run when `N_I(O)` is non-empty.
 pub fn encode_with_tracked(text: &str, prefer_classes: bool) -> Option<(String, Option<String>)> {
-    encode_impl(text, prefer_classes, false).map(|(_, strong, fresh)| (strong, fresh))
+    encode_impl(text, prefer_classes, NominalMode::None).map(|(_, strong, fresh)| (strong, fresh))
+}
+
+/// [`encode_with_tracked`] allowing `ObjectOneOf` axioms (for caller-verified
+/// single-run `closed_enumerations` elimination) while still forbidding
+/// `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
+pub fn encode_with_closed_enums_tracked(
+    text: &str,
+    prefer_classes: bool,
+) -> Option<(String, Option<String>)> {
+    encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)
+        .map(|(_, strong, fresh)| (strong, fresh))
 }
 
 /// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
@@ -290,13 +313,13 @@ pub fn encode_sandwich_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, String, Option<String>)> {
-    encode_impl(text, prefer_classes, true)
+    encode_impl(text, prefer_classes, NominalMode::All)
 }
 
 fn encode_impl(
     text: &str,
     prefer_classes: bool,
-    allow_nominals: bool,
+    mode: NominalMode,
 ) -> Option<(String, String, Option<String>)> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
@@ -304,7 +327,12 @@ fn encode_impl(
     if text.contains("HasKey") {
         return None;
     }
-    if !allow_nominals && (text.contains("ObjectOneOf") || text.contains("ObjectHasValue")) {
+    let allow_general_nominals = mode == NominalMode::All;
+    let allow_one_of = mode != NominalMode::None;
+    if !allow_general_nominals && text.contains("ObjectHasValue") {
+        return None;
+    }
+    if !allow_one_of && text.contains("ObjectOneOf") {
         return None;
     }
     let mut parser = Parser::new(text);
@@ -418,7 +446,7 @@ fn encode_impl(
                                 if terms.len() != 2 { return None; }
                                 if !walk_class_expr(
                                     terms[0],
-                                    allow_nominals,
+                                    mode,
                                     &names,
                                     &key,
                                     &mut individuals,
@@ -527,7 +555,7 @@ fn encode_impl(
                 for a in &args {
                     if !walk_class_expr(
                         a,
-                        allow_nominals,
+                        mode,
                         &names,
                         &key,
                         &mut individuals,
@@ -542,7 +570,7 @@ fn encode_impl(
                 for a in &args {
                     if !walk_class_expr(
                         a,
-                        allow_nominals,
+                        mode,
                         &names,
                         &key,
                         &mut individuals,
@@ -551,7 +579,7 @@ fn encode_impl(
                         return None;
                     }
                 }
-                if allow_nominals && *kind == "EquivalentClasses" && args.len() == 2 {
+                if allow_one_of && *kind == "EquivalentClasses" && args.len() == 2 {
                     let pair = match (args[0], args[1]) {
                         (Node::Atom(c), Node::List("ObjectOneOf", raw_members))
                         | (Node::List("ObjectOneOf", raw_members), Node::Atom(c)) => {
@@ -578,7 +606,7 @@ fn encode_impl(
                 for a in &args {
                     if !walk_class_expr(
                         a,
-                        allow_nominals,
+                        mode,
                         &names,
                         &key,
                         &mut individuals,
@@ -591,7 +619,7 @@ fn encode_impl(
             "SubObjectPropertyOf" => {
                 if args.len() != 2 { return None; }
                 if top(args[0]) {
-                    if !allow_nominals { return None; }
+                    if !allow_general_nominals { return None; }
                     let sup = property_key(args[1])?;
                     asserted_properties.insert(sup.clone());
                     self_loop_properties.insert(sup);
@@ -603,7 +631,7 @@ fn encode_impl(
                             let mut sub = Vec::with_capacity(members.len());
                             let mut oriented = Vec::with_capacity(members.len());
                             for m in members {
-                                if !check_obj_prop_expr(m, allow_nominals, &names) {
+                                if !check_obj_prop_expr(m, allow_general_nominals, &names) {
                                     return None;
                                 }
                                 sub.push(property_key(m)?);
@@ -613,7 +641,7 @@ fn encode_impl(
                             oriented_chains.push((oriented, sup));
                         }
                         single => {
-                            if !check_obj_prop_expr(single, allow_nominals, &names) {
+                            if !check_obj_prop_expr(single, allow_general_nominals, &names) {
                                 return None;
                             }
                             let sub = property_key(single)?;
@@ -624,7 +652,7 @@ fn encode_impl(
                 }
             }
             "EquivalentObjectProperties" | "InverseObjectProperties" => {
-                if !allow_nominals && top(&node) { return None; }
+                if !allow_general_nominals && top(&node) { return None; }
                 let min_arity = if *kind == "InverseObjectProperties" { 2 } else { 2 };
                 if args.len() < min_arity || (*kind == "InverseObjectProperties" && args.len() != 2) {
                     return None;
@@ -650,17 +678,17 @@ fn encode_impl(
                 }
             }
             "ReflexiveObjectProperty" => {
-                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 let p = property_key(args[0])?;
                 asserted_properties.insert(p.clone());
                 self_loop_properties.insert(p);
             }
             "SymmetricObjectProperty" => {
-                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 symmetric_properties.insert(property_key(args[0])?);
             }
             "TransitiveObjectProperty" => {
-                if args.len() != 1 || (!allow_nominals && top(&node)) { return None; }
+                if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 transitive_properties.insert(property_key(args[0])?);
             }
             "DisjointObjectProperties"
@@ -668,15 +696,15 @@ fn encode_impl(
             | "InverseFunctionalObjectProperty"
             | "IrreflexiveObjectProperty"
             | "AsymmetricObjectProperty" => {
-                if !allow_nominals && top(&node) { return None; }
+                if !allow_general_nominals && top(&node) { return None; }
             }
             "ObjectPropertyDomain" | "ObjectPropertyRange" => {
-                if args.len() != 2 || !check_obj_prop_expr(args[0], allow_nominals, &names) {
+                if args.len() != 2 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
                     return None;
                 }
                 if !walk_class_expr(
                     args[1],
-                    allow_nominals,
+                    mode,
                     &names,
                     &key,
                     &mut individuals,
@@ -689,7 +717,7 @@ fn encode_impl(
                 if args.len() != 2 || args[0].as_atom().is_none() { return None; }
                 if !walk_class_expr(
                     args[1],
-                    allow_nominals,
+                    mode,
                     &names,
                     &key,
                     &mut individuals,
@@ -708,7 +736,7 @@ fn encode_impl(
                 if args.len() != 2 { return None; }
                 if !walk_class_expr(
                     args[0],
-                    allow_nominals,
+                    mode,
                     &names,
                     &key,
                     &mut individuals,
@@ -721,7 +749,7 @@ fn encode_impl(
                 asserted_classes.extend(args[0].as_atom().map(key));
             }
             "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
-                if args.len() != 3 || !check_obj_prop_expr(args[0], allow_nominals, &names) {
+                if args.len() != 3 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
                     return None;
                 }
                 for a in &args[1..] {
@@ -745,7 +773,7 @@ fn encode_impl(
                 }
             }
             "SameIndividual" => {
-                if !allow_nominals || args.len() < 2 { return None; }
+                if !allow_general_nominals || args.len() < 2 { return None; }
                 for a in &args {
                     let tok = a.as_atom()?;
                     record_named_individual(tok, &key, &mut individuals);
@@ -822,7 +850,7 @@ fn encode_impl(
         copied = *stop;
     }
     strong.push_str(&text[copied..end]);
-    let weak = if allow_nominals {
+    let weak = if mode == NominalMode::All {
         let mut w = strong.clone();
         w.push_str(&text[end..]);
         w
@@ -862,7 +890,11 @@ fn encode_impl(
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!(
             "KM_TIMING idle rules{}: {} rule(s) removed, {} individual(s) unrelated",
-            if allow_nominals { " (sandwich)" } else { "" },
+            match mode {
+                NominalMode::None => "",
+                NominalMode::ClosedEnumsOnly => " (closed-enums)",
+                NominalMode::All => " (sandwich)",
+            },
             rules.len(),
             individuals.len()
         );

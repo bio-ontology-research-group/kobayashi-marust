@@ -81,9 +81,27 @@ struct Enumeration {
     assertions: String,
 }
 
+/// Result of [`encode_tracked`]: the rewritten source together with metadata
+/// about the replaced closed enumerations.
+pub struct ClosedEnumerationsEncoded {
+    pub text: String,
+    /// For each closed-enumeration class full IRI replaced by `encode_tracked`,
+    /// its direct told named superclass full IRIs (`SubClassOf(X P)` where `P`
+    /// is a named class atom other than `owl:Thing`).
+    pub closed_told_supers: BTreeMap<String, Vec<String>>,
+    /// `true` iff no `ObjectOneOf` remains anywhere in `text`.
+    pub all_enumerations_closed: bool,
+}
+
 /// The source with each closed enumeration replaced by its class assertions,
 /// or `None`.
 pub fn encode(text: &str) -> Option<String> {
+    encode_tracked(text).map(|encoded| encoded.text)
+}
+
+/// [`encode`], also returning the replaced closed-enumeration classes with
+/// their direct told named superclasses and whether any `ObjectOneOf` remains.
+pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
     if std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some() || !text.contains("ObjectOneOf") {
         return None;
     }
@@ -119,6 +137,16 @@ pub fn encode(text: &str) -> Option<String> {
         match parser.peek() {
             None => return None,
             Some(")") => break,
+            Some(
+                "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation",
+            ) => {
+                parser.skip_node().ok()?;
+                continue;
+            }
             Some(_) => {
                 let Ok(node) = parser.parse() else { return None };
                 let Node::List(kind, raw) = &node else { continue };
@@ -220,6 +248,7 @@ pub fn encode(text: &str) -> Option<String> {
     }
     let mut spans: BTreeMap<usize, (usize, &str)> = BTreeMap::new();
     let mut inequalities: Vec<usize> = Vec::new();
+    let mut closed_told_supers: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (class, group_of_class) in &by_class {
         let Some(core) = group_of_class.iter().min_by_key(|e| e.members.len()) else { continue };
         let member = |individual: &String| core.members.contains(individual);
@@ -250,6 +279,14 @@ pub fn encode(text: &str) -> Option<String> {
                 !group.iter().any(|i| extras.contains(i)) && (!group.iter().any(member) || group.iter().all(member))
             });
         if !closed { continue; }
+        let direct_supers: Vec<String> = told
+            .get(*class)
+            .into_iter()
+            .flatten()
+            .filter(|sup| sup.as_str() != THING)
+            .cloned()
+            .collect();
+        closed_told_supers.insert((*class).to_string(), direct_supers);
         for e in group_of_class {
             spans.insert(e.start, (axiom_end(text, e.start)?, e.assertions.as_str()));
         }
@@ -281,7 +318,11 @@ pub fn encode(text: &str) -> Option<String> {
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!("KM_TIMING closed enumerations: {replaced} axiom(s) replaced by class assertions");
     }
-    Some(out)
+    Some(ClosedEnumerationsEncoded {
+        text: out,
+        closed_told_supers,
+        all_enumerations_closed: other_enumerations == 0,
+    })
 }
 
 #[cfg(test)]

@@ -805,4 +805,86 @@ DLSafeRule(Body(ClassAtom(:P Variable(:x))) Head(ClassAtom(:D Variable(:x))))
         );
     }
     let _ = std::fs::remove_file(&p_disj);
+
+    // Disjunctive `Thing <= Q v D` + closed enumeration `X == {a}` + rule
+    // `Q(?x) -> R(?x)`: `S` forces `a in N <= not Q`, so `S'` derives false
+    // `X <= D`. The single-run closed-enum certificate must reject `S'` and
+    // fall back cleanly so `--lenient` matches strict (neither `X <= D` nor
+    // `X <= R`).
+    let top_disj_src = "\
+Prefix(:=<http://ex.org/a16t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a16t/closed_enum_top_disj_rule>
+Declaration(Class(:X))
+Declaration(Class(:Q))
+Declaration(Class(:D))
+Declaration(Class(:R))
+Declaration(NamedIndividual(:a))
+SubClassOf(owl:Thing ObjectUnionOf(:Q :D))
+EquivalentClasses(:X ObjectOneOf(:a))
+DLSafeRule(Body(ClassAtom(:Q Variable(:x))) Head(ClassAtom(:R Variable(:x))))
+)";
+    let p_top_disj = temp_file("top_disj_enum_rule", "ofn");
+    std::fs::write(&p_top_disj, top_disj_src).unwrap();
+    for args in [&[][..], &["--lenient"][..]] {
+        let val = classify_path("top_disj_enum_rule", &p_top_disj, args, &[]);
+        assert_eq!(val["consistent"], true, "{args:?}: {val}");
+        let subs = pairs(&val);
+        assert!(
+            !subs.contains(&(":X".to_string(), ":D".to_string())),
+            "top_disj_enum_rule ({args:?}) must not entail :X <= :D: {val}"
+        );
+        assert!(
+            !subs.contains(&(":X".to_string(), ":R".to_string())),
+            "top_disj_enum_rule ({args:?}) must not entail :X <= :R: {val}"
+        );
+    }
+    let _ = std::fs::remove_file(&p_top_disj);
+
+    // Positive single-run closed-enum idle rule: `X == {a, b}`, `X <= P`,
+    // `P <= SuperP`, idle property rule `r(?x,?y) -> Q(?x)`. Both strict and
+    // `--lenient` must derive exact `X <= P`, `X <= SuperP`, `P <= SuperP`
+    // and NOT `X <= Q`.
+    let idle_enum_src = "\
+Prefix(:=<http://ex.org/a16t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a16t/closed_enum_idle_prop_rule>
+Declaration(Class(:X))
+Declaration(Class(:P))
+Declaration(Class(:SuperP))
+Declaration(Class(:Q))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+SubClassOf(:X :P)
+SubClassOf(:P :SuperP)
+EquivalentClasses(:X ObjectOneOf(:a :b))
+DifferentIndividuals(:a :b)
+DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:Q Variable(:x))))
+)";
+    let p_idle_enum = temp_file("idle_enum_rule", "ofn");
+    std::fs::write(&p_idle_enum, idle_enum_src).unwrap();
+    for args in [&[][..], &["--lenient"][..]] {
+        let val = classify_path("idle_enum_rule", &p_idle_enum, args, &[]);
+        assert_eq!(val["consistent"], true, "{args:?}: {val}");
+        let subs = pairs(&val);
+        assert!(
+            subs.contains(&(":X".to_string(), ":P".to_string()))
+                && subs.contains(&(":X".to_string(), ":SuperP".to_string()))
+                && subs.contains(&(":P".to_string(), ":SuperP".to_string())),
+            "idle_enum_rule ({args:?}) missing told/transitive subsumptions: {val}"
+        );
+        assert!(
+            !subs.contains(&(":X".to_string(), ":Q".to_string())),
+            "idle_enum_rule ({args:?}) must not entail :X <= :Q: {val}"
+        );
+    }
+    let timed = run_km_path(&p_idle_enum, &["--lenient"], &[("KM_TIMING", "1")]);
+    assert!(timed.status.success());
+    let stderr = String::from_utf8_lossy(&timed.stderr);
+    assert!(
+        stderr.contains("idle rules (closed-enums): single-run exact taxonomy verified"),
+        "idle_enum_rule should use single-run closed-enum exact path, stderr: {stderr}"
+    );
+    let _ = std::fs::remove_file(&p_idle_enum);
 }
