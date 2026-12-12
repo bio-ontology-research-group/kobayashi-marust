@@ -312,8 +312,8 @@ fn or_choice_and_subrole_atmost_r3_08_finds_zz_bad_anc_unsat() {
     for extra in [
         &[][..],
         &[("KM_ROUTE", "ht_bridge")][..],
-        &[("KM_ROUTE", "ht_bridge"), ("KM_NO_SOURCE_TBOX", "1")][..],
         &[("KM_ROUTE", "ht_bridge"), ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_BRIDGE_NO_OR_CHOICE", "1")][..],
     ] {
         let env = with_release(extra);
         assert_eq!(normalise(&classify(&path, &env)), want, "{extra:?}");
