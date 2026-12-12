@@ -3,87 +3,87 @@
     <Prefix name="" IRI="http://example.org/"/>
     <Prefix name="xsd" IRI="http://www.w3.org/2001/XMLSchema#"/>
     <Declaration>
-        <Class IRI=":A"/>
+        <Class abbreviatedIRI=":A"/>
     </Declaration>
     <Declaration>
-        <Class IRI=":B"/>
+        <Class abbreviatedIRI=":B"/>
     </Declaration>
     <Declaration>
-        <Class IRI=":C"/>
+        <Class abbreviatedIRI=":C"/>
     </Declaration>
     <Declaration>
-        <Class IRI=":D"/>
+        <Class abbreviatedIRI=":D"/>
     </Declaration>
     <Declaration>
-        <Class IRI=":E"/>
+        <Class abbreviatedIRI=":E"/>
     </Declaration>
     <Declaration>
-        <ObjectProperty IRI=":p"/>
+        <ObjectProperty abbreviatedIRI=":p"/>
     </Declaration>
     <Declaration>
-        <DataProperty IRI=":age"/>
+        <DataProperty abbreviatedIRI=":age"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI=":a"/>
+        <NamedIndividual abbreviatedIRI=":a"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI=":b"/>
+        <NamedIndividual abbreviatedIRI=":b"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI=":c"/>
+        <NamedIndividual abbreviatedIRI=":c"/>
     </Declaration>
     <SubClassOf>
-        <Class IRI=":A"/>
-        <Class IRI=":B"/>
+        <Class abbreviatedIRI=":A"/>
+        <Class abbreviatedIRI=":B"/>
     </SubClassOf>
     <SubClassOf>
-        <Class IRI=":D"/>
-        <Class IRI=":E"/>
+        <Class abbreviatedIRI=":D"/>
+        <Class abbreviatedIRI=":E"/>
     </SubClassOf>
     <EquivalentClasses>
-        <Class IRI=":D"/>
+        <Class abbreviatedIRI=":D"/>
         <ObjectOneOf>
-            <NamedIndividual IRI=":a"/>
-            <NamedIndividual IRI=":c"/>
+            <NamedIndividual abbreviatedIRI=":a"/>
+            <NamedIndividual abbreviatedIRI=":c"/>
         </ObjectOneOf>
     </EquivalentClasses>
     <DataPropertyDomain>
-        <DataProperty IRI=":age"/>
-        <Class IRI=":E"/>
+        <DataProperty abbreviatedIRI=":age"/>
+        <Class abbreviatedIRI=":E"/>
     </DataPropertyDomain>
     <DataPropertyRange>
-        <DataProperty IRI=":age"/>
-        <Datatype IRI="xsd:integer"/>
+        <DataProperty abbreviatedIRI=":age"/>
+        <Datatype abbreviatedIRI="xsd:integer"/>
     </DataPropertyRange>
     <ClassAssertion>
-        <Class IRI=":A"/>
-        <NamedIndividual IRI=":a"/>
+        <Class abbreviatedIRI=":A"/>
+        <NamedIndividual abbreviatedIRI=":a"/>
     </ClassAssertion>
     <ObjectPropertyAssertion>
-        <ObjectProperty IRI=":p"/>
-        <NamedIndividual IRI=":a"/>
-        <NamedIndividual IRI=":b"/>
+        <ObjectProperty abbreviatedIRI=":p"/>
+        <NamedIndividual abbreviatedIRI=":a"/>
+        <NamedIndividual abbreviatedIRI=":b"/>
     </ObjectPropertyAssertion>
     <DataPropertyAssertion>
-        <DataProperty IRI=":age"/>
-        <NamedIndividual IRI=":c"/>
+        <DataProperty abbreviatedIRI=":age"/>
+        <NamedIndividual abbreviatedIRI=":c"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">7</Literal>
     </DataPropertyAssertion>
     <DLSafeRule>
         <Body>
             <ClassAtom>
-                <Class IRI=":A"/>
+                <Class abbreviatedIRI=":A"/>
                 <Variable IRI="urn:swrl:var#x"/>
             </ClassAtom>
             <ObjectPropertyAtom>
-                <ObjectProperty IRI=":p"/>
+                <ObjectProperty abbreviatedIRI=":p"/>
                 <Variable IRI="urn:swrl:var#x"/>
                 <Variable IRI="urn:swrl:var#y"/>
             </ObjectPropertyAtom>
         </Body>
         <Head>
             <ClassAtom>
-                <Class IRI=":C"/>
+                <Class abbreviatedIRI=":C"/>
                 <Variable IRI="urn:swrl:var#y"/>
             </ClassAtom>
         </Head>

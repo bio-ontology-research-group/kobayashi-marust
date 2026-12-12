@@ -26,6 +26,7 @@ where
 {
     build: &'a Build<A>,
     mapping: PrefixMapping,
+    base_iri: Option<oxiri::Iri<String>>,
     reader: NsReader<R>,
 }
 
@@ -50,6 +51,7 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
         reader,
         build,
         mapping,
+        base_iri: None,
     };
 
     loop {
@@ -57,14 +59,27 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
             (ref ns, Event::Start(ref e)) | (ref ns, Event::Empty(ref e)) if is_owl(ns) => {
                 match e.local_name().as_ref() {
                     b"Ontology" => {
-                        let s = get_attr_value_str(&mut r.reader, e, b"ontologyIRI")?;
-                        if let Some(s) = s {
-                            r.mapping.set_default(&s);
+                        let xml_base = get_attr_value_str(&mut r.reader, e, b"xml:base")?;
+                        let ont_iri_attr = get_attr_value_str(&mut r.reader, e, b"ontologyIRI")?;
+                        if let Some(ref base) = xml_base {
+                            if let Ok(parsed) = oxiri::Iri::parse(base.clone()) {
+                                r.base_iri = Some(parsed);
+                            }
+                        }
+                        if r.base_iri.is_none() {
+                            if let Some(ref s) = ont_iri_attr {
+                                if let Ok(parsed) = oxiri::Iri::parse(s.clone()) {
+                                    r.base_iri = Some(parsed);
+                                }
+                            }
+                        }
+                        if let Some(ref s) = ont_iri_attr {
+                            r.mapping.set_default(s);
                         }
 
                         ont.insert(OntologyID {
-                            iri: get_iri_value_for(&mut r, e, b"ontologyIRI")?,
-                            viri: get_iri_value_for(&mut r, e, b"versionIRI")?,
+                            iri: get_full_iri_value_for(&mut r, e, b"ontologyIRI")?,
+                            viri: get_full_iri_value_for(&mut r, e, b"versionIRI")?,
                         });
                     }
                     b"Prefix" => {
@@ -107,47 +122,53 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
     Ok((ont, r.mapping))
 }
 
-fn decode_expand_curie_maybe<'a, A: ForIRI, R: BufRead>(
-    r: &mut Read<A, R>,
-    val: &'a [u8],
-) -> Result<Cow<'a, str>, HornedError> {
-    // Okay, so a lot of matching, but without this the borrow checker
-    // is gonna complain. This let's us do the following:
-    // - if the CURIE can be decoded without replacement, and if it is
-    //   already a complete IRI, we don't have to copy it, and we can
-    //   return it as as borrowed string.
-    // - in any other case, we need to perform a copy, otherwise the decoded
-    //   string / unabbreviated IRI is not going to live long enough.
-    #[cfg(feature = "encoding")]
-    match r.reader.decode(val) {
-        Cow::Borrowed(b) => expand_curie_maybe(r, b),
-        Cow::Owned(o) => match expand_curie_maybe(r, &o) {
-            Cow::Borrowed(b) => Cow::Owned(b.to_string()),
-            Cow::Owned(o) => Cow::Owned(o),
-        },
-    }
-
-    #[cfg(not(feature = "encoding"))]
-    match r.reader.decoder().decode(val) {
-        Ok(curie) => {
-            let cur = expand_curie_maybe(r, curie);
-            Ok(cur)
-        }
-        Err(e) => Err(HornedError::from(e)),
-    }
-}
-
-/// Expand a curie if there is an appropriate prefix
-fn expand_curie_maybe<'a, A: ForIRI, R: BufRead>(
-    r: &mut Read<A, R>,
+/// Resolve a full or relative IRI from an `IRI`, `ontologyIRI`, `versionIRI`,
+/// `datatypeIRI` attribute or `<IRI>` / `<Import>` element (W3C OWL 2 XML
+/// Section 2.1). Full IRIs (such as `tag:P` or `owl:Thing`) have a scheme and
+/// are kept verbatim; they are NEVER expanded against `<Prefix>` declarations.
+/// Relative IRI references (such as `#C`) are resolved against `xml:base` (or
+/// `ontologyIRI` if `xml:base` is absent).
+fn resolve_full_iri<'a, A: ForIRI, R: BufRead>(
+    r: &Read<A, R>,
     val: Cow<'a, str>,
 ) -> Cow<'a, str> {
-    match r.mapping.expand_curie_string(&val) {
-        // If we expand use this
-        Ok(n) => Cow::Owned(n),
-        // Else assume it's a complete URI
-        Err(_e) => val,
+    if oxiri::Iri::parse(val.as_ref()).is_ok() {
+        return val;
     }
+    if let Some(ref base) = r.base_iri {
+        if let Ok(resolved) = base.resolve(val.as_ref()) {
+            return Cow::Owned(resolved.into_inner());
+        }
+    }
+    val
+}
+
+/// Expand an `abbreviatedIRI` attribute or `<AbbreviatedIRI>` element strictly
+/// via declared `<Prefix>` mappings (falling back to the four predefined OWL 2
+/// standard prefixes `owl:`, `rdf:`, `rdfs:`, `xsd:`).
+fn expand_abbreviated_iri<'a, A: ForIRI, R: BufRead>(
+    r: &Read<A, R>,
+    val: Cow<'a, str>,
+) -> Result<Cow<'a, str>, HornedError> {
+    if let Ok(expanded) = r.mapping.expand_curie_string(&val) {
+        return Ok(Cow::Owned(expanded));
+    }
+    if let Some((prefix, local)) = val.split_once(':') {
+        let standard_base = match prefix {
+            "owl" => Some("http://www.w3.org/2002/07/owl#"),
+            "rdf" => Some("http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+            "rdfs" => Some("http://www.w3.org/2000/01/rdf-schema#"),
+            "xsd" => Some("http://www.w3.org/2001/XMLSchema#"),
+            _ => None,
+        };
+        if let Some(base) = standard_base {
+            return Ok(Cow::Owned(format!("{base}{local}")));
+        }
+    }
+    Err(invalid!(
+        "Unknown prefix in abbreviatedIRI `{val}` at {}",
+        r.reader.buffer_position()
+    ))
 }
 
 /// Returns, if present, the byte slice corresponding to the value of the given attribute within opening tag.
@@ -191,34 +212,42 @@ fn get_iri_value<A: ForIRI, R: BufRead>(
     r: &mut Read<A, R>,
     event: &BytesStart,
 ) -> Result<Option<IRI<A>>, HornedError> {
-    let iri = get_iri_value_for(r, event, b"IRI")?;
+    let iri = get_full_iri_value_for(r, event, b"IRI")?;
     if iri.is_none() {
-        get_iri_value_for(r, event, b"abbreviatedIRI")
+        get_abbreviated_iri_value_for(r, event, b"abbreviatedIRI")
     } else {
         Ok(iri)
     }
 }
 
-/// Returns, if present, the IRI included in the given attribute for the given opening tag.
-fn get_iri_value_for<A: ForIRI, R: BufRead>(
+/// Returns, if present, the full/relative IRI included in the given attribute.
+fn get_full_iri_value_for<A: ForIRI, R: BufRead>(
     r: &mut Read<A, R>,
     event: &BytesStart,
     iri_attr: &[u8],
 ) -> Result<Option<IRI<A>>, HornedError> {
     Ok(
-        // check for the attrib, if malformed return
-        get_attr_value_str(&mut r.reader, event, iri_attr)?
-            // or transform the some String
-            .map(|st| {
-                let cow = Cow::Owned(st);
-                let x = expand_curie_maybe(r, cow);
-                // Into an iri
-                r.build.iri(
-                    // or a curie
-                    x,
-                )
-            }),
+        get_attr_value_str(&mut r.reader, event, iri_attr)?.map(|st| {
+            let x = resolve_full_iri(r, Cow::Owned(st));
+            r.build.iri(x)
+        }),
     )
+}
+
+/// Returns, if present, the abbreviated IRI included in the given attribute,
+/// expanded via declared `<Prefix>` mappings.
+fn get_abbreviated_iri_value_for<A: ForIRI, R: BufRead>(
+    r: &mut Read<A, R>,
+    event: &BytesStart,
+    iri_attr: &[u8],
+) -> Result<Option<IRI<A>>, HornedError> {
+    match get_attr_value_str(&mut r.reader, event, iri_attr)? {
+        Some(st) => {
+            let x = expand_abbreviated_iri(r, Cow::Owned(st))?;
+            Ok(Some(r.build.iri(x)))
+        }
+        None => Ok(None),
+    }
 }
 
 fn decode_tag<A: ForIRI, R: BufRead>(
@@ -363,7 +392,7 @@ fn from_start<A: ForIRI, R: BufRead, T: FromStart<A>>(
 from_start! {
     Literal, r, e,
     {
-        let datatype_iri = get_iri_value_for(r, e, b"datatypeIRI")?;
+        let datatype_iri = get_full_iri_value_for(r, e, b"datatypeIRI")?;
         let lang = get_attr_value_str(&mut r.reader, e, b"xml:lang")?;
 
         // quick-xml only offers `r.reader.read_text()` for NsReader<'i &u8> as
@@ -1338,8 +1367,13 @@ from_xml! {IRI, r, end,
                 let e = r.reader.read_resolved_event_into(&mut buf)?;
                 match e {
                     (ref _ns,Event::Text(ref e)) => {
-                        iri = Some(r.build.iri
-                                   (decode_expand_curie_maybe(r, e)?));
+                        let decoded = r.reader.decoder().decode(e)?;
+                        let resolved = if end == b"AbbreviatedIRI" {
+                            expand_abbreviated_iri(r, decoded)?
+                        } else {
+                            resolve_full_iri(r, decoded)
+                        };
+                        iri = Some(r.build.iri(resolved));
                     },
                     (ref ns, Event::End(ref e))
                         if is_owl_name(ns, e, end) =>

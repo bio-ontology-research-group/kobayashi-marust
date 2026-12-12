@@ -410,4 +410,38 @@ ex:B a owl:Class .
             }));
         }
     }
+
+    /// A24-6: OWL/XML `IRI="..."` attributes hold full (or xml:base-relative)
+    /// IRIs per W3C OWL 2 XML Section 2.1 and must never be CURIE-expanded via
+    /// `<Prefix>` declarations; only `abbreviatedIRI="..."` expands prefixes.
+    #[test]
+    fn owlxml_iri_attr_is_never_prefix_expanded() {
+        let _test_env = crate::test_env::write();
+        let owx = r#"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+     xml:base="http://ex.org/w27"
+     ontologyIRI="http://ex.org/w27">
+    <Prefix name="" IRI="http://ex.org/w27#"/>
+    <Prefix name="owl" IRI="http://www.w3.org/2002/07/owl#"/>
+    <Prefix name="tag" IRI="http://ex.org/w27#"/>
+    <Declaration><Class IRI="http://ex.org/w27#P"/></Declaration>
+    <Declaration><Class IRI="tag:P"/></Declaration>
+    <Declaration><Class IRI="owl:Thing"/></Declaration>
+    <Declaration><Class IRI="#Rel"/></Declaration>
+    <Declaration><Class abbreviatedIRI="tag:Q"/></Declaration>
+    <SubClassOf><Class IRI="tag:P"/><Class abbreviatedIRI="owl:Nothing"/></SubClassOf>
+</Ontology>"#;
+        let result = convert(owx, ".owx", "owlxml");
+        let fulls: std::collections::BTreeSet<&str> =
+            result.iri_map.values().map(String::as_str).collect();
+        for expected in [
+            "http://ex.org/w27#P",
+            "tag:P",
+            "owl:Thing",
+            "http://ex.org/w27#Rel",
+            "http://ex.org/w27#Q",
+        ] {
+            assert!(fulls.contains(expected), "missing {expected} in {fulls:?}");
+        }
+    }
 }
