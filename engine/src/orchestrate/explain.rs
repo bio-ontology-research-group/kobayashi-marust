@@ -818,7 +818,6 @@ pub fn explain(
     }
     super::validate_user_input(ontology)?;
     let source = std::fs::read_to_string(ontology)?;
-    let document = SourceDocument::parse(&source, options.max_axioms)?;
     let effective_source = if crate::frontend::lenient::enabled() {
         crate::frontend::lenient::rewrite_source(&source)
             .map_err(|error| ExplainError::Classify(OrchestrateError::from_conformance(error)))?
@@ -826,6 +825,7 @@ pub fn explain(
     } else {
         Cow::Borrowed(source.as_str())
     };
+    let document = SourceDocument::parse(&effective_source, options.max_axioms)?;
     let iri_resolver = IriResolver::from_source(&effective_source);
     drop(effective_source);
     drop(source);
