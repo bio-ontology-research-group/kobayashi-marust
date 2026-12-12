@@ -795,7 +795,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let pc = calc_alg_context.process_context();
         let mut it = head;
         let mut parts: Vec<String> = Vec::new();
+        let onto_concepts = calc_alg_context.ontology_arenas().concept_count() as usize;
         while it.is_some() && parts.len() < 12 {
+            if it.index() >= pc.clash_desc_count() {
+                parts.push(format!("[rolled-back:{:?}]", it));
+                break;
+            }
             let d = pc.clash_desc(it);
             let (ctag, cneg) =
                 if let super::super::process::descriptor::ClashDescriptorKind::Tracked {
@@ -803,11 +808,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     ..
                 } = &d.kind
                 {
-                    if concept_descriptor.is_some() {
+                    if concept_descriptor.is_some()
+                        && concept_descriptor.index() < pc.con_desc_count()
+                    {
                         let cd = pc.con_desc(*concept_descriptor);
                         let con = cd.get_concept();
                         (
-                            if con.is_some() {
+                            if con.is_some() && con.index() < onto_concepts {
                                 calc_alg_context
                                     .ontology_arenas()
                                     .concept(con)

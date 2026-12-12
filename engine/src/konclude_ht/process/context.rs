@@ -2163,6 +2163,31 @@ impl ProcessContext {
     pub fn con_desc_count(&self) -> usize {
         self.con_descs.len()
     }
+    /// Clash descriptor arena size (for bounds-safe diagnostic dumps after epoch rollback).
+    #[inline]
+    pub fn clash_desc_count(&self) -> usize {
+        self.clash_descs.len()
+    }
+    /// Dependency track-point arena size.
+    #[inline]
+    pub fn track_point_count(&self) -> usize {
+        self.track_points.len()
+    }
+    /// Branch-node arena size.
+    #[inline]
+    pub fn branch_node_count(&self) -> usize {
+        self.branch_nodes.len()
+    }
+    /// Dependency-node arena size.
+    #[inline]
+    pub fn dep_node_count(&self) -> usize {
+        self.dep_nodes.len()
+    }
+    /// Dependency-link arena size.
+    #[inline]
+    pub fn dep_link_count(&self) -> usize {
+        self.dep_links.len()
+    }
     arena_accessors!(
         con_proc_descs,
         ConceptProcessDescriptor,
