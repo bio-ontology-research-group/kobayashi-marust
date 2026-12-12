@@ -463,14 +463,6 @@ pub fn check_literal_datatypes(text: &str) -> Result<(), String> {
         let datatype = if let Some(rest) = suffix.strip_prefix("^^") {
             stream.next();
             if rest.is_empty() { stream.next().unwrap_or("") } else { rest }
-        } else if suffix == "^" {
-            stream.next();
-            if stream.peek().copied() == Some("^") {
-                stream.next();
-                stream.next().unwrap_or("")
-            } else {
-                continue;
-            }
         } else {
             continue;
         };

@@ -285,8 +285,12 @@ impl<'a> P<'a> {
         self.quoted_string()?;
         match self.peek() {
             Some(b'^') => {
-                self.i += 1;
-                self.expect(b'^')?;
+                // W3C OWL 2 FSS §5.7/§13: `'^^'` is a single terminal; spaces
+                // or comments are forbidden between the two `^` characters.
+                if self.s.get(self.i + 1) != Some(&b'^') {
+                    return None;
+                }
+                self.i += 2;
                 self.iri()
             }
             Some(b'@') => {

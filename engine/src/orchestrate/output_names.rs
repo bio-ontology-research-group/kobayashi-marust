@@ -134,7 +134,7 @@ impl SourceAbbrev {
             // Skip literals, language tags, typed-literal datatype suffixes
             // (`^^` followed by datatype token), and blank nodes: only named
             // classes, properties, and individuals appear in reasoning output.
-            if token == "^^" || token == "^" {
+            if token == "^^" {
                 skip_datatype_after_caret = true;
                 return;
             }

@@ -171,13 +171,6 @@ fn literal_datatype(args: &[Node<'_>], index: &mut usize, prefixes: &BTreeMap<St
             datatype
         } else { datatype };
         Some(expand(datatype, prefixes))
-    } else if suffix == Some("^")
-        && args.get(*index + 1).and_then(Node::as_atom) == Some("^")
-    {
-        *index += 2;
-        let datatype = args.get(*index)?.as_atom()?;
-        *index += 1;
-        Some(expand(datatype, prefixes))
     } else if suffix.is_some_and(|s| s.starts_with('@')) {
         *index += 1;
         Some("http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral".into())

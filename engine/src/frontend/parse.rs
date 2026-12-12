@@ -291,7 +291,7 @@ fn role_cls(reg: &mut IriRegistry, node: &Node) -> Result<Role, OutOfFragment> {
 }
 
 /// Number of sibling AST atoms consumed by a literal at `args[i]` (including
-/// any `^^ dt`, `^ ^ dt`, `^^dt`, or `@lang` suffix). Returns `1` when
+/// any `^^ dt`, `^^dt`, or `@lang` suffix). Returns `1` when
 /// `args[i]` is not a string literal or has no datatype/language suffix.
 pub(crate) fn literal_operand_span(args: &[&Node], i: usize) -> usize {
     let Some(first) = args.get(i).and_then(|n| n.as_atom()) else {
@@ -302,12 +302,6 @@ pub(crate) fn literal_operand_span(args: &[&Node], i: usize) -> usize {
     }
     match args.get(i + 1).and_then(|n| n.as_atom()) {
         Some("^^") if args.get(i + 2).and_then(|n| n.as_atom()).is_some() => 3,
-        Some("^")
-            if args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
-                && args.get(i + 3).and_then(|n| n.as_atom()).is_some() =>
-        {
-            4
-        }
         Some(next) if (next.starts_with("^^") && next.len() > 2) || next.starts_with('@') => 2,
         _ => 1,
     }
@@ -326,12 +320,6 @@ pub(crate) fn glue_literal(args: &[&Node], i: usize) -> Option<(String, usize)> 
         if next == "^^" {
             if let Some(dt) = args.get(i + 2).and_then(|n| n.as_atom()) {
                 return Some((format!("{first}^^{dt}"), 3));
-            }
-        } else if next == "^"
-            && args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
-        {
-            if let Some(dt) = args.get(i + 3).and_then(|n| n.as_atom()) {
-                return Some((format!("{first}^^{dt}"), 4));
             }
         } else if (next.starts_with("^^") && next.len() > 2) || next.starts_with('@') {
             return Some((format!("{first}{next}"), 2));
@@ -365,12 +353,6 @@ pub(crate) fn glue_literal_resolved(
         if next == "^^" {
             if let Some(dt) = args.get(i + 2).and_then(|n| n.as_atom()) {
                 return Some((resolve_dt(dt), 3));
-            }
-        } else if next == "^"
-            && args.get(i + 2).and_then(|n| n.as_atom()) == Some("^")
-        {
-            if let Some(dt) = args.get(i + 3).and_then(|n| n.as_atom()) {
-                return Some((resolve_dt(dt), 4));
             }
         } else if let Some(dt) = next.strip_prefix("^^").filter(|s| !s.is_empty()) {
             return Some((resolve_dt(dt), 2));

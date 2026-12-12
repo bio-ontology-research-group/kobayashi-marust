@@ -180,9 +180,6 @@ fn typed_literal_datatype<'a>(node: &Node<'a>) -> Option<&'a str> {
     if suffix == "^^" {
         return plain.get(4)?.as_atom();
     }
-    if suffix == "^" && plain.get(4).and_then(|n| n.as_atom()) == Some("^") {
-        return plain.get(5)?.as_atom();
-    }
     suffix.strip_prefix("^^")
 }
 

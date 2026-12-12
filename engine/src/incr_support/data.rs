@@ -86,7 +86,6 @@ pub(super) fn propose(text: &str, scan: &Scan) -> Option<Vec<u128>> {
                     [] => true,
                     [Node::Atom(s)] => s.starts_with('@') || (s.starts_with("^^") && s.len() > 2),
                     [Node::Atom("^^"), Node::Atom(_)] => true,
-                    [Node::Atom("^"), Node::Atom("^"), Node::Atom(_)] => true,
                     _ => false,
                 };
                 if !valid_suffix { continue; }

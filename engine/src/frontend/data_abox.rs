@@ -640,9 +640,6 @@ impl<'a> DataAbox<'a> {
                     let suffix = match args.get(3).and_then(|n| n.as_atom()) {
                         Some(s) if s.starts_with('@') => Some(LitSuffix::Lang(&s[1..])),
                         Some("^^") => args.get(4).and_then(|n| n.as_atom()).map(LitSuffix::Datatype),
-                        Some("^") if args.get(4).and_then(|n| n.as_atom()) == Some("^") => {
-                            args.get(5).and_then(|n| n.as_atom()).map(LitSuffix::Datatype)
-                        }
                         Some(s) => s
                             .strip_prefix("^^")
                             .filter(|d| !d.is_empty())

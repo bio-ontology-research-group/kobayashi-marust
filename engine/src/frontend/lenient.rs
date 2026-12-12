@@ -384,14 +384,6 @@ fn count_lenient_datatypes(
             } else {
                 rest
             }
-        } else if suffix == "^" {
-            stream.next();
-            if stream.peek().copied() == Some("^") {
-                stream.next();
-                stream.next().unwrap_or("")
-            } else {
-                continue;
-            }
         } else {
             continue;
         };

@@ -70,7 +70,6 @@ fn literal_tokens(args: &[Node<'_>]) -> bool {
     match suffix {
         [] => true,
         [Node::Atom("^^"), dt] => named_atom(dt),
-        [Node::Atom("^"), Node::Atom("^"), dt] => named_atom(dt),
         [Node::Atom(suffix)] => {
             if let Some(datatype) = suffix.strip_prefix("^^").filter(|s| !s.is_empty()) {
                 named_atom(&Node::Atom(datatype))

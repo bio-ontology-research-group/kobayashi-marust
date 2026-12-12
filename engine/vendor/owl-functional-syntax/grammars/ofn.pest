@@ -78,7 +78,7 @@ RBRACKET = _{ ")" }
 LCHEVRON = _{ "<" }
 RCHEVRON = _{ ">" }
 EQ       = _{ "=" }
-CARET    = _{ "^" }
+DOUBLE_CARET = _{ "^^" }
 
 //
 NonNegativeInteger = @{ ASCII_DIGIT+ }
@@ -163,7 +163,7 @@ NamedIndividual     = _{ IRI }
 AnonymousIndividual = _{ NodeID }
 
 Literal                   = _{ TypedLiteral | StringLiteralWithLanguage | StringLiteralNoLanguage }
-TypedLiteral              = _{ QuotedString ~ CARET{2} ~ Datatype }
+TypedLiteral              = _{ QuotedString ~ DOUBLE_CARET ~ Datatype }
 StringLiteralNoLanguage   = _{ QuotedString }
 StringLiteralWithLanguage = _{ QuotedString ~ LanguageTag }
 
