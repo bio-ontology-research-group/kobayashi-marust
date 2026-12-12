@@ -4309,6 +4309,12 @@ fn convert_with_rule_abox(
             match f {
                 AboxFact::Concept(q, a) => {
                     note(a, &mut individuals);
+                    if matches!(
+                        q.as_str(),
+                        "owl:Thing" | "Thing" | "http://www.w3.org/2002/07/owl#Thing"
+                    ) {
+                        continue;
+                    }
                     let na = ids.cid(&nom_of(a));
                     let qc = ids.cid(q);
                     if is_bottom(q) {
@@ -4815,6 +4821,30 @@ fn convert_with_rule_abox(
 
     nominal_ids.sort();
     nominal_ids.dedup();
+    // When `rules_active` converts without an RBox side channel (`rbox = None`),
+    // inverse and symmetric roles reach `ht` as swapped-orientation role
+    // clauses `R(x, y) -> S(y, x)`. Report `inverse = true` so the rule tableau
+    // uses pairwise blocking and its SHOIQ gate sees those inverse roles.
+    let has_swapped_role_clause = rules_active
+        && ht.iter().any(|cl| {
+            cl.head.iter().any(|h| {
+                let HAtom::Role {
+                    s: hs,
+                    t: ht_var,
+                    ..
+                } = h
+                else {
+                    return false;
+                };
+                hs != ht_var
+                    && cl.body.iter().any(|b| {
+                        matches!(
+                            b,
+                            HAtom::Role { s: bs, t: bt, .. } if bs == ht_var && bt == hs
+                        )
+                    })
+            })
+        });
     TInput {
         anytime_input: None,
         anytime_faithful: false,
@@ -4830,7 +4860,7 @@ fn convert_with_rule_abox(
         queries,
         dropped,
         fenced,
-        inverse: !inverse_pairs.is_empty(),
+        inverse: !inverse_pairs.is_empty() || has_swapped_role_clause,
         number,
         inverse_cardinality_role_separable,
         nominals: nominal_ids,

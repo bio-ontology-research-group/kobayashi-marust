@@ -512,8 +512,22 @@ fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String
         Concept::Top=>"owl:Thing".into(), Concept::Bottom=>"owl:Nothing".into(),
         Concept::Name(n)=>name(n)?, Concept::Nominal(n)=>format!("ObjectOneOf({})",name(n)?),
         Concept::Not(c)=>format!("ObjectComplementOf({})",concept(c,name)?),
-        Concept::And(cs)|Concept::Or(cs)=>format!("{}({})",if matches!(c,Concept::And(_)){"ObjectIntersectionOf"}else{"ObjectUnionOf"},
-            cs.iter().map(|c|concept(c,name)).collect::<Result<Vec<_>,_>>()?.join(" ")),
+        Concept::And(cs) => match cs.len() {
+            0 => "owl:Thing".into(),
+            1 => concept(cs.iter().next().unwrap(), name)?,
+            _ => format!(
+                "ObjectIntersectionOf({})",
+                cs.iter().map(|c| concept(c, name)).collect::<Result<Vec<_>, _>>()?.join(" ")
+            ),
+        },
+        Concept::Or(cs) => match cs.len() {
+            0 => "owl:Nothing".into(),
+            1 => concept(cs.iter().next().unwrap(), name)?,
+            _ => format!(
+                "ObjectUnionOf({})",
+                cs.iter().map(|c| concept(c, name)).collect::<Result<Vec<_>, _>>()?.join(" ")
+            ),
+        },
         Concept::Exists(Role::Name(r),f) if matches!(f.as_ref(),Concept::Name(n) if n.starts_with("__dt__val__"))=> {
             let Concept::Name(n)=f.as_ref() else {unreachable!()};
             let literal=n.strip_prefix("__dt__val__").unwrap();
@@ -612,5 +626,26 @@ mod tests {
         }
         assert_eq!(definitions.len(), 4);
         assert_eq!(next, 7);
+    }
+
+    #[test]
+    fn single_individual_rule_compiles_without_unary_object_union() {
+        let _test_env = crate::test_env::read();
+        let source = r#"Prefix(:=<http://ex.org/t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/t>
+Declaration(Class(:Bad))
+Declaration(ObjectProperty(:rf))
+Declaration(NamedIndividual(:a))
+ReflexiveObjectProperty(:rf)
+SubClassOf(:Bad owl:Nothing)
+DLSafeRule(Body(ObjectPropertyAtom(:rf Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))
+)"#;
+        let compiled = compile(source, 16).expect("single-individual rule compiles");
+        assert!(!compiled.text.contains("DLSafeRule("));
+        let mut reg = IriRegistry::new();
+        let parsed = parse::parse_axioms(&mut reg, &compiled.text)
+            .expect("compiled source must parse as valid OWL 2");
+        assert_eq!(parsed.rules().count(), 0);
     }
 }

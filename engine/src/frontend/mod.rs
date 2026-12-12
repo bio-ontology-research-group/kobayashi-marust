@@ -2123,8 +2123,12 @@ fn ofn_to_clauses_representation_with(
     }
     tbox.extend(domain_range);
     // All consumers are in place (augment encodings + domain/range), so dead
-    // inverse bridges can be identified and dropped.
-    let no_prune = std::env::var_os("KM_NO_PRUNE").is_some();
+    // inverse bridges can be identified and dropped. When DL-safe rules are
+    // active (`ht_rules`), rule bodies live outside `tbox`, so role-relevance
+    // pruning over `tbox` alone cannot see roles consumed by rules (such as
+    // inverse or symmetric bridges feeding a self-loop chain) and must not drop
+    // any reverse-edge bridge.
+    let no_prune = ht_rules || std::env::var_os("KM_NO_PRUNE").is_some();
     if !no_prune {
         preprocess::prune_dead_inverse_bridges(&mut tbox, &role_inverses);
     }
@@ -2140,7 +2144,7 @@ fn ofn_to_clauses_representation_with(
     // affect pruning or routing. Avoid its full clause/index pass and retain
     // the established strict RBox screen below.
     let has_reverse_role_bridges = !role_inverses.is_empty() || !symmetric_roles.is_empty();
-    let relevant = if has_reverse_role_bridges {
+    let relevant = if has_reverse_role_bridges && !ht_rules {
         preprocess::concept_relevant_roles(&tbox)
     } else {
         Default::default()
@@ -2153,10 +2157,13 @@ fn ofn_to_clauses_representation_with(
             &relevant,
         );
     }
-    let inverses_inert = role_inverses
-        .iter()
-        .all(|(r, s)| !relevant.contains(r) && !relevant.contains(s));
-    let rbox_safe = if has_reverse_role_bridges {
+    let inverses_inert = !ht_rules
+        && role_inverses
+            .iter()
+            .all(|(r, s)| !relevant.contains(r) && !relevant.contains(s));
+    let rbox_safe = if ht_rules {
+        false
+    } else if has_reverse_role_bridges {
         rbox::el_rbox_safe_relaxed(&rbox, &relevant)
     } else {
         rbox::el_rbox_safe(&rbox)
@@ -2181,6 +2188,48 @@ fn ofn_to_clauses_representation_with(
         }));
         declared.sort_unstable();
         declared.dedup();
+    }
+    if ht_rules && !rule_individual_names.is_empty() {
+        // DL-safe rules quantify over every named individual in the ontology,
+        // including declared-only (`Declaration(NamedIndividual(a))`) and
+        // nominal-only individuals that carry no ABox assertion. Emit a
+        // tautological `owl:Thing(a)` ground fact for each individual not
+        // already present in `tbox` (after RBox and declaration names have
+        // claimed their established short names) so `cb_to_ht` seeds its
+        // nominal / `__O__` root in the rule tableau.
+        let mut present_inds: HashSet<String> = HashSet::new();
+        for c in &tbox {
+            for atom in c.body.iter().chain(c.head.iter()) {
+                match atom {
+                    Atom::Concept(_, Term::Ind(i)) => {
+                        present_inds.insert(i.clone());
+                    }
+                    Atom::Role(_, s, t) | Atom::Eq(s, t) => {
+                        if let Term::Ind(i) = s {
+                            present_inds.insert(i.clone());
+                        }
+                        if let Term::Ind(i) = t {
+                            present_inds.insert(i.clone());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for raw in &rule_individual_names {
+            let short = reg.short(raw);
+            if lenient::is_skolem_anon_short(&short)
+                || lenient::is_skolem_anon_iri(&reg.full_iri(&short))
+            {
+                continue;
+            }
+            if present_inds.insert(short.clone()) {
+                tbox.push(clauses::fact([Atom::Concept(
+                    "owl:Thing".to_string(),
+                    Term::Ind(short),
+                )]));
+            }
+        }
     }
     // Resolve complex role constraints only after declarations have claimed
     // their established internal names. The prepass then materializes proven
