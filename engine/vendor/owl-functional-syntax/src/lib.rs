@@ -141,9 +141,58 @@ pub fn validate_handwritten(source: &str) -> Result<(), String> {
     validate_iri_cached_impl(source, true)
 }
 
+/// Validate a functional-syntax document while permitting non-RFC3987
+/// characters inside `<...>` `FullIRI` tokens (lenient mode). Every structural
+/// OWL 2 FSS grammar rule, BCP 47 language tag check, and description-graph
+/// exclusion remains identical to [`validate`]; only the RFC 3987 character
+/// check inside `FullIRI` is relaxed to [`full_iri_lenient_valid`].
+pub fn validate_lenient_iris(source: &str) -> Result<(), String> {
+    if let Some(recognized) = fast::recognize(source) {
+        let iris_ok = recognized
+            .full_iris
+            .iter()
+            .all(|iri| full_iri_lenient_valid(iri));
+        let tags_ok = iris_ok
+            && recognized.language_tags.iter().all(|tag| {
+                FunctionalSyntax::parse(Rule::BCP47_LanguageTag, tag).is_ok_and(|mut pairs| {
+                    pairs.next().is_some_and(|p| p.as_span().end() == tag.len())
+                })
+            });
+        if tags_ok {
+            return Ok(());
+        }
+        return validate_original(source);
+    }
+    validate_iri_cached_with_policy(source, true, true)
+}
+
 /// Whether `iri` (`<...>`) is a valid RFC 3987 FullIRI token.
 pub fn full_iri_valid(iri: &str) -> bool {
     full_iri_accepted(iri, true)
+}
+
+/// Whether `iri` (`<...>`) is acceptable in lenient mode: either a valid
+/// RFC 3987 FullIRI, or a non-empty single-line `<scheme:...>` IRI containing
+/// non-RFC3987 characters (such as `[`, `]`, spaces, or U+FFFD) with a valid
+/// RFC 3987 scheme prefix.
+pub fn full_iri_lenient_valid(iri: &str) -> bool {
+    if full_iri_accepted(iri, true) {
+        return true;
+    }
+    let Some(body) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
+        return false;
+    };
+    if body.is_empty() || body.contains(['\n', '\r']) {
+        return false;
+    }
+    let Some((scheme, _)) = body.split_once(':') else {
+        return false;
+    };
+    let bytes = scheme.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic)
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
 fn full_iri_accepted(iri: &str, ascii_fast_path: bool) -> bool {
@@ -155,6 +204,14 @@ fn full_iri_accepted(iri: &str, ascii_fast_path: bool) -> bool {
 }
 
 fn validate_iri_cached_impl(source: &str, ascii_fast_path: bool) -> Result<(), String> {
+    validate_iri_cached_with_policy(source, ascii_fast_path, false)
+}
+
+fn validate_iri_cached_with_policy(
+    source: &str,
+    ascii_fast_path: bool,
+    lenient_iris: bool,
+) -> Result<(), String> {
     let parsed = match iri_cached::Syntax::parse(iri_cached::Rule::OntologyDocument, source) {
         Ok(parsed) => parsed,
         Err(_) => return validate_original(source),
@@ -168,7 +225,11 @@ fn validate_iri_cached_impl(source: &str, ascii_fast_path: bool) -> Result<(), S
             iri_cached::Rule::FullIRI => {
                 let iri = pair.as_str();
                 if !validated.contains(iri) {
-                    let valid = full_iri_accepted(iri, ascii_fast_path);
+                    let valid = if lenient_iris {
+                        full_iri_lenient_valid(iri)
+                    } else {
+                        full_iri_accepted(iri, ascii_fast_path)
+                    };
                     if !valid {
                         // Preserve the original error text and source location.
                         // This slower path is reached only for an invalid IRI.

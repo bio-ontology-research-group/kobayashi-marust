@@ -195,23 +195,19 @@ impl SourceAbbrev {
         }
 
         let mut preferred: HashMap<String, String> = HashMap::new();
-        let mut claimed_full: HashSet<String> = full_seen
-            .iter()
-            .map(|s| crate::frontend::lenient::unescape_iri(s).into_owned())
-            .collect();
+        let mut claimed_full: HashSet<String> = full_seen.iter().map(|s| (*s).to_owned()).collect();
 
         for (abs_iri, spelling) in spellings {
-            let unescaped_abs = crate::frontend::lenient::unescape_iri(&abs_iri).into_owned();
             if full_seen.contains(abs_iri.as_str()) {
-                claimed_full.insert(unescaped_abs);
+                claimed_full.insert(abs_iri);
                 continue;
             }
             match spelling {
-                Spelling::Single(src) if src != unescaped_abs => {
-                    preferred.insert(unescaped_abs, src);
+                Spelling::Single(src) if src != abs_iri => {
+                    preferred.insert(abs_iri, src);
                 }
                 _ => {
-                    claimed_full.insert(unescaped_abs);
+                    claimed_full.insert(abs_iri);
                 }
             }
         }

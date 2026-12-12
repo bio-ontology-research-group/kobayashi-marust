@@ -117,7 +117,7 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
         {
             continue;
         }
-        out.insert(crate::frontend::lenient::unescape_iri(abs.as_ref()).into_owned());
+        out.insert(abs.into_owned());
     }
     Ok(out.into_iter().collect())
 }
@@ -2475,8 +2475,6 @@ fn classify_with_evidence_mode(
         }
         if !crate::frontend::lenient::enabled() {
             crate::frontend::lenient::clear_published_notes();
-        } else if let Ok(evidence) = &mut result {
-            unescape_classification_evidence(evidence);
         }
         if let Ok(evidence) = &mut result {
             drop_unsatisfiable_rows(evidence);
@@ -2549,60 +2547,6 @@ fn drop_unsatisfiable_rows(evidence: &mut ClassificationEvidence) {
             }
         }
     }
-}
-
-fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
-    use crate::frontend::lenient::{has_active_escaped_iris, has_escaped_iri, unescape_iri};
-    if !has_active_escaped_iris() {
-        return;
-    }
-    let has_escaped = evidence
-        .classification
-        .unsatisfiable
-        .iter()
-        .any(|u| has_escaped_iri(u))
-        || evidence
-            .classification
-            .subsumptions
-            .iter()
-            .any(|[a, b]| has_escaped_iri(a) || has_escaped_iri(b))
-        || evidence
-            .grouped_subsumptions
-            .as_ref()
-            .is_some_and(|g| g.iris.iter().any(|i| has_escaped_iri(i)));
-    if !has_escaped {
-        return;
-    }
-    if let Some(grouped) = evidence.grouped_subsumptions.take() {
-        let mut pairs = Vec::new();
-        let _ = grouped.try_for_each_pair(false, |s, o| {
-            let us = unescape_iri(s).into_owned();
-            let uo = unescape_iri(o).into_owned();
-            if us != uo {
-                pairs.push([us, uo]);
-            }
-            Ok::<(), std::convert::Infallible>(())
-        });
-        evidence.classification.subsumptions = pairs;
-    } else {
-        for [a, b] in &mut evidence.classification.subsumptions {
-            if has_escaped_iri(a) {
-                *a = unescape_iri(a).into_owned();
-            }
-            if has_escaped_iri(b) {
-                *b = unescape_iri(b).into_owned();
-            }
-        }
-    }
-    evidence.classification.subsumptions.sort_unstable();
-    evidence.classification.subsumptions.dedup();
-    for u in &mut evidence.classification.unsatisfiable {
-        if has_escaped_iri(u) {
-            *u = unescape_iri(u).into_owned();
-        }
-    }
-    evidence.classification.unsatisfiable.sort_unstable();
-    evidence.classification.unsatisfiable.dedup();
 }
 
 /// Remove internal fresh classes from `classification` while preserving the
@@ -3314,7 +3258,6 @@ fn classify_with_evidence_inner(
             && !crate::tableau::ht_lean_certification_requested()
             && crate::frontend::lenient::enabled()
             && crate::frontend::conformance::tolerate::full_repair()
-            && !crate::frontend::lenient::has_active_escaped_iris()
             && source.contains("ObjectOneOf")
             && !source.contains("ObjectHasValue")
         {

@@ -61,7 +61,7 @@ pub(crate) fn repair_rejected(text: &str, notes: &mut Vec<String>, known: Option
         // never declared is declared only under the full repair; in a
         // session it stays the error it was.
         if let Some(declaration) = missing_declaration(&message) {
-            let Some(close) = current.rfind(')') else { break };
+            let Some(close) = super::super::lenient::ontology_close_offset(&current) else { break };
             if !(full_repair() || punned.iter().any(|name| declaration.ends_with(&format!("(<{name}>))"))))
                 || !declared.insert(declaration.clone())
             {
@@ -350,14 +350,14 @@ pub(crate) fn strip_annotations(text: &str) -> (String, usize) {
 }
 
 /// Byte spans of the children of `Ontology(...)` and the document header.
-struct Layout {
+pub(crate) struct Layout {
     /// Everything before `Ontology(` (the prefix declarations).
     header_end: usize,
-    spans: Vec<(usize, usize)>,
+    pub(crate) spans: Vec<(usize, usize)>,
 }
 
 impl Layout {
-    fn of(text: &str) -> Option<Self> {
+    pub(crate) fn of(text: &str) -> Option<Self> {
         let base = text.as_ptr() as usize;
         let mut tokens = sexpr::tokens(text).peekable();
         let mut depth = 0usize;
@@ -391,7 +391,7 @@ impl Layout {
         Some(Self { header_end: header_end?, spans })
     }
 
-    fn without(&self, text: &str, victims: &[usize]) -> String {
+    pub(crate) fn without(&self, text: &str, victims: &[usize]) -> String {
         let mut out = String::with_capacity(text.len());
         let mut copied = 0usize;
         for &index in victims {
@@ -416,7 +416,7 @@ impl Layout {
     }
 }
 
-fn parse_span<'a>(text: &'a str, span: (usize, usize)) -> Option<Node<'a>> {
+pub(crate) fn parse_span<'a>(text: &'a str, span: (usize, usize)) -> Option<Node<'a>> {
     sexpr::Parser::new(&text[span.0..span.1]).parse().ok()
 }
 

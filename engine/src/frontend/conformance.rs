@@ -131,15 +131,31 @@ static USER_SOURCE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
 // (an incremental session can switch the mode between requests).
 static VALIDATED_SOURCE_FREE: Mutex<Option<Arc<str>>> = Mutex::new(None);
 static USER_SOURCE_FREE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
+// Separate cache slots for lenient mode, which additionally permits non-RFC3987
+// characters inside `<...>` FullIRIs without rewriting them.
+static VALIDATED_SOURCE_LENIENT: Mutex<Option<Arc<str>>> = Mutex::new(None);
+static USER_SOURCE_LENIENT: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
 
-/// The validated-document slot of the current datatype mode.
+/// The validated-document slot of the current datatype/lenient mode.
 fn validated_slot() -> &'static Mutex<Option<Arc<str>>> {
-    if unknown_datatypes_free() { &VALIDATED_SOURCE_FREE } else { &VALIDATED_SOURCE }
+    if super::lenient::enabled() {
+        &VALIDATED_SOURCE_LENIENT
+    } else if unknown_datatypes_free() {
+        &VALIDATED_SOURCE_FREE
+    } else {
+        &VALIDATED_SOURCE
+    }
 }
 
-/// The user-source slot of the current datatype mode.
+/// The user-source slot of the current datatype/lenient mode.
 fn user_slot() -> &'static Mutex<Option<(Arc<str>, SourceFacts)>> {
-    if unknown_datatypes_free() { &USER_SOURCE_FREE } else { &USER_SOURCE }
+    if super::lenient::enabled() {
+        &USER_SOURCE_LENIENT
+    } else if unknown_datatypes_free() {
+        &USER_SOURCE_FREE
+    } else {
+        &USER_SOURCE
+    }
 }
 
 /// Pure functions of a validated source document, computed during the shared
@@ -288,7 +304,11 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
         let t = timing.then(std::time::Instant::now);
         check_literal_datatypes(text).map_err(Invalid)?;
         let t2 = timing.then(std::time::Instant::now);
-        let grammar = km_owl_functional_syntax::validate(text);
+        let grammar = if super::lenient::enabled() {
+            km_owl_functional_syntax::validate_lenient_iris(text)
+        } else {
+            km_owl_functional_syntax::validate(text)
+        };
         if let (Some(t), Some(t2), true) = (t, t2, grammar.is_err()) {
             eprintln!("CONFORMANCE literal_datatypes={:.6} grammar={:.6} (rejected)",
                 (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
@@ -371,7 +391,11 @@ fn check_source_cached(text: &str, cache: &mut Option<Arc<str>>, limit: usize) -
 
 fn check_source_uncached(text: &str) -> Result<(), String> {
     check_literal_datatypes(text)?;
-    km_owl_functional_syntax::validate(text)?;
+    if super::lenient::enabled() {
+        km_owl_functional_syntax::validate_lenient_iris(text)?;
+    } else {
+        km_owl_functional_syntax::validate(text)?;
+    }
     let prefixes = prefixes(text)?;
     roles::check(text, &prefixes)?;
     anonymous::check(text, &prefixes)?;

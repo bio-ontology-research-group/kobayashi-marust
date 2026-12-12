@@ -924,9 +924,6 @@ fn to_answer(meta: &Meta, rows: &Rows, ctx: &Context) -> Option<Partial> {
         return Some(inconsistent_answer(ctx));
     }
     super::drop_unsatisfiable_rows(&mut evidence);
-    if crate::frontend::lenient::enabled() {
-        super::unescape_classification_evidence(&mut evidence);
-    }
     let mut c = evidence.classification;
     if let Some(abbrev) = &ctx.source_abbrev {
         abbrev.classification(&mut c);

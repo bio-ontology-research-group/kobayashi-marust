@@ -243,11 +243,10 @@ pub(super) fn check_one_spelling(canonical: &str, tokens: &[String], what: &str)
     Ok(())
 }
 
-/// The resolved absolute IRI of a source token (with lenient unescaping),
-/// matching `IriRegistry`'s internal exact-IRI representation.
+/// The resolved absolute IRI of a source token, matching `IriRegistry`'s
+/// internal exact-IRI representation.
 pub(super) fn resolved_name(token: &str, prefixes: &BTreeMap<String, String>) -> String {
-    let abs = crate::frontend::iri::resolve_token_or_self(token, prefixes);
-    crate::frontend::lenient::unescape_iri(abs.as_ref()).into_owned()
+    crate::frontend::iri::resolve_token_or_self(token, prefixes).into_owned()
 }
 
 /// Byte offset of the `)` that closes the document's `Ontology(` node.

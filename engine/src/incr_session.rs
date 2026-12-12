@@ -1650,18 +1650,8 @@ impl Session {
             (text, Vec::new())
         };
         let skolem_individuals = crate::frontend::synthetic::current().skolem_individuals;
-        let (mut tax, receipt) = if crate::frontend::lenient::has_active_escaped_iris() {
-            self.full_without_reuse(
-                Arc::new(text),
-                Instant::now(),
-                "lenient IRI escape",
-                mode,
-                skolem_individuals,
-                lenient_notes.clone(),
-            )?
-        } else {
-            self.update_inner(text, mode, skolem_individuals, lenient_notes.clone())?
-        };
+        let (mut tax, receipt) =
+            self.update_inner(text, mode, skolem_individuals, lenient_notes.clone())?;
         if tax.lenient.as_ref() != lenient_notes.as_slice() {
             let mut copy = (*tax).clone();
             copy.lenient = lenient_notes.into();
