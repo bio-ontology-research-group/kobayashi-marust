@@ -1032,14 +1032,35 @@ pub(super) fn desugar_domain_range(text: &str) -> Result<String, Decline> {
 /// The class tokens of `Declaration(Class(X))` in functional syntax.
 fn declared_classes(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("Declaration(") {
-        rest = &rest[i + "Declaration(".len()..];
-        let body = rest.trim_start();
-        if let Some(after) = body.strip_prefix("Class(") {
-            let after = after.trim_start();
-            if let Some(end) = after.find(|c: char| c == ')' || c.is_whitespace()) {
-                out.push(after[..end].to_string());
+    let mut parser = crate::frontend::sexpr::Parser::new(text);
+    while parser.peek() == Some("Prefix") {
+        if parser.skip_node().is_err() {
+            return out;
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return out;
+    }
+    loop {
+        match parser.peek() {
+            None | Some(")") => break,
+            Some("Declaration") => {
+                let Ok(crate::frontend::sexpr::Node::List(_, args)) = parser.parse() else {
+                    break;
+                };
+                let stripped = parse::strip_annotations(&args);
+                if let [crate::frontend::sexpr::Node::List("Class", class_args)] =
+                    stripped.as_slice()
+                {
+                    if let [crate::frontend::sexpr::Node::Atom(cls)] = class_args.as_slice() {
+                        out.push((*cls).to_string());
+                    }
+                };
+            }
+            Some(_) => {
+                if parser.skip_node().is_err() {
+                    break;
+                }
             }
         }
     }
@@ -2033,6 +2054,21 @@ mod tests {
         for (i, (axioms, q, expected)) in cases.iter().enumerate() {
             assert_eq!(holds(axioms, q), *expected, "case {i}");
         }
+    }
+
+    #[test]
+    fn spaced_declarations_and_domain_range_are_handled() {
+        let _test_env = crate::test_env::read();
+        let text = "Prefix(:=<http://e/>)\nOntology(<http://e/o>\n\
+            Declaration ( Class ( :A ) )\n\
+            Declaration ( Class ( :B ) )\n\
+            ObjectPropertyDomain ( :r :A )\n\
+            ObjectPropertyRange ( :r :B )\n\
+            )\n";
+        assert_eq!(declared_classes(text), vec![":A".to_string(), ":B".to_string()]);
+        let desugared = desugar_domain_range(text).expect("desugar spaced domain/range");
+        assert!(desugared.contains("SubClassOf(ObjectSomeValuesFrom(:r owl:Thing) :A)"), "{desugared}");
+        assert!(desugared.contains("SubClassOf(owl:Thing ObjectAllValuesFrom(:r :B))"), "{desugared}");
     }
 
 }

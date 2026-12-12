@@ -55,7 +55,7 @@ pub fn check_iri_prefixes(text: &str) -> Result<(), String> {
         if !declared.insert(prefix.to_owned()) {
             return Err(format!("invalid OWL 2 input: prefix {prefix}: is declared more than once"));
         }
-        if let Some((_, standard)) = STANDARD_PREFIXES.iter().find(|(name, _)| *name == prefix) {
+        if let Some((_, standard)) = super::iri::STANDARD_PREFIXES.iter().find(|(name, _)| *name == prefix) {
             // Common serializers emit redundant standard declarations. Accept
             // those identical bindings; never let them redefine vocabulary.
             if iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) != Some(*standard) {
@@ -82,13 +82,6 @@ pub fn check_iri_prefixes(text: &str) -> Result<(), String> {
     }
     Ok(())
 }
-
-const STANDARD_PREFIXES: [(&str, &str); 4] = [
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("owl", "http://www.w3.org/2002/07/owl#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-];
 
 /// The prefix map of a document: its `Prefix` declarations and the four
 /// standard prefixes.

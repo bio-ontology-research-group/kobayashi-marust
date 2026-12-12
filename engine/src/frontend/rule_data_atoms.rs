@@ -315,12 +315,15 @@ fn rule<'a>(
 
 /// Whether some `ClassAtom` has a class expression as its class.
 fn has_expression_class_atom(text: &str) -> bool {
-    let mut rest = text;
-    while let Some(at) = rest.find("ClassAtom(") {
-        rest = &rest[at + "ClassAtom(".len()..];
-        let mut after = tokens(rest);
-        if after.next().is_some() && after.next() == Some("(") {
-            return true;
+    let mut toks = tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if tok == "ClassAtom" && toks.peek() == Some(&"(") {
+            toks.next();
+            if let Some(first) = toks.next() {
+                if !matches!(first, "(" | ")") && toks.peek() == Some(&"(") {
+                    return true;
+                }
+            }
         }
     }
     false

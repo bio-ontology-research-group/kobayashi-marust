@@ -454,7 +454,15 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
                     || (!matches!(*head, "Annotation" | "AnnotationAssertion") && args.iter().any(role_relevant))
             }
             let mut context = String::new();
-            if let Some(at) = text.find("Ontology(") { context.push_str(&text[..at]); }
+            let base = text.as_ptr() as usize;
+            let mut toks = super::sexpr::tokens(text).peekable();
+            while let Some(tok) = toks.next() {
+                if tok == "Ontology" && toks.peek() == Some(&"(") {
+                    let at = tok.as_ptr() as usize - base;
+                    context.push_str(&text[..at]);
+                    break;
+                }
+            }
             context.push_str("Ontology(\n");
             let _ = parse::for_each_ontology_child(text, |node| {
                 if role_relevant(node) { context.push_str(&render(node)); context.push('\n'); }

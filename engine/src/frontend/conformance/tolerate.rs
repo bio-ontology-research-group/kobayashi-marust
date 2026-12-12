@@ -147,37 +147,18 @@ pub(crate) fn drop_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<
 /// attempt only, after the rules over data values have read these values.
 pub(crate) fn drop_foreign_datatype_assertions(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let layout = Layout::of(text)?;
-    // Prefixes that name the XML Schema namespace.
-    let mut xsd: Vec<String> = vec!["xsd:".into()];
-    let mut rest = text;
-    while let Some(at) = rest.find("Prefix(") {
-        rest = &rest[at + 7..];
-        let Some(end) = rest.find(')') else { break };
-        let declaration: String = rest[..end].split_whitespace().collect();
-        if let Some((prefix, iri)) = declaration.split_once("=") {
-            if iri == "<http://www.w3.org/2001/XMLSchema#>" { xsd.push(prefix.to_string()); }
-        }
-        if rest.trim_start().starts_with("Ontology") { break; }
-    }
+    let prefixes = super::super::iri::parse_prefixes(text).ok()?;
     let owl2 = |datatype: &str| -> bool {
-        let local = xsd.iter().find_map(|p| datatype.strip_prefix(p.as_str()))
-            .or_else(|| datatype.strip_prefix("<http://www.w3.org/2001/XMLSchema#").and_then(|t| t.strip_suffix('>')));
-        match local {
-            Some(local) => matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName"
-                | "NMTOKEN" | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger"
-                | "positiveInteger" | "negativeInteger" | "long" | "int" | "short" | "byte" | "unsignedLong"
-                | "unsignedInt" | "unsignedShort" | "unsignedByte" | "double" | "float" | "hexBinary" | "base64Binary"
-                | "anyURI" | "dateTime" | "dateTimeStamp"),
-            None => datatype.contains("owl#real") || datatype.contains("owl#rational") || datatype == "owl:real"
-                || datatype == "owl:rational" || datatype.contains("PlainLiteral") || datatype.contains("XMLLiteral")
-                || datatype == "rdfs:Literal" || datatype.contains("rdf-schema#Literal"),
-        }
+        super::super::iri::resolve_token(datatype, &prefixes)
+            .is_some_and(|iri| super::datatypes::builtin(iri.as_ref()))
     };
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     let victims: Vec<usize> = (0..layout.spans.len())
         .filter(|&i| {
             let body = &text[layout.spans[i].0..layout.spans[i].1];
-            if !(body.starts_with("DataPropertyAssertion") || body.starts_with("NegativeDataPropertyAssertion")) {
+            if !(sexpr::starts_with_keyword_call(body, "DataPropertyAssertion")
+                || sexpr::starts_with_keyword_call(body, "NegativeDataPropertyAssertion"))
+            {
                 return false;
             }
             let Some(close) = body.rfind('"') else { return false };
@@ -694,5 +675,20 @@ mod tests {
         assert!(!out.contains("BuiltInAtom"), "{out}");
         assert!(notes[0].starts_with("ignored 1 rule(s) with SWRL built-in atoms"), "{notes:?}");
         assert!(drop_builtin_rules(&out, &mut notes).is_none());
+    }
+
+    #[test]
+    fn drop_foreign_datatype_assertions_uses_parsed_prefixes_and_exact_builtin_iris() {
+        let text = "Prefix ( : := <http://ex.org/> )\n\
+            Prefix ( x := <http://www.w3.org/2001/XMLSchema#> )\n\
+            Ontology ( <http://ex.org/o>\n\
+            DataPropertyAssertion ( :p :a \"3\"^^x:integer )\n\
+            DataPropertyAssertion ( :p :b \"x\"^^<http://evil.org/owl#real> )\n\
+            )\n";
+        let mut notes = Vec::new();
+        let out = drop_foreign_datatype_assertions(text, &mut notes).expect("drop evil owl#real");
+        assert!(out.contains("\"3\"^^x:integer"), "must keep valid x:integer: {out}");
+        assert!(!out.contains("http://evil.org/owl#real"), "must drop foreign datatype: {out}");
+        assert_eq!(notes.len(), 1, "{notes:?}");
     }
 }
