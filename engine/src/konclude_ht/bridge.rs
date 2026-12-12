@@ -14657,10 +14657,148 @@ fn build_saturation_seeds_with_deadline(
     for index in 0..concept_count {
         let id = ConceptId::new(index);
         let concept = ctx.ontology_arenas().concept(id);
-        if concept.get_operator_code() == super::model::op::CCIMPL {
+        let op_code = concept.get_operator_code();
+        if op_code == super::model::op::CCIMPL || op_code == super::model::op::CCBRANCHIMPL {
             let triggers = concept.get_operand_list().iter().skip(1);
             if unfolded.contains(&id) || triggers.clone().count() >= 2 {
                 implication_triggers.extend(triggers.map(|operand| operand.target));
+            }
+        }
+    }
+    // A substituted node shares its referenced node's label and never adds its
+    // own seed literal `(c, neg)` there. If the opposite polarity `(c, !neg)`
+    // can be derived during saturation (including via OR look-ahead, OR choice,
+    // backward ∀, or qualified at-most), the referenced node may receive
+    // `(c, !neg)` after substitution and finish unclashed while `(c, neg)`
+    // should clash. Force COPY whenever `(c, !neg)` is reachable from any
+    // saturation root, TBox axiom, role domain/range, or individual assertion.
+    let mut seen_lit = vec![0u8; concept_count.max(0) as usize];
+    let mut lit_worklist: Vec<(ConceptId, bool)> = Vec::new();
+    let push_lit = |seen_lit: &mut [u8],
+                    lit_worklist: &mut Vec<(ConceptId, bool)>,
+                    id: ConceptId,
+                    neg: bool| {
+        if id.is_none() {
+            return;
+        }
+        let idx = id.index();
+        if idx < seen_lit.len() {
+            let bit = if neg { 2u8 } else { 1u8 };
+            if seen_lit[idx] & bit == 0 {
+                seen_lit[idx] |= bit;
+                lit_worklist.push((id, neg));
+            }
+        }
+    };
+    for seed in &seeds {
+        push_lit(&mut seen_lit, &mut lit_worklist, seed.concept, seed.negated);
+    }
+    push_lit(&mut seen_lit, &mut lit_worklist, top, false);
+    for &c in &bridged.tbox {
+        push_lit(&mut seen_lit, &mut lit_worklist, c, false);
+    }
+    {
+        let arenas = ctx.ontology_arenas();
+        for index in 0..arenas.role_count() {
+            let role = arenas.role(RoleId::new(index));
+            for link in role.get_domain_concept_list() {
+                push_lit(&mut seen_lit, &mut lit_worklist, link.target, link.negated);
+            }
+            for link in role.get_range_concept_list() {
+                push_lit(&mut seen_lit, &mut lit_worklist, link.target, link.negated);
+            }
+        }
+        for index in 0..arenas.individual_count() {
+            let individual = arenas.individual(IndividualId::new(index));
+            for link in individual.get_assertion_concept_linker() {
+                push_lit(&mut seen_lit, &mut lit_worklist, link.target, link.negated);
+            }
+        }
+        let mut lit_steps = 0usize;
+        while let Some((id, neg)) = lit_worklist.pop() {
+            lit_steps += 1;
+            if lit_steps & 0x3ff == 0
+                && deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            {
+                return false;
+            }
+            let concept = arenas.concept(id);
+            let op_code = concept.get_operator_code();
+            let ops = concept.get_operand_list();
+            if !neg {
+                match op_code {
+                    super::model::op::CCTOP
+                    | CCAND
+                    | CCAQAND
+                    | super::model::op::CCIMPLAQAND
+                    | super::model::op::CCBRANCHAQAND
+                    | CCSUB
+                    | CCIMPLTRIG
+                    | super::model::op::CCBRANCHTRIG
+                    | CCEQ
+                    | CCOR
+                    | CCALL
+                    | super::model::op::CCAQALL
+                    | super::model::op::CCIMPLALL
+                    | super::model::op::CCBRANCHALL
+                    | super::model::op::CCBRANCHAQALL
+                    | super::model::op::CCIMPLAQALL
+                    | CCSOME
+                    | CCAQSOME
+                    | CCATLEAST => {
+                        for op in ops {
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, op.negated);
+                        }
+                    }
+                    super::model::op::CCIMPL | super::model::op::CCBRANCHIMPL => {
+                        if let Some(head) = ops.first() {
+                            push_lit(&mut seen_lit, &mut lit_worklist, head.target, head.negated);
+                        }
+                    }
+                    CCATMOST => {
+                        for op in ops {
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, op.negated);
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, !op.negated);
+                        }
+                    }
+                    CCAQCHOOCE => {
+                        for op in ops {
+                            if !op.negated {
+                                push_lit(&mut seen_lit, &mut lit_worklist, op.target, false);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            } else {
+                match op_code {
+                    CCOR | CCAND | CCEQ | CCALL | CCSOME => {
+                        for op in ops {
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, !op.negated);
+                        }
+                    }
+                    CCATMOST => {
+                        // `¬(≤n R.C) ≡ ≥(n+1) R.C` keeps filler polarity `C`.
+                        for op in ops {
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, op.negated);
+                        }
+                    }
+                    CCATLEAST => {
+                        // `¬(≥n R.C) ≡ ≤(n-1) R.C` can introduce `C` or `¬C`.
+                        for op in ops {
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, op.negated);
+                            push_lit(&mut seen_lit, &mut lit_worklist, op.target, !op.negated);
+                        }
+                    }
+                    CCAQCHOOCE => {
+                        for op in ops {
+                            if op.negated {
+                                push_lit(&mut seen_lit, &mut lit_worklist, op.target, false);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
             }
         }
     }
@@ -14679,15 +14817,21 @@ fn build_saturation_seeds_with_deadline(
             .get_operand_list()
             .iter()
             .any(|operand| {
-                ctx.ontology_arenas()
+                let code = ctx
+                    .ontology_arenas()
                     .concept(operand.target)
-                    .get_operator_code()
-                    == CCIMPLTRIG
+                    .get_operator_code();
+                code == CCIMPLTRIG || code == super::model::op::CCBRANCHTRIG
             })
             || implication_triggers.contains(&seeds[item].concept);
+        let opposite_bit = if seeds[item].negated { 1u8 } else { 2u8 };
+        let opposite_polarity_reachable = seen_lit
+            .get(seeds[item].concept.index())
+            .is_some_and(|&bits| bits & opposite_bit != 0);
         let mode = if !seeds[item].potentially_exist
             && !multiple_predecessors[item]
             && !contains_trigger
+            && !opposite_polarity_reachable
         {
             SATURATION_SUBSTITUTE_MODE
         } else {
@@ -16247,7 +16391,9 @@ fn extract_saturation_outcome(
             )
         };
         let (mut b_clash, mut b_insuf, mut b_unproc, _b_eqprob) = read(base_node, ctx);
-        {
+        let mut subst_chain_lits: Vec<(ConceptId, bool)> = Vec::new();
+        if base_node != resolved {
+            subst_chain_lits.push((named, false));
             let mut chain_node = base_node;
             while ctx
                 .process_context()
@@ -16258,6 +16404,21 @@ fn extract_saturation_outcome(
                 b_clash |= c_clash;
                 b_insuf |= c_insuf;
                 b_unproc |= c_unproc;
+                if chain_node != base_node {
+                    let reference = ctx
+                        .process_context()
+                        .sat_node(chain_node)
+                        .get_saturation_concept_reference_linking();
+                    if reference.is_some() {
+                        let item = ctx
+                            .process_context()
+                            .extended_con_ref_linking_data(reference);
+                        let c = item.get_saturation_concept();
+                        if c.is_some() && item.get_saturation_role_ranges().is_none() {
+                            subst_chain_lits.push((c, item.get_saturation_negation()));
+                        }
+                    }
+                }
                 chain_node = ctx
                     .process_context()
                     .sat_node(chain_node)
@@ -16265,6 +16426,23 @@ fn extract_saturation_outcome(
             }
         }
         let (r_clash, r_insuf, r_unproc, r_eqprob) = read(resolved, ctx);
+        let resolved_label = ctx
+            .process_context()
+            .sat_node(resolved)
+            .reapply_con_sat_label_set;
+        if !subst_chain_lits.is_empty() && resolved_label.is_some() {
+            for &(c, neg) in &subst_chain_lits {
+                if super::saturation::algorithm::SaturationTaskHandleAlgorithm::sat_label_set_contains_concept_get_negation(
+                    resolved_label,
+                    c,
+                    ctx,
+                ) == Some(!neg)
+                {
+                    b_clash = true;
+                    break;
+                }
+            }
+        }
         if std::env::var_os("KM_SAT_DEBUG").is_some() {
             eprintln!(
                 "SAT-SUBJ {} concept={:?} base={:?} resolved={:?} b_clash={} r_clash={}",
