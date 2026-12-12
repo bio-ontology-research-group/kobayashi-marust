@@ -476,3 +476,46 @@ pub(crate) fn label_restricts_role_cardinality(
     }
     false
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::super::model::role::Role;
+    use super::super::super::process::node::IndividualProcessNode;
+    use super::super::super::model::substrate::Id;
+
+    #[test]
+    fn role_atmost_unblock_index_unblocks_forward_only_functional_roles_eagerly() {
+        let mut onto = OntologyArenas::new();
+        let mut f_role = Role::new();
+        f_role.set_functional(true);
+        let f = onto.alloc_role(f_role);
+
+        let mut r1_role = Role::new();
+        r1_role.add_indirect_super_role_linker(NegLink {
+            target: f,
+            negated: false,
+        });
+        let r1 = onto.alloc_role(r1_role);
+
+        let unrestricted = onto.alloc_role(Role::new());
+
+        let mut pc = ProcessContext::new();
+        let parent = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
+        let succ = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
+
+        let idx = RoleAtmostUnblockIndex::build(&onto);
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, f),
+            "forward-only functional role must unblock eagerly"
+        );
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, r1),
+            "sub-role of forward-only functional role must unblock eagerly"
+        );
+        assert!(
+            !idx.should_clear_for_some(&pc, &onto, parent, succ, unrestricted),
+            "unrestricted role without functional or at-most super-roles stays O(1) false"
+        );
+    }
+}

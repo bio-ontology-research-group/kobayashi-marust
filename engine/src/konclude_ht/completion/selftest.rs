@@ -28803,3 +28803,360 @@ fn ht_label_concept_clash_set_with_descriptors_selects_single_minimum_branching_
         );
     }
 }
+
+fn attach_deeper_child(env: &mut SelfTestEnv, parent: NodeId, child_id: i64, child_depth: i64) -> NodeId {
+    let child = env
+        .ctx
+        .process_context_mut()
+        .alloc_node(IndividualProcessNode::new(Id::NONE));
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .set_individual_node_id(child_id)
+        .set_individual_ancestor_depth(child_depth);
+    env.ctx
+        .processing_data_box_mut()
+        .individual_process_node_vector_mut()
+        .set_local_data(child_id, child);
+    let mut edge = IndividualLinkEdge::new();
+    edge.init_individual_link_edge(
+        parent,
+        parent,
+        child,
+        RoleId::new(child_id),
+        TrackPointId::NONE,
+    );
+    let edge = env.ctx.process_context_mut().alloc_edge(edge);
+    let mut reapply_it = ReapplyQueueIterator::default();
+    env.ctx
+        .process_context_mut()
+        .node_install_individual_link(parent, edge, &mut reapply_it);
+    child
+}
+
+#[test]
+fn a23_try_establish_on_existing_clears_stale_succ_creation_block_on_card_problematic() {
+    let _test_env = crate::test_env::read();
+    let (mut env, node, sat_node) = saturation_blocked_node(true);
+    let child = attach_deeper_child(&mut env, node, 4201, 2);
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        );
+
+    env.ctx
+        .process_context_mut()
+        .sat_node_mut(sat_node)
+        .indirect_status_flags
+        .add_flags_code(
+            IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
+        );
+
+    let mut parent = env.root;
+    let mut sat_caching_possible = true;
+    let mut last_con_des = ConDescId::NONE;
+    assert!(env.algo.try_establish_saturation_caching_on_existing(
+        &mut parent,
+        node,
+        sat_node,
+        &mut sat_caching_possible,
+        &mut last_con_des,
+        &mut env.ctx,
+    ));
+    assert!(node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+    ));
+    assert!(
+        !node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        ),
+        "stale successor-creation block must be cleared when reused onto a cardinality-problematic saturation node"
+    );
+    assert!(
+        node_has_flags(
+            &env,
+            child,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+        ),
+        "indirect saturation-cached child must be reactivated"
+    );
+}
+
+#[test]
+fn a23_detect_saturation_cached_fast_path_clears_succ_creation_block_and_rejects_nominal() {
+    let _test_env = crate::test_env::read();
+    let (mut env, node, sat_node) = saturation_blocked_node(true);
+    env.ctx
+        .process_context_mut()
+        .sat_node_mut(sat_node)
+        .indirect_status_flags
+        .add_flags_code(
+            IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
+        );
+    let mut modified = node;
+    env.algo
+        .propagate_individual_node_modified(&mut modified, &mut env.ctx);
+
+    assert!(env
+        .algo
+        .detect_individual_node_saturation_cached(node, &mut env.ctx));
+    assert!(node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+    ));
+    assert!(
+        !node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        ),
+        "fast path must clear PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED on INDSATFLAGCARDINALITYPROPLEMATIC"
+    );
+
+    // Next, mark the saturation node as nominal-connected while nominal
+    // saturation caching is disabled: the fast path must reject it and lose caching.
+    env.algo.conf_saturation_caching_with_nominals = false;
+    env.ctx
+        .process_context_mut()
+        .sat_node_mut(sat_node)
+        .indirect_status_flags
+        .add_flags_code(
+            IndividualSaturationProcessNodeStatusFlags::INDSATFLAGNOMINALCONNECTION,
+        );
+    let mut modified = node;
+    env.algo
+        .propagate_individual_node_modified(&mut modified, &mut env.ctx);
+
+    assert!(
+        !env.algo
+            .detect_individual_node_saturation_cached(node, &mut env.ctx),
+        "fast path must reject INDSATFLAGNOMINALCONNECTION when conf_saturation_caching_with_nominals is false"
+    );
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+    ));
+}
+
+#[test]
+fn a23_detect_saturation_cached_clears_abolished_ancestor_flag_before_early_return() {
+    let _test_env = crate::test_env::read();
+    let (mut env, node, _sat_node) = saturation_blocked_node(true);
+    // Simulate a leaf-only saturation-cached node that also holds an abolished
+    // ancestor saturation block, with no RETESTDUEDIRECTMODIFIED bit set.
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .clear_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        );
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+        );
+    let child = attach_deeper_child(&mut env, node, 4202, 2);
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        );
+
+    assert!(
+        !env.algo
+            .is_saturation_cached_processing_blocked(node, &mut env.ctx),
+        "abolished ancestor saturation block must be cleared before self-cached early return"
+    );
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+    ));
+    assert!(
+        node_has_flags(
+            &env,
+            child,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+        ),
+        "leaf-only node whose ancestor block was abolished must reactivate descendants"
+    );
+}
+
+#[test]
+fn a23_detect_satisfiable_cached_abolished_ancestor_wakes_grandchildren_and_rejects_nominal_conn() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    let root = env.root;
+    let node = attach_deeper_child(&mut env, root, 4203, 1);
+    let grandchild = attach_deeper_child(&mut env, node, 4204, 2);
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+        );
+    env.ctx
+        .process_context_mut()
+        .node_mut(grandchild)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED);
+
+    assert!(!env
+        .algo
+        .detect_individual_node_satisfiable_expanded_cached(node, &mut env.ctx));
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+    ));
+    assert!(
+        node_has_flags(
+            &env,
+            grandchild,
+            IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+        ),
+        "grandchild must be reactivated when abolished ancestor cache does not re-establish"
+    );
+
+    // PRF_SUCCESSORNOMINALCONNECTION alone must also invalidate PRF_ANCESTORSATISFIABLECACHED.
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                | IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+        );
+    assert!(!env
+        .algo
+        .detect_individual_node_satisfiable_expanded_cached(node, &mut env.ctx));
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+    ));
+}
+
+#[test]
+fn a23_signature_blocking_loss_on_invalid_flag_and_reactivate_successors() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_signature_mirroring_blocking = true;
+    let root = env.root;
+    let node = attach_deeper_child(&mut env, root, 4205, 1);
+    let child = attach_deeper_child(&mut env, node, 4206, 2);
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+                | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+        );
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED);
+
+    assert!(!env
+        .algo
+        .detect_individual_node_signature_blocking_status(node, &mut env.ctx));
+    assert!(
+        !node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED,
+        ),
+        "PRF_INVALIDBLOCKINGORCACHING must clear PRF_SIGNATUREBLOCKINGCACHED"
+    );
+    assert!(
+        node_has_flags(
+            &env,
+            child,
+            IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+        ),
+        "reactivate_indirect_signature_blocked_successors must mark deeper descendants abolished"
+    );
+}
+
+#[test]
+fn a23_detect_blocked_status_clears_flags_on_invalid_blocking() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    let root = env.root;
+    let node = attach_deeper_child(&mut env, root, 4207, 1);
+    let child = attach_deeper_child(&mut env, node, 4208, 2);
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_DIRECTBLOCKED
+                | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+        );
+    env.ctx
+        .process_context_mut()
+        .node_mut(child)
+        .add_processing_restriction_flags(IndividualProcessNode::PRF_INDIRECTBLOCKED);
+
+    assert!(!env
+        .algo
+        .is_individual_node_processing_blocked(node, &mut env.ctx));
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_DIRECTBLOCKED
+            | IndividualProcessNode::PRF_INDIRECTBLOCKED
+            | IndividualProcessNode::PRF_PROCESSINGBLOCKED,
+    ));
+    assert!(
+        node_has_flags(
+            &env,
+            child,
+            IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS,
+        ),
+        "clearing invalid direct block must wake indirect blocked descendants"
+    );
+}
+
+#[test]
+fn a23_nominal_connection_propagation_invalidates_sat_and_saturation_caches() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_saturation_caching_with_nominals = false;
+    let root = env.root;
+    env.ctx
+        .process_context_mut()
+        .node_mut(root)
+        .add_processing_restriction_flags(
+            IndividualProcessNode::PRF_SATISFIABLECACHED
+                | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        );
+
+    env.algo
+        .propagate_individual_node_nominal_connection_to_ancestors(root, &mut env.ctx);
+
+    assert!(node_has_flags(
+        &env,
+        root,
+        IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+    ));
+    assert!(!node_has_flags(
+        &env,
+        root,
+        IndividualProcessNode::PRF_SATISFIABLECACHED
+            | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+    ));
+}

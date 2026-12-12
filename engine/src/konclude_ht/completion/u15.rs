@@ -2556,4 +2556,53 @@ mod tests {
             .iter()
             .any(|&(_, successor)| successor == merge_into));
     }
+
+    #[test]
+    fn merge_individual_node_into_clears_all_blocking_and_caching_flags_on_invalid_merge() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut calc_ctx = CalculationAlgorithmContextBase::new();
+
+        let merge_into = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let individual = calc_ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+
+        calc_ctx
+            .process_context_mut()
+            .node_mut(individual)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+            );
+        let stale_flags = IndividualProcessNode::PRF_SATISFIABLECACHED
+            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+            | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
+            | IndividualProcessNode::PRF_REUSINGINDIVIDUAL
+            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
+            | IndividualProcessNode::PRF_DIRECTBLOCKED
+            | IndividualProcessNode::PRF_INDIRECTBLOCKED
+            | IndividualProcessNode::PRF_PROCESSINGBLOCKED
+            | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED;
+        calc_ctx
+            .process_context_mut()
+            .node_mut(merge_into)
+            .add_processing_restriction_flags(stale_flags);
+
+        algo.merge_individual_node_into(merge_into, individual, TrackPointId::NONE, &mut calc_ctx);
+
+        let target = calc_ctx.process_context().node(merge_into);
+        assert!(target.has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+        ));
+        assert!(
+            !target.has_partial_processing_restriction_flags(stale_flags),
+            "merging a PRF_INVALIDBLOCKINGORCACHING node must clear all stale caching and blocking flags"
+        );
+    }
 }
