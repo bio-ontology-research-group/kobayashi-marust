@@ -103,7 +103,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         w_pred: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        let o_set = calc_alg_context.process_context().node(o).use_reapply_con_label_set;
+        let o_set = {
+            let n = calc_alg_context.process_context().node(o);
+            if n.use_reapply_con_label_set.is_some() {
+                n.use_reapply_con_label_set
+            } else {
+                n.reapply_con_label_set
+            }
+        };
+        if o_set.is_none() {
+            return false;
+        }
         let w_set = calc_alg_context.process_context().node(w_pred).use_reapply_con_label_set;
         let mut bounds: Vec<(RoleId, Vec<NegLink<ConceptId>>, bool)> = Vec::new();
         {
@@ -957,7 +967,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         continue;
                                     }
                                 }
-                                let (is_nominal_succ, deeper_than_pred, creator_protected) = {
+                                let (mut is_nominal_succ, deeper_than_pred, creator_protected) = {
                                     let pc = calc_alg_context.process_context();
                                     let succ_node = pc.node(succ_indi);
                                     let pred = pc.node(w_pred_node);
@@ -973,6 +983,43 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             && pred.ancestor_link.is_some(),
                                     )
                                 };
+                                // A value-singleton carrier (from `DataHasValue` /
+                                // `DataOneOf`) represents a single global data
+                                // value just like a nominal: `ht_apply_singleton_merges`
+                                // merges every subsequent carrier into the earliest
+                                // one (whose depth may be <= pred.depth). Treat it
+                                // identically to `is_nominal_succ` so OPT B4 counts
+                                // the merged link under the same `nominal_bound_counts_copy`
+                                // guard instead of permanently preventing A-blocking.
+                                if !is_nominal_succ
+                                    && !deeper_than_pred
+                                    && !self.singleton_concepts.is_empty()
+                                {
+                                    let succ_set = {
+                                        let n = calc_alg_context.process_context().node(succ_indi);
+                                        if n.use_reapply_con_label_set.is_some() {
+                                            n.use_reapply_con_label_set
+                                        } else {
+                                            n.reapply_con_label_set
+                                        }
+                                    };
+                                    if succ_set.is_some() {
+                                        for i in 0..self.singleton_concepts.len() {
+                                            let sc = self.singleton_concepts[i];
+                                            let mut neg = false;
+                                            if self.contains_individual_node_concept_label(
+                                                succ_set,
+                                                sc,
+                                                Some(&mut neg),
+                                                calc_alg_context,
+                                            ) && !neg
+                                            {
+                                                is_nominal_succ = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
                                 // Konclude (cpp 18788) counts every nominal
                                 // neighbour o of the blocker w'. A-blocking
                                 // unravels w as a copy of w'; a nominal is
