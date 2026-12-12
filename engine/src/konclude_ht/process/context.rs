@@ -7616,13 +7616,13 @@ impl ProcessContext {
         succ_data
     }
 
-    /// The roles of a shared creation-role list, head first (the order the
-    /// former per-record vector kept: newest addition first).
+    /// The roles and per-creation-role required cardinalities of a shared
+    /// creation-role list, head first (newest addition first).
     #[inline]
-    pub fn creation_roles_iter(
+    pub fn creation_roles_with_counts_iter(
         &self,
         list: CreationRoleList,
-    ) -> impl Iterator<Item = NegLink<RoleId>> + '_ {
+    ) -> impl Iterator<Item = (NegLink<RoleId>, Cint64)> + '_ {
         let mut cursor = list;
         std::iter::from_fn(move || {
             if cursor.is_empty() {
@@ -7632,8 +7632,27 @@ impl ProcessContext {
                 .sat_succ_creation_role_cells
                 .get(Id::new(cursor.0 as Cint64 - 1));
             cursor = cell.next;
-            Some(cell.link())
+            Some((cell.link(), cell.succ_count()))
         })
+    }
+    /// The roles of a shared creation-role list, head first (the order the
+    /// former per-record vector kept: newest addition first).
+    #[inline]
+    pub fn creation_roles_iter(
+        &self,
+        list: CreationRoleList,
+    ) -> impl Iterator<Item = NegLink<RoleId>> + '_ {
+        self.creation_roles_with_counts_iter(list)
+            .map(|(link, _)| link)
+    }
+    /// Owned copy of `(creation_role, required_count)` pairs for callers that
+    /// mutate the context while walking the list.
+    #[inline]
+    pub fn creation_roles_with_counts(
+        &self,
+        list: CreationRoleList,
+    ) -> smallvec::SmallVec<[(NegLink<RoleId>, Cint64); 4]> {
+        self.creation_roles_with_counts_iter(list).collect()
     }
     /// An owned copy of a creation-role list, for callers that mutate the
     /// context while they walk it.
@@ -7655,75 +7674,133 @@ impl ProcessContext {
     fn creation_role_cons(
         &mut self,
         link: NegLink<RoleId>,
+        succ_count: Cint64,
         next: CreationRoleList,
     ) -> CreationRoleList {
         let id = self
             .sat_succ_creation_role_cells
-            .push(CreationRoleCell::new(link, next));
+            .push(CreationRoleCell::new(link, succ_count, next));
         CreationRoleList(u32::try_from(id.raw + 1).expect("creation-role cell pool fits in u32"))
     }
-    /// Build a list holding `links` in order (`links[0]` at the head).
+    /// Build a list holding `links` in order (`links[0]` at the head), each with count 1.
     pub fn creation_role_list_from(&mut self, links: &[NegLink<RoleId>]) -> CreationRoleList {
         links
             .iter()
             .rev()
-            .fold(CreationRoleList::EMPTY, |next, &link| self.creation_role_cons(link, next))
+            .fold(CreationRoleList::EMPTY, |next, &link| {
+                self.creation_role_cons(link, 1, next)
+            })
     }
     /// Konclude's `initNegLinker(role,false)->append(mCreationRoleLinker)`:
-    /// put `link` in front of the record's list. The rest stays shared.
+    /// put `link` in front of the record's list with `succ_count`. The rest stays shared.
+    pub fn sat_succ_prepend_creation_role_with_count(
+        &mut self,
+        succ_data: SaturationSuccessorDataId,
+        link: NegLink<RoleId>,
+        succ_count: Cint64,
+    ) {
+        let head = self.sat_succ_data(succ_data).creation_role_linker;
+        let head = self.creation_role_cons(link, succ_count, head);
+        self.sat_succ_data_mut(succ_data).creation_role_linker = head;
+    }
+    /// Konclude's `initNegLinker(role,false)->append(mCreationRoleLinker)` with count 1.
     pub fn sat_succ_prepend_creation_role(
         &mut self,
         succ_data: SaturationSuccessorDataId,
         link: NegLink<RoleId>,
     ) {
-        let head = self.sat_succ_data(succ_data).creation_role_linker;
-        let head = self.creation_role_cons(link, head);
-        self.sat_succ_data_mut(succ_data).creation_role_linker = head;
+        self.sat_succ_prepend_creation_role_with_count(succ_data, link, 1);
     }
-    /// Append `link` at the end of the record's list (test setup).
-    pub fn sat_succ_push_creation_role(
-        &mut self,
-        succ_data: SaturationSuccessorDataId,
-        link: NegLink<RoleId>,
-    ) {
-        let mut links = self.sat_succ_creation_roles(succ_data).to_vec();
-        links.push(link);
-        let head = self.creation_role_list_from(&links);
-        self.sat_succ_data_mut(succ_data).creation_role_linker = head;
-    }
-    /// Negate the first non-negated entry for `role` in the record's list.
-    /// Konclude flips that linker in place; the port copies the entries in
-    /// front of it, so lists shared with older records keep their content.
-    pub fn sat_succ_negate_first_creation_role(
+    /// Raise the per-creation-role cardinality of the first active entry for
+    /// `role` to `max(old_count, link_count)`, copying only the prefix in front
+    /// of it so shared older records keep their original counts.
+    fn sat_succ_raise_active_creation_role_count(
         &mut self,
         succ_data: SaturationSuccessorDataId,
         role: RoleId,
+        link_count: Cint64,
     ) {
         let head = self.sat_succ_data(succ_data).creation_role_linker;
-        let mut prefix: smallvec::SmallVec<[NegLink<RoleId>; 4]> = smallvec::SmallVec::new();
+        let mut prefix: smallvec::SmallVec<[(NegLink<RoleId>, Cint64); 4]> =
+            smallvec::SmallVec::new();
         let mut cursor = head;
         while !cursor.is_empty() {
             let cell = *self
                 .sat_succ_creation_role_cells
                 .get(Id::new(cursor.0 as Cint64 - 1));
             let link = cell.link();
+            let count = cell.succ_count();
+            if link.target == role && !link.negated {
+                if count >= link_count {
+                    return;
+                }
+                let mut new_head = self.creation_role_cons(link, link_count, cell.next);
+                for &(front_link, front_count) in prefix.iter().rev() {
+                    new_head = self.creation_role_cons(front_link, front_count, new_head);
+                }
+                self.sat_succ_data_mut(succ_data).creation_role_linker = new_head;
+                return;
+            }
+            prefix.push((link, count));
+            cursor = cell.next;
+        }
+    }
+    /// Append `link` at the end of the record's list (test setup), inheriting
+    /// `succ_data.succ_count.max(1)` so manual test records stay consistent.
+    pub fn sat_succ_push_creation_role(
+        &mut self,
+        succ_data: SaturationSuccessorDataId,
+        link: NegLink<RoleId>,
+    ) {
+        let default_count = self.sat_succ_data(succ_data).succ_count.max(1);
+        let mut links = self.creation_roles_with_counts(self.sat_succ_data(succ_data).creation_role_linker);
+        links.push((link, default_count));
+        let head = links
+            .iter()
+            .rev()
+            .fold(CreationRoleList::EMPTY, |next, &(l, c)| {
+                self.creation_role_cons(l, c, next)
+            });
+        self.sat_succ_data_mut(succ_data).creation_role_linker = head;
+    }
+    /// Negate the first non-negated entry for `role` in the record's list.
+    /// Konclude flips that linker in place; the port copies the entries in
+    /// front of it, so lists shared with older records keep their content.
+    /// Returns `true` iff an active entry for `role` was found and negated.
+    pub fn sat_succ_negate_first_creation_role(
+        &mut self,
+        succ_data: SaturationSuccessorDataId,
+        role: RoleId,
+    ) -> bool {
+        let head = self.sat_succ_data(succ_data).creation_role_linker;
+        let mut prefix: smallvec::SmallVec<[(NegLink<RoleId>, Cint64); 4]> =
+            smallvec::SmallVec::new();
+        let mut cursor = head;
+        while !cursor.is_empty() {
+            let cell = *self
+                .sat_succ_creation_role_cells
+                .get(Id::new(cursor.0 as Cint64 - 1));
+            let link = cell.link();
+            let count = cell.succ_count();
             if link.target == role && !link.negated {
                 let mut new_head = self.creation_role_cons(
                     NegLink {
                         target: role,
                         negated: true,
                     },
+                    count,
                     cell.next,
                 );
-                for &front in prefix.iter().rev() {
-                    new_head = self.creation_role_cons(front, new_head);
+                for &(front_link, front_count) in prefix.iter().rev() {
+                    new_head = self.creation_role_cons(front_link, front_count, new_head);
                 }
                 self.sat_succ_data_mut(succ_data).creation_role_linker = new_head;
-                return;
+                return true;
             }
-            prefix.push(link);
+            prefix.push((link, count));
             cursor = cell.next;
         }
+        false
     }
 
     /// Port of `CLinkedRoleSaturationSuccessorHash::hasActiveCreationRole`.
@@ -7768,14 +7845,16 @@ impl ProcessContext {
             return false;
         }
         let succ = self.sat_succ_data(succ_data);
-        if succ.active_count < 1 || succ.succ_count < link_count {
+        if succ.active_count < 1 {
             return false;
         }
         match creation_role {
-            None => true,
+            None => succ.succ_count >= link_count,
             Some(creation_role) => self
-                .creation_roles_iter(succ.creation_role_linker)
-                .any(|link| !link.negated && link.target == creation_role),
+                .creation_roles_with_counts_iter(succ.creation_role_linker)
+                .any(|(link, count)| {
+                    !link.negated && link.target == creation_role && count >= link_count
+                }),
         }
     }
 
@@ -7807,13 +7886,16 @@ impl ProcessContext {
             succ_ref.succ_indi_node = succ_node;
         }
         if !creation_role_already_exists {
-            self.sat_succ_prepend_creation_role(
+            self.sat_succ_prepend_creation_role_with_count(
                 succ_data,
                 NegLink {
                     target: creation_role,
                     negated: false,
                 },
+                link_count,
             );
+        } else {
+            self.sat_succ_raise_active_creation_role_count(succ_data, creation_role, link_count);
         }
         let old_count = self.sat_succ_data(succ_data).succ_count;
         let link_count_diff = if old_count < link_count {
@@ -7856,13 +7938,16 @@ impl ProcessContext {
             succ_ref.succ_indi_node = succ_node;
         }
         if !creation_role_already_exists {
-            self.sat_succ_prepend_creation_role(
+            self.sat_succ_prepend_creation_role_with_count(
                 succ_data,
                 NegLink {
                     target: creation_role,
                     negated: false,
                 },
+                link_count,
             );
+        } else {
+            self.sat_succ_raise_active_creation_role_count(succ_data, creation_role, link_count);
         }
         let old_count = self.sat_succ_data(succ_data).succ_count;
         let link_count_diff = if old_count < link_count {
@@ -7904,13 +7989,16 @@ impl ProcessContext {
             succ_ref.succ_indi_node = SatNodeId::NONE;
         }
         if !creation_role_already_exists {
-            self.sat_succ_prepend_creation_role(
+            self.sat_succ_prepend_creation_role_with_count(
                 succ_data,
                 NegLink {
                     target: creation_role,
                     negated: false,
                 },
+                1,
             );
+        } else {
+            self.sat_succ_raise_active_creation_role_count(succ_data, creation_role, 1);
         }
         let old_count = self.sat_succ_data(succ_data).succ_count;
         let link_count_diff = if old_count < 1 { 1 - old_count } else { 0 };
@@ -7939,14 +8027,23 @@ impl ProcessContext {
         if succ_data.is_none() || self.sat_succ_data(succ_data).active_count <= 0 {
             return false;
         }
-        self.sat_succ_data_mut(succ_data).active_count -= 1;
-        self.sat_succ_negate_first_creation_role(succ_data, creation_role);
-        if self.sat_succ_data(succ_data).active_count <= 0 {
-            let old_count = self.sat_succ_data(succ_data).succ_count;
-            self.linked_role_sat_succ_data_mut(role_succ_data)
-                .succ_count -= old_count;
-            self.sat_succ_data_mut(succ_data).succ_count = 0;
+        if !self.sat_succ_negate_first_creation_role(succ_data, creation_role) {
+            return false;
         }
+        self.sat_succ_data_mut(succ_data).active_count -= 1;
+        let old_count = self.sat_succ_data(succ_data).succ_count;
+        let new_count = if self.sat_succ_data(succ_data).active_count <= 0 {
+            0
+        } else {
+            self.creation_roles_with_counts_iter(self.sat_succ_data(succ_data).creation_role_linker)
+                .filter(|(link, _)| !link.negated)
+                .map(|(_, count)| count)
+                .max()
+                .unwrap_or(0)
+        };
+        self.sat_succ_data_mut(succ_data).succ_count = new_count;
+        self.linked_role_sat_succ_data_mut(role_succ_data)
+            .succ_count += new_count - old_count;
         true
     }
 

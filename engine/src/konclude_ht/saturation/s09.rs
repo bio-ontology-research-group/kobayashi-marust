@@ -2966,7 +2966,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     last_successor_creation_role_linker;
                             }
                         }
-                        if found_cardinality - mergeable_cardinality > allowed_cardinality {
+                        if found_cardinality - mergeable_cardinality > allowed_cardinality
+                            || min_cardinality > allowed_cardinality
+                        {
                             return true;
                         }
                     }

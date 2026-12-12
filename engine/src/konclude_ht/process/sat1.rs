@@ -2400,6 +2400,73 @@ mod tests {
     }
 
     #[test]
+    fn sat1_linked_role_successor_hash_tracks_per_creation_role_counts_without_bleed() {
+        let _test_env = crate::test_env::read();
+        let mut ctx = ProcessContext::new();
+        let node = ctx.alloc_sat_node(IndividualSaturationProcessNode::new(911));
+        let succ_node = ctx.alloc_sat_node(IndividualSaturationProcessNode::new(912));
+        let super_role = RoleId::new(61);
+        let sub_role = RoleId::new(62);
+        let hash = IndividualSaturationProcessNode::get_linked_role_successor_hash_in_context(
+            &mut ctx, node, true,
+        );
+
+        let d1 = ctx.linked_role_successor_hash_add_linked_successor(
+            hash, super_role, succ_node, super_role, 2,
+        );
+        let d2 = ctx.linked_role_successor_hash_add_linked_successor(
+            hash, super_role, succ_node, sub_role, 1,
+        );
+        let role_data = ctx.linked_role_successor_data(hash, super_role, false);
+        assert_eq!(ctx.sat_succ_data(d2).get_successor_count(), 2);
+        assert_eq!(ctx.linked_role_sat_succ_data(role_data).get_successor_count(), 2);
+        assert!(ctx.linked_role_successor_hash_has_active_linked_successor(
+            hash, super_role, succ_node, Some(super_role), 2
+        ));
+        assert!(ctx.linked_role_successor_hash_has_active_linked_successor(
+            hash, super_role, succ_node, Some(sub_role), 1
+        ));
+        assert!(!ctx.linked_role_successor_hash_has_active_linked_successor(
+            hash, super_role, succ_node, Some(sub_role), 2
+        ));
+        let role_counts = ctx.creation_roles_with_counts(ctx.sat_succ_data(d2).creation_role_linker);
+        assert_eq!(
+            role_counts.as_slice(),
+            &[
+                (NegLink { target: sub_role, negated: false }, 1),
+                (NegLink { target: super_role, negated: false }, 2),
+            ]
+        );
+        assert_eq!(
+            ctx.creation_roles_with_counts(ctx.sat_succ_data(d1).creation_role_linker)
+                .as_slice(),
+            &[(NegLink { target: super_role, negated: false }, 2)]
+        );
+
+        // Deactivating the count-2 super_role drops the shared entry's succ_count
+        // back to the remaining active sub_role's count (1).
+        assert!(ctx.linked_role_successor_hash_deactivate_linked_successor(
+            hash, super_role, succ_node, super_role
+        ));
+        assert!(!ctx.linked_role_successor_hash_deactivate_linked_successor(
+            hash, super_role, succ_node, super_role
+        ));
+        assert_eq!(ctx.sat_succ_data(d2).get_active_count(), 1);
+        assert_eq!(ctx.sat_succ_data(d2).get_successor_count(), 1);
+        assert_eq!(ctx.linked_role_sat_succ_data(role_data).get_successor_count(), 1);
+
+        // Raising the remaining active role's count updates only that role.
+        let d3 = ctx.linked_role_successor_hash_add_linked_successor(
+            hash, super_role, succ_node, sub_role, 3,
+        );
+        assert_eq!(ctx.sat_succ_data(d3).get_successor_count(), 3);
+        assert_eq!(ctx.linked_role_sat_succ_data(role_data).get_successor_count(), 3);
+        assert!(ctx.linked_role_successor_hash_has_active_linked_successor(
+            hash, super_role, succ_node, Some(sub_role), 3
+        ));
+    }
+
+    #[test]
     fn sat1_linked_data_value_assertion_data_context_allocates_through_extension_data() {
         let _test_env = crate::test_env::read();
         let mut ctx = ProcessContext::new();

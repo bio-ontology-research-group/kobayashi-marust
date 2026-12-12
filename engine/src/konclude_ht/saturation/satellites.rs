@@ -749,23 +749,46 @@ impl CreationRoleList {
 }
 
 /// One immutable cell of a shared creation-role list.
+///
+/// Packs `negated` into bit 31 of `role_and_neg` and stores the per-creation-role
+/// required pairwise-distinct successor cardinality in `succ_count` (keeping the
+/// 12-byte cell size unchanged), so sibling sub-roles and super-roles sharing a
+/// `(role, succ_key)` bucket never bleed cardinality onto one another.
 #[derive(Copy, Clone, Debug)]
 pub struct CreationRoleCell {
-    /// Role id plus one (so `RoleId::NONE` is representable).
-    pub(crate) role: u32,
-    pub(crate) negated: bool,
+    /// Bit 31 is `negated`; bits 0..31 hold `role.raw + 1` (so `RoleId::NONE` is `0`).
+    pub(crate) role_and_neg: u32,
+    /// Required pairwise-distinct successor count for this creation role alone.
+    pub(crate) succ_count: u32,
     pub(crate) next: CreationRoleList,
 }
 
 impl CreationRoleCell {
+    const NEGATED_BIT: u32 = 1 << 31;
+    const ROLE_MASK: u32 = !Self::NEGATED_BIT;
+
     #[inline]
-    pub fn new(link: NegLink<RoleId>, next: CreationRoleList) -> Self {
-        let role = u32::try_from(link.target.raw + 1).expect("role id fits in u32");
-        CreationRoleCell { role, negated: link.negated, next }
+    pub fn new(link: NegLink<RoleId>, succ_count: Cint64, next: CreationRoleList) -> Self {
+        let role = u32::try_from(link.target.raw + 1).expect("role id fits in u31");
+        debug_assert!(role & Self::NEGATED_BIT == 0, "role id fits in 31 bits");
+        let role_and_neg = role | if link.negated { Self::NEGATED_BIT } else { 0 };
+        let succ_count = u32::try_from(succ_count.max(0)).unwrap_or(u32::MAX);
+        CreationRoleCell {
+            role_and_neg,
+            succ_count,
+            next,
+        }
     }
     #[inline]
     pub fn link(&self) -> NegLink<RoleId> {
-        NegLink { target: RoleId::new(self.role as Cint64 - 1), negated: self.negated }
+        NegLink {
+            target: RoleId::new((self.role_and_neg & Self::ROLE_MASK) as Cint64 - 1),
+            negated: (self.role_and_neg & Self::NEGATED_BIT) != 0,
+        }
+    }
+    #[inline]
+    pub fn succ_count(&self) -> Cint64 {
+        self.succ_count as Cint64
     }
 }
 
