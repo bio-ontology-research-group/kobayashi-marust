@@ -518,6 +518,7 @@ struct Builder<'p> {
     sym_ids: FxHashMap<std::sync::Arc<str>, u32>,
     is_class: Vec<bool>,
     names: Vec<std::sync::Arc<str>>,
+    spelling_owners: FxHashMap<std::sync::Arc<str>, u32>,
     spelling_conflict: bool,
     /// No universal object property occurs, every compiled construct is
     /// understood, and (outside TBox mode) no nominal occurs.
@@ -629,9 +630,17 @@ impl Builder<'_> {
         }
         let id = self.symbols.len() as u32;
         let key: std::sync::Arc<str> = iri.into();
+        let sp: std::sync::Arc<str> = if spelling == iri { key.clone() } else { spelling.into() };
+        if let Some(&prior) = self.spelling_owners.get(sp.as_ref()) {
+            if prior != id {
+                self.spelling_conflict = true;
+            }
+        } else {
+            self.spelling_owners.insert(sp.clone(), id);
+        }
         self.symbols.push(key.clone());
         self.sym_ids.insert(key, id);
-        self.names.push(spelling.into());
+        self.names.push(sp);
         self.is_class.push(false);
         id
     }
@@ -641,8 +650,16 @@ impl Builder<'_> {
         if *slot == u32::MAX {
             let old = self.donor_old.expect("accepted donor");
             let id = self.symbols.len() as u32;
+            let sp = old.names[symbol as usize].clone();
+            if let Some(&prior) = self.spelling_owners.get(sp.as_ref()) {
+                if prior != id {
+                    self.spelling_conflict = true;
+                }
+            } else {
+                self.spelling_owners.insert(sp.clone(), id);
+            }
             self.symbols.push(old.symbols[symbol as usize].clone());
-            self.names.push(old.names[symbol as usize].clone());
+            self.names.push(sp);
             self.is_class.push(false);
             *slot = id;
         }
@@ -1075,16 +1092,12 @@ impl LocalityIndex {
         }
         Some(self.names.iter().zip(classes).filter_map(|(name, class)| class.then_some(name.as_ref())).collect())
     }
-    /// The session's public class-kind domain over an exact enabled source.
-    /// Besides actual Class contributions, preserve present source spellings
-    /// of Thing/Nothing even when they occur solely as individuals/properties.
-    /// The caller still adds its four unconditional standard builtin names.
-    pub fn live_public_class_names(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+    fn live_public_class_mask(&self, present: impl Fn(u128) -> bool) -> Option<Vec<bool>> {
         if !self.full_mode { return None; }
         let builtin: Vec<bool> = self.symbols.iter().map(|symbol| matches!(symbol.as_ref(),
             "http://www.w3.org/2002/07/owl#Thing" | "http://www.w3.org/2002/07/owl#Nothing")).collect();
         let has_builtin = builtin.iter().any(|present| *present);
-        let mut classes = vec![false; self.names.len()];
+        let mut classes = vec![false; self.symbols.len()];
         for (id, hash) in self.axiom_hash.iter().enumerate() {
             if !present(*hash) { continue; }
             for &symbol in &self.class_lits[self.class_off[id] as usize..self.class_off[id + 1] as usize] {
@@ -1105,7 +1118,21 @@ impl LocalityIndex {
                 if builtin[symbol as usize] && present(hash) { classes[symbol as usize] = true; }
             }
         }
+        Some(classes)
+    }
+
+    /// The session's public class-kind domain over an exact enabled source
+    /// (source spellings).
+    pub fn live_public_class_names(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+        let classes = self.live_public_class_mask(present)?;
         Some(self.names.iter().zip(classes).filter_map(|(name, class)| class.then_some(name.as_ref())).collect())
+    }
+
+    /// The session's public class-kind domain over an exact enabled source,
+    /// keyed by exact resolved absolute IRIs (`self.symbols`).
+    pub fn live_public_class_symbols(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+        let classes = self.live_public_class_mask(present)?;
+        Some(self.symbols.iter().zip(classes).filter_map(|(symbol, class)| class.then_some(symbol.as_ref())).collect())
     }
 
     /// `tbox`: leave assertions and DL-safe rules out of every module, and
@@ -1158,6 +1185,7 @@ impl LocalityIndex {
             sym_ids: FxHashMap::default(),
             is_class: Vec::with_capacity(cap_sym),
             names: Vec::with_capacity(cap_sym),
+            spelling_owners: FxHashMap::default(),
             spelling_conflict: false,
             individual_free: true,
             el_like: true,
@@ -2755,6 +2783,7 @@ impl ToldProofs {
             sym_ids: FxHashMap::default(),
             is_class: Vec::new(),
             names: Vec::new(),
+            spelling_owners: FxHashMap::default(),
             spelling_conflict: false,
             individual_free: true,
             el_like: true,
@@ -3096,6 +3125,21 @@ impl ToldProofs {
     pub(crate) fn proves_all_with_globals(&self, subject: &str, supers: &[&str],
         removed: &crate::fxhash::FxHashSet<u128>, globals: &[String]) -> bool {
         let look = |name: &str| self.spelling.get(name).or_else(|| self.ids.get(name)).copied();
+        self.proves_all_with_lookup(subject, supers, removed, globals, look)
+    }
+
+    /// Like `proves_all_with_globals`, but looks up `subject` and `supers`
+    /// strictly by exact resolved absolute IRI (`self.ids`), never by source
+    /// spelling.
+    pub(crate) fn proves_all_by_iri_with_globals(&self, subject: &str, supers: &[&str],
+        removed: &crate::fxhash::FxHashSet<u128>, globals: &[String]) -> bool {
+        let look = |iri: &str| self.ids.get(iri).copied();
+        self.proves_all_with_lookup(subject, supers, removed, globals, look)
+    }
+
+    fn proves_all_with_lookup(&self, subject: &str, supers: &[&str],
+        removed: &crate::fxhash::FxHashSet<u128>, globals: &[String],
+        look: impl Fn(&str) -> Option<u32>) -> bool {
         let Some(a) = look(subject) else { return supers.is_empty() };
         let mut wanted = Vec::with_capacity(supers.len());
         for s in supers {

@@ -122,24 +122,6 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
     Ok(out.into_iter().collect())
 }
 
-/// Like [`inconsistent_unsatisfiable_classes_from_text`], formatted in
-/// `--iris source` spellings via the exact inverse of the parser's resolution
-/// table.
-pub(crate) fn inconsistent_unsatisfiable_classes_source_from_text(
-    text: &str,
-) -> Result<Vec<String>, OrchestrateError> {
-    let mut classes = inconsistent_unsatisfiable_classes_from_text(text)?;
-    let abbrev = output_names::SourceAbbrev::from_functional_source(text)?;
-    if !abbrev.is_identity() {
-        for c in &mut classes {
-            *c = abbrev.name(c).into_owned();
-        }
-        classes.sort();
-        classes.dedup();
-    }
-    Ok(classes)
-}
-
 pub(crate) fn inconsistent_unsatisfiable_classes(
     ont: &Path,
 ) -> Result<Vec<String>, OrchestrateError> {
@@ -1979,7 +1961,9 @@ pub fn classify_json(
     ont: &Path,
 ) -> Result<JsonClassification, OrchestrateError> {
     let (mut result, abbrev) = classify_json_with_abbrev(initial_cfg, ont)?;
-    if !classification_check::enabled() && !finite_cover_check::enabled() {
+    let use_source = output_names::IriMode::from_env().unwrap_or(output_names::IriMode::Source)
+        == output_names::IriMode::Source;
+    if use_source && !classification_check::enabled() && !finite_cover_check::enabled() {
         abbrev.json(&mut result);
     }
     Ok(result)

@@ -98,18 +98,12 @@ fn has_named_domain_axioms(text: &str) -> bool {
 }
 
 /// Build the exact inconsistent taxonomy for `new` (every currently present
-/// named class marked unsatisfiable), matching one-shot `km classify`.
+/// named class marked unsatisfiable), keyed by exact resolved absolute IRIs.
 fn inconsistent_taxonomy_for(new: &Statements) -> Result<Taxonomy, String> {
     let mut tax = Taxonomy::empty();
     tax.consistent = false;
-    let classes = if crate::orchestrate::classification_check::enabled()
-        || crate::orchestrate::finite_cover_check::enabled()
-    {
-        crate::orchestrate::inconsistent_unsatisfiable_classes_from_text(&new.text)
-    } else {
-        crate::orchestrate::inconsistent_unsatisfiable_classes_source_from_text(&new.text)
-    }
-    .map_err(|e| e.to_string())?;
+    let classes = crate::orchestrate::inconsistent_unsatisfiable_classes_from_text(&new.text)
+        .map_err(|e| e.to_string())?;
     for c in classes {
         let id = tax.id(&c);
         tax.unsat.insert(id);
@@ -462,6 +456,42 @@ impl Taxonomy {
             tax.unsat.insert(id);
         }
         tax
+    }
+
+    /// Project an internal exact-IRI taxonomy into `--iris source` spellings
+    /// for publication. Identity abbreviation returns `self.clone()` in O(1).
+    fn abbreviate(
+        self: &Arc<Self>,
+        abbrev: &crate::orchestrate::output_names::SourceAbbrev,
+    ) -> Arc<Self> {
+        if abbrev.is_identity() {
+            return self.clone();
+        }
+        let mut out = Taxonomy::empty();
+        out.consistent = self.consistent;
+        out.dropped = self.dropped;
+        out.lenient = self.lenient.clone();
+        let remap: Vec<u32> = self
+            .iris
+            .iter()
+            .map(|iri| out.id(abbrev.name(iri).as_ref()))
+            .collect();
+        for (s, row) in self.rows.iter().enumerate() {
+            let Some(row) = row else { continue };
+            let sid = remap[s];
+            let mut merged: Vec<u32> = out.rows[sid as usize]
+                .as_deref()
+                .map(|existing| existing.to_vec())
+                .unwrap_or_default();
+            merged.extend(row.iter().map(|&o| remap[o as usize]));
+            merged.sort_unstable();
+            merged.dedup();
+            out.rows[sid as usize] = Some(merged.into());
+        }
+        for &u in &self.unsat {
+            out.unsat.insert(remap[u as usize]);
+        }
+        Arc::new(out)
     }
 
     /// Write the `result` object, serialising it once (up to 512 MiB).
@@ -981,10 +1011,16 @@ impl PreparedCompiler {
     {
         let Self::Union { index, .. } = self else { return None };
         if !index.full_mode || index.spelling_conflict || statements.collision { return None; }
-        let names = index.live_public_class_names(|hash| statements.counts.contains_key(&hash))?;
+        let names = index.live_public_class_symbols(|hash| statements.counts.contains_key(&hash))?;
         let mut domain: FxHashSet<Box<str>> = names.into_iter().map(Box::from).collect();
-        domain.extend(["owl:Thing", "owl:Nothing", "http://www.w3.org/2002/07/owl#Thing",
-            "http://www.w3.org/2002/07/owl#Nothing"].into_iter().map(Box::<str>::from));
+        domain.extend(
+            [
+                "http://www.w3.org/2002/07/owl#Thing",
+                "http://www.w3.org/2002/07/owl#Nothing",
+            ]
+            .into_iter()
+            .map(Box::<str>::from),
+        );
         let disabled: Vec<_> = index.axiom_hash.iter()
             .map(|hash| !statements.counts.contains_key(hash)).collect();
         let removed_hashes = index.axiom_hash.iter().zip(&disabled)
@@ -1347,22 +1383,31 @@ impl Receipt {
     }
 }
 
-/// Exact source spellings used by the public taxonomy, not the larger union
-/// symbol universe. Builtins remain classes even without declarations.
-fn is_builtin_class_name(name: &str) -> bool {
-    matches!(name, "owl:Thing" | "owl:Nothing"
-        | "http://www.w3.org/2002/07/owl#Thing" | "http://www.w3.org/2002/07/owl#Nothing")
+/// Exact resolved absolute IRIs of classes in the public taxonomy.
+/// Builtin `owl:Thing` and `owl:Nothing` remain classes even without
+/// declarations, recognized strictly by resolved W3C IRI.
+fn is_builtin_class_iri(iri: &str) -> bool {
+    matches!(
+        iri,
+        "http://www.w3.org/2002/07/owl#Thing" | "http://www.w3.org/2002/07/owl#Nothing"
+    )
 }
 
 fn class_domain(index: &LocalityIndex) -> FxHashSet<Box<str>> {
-    let mut domain = FxHashSet::with_capacity_and_hasher(index.names.len() + 4, Default::default());
-    for ((name, symbol), class) in index.names.iter().zip(&index.symbols).zip(&index.is_class) {
-        if *class || is_builtin_class_name(symbol) {
-            domain.insert(Box::<str>::from(&**name));
+    let mut domain = FxHashSet::with_capacity_and_hasher(index.symbols.len() + 2, Default::default());
+    for (symbol, class) in index.symbols.iter().zip(&index.is_class) {
+        if *class || is_builtin_class_iri(symbol) {
+            domain.insert(Box::<str>::from(&**symbol));
         }
     }
-    domain.extend(["owl:Thing", "owl:Nothing", "http://www.w3.org/2002/07/owl#Thing",
-        "http://www.w3.org/2002/07/owl#Nothing"].into_iter().map(Box::<str>::from));
+    domain.extend(
+        [
+            "http://www.w3.org/2002/07/owl#Thing",
+            "http://www.w3.org/2002/07/owl#Nothing",
+        ]
+        .into_iter()
+        .map(Box::<str>::from),
+    );
     domain
 }
 
@@ -1548,7 +1593,12 @@ fn classify_rows_at(path: &crate::orchestrate::tmpfile::TempPath, settings: &[(&
         std::env::set_var(key, value);
     }
     let cfg = Config::from_env();
-    let result = crate::orchestrate::classify_json(&cfg, path.path());
+    // Keep all session-internal taxonomies keyed by exact resolved absolute
+    // IRIs so module extraction, merging, and reuse never conflate distinct
+    // entities with colliding source spellings (e.g. `<tag:P>` vs `tag:P`).
+    // `--iris source` abbreviation happens once at final publication time.
+    let result = crate::orchestrate::classify_json_with_abbrev(&cfg, path.path())
+        .map(|(res, _)| res);
     stage("pipeline returned", started);
     match result {
         // A forced route may publish an approximate answer only with its
@@ -2153,26 +2203,31 @@ impl Session {
         let prepared = prepared_new.as_ref().expect("completed union preparation");
         let union_index = prepared.index().clone();
         let union_scan = prepared.scan(scanned);
-        if union_index.spelling_conflict { return Err("union has conflicting entity spellings".into()); }
         let fast_probes = same_current && added_probe_complete && removed_probe_complete
             && Arc::ptr_eq(&old, &selected_statements);
         // A full union's aggregate Class bits include removed OLD uses.
-        // Recompute NEW's exact enabled contributions and referenced builtin
-        // spellings. A fresh exact index remains the cheaper addition case.
+        // Recompute NEW's exact enabled contributions keyed by resolved IRI.
+        // A fresh exact index remains the cheaper addition case.
         let new_domain = match prepared {
             PreparedCompiler::Exact(index) => Arc::new(class_domain(index)),
             PreparedCompiler::Union { .. } => {
                 let names = if fast_probes {
-                    union_index.live_public_class_names(|hash| !work.removed_probe.contains(&hash))
+                    union_index.live_public_class_symbols(|hash| !work.removed_probe.contains(&hash))
                 } else {
-                    union_index.live_public_class_names(|hash| new.counts.contains_key(&hash))
+                    union_index.live_public_class_symbols(|hash| new.counts.contains_key(&hash))
                 }.ok_or("union compiler does not retain all assertions")?;
-                let mut domain = FxHashSet::with_capacity_and_hasher(names.len() + 4, Default::default());
+                let mut domain = FxHashSet::with_capacity_and_hasher(names.len() + 2, Default::default());
                 for name in names {
                     domain.insert(Box::from(name));
                 }
-                domain.extend(["owl:Thing", "owl:Nothing", "http://www.w3.org/2002/07/owl#Thing",
-                    "http://www.w3.org/2002/07/owl#Nothing"].into_iter().map(Box::<str>::from));
+                domain.extend(
+                    [
+                        "http://www.w3.org/2002/07/owl#Thing",
+                        "http://www.w3.org/2002/07/owl#Nothing",
+                    ]
+                    .into_iter()
+                    .map(Box::<str>::from),
+                );
                 Arc::new(domain)
             }
         };
@@ -2284,15 +2339,15 @@ impl Session {
             return Err("union affected-subject certificate unavailable".into());
         };
         let mut wanted: BTreeSet<u32> = affected.into_iter().filter(|&id| {
-            new_domain.contains(&*union_index.names[id as usize])
+            new_domain.contains(&*union_index.symbols[id as usize])
         }).collect();
-        for name in new_domain.difference(&old_domain) {
-            if let Some(id) = union_index.named(name) { wanted.insert(id); }
-            else if !is_builtin_class_name(name) { return Err("new public class missing from union index".into()); }
+        for iri in new_domain.difference(&old_domain) {
+            if let Some(id) = union_index.symbol(iri) { wanted.insert(id); }
+            else if !is_builtin_class_iri(iri) { return Err("new public class missing from union index".into()); }
         }
         stage("common affected computed", started);
         let relevant: Vec<u32> = wanted.into_iter().collect();
-        let names: Vec<&str> = relevant.iter().map(|&id| &*union_index.names[id as usize]).collect();
+        let names: Vec<&str> = relevant.iter().map(|&id| &*union_index.symbols[id as usize]).collect();
         let mut receipt = Receipt {
             strategy: if projects_abox { "positive_abox_module_reuse" } else { "common_module_reuse" },
             base_revision_statements: old.total,
@@ -2354,7 +2409,7 @@ impl Session {
                 }
                 let path;
                 if let Some(file) = &file {
-                    write_public_subject_iris_file(file.path(), text, &names)?;
+                    write_public_subject_iris_file(file.path(), &names)?;
                     path = file.path().to_string_lossy().into_owned();
                     settings.push(("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str()));
                 }
@@ -2596,14 +2651,11 @@ impl Session {
             ..Default::default()
         };
         receipt.apply_delta(source_delta);
-        if index.spelling_conflict {
-            return Err("an entity has two source spellings".into());
-        }
-        // Every published subject must be a class symbol of the index, or a
-        // subject could be skipped by name mismatch.
+        // Every published subject must be a class symbol of the index, keyed by
+        // exact resolved absolute IRI.
         let uncovered = base_tax.ids.iter().find(|(iri, &id)| {
             let subject = base_tax.rows[id as usize].is_some() || base_tax.unsat.contains(&id);
-            subject && !index.named(iri).is_some_and(|s| index.is_class[s as usize])
+            subject && !index.symbol(iri).is_some_and(|s| index.is_class[s as usize])
         });
         if let Some((iri, _)) = uncovered {
             return Err(format!("published subject {iri} is not a class of the locality index"));
@@ -2654,7 +2706,7 @@ impl Session {
         let relevant: Vec<u32> = affected
             .into_iter()
             .filter(|&s| {
-                let iri = &*index.names[s as usize];
+                let iri = &*index.symbols[s as usize];
                 base_tax.ids.get(iri).is_some_and(|&id| {
                     base_tax.rows[id as usize].is_some() || base_tax.unsat.contains(&id)
                 })
@@ -2679,14 +2731,14 @@ impl Session {
             let kept: Vec<u32> = relevant
                 .into_iter()
                 .filter(|&s| {
-                    let iri = &*index.names[s as usize];
+                    let iri = &*index.symbols[s as usize];
                     let Some(&id) = base_tax.ids.get(iri) else { return true };
                     if base_tax.unsat.contains(&id) {
                         return true;
                     }
                     let Some(row) = &base_tax.rows[id as usize] else { return true };
                     let supers: Vec<&str> = row.iter().map(|&o| &*base_tax.iris[o as usize]).collect();
-                    !proofs.proves_all_with_globals(iri, &supers, removed_set, &globals)
+                    !proofs.proves_all_by_iri_with_globals(iri, &supers, removed_set, &globals)
                 })
                 .collect();
             receipt.told_subjects = before - kept.len();
@@ -2701,7 +2753,7 @@ impl Session {
             }
             // No locality claim survives global refusal. Even an empty
             // remaining request runs full NEW's actual consistency check.
-            let names: Vec<String> = relevant.iter().map(|&s| index.names[s as usize].to_string()).collect();
+            let names: Vec<String> = relevant.iter().map(|&s| index.symbols[s as usize].to_string()).collect();
             stage("global deletion told rows", started);
             return restricted_complete(text, &names, &base_tax, receipt, started)
                 .map(|(tax, receipt)| Some((tax, receipt, Some(retained_base))));
@@ -2723,7 +2775,7 @@ impl Session {
             let large = std::env::var_os("KM_INCR_LARGE_MODULE_FULL").is_some()
                 && module.len() * 2 > index.axiom_count() && index.axiom_count() > 2000 && !index.el_like;
             if nominal || large {
-                let names: Vec<String> = relevant.iter().map(|&s| index.names[s as usize].to_string()).collect();
+                let names: Vec<String> = relevant.iter().map(|&s| index.symbols[s as usize].to_string()).collect();
                 return restricted_complete(text, &names, &base_tax, receipt, started)
                     .map(|(tax, receipt)| Some((tax, receipt, Some(retained_base))));
             }
@@ -2757,7 +2809,7 @@ impl Session {
                 out.push_str(")\n");
                 if let Some(path) = debug_module {
                     let _ = std::fs::write(&path, &out);
-                    let names: Vec<&str> = relevant.iter().map(|&s| &*index.names[s as usize]).collect();
+                    let names: Vec<&str> = relevant.iter().map(|&s| &*index.symbols[s as usize]).collect();
                     let _ = std::fs::write(format!("{}.subjects.json", path.to_string_lossy()), serde_json::to_vec(&names).unwrap_or_default());
                     eprintln!("KM_INCR relevant={}", names.len());
                 }
@@ -2788,11 +2840,11 @@ impl Session {
             if !module_tax.consistent || module_tax.dropped != 0 {
                 return Err("module classification was not complete and consistent".into());
             }
-            let names: Vec<&str> = relevant.iter().map(|&s| &*index.names[s as usize]).collect();
+            let names: Vec<&str> = relevant.iter().map(|&s| &*index.symbols[s as usize]).collect();
             replace_rows(&mut tax, &module_tax, &names);
         }
         stage("module classified and merged", started);
-        receipt.reused_subjects = retained_subject_count(&base_tax, relevant.iter().map(|&s| &*index.names[s as usize]));
+        receipt.reused_subjects = retained_subject_count(&base_tax, relevant.iter().map(|&s| &*index.symbols[s as usize]));
         Ok(Some((tax, receipt, Some(retained_base))))
     }
 }
@@ -2803,7 +2855,7 @@ fn nominal_common_subjects(index: &LocalityIndex, old: &Statements, new: &Statem
     old_domain: &FxHashSet<Box<str>>, new_domain: &FxHashSet<Box<str>>,
     data_tbox: &FxHashSet<u128>) -> Option<Vec<String>>
 {
-    if !index.tbox_mode || index.spelling_conflict { return None; }
+    if !index.tbox_mode { return None; }
     let marked: Vec<_> = index.axiom_hash.iter().map(|hash|
         old.counts.contains_key(hash) != new.counts.contains_key(hash)
             || data_tbox.contains(hash)).collect();
@@ -2811,16 +2863,17 @@ fn nominal_common_subjects(index: &LocalityIndex, old: &Statements, new: &Statem
     // emptiness as an assertion about actual NEW consistency.
     let affected = index.affected_classes_tbox(&marked)?;
     let mut names: BTreeSet<String> = affected.into_iter().map(|id|
-        index.names[id as usize].to_string()).filter(|name| new_domain.contains(name.as_str())).collect();
-    names.extend(new_domain.difference(old_domain).map(|name| name.to_string()));
-    names.extend(new_domain.iter().filter(|name|
-        !index.named(name).is_some_and(|id| index.is_class[id as usize])).map(|name| name.to_string()));
+        index.symbols[id as usize].to_string()).filter(|iri| new_domain.contains(iri.as_str())).collect();
+    names.extend(new_domain.difference(old_domain).map(|iri| iri.to_string()));
+    names.extend(new_domain.iter().filter(|iri|
+        !index.symbol(iri).is_some_and(|id| index.is_class[id as usize])).map(|iri| iri.to_string()));
     Some(names.into_iter().collect())
 }
 
 /// Emit only the actual NEW nominal-free object module. Always retain the
-/// empty-signature core, and declare every requested class even if it occurs
-/// only in NEW assertions and has no TBox symbol or emitted declaration.
+/// empty-signature core, and declare every requested class (keyed by exact
+/// resolved absolute IRI) even if it occurs only in NEW assertions and has no
+/// TBox symbol or emitted declaration.
 fn object_common_module(text: &str, scanned: &Scan, old: &Statements, new: &Statements,
     full: &LocalityIndex, tbox: &LocalityIndex, names: &[String],
     eligible: &crate::incr_envelope::Eligibility) -> Option<(String, usize)>
@@ -2831,7 +2884,7 @@ fn object_common_module(text: &str, scanned: &Scan, old: &Statements, new: &Stat
     // contain removed OLD assertions; NEW consistency follows by subset.
     if !full.empty_module_avoids(&added) { return None; }
     let disabled: Vec<_> = tbox.axiom_hash.iter().map(|hash| !new.counts.contains_key(hash)).collect();
-    let seeds: Vec<_> = names.iter().filter_map(|name| tbox.named(name)).collect();
+    let seeds: Vec<_> = names.iter().filter_map(|iri| tbox.symbol(iri)).collect();
     let (module, signature) = tbox.module(&seeds, &disabled);
     if tbox.module_has_nominal(&module) || module.iter().any(|id|
         eligible.data_tbox.contains(&tbox.axiom_hash[*id as usize])) { return None; }
@@ -2839,16 +2892,26 @@ fn object_common_module(text: &str, scanned: &Scan, old: &Statements, new: &Stat
     let mut output = String::from(new.header()); output.push('\n');
     let mut emitted = FxHashSet::default();
     let mut declared = FxHashSet::default();
-    let wanted: FxHashSet<&str> = names.iter().map(String::as_str).collect();
-    let mut spellings = FxHashMap::default();
+    let resolve_decl = |token: &str| -> String {
+        crate::frontend::iri::resolve_token_with_lookup(token, |pre| {
+            scanned
+                .prefixes
+                .iter()
+                .rev()
+                .find(|(name, _)| name == pre)
+                .map(|(_, iri)| iri.as_str())
+        })
+        .map(std::borrow::Cow::into_owned)
+        .unwrap_or_else(|| {
+            token
+                .strip_prefix('<')
+                .and_then(|s| s.strip_suffix('>'))
+                .unwrap_or(token)
+                .to_string()
+        })
+    };
     for statement in &scanned.statements {
         let slice = text.get(statement.start..statement.end)?;
-        // Recover actual source token spellings instead of guessing whether
-        // a published name was a prefixed token or a bracketed full IRI.
-        for token in crate::frontend::sexpr::tokens(slice) {
-            let name = token.strip_prefix('<').and_then(|t|t.strip_suffix('>')).unwrap_or(token);
-            if wanted.contains(name) { spellings.entry(name).or_insert(token); }
-        }
         let keep = match statement.kind {
             StmtKind::Declaration => tbox.decl_entity.get(&statement.hash)
                 .is_some_and(|id| signature[*id as usize]),
@@ -2863,9 +2926,9 @@ fn object_common_module(text: &str, scanned: &Scan, old: &Statements, new: &Stat
                     crate::frontend::sexpr::Parser::new(slice).parse()
                 {
                     for node in args {
-                        if let crate::frontend::sexpr::Node::List("Class", names) = node {
-                            if let [crate::frontend::sexpr::Node::Atom(token)] = names.as_slice() {
-                                declared.insert(token.strip_prefix('<').and_then(|s|s.strip_suffix('>')).unwrap_or(token).to_string());
+                        if let crate::frontend::sexpr::Node::List("Class", class_args) = node {
+                            if let [crate::frontend::sexpr::Node::Atom(token)] = class_args.as_slice() {
+                                declared.insert(resolve_decl(token));
                             }
                         }
                     }
@@ -2873,15 +2936,11 @@ fn object_common_module(text: &str, scanned: &Scan, old: &Statements, new: &Stat
             }
         }
     }
-    for name in names {
-        if declared.contains(name) { continue; }
-        let token = spellings.get(name.as_str()).copied().or_else(|| match name.as_str() {
-            "owl:Thing" => Some("owl:Thing"), "owl:Nothing" => Some("owl:Nothing"),
-            "http://www.w3.org/2002/07/owl#Thing" => Some("<http://www.w3.org/2002/07/owl#Thing>"),
-            "http://www.w3.org/2002/07/owl#Nothing" => Some("<http://www.w3.org/2002/07/owl#Nothing>"),
-            _ => None,
-        })?;
-        output.push_str("Declaration(Class("); output.push_str(token); output.push_str("))\n");
+    for iri in names {
+        if declared.contains(iri) { continue; }
+        output.push_str("Declaration(Class(<");
+        output.push_str(iri);
+        output.push_str(">))\n");
     }
     output.push_str(")\n");
     Some((output, module.len()))
@@ -3021,29 +3080,14 @@ fn common_full_base(text: &str, scanned: &Scan, new: Arc<Statements>, full: Arc<
         anonymous: anonymous_assertions(text, scanned), source_bytes: text.len() }
 }
 
-/// Write `names` (public `--iris source` subject spellings) to `path` as exact
-/// absolute IRIs for `KM_PUBLIC_SUBJECT_IRIS_FILE`, matching `meta.iri_map`.
+/// Write `iris` (exact resolved absolute IRIs) to `path` for
+/// `KM_PUBLIC_SUBJECT_IRIS_FILE`, matching `meta.iri_map`.
 fn write_public_subject_iris_file(
     path: &std::path::Path,
-    text: &str,
-    names: &[impl AsRef<str>],
+    iris: &[impl AsRef<str>],
 ) -> Result<(), String> {
-    let abbrev = crate::orchestrate::output_names::SourceAbbrev::from_functional_source(text)
-        .unwrap_or_else(|_| crate::orchestrate::output_names::SourceAbbrev::identity());
-    if abbrev.is_identity() {
-        let slice: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-        return std::fs::write(path, serde_json::to_vec(&slice).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string());
-    }
-    let src_to_abs = abbrev.source_to_abs_map();
-    let abs: Vec<&str> = names
-        .iter()
-        .map(|n| {
-            let s = n.as_ref();
-            src_to_abs.get(s).map(String::as_str).unwrap_or(s)
-        })
-        .collect();
-    std::fs::write(path, serde_json::to_vec(&abs).map_err(|e| e.to_string())?)
+    let slice: Vec<&str> = iris.iter().map(AsRef::as_ref).collect();
+    std::fs::write(path, serde_json::to_vec(&slice).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())
 }
 
@@ -3052,7 +3096,7 @@ fn write_public_subject_iris_file(
 /// does not validate the whole source a second and third time.
 fn classify_requested_rows(text: &str, names: &[String], certified: bool) -> Result<TaxonomyRows, String> {
     let file = crate::orchestrate::tmpfile::TempPath::new("-subjects.json");
-    write_public_subject_iris_file(file.path(), text, names)?;
+    write_public_subject_iris_file(file.path(), names)?;
     let path = file.path().to_string_lossy().into_owned();
     classify_rows_impl(text, &[("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str())], certified)
 }
@@ -3065,7 +3109,7 @@ fn restricted_complete(text: &str, names: &[String], base_tax: &Taxonomy,
 {
     {
         let file = crate::orchestrate::tmpfile::TempPath::new("-subjects.json");
-        write_public_subject_iris_file(file.path(), text, names)?;
+        write_public_subject_iris_file(file.path(), names)?;
         let path = file.path().to_string_lossy().into_owned();
         stage("subject file", started);
         let complete = classify_rows_with(text, &[("KM_PUBLIC_SUBJECT_IRIS_FILE", path.as_str())])
@@ -3183,6 +3227,20 @@ enum Command {
     Stats,
 }
 
+fn publish_taxonomy_for_source(tax: &Arc<Taxonomy>, source: &str) -> Arc<Taxonomy> {
+    let use_source = crate::orchestrate::output_names::IriMode::from_env()
+        .unwrap_or(crate::orchestrate::output_names::IriMode::Source)
+        == crate::orchestrate::output_names::IriMode::Source
+        && !crate::orchestrate::classification_check::enabled()
+        && !crate::orchestrate::finite_cover_check::enabled();
+    if !use_source {
+        return tax.clone();
+    }
+    let abbrev = crate::orchestrate::output_names::SourceAbbrev::from_functional_source(source)
+        .unwrap_or_else(|_| crate::orchestrate::output_names::SourceAbbrev::identity());
+    tax.abbreviate(&abbrev)
+}
+
 fn write_error<W: Write>(w: &mut W, op: &str, error: &str) -> std::io::Result<()> {
     serde_json::to_writer(&mut *w, &serde_json::json!({"status": "error", "op": op, "error": error}))
         .map_err(std::io::Error::other)
@@ -3281,6 +3339,11 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
                         checked_revision_source = checked_original;
                         stage("update returned", request_started);
                         session.revision += 1;
+                        let current_source = session
+                            .current
+                            .map(|i| session.memo[i].text.as_str())
+                            .unwrap_or("");
+                        let pub_tax = publish_taxonomy_for_source(&tax, current_source);
                         write!(writer, "{{\"status\":\"ok\",\"op\":\"{op}\",\"revision\":{},\"route\":\"auto\",\"retained_backend\":{},\"receipt\":",
                             session.revision, receipt.meaningful_reuse())?;
                         serde_json::to_writer(&mut writer, &serde_json::json!({
@@ -3309,7 +3372,7 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
                             "index_axioms": receipt.index_axioms,
                             "reused_subjects": receipt.reused_subjects,
                             "told_subjects": receipt.told_subjects,
-                            "published_pairs": tax.pair_count(),
+                            "published_pairs": pub_tax.pair_count(),
                             "seconds": receipt.seconds,
                             "fallback_reason": receipt.fallback_reason,
                             "meaningful_incremental_update": receipt.meaningful_reuse(),
@@ -3317,10 +3380,10 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
                         writer.write_all(b",\"result\":")?;
                         stage("receipt written", request_started);
                         match &delta_base {
-                            Some(prev) => tax.publish_delta(prev, session.revision - 1, &mut writer)?,
-                            None => tax.publish(&mut writer)?,
+                            Some(prev) => pub_tax.publish_delta(prev, session.revision - 1, &mut writer)?,
+                            None => pub_tax.publish(&mut writer)?,
                         }
-                        published = Some((session.revision, tax.clone()));
+                        published = Some((session.revision, pub_tax));
                         writer.write_all(b"}")?;
                     }
                     Err(error) => write_error(&mut writer, op, &error)?,
@@ -3339,8 +3402,9 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
                         writer.flush()?;
                         continue;
                     }
+                    let pub_tax = publish_taxonomy_for_source(&tax, &session.memo[i].text);
                     write!(writer, "{{\"status\":\"ok\",\"op\":\"classify\",\"revision\":{},\"route\":\"auto\",\"retained_backend\":true,\"result\":", session.revision)?;
-                    tax.publish(&mut writer)?;
+                    pub_tax.publish(&mut writer)?;
                     writer.write_all(b"}")?;
                 }
                 None => write_error(&mut writer, "classify", "session is not initialised")?,
@@ -3421,11 +3485,10 @@ mod tests {
         let scanned = scan(text).unwrap();
         let index = LocalityIndex::build(text, &scanned, false).unwrap();
         let domain = class_domain(&index);
-        assert!(!domain.contains(":A"));
-        assert!(domain.contains(":B"));
-        assert!(domain.contains("o:Thing"));
-        assert!(domain.contains("owl:Thing"));
-        assert!(domain.contains("owl:Nothing"));
+        assert!(!domain.contains("http://e/A"));
+        assert!(domain.contains("http://e/B"));
+        assert!(domain.contains("http://www.w3.org/2002/07/owl#Thing"));
+        assert!(domain.contains("http://www.w3.org/2002/07/owl#Nothing"));
     }
 
     #[test]
@@ -4390,7 +4453,7 @@ mod tests {
         assert!(Arc::ptr_eq(base.compiler_full.as_ref().unwrap(), &index));
         let fresh = LocalityIndex::build(&new_text, &new_scan, false).unwrap();
         assert_eq!(base.class_domain.as_deref().unwrap(), &class_domain(&fresh));
-        assert!(!base.class_domain.as_ref().unwrap().contains(":C"));
+        assert!(!base.class_domain.as_ref().unwrap().contains("urn:masked#C"));
         for statement in [removed_global, removed_class] {
             assert!(base.removed_hashes.contains(&fingerprint(statement.as_bytes())));
         }
@@ -4540,15 +4603,15 @@ mod tests {
         let new_full=LocalityIndex::build(&new_text,&new_scan,false).unwrap();
         let old_domain=class_domain(&old_full);let new_domain=class_domain(&new_full);
         let names=nominal_common_subjects(&index,&old,&new,&old_domain,&new_domain,&eligible.data_tbox).unwrap();
-        assert!(names.iter().any(|name|name==":P"));
-        assert!(names.iter().any(|name|name==":A"));
+        assert!(names.iter().any(|name|name=="urn:punned#P"));
+        assert!(names.iter().any(|name|name=="urn:punned#A"));
         // Without the mandatory data mark this punned module would be reused.
         let changes:Vec<_>=index.axiom_hash.iter().map(|hash|old.counts.contains_key(hash)!=new.counts.contains_key(hash)).collect();
         let without=index.affected_classes_tbox(&changes).unwrap();
-        let p=index.named(":P").unwrap();assert!(!without.contains(&p));
+        let p=index.symbol("urn:punned#P").unwrap();assert!(!without.contains(&p));
         assert!(index.module(&[p],&vec![false;index.axiom_count()]).0.iter().any(|id|index.axiom_hash[*id as usize]==data));
         for name in new_domain.iter().filter(|name|!names.iter().any(|n|n==name.as_ref())) {
-            let Some(seed)=index.named(name) else {continue};
+            let Some(seed)=index.symbol(name) else {continue};
             let (module,_)=index.module(&[seed],&vec![false;index.axiom_count()]);
             assert!(module.iter().all(|id|!eligible.data_tbox.contains(&index.axiom_hash[*id as usize])));
             assert!(!index.module_has_nominal(&module));
@@ -4569,15 +4632,18 @@ mod tests {
         assert!(eligible.object_only);
         let removed:Vec<_>=full.axiom_hash.iter().map(|hash|!new.counts.contains_key(hash)).collect();
         assert!(!full.empty_module_avoids(&removed),"removed OLD assertion belongs to full empty core");
-        assert!(tbox.named("rdfs:Resource").is_none());
-        let names=vec!["rdfs:Resource".into(),"owl:Thing".into(),"owl:Nothing".into(),
-            "http://www.w3.org/2002/07/owl#Thing".into(),"http://www.w3.org/2002/07/owl#Nothing".into()];
+        assert!(tbox.symbol("http://www.w3.org/2000/01/rdf-schema#Resource").is_none());
+        let names=vec![
+            "http://www.w3.org/2000/01/rdf-schema#Resource".into(),
+            "http://www.w3.org/2002/07/owl#Thing".into(),
+            "http://www.w3.org/2002/07/owl#Nothing".into(),
+        ];
         let (module,count)=object_common_module(&new_text,&new_scan,&old,&new,&full,&tbox,&names,&eligible).unwrap();
         assert!(count>0,"module includes NEW empty-signature core even without a known subject seed");
         assert!(module.contains("SubClassOf(owl:Thing :A)"));
         assert!(!module.contains("ClassAssertion"));
-        assert!(module.contains("Declaration(Class(rdfs:Resource))"));
-        for token in ["owl:Thing","owl:Nothing","<http://www.w3.org/2002/07/owl#Thing>","<http://www.w3.org/2002/07/owl#Nothing>"] {
+        assert!(module.contains("Declaration(Class(<http://www.w3.org/2000/01/rdf-schema#Resource>))"));
+        for token in ["<http://www.w3.org/2002/07/owl#Thing>","<http://www.w3.org/2002/07/owl#Nothing>"] {
             assert!(module.contains(&format!("Declaration(Class({token}))")));
         }
         assert!(crate::source_reuse_grammar::outer_grammar(&module, &scan(&module).unwrap()));
@@ -4588,7 +4654,7 @@ mod tests {
         let nf=LocalityIndex::build(&nominal_text,&nominal_scan,false).unwrap();
         let nt=LocalityIndex::build(&nominal_text,&nominal_scan,true).unwrap();
         let ne=crate::incr_envelope::eligible(&nominal_text,&nominal_scan).unwrap();
-        assert!(object_common_module(&nominal_text,&nominal_scan,&nominal,&nominal,&nf,&nt,&[":B".into()],&ne).is_none(),"affected nominal module requires full NEW classification");
+        assert!(object_common_module(&nominal_text,&nominal_scan,&nominal,&nominal,&nf,&nt,&["urn:object-module#B".into()],&ne).is_none(),"affected nominal module requires full NEW classification");
     }
 
 
@@ -4949,7 +5015,100 @@ mod tests {
             .iter()
             .map(|&id| tax2.iris[id as usize].to_string())
             .collect();
-        assert!(unsat.contains(":A") && unsat.contains(":B") && unsat.contains(":D"), "unsat={unsat:?}");
+        assert!(
+            unsat.contains("http://ex.org/u#A")
+                && unsat.contains("http://ex.org/u#B")
+                && unsat.contains("http://ex.org/u#D"),
+            "unsat={unsat:?}"
+        );
+        let pub_tax2 = publish_taxonomy_for_source(&Arc::new(tax2), &s2.text);
+        let pub_unsat: BTreeSet<String> = pub_tax2
+            .unsat
+            .iter()
+            .map(|&id| pub_tax2.iris[id as usize].to_string())
+            .collect();
+        assert!(
+            pub_unsat.contains(":A") && pub_unsat.contains(":B") && pub_unsat.contains(":D"),
+            "pub_unsat={pub_unsat:?}"
+        );
+    }
+
+    #[test]
+    fn d04_session_reuse_keeps_full_iri_and_prefixed_collision_distinct() {
+        let _test_env = crate::test_env::write();
+        let rev1 = "Prefix(:=<http://ex.org/d04#>)\n\
+            Prefix(tag:=<http://ex.org/d04#>)\n\
+            Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+            Ontology(<http://ex.org/d04>\n\
+              Declaration(Class(:A))\n\
+              Declaration(Class(:B))\n\
+              Declaration(Class(<tag:P>))\n\
+              Declaration(Class(tag:P))\n\
+              SubClassOf(<tag:P> :B)\n\
+            )\n";
+        let rev2 = "Prefix(:=<http://ex.org/d04#>)\n\
+            Prefix(tag:=<http://ex.org/d04#>)\n\
+            Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+            Ontology(<http://ex.org/d04>\n\
+              Declaration(Class(:A))\n\
+              Declaration(Class(:B))\n\
+              Declaration(Class(<tag:P>))\n\
+              Declaration(Class(tag:P))\n\
+              SubClassOf(<tag:P> :B)\n\
+              SubClassOf(tag:P :A)\n\
+            )\n";
+        let _guard = FullEnvironment::capture();
+        std::env::remove_var("KM_IRIS");
+        let lines_src = session_lines(&[
+            serde_json::json!({"op": "init", "functional_syntax": rev1}),
+            serde_json::json!({"op": "replace", "functional_syntax": rev2}),
+        ]);
+        assert_eq!(lines_src[0]["status"], "ok");
+        assert_eq!(lines_src[1]["status"], "ok");
+        let pairs_src = pairs_of_value(&lines_src[1]["result"]);
+        assert!(
+            pairs_src.get("tag:P").is_some_and(|s| s.contains(":B") && !s.contains(":A")),
+            "source mode must keep <tag:P> <= :B untouched: {pairs_src:?}"
+        );
+        assert!(
+            pairs_src
+                .get(":P")
+                .or_else(|| pairs_src.get("http://ex.org/d04#P"))
+                .is_some_and(|s| s.contains(":A") && !s.contains(":B")),
+            "source mode must classify tag:P <= :A separately: {pairs_src:?}"
+        );
+
+        std::env::set_var("KM_IRIS", "full");
+        let lines_full = session_lines(&[
+            serde_json::json!({"op": "init", "functional_syntax": rev1}),
+            serde_json::json!({"op": "replace", "functional_syntax": rev2, "base_revision": 1}),
+            serde_json::json!({"op": "classify"}),
+        ]);
+        assert_eq!(lines_full[0]["status"], "ok");
+        assert_eq!(lines_full[1]["status"], "ok");
+        assert_eq!(lines_full[2]["status"], "ok");
+        let pairs_full = pairs_of_value(&lines_full[2]["result"]);
+        assert_eq!(
+            pairs_full.get("tag:P"),
+            Some(&BTreeSet::from(["http://ex.org/d04#B".to_string()])),
+            "full mode must keep <tag:P> <= :B: {pairs_full:?}"
+        );
+        assert_eq!(
+            pairs_full.get("http://ex.org/d04#P"),
+            Some(&BTreeSet::from(["http://ex.org/d04#A".to_string()])),
+            "full mode must classify tag:P <= :A: {pairs_full:?}"
+        );
+        // Delta on rev2 must add only http://ex.org/d04#P -> [http://ex.org/d04#A] and keep tag:P untouched.
+        assert_eq!(lines_full[1]["result"]["delta"], true);
+        let delta_rows = lines_full[1]["result"]["rows"].as_array().unwrap();
+        assert!(
+            delta_rows.iter().all(|r| r["s"] != "tag:P"),
+            "delta must not touch <tag:P>: {delta_rows:?}"
+        );
+        assert!(
+            delta_rows.iter().any(|r| r["s"] == "http://ex.org/d04#P"),
+            "delta must update http://ex.org/d04#P: {delta_rows:?}"
+        );
     }
 }
 

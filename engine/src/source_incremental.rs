@@ -216,8 +216,15 @@ impl SourceIncrementalClassifier {
 
     fn refresh_public_classification(&mut self, source: &str) {
         let mut public = self.classification.clone();
-        if let Ok(abbrev) = crate::orchestrate::output_names::SourceAbbrev::from_functional_source(source) {
-            abbrev.classification(&mut public);
+        let use_source = crate::orchestrate::output_names::IriMode::from_env()
+            .unwrap_or(crate::orchestrate::output_names::IriMode::Source)
+            == crate::orchestrate::output_names::IriMode::Source;
+        if use_source {
+            if let Ok(abbrev) =
+                crate::orchestrate::output_names::SourceAbbrev::from_functional_source(source)
+            {
+                abbrev.classification(&mut public);
+            }
         }
         self.public_classification = public;
     }
