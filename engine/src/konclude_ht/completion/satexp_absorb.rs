@@ -32,6 +32,8 @@
 //! `KM_HT_SATEXP_ABSORB_LEGACY=1` restores the port's former behaviour for
 //! all of them (negative control); production never sets it.
 
+use smallvec::SmallVec;
+
 use super::super::model::op::{CCATLEAST, CCATMOST, CCBOTTOM, CCNOMINAL, CCTOP};
 use super::super::model::ontology::OntologyArenas;
 use super::super::model::substrate::{Cint64, NegLink};
@@ -43,19 +45,47 @@ use super::super::process::{ConDescId, NodeId};
 /// arm; a comma list of `functional`, `top`, `value`, `label`, `replay`, `self`
 /// restores those arms (`top`: the `⊤` qualifier of `atmost_is_functional_rule`;
 /// `self`: omit `CCSELF` from satisfiable-branch relevance and compatibility).
-fn satexp_absorb_legacy_arm(arm: &str) -> bool {
-    // Read once through the cached accessor in `completion/mod.rs`
-    // (`tests/completion_hot_path_env.rs`).
+fn parse_legacy_arm(arm: &str) -> bool {
     match super::satexp_absorb_legacy_value() {
         None => false,
         Some(v) => v == "1" || v == "all" || v.split(',').any(|a| a.trim() == arm),
     }
 }
 
+fn legacy_arm_functional() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("functional"))
+}
+
+fn legacy_arm_top() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("top"))
+}
+
+fn legacy_arm_value() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("value"))
+}
+
+fn legacy_arm_self() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("self"))
+}
+
+fn legacy_arm_replay() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("replay"))
+}
+
+fn legacy_arm_label() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| parse_legacy_arm("label"))
+}
+
 /// `true` when the diagnostic switch disables the `CCSELF` branch-relevance
 /// and ancestor-compatibility checks of the satisfiable expander cache.
 pub(crate) fn self_satexp_compat_disabled() -> bool {
-    satexp_absorb_legacy_arm("self")
+    legacy_arm_self()
 }
 
 /// `true` when the at-most concept `concept` (negated: `¬≥n`) is Konclude's
@@ -72,7 +102,7 @@ pub(crate) fn atmost_is_functional_rule(
     concept: ConceptId,
     negate: bool,
 ) -> bool {
-    if satexp_absorb_legacy_arm("functional") {
+    if legacy_arm_functional() {
         return false;
     }
     let c = onto.concept(concept);
@@ -82,7 +112,7 @@ pub(crate) fn atmost_is_functional_rule(
     }
     match c.get_operand_list() {
         [] => true,
-        [only] if !satexp_absorb_legacy_arm("top") => {
+        [only] if !legacy_arm_top() => {
             let code = onto.concept(only.target).get_operator_code();
             (code == CCTOP && !only.negated) || (code == CCBOTTOM && only.negated)
         }
@@ -106,18 +136,236 @@ pub(crate) const VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS: Cint64 =
 /// and the diagnostic `KM_HT_SATEXP_ABSORB_LEGACY=value` arm is not active.
 pub(crate) fn parent_is_live_sat_cached(parent_flags: Cint64) -> bool {
     use super::super::process::node::IndividualProcessNode as N;
-    !satexp_absorb_legacy_arm("value")
+    !legacy_arm_value()
         && parent_flags & N::PRF_SATURATIONBLOCKINGCACHED != 0
         && parent_flags & N::PRF_ANCESTORSATURATIONBLOCKINGCACHED == 0
 }
 
+/// Precomputed per-role summary for deciding whether an unabsorbed successor
+/// created from a live `PRF_SATURATIONBLOCKINGCACHED` parent must drop
+/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
+///
+/// Built lazily once per ontology shape `(concept_count, role_count)` so:
+/// 1. ontologies that never invoke unabsorbed-successor checks pay zero cost;
+/// 2. unrestricted roles (e.g. `part_of`, `has_part`) resolve in O(1) with zero
+///    heap allocations and zero concept-label scans;
+/// 3. forward-only unqualified functional roles (`Functional(S)` / `≤1 S.⊤`
+///    without any inverse-functional super-role or qualified/non-unit at-most)
+///    do not need to unblock a freshly created single successor eagerly:
+///    `apply_functional_rule` is never absorbed on `parent` and merges
+///    unconditionally without reading `succ`'s label, while reusing an existing
+///    functional successor (`try_extend_functional_successor_individual`) or
+///    merging two nodes (`merge_individual_node_into`) abolishes
+///    `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on the extended/surviving node.
+#[derive(Clone, Debug)]
+struct RoleUnblockEntry {
+    /// `role` or a forward super-role is functional (`≤1 S.⊤` on `parent`).
+    forward_functional: bool,
+    /// `role` or a forward super-role is inverse-functional, or an inverse
+    /// super-role is functional (`≤1 S⁻.⊤` on `succ`).
+    reverse_functional: bool,
+    /// Roles in `{role} ∪ forward_super_roles(role)` that occur in at least one
+    /// non-functional (`n != 1` or qualified) at-most / negated at-least concept
+    /// anywhere in the ontology.
+    forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]>,
+    /// Roles in `{role} ∪ forward_super_roles(role)` that occur in any at-most
+    /// or at-least concept anywhere in the ontology (used by `apply_atleast_rule`
+    /// where `cardinality >= 2`).
+    forward_all_atmost_roles: SmallVec<[RoleId; 2]>,
+    /// Roles in `{inv(role)} ∪ inverse_super_roles(role)` that occur in any
+    /// at-most or at-least concept anywhere in the ontology.
+    reverse_atmost_roles: SmallVec<[RoleId; 2]>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct RoleAtmostUnblockIndex {
+    concept_count: usize,
+    role_count: usize,
+    role_has_any_atmost: Vec<bool>,
+    entries: Vec<RoleUnblockEntry>,
+}
+
+impl RoleAtmostUnblockIndex {
+    pub(crate) fn build(onto: &OntologyArenas) -> Self {
+        let concept_count = onto.concept_count() as usize;
+        let role_count = onto.role_count() as usize;
+        let mut role_has_any_atmost = vec![false; role_count];
+        let mut role_has_non_functional_atmost = vec![false; role_count];
+        for cid_raw in 0..onto.concept_count() {
+            let cid = ConceptId::new(cid_raw);
+            let c = onto.concept(cid);
+            let code = c.get_operator_code();
+            if code == CCATMOST || code == CCATLEAST {
+                let r = c.get_role();
+                if r.is_some() && r.index() < role_count {
+                    role_has_any_atmost[r.index()] = true;
+                    let is_func = if code == CCATMOST {
+                        atmost_is_functional_rule(onto, cid, false)
+                    } else {
+                        atmost_is_functional_rule(onto, cid, true)
+                    };
+                    if !is_func {
+                        role_has_non_functional_atmost[r.index()] = true;
+                    }
+                }
+            }
+        }
+        let mut entries = Vec::with_capacity(role_count);
+        for rid_raw in 0..onto.role_count() {
+            let role = RoleId::new(rid_raw);
+            let r_obj = onto.role(role);
+            let mut forward_functional = r_obj.is_functional();
+            let mut reverse_functional = r_obj.is_inverse_functional();
+            let mut forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
+            let mut forward_all_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
+            let mut reverse_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
+
+            let mut push_forward = |r: RoleId| {
+                if r.is_some() && r.index() < role_count {
+                    if role_has_any_atmost[r.index()] && !forward_all_atmost_roles.contains(&r) {
+                        forward_all_atmost_roles.push(r);
+                    }
+                    if role_has_non_functional_atmost[r.index()]
+                        && !forward_non_functional_atmost_roles.contains(&r)
+                    {
+                        forward_non_functional_atmost_roles.push(r);
+                    }
+                }
+            };
+            let mut push_reverse = |r: RoleId| {
+                if r.is_some()
+                    && r.index() < role_count
+                    && role_has_any_atmost[r.index()]
+                    && !reverse_atmost_roles.contains(&r)
+                {
+                    reverse_atmost_roles.push(r);
+                }
+            };
+
+            push_forward(role);
+            let inv = r_obj.get_inverse_role();
+            if inv.is_some() {
+                if onto.role(inv).is_functional() {
+                    reverse_functional = true;
+                }
+                push_reverse(inv);
+            }
+            for sr in r_obj.get_indirect_super_role_list() {
+                if !sr.negated {
+                    let sr_obj = onto.role(sr.target);
+                    if sr_obj.is_functional() {
+                        forward_functional = true;
+                    }
+                    if sr_obj.is_inverse_functional() {
+                        reverse_functional = true;
+                    }
+                    push_forward(sr.target);
+                    let sr_inv = sr_obj.get_inverse_role();
+                    if sr_inv.is_some() {
+                        if onto.role(sr_inv).is_functional() {
+                            reverse_functional = true;
+                        }
+                        push_reverse(sr_inv);
+                    }
+                } else {
+                    if onto.role(sr.target).is_functional() {
+                        reverse_functional = true;
+                    }
+                    push_reverse(sr.target);
+                }
+            }
+            entries.push(RoleUnblockEntry {
+                forward_functional,
+                reverse_functional,
+                forward_non_functional_atmost_roles,
+                forward_all_atmost_roles,
+                reverse_atmost_roles,
+            });
+        }
+        Self {
+            concept_count,
+            role_count,
+            role_has_any_atmost,
+            entries,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn matches(&self, onto: &OntologyArenas) -> bool {
+        self.concept_count == onto.concept_count() as usize
+            && self.role_count == onto.role_count() as usize
+    }
+
+    #[inline]
+    pub(crate) fn has_any_atmost_on_role(&self, role: RoleId) -> bool {
+        role.is_some()
+            && self
+                .role_has_any_atmost
+                .get(role.index())
+                .copied()
+                .unwrap_or(false)
+    }
+
+    pub(crate) fn should_clear_for_some(
+        &self,
+        pc: &ProcessContext,
+        onto: &OntologyArenas,
+        parent: NodeId,
+        succ: NodeId,
+        role: RoleId,
+    ) -> bool {
+        let Some(entry) = self.entries.get(role.index()) else {
+            return false;
+        };
+        if entry.reverse_functional {
+            return true;
+        }
+        if entry.forward_non_functional_atmost_roles.is_empty()
+            && entry.reverse_atmost_roles.is_empty()
+        {
+            return false;
+        }
+        label_has_atmost_for_roles(
+            pc,
+            onto,
+            parent,
+            &entry.forward_non_functional_atmost_roles,
+            true,
+        ) || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
+    }
+
+    pub(crate) fn should_clear_for_atleast(
+        &self,
+        pc: &ProcessContext,
+        onto: &OntologyArenas,
+        parent: NodeId,
+        succ: NodeId,
+        role: RoleId,
+    ) -> bool {
+        let Some(entry) = self.entries.get(role.index()) else {
+            return false;
+        };
+        if entry.reverse_functional || entry.forward_functional {
+            return true;
+        }
+        if entry.forward_all_atmost_roles.is_empty() && entry.reverse_atmost_roles.is_empty() {
+            return false;
+        }
+        label_has_atmost_for_roles(pc, onto, parent, &entry.forward_all_atmost_roles, false)
+            || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
+    }
+}
+
 /// `true` when `node`'s concept label holds an at-most restriction (`≤n S.C` or
-/// `¬≥n S.C`) on any role in `roles`.
+/// `¬≥n S.C`) on any role in `roles`. When `non_functional_only` is true,
+/// unqualified `≤1 S` (`atmost_is_functional_rule`) is skipped because it merges
+/// unconditionally without inspecting the successor's label.
 fn label_has_atmost_for_roles(
     pc: &ProcessContext,
     onto: &OntologyArenas,
     node: NodeId,
     roles: &[RoleId],
+    non_functional_only: bool,
 ) -> bool {
     if node.is_none() || roles.is_empty() {
         return false;
@@ -133,94 +381,17 @@ fn label_has_atmost_for_roles(
             break;
         }
         let des = pc.con_desc(cd);
-        let concept = onto.concept(des.get_concept());
+        let cid = des.get_concept();
+        let concept = onto.concept(cid);
         let code = concept.get_operator_code();
         if ((code == CCATMOST && !des.is_negated()) || (code == CCATLEAST && des.is_negated()))
             && roles.contains(&concept.get_role())
+            && (!non_functional_only || !atmost_is_functional_rule(onto, cid, des.is_negated()))
         {
             return true;
         }
     }
     false
-}
-
-/// `true` when an unabsorbed `role`-successor `succ` created by `apply_some_rule`
-/// or `apply_atleast_rule` from a `PRF_SATURATIONBLOCKINGCACHED` parent (not
-/// itself `PRF_ANCESTORSATURATIONBLOCKINGCACHED`) should drop
-/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
-///
-/// Whenever the edge `role(parent, succ)` participates in a functional or
-/// at-most (`≤n S.C` / `¬≥n S.C`) restriction on `parent` (along `role` or a
-/// forward super-role `S`) or on `succ` (along an inverse super-role `S⁻`,
-/// including `InverseFunctional(S)`), `succ` is created specifically to test
-/// cardinality merges/clashes with `parent`, `parent`'s ancestor, or siblings
-/// (e.g. `f_0023_card_disj`, `r3_a19`, `r3_a20`). Leaving
-/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` on `succ` freezes it and hides clashes
-/// with choose branches or `CCIMPLTRIG` consequences. Conversely, when neither
-/// direction of `role`'s super-role closure carries a functional or at-most
-/// restriction on `parent`/`succ`, `succ` cannot trigger a cardinality merge
-/// across the `parent`–`succ` edge and must keep
-/// `PRF_ANCESTORSATURATIONBLOCKINGCACHED` so unrestricted chains (e.g. `part_of`
-/// in `mp`/`hp`/`ecto`/`fbcv`) do not cascade-unblock across the completion
-/// tree. (If a new at-most restriction on `S` reaches `parent` later,
-/// `apply_atmost_rule` abolishes ancestor-saturation blocking on `parent`'s
-/// existing `S`-children.)
-/// Dropping only `PRF_ANCESTORSATURATIONBLOCKINGCACHED` preserves
-/// `PRF_ANCESTORSATISFIABLECACHED` and `PRF_ANCESTORSIGNATUREBLOCKINGCACHED`
-/// for cycle blocking. `KM_HT_SATEXP_ABSORB_LEGACY=1|all|value` disables this
-/// for negative-control tests.
-pub(crate) fn should_clear_unabsorbed_ancestor_sat_block(
-    pc: &ProcessContext,
-    onto: &OntologyArenas,
-    parent: NodeId,
-    succ: NodeId,
-    role: RoleId,
-) -> bool {
-    if parent.is_none() || role.is_none() {
-        return false;
-    }
-    if !parent_is_live_sat_cached(pc.node(parent).processing_restriction_flags()) {
-        return false;
-    }
-    if onto.role(role).is_functional() || onto.role(role).is_inverse_functional() {
-        return true;
-    }
-    let mut forward_roles: Vec<RoleId> = vec![role];
-    let mut reverse_roles: Vec<RoleId> = Vec::new();
-    let inv = onto.role(role).get_inverse_role();
-    if inv.is_some() {
-        if onto.role(inv).is_functional() {
-            return true;
-        }
-        reverse_roles.push(inv);
-    }
-    for sr in onto.role(role).get_indirect_super_role_list() {
-        if !sr.negated {
-            let r = onto.role(sr.target);
-            if r.is_functional() || r.is_inverse_functional() {
-                return true;
-            }
-            forward_roles.push(sr.target);
-            let sr_inv = r.get_inverse_role();
-            if sr_inv.is_some() {
-                if onto.role(sr_inv).is_functional() {
-                    return true;
-                }
-                if !reverse_roles.contains(&sr_inv) {
-                    reverse_roles.push(sr_inv);
-                }
-            }
-        } else {
-            if onto.role(sr.target).is_functional() {
-                return true;
-            }
-            if !reverse_roles.contains(&sr.target) {
-                reverse_roles.push(sr.target);
-            }
-        }
-    }
-    label_has_atmost_for_roles(pc, onto, parent, &forward_roles)
-        || label_has_atmost_for_roles(pc, onto, succ, &reverse_roles)
 }
 
 /// `true` when an `∃` (or `≥1`) with these operands is answered by Konclude's
@@ -234,7 +405,7 @@ pub(crate) fn some_is_value_shortcut(
     operands: &[NegLink<ConceptId>],
     negate: bool,
 ) -> bool {
-    if satexp_absorb_legacy_arm("value") || operands.len() != 1 {
+    if legacy_arm_value() || operands.len() != 1 {
         return false;
     }
     let operand = operands[0];
@@ -256,7 +427,7 @@ pub(crate) fn some_is_value_shortcut(
 /// re-adds operands, so this can cost a rule application, never an answer.
 /// `KM_HT_SATEXP_ABSORB_LEGACY=replay` restores Konclude's skip.
 pub(crate) fn expanded_concept_skip_function() -> super::algorithm::TableauRuleFunction {
-    if satexp_absorb_legacy_arm("replay") {
+    if legacy_arm_replay() {
         super::u04::TABLEAU_RULE_APPLY_AND
     } else {
         super::super::model::substrate::INVALID
@@ -287,7 +458,7 @@ pub(crate) fn label_restricts_role_cardinality(
     node: NodeId,
     role: RoleId,
 ) -> bool {
-    if satexp_absorb_legacy_arm("label") || node.is_none() {
+    if legacy_arm_label() || node.is_none() {
         return false;
     }
     let ls = pc.node(node).use_reapply_con_label_set;

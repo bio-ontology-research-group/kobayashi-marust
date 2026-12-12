@@ -1378,6 +1378,29 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let mut merge_into = merge_into_individual_node;
             self.propagate_individual_node_modified(&mut merge_into, calc_alg_context);
         }
+        // Merging combines another individual's concepts and links onto
+        // `merge_into_individual_node`. If the surviving node still carries
+        // `PRF_ANCESTORSATURATIONBLOCKINGCACHED` (e.g. from a forward-only
+        // functional parent), abolish that block before enqueuing so the
+        // merged label is processed.
+        let survivor_needs_sat_unblock = {
+            let n = calc_alg_context
+                .process_context()
+                .node(merge_into_individual_node);
+            n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+            ) && !n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+            )
+        };
+        if survivor_needs_sat_unblock {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+        }
         self.add_individual_to_processing_queue(merge_into_individual_node, calc_alg_context);
         // KONCLUCE_TASK_ALGORITHM_MODEL_STRING_INSTRUCTION — debug-only, omitted.
 

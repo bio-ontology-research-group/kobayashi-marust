@@ -736,8 +736,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     // A cardinality restriction on `super_role` that is in
                     // the label but not yet in the reapply queue
-                    // (docs/HYBRID-CB-HT.md section 23).
-                    if super::satexp_absorb::label_restricts_role_cardinality(
+                    // (docs/HYBRID-CB-HT.md section 23). Skip the label walk
+                    // in O(1) when the ontology has no at-most/at-least
+                    // concept on `super_role`.
+                    if self.role_has_any_atmost_in_ontology(
+                        calc_alg_context.ontology_arenas(),
+                        super_role,
+                    ) && super::satexp_absorb::label_restricts_role_cardinality(
                         calc_alg_context.process_context(),
                         calc_alg_context.ontology_arenas(),
                         *process_indi,
