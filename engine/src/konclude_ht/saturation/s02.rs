@@ -2054,6 +2054,14 @@ impl SaturationTaskHandleAlgorithm {
             copy_atmost,
             calc_alg_context,
         ); // 2032
+        if let Some(entries) = self.critical_log.get(&copy_from_indi_proc_sat_node).cloned() {
+            let log = self.critical_log.entry(indi_proc_sat_node).or_default();
+            for entry in entries {
+                if !log.contains(&entry) {
+                    log.push(entry);
+                }
+            }
+        }
 
         // Clone every queued concept-saturation process linker (2035–2039).
         let mut con_sat_pro_linker_it = calc_alg_context

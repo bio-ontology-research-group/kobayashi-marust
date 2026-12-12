@@ -1169,6 +1169,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         });
                 }
                 self.add_concepts_filtered_to_individual(&[picked], negation, &mut target, calc_alg_context);
+                self.atmost_stale = true;
                 given[i] = true;
             }
         }
@@ -1199,6 +1200,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
             let mut disjunctions = Vec::new();
+            let mut atmosts = Vec::new();
             {
                 let pc = calc_alg_context.process_context();
                 let label = pc.sat_node(probe).reapply_con_sat_label_set;
@@ -1212,9 +1214,36 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let code = arenas.concept(d.get_concept()).get_operator_code();
                     if matches!((d.get_negation(), code), (false, op::CCOR) | (true, op::CCAND)) {
                         disjunctions.push(descriptor);
+                    } else if matches!((d.get_negation(), code), (false, op::CCATMOST) | (true, op::CCATLEAST)) {
+                        atmosts.push(descriptor);
                     }
                     descriptor = d.get_next_concept_desciptor();
                 }
+            }
+            let mut probe_flagged = false;
+            for con_des in atmosts {
+                let mut ancestor_possibly_insufficient = false;
+                let mut successor = SatNodeId::NONE;
+                let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
+                if self.is_critical_atmost_concept_descriptor_insufficient(
+                    con_des,
+                    &mut ancestor_possibly_insufficient,
+                    &mut successor,
+                    &mut creation_roles,
+                    &mut probe,
+                    calc_alg_context,
+                ) {
+                    self.update_direct_not_dependent_adding_individual_status_flags(
+                        probe,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                    probe_flagged = true;
+                    break;
+                }
+            }
+            if probe_flagged {
+                continue;
             }
             for con_des in disjunctions {
                 if self.is_critical_or_concept_descriptor_insufficient(con_des, &mut probe, calc_alg_context) {
@@ -1452,18 +1481,22 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         true
     }
 
-    /// KM extension. An at-most test marks the predecessors its node has at
-    /// that time (`mark_atmost_restricted_ancestors_as_insufficient`). The
-    /// look-ahead creates and extends nodes afterwards, so the marking is
-    /// repeated for the nodes it applied to.
+    /// KM extension. An at-most test runs before `or_lookahead` and `OR_CHOICE`
+    /// add disjuncts (and marks only the predecessors and successors present at
+    /// that time). Adding a disjunct or creating a look-ahead/copy node can push
+    /// an already-tested `≤n R.C` from `< n` to `== n` (making predecessors
+    /// critical) or `> n` (making the node itself insufficient), or add new
+    /// predecessors to an already-tight node. Re-test every non-clashed logged
+    /// at-most node after look-ahead or disjunct-choice expansion.
     pub fn remark_atmost_restricted_ancestors(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
         let nodes: Vec<SatNodeId> = self.critical_log.keys().copied().collect();
         for mut node in nodes {
-            let problematic = calc_alg_context.process_context().sat_node(node).direct_status_flags.has_flags_code(
-                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
-                false,
-            );
-            if !problematic {
+            if calc_alg_context
+                .process_context()
+                .sat_node(node)
+                .indirect_status_flags
+                .has_clashed_flag()
+            {
                 continue;
             }
             for (con_des, _) in self.critical_log[&node].clone() {
@@ -1478,17 +1511,43 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     &mut node,
                     calc_alg_context,
                 ) {
+                    let already_insufficient = calc_alg_context
+                        .process_context()
+                        .sat_node(node)
+                        .direct_status_flags
+                        .has_insufficient_flag();
+                    if !already_insufficient {
+                        self.insufficient_atmost_count += 1;
+                    }
                     self.update_direct_adding_individual_status_flags(
                         node,
                         IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
                         calc_alg_context,
                     );
-                } else if ancestor_possibly_insufficient {
+                    self.set_insufficient_node_occured(calc_alg_context);
+                }
+                let nominal_integrated = calc_alg_context
+                    .process_context()
+                    .sat_node(node)
+                    .has_nominal_integrated();
+                if nominal_integrated {
+                    self.mark_nominal_atmost_restricted_ancestors_as_insufficient(
+                        con_des,
+                        &mut node,
+                        calc_alg_context,
+                    );
+                }
+                if ancestor_possibly_insufficient {
                     self.mark_atmost_restricted_ancestors_as_insufficient(
                         con_des,
                         successor,
                         &creation_roles,
                         &mut node,
+                        calc_alg_context,
+                    );
+                    self.update_direct_adding_individual_status_flags(
+                        node,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
                         calc_alg_context,
                     );
                 }
@@ -1785,8 +1844,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         indi_proc_sat_node: &mut SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if self.or_lookahead && concept_type == CCT_ATMOST {
-            self.critical_log.entry(*indi_proc_sat_node).or_default().push((con_des, concept_type));
+        if concept_type == CCT_ATMOST
+            && (self.or_lookahead || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some())
+        {
+            let log = self.critical_log.entry(*indi_proc_sat_node).or_default();
+            if !log.contains(&(con_des, concept_type)) {
+                log.push((con_des, concept_type));
+            }
         }
         if self.conf_add_critical_concepts_to_queues {
             // STATINC(SATURATIONCRITICALADDCOUNT, calcAlgContext);

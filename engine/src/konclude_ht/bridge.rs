@@ -33440,6 +33440,103 @@ mod tests {
     }
 
     #[test]
+    fn or_choice_retests_atmost_restricted_ancestors_after_disjunct_adds_successor() {
+        let _test_env = crate::test_env::read();
+        // Regression for adversarial review witness r3_08:
+        // N has ≤2 t.C, ∃s1.D1 (1 t-successor), and B1 ⊔ B2 where each disjunct
+        // adds a second t-successor (∃s2.D2 / ∃s2.D3). Before OR_CHOICE runs,
+        // N is not yet CARDINALITYPROPLEMATIC (1 < 2). After OR_CHOICE adds B1
+        // or B2, N has 2 t-successors in C, so predecessor ZZ_BadAnc (∈ C with
+        // s1⁻ to N, disjoint from D1, D2, D3) must be flagged insufficient in
+        // saturation and proven unsatisfiable in completion.
+        let ofn = format!(
+            "{PREFIX}\
+             Declaration(Class(:N)) Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+             Declaration(Class(:C)) Declaration(Class(:D1)) Declaration(Class(:D2))\n\
+             Declaration(Class(:D3)) Declaration(Class(:ZZ_BadAnc))\n\
+             Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))\n\
+             Declaration(ObjectProperty(:t))\n\
+             SubObjectPropertyOf(:s1 :t)\n\
+             SubObjectPropertyOf(:s2 :t)\n\
+             SubClassOf(:D1 :C) SubClassOf(:D2 :C) SubClassOf(:D3 :C)\n\
+             DisjointClasses(:D1 :D2) DisjointClasses(:D1 :D3)\n\
+             DisjointClasses(:ZZ_BadAnc :D1) DisjointClasses(:ZZ_BadAnc :D2)\n\
+             DisjointClasses(:ZZ_BadAnc :D3)\n\
+             SubClassOf(:N ObjectMaxCardinality(2 :t :C))\n\
+             SubClassOf(:N ObjectSomeValuesFrom(:s1 :D1))\n\
+             SubClassOf(:N ObjectUnionOf(:B1 :B2))\n\
+             SubClassOf(:B1 ObjectSomeValuesFrom(:s2 :D2))\n\
+             SubClassOf(:B2 ObjectSomeValuesFrom(:s2 :D3))\n\
+             SubClassOf(:ZZ_BadAnc :C)\n\
+             SubClassOf(:ZZ_BadAnc ObjectSomeValuesFrom(ObjectInverseOf(:s1) :N))\n)"
+        );
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(true));
+        let env = bridge_ofn(&ofn);
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(false));
+        let zz = env.con_id["ZZ_BadAnc"];
+        let n = env.con_id["N"];
+        for trigger_absorb in [true, false] {
+            let res = bridged_classify_opts_with_trigger_absorption(
+                &env.tin,
+                true,
+                true,
+                trigger_absorb,
+            )
+            .expect("classify r3_08");
+            assert!(res.consistent, "trigger_absorb={trigger_absorb}");
+            assert!(
+                res.unsatisfiable.contains(&zz),
+                "trigger_absorb={trigger_absorb}: ZZ_BadAnc must be unsatisfiable"
+            );
+            assert!(
+                !res.unsatisfiable.contains(&n),
+                "trigger_absorb={trigger_absorb}: N must remain satisfiable"
+            );
+        }
+    }
+
+    #[test]
+    fn or_lookahead_probe_flags_inherited_atmost_violation() {
+        let _test_env = crate::test_env::read();
+        // N has ≤2 t.C, two disjoint t-successors (D1, D2 ∈ C), and B1 ⊔ B2.
+        // Disjunct B1 adds a third disjoint t-successor (D3 ∈ C), violating
+        // N's inherited ≤2 t.C inside the B1 lookahead probe, so every N must
+        // satisfy B2 ⊑ E.
+        let ofn = format!(
+            "{PREFIX}\
+             Declaration(Class(:N)) Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+             Declaration(Class(:C)) Declaration(Class(:D1)) Declaration(Class(:D2))\n\
+             Declaration(Class(:D3)) Declaration(Class(:E))\n\
+             Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))\n\
+             Declaration(ObjectProperty(:s3)) Declaration(ObjectProperty(:t))\n\
+             SubObjectPropertyOf(:s1 :t)\n\
+             SubObjectPropertyOf(:s2 :t)\n\
+             SubObjectPropertyOf(:s3 :t)\n\
+             SubClassOf(:D1 :C) SubClassOf(:D2 :C) SubClassOf(:D3 :C)\n\
+             DisjointClasses(:D1 :D2) DisjointClasses(:D1 :D3) DisjointClasses(:D2 :D3)\n\
+             SubClassOf(:N ObjectMaxCardinality(2 :t :C))\n\
+             SubClassOf(:N ObjectSomeValuesFrom(:s1 :D1))\n\
+             SubClassOf(:N ObjectSomeValuesFrom(:s2 :D2))\n\
+             SubClassOf(:N ObjectUnionOf(:B1 :B2))\n\
+             SubClassOf(:B1 ObjectSomeValuesFrom(:s3 :D3))\n\
+             SubClassOf(:B2 :E)\n)"
+        );
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(true));
+        let env = bridge_ofn(&ofn);
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(false));
+        let n = env.con_id["N"];
+        let e = env.con_id["E"];
+        let res = bridged_classify_opts_with_trigger_absorption(&env.tin, true, true, true)
+            .expect("classify lookahead atmost probe");
+        assert!(res.consistent);
+        assert!(!res.unsatisfiable.contains(&n));
+        assert!(
+            res.subsumptions.contains(&(n, e)),
+            "B1 violates inherited ≤2 t.C, so N must be subsumed by E"
+        );
+    }
+
+    #[test]
     fn terminal_separator_individual_retains_native_abox_coverage() {
         let _test_env = crate::test_env::write();
         let ofn = format!("{PREFIX} Declaration(Class(:A)) Declaration(Class(:B)) \

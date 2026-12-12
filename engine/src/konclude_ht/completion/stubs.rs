@@ -741,7 +741,8 @@ impl SatisfiableExpanderCacheHandler {
                     {
                         let cardinality =
                             reapply_concept.get_parameter() - Cint64::from(reapply_negated);
-                        if process_context.node_role_successor_count(individual_node, role)
+                        if process_context
+                            .node_role_successor_count(individual_node, super_role.target)
                             >= cardinality
                         {
                             // `hasInverseSubRole(reapplyRole)` returns true.

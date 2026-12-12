@@ -289,3 +289,33 @@ fn self_cache_fixes_recover_merge1708_under_legacy_encoding() {
         assert_eq!(normalise(&classify(&path, &env)), want, "{route:?}+no_gate");
     }
 }
+
+/// Regression for adversarial review witness `r3_08_stubs733_subrole_count_le2`:
+/// `N ⊑ ≤2 t.C ⊓ ∃s1.D1 ⊓ (B1 ⊔ B2)` with `s1, s2 ⊑ t`, `B1 ⊑ ∃s2.D2`,
+/// `B2 ⊑ ∃s2.D3`, and `ZZ_BadAnc ⊑ C ⊓ ∃s1⁻.N` (disjoint from `D1, D2, D3`).
+/// `ZZ_BadAnc` is unsatisfiable; saturation's `OR_CHOICE` / `or_lookahead`
+/// passes must re-test `CCT_ATMOST` after adding disjuncts so `ZZ_BadAnc` is
+/// never certified satisfiable.
+#[test]
+fn or_choice_and_subrole_atmost_r3_08_finds_zz_bad_anc_unsat() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/r3_08_subrole_atmost_or_choice.ofn");
+    let want_subs: BTreeSet<(String, String)> = [
+        ("D1".into(), "C".into()),
+        ("D2".into(), "C".into()),
+        ("D3".into(), "C".into()),
+    ]
+    .into_iter()
+    .collect();
+    let want_unsat: BTreeSet<String> = ["ZZ_BadAnc".into()].into_iter().collect();
+    let want = (true, want_subs, want_unsat);
+    for extra in [
+        &[][..],
+        &[("KM_ROUTE", "ht_bridge")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_NO_SOURCE_TBOX", "1")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1")][..],
+    ] {
+        let env = with_release(extra);
+        assert_eq!(normalise(&classify(&path, &env)), want, "{extra:?}");
+    }
+}
