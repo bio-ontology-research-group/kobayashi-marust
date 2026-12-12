@@ -306,14 +306,7 @@ pub(super) fn from_exported_model(
 
     let prefixes = prefix_bindings(text).ok()?;
     let expand_tok = |token: &str| -> String {
-        let trimmed = token.trim();
-        if let Some(iri) = trimmed.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            return iri.to_string();
-        }
-        trimmed
-            .split_once(':')
-            .and_then(|(prefix, local)| prefixes.get(prefix).map(|ns| format!("{ns}{local}")))
-            .unwrap_or_else(|| trimmed.to_string())
+        crate::frontend::iri::resolve_token_or_self(token, &prefixes).into_owned()
     };
 
     let mut ind_lookup: HashMap<String, String> = HashMap::new();

@@ -58,7 +58,7 @@ impl PreparedInput<'_> {
     }
 }
 
-fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
+pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     if let Ok(value) = std::env::var("KM_INPUT_FORMAT") {
         if !value.eq_ignore_ascii_case("auto") {
             return InputFormat::parse(&value);

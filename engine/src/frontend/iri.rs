@@ -4,10 +4,178 @@
 //! `local_name` and the `_short_iri` / `_short_owner` maps. The registry is
 //! reset per ontology (`reset_short` in Python; a fresh `IriRegistry` here).
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use crate::fxhash::FxHashMap;
+use super::sexpr::{Node, Parser};
 
 const OWL_THING_IRI: &str = "http://www.w3.org/2002/07/owl#Thing";
 const OWL_NOTHING_IRI: &str = "http://www.w3.org/2002/07/owl#Nothing";
+
+/// The four standard prefixes of OWL 2 Functional-Style Syntax (Table 2).
+pub const STANDARD_PREFIXES: [(&str, &str); 4] = [
+    ("owl", "http://www.w3.org/2002/07/owl#"),
+    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
+    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
+];
+
+/// Return the four standard OWL 2 FSS prefixes (`owl`, `rdf`, `rdfs`, `xsd`).
+pub fn standard_prefixes() -> BTreeMap<String, String> {
+    STANDARD_PREFIXES
+        .iter()
+        .map(|(name, iri)| ((*name).to_owned(), (*iri).to_owned()))
+        .collect()
+}
+
+/// Parse leading `Prefix(p:=<base>)` declarations from `parser`, initialized
+/// with the four standard OWL 2 FSS prefixes.
+pub fn parse_prefixes_from_parser(parser: &mut Parser<'_>) -> Result<BTreeMap<String, String>, String> {
+    let mut prefixes = standard_prefixes();
+    while parser.peek() == Some("Prefix") {
+        let Node::List(_, args) = parser.parse()? else {
+            return Err("invalid OWL 2 DL input: expected Prefix(...) declaration".into());
+        };
+        let parts: Option<Vec<_>> = args.iter().map(Node::as_atom).collect();
+        if let Some(parts) = parts {
+            let definition = parts.concat();
+            if let Some((prefix, iri)) = definition.split_once(":=") {
+                if let Some(iri) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+                    prefixes.insert(prefix.to_owned(), iri.to_owned());
+                }
+            }
+        }
+    }
+    Ok(prefixes)
+}
+
+/// Parse leading `Prefix(p:=<base>)` declarations from a Functional-Syntax
+/// document, initialized with the four standard OWL 2 FSS prefixes.
+pub fn parse_prefixes(text: &str) -> Result<BTreeMap<String, String>, String> {
+    let mut parser = Parser::new(text);
+    parse_prefixes_from_parser(&mut parser)
+}
+
+/// Resolve a parsed OWL 2 Functional-Syntax IRI token (`<FullIRI>` or
+/// `prefix:local`) to its full IRI string (without angle brackets).
+///
+/// Strictly distinguishes `<FullIRI>` (returned verbatim, never prefix-expanded,
+/// even if its scheme matches a declared or standard prefix such as `<owl:Thing>`
+/// or `<tag:P>`) from abbreviated `prefix:local` names. Returns `None` for
+/// literals, language tags, `^^` datatype suffixes, blank nodes (`_:...`),
+/// prefix-declaration assignments (`p:=...`), bare keywords, and undeclared
+/// prefixes.
+pub fn resolve_token<'a>(
+    token: &'a str,
+    prefixes: &BTreeMap<String, String>,
+) -> Option<Cow<'a, str>> {
+    let raw = token.trim();
+    if let Some(iri) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        return Some(Cow::Borrowed(iri));
+    }
+    if raw.is_empty()
+        || raw.starts_with(['"', '@'])
+        || raw.starts_with("_:")
+        || raw.starts_with("^^")
+    {
+        return None;
+    }
+    let (prefix, local) = raw.split_once(':')?;
+    if local.starts_with('=') {
+        return None;
+    }
+    let base = prefixes.get(prefix)?;
+    Some(Cow::Owned(format!("{base}{local}")))
+}
+
+/// Like [`resolve_token`], stripping a leading `^^` literal-datatype marker first.
+pub fn resolve_datatype_token<'a>(
+    token: &'a str,
+    prefixes: &BTreeMap<String, String>,
+) -> Option<Cow<'a, str>> {
+    let raw = token.trim();
+    let body = raw.strip_prefix("^^").unwrap_or(raw);
+    resolve_token(body, prefixes)
+}
+
+/// Like [`resolve_token`], returning the trimmed token itself when it cannot be
+/// resolved as a `<FullIRI>` or declared `prefix:local`.
+pub fn resolve_token_or_self<'a>(
+    token: &'a str,
+    prefixes: &BTreeMap<String, String>,
+) -> Cow<'a, str> {
+    resolve_token(token, prefixes).unwrap_or_else(|| Cow::Borrowed(token.trim()))
+}
+
+/// Zero-allocation check whether a parsed IRI token resolves to `target`
+/// (without angle brackets), distinguishing `<FullIRI>` from `prefix:local`.
+pub fn resolve_equals(
+    token: &str,
+    prefixes: &BTreeMap<String, String>,
+    target: &str,
+) -> bool {
+    let raw = token.trim();
+    if let Some(iri) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        return iri == target;
+    }
+    if raw.is_empty()
+        || raw.starts_with(['"', '@'])
+        || raw.starts_with("_:")
+        || raw.starts_with("^^")
+    {
+        return raw == target;
+    }
+    if let Some((prefix, local)) = raw.split_once(':') {
+        if !local.starts_with('=') {
+            if let Some(base) = prefixes.get(prefix) {
+                return target.strip_prefix(base.as_str()) == Some(local);
+            }
+        }
+    }
+    raw == target
+}
+
+/// Resolve a parsed IRI token using a prefix lookup whose keys include the
+/// trailing colon (e.g. `"owl:"`, `":"`), as produced by `source_locality::Scan`.
+/// Strictly distinguishes `<FullIRI>` from `prefix:local`.
+pub fn resolve_token_with_lookup<'a, 'b>(
+    token: &'a str,
+    lookup_prefix_with_colon: impl Fn(&str) -> Option<&'b str>,
+) -> Option<Cow<'a, str>> {
+    let raw = token.trim();
+    if let Some(inner) = raw.strip_prefix('<') {
+        return Some(Cow::Borrowed(inner.strip_suffix('>').unwrap_or(inner)));
+    }
+    let first = *raw.as_bytes().first()?;
+    if first == b'"'
+        || first == b'^'
+        || first == b'@'
+        || first.is_ascii_digit()
+        || first == b'-'
+        || first == b'+'
+        || raw.starts_with("_:")
+    {
+        return None;
+    }
+    let colon = raw.find(':')?;
+    let (pre, local) = (&raw[..=colon], &raw[colon + 1..]);
+    if local.starts_with('=') {
+        return None;
+    }
+    if let Some(base) = lookup_prefix_with_colon(pre) {
+        return Some(Cow::Owned(format!("{base}{local}")));
+    }
+    let builtin = match pre {
+        "owl:" => "http://www.w3.org/2002/07/owl#",
+        "rdf:" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        "rdfs:" => "http://www.w3.org/2000/01/rdf-schema#",
+        "xsd:" => "http://www.w3.org/2001/XMLSchema#",
+        "xml:" => "http://www.w3.org/XML/1998/namespace",
+        _ => return None,
+    };
+    Some(Cow::Owned(format!("{builtin}{local}")))
+}
 
 /// Return KM's canonical spelling for an actual OWL top/bottom IRI.
 ///
@@ -469,5 +637,35 @@ mod borrowed_lookup_tests {
             assert_eq!(registry.full_iri(internal), iri);
         }
         assert!(!registry.is_named_iri("owl:Thing"));
+    }
+
+    #[test]
+    fn unified_resolver_distinguishes_full_iris_from_prefixed_names() {
+        let _test_env = crate::test_env::read();
+        let src = "Prefix(:=<http://ex.org/w#>)\nPrefix(tag:=<http://ex.org/w#>)\nOntology()";
+        let prefixes = parse_prefixes(src).unwrap();
+        assert_eq!(resolve_token(":P", &prefixes).as_deref(), Some("http://ex.org/w#P"));
+        assert_eq!(resolve_token("tag:P", &prefixes).as_deref(), Some("http://ex.org/w#P"));
+        assert_eq!(resolve_token("<tag:P>", &prefixes).as_deref(), Some("tag:P"));
+        assert_eq!(resolve_token("<owl:Thing>", &prefixes).as_deref(), Some("owl:Thing"));
+        assert_eq!(
+            resolve_token("owl:Thing", &prefixes).as_deref(),
+            Some("http://www.w3.org/2002/07/owl#Thing")
+        );
+        assert!(resolve_equals("owl:Thing", &prefixes, OWL_THING_IRI));
+        assert!(!resolve_equals("<owl:Thing>", &prefixes, OWL_THING_IRI));
+        assert!(resolve_equals("<owl:Thing>", &prefixes, "owl:Thing"));
+        assert!(resolve_equals("<tag:P>", &prefixes, "tag:P"));
+        assert!(!resolve_equals("<tag:P>", &prefixes, "http://ex.org/w#P"));
+        assert_eq!(resolve_token("_:b0", &prefixes), None);
+        assert_eq!(resolve_token("\"tag:P\"", &prefixes), None);
+        assert_eq!(
+            resolve_datatype_token("^^xsd:integer", &prefixes).as_deref(),
+            Some("http://www.w3.org/2001/XMLSchema#integer")
+        );
+        assert_eq!(
+            resolve_datatype_token("^^<xsd:integer>", &prefixes).as_deref(),
+            Some("xsd:integer")
+        );
     }
 }

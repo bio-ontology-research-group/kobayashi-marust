@@ -525,31 +525,13 @@ struct Builder<'p> {
 
 impl Builder<'_> {
     fn resolve<'a>(&self, tok: &'a str) -> Option<std::borrow::Cow<'a, str>> {
-        if let Some(inner) = tok.strip_prefix('<') {
-            return Some(std::borrow::Cow::Borrowed(inner.strip_suffix('>').unwrap_or(inner)));
-        }
-        let c = *tok.as_bytes().first()?;
-        if c == b'"' || c == b'^' || c == b'@' || c.is_ascii_digit() || c == b'-' || c == b'+'
-            || tok.starts_with("_:")
-        {
-            return None;
-        }
-        let p = tok.find(':')?;
-        let (pre, local) = (&tok[..=p], &tok[p + 1..]);
-        for (name, iri) in self.prefixes.iter().rev() {
-            if name == pre {
-                return Some(std::borrow::Cow::Owned(format!("{iri}{local}")));
-            }
-        }
-        let builtin = match pre {
-            "owl:" => OWL,
-            "rdf:" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-            "rdfs:" => "http://www.w3.org/2000/01/rdf-schema#",
-            "xsd:" => "http://www.w3.org/2001/XMLSchema#",
-            "xml:" => "http://www.w3.org/XML/1998/namespace",
-            _ => return None,
-        };
-        Some(std::borrow::Cow::Owned(format!("{builtin}{local}")))
+        crate::frontend::iri::resolve_token_with_lookup(tok, |pre| {
+            self.prefixes
+                .iter()
+                .rev()
+                .find(|(name, _)| name == pre)
+                .map(|(_, iri)| iri.as_str())
+        })
     }
 
     // Pure admission: never intern symbols or alter producer/locality ordering.

@@ -172,19 +172,45 @@ fn canonicalize_entity_spellings(text: &str, full_names: bool) -> Result<Cow<'_,
     }
 
     let mut respell: FxHashMap<&str, String> = FxHashMap::default();
+    let mut full_after: FxHashSet<String> = seen.full.iter().map(|s| (*s).to_owned()).collect();
     for (&spelling, id) in &seen.spellings {
         let Some(id) = id else { continue };
         let (iri, count) = &seen.iris[*id as usize];
         if full_names || seen.full.contains(spelling) {
             // `<p:x>` is the IRI `p:x`, not the expansion of `p:x`.
+            full_after.insert(iri.clone());
             respell.insert(spelling, format!("<{iri}>"));
         } else if let Some((name, ns)) = STANDARD.iter().find(|(_, ns)| iri.starts_with(ns)) {
             let standard = format!("{name}:{}", &iri[ns.len()..]);
-            if spelling != standard {
+            if seen.full.contains(standard.as_str()) {
+                full_after.insert(iri.clone());
+                respell.insert(spelling, format!("<{iri}>"));
+            } else if spelling != standard {
                 respell.insert(spelling, standard);
             }
         } else if *count > 1 || seen.full.contains(iri.as_str()) {
+            full_after.insert(iri.clone());
             respell.insert(spelling, format!("<{iri}>"));
+        }
+    }
+    // Fixpoint: if a respelled `<iri>` (e.g. `<urn:x#B>` from `a:B` + `b:B`)
+    // has the same spelling text as another abbreviated IRI `urn:x#B` in this
+    // document, respell that abbreviated IRI to its full form too so the
+    // bracket-stripping IRI registry cannot merge them.
+    loop {
+        let mut changed = false;
+        for (&spelling, id) in &seen.spellings {
+            let Some(id) = id else { continue };
+            let (iri, _) = &seen.iris[*id as usize];
+            let current_spelling = respell.get(spelling).map(String::as_str).unwrap_or(spelling);
+            if !current_spelling.starts_with('<') && full_after.contains(current_spelling) {
+                full_after.insert(iri.clone());
+                respell.insert(spelling, format!("<{iri}>"));
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
         }
     }
     if respell.is_empty() {
@@ -227,6 +253,108 @@ fn canonicalize_entity_spellings(text: &str, full_names: bool) -> Result<Cow<'_,
     }
     out.push_str(&text[copied..]);
     Ok(Cow::Owned(out))
+}
+
+/// True iff `iri` has the shape `prefix:local` where `!local.starts_with("//")`
+/// and `prefix` is a key in `prefixes` (so naive post-hoc expansion of a
+/// bracket-stripped printed name would mis-expand `<iri>`).
+fn collides_with_prefix_map(iri: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    let Some((prefix, local)) = iri.split_once(':') else {
+        return false;
+    };
+    !local.starts_with("//") && prefixes.contains_key(prefix)
+}
+
+/// Fast-path test: true iff `text` might contain a full IRI `<p:local>`
+/// (without `//`) for some prefix `p` in `prefixes`, OR some prefix binding's
+/// base IRI could expand an abbreviated name into a colliding `<p:local>`.
+fn may_have_verbatim_collision(text: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    for base in prefixes.values() {
+        if !base.contains(':') || collides_with_prefix_map(base, prefixes) {
+            return true;
+        }
+    }
+    for prefix in prefixes.keys() {
+        let needle = format!("<{prefix}:");
+        let mut from = 0usize;
+        while let Some(offset) = text[from..].find(&needle) {
+            let after = from + offset + needle.len();
+            if !text[after..].starts_with("//") {
+                return true;
+            }
+            from = after;
+        }
+    }
+    false
+}
+
+/// Exact set of printed `source`-mode names in `canonicalize(text)` that denote
+/// full IRIs `<iri>` (never to be prefix-expanded) whose text starts with a
+/// declared or standard prefix `p:` (without `//`).
+///
+/// Uses the exact same logical-position AST walk as [`canonicalize`] (skipping
+/// annotations and ontology/version IRIs), and returns an empty set without
+/// parsing when neither `<p:` (non-`//`) nor a colliding prefix base exists.
+pub(crate) fn verbatim_source_names(
+    text: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> Result<std::collections::HashSet<String>, String> {
+    let mut verbatim = std::collections::HashSet::new();
+    if prefixes.is_empty() || !may_have_verbatim_collision(text, prefixes) {
+        return Ok(verbatim);
+    }
+    let canonical = canonicalize(text)?;
+    let mut parser = Parser::new(&canonical);
+    while parser.peek() == Some("Prefix") {
+        parser.parse()?;
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return Err("verbatim source names: missing Ontology(".into());
+    }
+    fn collect_full<'a>(
+        node: &Node<'a>,
+        prefixes: &BTreeMap<String, String>,
+        out: &mut std::collections::HashSet<String>,
+    ) {
+        match node {
+            Node::List(
+                "Annotation"
+                | "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange",
+                _,
+            ) => {}
+            Node::List(_, args) => {
+                for arg in args {
+                    collect_full(arg, prefixes, out);
+                }
+            }
+            Node::Atom(token) => {
+                let body = token.strip_prefix("^^").unwrap_or(token);
+                if let Some(iri) = body.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+                    if collides_with_prefix_map(iri, prefixes) {
+                        out.insert(iri.to_owned());
+                    }
+                    let unescaped = super::lenient::unescape_iri(iri);
+                    if unescaped.as_ref() != iri
+                        && collides_with_prefix_map(unescaped.as_ref(), prefixes)
+                    {
+                        out.insert(unescaped.into_owned());
+                    }
+                }
+            }
+        }
+    }
+    while parser.peek() != Some(")") {
+        if parser.peek().is_none() {
+            return Err("verbatim source names: unterminated Ontology".into());
+        }
+        if let node @ Node::List(_, _) = parser.parse()? {
+            collect_full(&node, prefixes, &mut verbatim);
+        }
+    }
+    Ok(verbatim)
 }
 
 /// Canonicalize nonstandard abbreviated spellings of six semantic constants.

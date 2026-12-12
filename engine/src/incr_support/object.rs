@@ -34,9 +34,10 @@ fn iri(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> Option<String> {
     if let Some(full) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
         return (!full.is_empty() && full.contains(':')).then(|| full.to_owned());
     }
-    let (prefix, local) = raw.split_once(':')?;
-    let base = prefixes.get(&format!("{prefix}:"))?;
-    (!local.is_empty()).then(|| format!("{base}{local}"))
+    let (_, local) = raw.split_once(':')?;
+    if local.is_empty() { return None; }
+    crate::frontend::iri::resolve_token_with_lookup(raw, |pre| prefixes.get(pre).map(String::as_str))
+        .map(|s| s.into_owned())
 }
 fn role(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> Option<String> {
     let name = iri(node, prefixes)?;

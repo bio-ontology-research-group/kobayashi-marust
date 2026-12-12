@@ -21,13 +21,7 @@ impl PropertyKinds {
         // builtin properties have a spelling-independent interpretation here.
         if !matches!(token, "owl:topObjectProperty" | "owl:bottomObjectProperty"
             | "owl:topDataProperty" | "owl:bottomDataProperty") { return None; }
-        for (prefix, base) in [("owl:", "http://www.w3.org/2002/07/owl#"),
-            ("rdf:", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-            ("rdfs:", "http://www.w3.org/2000/01/rdf-schema#"),
-            ("xsd:", "http://www.w3.org/2001/XMLSchema#")] {
-            if let Some(local) = token.strip_prefix(prefix) { return Some(format!("{base}{local}")); }
-        }
-        None
+        super::iri::resolve_token(token, &super::iri::standard_prefixes()).map(|iri| iri.into_owned())
     }
     fn role(node: &Node<'_>, names: &mut BTreeSet<String>) -> bool {
         match node {

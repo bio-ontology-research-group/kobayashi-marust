@@ -93,36 +93,12 @@ const STANDARD_PREFIXES: [(&str, &str); 4] = [
 /// The prefix map of a document: its `Prefix` declarations and the four
 /// standard prefixes.
 pub(crate) fn prefixes(text: &str) -> Result<BTreeMap<String, String>, String> {
-    let mut prefixes: BTreeMap<_, _> = STANDARD_PREFIXES.iter()
-        .map(|(name, iri)| ((*name).to_owned(), (*iri).to_owned())).collect();
-    let mut parser = Parser::new(text);
-    while parser.peek() == Some("Prefix") {
-        let Node::List(_, args) = parser.parse()? else {
-            return Err("invalid OWL 2 DL input: expected Prefix(...) declaration".into());
-        };
-        let parts: Option<Vec<_>> = args.iter().map(Node::as_atom).collect();
-        if let Some(parts) = parts {
-            let definition = parts.concat();
-            if let Some((prefix, iri)) = definition.split_once(":=") {
-                if let Some(iri) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-                    prefixes.insert(prefix.to_owned(), iri.to_owned());
-                }
-            }
-        }
-    }
-    Ok(prefixes)
+    super::iri::parse_prefixes(text)
 }
 
 /// `expand(datatype, prefixes) == target`, without building the expansion.
 fn expands_to(datatype: &str, prefixes: &BTreeMap<String, String>, target: &str) -> bool {
-    if let Some(iri) = datatype.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-        iri == target
-    } else if let Some((prefix, local)) = datatype.split_once(':') {
-        match prefixes.get(prefix) {
-            Some(base) => target.strip_prefix(base.as_str()) == Some(local),
-            None => datatype == target,
-        }
-    } else { datatype == target }
+    super::iri::resolve_equals(datatype, prefixes, target)
 }
 
 /// The object-property restrictions of OWL 2 DL alone: simple properties and
@@ -132,11 +108,7 @@ pub(crate) fn check_roles(text: &str, prefixes: &BTreeMap<String, String>) -> Re
 }
 
 pub(crate) fn expand(datatype: &str, prefixes: &BTreeMap<String, String>) -> String {
-    if let Some(iri) = datatype.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-        iri.to_owned()
-    } else if let Some((prefix, local)) = datatype.split_once(':') {
-        prefixes.get(prefix).map(|base| format!("{base}{local}")).unwrap_or_else(|| datatype.to_owned())
-    } else { datatype.to_owned() }
+    super::iri::resolve_token_or_self(datatype, prefixes).into_owned()
 }
 
 /// Check the implemented source constraints, retaining DL-safe rule axioms.

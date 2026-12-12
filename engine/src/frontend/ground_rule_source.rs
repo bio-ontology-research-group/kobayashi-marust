@@ -36,6 +36,7 @@ fn render(node: &Node<'_>) -> String {
 /// that spelling, and with the prefix declarations of `source` that `text`
 /// lacks. Quoted literals are copied unchanged.
 fn respell_as_source(text: &str, source: &str) -> String {
+    let mut prefix_map: std::collections::BTreeMap<String, String> = Default::default();
     let mut prefixes: Vec<(String, String, String)> = Vec::new();
     let mut parser = Parser::new(source);
     while parser.peek() == Some("Prefix") {
@@ -46,6 +47,7 @@ fn respell_as_source(text: &str, source: &str) -> String {
         let Some(definition) = parts.map(|p| p.concat()) else { continue };
         if let Some((prefix, value)) = definition.split_once(":=") {
             if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                prefix_map.insert(prefix.to_string(), iri.to_string());
                 prefixes.push((prefix.to_string(), iri.to_string(), declaration));
             }
         }
@@ -53,21 +55,40 @@ fn respell_as_source(text: &str, source: &str) -> String {
     let mut spelled: std::collections::HashMap<String, Option<String>> = Default::default();
     for token in super::sexpr::tokens(source) {
         if token.starts_with('"') || token.starts_with('<') { continue }
-        let Some((prefix, local)) = token.split_once(':') else { continue };
-        if local.starts_with('=') { continue }
-        let Some((_, ns, _)) = prefixes.iter().find(|(p, _, _)| p == prefix) else { continue };
-        let entry = spelled.entry(format!("{ns}{local}")).or_insert_with(|| Some(token.to_string()));
+        let Some(full) = super::iri::resolve_token(token, &prefix_map) else { continue };
+        let entry = spelled.entry(full.into_owned()).or_insert_with(|| Some(token.to_string()));
         if entry.as_deref() != Some(token) { *entry = None }
     }
-    // An IRI the source also writes in full keeps its full form.
+    // An IRI the source also writes in full keeps its full form, and any
+    // abbreviated spelling `p:x` that collides with a full IRI `<p:x>` keeps
+    // its full form too.
+    let mut full_iris: std::collections::HashSet<&str> = Default::default();
     for token in super::sexpr::tokens(source) {
         if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
+            full_iris.insert(iri);
             if let Some(entry) = spelled.get_mut(iri) { *entry = None }
         }
     }
+    for entry in spelled.values_mut() {
+        if entry.as_deref().is_some_and(|tok| full_iris.contains(tok)) {
+            *entry = None;
+        }
+    }
+    let existing_prefixes = {
+        let mut p = Parser::new(text);
+        let mut declared: std::collections::HashSet<String> = Default::default();
+        while p.peek() == Some("Prefix") {
+            let Ok(Node::List(_, args)) = p.parse() else { break };
+            let Some(parts): Option<Vec<&str>> = args.iter().map(Node::as_atom).collect() else { continue };
+            if let Some((prefix, _)) = parts.concat().split_once(":=") {
+                declared.insert(prefix.to_string());
+            }
+        }
+        declared
+    };
     let mut out = String::with_capacity(text.len());
     for (prefix, _, declaration) in &prefixes {
-        if !text.contains(&format!("Prefix({prefix}:=")) {
+        if !existing_prefixes.contains(prefix.as_str()) {
             out.push_str(declaration);
             out.push('\n');
         }

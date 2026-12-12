@@ -396,30 +396,21 @@ fn variable<'a>(node: &Node<'a>) -> Option<&'a str> {
 }
 
 struct Names {
-    prefixes: Vec<(String, String)>,
+    prefixes: BTreeMap<String, String>,
 }
 
 impl Names {
+    fn parse(parser: &mut Parser<'_>) -> Result<Self, String> {
+        let mut prefixes = super::iri::parse_prefixes_from_parser(parser)?;
+        prefixes
+            .entry("swrlb".to_string())
+            .or_insert_with(|| "http://www.w3.org/2003/11/swrlb#".to_string());
+        Ok(Names { prefixes })
+    }
+
     /// The full IRI of an entity token (`<iri>` or a prefixed name).
     fn full(&self, token: &str) -> String {
-        if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            return iri.to_string();
-        }
-        if let Some((prefix, local)) = token.split_once(':') {
-            if let Some((_, ns)) = self.prefixes.iter().find(|(p, _)| p == prefix) {
-                return format!("{ns}{local}");
-            }
-            let builtin = match prefix {
-                "owl" => "http://www.w3.org/2002/07/owl#",
-                "rdf" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "rdfs" => "http://www.w3.org/2000/01/rdf-schema#",
-                "xsd" => "http://www.w3.org/2001/XMLSchema#",
-                "swrlb" => "http://www.w3.org/2003/11/swrlb#",
-                _ => "",
-            };
-            if !builtin.is_empty() { return format!("{builtin}{local}"); }
-        }
-        token.to_string()
+        super::iri::resolve_token_or_self(token, &self.prefixes).into_owned()
     }
 }
 
@@ -684,17 +675,7 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
 
 fn rewrite(text: &str) -> Result<Option<String>, String> {
     let mut parser = Parser::new(text);
-    let mut names = Names { prefixes: Vec::new() };
-    while parser.peek() == Some("Prefix") {
-        let Node::List(_, args) = parser.parse()? else { return Err("malformed Prefix".into()) };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let declaration = parts.ok_or("malformed Prefix")?.concat();
-        if let Some((prefix, value)) = declaration.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                names.prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
+    let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return Err("no Ontology".into());
     }

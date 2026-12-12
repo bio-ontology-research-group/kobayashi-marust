@@ -28,13 +28,6 @@ use super::conformance::datatypes::builtin as is_builtin_datatype;
 use super::parse::{glue_literal, strip_annotations};
 use super::sexpr::{tokens, Node, Parser};
 
-const STANDARD_PREFIXES: [(&str, &str); 4] = [
-    ("owl", "http://www.w3.org/2002/07/owl#"),
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
-];
-
 const RESERVED_NAMESPACES: [&str; 4] = [
     "http://www.w3.org/2001/XMLSchema#",
     "http://www.w3.org/2002/07/owl#",
@@ -97,15 +90,7 @@ impl<'a> Spans<'a> {
 }
 
 fn expand_iri(token: &str, prefixes: &BTreeMap<String, String>) -> String {
-    if let Some(full) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-        return full.to_string();
-    }
-    if let Some((prefix, local)) = token.split_once(':') {
-        if let Some(ns) = prefixes.get(prefix) {
-            return format!("{ns}{local}");
-        }
-    }
-    token.to_string()
+    super::iri::resolve_token_or_self(token, prefixes).into_owned()
 }
 
 fn canonical_range(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> String {
@@ -598,24 +583,7 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
         return Ok(Cow::Borrowed(text));
     }
     let mut parser = Parser::new(text);
-    let mut prefixes: BTreeMap<String, String> = STANDARD_PREFIXES
-        .iter()
-        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-        .collect();
-    while parser.peek() == Some("Prefix") {
-        let Node::List("Prefix", args) = parser.parse()? else {
-            return Err("datatype-definition rewrite: malformed Prefix".into());
-        };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let def = parts
-            .ok_or("datatype-definition rewrite: non-atom Prefix")?
-            .concat();
-        if let Some((prefix, value)) = def.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                prefixes.insert(prefix.to_string(), iri.to_string());
-            }
-        }
-    }
+    let prefixes = super::iri::parse_prefixes_from_parser(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return Ok(Cow::Borrowed(text));
     }

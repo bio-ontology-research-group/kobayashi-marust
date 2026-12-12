@@ -6,8 +6,8 @@ type Prefixes=BTreeMap<String,String>;
 fn canonical(s:&str,p:&Prefixes)->String {
     if let Some(t)=s.strip_prefix("^^") {return format!("^^{}",canonical(t,p));}
     if s.starts_with('<') || s.starts_with('"') {return s.into();}
-    if let Some((prefix,local))=s.split_once(':') {
-        if let Some(base)=p.get(prefix) {return format!("<{base}{local}>");}
+    if let Some(iri) = super::iri::resolve_token(s, p) {
+        return format!("<{iri}>");
     }
     s.into()
 }

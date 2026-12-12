@@ -196,22 +196,9 @@ fn individuals_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     }
 }
 
-/// The `Prefix(p:=<ns>)` bindings of an OFN document.
+/// The `Prefix(p:=<ns>)` bindings of an OFN document (plus standard prefixes).
 pub(super) fn prefix_bindings(text: &str) -> Result<BTreeMap<String, String>, OrchestrateError> {
-    let mut parser = sexpr::Parser::new(text);
-    let mut prefixes = BTreeMap::new();
-    while parser.peek() == Some("Prefix") {
-        let node = parser.parse().map_err(OrchestrateError::InvalidOntology)?;
-        let Node::List(_, args) = node else { break };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let Some(definition) = parts.map(|p| p.concat()) else { continue };
-        if let Some((prefix, value)) = definition.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                prefixes.insert(prefix.to_string(), iri.to_string());
-            }
-        }
-    }
-    Ok(prefixes)
+    crate::frontend::iri::parse_prefixes(text).map_err(OrchestrateError::InvalidOntology)
 }
 
 /// The source after the classifier's own spelling canonicalization
@@ -243,13 +230,7 @@ pub(super) fn canonical_source(text: &str) -> Result<String, OrchestrateError> {
 pub(super) fn check_one_spelling(canonical: &str, tokens: &[String], what: &str) -> Result<(), OrchestrateError> {
     let prefixes = prefix_bindings(canonical)?;
     let expand = |token: &str| -> String {
-        if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            return iri.to_string();
-        }
-        token
-            .split_once(':')
-            .and_then(|(prefix, local)| prefixes.get(prefix).map(|ns| format!("{ns}{local}")))
-            .unwrap_or_else(|| token.to_string())
+        crate::frontend::iri::resolve_token_or_self(token, &prefixes).into_owned()
     };
     let mut spelling_of: BTreeMap<String, &str> = BTreeMap::new();
     for token in tokens {
@@ -453,26 +434,13 @@ struct NominalFreeScan<'a> {
 
 impl<'a> NominalFreeScan<'a> {
     fn owl_token(&self, token: &str) -> OwlToken {
-        let local: String = if let Some(inner) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            match inner.strip_prefix(OWL_NS) {
-                Some(local) => local.to_string(),
-                None => return OwlToken::NotOwl,
-            }
-        } else if let Some((prefix, local)) = token.split_once(':') {
-            let ns = match self.prefixes.get(prefix) {
-                Some(ns) => ns.as_str(),
-                None if prefix == "owl" => OWL_NS,
-                None => return OwlToken::NotOwl,
-            };
-            let full = format!("{ns}{local}");
-            match full.strip_prefix(OWL_NS) {
-                Some(local) => local.to_string(),
-                None => return OwlToken::NotOwl,
-            }
-        } else {
+        let Some(full) = crate::frontend::iri::resolve_token(token, &self.prefixes) else {
             return OwlToken::NotOwl;
         };
-        match local.as_str() {
+        let Some(local) = full.strip_prefix(OWL_NS) else {
+            return OwlToken::NotOwl;
+        };
+        match local {
             "Thing" => OwlToken::Thing,
             "Nothing" => OwlToken::Nothing,
             "topObjectProperty" => OwlToken::TopObjectProperty,
@@ -1976,13 +1944,11 @@ fn singleton_domain_individual(text: &str, individuals: &[String]) -> Option<Str
     }
     let prefixes = prefix_bindings(text).ok()?;
     let is_thing = |token: &str| {
-        if is_top_class_token(token) {
-            return true;
-        }
-        let Some((prefix, local)) = token.split_once(':') else { return false };
-        prefixes
-            .get(prefix)
-            .is_some_and(|ns| format!("{ns}{local}") == format!("{OWL_NS}Thing"))
+        crate::frontend::iri::resolve_equals(
+            token,
+            &prefixes,
+            "http://www.w3.org/2002/07/owl#Thing",
+        )
     };
     let mut found: Option<String> = None;
     let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
