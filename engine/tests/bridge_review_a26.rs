@@ -251,7 +251,7 @@ const NONTERM_EXTRA_CONFIGS: &[(&str, &[(&str, &str)])] = &[
         "ht_bridge+no_sat_cached_succ_absorp",
         &[
             ("KM_ROUTE", "ht_bridge"),
-            ("KM_HT_NO_SAT_CACHED_SUCC_ABSORP", "1"),
+            ("KM_HT_NO_SAT_CACHED_SUCCESSOR_ABSORPTION", "1"),
         ],
     ),
     (
@@ -259,7 +259,7 @@ const NONTERM_EXTRA_CONFIGS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("KM_ROUTE", "ht_bridge"),
             ("KM_HT_NO_SATURATION", "1"),
-            ("KM_HT_NO_SAT_CACHED_SUCC_ABSORP", "1"),
+            ("KM_HT_NO_SAT_CACHED_SUCCESSOR_ABSORPTION", "1"),
         ],
     ),
 ];
@@ -493,5 +493,92 @@ Ontology(<http://example.org/a27#d2b_late_card_bump>
 )",
         &["A", "C"],
         &[],
+    );
+}
+
+#[test]
+fn a27_d2b_forall_resolution_no_pingpong() {
+    // Regression for s08/s06 ping-pong when `update_role_all_concepts_extensions`
+    // resolves a forwarded functional successor to a richer node and deactivates
+    // the original entry while `anc` holds ∀inv(r2).C.
+    check_inline_all_routes(
+        "d2b_forall_no_pingpong",
+        "Prefix(:=<http://example.org/a27rand#>)
+Ontology(<http://example.org/a27rand#a27_f3_0764>
+  Declaration(Class(:K0))
+  Declaration(Class(:K1))
+  Declaration(Class(:K2))
+  Declaration(Class(:K3))
+  Declaration(Class(:K4))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:q))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:s))
+  FunctionalObjectProperty(:f)
+  FunctionalObjectProperty(:q)
+  SubObjectPropertyOf(:r1 :f)
+  SubObjectPropertyOf(:r2 :f)
+  SubObjectPropertyOf(:r2 :s)
+  SubObjectPropertyOf(:s ObjectInverseOf(:q))
+  SubObjectPropertyOf(:r1 :s)
+  SubClassOf(:K1 ObjectSomeValuesFrom(ObjectInverseOf(:f) :K1))
+  SubClassOf(:K1 ObjectSomeValuesFrom(:r2 :K1))
+  SubClassOf(:K1 ObjectAllValuesFrom(ObjectInverseOf(:r2) ObjectComplementOf(:K1)))
+  SubClassOf(:K4 ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectMinCardinality(2 ObjectInverseOf(:r2) :K4)))
+  SubClassOf(:K1 ObjectIntersectionOf(ObjectAllValuesFrom(ObjectInverseOf(:f) :K4) ObjectAllValuesFrom(:q :K4)))
+)",
+        &["K1", "K4"],
+        &[],
+    );
+}
+
+#[test]
+fn a27_value_singleton_opt_b4_blocking() {
+    // Regression for `a14_r1/l_0167`: a `DataHasValue` value-singleton carrier
+    // merged to depth <= pred.depth must qualify as a nominal successor in
+    // OPT B4 so A-blocking still terminates.
+    check_inline_all_routes(
+        "value_singleton_opt_b4",
+        "Prefix(:=<http://example.org/a14r1#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a14r1/l_0167>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(Class(:C6))
+  Declaration(Class(:C7))
+  Declaration(Class(:C8))
+  Declaration(Class(:C9))
+  Declaration(ObjectProperty(:h0))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(DataProperty(:d0))
+  DisjointClasses(:C1 :C4)
+  DisjointClasses(:C6 :C3)
+  DisjointClasses(:C0 :C8)
+  EquivalentClasses(:C0 ObjectMinCardinality(2 :r1 :C3))
+  EquivalentClasses(:C1 DataMaxCardinality(1 :d0 xsd:integer))
+  SubClassOf(:C2 ObjectComplementOf(:C0))
+  SubClassOf(:C2 ObjectUnionOf(:C5 :C8))
+  SubClassOf(:C2 ObjectExactCardinality(2 :r0 :C3))
+  SubClassOf(:C7 ObjectAllValuesFrom(ObjectInverseOf(:h0) :C7))
+  SubClassOf(:C1 ObjectComplementOf(ObjectMinCardinality(1 :h0 :C2)))
+  SubClassOf(:C1 ObjectExactCardinality(1 :h0))
+  SubClassOf(:C8 DataHasValue(:d0 \"a\"^^xsd:string))
+  SubClassOf(:C8 ObjectAllValuesFrom(:h0 ObjectUnionOf(:C1 :C5)))
+  SubClassOf(:C2 ObjectMaxCardinality(1 ObjectInverseOf(:r0) :C3))
+  SubClassOf(:C1 ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:r0) :C2)))
+  SubClassOf(:C8 DataMaxCardinality(1 :d0 xsd:string))
+  SubClassOf(:C5 DataAllValuesFrom(:d0 xsd:integer))
+  SubClassOf(:C7 DataMaxCardinality(1 :d0 xsd:integer))
+  SubClassOf(:C4 ObjectIntersectionOf(:C7 :C8))
+  SubClassOf(:C3 ObjectComplementOf(ObjectMinCardinality(2 ObjectInverseOf(:r0) :C7)))
+)",
+        &["C4"],
+        &[("C7", "C1")],
     );
 }

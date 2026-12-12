@@ -29328,7 +29328,7 @@ fn a27_u21_satexp_compat_rejects_negated_super_role() {
     let _ = env
         .ctx
         .process_context_mut()
-        .node_reapply_concept_label_set(parent, true);
+        .node_reapply_concept_label_set(parent);
 
     assert!(
         !env.algo.is_satisfiable_cached_compatible(
