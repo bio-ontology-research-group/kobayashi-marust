@@ -550,6 +550,27 @@ fn builtin_datatype_key(name: &str) -> Option<&'static str> {
     builtin_datatype_key_abs(resolve_standard_iri(name).as_ref())
 }
 
+/// Canonical token written after `^^` for a parsed literal whose datatype has
+/// resolved to `abs_iri`. Standard OWL 2 built-in datatypes use their canonical
+/// CURIE (`xsd:integer`, `xsd:float`, `owl:real`, `rdf:PlainLiteral`, ...),
+/// matching generated finite-cover literals and backend datatype parsers; every
+/// non-builtin or user datatype (including user `<xsd:integer>` and free
+/// `<http://www.w3.org/2001/XMLSchema#date>`) stays wrapped in `<...>` so it
+/// can never collide with a built-in datatype and dual spellings unify.
+pub(crate) fn canonical_literal_datatype_token(abs_iri: &str) -> String {
+    if let Some(key) = builtin_datatype_key_abs(abs_iri) {
+        return match key {
+            "real" => "owl:real".to_string(),
+            "rational" => "owl:rational".to_string(),
+            "rdfs:Literal" => "rdfs:Literal".to_string(),
+            "rdf:PlainLiteral" => "rdf:PlainLiteral".to_string(),
+            "XMLLiteral" => "rdf:XMLLiteral".to_string(),
+            xsd_local => format!("xsd:{xsd_local}"),
+        };
+    }
+    format!("<{abs_iri}>")
+}
+
 /// Whether a source datatype token is `rdfs:Literal`, the top data range
 /// whose value space contains every data value.
 pub(crate) fn is_top_data_range(name: &str) -> bool {

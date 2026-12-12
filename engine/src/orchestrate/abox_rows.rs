@@ -5305,11 +5305,11 @@ mod tests {
                 .values()
                 .any(|&p| p == Probe::Value(r_idx, b_idx))
         };
-        assert!(has_probe_for(":s6", ":c6"));
-        assert!(has_probe_for(":s12", ":c12"));
-        assert!(has_probe_for(":t14", ":b14"));
-        assert!(has_probe_for(":r10", ":a10"));
-        assert!(!has_probe_for(":s6", ":z0"));
+        assert!(has_probe_for("http://ex.org/s6", "http://ex.org/c6"));
+        assert!(has_probe_for("http://ex.org/s12", "http://ex.org/c12"));
+        assert!(has_probe_for("http://ex.org/t14", "http://ex.org/b14"));
+        assert!(has_probe_for("http://ex.org/r10", "http://ex.org/a10"));
+        assert!(!has_probe_for("http://ex.org/s6", "http://ex.org/z0"));
     }
 
     #[test]
@@ -5527,12 +5527,13 @@ mod tests {
             let roles = super::super::properties::canonical_properties(&canon).unwrap();
             assert!(roles.len() * individuals.len() >= 256);
             let (_ext, abox_probes) = extension(&canon, &roles, &individuals, true, false);
-            let r_idx = abox_probes.roles.iter().position(|r| r == ":other").unwrap();
+            let r_idx = abox_probes.roles.iter().position(|r| r == "http://ex.org/other").unwrap();
             for &exp in *expected {
-                let b_idx = abox_probes.individuals.iter().position(|i| i == exp).unwrap();
+                let full_exp = format!("http://ex.org/{}", exp.strip_prefix(':').unwrap_or(exp));
+                let b_idx = abox_probes.individuals.iter().position(|i| i == &full_exp).unwrap();
                 assert!(
                     abox_probes.probes.values().any(|&p| p == Probe::Value(r_idx, b_idx)),
-                    "case {name}: missing probe for (:other, {exp})"
+                    "case {name}: missing probe for (http://ex.org/other, {full_exp})"
                 );
             }
         }
@@ -5840,12 +5841,14 @@ mod tests {
             let roles = super::super::properties::canonical_properties(&canon).unwrap();
             assert!(roles.len() * individuals.len() >= 256);
             let (_ext, abox_probes) = extension(&canon, &roles, &individuals, true, false);
-            let r_idx = abox_probes.roles.iter().position(|r| r == role).unwrap();
+            let full_role = format!("http://ex.org/{}", role.strip_prefix(':').unwrap_or(role));
+            let r_idx = abox_probes.roles.iter().position(|r| r == &full_role).unwrap();
             for &exp in *expected {
-                let b_idx = abox_probes.individuals.iter().position(|i| i == exp).unwrap();
+                let full_exp = format!("http://ex.org/{}", exp.strip_prefix(':').unwrap_or(exp));
+                let b_idx = abox_probes.individuals.iter().position(|i| i == &full_exp).unwrap();
                 assert!(
                     abox_probes.probes.values().any(|&p| p == Probe::Value(r_idx, b_idx)),
-                    "case {name}: missing probe for ({role}, {exp})"
+                    "case {name}: missing probe for ({full_role}, {full_exp})"
                 );
             }
         }

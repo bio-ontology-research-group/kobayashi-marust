@@ -809,7 +809,11 @@ DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y)) ObjectPropertyA
 )"#;
         let compiled = compile(source, 16).expect("rule-only constant chain rule compiles");
         assert!(!compiled.text.contains("DLSafeRule("));
-        assert!(compiled.text.contains("ObjectOneOf(:c)"), "{}", compiled.text);
+        assert!(
+            compiled.text.contains("ObjectOneOf(<http://ex.org/t#c>)"),
+            "{}",
+            compiled.text
+        );
         assert!(compiled.text.contains("ObjectPropertyChain("), "{}", compiled.text);
         super::super::conformance::check_source(&compiled.text)
             .expect("compiled source must satisfy OWL 2 DL conformance");

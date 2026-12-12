@@ -330,7 +330,10 @@ pub(crate) fn glue_literal_resolved(
     if let Some(next) = args.get(i + 1).and_then(|n| n.as_atom()) {
         if let Some(dt) = next.strip_prefix("^^") {
             let resolved = match super::iri::resolve_token(dt, prefixes) {
-                Some(abs) => format!("{first}^^<{abs}>"),
+                Some(abs) => format!(
+                    "{first}^^{}",
+                    super::datatypes::canonical_literal_datatype_token(abs.as_ref())
+                ),
                 None => format!("{first}{next}"),
             };
             return Some((resolved, 2));
@@ -2302,9 +2305,18 @@ mod deviation_probe_tests {
         let _test_env = crate::test_env::read();
         let text = "Prefix(ex:=<http://e.org/#>)\nOntology(SubClassOf(ex:\u{e0} ex:B))\n";
         let (ontology, reg, iris) = frontend(text);
-        assert_eq!(iris, BTreeSet::from(["ex:\u{e0}".to_string(), "ex:B".to_string()]));
+        assert_eq!(
+            iris,
+            BTreeSet::from(["http://e.org/#\u{e0}".to_string(), "http://e.org/#B".to_string()])
+        );
         let axioms: Vec<_> = ontology.axioms_iter().cloned().collect();
-        assert_eq!(axioms, vec![Axiom::SubClassOf(name(&reg, "ex:\u{e0}"), name(&reg, "ex:B"))]);
+        assert_eq!(
+            axioms,
+            vec![Axiom::SubClassOf(
+                name(&reg, "http://e.org/#\u{e0}"),
+                name(&reg, "http://e.org/#B")
+            )]
+        );
     }
 
     /// Probe `9-cr-comment.ofn` (deviation 7): a comment ends at CR.

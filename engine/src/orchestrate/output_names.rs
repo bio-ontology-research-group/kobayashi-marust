@@ -141,9 +141,11 @@ impl SourceAbbrev {
                 return;
             }
             if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-                let scheme_collides = inner
-                    .split_once(':')
-                    .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p));
+                let scheme_collides = !inner.starts_with("http://")
+                    && !inner.starts_with("https://")
+                    && inner
+                        .split_once(':')
+                        .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p));
                 if scheme_collides || bases.iter().any(|b| inner.starts_with(b)) {
                     full_seen.insert(inner);
                 }

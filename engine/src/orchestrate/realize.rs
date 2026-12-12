@@ -2645,7 +2645,7 @@ mod tests {
         assert!(!nf.extension.contains("ObjectOneOf("));
         assert_eq!(
             nf.precomputed_same,
-            vec![[":b1".to_string(), ":b2".to_string()]]
+            vec![["http://ex.org/b1".to_string(), "http://ex.org/b2".to_string()]]
         );
 
         let path = super::tmpfile::TempPath::new("-nf-case-a.ofn");

@@ -203,10 +203,22 @@ fn entity_identity_matches_the_frontend() {
 #[test]
 fn detects_the_family_through_prefixed_names() {
     let _test_env = crate::test_env::write();
-    for header in [
-        "Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\nPrefix(ex:=<http://example.org/mirror#>)\n",
-        "Prefix( owl: = <http://www.w3.org/2002/07/owl#> )\nPrefix( ex: = <http://example.org/mirror#> )\n",
-        "Prefix(:=<http://example.org/mirror#>)\n",
+    for (header, expected_neg, expected_role) in [
+        (
+            "Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\nPrefix(ex:=<http://example.org/mirror#>)\n",
+            "http://example.org/mirror#N",
+            "http://example.org/mirror#hasPart",
+        ),
+        (
+            "Prefix( owl: = <http://www.w3.org/2002/07/owl#> )\nPrefix( ex: = <http://example.org/mirror#> )\n",
+            "http://example.org/mirror#N",
+            "http://example.org/mirror#hasPart",
+        ),
+        (
+            "Prefix(:=<http://example.org/mirror#>)\n",
+            "ex:N",
+            "ex:hasPart",
+        ),
     ] {
         let text = format!(
             "{header}Ontology(<http://example.org/mirror>\n\
@@ -220,8 +232,8 @@ fn detects_the_family_through_prefixed_names() {
             .expect("no premise failure")
             .expect("fragment present");
         assert_eq!(fragment.mirrors().len(), 1);
-        assert_eq!(fragment.mirrors()[0].negative, "ex:N");
-        assert_eq!(fragment.mirrors()[0].role, "ex:hasPart");
+        assert_eq!(fragment.mirrors()[0].negative, expected_neg);
+        assert_eq!(fragment.mirrors()[0].role, expected_role);
     }
 }
 

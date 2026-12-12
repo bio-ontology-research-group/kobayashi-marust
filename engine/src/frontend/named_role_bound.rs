@@ -3186,28 +3186,28 @@ ObjectPropertyAssertion(:s14 :a14 :c14)
         let _test_env = crate::test_env::read();
         let bound = NamedRoleBound::compute(ADV_OFN).expect("bound succeeds on adv.ofn");
         assert!(!bound.forest_exact_for_rules);
-        assert!(bound.role_has_self_by_full_iri(":r1"));
-        assert!(bound.role_has_self_by_full_iri(":r2"));
-        assert!(bound.role_has_self_by_full_iri(":r10"));
+        assert!(bound.role_has_self_by_full_iri("http://ex.org/r1"));
+        assert!(bound.role_has_self_by_full_iri("http://ex.org/r2"));
+        assert!(bound.role_has_self_by_full_iri("http://ex.org/r10"));
         assert_eq!(
-            bound.reachable_targets_by_full_iri(":s6"),
-            BTreeSet::from([":b6".to_owned(), ":c6".to_owned()])
+            bound.reachable_targets_by_full_iri("http://ex.org/s6"),
+            BTreeSet::from(["http://ex.org/b6".to_owned(), "http://ex.org/c6".to_owned()])
         );
         assert_eq!(
-            bound.reachable_targets_by_full_iri(":s12"),
-            BTreeSet::from([":b12".to_owned(), ":c12".to_owned()])
+            bound.reachable_targets_by_full_iri("http://ex.org/s12"),
+            BTreeSet::from(["http://ex.org/b12".to_owned(), "http://ex.org/c12".to_owned()])
         );
         assert_eq!(
-            bound.reachable_targets_by_full_iri(":t14"),
-            BTreeSet::from([":a14".to_owned(), ":b14".to_owned()])
+            bound.reachable_targets_by_full_iri("http://ex.org/t14"),
+            BTreeSet::from(["http://ex.org/a14".to_owned(), "http://ex.org/b14".to_owned()])
         );
         assert_eq!(
-            bound.reachable_targets_by_full_iri(":s14"),
-            BTreeSet::from([":c14".to_owned()])
+            bound.reachable_targets_by_full_iri("http://ex.org/s14"),
+            BTreeSet::from(["http://ex.org/c14".to_owned()])
         );
         assert_eq!(
-            bound.reachable_targets_by_full_iri(":r8"),
-            BTreeSet::from([":b8".to_owned(), ":c8".to_owned()])
+            bound.reachable_targets_by_full_iri("http://ex.org/r8"),
+            BTreeSet::from(["http://ex.org/b8".to_owned(), "http://ex.org/c8".to_owned()])
         );
     }
 
@@ -3467,11 +3467,12 @@ ObjectPropertyAssertion(:s14 :a14 :c14)
         for (name, src, expected) in cases {
             let bound = NamedRoleBound::compute(src)
                 .unwrap_or_else(|| panic!("NamedRoleBound::compute failed on case {name}"));
-            let targets = bound.reachable_targets_by_full_iri(":other");
+            let targets = bound.reachable_targets_by_full_iri("http://ex.org/other");
             for &exp in *expected {
+                let full_exp = format!("http://ex.org/{}", exp.strip_prefix(':').unwrap_or(exp));
                 assert!(
-                    targets.contains(exp),
-                    "case {name}: missing expected target {exp} in {targets:?}"
+                    targets.contains(full_exp.as_str()),
+                    "case {name}: missing expected target {full_exp} in {targets:?}"
                 );
             }
         }
@@ -3797,11 +3798,13 @@ ObjectPropertyAssertion(:s14 :a14 :c14)
             let doc = format!("Prefix(:=<http://ex.org/>)\nOntology(<http://ex.org/{name}>\n{pad}{body}\n)");
             let bound = NamedRoleBound::compute(&doc)
                 .unwrap_or_else(|| panic!("NamedRoleBound::compute failed on case {name}"));
-            let targets = bound.reachable_targets_by_full_iri(role);
+            let full_role = format!("http://ex.org/{}", role.strip_prefix(':').unwrap_or(role));
+            let targets = bound.reachable_targets_by_full_iri(&full_role);
             for &exp in *expected {
+                let full_exp = format!("http://ex.org/{}", exp.strip_prefix(':').unwrap_or(exp));
                 assert!(
-                    targets.contains(exp),
-                    "case {name}: missing expected target {exp} for {role} in {targets:?}"
+                    targets.contains(full_exp.as_str()),
+                    "case {name}: missing expected target {full_exp} for {full_role} in {targets:?}"
                 );
             }
         }

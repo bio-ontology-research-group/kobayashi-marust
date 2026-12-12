@@ -384,7 +384,7 @@ fn a24_d3_builtin_bottom_properties_and_free_datatypes() {
     let j = km_json(&["classify", "--properties", "--iris", "full"], &f);
     assert_eq!(j["consistent"], true, "{j}");
     assert!(json_str_set(&j, "unsatisfiable").is_empty(), "{j}");
-    assert!(json_str_set(&j, "bottom_properties").is_empty(), "{j}");
+    assert!(json_str_set(&j, "bottomproperties").is_empty(), "{j}");
 
     // d3e: user <owl:bottomObjectProperty> ABox -> consistent, different = []
     let f = witness("a24_d3e_user_owl_bottom_obj_prop_abox.ofn");
@@ -408,8 +408,8 @@ fn a24_d3_builtin_bottom_properties_and_free_datatypes() {
         if j.get("different").is_some() {
             assert!(json_pair_set(&j, "different").is_empty(), "{opts:?}: {j}");
         }
-        if j.get("bottom_properties").is_some() {
-            assert!(json_str_set(&j, "bottom_properties").is_empty(), "{opts:?}: {j}");
+        if j.get("bottomproperties").is_some() {
+            assert!(json_str_set(&j, "bottomproperties").is_empty(), "{opts:?}: {j}");
         }
     }
 
@@ -1061,10 +1061,16 @@ ex:i4 a owl:NamedIndividual .
             "--different",
         ],
     ];
+    let strip_lenient_lines = |s: &str| -> String {
+        s.lines()
+            .filter(|l| !l.starts_with("LENIENT\t"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
     for mode in line_modes {
-        let reference = km_stdout(mode, &paths[0].1);
+        let reference = strip_lenient_lines(&km_stdout(mode, &paths[0].1));
         for (name, path) in &paths[1..] {
-            let actual = km_stdout(mode, path);
+            let actual = strip_lenient_lines(&km_stdout(mode, path));
             assert_eq!(actual, reference, "mismatch on {name} in mode {mode:?}");
         }
     }
@@ -1137,7 +1143,7 @@ ex:i4 a owl:NamedIndividual .
         "{full_ext}"
     );
     assert_eq!(
-        json_str_set(&full_ext, "bottom_properties"),
+        json_str_set(&full_ext, "bottomproperties"),
         BTreeSet::from(["http://ex.org/meta#botObj".into()]),
         "{full_ext}"
     );

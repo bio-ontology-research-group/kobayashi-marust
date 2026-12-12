@@ -4004,7 +4004,7 @@ mod nominal_abox_contract_tests {
         let source_class = registry
             .owned_names()
             .into_iter()
-            .find(|name| registry.full_iri(name) == ":__nom__a")
+            .find(|name| registry.full_iri(name) == "http://example.org/__nom__a")
             .expect("source generated-looking class retained");
         assert_ne!(generated, source_class);
         assert!(source_class.starts_with("km_src_"));
