@@ -54,6 +54,44 @@ pub(crate) fn saturation_budget_seconds(concepts: i64) -> u64 {
     routed.max(floor).min(cap)
 }
 
+/// Default ceiling on the saturation worker's resident memory (KiB) when
+/// `KM_HT_SATURATION_RSS_GB` is unset: 72% of the process's cgroup/physical
+/// usable memory, capped at 48 GiB so large ontologies whose saturation graphs
+/// fit well inside a 64 GiB budget (e.g. mondo ~36 GiB, pbpko ~12 GiB)
+/// complete normally while unbounded saturation growth aborts cleanly before
+/// exhausting the host or process-tree memory cap and falls back to exact
+/// completion.
+const DEFAULT_SATURATION_RSS_CAP_KIB: u64 = 48 * 1024 * 1024;
+
+pub(crate) fn compute_saturation_rss_limit_kib(
+    env_gb: Option<&str>,
+    usable_bytes: Option<u64>,
+) -> Option<u64> {
+    if let Some(raw) = env_gb {
+        if let Ok(value) = raw.trim().parse::<f64>() {
+            if value.is_finite() {
+                if value <= 0.0 {
+                    return None;
+                }
+                return Some((value * 1024.0 * 1024.0) as u64);
+            }
+        }
+    }
+    let usable = usable_bytes?;
+    let share_kib = ((u128::from(usable) * 72 / 100) / 1024) as u64;
+    if share_kib == 0 {
+        return None;
+    }
+    Some(share_kib.min(DEFAULT_SATURATION_RSS_CAP_KIB))
+}
+
+/// Effective resident-memory ceiling (KiB) for one saturation pass.
+/// `KM_HT_SATURATION_RSS_GB` overrides the default (`<= 0` disables the check).
+pub(crate) fn saturation_rss_limit_kib() -> Option<u64> {
+    let env_gb = std::env::var("KM_HT_SATURATION_RSS_GB").ok();
+    compute_saturation_rss_limit_kib(env_gb.as_deref(), crate::mem::usable_memory_bytes())
+}
+
 /// Cached `KM_SAT_ADD_TRACE=<concept index>` watch target (`None` = off).
 pub(crate) fn sat_add_trace_watch() -> Option<usize> {
     static WATCH: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
@@ -129,3 +167,44 @@ pub mod s12;
 // W4-RECONCILE: minimal PORT-PENDING sibling stubs (the cross-unit `self.foo(...)`
 // calls defined in no s-unit). See completion/pending.rs for the W3 twin.
 pub mod pending;
+
+#[cfg(test)]
+mod rss_limit_tests {
+    use super::{compute_saturation_rss_limit_kib, DEFAULT_SATURATION_RSS_CAP_KIB};
+
+    #[test]
+    fn default_rss_limit_scales_with_usable_memory_and_caps_at_48_gib() {
+        let gib = 1024u64 * 1024 * 1024;
+        // 20 GiB container -> 72% = 14.4 GiB
+        assert_eq!(
+            compute_saturation_rss_limit_kib(None, Some(20 * gib)),
+            Some((20u64 * 1024 * 1024 * 72) / 100)
+        );
+        // 64 GiB container -> 72% = 46.08 GiB
+        assert_eq!(
+            compute_saturation_rss_limit_kib(None, Some(64 * gib)),
+            Some((64u64 * 1024 * 1024 * 72) / 100)
+        );
+        // 70 GiB Slurm allocation and 512 GiB uncapped node both cap at 48 GiB
+        assert_eq!(
+            compute_saturation_rss_limit_kib(None, Some(70 * gib)),
+            Some(DEFAULT_SATURATION_RSS_CAP_KIB)
+        );
+        assert_eq!(
+            compute_saturation_rss_limit_kib(None, Some(512 * gib)),
+            Some(DEFAULT_SATURATION_RSS_CAP_KIB)
+        );
+        assert_eq!(compute_saturation_rss_limit_kib(None, None), None);
+    }
+
+    #[test]
+    fn env_override_accepts_positive_or_disables_with_zero() {
+        let gib = 1024u64 * 1024 * 1024;
+        assert_eq!(
+            compute_saturation_rss_limit_kib(Some("12.5"), Some(70 * gib)),
+            Some((12.5 * 1024.0 * 1024.0) as u64)
+        );
+        assert_eq!(compute_saturation_rss_limit_kib(Some("0"), Some(70 * gib)), None);
+        assert_eq!(compute_saturation_rss_limit_kib(Some("-1"), Some(70 * gib)), None);
+    }
+}

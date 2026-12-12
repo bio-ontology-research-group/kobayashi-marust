@@ -290,33 +290,10 @@ pub(crate) fn read_rss(pid: u32) -> Option<u64> {
     Some(resident * 4096)
 }
 
-/// The memory this process may use, in bytes: the physical memory, or the
-/// limit of its control group (v2 `memory.max`, v1 `memory.limit_in_bytes`,
-/// on the group or one above it) when that is less.
+/// The memory this process may use, in bytes: delegates to the shared
+/// cgroup-aware helper in [`crate::mem::usable_memory_bytes`].
 pub(crate) fn usable_memory_bytes() -> Option<u64> {
-    let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let total_kib: u64 =
-        meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse().ok()?;
-    let mut usable = total_kib * 1024;
-    let groups = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    for line in groups.lines() {
-        let mut fields = line.splitn(3, ':');
-        let (Some(_), Some(controllers), Some(group)) = (fields.next(), fields.next(), fields.next()) else { continue };
-        let (root, file) = match controllers {
-            "" => ("/sys/fs/cgroup", "memory.max"),
-            c if c.split(',').any(|c| c == "memory") => ("/sys/fs/cgroup/memory", "memory.limit_in_bytes"),
-            _ => continue,
-        };
-        let mut dir = Path::new(root).join(group.trim_start_matches('/'));
-        while dir.starts_with(root) {
-            let limit = std::fs::read_to_string(dir.join(file)).ok().and_then(|s| s.trim().parse::<u64>().ok());
-            usable = usable.min(limit.unwrap_or(u64::MAX));
-            if !dir.pop() {
-                break;
-            }
-        }
-    }
-    Some(usable)
+    crate::mem::usable_memory_bytes()
 }
 
 /// The resident-memory cap of the HT worker, in bytes: `KM_HT_MEM_GB`

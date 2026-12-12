@@ -601,12 +601,29 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .unwrap_or(0);
         let mut census_applications = 0u64;
         let mut next_census = census_interval;
-        let rss_limit_kib = std::env::var("KM_HT_SATURATION_RSS_GB")
-            .ok()
-            .and_then(|value| value.parse::<f64>().ok())
-            .filter(|value| value.is_finite() && *value > 0.0)
-            .map(|value| (value * 1024.0 * 1024.0) as u64);
+        let rss_limit_kib = super::saturation_rss_limit_kib();
         let mut rss_check_applications = 0u64;
+        let mut rss_check_extensions = 0u64;
+        let mut rss_check_critical = 0u64;
+        let check_rss_exceeded = |stage: &str, this: &Self, ctx: &CalculationAlgorithmContextBase| {
+            let Some(limit) = rss_limit_kib else {
+                return false;
+            };
+            let Some(rss) = crate::mem::current_rss_kib() else {
+                return false;
+            };
+            if rss >= limit {
+                if progress {
+                    eprintln!(
+                        "BRIDGE-SATURATION-RSS-LIMIT: stage={} rss-kib={} limit-kib={}",
+                        stage, rss, limit,
+                    );
+                }
+                let _ = (this, ctx);
+                return true;
+            }
+            false
+        };
         let rule_watch = std::env::var_os("KM_SAT_RULE_WATCH").map(|_| {
             let watch = std::sync::Arc::new(SaturationRuleWatch {
                 done: std::sync::atomic::AtomicBool::new(false),
@@ -892,34 +909,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         report_timeout("concept-queue", self, calc_alg_context);
                                         return false;
                                     }
-                                    if rss_limit_kib.is_some()
-                                        && rss_check_applications % 8_192 == 0
+                                    if (rss_check_applications & 8_191) == 0
+                                        && check_rss_exceeded("concept-queue", self, calc_alg_context)
                                     {
-                                        let rss_kib = std::fs::read_to_string("/proc/self/status")
-                                            .ok()
-                                            .and_then(|status| {
-                                                status.lines().find_map(|line| {
-                                                    line.strip_prefix("VmRSS:").and_then(|value| {
-                                                        value.split_whitespace().next().and_then(
-                                                            |value| value.parse::<u64>().ok(),
-                                                        )
-                                                    })
-                                                })
-                                            });
-                                        if rss_kib
-                                            .zip(rss_limit_kib)
-                                            .is_some_and(|(rss, limit)| rss >= limit)
-                                        {
-                                            if progress {
-                                                eprintln!(
-                                                    "BRIDGE-SATURATION-RSS-LIMIT: rss-kib={} limit-kib={}",
-                                                    rss_kib.unwrap_or(0),
-                                                    rss_limit_kib.unwrap_or(0),
-                                                );
-                                            }
-                                            report_timeout("rss-limit", self, calc_alg_context);
-                                            return false;
-                                        }
+                                        report_timeout("rss-limit", self, calc_alg_context);
+                                        return false;
                                     }
                                     if let Some(watch) = &rule_watch {
                                         let con_des = calc_alg_context
@@ -1134,6 +1128,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     }
 
                     watch_phase(5);
+                    rss_check_extensions += 1;
+                    if (rss_check_extensions & 255) == 0
+                        && check_rss_exceeded("successor-extension", self, calc_alg_context)
+                    {
+                        report_timeout("rss-limit", self, calc_alg_context);
+                        return false;
+                    }
                     // Copy-dependent notifications can circulate forever while
                     // neither extension processor reports an update. Bound this
                     // unproductive inner loop independently of the whole-pass
@@ -1141,12 +1142,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     // ordinary drain is not treated like a small repeated cycle.
                     let no_update_limit = calc_alg_context.process_context()
                         .sat_node_count().saturating_mul(64).max(4096);
-                    if self.process_next_successor_extensions_with_limits(
+                    if self.process_next_successor_extensions_with_limits_and_rss(
                         calc_alg_context,
                         Some(t0 + budget),
                         Some(no_update_limit),
+                        rss_limit_kib,
                     ).is_none() {
-                        report_timeout("successor-no-update-budget", self, calc_alg_context);
+                        if check_rss_exceeded("successor-extension-inner", self, calc_alg_context) {
+                            report_timeout("rss-limit", self, calc_alg_context);
+                        } else {
+                            report_timeout("successor-no-update-budget", self, calc_alg_context);
+                        }
                         return false;
                     } // 396
                 }
@@ -1159,6 +1165,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     // therefore un-completed (UNKNOWN to every consumer), a sound defer.
                     while in_budget!() && self.has_next_critical_concepts(calc_alg_context)
                     {
+                        rss_check_critical += 1;
+                        if (rss_check_critical & 4_095) == 0
+                            && check_rss_exceeded("critical-concepts", self, calc_alg_context)
+                        {
+                            report_timeout("rss-limit", self, calc_alg_context);
+                            return false;
+                        }
                         watch_phase(6);
                         self.check_next_critical_concepts(calc_alg_context); // 414
                     }

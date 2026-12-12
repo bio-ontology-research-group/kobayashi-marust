@@ -682,7 +682,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         use super::super::model::op::{CCATLEAST, CCATMOST};
-        use super::super::model::substrate::NegLink;
         let mut indi = *process_indi;
         let ancestor_indi_node = calc_alg_context.get_ancestor_individual(&mut indi);
         if ancestor_indi_node.is_some() {
@@ -697,27 +696,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // KONCLUDE-PORT-NOTE[identity]: Konclude's getIndirectSuperRoleList
             // STARTS with the role itself; the bridge builds STRICT lists, so the
             // role is walked explicitly first.
-            let mut super_roles: Vec<NegLink<RoleId>> = vec![NegLink {
-                target: role,
-                negated: false,
-            }];
-            super_roles.extend(
-                calc_alg_context
-                    .ontology_arenas()
-                    .role(role)
-                    .get_indirect_super_role_list()
-                    .iter()
-                    .copied(),
-            );
+            let mut super_roles: smallvec::SmallVec<[RoleId; 8]> = smallvec::SmallVec::new();
+            super_roles.push(role);
+            for sr in calc_alg_context
+                .ontology_arenas()
+                .role(role)
+                .get_indirect_super_role_list()
+            {
+                if !sr.negated {
+                    super_roles.push(sr.target);
+                }
+            }
             let ancestor_indi_id = calc_alg_context
                 .process_context()
                 .node(ancestor_indi_node)
                 .individual_node_id();
-            for super_role_link in super_roles {
-                if super_role_link.negated {
-                    continue;
-                }
-                let super_role = super_role_link.target;
+            for super_role in super_roles {
                 if calc_alg_context
                     .process_context_mut()
                     .node_has_role_successor_to_individual_id(
@@ -736,8 +730,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     // A cardinality restriction on `super_role` that is in
                     // the label but not yet in the reapply queue
-                    // (docs/HYBRID-CB-HT.md section 23).
-                    if super::satexp_absorb::label_restricts_role_cardinality(
+                    // (docs/HYBRID-CB-HT.md section 23). Skip the label walk
+                    // in O(1) when the ontology has no at-most/at-least
+                    // concept on `super_role`.
+                    if self.role_has_any_atmost_in_ontology(
+                        calc_alg_context.ontology_arenas(),
+                        super_role,
+                    ) && super::satexp_absorb::label_restricts_role_cardinality(
                         calc_alg_context.process_context(),
                         calc_alg_context.ontology_arenas(),
                         *process_indi,

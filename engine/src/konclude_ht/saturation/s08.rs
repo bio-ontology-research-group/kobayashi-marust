@@ -922,10 +922,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     (link.source_individual, link.next)
                 };
                 let mut ancestor_insufficient = true;
+                // Only skip the functional-exemption check when `source_indi`
+                // already carries dependent (propagated) direct INSUFFICIENT:
+                // otherwise `update_direct_adding_individual_status_flags` below
+                // is NOT a no-op — it would promote a non-dependent (e.g. open
+                // disjunction) or purely indirect INSUFFICIENT on an exempt
+                // ancestor into a dependent direct flag across all of its copy
+                // dependents.
                 let source_insufficient = calc_alg_context
                     .process_context()
                     .sat_node(source_indi)
-                    .indirect_status_flags
+                    .propagated_direct_status_flags
                     .has_insufficient_flag();
                 if !source_insufficient && allowed_cardinality == 1 && !concept_has_operands {
                     if source_indi == functionally_restricted_successor_node {

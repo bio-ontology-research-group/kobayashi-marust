@@ -116,6 +116,81 @@ pub fn release_code_pages() {
     }
 }
 
+/// Resident set size of this process in KiB, read from `/proc/self/statm`
+/// field 2 (resident pages × OS page size / 1024). Returns `None` outside
+/// Linux or if `/proc/self/statm` is unreadable.
+pub(crate) fn current_rss_kib() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        static PAGE_KIB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        let page_kib = *PAGE_KIB.get_or_init(|| {
+            let bytes = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+            if bytes > 0 {
+                (bytes as u64 / 1024).max(1)
+            } else {
+                4
+            }
+        });
+        let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+        let resident_pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
+        Some(resident_pages.saturating_mul(page_kib))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// The memory this process may use, in bytes: the physical memory, or the
+/// limit of its control group (v2 `memory.max`, v1 `memory.limit_in_bytes`,
+/// on the group or one above it) when that is less.
+pub(crate) fn usable_memory_bytes() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::path::Path;
+        let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let total_kib: u64 = meminfo
+            .lines()
+            .find_map(|line| line.strip_prefix("MemTotal:"))?
+            .split_whitespace()
+            .next()?
+            .parse()
+            .ok()?;
+        let mut usable = total_kib.saturating_mul(1024);
+        let groups = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+        for line in groups.lines() {
+            let mut fields = line.splitn(3, ':');
+            let (Some(_), Some(controllers), Some(group)) =
+                (fields.next(), fields.next(), fields.next())
+            else {
+                continue;
+            };
+            let (root, file) = match controllers {
+                "" => ("/sys/fs/cgroup", "memory.max"),
+                c if c.split(',').any(|c| c == "memory") => {
+                    ("/sys/fs/cgroup/memory", "memory.limit_in_bytes")
+                }
+                _ => continue,
+            };
+            let mut dir = Path::new(root).join(group.trim_start_matches('/'));
+            while dir.starts_with(root) {
+                let limit = std::fs::read_to_string(dir.join(file))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok());
+                usable = usable.min(limit.unwrap_or(u64::MAX));
+                if !dir.pop() {
+                    break;
+                }
+            }
+        }
+        Some(usable)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 /// Turn transparent huge pages off for this process and every process it
 /// starts (E4). With THP `always`, mimalloc's sparse 64 KiB pages each pull
 /// in a 2 MiB huge page and every km process carries 20 to 30 MiB of extra

@@ -11371,6 +11371,8 @@ fn reset_classification_algorithm_on_retained_base(
     // Immutable index of the same retained base (u20 `BlockingBaseIndex`).
     fresh.blocking_base_index = algo.blocking_base_index.clone();
     fresh.retained_singleton_base = algo.retained_singleton_base.clone();
+    // Immutable per-ontology role-cardinality index (`satexp_absorb::RoleAtmostUnblockIndex`).
+    fresh.role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     *algo = fresh;
     if let Some(snapshot) = replay_snapshot {
         // Only immutable input is shared; every mutable per-job field is fresh.
@@ -11857,6 +11859,7 @@ fn reset_probe_env_impl(
     } else {
         HashMap::default()
     };
+    let role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     let mut a = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut a);
     if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
@@ -11870,6 +11873,7 @@ fn reset_probe_env_impl(
     if cache_oriented_or_ordering {
         a.or_branch_learning_stats = branch_learning;
     }
+    a.role_atmost_unblock_index = role_atmost_unblock_index;
     if card_nominal_profile {
         a.conf_dependency_backtracking = dependency_backtracking;
         a.conf_dependency_backjumping = dependency_backjumping;
@@ -14102,10 +14106,21 @@ fn build_saturation_seeds_with_deadline(
     // their effective alternatives. Auxiliary items are invalid special-item
     // references: substituting through one would conflate an alternative with
     // the class whose pseudo-model caused it to be saturated.
+    let rss_limit_kib = super::saturation::saturation_rss_limit_kib();
+    let mut rss_seed_steps = 0usize;
+    let rss_exceeded = |steps: &mut usize| -> bool {
+        *steps += 1;
+        (*steps & 4_095) == 0
+            && rss_limit_kib.is_some_and(|limit| {
+                crate::mem::current_rss_kib().is_some_and(|rss| rss >= limit)
+            })
+    };
     let mut invalid_special = crate::fxhash::FxHashSet::default();
     let mut extension_item = 0usize;
     while extension_item < seeds.len() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         let seed = seeds[extension_item];
@@ -14702,7 +14717,9 @@ fn build_saturation_seeds_with_deadline(
     // IDs. Successor-extension processing is keyed by negative individual ID,
     // so this reversal is required to process dependencies before dependents.
     for &item_index in order.iter().rev() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         let seed = seeds[item_index];
@@ -14748,7 +14765,9 @@ fn build_saturation_seeds_with_deadline(
     // list. Adding the reverse construction sequence reproduces the final
     // dependency-first list.
     for &item_index in order.iter().rev() {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_seed_steps)
+        {
             return false;
         }
         ctx.processing_data_box_mut()
@@ -14795,11 +14814,22 @@ fn build_native_abox_saturation_seeds(
 ) -> Option<Vec<(Cint64, super::process::SatNodeId)>> {
     use super::process::sat_node::IndividualSaturationProcessNode;
 
+    let rss_limit_kib = super::saturation::saturation_rss_limit_kib();
+    let mut rss_abox_steps = 0usize;
+    let rss_exceeded = |steps: &mut usize| -> bool {
+        *steps += 1;
+        (*steps & 4_095) == 0
+            && rss_limit_kib.is_some_and(|limit| {
+                crate::mem::current_rss_kib().is_some_and(|rss| rss >= limit)
+            })
+    };
     let mut nodes = Vec::with_capacity(bridged.nominal_seeds.len());
     let mut by_tag = HashMap::with_capacity_and_hasher(bridged.nominal_seeds.len(), Default::default());
     let mut linkers = Vec::with_capacity(bridged.nominal_seeds.len());
     for seed in &bridged.nominal_seeds {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_abox_steps)
+        {
             return None;
         }
         let occupied = ctx
@@ -14841,12 +14871,16 @@ fn build_native_abox_saturation_seeds(
     // to the old label and the subsequent representative copy would erase
     // them.
     for seed in &bridged.nominal_seeds {
-        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+        if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || rss_exceeded(&mut rss_abox_steps)
+        {
             return None;
         }
         let source = *by_tag.get(&seed.individual_tag)?;
         for &(role, target_tag) in &seed.role_assertions {
-            if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+            if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+                || rss_exceeded(&mut rss_abox_steps)
+            {
                 return None;
             }
             let target = *by_tag.get(&target_tag)?;
@@ -34453,7 +34487,34 @@ mod tests {
         let retained_capacity = ctx.process_context().node_arena_capacity();
         assert!(retained_capacity > 0, "the cold probe allocated nodes");
 
+        // Trigger the lazy per-ontology role-cardinality unblock index and
+        // confirm both probe-reset paths share the same Arc without rebuilding.
+        let _ = algo.role_has_any_atmost_in_ontology(ctx.ontology_arenas(), RoleId::NONE);
+        let idx_before = algo
+            .role_atmost_unblock_index
+            .clone()
+            .expect("role_atmost_unblock_index built on demand");
+
         reset_probe_env(&mut algo, &mut ctx, &bridged, false);
+        let idx_after_probe_reset = algo
+            .role_atmost_unblock_index
+            .as_ref()
+            .expect("role_atmost_unblock_index must survive reset_probe_env");
+        assert!(
+            std::sync::Arc::ptr_eq(&idx_before, idx_after_probe_reset),
+            "reset_probe_env must share the per-ontology role unblock index without rebuilding"
+        );
+        let mut base_algo = CompletionTaskHandleAlgorithm::new();
+        base_algo.role_atmost_unblock_index = Some(std::sync::Arc::clone(&idx_before));
+        reset_classification_algorithm_on_retained_base(&mut base_algo, &bridged, None);
+        let idx_after_base_reset = base_algo
+            .role_atmost_unblock_index
+            .as_ref()
+            .expect("role_atmost_unblock_index must survive retained-base reset");
+        assert!(
+            std::sync::Arc::ptr_eq(&idx_before, idx_after_base_reset),
+            "retained-base reset must share the per-ontology role unblock index without rebuilding"
+        );
         assert_eq!(
             ctx.process_context().node_count(),
             0,

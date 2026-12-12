@@ -960,6 +960,26 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         deadline: Option<std::time::Instant>,
         no_update_limit: Option<usize>,
     ) -> Option<bool> {
+        self.process_next_successor_extensions_with_limits_and_rss(
+            calc_alg_context,
+            deadline,
+            no_update_limit,
+            None,
+        )
+    }
+
+    /// Same as [`Self::process_next_successor_extensions_with_limits`] with an
+    /// optional resident-memory ceiling (`rss_limit_kib`). Checking RSS every
+    /// 1,024 extension visits avoids any syscall on small ontologies while
+    /// preventing phase-5 successor-extension cascades from outgrowing the
+    /// worker memory budget before phase-2 checks run again.
+    pub(super) fn process_next_successor_extensions_with_limits_and_rss(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+        deadline: Option<std::time::Instant>,
+        no_update_limit: Option<usize>,
+        rss_limit_kib: Option<u64>,
+    ) -> Option<bool> {
         let mut extension_processed = false;
         let mut visits = 0usize;
         let ext_pro_indi_queue =
@@ -977,6 +997,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 return None;
             }
             visits = visits.saturating_add(1);
+            if (visits & 1_023) == 0
+                && rss_limit_kib.is_some_and(|limit| {
+                    crate::mem::current_rss_kib().is_some_and(|rss| rss >= limit)
+                })
+            {
+                return None;
+            }
             let mut indi_proc_sat_node = calc_alg_context
                 .process_context_mut()
                 .sat_succ_ext_ind_node_proc_queue_mut(ext_pro_indi_queue)

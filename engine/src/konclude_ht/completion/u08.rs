@@ -683,6 +683,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return;
             }
+            let reused_functional = succ_indi.is_some();
             if succ_indi.is_none() {
                 // The complete port of createSuccessorIndividual (completion
                 // cpp 21635–21670) is now live in u35.  Use it directly: it
@@ -726,10 +727,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .clear_processing_restriction_flags(
                         super::satexp_absorb::VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS,
                     );
+            } else if reused_functional && succ_indi.is_some() {
+                // Extending an existing functional successor combines concepts
+                // from two generating restrictions onto one node. If that node
+                // still carries `PRF_ANCESTORSATURATIONBLOCKINGCACHED` from a
+                // forward-only functional parent, abolish the block so the
+                // combined label is checked.
+                let needs_abolish = {
+                    let s = calc_alg_context.process_context().node(succ_indi);
+                    s.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                    ) && !s.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                    )
+                };
+                if needs_abolish {
+                    succ_indi = self.get_localized_individual(succ_indi, false, calc_alg_context);
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(succ_indi)
+                        .add_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                        );
+                }
             } else if succ_indi.is_some()
-                && super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
-                    calc_alg_context.process_context(),
-                    calc_alg_context.ontology_arenas(),
+                && self.should_clear_unabsorbed_ancestor_sat_block_for_some(
+                    calc_alg_context,
                     *process_indi,
                     succ_indi,
                     role,
@@ -4641,7 +4664,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
             return;
         }
-        if super::satexp_absorb::parent_is_live_sat_cached(
+        if !super::satexp_absorb::atmost_is_functional_rule(
+            calc_alg_context.ontology_arenas(),
+            concept,
+            negate,
+        ) && super::satexp_absorb::parent_is_live_sat_cached(
             calc_alg_context
                 .process_context()
                 .node(*process_indi)
@@ -5017,9 +5044,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 source.is_nominal_individual_node() && source.individual_nominal_level() <= 0
             };
             for successor in created_successors {
-                if super::satexp_absorb::should_clear_unabsorbed_ancestor_sat_block(
-                    calc_alg_context.process_context(),
-                    calc_alg_context.ontology_arenas(),
+                if self.should_clear_unabsorbed_ancestor_sat_block_for_atleast(
+                    calc_alg_context,
                     *process_indi,
                     successor,
                     role,

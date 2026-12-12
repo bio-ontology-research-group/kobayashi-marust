@@ -1376,6 +1376,11 @@ pub struct CompletionTaskHandleAlgorithm {
     /// KM_BRIDGE_DUMP_DEP_CHAIN: how many live-discarding walks already got
     /// a driving-clash dependency-chain dump.
     pub ddb_walk_chain_dumps: u64,
+    /// Lazy per-ontology role index for unabsorbed cached-parent successor
+    /// unblocking (`satexp_absorb::RoleAtmostUnblockIndex`). Shared via `Arc`
+    /// across probe resets on the same `OntologyArenas`.
+    pub(crate) role_atmost_unblock_index:
+        Option<std::sync::Arc<super::satexp_absorb::RoleAtmostUnblockIndex>>,
 }
 
 impl CompletionTaskHandleAlgorithm {
@@ -1853,6 +1858,7 @@ impl CompletionTaskHandleAlgorithm {
             ddb_discard_dump_lines: 0,
             ddb_walk_chain_dumps: 0,
             unrestored_advance_count: 0,
+            role_atmost_unblock_index: None,
         }
     }
 
@@ -1945,6 +1951,75 @@ impl CompletionTaskHandleAlgorithm {
         } else {
             self.or_branch_open_fresh_node_count += 1;
         }
+    }
+
+    #[inline]
+    fn ensure_role_atmost_unblock_index(
+        &mut self,
+        onto: &super::super::model::ontology::OntologyArenas,
+    ) -> &super::satexp_absorb::RoleAtmostUnblockIndex {
+        let needs_build = self
+            .role_atmost_unblock_index
+            .as_ref()
+            .is_none_or(|idx| !idx.matches(onto));
+        if needs_build {
+            self.role_atmost_unblock_index = Some(std::sync::Arc::new(
+                super::satexp_absorb::RoleAtmostUnblockIndex::build(onto),
+            ));
+        }
+        self.role_atmost_unblock_index.as_deref().unwrap()
+    }
+
+    #[inline]
+    pub(crate) fn role_has_any_atmost_in_ontology(
+        &mut self,
+        onto: &super::super::model::ontology::OntologyArenas,
+        role: super::super::model::RoleId,
+    ) -> bool {
+        self.ensure_role_atmost_unblock_index(onto)
+            .has_any_atmost_on_role(role)
+    }
+
+    pub(crate) fn should_clear_unabsorbed_ancestor_sat_block_for_some(
+        &mut self,
+        calc_alg_context: &super::context::CalculationAlgorithmContextBase,
+        parent: NodeId,
+        succ: NodeId,
+        role: super::super::model::RoleId,
+    ) -> bool {
+        if parent.is_none() || role.is_none() {
+            return false;
+        }
+        let pc = calc_alg_context.process_context();
+        if !super::satexp_absorb::parent_is_live_sat_cached(
+            pc.node(parent).processing_restriction_flags(),
+        ) {
+            return false;
+        }
+        let onto = calc_alg_context.ontology_arenas();
+        self.ensure_role_atmost_unblock_index(onto)
+            .should_clear_for_some(pc, onto, parent, succ, role)
+    }
+
+    pub(crate) fn should_clear_unabsorbed_ancestor_sat_block_for_atleast(
+        &mut self,
+        calc_alg_context: &super::context::CalculationAlgorithmContextBase,
+        parent: NodeId,
+        succ: NodeId,
+        role: super::super::model::RoleId,
+    ) -> bool {
+        if parent.is_none() || role.is_none() {
+            return false;
+        }
+        let pc = calc_alg_context.process_context();
+        if !super::satexp_absorb::parent_is_live_sat_cached(
+            pc.node(parent).processing_restriction_flags(),
+        ) {
+            return false;
+        }
+        let onto = calc_alg_context.ontology_arenas();
+        self.ensure_role_atmost_unblock_index(onto)
+            .should_clear_for_atleast(pc, onto, parent, succ, role)
     }
 }
 
