@@ -303,6 +303,32 @@ fn count_lenient_datatypes(
     (rdfs_literal, unknown_literal + unknown_ranges)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RewriteOptions {
+    full_repair: bool,
+    keep_annotations: bool,
+    drop_builtin_rules: bool,
+    no_data_rule_tables: bool,
+    no_idle_data_properties: bool,
+    no_closed_enumerations: bool,
+    no_free_datatype_rewrite: bool,
+}
+
+impl RewriteOptions {
+    fn current() -> Self {
+        Self {
+            full_repair: super::conformance::tolerate::full_repair(),
+            keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
+            drop_builtin_rules: std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
+                .is_some(),
+            no_data_rule_tables: std::env::var_os("KM_NO_DATA_RULE_TABLES").is_some(),
+            no_idle_data_properties: std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some(),
+            no_closed_enumerations: std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some(),
+            no_free_datatype_rewrite: std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_some(),
+        }
+    }
+}
+
 /// Rewrite `text` under lenient mode into valid OWL 2 DL Functional Syntax,
 /// returning `(rewritten_text, lenient_notes)`. When lenient mode is off or no
 /// rewrite applies, returns `Cow::Borrowed(text)`.
@@ -310,10 +336,9 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     if !enabled() {
         return Ok((Cow::Borrowed(text), Vec::new()));
     }
-    if text.len() > REWRITE_MEMO_LIMIT
-        || std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some()
-    {
-        let (rewritten, notes, skolems) = rewrite_source_uncached(text)?;
+    let options = RewriteOptions::current();
+    if text.len() > REWRITE_MEMO_LIMIT || options.drop_builtin_rules {
+        let (rewritten, notes, skolems, _) = rewrite_source_uncached(text)?;
         if !skolems.is_empty() {
             record_skolem_anon_iris(skolems);
         }
@@ -321,9 +346,15 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     }
     {
         let memo = REWRITE_MEMO.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(hit) = memo.iter().find(|entry| *entry.input == *text) {
+        if let Some(hit) = memo
+            .iter()
+            .find(|entry| entry.options == options && *entry.input == *text)
+        {
             if !hit.skolem_iris.is_empty() {
                 record_skolem_anon_iris(hit.skolem_iris.iter().cloned());
+            }
+            if hit.removed_data_or_enums {
+                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
             let rewritten = match &hit.output {
                 None => Cow::Borrowed(text),
@@ -332,7 +363,7 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             return Ok((rewritten, hit.notes.clone()));
         }
     }
-    let (rewritten, notes, skolem_iris) = rewrite_source_uncached(text)?;
+    let (rewritten, notes, skolem_iris, removed_data_or_enums) = rewrite_source_uncached(text)?;
     if !skolem_iris.is_empty() {
         record_skolem_anon_iris(skolem_iris.iter().cloned());
     }
@@ -346,35 +377,44 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
         memo.remove(0);
     }
     memo.push(RewriteMemo {
+        options,
         input: Arc::from(text),
         output,
         notes: notes.clone(),
         skolem_iris,
+        removed_data_or_enums,
     });
     Ok((rewritten, notes))
 }
 
-/// One computed rewrite: the input document, its rewrite (`None`: unchanged),
-/// notes, and any Skolemized anonymous-individual full IRIs synthesized.
+/// One computed rewrite: its option key, input document, rewrite (`None`:
+/// unchanged), notes, Skolemized anonymous-individual IRIs, and whether
+/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`.
 struct RewriteMemo {
+    options: RewriteOptions,
     input: Arc<str>,
     output: Option<Arc<str>>,
     notes: Vec<String>,
     skolem_iris: Vec<String>,
+    removed_data_or_enums: bool,
 }
 
-// `rewrite_source` is a pure function of the document while lenient mode is
-// on, and one classification calls it on the same document more than once
-// (user-input validation, the pipeline, and the incremental session before
-// both): on large inputs each call is a full tokenisation (about 1 s on a
-// 60 MB source). The last two results are kept; a hit needs byte equality.
+// `rewrite_source` is a pure function of `(document, RewriteOptions)` while
+// lenient mode is on, and one classification calls it on the same document more
+// than once (user-input validation, the pipeline, and the incremental session
+// before both): on large inputs each call is a full tokenisation (about 1 s on
+// a 60 MB source). The last two results are kept; a hit needs exact option and
+// byte equality.
 const REWRITE_MEMO_ENTRIES: usize = 2;
 const REWRITE_MEMO_LIMIT: usize = 256 * 1024 * 1024;
 static REWRITE_MEMO: Mutex<Vec<RewriteMemo>> = Mutex::new(Vec::new());
 
-fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>), String> {
+fn rewrite_source_uncached(
+    text: &str,
+) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool), String> {
     let mut notes = Vec::new();
     let mut skolem_iris: Vec<String> = Vec::new();
+    let mut removed_data_or_enums = false;
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 
     crate::orchestrate::timing_mark("lenient: before step 1");
@@ -463,7 +503,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
     }
 
     let Ok(prefixes) = super::conformance::prefixes(&working) else {
-        return Ok((working, notes, skolem_iris));
+        return Ok((working, notes, skolem_iris, removed_data_or_enums));
     };
 
     crate::orchestrate::timing_mark("lenient: before step 2");
@@ -607,6 +647,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
             plainer = true;
         }
         if plainer {
+            removed_data_or_enums = true;
             std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
         }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
@@ -658,7 +699,7 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
         }
     }
 
-    Ok((working, notes, skolem_iris))
+    Ok((working, notes, skolem_iris, removed_data_or_enums))
 }
 
 #[cfg(test)]

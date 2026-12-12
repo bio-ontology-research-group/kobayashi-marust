@@ -805,6 +805,35 @@ thread_local! {
     static INCONSISTENCY_SUPPORT_HAS_UNSAT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Every per-request option that affects validation, rewriting, or reasoning
+/// semantics for a session revision. Reuse across revisions requires an exact
+/// match on every field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SessionMode {
+    lenient: bool,
+    unknown_datatypes_free: bool,
+    full_repair: bool,
+    keep_annotations: bool,
+    drop_builtin_rules: bool,
+    route: Option<String>,
+}
+
+impl SessionMode {
+    fn current() -> Self {
+        Self {
+            lenient: crate::frontend::lenient::enabled(),
+            unknown_datatypes_free: crate::frontend::conformance::unknown_datatypes_free(),
+            full_repair: crate::frontend::conformance::tolerate::full_repair(),
+            keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
+            drop_builtin_rules: std::env::var_os(
+                crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV,
+            )
+            .is_some(),
+            route: std::env::var("KM_ROUTE").ok(),
+        }
+    }
+}
+
 struct Revision {
     /// The exact revision text; a `text_key` hit is confirmed against it.
     text: Arc<String>,
@@ -813,6 +842,13 @@ struct Revision {
     statements: Option<Arc<Statements>>,
     text_key: u128,
     content_key: u128,
+    /// Complete option key under which this revision was validated and classified.
+    mode: SessionMode,
+    /// Exact set of Skolemized anonymous-individual full IRIs synthesized by
+    /// `lenient::rewrite_source` for this revision (empty when none).
+    skolem_individuals: BTreeSet<String>,
+    /// Exact lenient notes produced for this revision's raw input.
+    lenient_notes: Vec<String>,
     taxonomy: Arc<Taxonomy>,
     /// Propagated without depending on BaseState or an older memo entry.
     inconsistency: Option<Arc<InconsistencyCertificate>>,
@@ -1459,15 +1495,36 @@ impl Session {
     /// A source whose outer grammar cannot be inherited gets the ordinary
     /// public validation/classification path and no partial scan certificate.
     /// An error returns before insert/touch, preserving the prior revision.
-    fn full_without_reuse(&mut self, text: Arc<String>, started: Instant, reason: &str)
-        -> Result<(Arc<Taxonomy>, Receipt), String>
-    {
+    fn full_without_reuse(
+        &mut self,
+        text: Arc<String>,
+        started: Instant,
+        reason: &str,
+        mode: SessionMode,
+        skolem_individuals: BTreeSet<String>,
+        lenient_notes: Vec<String>,
+    ) -> Result<(Arc<Taxonomy>, Receipt), String> {
         let text_key = fingerprint(text.as_bytes());
         let tax = Arc::new(classify_text(&text)?);
-        let receipt = Receipt { strategy: "full_classify", fallback_reason: Some(reason.to_owned()),
-            seconds: started.elapsed().as_secs_f64(), ..Default::default() };
-        self.insert(Revision { text, statements: None, text_key, content_key: 0,
-            taxonomy: tax.clone(), inconsistency: None, base: None, last_use: 0 });
+        let receipt = Receipt {
+            strategy: "full_classify",
+            fallback_reason: Some(reason.to_owned()),
+            seconds: started.elapsed().as_secs_f64(),
+            ..Default::default()
+        };
+        self.insert(Revision {
+            text,
+            statements: None,
+            text_key,
+            content_key: 0,
+            mode,
+            skolem_individuals,
+            lenient_notes,
+            taxonomy: tax.clone(),
+            inconsistency: None,
+            base: None,
+            last_use: 0,
+        });
         Ok((tax, receipt))
     }
 
@@ -1502,18 +1559,27 @@ impl Session {
     /// Classify one complete revision (init or replace).
     fn update(&mut self, text: String) -> Result<(Arc<Taxonomy>, Receipt), String> {
         let _synth_root = crate::frontend::synthetic::enter_fresh();
-        let (text, lenient_notes) = if crate::frontend::lenient::enabled() {
+        let mode = SessionMode::current();
+        let (text, lenient_notes) = if mode.lenient {
             let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)?;
             (rewritten.into_owned(), notes)
         } else {
             (text, Vec::new())
         };
+        let skolem_individuals = crate::frontend::synthetic::current().skolem_individuals;
         let (mut tax, receipt) = if crate::frontend::lenient::has_escaped_iri(&text) {
-            self.full_without_reuse(Arc::new(text), Instant::now(), "lenient IRI escape")?
+            self.full_without_reuse(
+                Arc::new(text),
+                Instant::now(),
+                "lenient IRI escape",
+                mode,
+                skolem_individuals,
+                lenient_notes.clone(),
+            )?
         } else {
-            self.update_inner(text)?
+            self.update_inner(text, mode, skolem_individuals, lenient_notes.clone())?
         };
-        if !lenient_notes.is_empty() && tax.lenient.is_empty() {
+        if tax.lenient.as_ref() != lenient_notes.as_slice() {
             let mut copy = (*tax).clone();
             copy.lenient = lenient_notes.into();
             copy.rendered = std::sync::OnceLock::new();
@@ -1525,19 +1591,39 @@ impl Session {
         Ok((tax, receipt))
     }
 
-    fn update_inner(&mut self, text: String) -> Result<(Arc<Taxonomy>, Receipt), String> {
+    fn update_inner(
+        &mut self,
+        text: String,
+        mode: SessionMode,
+        skolem_individuals: BTreeSet<String>,
+        lenient_notes: Vec<String>,
+    ) -> Result<(Arc<Taxonomy>, Receipt), String> {
         let started = Instant::now();
         self.validated_new = false;
         let mut preparation = PreparationWork::default();
-        preparation.prior_compilers = self.memo.iter().filter_map(|revision|
-            revision.base.as_ref().and_then(|base| base.compiler_full.clone())).collect();
+        preparation.prior_compilers = self
+            .memo
+            .iter()
+            .filter(|revision| {
+                revision.mode == mode && revision.skolem_individuals == skolem_individuals
+            })
+            .filter_map(|revision| {
+                revision.base.as_ref().and_then(|base| base.compiler_full.clone())
+            })
+            .collect();
         let mut prepared_new = None;
         let mut prepared_admission = None;
         let mut prepared_inconsistency = None;
         let mut prepared_full = None;
         let text: Arc<String> = Arc::new(text);
         let text_key = fingerprint(text.as_bytes());
-        if let Some(i) = self.memo.iter().position(|r| r.text_key == text_key && *r.text == *text) {
+        if let Some(i) = self.memo.iter().position(|r| {
+            r.mode == mode
+                && r.skolem_individuals == skolem_individuals
+                && r.lenient_notes == lenient_notes
+                && r.text_key == text_key
+                && *r.text == *text
+        }) {
             let delta = if self.current == Some(i) { Some(StatementDelta::default()) } else {
                 self.current.and_then(|old| self.memo[old].statements.as_ref()).and_then(|old| {
                     self.memo[i].statements.as_ref().and_then(|new| statement_delta(old, new))
@@ -1548,6 +1634,22 @@ impl Session {
             if let Some(delta) = delta { receipt.apply_delta(delta); }
             return Ok((self.memo[i].taxonomy.clone(), receipt));
         }
+        // Statement-delta, locality, deletion, and inconsistency-witness reuse
+        // operate over statement syntax where Skolemized anonymous-individual
+        // IRIs look indistinguishable from user named individuals (changing
+        // DL-safe rule grounding semantics). Only exact text reuse above is
+        // valid when Skolemized anonymous individuals are present; otherwise
+        // recompute cleanly.
+        if !skolem_individuals.is_empty() {
+            return self.full_without_reuse(
+                text,
+                started,
+                "lenient skolemized anonymous individuals",
+                mode,
+                skolem_individuals,
+                lenient_notes,
+            );
+        }
         stage("text fingerprint", started);
         let scanned = scan(&text);
         stage("scan", started);
@@ -1555,11 +1657,18 @@ impl Session {
             // Not reusable: the pipeline reports the precise source error.
             let tax = Arc::new(classify_text(&text)?);
             let receipt = Receipt { strategy: "full_classify", fallback_reason: scanned.err(), seconds: started.elapsed().as_secs_f64(), ..Default::default() };
-            self.insert(Revision { text: text.clone(), statements: None, text_key, content_key: 0, taxonomy: tax.clone(), inconsistency: None, base: None, last_use: 0 });
+            self.insert(Revision { text: text.clone(), statements: None, text_key, content_key: 0, mode, skolem_individuals, lenient_notes, taxonomy: tax.clone(), inconsistency: None, base: None, last_use: 0 });
             return Ok((tax, receipt));
         };
         if !crate::source_reuse_grammar::outer_grammar(&text, &scanned) {
-            return self.full_without_reuse(text, started, "unsupported source reuse outer grammar");
+            return self.full_without_reuse(
+                text,
+                started,
+                "unsupported source reuse outer grammar",
+                mode,
+                skolem_individuals,
+                lenient_notes,
+            );
         }
         let content_key = scanned.content_key();
         let statements = Arc::new(Statements::of(&scanned, &text));
@@ -1581,7 +1690,11 @@ impl Session {
         preparation.removed_probe_complete = removed_probe_complete;
         stage("transaction delta", started);
         if let Some(i) = self.memo.iter().position(|r| {
-            r.content_key == content_key && r.content_key != 0
+            r.mode == mode
+                && r.skolem_individuals == skolem_individuals
+                && r.lenient_notes == lenient_notes
+                && r.content_key == content_key
+                && r.content_key != 0
                 && r.statements.as_ref().is_some_and(|s| s.exact_eq(&statements))
         }) {
             let delta = if self.current == Some(i) { Some(StatementDelta::default()) } else {
@@ -1599,7 +1712,7 @@ impl Session {
             receipt.record_preparation(&preparation);
             receipt.seconds = started.elapsed().as_secs_f64();
             self.insert(Revision { text: text.clone(), statements: Some(statements.clone()),
-                text_key, content_key, taxonomy: tax.clone(), inconsistency: Some(certificate),
+                text_key, content_key, mode, skolem_individuals, lenient_notes, taxonomy: tax.clone(), inconsistency: Some(certificate),
                 base: None, last_use: 0 });
             return Ok((tax, receipt));
         }
@@ -1618,7 +1731,7 @@ impl Session {
                 receipt.seconds = started.elapsed().as_secs_f64();
                 let inconsistency = (!tax.consistent).then(||
                     InconsistencyCertificate::from_verified_inconsistent(statements.clone(), None)).flatten();
-                self.insert(Revision { text: text.clone(), statements: Some(statements.clone()), text_key, content_key, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
+                self.insert(Revision { text: text.clone(), statements: Some(statements.clone()), text_key, content_key, mode, skolem_individuals, lenient_notes, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
                 return Ok((tax, receipt));
             }
             Ok(None) => {}
@@ -1633,7 +1746,7 @@ impl Session {
                 let inconsistency = (!tax.consistent).then(||
                     prepared_inconsistency.take().or_else(||
                         InconsistencyCertificate::from_verified_inconsistent(statements.clone(), None))).flatten();
-                self.insert(Revision { text: text.clone(), statements: Some(statements.clone()), text_key, content_key, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
+                self.insert(Revision { text: text.clone(), statements: Some(statements.clone()), text_key, content_key, mode, skolem_individuals, lenient_notes, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
                 return Ok((tax, receipt));
             }
             Ok(None) => {},
@@ -1711,7 +1824,7 @@ impl Session {
                 let _ = b.index(&mut preparation);
             }
         }
-        self.insert(Revision { text, statements: Some(statements), text_key, content_key, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
+        self.insert(Revision { text, statements: Some(statements), text_key, content_key, mode, skolem_individuals, lenient_notes, taxonomy: tax.clone(), inconsistency, base, last_use: 0 });
         let mut receipt = Receipt {
             strategy: "full_classify",
             fallback_reason,
@@ -1728,10 +1841,18 @@ impl Session {
     fn inconsistency_reuse(&self, text: &str, new: &Statements)
         -> Result<Option<(Arc<Taxonomy>, Receipt, Arc<InconsistencyCertificate>)>, String>
     {
-        let selected = self.memo.iter().filter(|r| !r.taxonomy.consistent).find_map(|revision| {
-            let certificate = revision.inconsistency.as_ref()?;
-            certificate.contained_in(new).then_some((revision, certificate))
-        });
+        if !crate::frontend::synthetic::current().skolem_individuals.is_empty() {
+            return Ok(None);
+        }
+        let mode = SessionMode::current();
+        let selected = self
+            .memo
+            .iter()
+            .filter(|r| !r.taxonomy.consistent && r.mode == mode && r.skolem_individuals.is_empty())
+            .find_map(|revision| {
+                let certificate = revision.inconsistency.as_ref()?;
+                certificate.contained_in(new).then_some((revision, certificate))
+            });
         let Some((revision, certificate)) = selected else { return Ok(None); };
         // A contradiction does not license invalid new syntax/declarations,
         // unresolved imports, or an invalid anonymous-individual structure.
@@ -1761,14 +1882,23 @@ impl Session {
         mut verify_support: impl FnMut(&str, std::time::Duration) -> Option<Option<serde_json::Value>>)
         -> Result<Option<(Taxonomy, Receipt, Option<BaseState>)>, String>
     {
+        if !crate::frontend::synthetic::current().skolem_individuals.is_empty() {
+            return Ok(None);
+        }
+        let mode = SessionMode::current();
         let added_probe_complete = work.added_probe_complete;
         let removed_probe_complete = work.removed_probe_complete;
         let current = self.current;
         // Preserve max_by_key's last-on-tie rule while confirming only the
         // preferred candidate instead of scanning every older full source.
         let mut candidates: Vec<_> = self.memo.iter().enumerate().filter_map(|(i, r)| {
-            (r.taxonomy.consistent && r.taxonomy.dropped == 0 && r.base.is_some()
-                && r.statements.is_some()).then_some(i)
+            (r.mode == mode
+                && r.skolem_individuals.is_empty()
+                && r.taxonomy.consistent
+                && r.taxonomy.dropped == 0
+                && r.base.is_some()
+                && r.statements.is_some())
+            .then_some(i)
         }).collect();
         candidates.sort_unstable_by_key(|&i| std::cmp::Reverse(
             (Some(i) == current, self.memo[i].last_use, i)));
@@ -2181,10 +2311,18 @@ impl Session {
         transaction_delta: Option<StatementDelta>, added_probe: &[u128], work: &mut PreparationWork)
         -> Result<Option<(Taxonomy, Receipt, Option<BaseState>)>, String>
     {
+        if !crate::frontend::synthetic::current().skolem_individuals.is_empty() {
+            return Ok(None);
+        }
+        let mode = SessionMode::current();
         let removed_probe_complete = work.removed_probe_complete;
-        // A base: consistent, complete, same header, statement superset,
-        // and every removed statement a logical axiom or an annotation.
+        // A base: same mode, no Skolemized individuals, consistent, complete,
+        // same header, statement superset, and every removed statement a
+        // logical axiom or an annotation.
         let mut candidates: Vec<_> = self.memo.iter().enumerate().filter_map(|(i, r)| {
+            if r.mode != mode || !r.skolem_individuals.is_empty() {
+                return None;
+            }
             let old = &r.base.as_ref()?.statements;
             (old.header_hash == new.header_hash && old.total >= new.total)
                 .then(|| (old.total - new.total, i))
@@ -3401,6 +3539,7 @@ mod tests {
         let mut session = Session { memo: Vec::new(), current: None, revision:0, clock:0, validated_new: false };
         session.insert(Revision { text:old.text.clone(), statements:Some(old.clone()),
             text_key:fingerprint(old.text.as_bytes()), content_key:scanned.content_key(),
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
             taxonomy:Arc::new(Taxonomy::empty()), inconsistency:None, base:Some(base),last_use:0 });
         session
     }
@@ -3526,6 +3665,7 @@ mod tests {
             serde_json::json!({"consistent":false,"subsumptions":[],"unsatisfiable":[],"dropped":0}));
         session.insert(Revision {text:new.text.clone(),statements:Some(new.clone()),
             text_key:fingerprint(new.text.as_bytes()),content_key:scanned.content_key(),
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
             taxonomy:Arc::new(tax),inconsistency:Some(certificate.clone()),base:None,last_use:0});
         let stronger=certificate_source("Declaration(NamedIndividual(:a)) ClassAssertion(:A :a) ClassAssertion(:B :a) DisjointClasses(:A :B)");
         let (tax,receipt,retained)=session.inconsistency_reuse(&stronger.text,&stronger).unwrap().unwrap();
@@ -3624,6 +3764,7 @@ mod tests {
         let mut session = Session { memo: Vec::new(), current: None, revision: 0, clock: 0, validated_new: false };
         session.insert(Revision { text: original.text.clone(), statements: Some(original.clone()),
             text_key: fingerprint(original.text.as_bytes()), content_key: 1,
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
             taxonomy: Arc::new(taxonomy), inconsistency: Some(cert), base: None, last_use: 0 });
         // A stronger revision keeps the complete independently verified core.
         let stronger = certificate_source("SubClassOf(owl:Thing owl:Nothing)\nSubClassOf(owl:Thing :E)\nSubClassOf(:A :B)");
@@ -3773,7 +3914,9 @@ mod tests {
         let taxonomy = Arc::new(taxonomy);
         let mut session = Session { memo: Vec::new(), current: None, revision: 0, clock: 0, validated_new: false };
         session.insert(Revision { text: original.text.clone(), statements: Some(original.clone()),
-            text_key: fingerprint(original.text.as_bytes()), content_key: 1, taxonomy,
+            text_key: fingerprint(original.text.as_bytes()), content_key: 1,
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
+            taxonomy,
             inconsistency: Some(certificate.clone()), base: None, last_use: 0 });
         drop(original);
         for n in 0..MEMO_LIMIT + 2 {
@@ -3783,6 +3926,7 @@ mod tests {
             assert!(Arc::ptr_eq(&inherited, &certificate));
             session.insert(Revision { text: source.text.clone(), statements: Some(source.clone()),
                 text_key: fingerprint(source.text.as_bytes()), content_key: n as u128 + 2,
+                mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
                 taxonomy, inconsistency: Some(inherited), base: None, last_use: 0 });
         }
         assert_eq!(session.memo.len(), MEMO_LIMIT);
@@ -3803,6 +3947,7 @@ mod tests {
         let mut session = Session { memo: Vec::new(), current: None, revision: 0, clock: 0, validated_new: false };
         session.insert(Revision { text: original.text.clone(), statements: Some(original.clone()),
             text_key: fingerprint(original.text.as_bytes()), content_key: 1,
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
             taxonomy: Arc::new(taxonomy), inconsistency: Some(certificate.clone()),
             base: None, last_use: 0 });
         for n in 0..MEMO_LIMIT + 2 {
@@ -3812,6 +3957,7 @@ mod tests {
             assert!(Arc::ptr_eq(&inherited, &certificate));
             session.insert(Revision { text: source.text.clone(), statements: Some(source.clone()),
                 text_key: fingerprint(source.text.as_bytes()), content_key: n as u128 + 2,
+                mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
                 taxonomy, inconsistency: Some(inherited), base: None, last_use: 0 });
         }
         assert_eq!(session.memo.len(), MEMO_LIMIT);
@@ -4214,6 +4360,7 @@ mod tests {
         let mut session = Session::new();
         session.insert(Revision { text: old.text.clone(), statements: Some(old.clone()),
             text_key: fingerprint(old.text.as_bytes()), content_key: old_scan.content_key(),
+            mode: SessionMode::current(), skolem_individuals: BTreeSet::new(), lenient_notes: Vec::new(),
             taxonomy: Arc::new(Taxonomy::empty()), inconsistency: None, base: Some(base), last_use: 0 });
         let before = (session.current, session.clock, session.memo.len());
         let new = certificate_source("SubClassOf(owl:Thing :B)");
