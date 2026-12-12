@@ -19344,10 +19344,23 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
                         ctx.raise_stop(false);
                     }
+                    // When saturation aborted (e.g. RSS limit on a large nominal
+                    // ontology), completion-only all-root consistency is the sole
+                    // ontology-level consistency check. Under routed production
+                    // bundles (`KM_BRIDGE_PROBE_BUDGET_S=30`, `retry_rounds=0`),
+                    // 30 s is the per-class probe budget; give the one-time
+                    // all-root fallback the same 180 s floor used by
+                    // `ground_rule_source` (`orchestrate/mod.rs`) without
+                    // disturbing explicit sub-30 s test budgets.
+                    let consistency_base_budget = if saturation_aborted && base_budget >= 30 {
+                        base_budget.max(180)
+                    } else {
+                        base_budget
+                    };
                     let mut decided = None;
                     for round in 0..=retry_rounds {
                         algo.probe_budget = Some(std::time::Duration::from_secs(
-                            base_budget.saturating_mul(4u64.saturating_pow(round)),
+                            consistency_base_budget.saturating_mul(4u64.saturating_pow(round)),
                         ));
                         configure_production_search(&mut algo);
                         let leaf_epoch_pushed = round == 0
