@@ -270,14 +270,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .get_active_count()
                 >= 1
         {
+            let anc_succ_count = calc_alg_context
+                .process_context()
+                .sat_succ_data(anc_succ_link_data)
+                .succ_count
+                .max(1);
             let mut updated = false;
             let func_con_ext_data = calc_alg_context
                 .process_context_mut()
                 .sat_node_functional_concepts_extension_data(succ_sat_node, true);
-            if !calc_alg_context
-                .process_context()
-                .sat_indi_node_functional_concept_ext_data(func_con_ext_data)
-                .has_individual_node_forwarding_predecessor_merged_node(anc_sat_node)
+            if succ_sat_node != anc_sat_node
+                && !calc_alg_context
+                    .process_context()
+                    .sat_indi_node_functional_concept_ext_data(func_con_ext_data)
+                    .has_individual_node_forwarding_predecessor_merged_node(anc_sat_node)
             {
                 let succ_con_set = calc_alg_context
                     .process_context()
@@ -319,38 +325,41 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 self.preprocess_resolved_individual_node(anc_sat_node, calc_alg_context);
             }
 
+            let mut anc_links_updated = false;
             for creation_role_linker_it in creation_role_linker {
                 if !creation_role_linker_it.negated {
                     let creation_role = creation_role_linker_it.target;
-                    if !calc_alg_context
+                    let already_merged = calc_alg_context
                         .process_context()
                         .sat_indi_node_functional_concept_ext_data(func_con_ext_data)
                         .has_individual_node_forwarding_predecessor_merged(
                             anc_sat_node,
                             creation_role,
-                        )
-                    {
-                        updated = true;
-                        calc_alg_context
-                            .process_context_mut()
-                            .sat_indi_node_functional_concept_ext_data_mut(func_con_ext_data)
-                            .set_individual_node_forwarding_predecessor_merged(
-                                anc_sat_node,
-                                creation_role,
+                        );
+                    let inv_creation_role =
+                        self.get_inverse_role(creation_role, calc_alg_context);
+                    let needs_link_or_card_bump = inv_creation_role.is_some()
+                        && !calc_alg_context
+                            .process_context()
+                            .linked_role_successor_hash_has_active_linked_successor(
+                                anc_linked_succ_hash,
+                                inv_creation_role,
+                                *indi_proc_sat_node,
+                                None,
+                                anc_succ_count,
                             );
-                        let inv_creation_role =
-                            self.get_inverse_role(creation_role, calc_alg_context);
-                        if inv_creation_role.is_some()
-                            && !calc_alg_context
-                                .process_context()
-                                .linked_role_successor_hash_has_active_linked_successor(
-                                    anc_linked_succ_hash,
-                                    inv_creation_role,
-                                    *indi_proc_sat_node,
-                                    None,
-                                    1,
-                                )
-                        {
+                    if !already_merged || needs_link_or_card_bump {
+                        updated = true;
+                        if !already_merged {
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_indi_node_functional_concept_ext_data_mut(func_con_ext_data)
+                                .set_individual_node_forwarding_predecessor_merged(
+                                    anc_sat_node,
+                                    creation_role,
+                                );
+                        }
+                        if needs_link_or_card_bump {
                             // KONCLUDE-PORT-NOTE[identity]: self-inclusive super-role list (see s02).
                             let inv_creation_super_roles = Self::saturation_indirect_super_roles(
                                 inv_creation_role,
@@ -366,8 +375,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                             creation_super_role,
                                             *indi_proc_sat_node,
                                             inv_creation_role,
-                                            1,
+                                            anc_succ_count,
                                         );
+                                    anc_links_updated = true;
                                     let mut anc_node_ref = anc_sat_node;
                                     self.add_new_linked_extension_processing_role(
                                         creation_super_role,
@@ -400,6 +410,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         }
                     }
                 }
+            }
+            if anc_links_updated
+                && calc_alg_context
+                    .process_context()
+                    .sat_node(anc_sat_node)
+                    .direct_status_flags
+                    .get_flags()
+                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYRESTRICTED
+                    != 0
+            {
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
             }
             return updated;
         }
@@ -934,95 +955,100 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_node(source_indi)
                     .propagated_direct_status_flags
                     .has_insufficient_flag();
-                if !source_insufficient && allowed_cardinality == 1 && !concept_has_operands {
-                    if source_indi == functionally_restricted_successor_node {
-                        ancestor_insufficient = false;
-                    } else {
-                        let mut source_indi_mut = source_indi;
-                        self.collect_linked_successor_nodes(
-                            &mut source_indi_mut,
-                            calc_alg_context,
-                            INVALID,
-                        );
-                        let linked_succ_hash = calc_alg_context
-                            .process_context_mut()
-                            .sat_node_ext_linked_role_successor_hash(source_indi, false);
-                        if linked_succ_hash.is_some() {
-                            let inverse_role = self.get_inverse_role(role, calc_alg_context);
-                            let succ_data = calc_alg_context
+                if !source_insufficient
+                    && allowed_cardinality == 1
+                    && !concept_has_operands
+                    && functionally_restricted_successor_node.is_some()
+                {
+                    let mut source_indi_mut = source_indi;
+                    self.collect_linked_successor_nodes(
+                        &mut source_indi_mut,
+                        calc_alg_context,
+                        INVALID,
+                    );
+                    let linked_succ_hash = calc_alg_context
+                        .process_context_mut()
+                        .sat_node_ext_linked_role_successor_hash(source_indi, false);
+                    if linked_succ_hash.is_some() {
+                        let inverse_role = self.get_inverse_role(role, calc_alg_context);
+                        let succ_data = calc_alg_context
+                            .process_context()
+                            .linked_role_sat_succ_hash(linked_succ_hash)
+                            .role_succ_data_hash
+                            .get(&inverse_role)
+                            .copied();
+                        if let Some(succ_data) = succ_data.filter(|d| d.is_some()) {
+                            let indi_id = calc_alg_context
                                 .process_context()
-                                .linked_role_sat_succ_hash(linked_succ_hash)
-                                .role_succ_data_hash
-                                .get(&inverse_role)
+                                .sat_node(*indi_proc_sat_node)
+                                .get_individual_id();
+                            let succ_role_data = calc_alg_context
+                                .process_context()
+                                .linked_role_sat_succ_data(succ_data)
+                                .succ_node_data_map
+                                .get(&indi_id)
                                 .copied();
-                            if let Some(succ_data) = succ_data.filter(|d| d.is_some()) {
-                                let indi_id = calc_alg_context
-                                    .process_context()
-                                    .sat_node(*indi_proc_sat_node)
-                                    .get_individual_id();
-                                let succ_role_data = calc_alg_context
-                                    .process_context()
-                                    .linked_role_sat_succ_data(succ_data)
-                                    .succ_node_data_map
-                                    .get(&indi_id)
-                                    .copied();
-                                if let Some(succ_role_data) = succ_role_data.filter(|d| d.is_some())
-                                {
-                                    let (active_count, succ_creation_role_linker) = {
-                                        let d = calc_alg_context
-                                            .process_context()
-                                            .sat_succ_data(succ_role_data);
-                                        (d.active_count, calc_alg_context.process_context().creation_roles(d.creation_role_linker))
-                                    };
-                                    if active_count <= 0 {
-                                        ancestor_insufficient = false;
-                                    } else {
-                                        let mut func_succ_all_role_pred_merged = false;
-                                        let func_con_ext_data = calc_alg_context
-                                            .process_context_mut()
-                                            .sat_node_functional_concepts_extension_data(
-                                                functionally_restricted_successor_node,
-                                                false,
+                            if let Some(succ_role_data) = succ_role_data.filter(|d| d.is_some()) {
+                                let (active_count, anc_succ_count) = {
+                                    let d = calc_alg_context
+                                        .process_context()
+                                        .sat_succ_data(succ_role_data);
+                                    (d.active_count, d.succ_count.max(1))
+                                };
+                                if active_count <= 0 {
+                                    ancestor_insufficient = false;
+                                } else {
+                                    let func_con_ext_data = calc_alg_context
+                                        .process_context_mut()
+                                        .sat_node_functional_concepts_extension_data(
+                                            functionally_restricted_successor_node,
+                                            false,
+                                        );
+                                    let label_covered = source_indi
+                                        == functionally_restricted_successor_node
+                                        || (func_con_ext_data.is_some()
+                                            && calc_alg_context
+                                                .process_context()
+                                                .sat_indi_node_functional_concept_ext_data(
+                                                    func_con_ext_data,
+                                                )
+                                                .has_individual_node_forwarding_predecessor_merged_node(
+                                                    source_indi,
+                                                ))
+                                        || self.is_individual_node_label_merging_subset(
+                                            functionally_restricted_successor_node,
+                                            source_indi,
+                                            true,
+                                            calc_alg_context,
+                                        );
+                                    if label_covered {
+                                        let mut roles_covered = true;
+                                        for creation_role_it in
+                                            functionally_restricted_successor_creation_role_linker
+                                                .iter()
+                                                .filter(|l| !l.negated)
+                                        {
+                                            let inv_creation_role = self.get_inverse_role(
+                                                creation_role_it.target,
+                                                calc_alg_context,
                                             );
-                                        if func_con_ext_data.is_some() {
-                                            func_succ_all_role_pred_merged = true;
-                                            for creation_role_it in
-                                                functionally_restricted_successor_creation_role_linker
-                                                    .iter()
-                                                    .filter(|l| !l.negated)
-                                            {
-                                                if !calc_alg_context
+                                            if inv_creation_role.is_none()
+                                                || !calc_alg_context
                                                     .process_context()
-                                                    .sat_indi_node_functional_concept_ext_data(
-                                                        func_con_ext_data,
+                                                    .linked_role_successor_hash_has_active_linked_successor(
+                                                        linked_succ_hash,
+                                                        inv_creation_role,
+                                                        *indi_proc_sat_node,
+                                                        None,
+                                                        anc_succ_count,
                                                     )
-                                                    .has_individual_node_forwarding_predecessor_merged(
-                                                        source_indi,
-                                                        creation_role_it.target,
-                                                    )
-                                                {
-                                                    func_succ_all_role_pred_merged = false;
-                                                    break;
-                                                }
+                                            {
+                                                roles_covered = false;
+                                                break;
                                             }
                                         }
-                                        if func_succ_all_role_pred_merged
-                                            || self.is_individual_node_label_merging_subset(
-                                                functionally_restricted_successor_node,
-                                                source_indi,
-                                                true,
-                                                calc_alg_context,
-                                            )
-                                        {
-                                            if func_succ_all_role_pred_merged
-                                                || self.is_successor_creation_role_merging_subset(
-                                                    functionally_restricted_successor_creation_role_linker,
-                                                    &succ_creation_role_linker,
-                                                    calc_alg_context,
-                                                )
-                                            {
-                                                ancestor_insufficient = false;
-                                            }
+                                        if roles_covered {
+                                            ancestor_insufficient = false;
                                         }
                                     }
                                 }

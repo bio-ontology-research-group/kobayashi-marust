@@ -87,8 +87,9 @@ use super::super::process::SatNodeId;
 use super::satellites::{
     BackwardSaturationPropagationLink, BackwardSaturationPropagationLinkId,
     LinkedRoleSaturationSuccessorDataId, RoleBackwardSaturationPropagationHashData,
-    RoleSaturationProcessLinker, RoleSaturationProcessLinkerId, SaturationConceptExtensionMapId,
-    SaturationSuccessorDataId, SaturationSuccessorExtensionDataId,
+    RoleBackwardSaturationPropagationHashId, RoleSaturationProcessLinker,
+    RoleSaturationProcessLinkerId, SaturationConceptExtensionMapId, SaturationSuccessorDataId,
+    SaturationSuccessorExtensionDataId,
 };
 
 impl super::algorithm::SaturationTaskHandleAlgorithm {
@@ -608,6 +609,23 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             true,
                             calc_alg_context,
                         );
+                    } else if required_succ_card > last_succ_card {
+                        // A successor link's cardinality rose (e.g. 1 -> 2):
+                        // re-queue predecessor functional merging on the
+                        // already-installed backward link so the ancestor's
+                        // inverse-creation extension links get the raised count.
+                        let dest_back_prop_hash = calc_alg_context
+                            .process_context_mut()
+                            .sat_node_role_backward_propagation_hash(resolved_indi_node, false);
+                        if dest_back_prop_hash.is_some() {
+                            self.queue_predecessor_merging_if_required(
+                                resolved_indi_node,
+                                dest_back_prop_hash,
+                                super_role,
+                                true,
+                                calc_alg_context,
+                            );
+                        }
                     }
                 }
 
@@ -1019,7 +1037,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 )
                             };
                             if active_count >= 1 && !value_nominal_connection {
-                                let _link_succ_count = link_succ_count;
+                                let link_succ_count = link_succ_count.max(1);
                                 for creation_role_linker_it in creation_roles {
                                     if !creation_role_linker_it.negated {
                                         let creation_role = creation_role_linker_it.target;
@@ -1032,7 +1050,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                 creation_role,
                                                 resolved_indi_node,
                                                 None,
-                                                1,
+                                                link_succ_count,
                                             )
                                         {
                                             connection_already_exist = true;
@@ -1068,7 +1086,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                             creation_super_role,
                                                             resolved_indi_node,
                                                             creation_role,
-                                                            1,
+                                                            link_succ_count,
                                                         );
                                                 }
                                             } else if make_new_successor_connections {
@@ -1375,50 +1393,51 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context_mut()
             .sat_node_functional_concepts_extension_data(*indi_proc_sat_node, true);
         if succ_data.is_some() {
+            let mut active_successors: Vec<(
+                SatNodeId,
+                Vec<super::super::model::NegLink<RoleId>>,
+            )> = Vec::new();
             let mut linked_succ_it = calc_alg_context
                 .process_context()
                 .linked_role_sat_succ_data(succ_data)
                 .get_last_successor_link_data();
-            let mut active_linked_succ = SaturationSuccessorDataId::NONE;
-            while linked_succ_it.is_some() && active_linked_succ.is_none() {
+            while linked_succ_it.is_some() {
                 let linked_succ_ref = calc_alg_context
                     .process_context()
                     .sat_succ_data(linked_succ_it);
-                if linked_succ_ref.get_active_count() >= 1 {
-                    active_linked_succ = linked_succ_it;
-                }
-                linked_succ_it = linked_succ_ref.get_next();
-            }
-            if active_linked_succ.is_some() {
-                let (succ_indi_node, creation_role_linker) = {
-                    let active_ref = calc_alg_context
+                let next = linked_succ_ref.get_next();
+                if linked_succ_ref.get_active_count() >= 1
+                    && !linked_succ_ref.value_nominal_connection
+                    && linked_succ_ref.succ_indi_node.is_some()
+                {
+                    let succ_indi_node = linked_succ_ref.succ_indi_node;
+                    let creation_roles = calc_alg_context
                         .process_context()
-                        .sat_succ_data(active_linked_succ);
-                    (
-                        active_ref.succ_indi_node,
-                        calc_alg_context.process_context().creation_roles(active_ref.creation_role_linker),
-                    )
-                };
-                if succ_indi_node.is_some() {
-                    let mut back_prop_link_linker_it = back_prop_link_linker;
-                    while back_prop_link_linker_it.is_some() {
-                        let back_prop_ref = calc_alg_context
-                            .process_context()
-                            .backward_sat_prop_link(back_prop_link_linker_it);
-                        let pred_anc_indi_node = back_prop_ref.get_source_individual();
-                        let next = back_prop_ref.get_next();
-                        if succ_indi_node != pred_anc_indi_node {
-                            updated |= self.create_ancestor_successor_merging_extension(
-                                indi_proc_sat_node,
-                                role,
-                                succ_indi_node,
-                                pred_anc_indi_node,
-                                creation_role_linker.to_vec(),
-                                calc_alg_context,
-                            );
-                        }
-                        back_prop_link_linker_it = next;
-                    }
+                        .creation_roles(linked_succ_ref.creation_role_linker);
+                    active_successors.push((succ_indi_node, creation_roles));
+                }
+                linked_succ_it = next;
+            }
+            for (succ_indi_node, creation_role_linker) in active_successors {
+                let mut back_prop_link_linker_it = back_prop_link_linker;
+                while back_prop_link_linker_it.is_some() {
+                    let back_prop_ref = calc_alg_context
+                        .process_context()
+                        .backward_sat_prop_link(back_prop_link_linker_it);
+                    let pred_anc_indi_node = back_prop_ref.get_source_individual();
+                    let next = back_prop_ref.get_next();
+                    // Forward creation-role inverse links even when
+                    // `succ_indi_node == pred_anc_indi_node` (label self-copy
+                    // is skipped inside `create_ancestor_successor_merging_extension`).
+                    updated |= self.create_ancestor_successor_merging_extension(
+                        indi_proc_sat_node,
+                        role,
+                        succ_indi_node,
+                        pred_anc_indi_node,
+                        creation_role_linker.clone(),
+                        calc_alg_context,
+                    );
+                    back_prop_link_linker_it = next;
                 }
             }
         }
@@ -1537,6 +1556,24 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
         }
 
+        self.queue_predecessor_merging_if_required(
+            dest_indi_proc_sat_node,
+            resolved_indi_back_prop_hash,
+            role,
+            queue_functional_processing,
+            calc_alg_context,
+        );
+        link_installed
+    }
+
+    fn queue_predecessor_merging_if_required(
+        &mut self,
+        dest_indi_proc_sat_node: SatNodeId,
+        resolved_indi_back_prop_hash: RoleBackwardSaturationPropagationHashId,
+        role: RoleId,
+        queue_functional_processing: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
         if !calc_alg_context
             .process_context()
             .role_backward_sat_prop_hash(resolved_indi_back_prop_hash)
@@ -1644,7 +1681,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
         }
-        link_installed
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::applyBackwardPropagationConcepts`.
