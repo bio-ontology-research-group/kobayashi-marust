@@ -284,12 +284,28 @@ pub struct SaturationTaskHandleAlgorithm {
     pub or_lookahead_probe_nodes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
     /// Probes of probes: they get no probes of their own.
     pub or_lookahead_deep_probes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
-    /// The at-most critical concepts a node was given
-    /// (`remark_atmost_restricted_ancestors`).
-    pub critical_log: HashMap<SatNodeId, Vec<(super::satellites::ConceptSaturationDescriptorId, Cint64)>>,
-    /// The look-ahead created or extended a node since the at-most
-    /// predecessors were last marked.
-    pub atmost_stale: bool,
+    /// Whether look-ahead or a disjunct-choice pass is active, so the fixpoint
+    /// may reopen after `check_critical_concepts_for_node` and late copies may
+    /// inherit already-tested critical concepts.
+    pub track_critical_concepts: bool,
+    /// Summary flags of critical concept classes observed during this pass, so
+    /// post-reopen end-of-fixpoint re-verification skips untouched classes and
+    /// nodes in O(1) without per-node allocation.
+    pub has_critical_atmost: bool,
+    pub has_critical_data_atmost: bool,
+    pub has_critical_forall: bool,
+    pub has_critical_data_forall: bool,
+    pub has_critical_eqcand: bool,
+    pub has_critical_value_nominal: bool,
+    pub critical_atmost_roles: crate::fxhash::FxHashSet<super::super::model::RoleId>,
+    pub critical_forall_roles: crate::fxhash::FxHashSet<super::super::model::RoleId>,
+    /// `sat_node_count()` immediately before the first look-ahead,
+    /// disjunct-choice, or refutation reopen. Nodes at or above this index may
+    /// be late copies that inherited critical concepts without queuing them.
+    pub reopen_node_watermark: Option<usize>,
+    /// Look-ahead, disjunct choice, or refutation node creation mutated the
+    /// saturation graph since the last end-of-fixpoint critical recheck.
+    pub critical_recheck_needed: bool,
     /// (probes created, disjunctions decided by refutation, nodes clashed)
     pub or_lookahead_stats: (u64, u64, u64),
     /// Concepts added because every surviving probe had them.
@@ -441,8 +457,17 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_pending: Vec::new(),
             or_lookahead_probe_nodes: Default::default(),
             or_lookahead_deep_probes: Default::default(),
-            critical_log: Default::default(),
-            atmost_stale: false,
+            track_critical_concepts: false,
+            has_critical_atmost: false,
+            has_critical_data_atmost: false,
+            has_critical_forall: false,
+            has_critical_data_forall: false,
+            has_critical_eqcand: false,
+            has_critical_value_nominal: false,
+            critical_atmost_roles: Default::default(),
+            critical_forall_roles: Default::default(),
+            reopen_node_watermark: None,
+            critical_recheck_needed: false,
             or_lookahead_stats: (0, 0, 0),
             or_lookahead_common: 0,
             or_lookahead_no_common: std::env::var_os("KM_BRIDGE_SAT_NO_OR_COMMON").is_some(),

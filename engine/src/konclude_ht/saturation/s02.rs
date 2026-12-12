@@ -450,7 +450,10 @@ impl SaturationTaskHandleAlgorithm {
                         .process_context()
                         .sat_node(blocked_indi_node);
                     (
-                        blocked.direct_status_flags,
+                        (
+                            blocked.direct_status_flags,
+                            blocked.propagated_direct_status_flags,
+                        ),
                         (
                             blocked.indirect_status_flags,
                             blocked.propagated_indirect_status_flags,
@@ -461,7 +464,8 @@ impl SaturationTaskHandleAlgorithm {
                     let node = calc_alg_context
                         .process_context_mut()
                         .sat_node_mut(*indi_proc_sat_node);
-                    node.direct_status_flags = blocked_direct;
+                    node.direct_status_flags = blocked_direct.0;
+                    node.propagated_direct_status_flags = blocked_direct.1;
                     node.indirect_status_flags = blocked_indirect.0;
                     node.propagated_indirect_status_flags = blocked_indirect.1;
                     node.set_substitute_individual_node(special_indi_node); // 5539
@@ -472,7 +476,7 @@ impl SaturationTaskHandleAlgorithm {
                 initialized = true; // 5543
                 self.update_direct_adding_individual_status_flags_with_flags(
                     *indi_proc_sat_node,
-                    &blocked_direct,
+                    &blocked_direct.1,
                     calc_alg_context,
                 ); // 5545
                 self.update_indirect_adding_individual_status_flags(
