@@ -1,0 +1,15 @@
+Prefix(:=<http://ex.org/A13_mirror_neg_is_user_owl_thing#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/A13_mirror_neg_is_user_owl_thing>
+
+  Declaration(Class(:A))
+  Declaration(Class(:F))
+  Declaration(Class(<owl:Thing>))
+  Declaration(ObjectProperty(:hasPart))
+  SubClassOf(:A ObjectSomeValuesFrom(:hasPart :F))
+  EquivalentClasses(<owl:Thing> ObjectComplementOf(ObjectSomeValuesFrom(:hasPart :F)))
+
+)

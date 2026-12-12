@@ -1,0 +1,9 @@
+Ontology(
+
+  Declaration(Class(<http://ex.org/A14#A>))
+  Declaration(Class(<owl:Thing>))
+  Declaration(Class(<owl:Nothing>))
+  SubClassOf(<http://ex.org/A14#A> <owl:Nothing>)
+  SubClassOf(<owl:Thing> <http://ex.org/A14#A>)
+
+)

@@ -1,0 +1,19 @@
+Prefix(:=<http://ex.org/A08_object_guard_builtin_vocab_declared_only#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/A08_object_guard_builtin_vocab_declared_only>
+
+  Declaration(Class(:A))
+  Declaration(Class(<xsd:B>))
+  Declaration(Class(<owl:Thing>))
+  Declaration(Class(<rdf:C>))
+  Declaration(Class(<rdfs:D>))
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  SubClassOf(owl:Thing :A)
+  SubClassOf(:A DataSomeValuesFrom(:dp xsd:integer))
+  DataPropertyAssertion(:dp :a "1"^^xsd:integer)
+
+)

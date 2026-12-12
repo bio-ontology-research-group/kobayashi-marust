@@ -1,0 +1,9 @@
+Prefix(:=<http://ex.org/d06a#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d06a>
+  Declaration(Class(<http://ex.org/d06a#C[1]>))
+  Declaration(Class(<http://ex.org/d06a#D[2]>))
+  Declaration(NamedIndividual(<http://ex.org/d06a#a[1]>))
+  SubClassOf(<http://ex.org/d06a#C[1]> <http://ex.org/d06a#D[2]>)
+  ClassAssertion(<http://ex.org/d06a#C[1]> <http://ex.org/d06a#a[1]>)
+)

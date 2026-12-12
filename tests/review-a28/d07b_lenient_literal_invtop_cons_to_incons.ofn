@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/C05_lenient_literal_inverse_top_obj_prop_cons_to_incons#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/C05_lenient_literal_inverse_top_obj_prop_cons_to_incons>
+
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp DatatypeRestriction(xsd:string xsd:minLength "1"^^xsd:integer))
+  DataPropertyAssertion(:dp :a "InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)")
+
+)

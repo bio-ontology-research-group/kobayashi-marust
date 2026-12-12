@@ -1,0 +1,9 @@
+Prefix(:=<http://ex.org/d03b#>)
+Prefix(p:=<http://ex.org/d03b#a__km_>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d03b>
+  Declaration(Class(:B))
+  Declaration(Class(p:lenient_u005b__b))
+  Declaration(Class(<http://ex.org/d03b#unrelated[x>))
+  SubClassOf(p:lenient_u005b__b :B)
+)
