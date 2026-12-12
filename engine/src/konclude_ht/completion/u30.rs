@@ -172,6 +172,11 @@ pub struct TrackedClashedDependencyLine {
     /// 18.2): some descriptor of this line carries a substitute attribution,
     /// so the line writes no unsatisfiability-cache entry.
     released_individual_attribution: bool,
+    /// Set when a closed non-deterministic branch point lacked a stored
+    /// refutation on at least one sibling alternative (`!all_siblings_stored_refutation`
+    /// in `u29.rs`). The rebuilt union dropped unrecorded causes, so no
+    /// unsatisfiability-cache entry may be written from this line.
+    incomplete_branch_refutation: bool,
 }
 
 impl Default for TrackedClashedDependencyLine {
@@ -190,6 +195,7 @@ impl Default for TrackedClashedDependencyLine {
             clashed_set: HashSet::default(),
             involved_individual_set: None,
             released_individual_attribution: false,
+            incomplete_branch_refutation: false,
         }
     }
 }
@@ -582,6 +588,14 @@ impl TrackedClashedDependencyLine {
     }
     pub fn has_released_individual_attribution(&self) -> bool {
         self.released_individual_attribution
+    }
+    /// See `incomplete_branch_refutation`.
+    pub fn set_incomplete_branch_refutation(&mut self) -> &mut Self {
+        self.incomplete_branch_refutation = true;
+        self
+    }
+    pub fn has_incomplete_branch_refutation(&self) -> bool {
+        self.incomplete_branch_refutation
     }
     pub fn get_involved_individual_tracking_set(&self) -> Option<&HashSet<Cint64>> {
         self.involved_individual_set.as_ref()

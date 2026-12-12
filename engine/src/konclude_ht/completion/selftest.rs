@@ -12240,6 +12240,279 @@ fn backtrack_non_deterministic_branching_clashed_descriptor_reinitializes_when_l
 }
 
 #[test]
+fn backtrack_from_tracking_line_blocks_unsat_cache_after_empty_sibling_refutation() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_write_unsat_caching = true;
+    install_unsat_cache_handler(&mut env);
+
+    let root = env.root;
+    let c9 = marker_concept(&mut env, 9);
+    let c4 = marker_concept(&mut env, 4);
+    env.ctx
+        .ontology_arenas_mut()
+        .concept_mut(c9)
+        .set_terminology(1);
+    env.ctx
+        .ontology_arenas_mut()
+        .concept_mut(c4)
+        .set_terminology(1);
+
+    let mut base_con_des = ConceptDescriptor::new();
+    base_con_des.concept = c9;
+    let base_con_des = env.ctx.process_context_mut().alloc_con_desc(base_con_des);
+    let base_tp = real_dependency_track_point(
+        &mut env,
+        root,
+        base_con_des,
+        DepKind::IndependentBase,
+        220,
+        0,
+    );
+
+    let base = DepNodeBase {
+        process_tag: 230,
+        concept_descriptor: ConDescId::NONE,
+        individual_node: root,
+        kind: DepKind::Or,
+        dep_track_point: base_tp,
+        additional_after: Id::NONE,
+        selected_var_bind_path: VarBindingPathId::NONE,
+        resolve_var_bind_path_map: None,
+        resolve_rep_prop_map: None,
+        base_assertion_role: Id::NONE,
+        base_assertion_individual: Id::NONE,
+    };
+    let non_det_dep =
+        env.ctx
+            .process_context_mut()
+            .alloc_dep_node(DependencyNode::NonDeterministic {
+                base,
+                nd: NonDetData {
+                    branch_track_points: TrackPointId::NONE,
+                    clash_track_point: TrackPointId::NONE,
+                    dependency_clashes: ClashDescId::NONE,
+                    branch_node: BranchNodeId::NONE,
+                    branch_tag: 230,
+                    closing_track_point: TrackPointId::NONE,
+                    closed_track_point: TrackPointId::NONE,
+                },
+            });
+
+    let mut branch_tp = DependencyTrackPoint::new(non_det_dep);
+    branch_tp.process_tag = 230;
+    let branch_tp = env.ctx.process_context_mut().alloc_track_point(branch_tp);
+
+    let mut empty_sibling_tp = DependencyTrackPoint::new(non_det_dep);
+    empty_sibling_tp.process_tag = 230;
+    empty_sibling_tp.next = branch_tp;
+    empty_sibling_tp.set_clashes(ClashDescId::NONE, true);
+    let empty_sibling_tp = env
+        .ctx
+        .process_context_mut()
+        .alloc_track_point(empty_sibling_tp);
+
+    if let DependencyNode::NonDeterministic { nd, .. } =
+        env.ctx.process_context_mut().dep_node_mut(non_det_dep)
+    {
+        nd.branch_track_points = empty_sibling_tp;
+    }
+
+    let current_branch_clash = clash_descriptor_for_track_point(&mut env, branch_tp);
+    let tracked_current = env.algo.create_tracked_clashes_descriptor(
+        current_branch_clash,
+        &mut env.ctx,
+        INVALID,
+        false,
+    );
+    let before = tracked_concept_clash(&mut env, root, c4, false, DepKind::IndependentBase, 225, 0);
+
+    let mut line = TrackedClashedDependencyLine::new();
+    line.init_tracked_clashed_dependency_line(false, 0, 230);
+    line.sort_in_tracked_clashed_descriptors(before, false, &mut env.ctx);
+    line.sort_in_tracked_clashed_descriptors(tracked_current, false, &mut env.ctx);
+
+    env.algo.backtrack_from_tracking_line(&mut line, &mut env.ctx);
+
+    assert_eq!(
+        env.algo.ddb_root_cancel_withheld_count, 1,
+        "an uncertified empty sibling must withhold level-0 root cancellation"
+    );
+    assert!(
+        line.has_incomplete_branch_refutation(),
+        "the lossy closure must taint the tracking line against all unsat-cache sites"
+    );
+    let writes = env
+        .ctx
+        .base
+        .used_unsat_cache_handler_state
+        .as_ref()
+        .expect("unsat cache handler")
+        .handler
+        .stat_write_count;
+    assert_eq!(
+        writes, 0,
+        "Sites 2/3/4/5 must never cache a lossy closure rebuilt across an empty sibling"
+    );
+    assert!(
+        !env.algo
+            .write_clash_descriptors_to_cache_from_line(&mut line, &mut env.ctx),
+        "direct cache write from a tainted tracking line must also refuse"
+    );
+}
+
+#[test]
+fn backtrack_from_tracking_line_stops_before_marking_outer_branch_on_empty_sibling() {
+    let _test_env = crate::test_env::read();
+    let mut env = build_env();
+    env.algo.conf_write_unsat_caching = true;
+    install_unsat_cache_handler(&mut env);
+
+    let root = env.root;
+    let c9 = marker_concept(&mut env, 9);
+    env.ctx
+        .ontology_arenas_mut()
+        .concept_mut(c9)
+        .set_terminology(1);
+
+    let mut base_con_des = ConceptDescriptor::new();
+    base_con_des.concept = c9;
+    let base_con_des = env.ctx.process_context_mut().alloc_con_desc(base_con_des);
+    let base_tp = real_dependency_track_point(
+        &mut env,
+        root,
+        base_con_des,
+        DepKind::IndependentBase,
+        50,
+        0,
+    );
+
+    // Outer open decision at branching tag 100.
+    let outer_base = DepNodeBase {
+        process_tag: 100,
+        concept_descriptor: ConDescId::NONE,
+        individual_node: root,
+        kind: DepKind::Or,
+        dep_track_point: base_tp,
+        additional_after: Id::NONE,
+        selected_var_bind_path: VarBindingPathId::NONE,
+        resolve_var_bind_path_map: None,
+        resolve_rep_prop_map: None,
+        base_assertion_role: Id::NONE,
+        base_assertion_individual: Id::NONE,
+    };
+    let outer_dep =
+        env.ctx
+            .process_context_mut()
+            .alloc_dep_node(DependencyNode::NonDeterministic {
+                base: outer_base,
+                nd: NonDetData {
+                    branch_track_points: TrackPointId::NONE,
+                    clash_track_point: TrackPointId::NONE,
+                    dependency_clashes: ClashDescId::NONE,
+                    branch_node: BranchNodeId::NONE,
+                    branch_tag: 100,
+                    closing_track_point: TrackPointId::NONE,
+                    closed_track_point: TrackPointId::NONE,
+                },
+            });
+    let mut outer_tp = DependencyTrackPoint::new(outer_dep);
+    outer_tp.process_tag = 100;
+    let outer_tp = env.ctx.process_context_mut().alloc_track_point(outer_tp);
+    if let DependencyNode::NonDeterministic { nd, .. } =
+        env.ctx.process_context_mut().dep_node_mut(outer_dep)
+    {
+        nd.branch_track_points = outer_tp;
+    }
+
+    // Inner decision at branching tag 230 with an uncertified empty sibling.
+    let inner_base = DepNodeBase {
+        process_tag: 230,
+        concept_descriptor: ConDescId::NONE,
+        individual_node: root,
+        kind: DepKind::Or,
+        dep_track_point: outer_tp,
+        additional_after: Id::NONE,
+        selected_var_bind_path: VarBindingPathId::NONE,
+        resolve_var_bind_path_map: None,
+        resolve_rep_prop_map: None,
+        base_assertion_role: Id::NONE,
+        base_assertion_individual: Id::NONE,
+    };
+    let inner_dep =
+        env.ctx
+            .process_context_mut()
+            .alloc_dep_node(DependencyNode::NonDeterministic {
+                base: inner_base,
+                nd: NonDetData {
+                    branch_track_points: TrackPointId::NONE,
+                    clash_track_point: TrackPointId::NONE,
+                    dependency_clashes: ClashDescId::NONE,
+                    branch_node: BranchNodeId::NONE,
+                    branch_tag: 230,
+                    closing_track_point: TrackPointId::NONE,
+                    closed_track_point: TrackPointId::NONE,
+                },
+            });
+    let mut inner_tp = DependencyTrackPoint::new(inner_dep);
+    inner_tp.process_tag = 230;
+    let inner_tp = env.ctx.process_context_mut().alloc_track_point(inner_tp);
+
+    let mut empty_sibling_tp = DependencyTrackPoint::new(inner_dep);
+    empty_sibling_tp.process_tag = 230;
+    empty_sibling_tp.next = inner_tp;
+    empty_sibling_tp.set_clashes(ClashDescId::NONE, true);
+    let empty_sibling_tp = env
+        .ctx
+        .process_context_mut()
+        .alloc_track_point(empty_sibling_tp);
+    if let DependencyNode::NonDeterministic { nd, .. } =
+        env.ctx.process_context_mut().dep_node_mut(inner_dep)
+    {
+        nd.branch_track_points = empty_sibling_tp;
+    }
+
+    let inner_clash = clash_descriptor_for_track_point(&mut env, inner_tp);
+    let tracked_inner = env
+        .algo
+        .create_tracked_clashes_descriptor(inner_clash, &mut env.ctx, INVALID, false);
+    let outer_clash = clash_descriptor_for_track_point(&mut env, outer_tp);
+    let tracked_outer = env
+        .algo
+        .create_tracked_clashes_descriptor(outer_clash, &mut env.ctx, INVALID, false);
+
+    let mut line = TrackedClashedDependencyLine::new();
+    line.init_tracked_clashed_dependency_line(false, 0, 230);
+    line.sort_in_tracked_clashed_descriptors(tracked_outer, false, &mut env.ctx);
+    line.sort_in_tracked_clashed_descriptors(tracked_inner, false, &mut env.ctx);
+
+    env.algo.backtrack_from_tracking_line(&mut line, &mut env.ctx);
+
+    assert!(env
+        .ctx
+        .process_context()
+        .track_point(inner_tp)
+        .is_clashed_or_irelevant_branch());
+    assert!(
+        !env.ctx
+            .process_context()
+            .track_point(outer_tp)
+            .is_clashed_or_irelevant_branch(),
+        "lossy inner refutation must not propagate into or mark an enclosing decision"
+    );
+    assert!(line.has_incomplete_branch_refutation());
+    let writes = env
+        .ctx
+        .base
+        .used_unsat_cache_handler_state
+        .as_ref()
+        .expect("unsat cache handler")
+        .handler
+        .stat_write_count;
+    assert_eq!(writes, 0);
+}
+
+#[test]
 fn clashed_backtracking_drives_non_deterministic_branch_core() {
     let _test_env = crate::test_env::read();
     let mut env = build_env();

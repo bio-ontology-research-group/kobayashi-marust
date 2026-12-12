@@ -1401,9 +1401,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         }
                     }
                 }
-                if all_siblings_stored_refutation
-                    && tracking_line.has_only_current_individual_node_level_clashes_descriptors()
-                {
+                if !all_siblings_stored_refutation {
+                    // The rebuilt union dropped at least one sibling's unrecorded
+                    // causes. Mark the line tainted so no unsat-cache write site
+                    // (Sites 2/3/4/5) can cache it, and stop backtracking rather
+                    // than propagating a lossy closure into Sites 2/3/4 or onto
+                    // an outer branch point. Every alternative of this decision
+                    // is already marked clashed on its track point, so
+                    // `try_backtrack_or_branch_ddb` discards this closed decision
+                    // cleanly and falls back to the enclosing decision.
+                    tracking_line.set_incomplete_branch_refutation();
+                    return false;
+                }
+                if tracking_line.has_only_current_individual_node_level_clashes_descriptors() {
                     self.write_clash_descriptors_to_cache_from_line(
                         tracking_line,
                         calc_alg_context,

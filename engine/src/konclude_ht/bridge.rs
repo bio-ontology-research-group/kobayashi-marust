@@ -11397,8 +11397,11 @@ fn restore_retained_classification_base_with(
     let resume_fork = bridged.retained_base_resumes_fork.get() && !cleared_queues;
     if resume_fork {
         // Resume the fork's pending queues exactly (see
-        // `Bridged::retained_base_resumes_fork`): the base databox, unchanged.
+        // `Bridged::retained_base_resumes_fork`): the base databox, unchanged,
+        // except `rem_con_des` stays empty because `con_descs` is epoch-exempt
+        // for persisted DDB marks.
         let mut databox = base_databox.clone();
+        databox.rem_con_des.clear();
         databox.set_first_possible_individual_node_id(base_next_id);
         ctx.base.used_processing_data_box = databox;
     } else {
@@ -11595,6 +11598,7 @@ fn restore_retained_consistency_leaf(
     ctx.base.set_current_individual_node(NodeId::NONE);
     ctx.push_branch_epoch();
     let mut databox = leaf.databox.clone();
+    databox.rem_con_des.clear();
     databox.set_first_possible_individual_node_id(leaf.next_id);
     ctx.base.used_processing_data_box = databox;
     reset_classification_algorithm_on_retained_base(

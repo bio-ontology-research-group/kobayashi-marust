@@ -472,6 +472,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             || self.unrestored_advance_count != 0
             || tracked_clashed_des.is_none()
             || tracking_line.has_released_individual_attribution()
+            || tracking_line.has_incomplete_branch_refutation()
         {
             return false;
         }
