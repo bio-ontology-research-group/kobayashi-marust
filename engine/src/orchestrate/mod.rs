@@ -2536,6 +2536,160 @@ fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
     evidence.classification.unsatisfiable.dedup();
 }
 
+/// Remove internal fresh classes from `classification` while preserving the
+/// exact transitive closure over all remaining public classes.
+///
+/// `classify_with_evidence_mode(..., false)` returns transitively closed
+/// subsumptions today, so on closed inputs no edge is added (fast path).
+/// Contracting paths `a -> f_1 -> ... -> f_k -> b` through fresh nodes `f_i`
+/// before stripping them makes closure preservation explicit and independent of
+/// whether the underlying classifier emitted closed or direct edges.
+fn strip_fresh_classes(
+    classification: &mut Classification,
+    is_fresh: impl Fn(&str) -> bool,
+) {
+    const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    if !classification.consistent {
+        classification
+            .subsumptions
+            .retain(|[a, b]| !is_fresh(a) && !is_fresh(b));
+        classification.unsatisfiable.retain(|a| !is_fresh(a));
+        return;
+    }
+
+    let mut fresh_succ: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut non_fresh_preds: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut touches_fresh = false;
+    for [a, b] in &classification.subsumptions {
+        let af = is_fresh(a);
+        let bf = is_fresh(b);
+        if af {
+            touches_fresh = true;
+            fresh_succ.entry(a.as_str()).or_default().push(b.as_str());
+        } else if bf {
+            touches_fresh = true;
+            non_fresh_preds.entry(b.as_str()).or_default().push(a.as_str());
+        }
+    }
+
+    if !touches_fresh {
+        classification.unsatisfiable.retain(|a| !is_fresh(a));
+        return;
+    }
+
+    let mut extra_edges: Vec<[String; 2]> = Vec::new();
+    let mut extra_unsat: Vec<String> = Vec::new();
+    if !non_fresh_preds.is_empty() {
+        let all_preds: HashSet<&str> = non_fresh_preds
+            .values()
+            .flat_map(|ps| ps.iter().copied())
+            .collect();
+        let mut existing: HashMap<&str, HashSet<&str>> = HashMap::new();
+        for [a, b] in &classification.subsumptions {
+            if !is_fresh(a) && !is_fresh(b) && all_preds.contains(a.as_str()) {
+                existing.entry(a.as_str()).or_default().insert(b.as_str());
+            }
+        }
+        let fresh_unsat: HashSet<&str> = classification
+            .unsatisfiable
+            .iter()
+            .map(String::as_str)
+            .filter(|c| is_fresh(c))
+            .collect();
+        let existing_unsat: HashSet<&str> = classification
+            .unsatisfiable
+            .iter()
+            .map(String::as_str)
+            .filter(|c| !is_fresh(c))
+            .collect();
+        let mut inserted_edges: HashSet<(&str, &str)> = HashSet::new();
+        let mut inserted_unsat: HashSet<&str> = HashSet::new();
+
+        for (&fresh_start, preds) in &non_fresh_preds {
+            let mut visited_fresh: HashSet<&str> = HashSet::new();
+            let mut stack: Vec<&str> = vec![fresh_start];
+            visited_fresh.insert(fresh_start);
+            let mut non_fresh_targets: Vec<&str> = Vec::new();
+            let mut reaches_unsat = fresh_unsat.contains(fresh_start);
+            while let Some(f) = stack.pop() {
+                if let Some(nexts) = fresh_succ.get(f) {
+                    for &next in nexts {
+                        if is_fresh(next) {
+                            if visited_fresh.insert(next) {
+                                reaches_unsat |= fresh_unsat.contains(next);
+                                stack.push(next);
+                            }
+                        } else if next != OWL_THING {
+                            non_fresh_targets.push(next);
+                        }
+                    }
+                }
+            }
+            non_fresh_targets.sort_unstable();
+            non_fresh_targets.dedup();
+            if reaches_unsat {
+                for &pred in preds {
+                    if !existing_unsat.contains(pred) && inserted_unsat.insert(pred) {
+                        extra_unsat.push(pred.to_string());
+                    }
+                }
+                continue;
+            }
+            for &pred in preds {
+                if existing_unsat.contains(pred) {
+                    continue;
+                }
+                let known = existing.get(pred);
+                for &tgt in &non_fresh_targets {
+                    if tgt != pred
+                        && !known.is_some_and(|set| set.contains(tgt))
+                        && inserted_edges.insert((pred, tgt))
+                    {
+                        extra_edges.push([pred.to_string(), tgt.to_string()]);
+                    }
+                }
+            }
+        }
+    }
+
+    classification
+        .subsumptions
+        .retain(|[a, b]| !is_fresh(a) && !is_fresh(b));
+    if !extra_edges.is_empty() {
+        classification.subsumptions.extend(extra_edges);
+        classification.subsumptions.sort_unstable();
+        classification.subsumptions.dedup();
+    }
+    classification.unsatisfiable.retain(|a| !is_fresh(a));
+    if !extra_unsat.is_empty() {
+        // Propagate newly discovered unsatisfiability backwards along remaining
+        // non-fresh edges in case the input graph was unclosed.
+        let mut unsat_set: HashSet<String> =
+            classification.unsatisfiable.iter().cloned().collect();
+        let mut queue: Vec<String> = Vec::new();
+        for u in extra_unsat {
+            if unsat_set.insert(u.clone()) {
+                queue.push(u);
+            }
+        }
+        let mut rev: HashMap<String, Vec<String>> = HashMap::new();
+        for [a, b] in &classification.subsumptions {
+            rev.entry(b.clone()).or_default().push(a.clone());
+        }
+        while let Some(u) = queue.pop() {
+            if let Some(preds) = rev.get(&u) {
+                for p in preds {
+                    if unsat_set.insert(p.clone()) {
+                        queue.push(p.clone());
+                    }
+                }
+            }
+        }
+        classification.unsatisfiable = unsat_set.into_iter().collect();
+        classification.unsatisfiable.sort_unstable();
+    }
+}
+
 /// Exact preorder equivalence of two consistent classifications (ignoring
 /// reflexive pairs, trivial `C <= owl:Thing` pairs, and pairs whose subject is
 /// unsatisfiable, while preserving top-equivalent pairs `owl:Thing <= C`).
@@ -2778,9 +2932,9 @@ fn classify_with_evidence_inner(
                     model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                 }
             }
+            debug_assert!(evidence.grouped_subsumptions.is_none());
             let fresh = |name: &str| name.starts_with(crate::frontend::rule_components::NAMESPACE);
-            evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-            evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+            strip_fresh_classes(&mut evidence.classification, fresh);
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
@@ -2797,7 +2951,8 @@ fn classify_with_evidence_inner(
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output)?;
+            // The flat answer: the fresh classes are contracted and stripped below.
+            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 if !evidence.classification.consistent {
@@ -2806,9 +2961,9 @@ fn classify_with_evidence_inner(
                     model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                 }
             }
+            debug_assert!(evidence.grouped_subsumptions.is_none());
             let fresh = |name: &str| name.starts_with(crate::frontend::rule_data_atoms::NAMESPACE);
-            evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-            evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+            strip_fresh_classes(&mut evidence.classification, fresh);
             // The grouped form would still name the fresh classes.
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
@@ -2829,14 +2984,11 @@ fn classify_with_evidence_inner(
                 timing_mark("existence-only data properties rewritten as classes");
                 let mut evidence =
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
+                debug_assert!(evidence.grouped_subsumptions.is_none());
                 let fresh = |name: &str| {
                     name.starts_with(crate::frontend::idle_data_properties::EXISTENCE_NAMESPACE)
                 };
-                evidence
-                    .classification
-                    .subsumptions
-                    .retain(|[a, b]| !fresh(a) && !fresh(b));
-                evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+                strip_fresh_classes(&mut evidence.classification, fresh);
                 evidence.grouped_subsumptions = None;
                 return Ok(evidence);
             }
@@ -2905,9 +3057,9 @@ fn classify_with_evidence_inner(
                     if export_was_active {
                         model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                     }
+                    debug_assert!(evidence.grouped_subsumptions.is_none());
                     let fresh = |name: &str| name.starts_with(crate::frontend::idle_rules::NAMESPACE);
-                    evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
-                    evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+                    strip_fresh_classes(&mut evidence.classification, fresh);
                     evidence.grouped_subsumptions = None;
                     return Ok(evidence);
                 }
@@ -3012,17 +3164,11 @@ fn classify_with_evidence_inner(
                                         && PublicationCounters::capture().omitted()
                                             == strong_counters.omitted() =>
                                 {
+                                    debug_assert!(strong_evidence.grouped_subsumptions.is_none());
                                     let fresh = |name: &str| {
                                         name.starts_with(crate::frontend::idle_rules::NAMESPACE)
                                     };
-                                    strong_evidence
-                                        .classification
-                                        .subsumptions
-                                        .retain(|[a, b]| !fresh(a) && !fresh(b));
-                                    strong_evidence
-                                        .classification
-                                        .unsatisfiable
-                                        .retain(|a| !fresh(a));
+                                    strip_fresh_classes(&mut strong_evidence.classification, fresh);
                                     if same_taxonomy_closure(
                                         &weak_evidence.classification,
                                         &strong_evidence.classification,
@@ -3160,9 +3306,10 @@ fn classify_with_evidence_inner(
                 model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
             }
         }
-        evidence.classification.subsumptions.retain(|[a,b]|
-            !grounded.private_classes.contains(a) && !grounded.private_classes.contains(b));
-        evidence.classification.unsatisfiable.retain(|a| !grounded.private_classes.contains(a));
+        debug_assert!(evidence.grouped_subsumptions.is_none());
+        strip_fresh_classes(&mut evidence.classification, |name| {
+            grounded.private_classes.contains(name)
+        });
         return Ok(evidence);
     }
     // Each attempt uses an exact source reduction and the native bridge's
@@ -7711,5 +7858,38 @@ mod finite_cover_gate_tests {
         // Different unsatisfiable set fails closed.
         let more_unsat = mk(&[("A", "B"), ("B", "C")], &["U", "A"]);
         assert!(!super::same_taxonomy_closure(&direct, &more_unsat));
+    }
+
+    #[test]
+    fn strip_fresh_classes_contracts_paths_through_fresh_nodes_before_filtering() {
+        let mut cls = super::Classification {
+            consistent: true,
+            subsumptions: vec![
+                ["A".into(), "urn:km:internal:f1".into()],
+                ["urn:km:internal:f1".into(), "urn:km:internal:f2".into()],
+                ["urn:km:internal:f2".into(), "B".into()],
+                ["urn:km:internal:f2".into(), "http://www.w3.org/2002/07/owl#Thing".into()],
+                ["http://www.w3.org/2002/07/owl#Thing".into(), "urn:km:internal:ftop".into()],
+                ["urn:km:internal:ftop".into(), "TopEq".into()],
+                ["SubOfBad".into(), "Bad".into()],
+                ["Bad".into(), "urn:km:internal:funsat".into()],
+            ],
+            unsatisfiable: vec!["urn:km:internal:funsat".into()],
+            dropped: 0,
+            approximate: None,
+        };
+        super::strip_fresh_classes(&mut cls, |name| name.starts_with("urn:km:internal:"));
+        assert!(cls
+            .subsumptions
+            .iter()
+            .all(|[a, b]| !a.starts_with("urn:km:internal:") && !b.starts_with("urn:km:internal:")));
+        assert!(cls.subsumptions.contains(&["A".into(), "B".into()]));
+        assert!(cls
+            .subsumptions
+            .contains(&["http://www.w3.org/2002/07/owl#Thing".into(), "TopEq".into()]));
+        assert!(!cls
+            .subsumptions
+            .contains(&["A".into(), "http://www.w3.org/2002/07/owl#Thing".into()]));
+        assert_eq!(cls.unsatisfiable, vec!["Bad".to_string(), "SubOfBad".to_string()]);
     }
 }
