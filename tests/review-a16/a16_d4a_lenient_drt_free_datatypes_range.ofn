@@ -1,0 +1,20 @@
+# Defect A16-4a (Unsound CONSISTENT under --lenient via data_rule_tables + free_datatypes):
+# Strict valid OWL 2 DL ontology (no unknown datatypes). Mathematically INCONSISTENT
+# (HermiT: INCONSISTENT; KM strict: INCONSISTENT). Under `km classify --lenient`,
+# data_rule_tables emits Head(DataPropertyAtom(:dp2 :b "3"^^xsd:integer)) and
+# free_datatypes.rs:379 ignores DataPropertyAtom in DLSafeRule, replacing
+# DataPropertyRange(:dp2 xsd:string) with rdfs:Literal -> FALSE CONSISTENT (no warnings).
+# Baseline is also affected.
+Prefix(:=<http://ex.org/a16#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a16/d4a_lenient_drt_free_datatypes_range>
+Declaration(DataProperty(:dp1))
+Declaration(DataProperty(:dp2))
+Declaration(NamedIndividual(:b))
+DataPropertyAssertion(:dp1 :b "3"^^xsd:integer)
+DataPropertyRange(:dp2 xsd:string)
+DLSafeRule(Body(DataPropertyAtom(:dp1 Variable(:x) Variable(:v))) Head(DataPropertyAtom(:dp2 Variable(:x) Variable(:v))))
+)

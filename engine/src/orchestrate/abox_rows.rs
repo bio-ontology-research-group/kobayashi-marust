@@ -56,6 +56,10 @@ impl AboxProbes {
     pub(super) fn is_probe(&self, name: &str) -> bool {
         self.probes.contains_key(name)
     }
+
+    pub(super) fn probe_iris(&self) -> impl Iterator<Item = &str> {
+        self.probes.keys().map(String::as_str)
+    }
 }
 
 /// The probe axioms for `roles` and `individuals` (source spellings).
@@ -490,13 +494,15 @@ pub(super) fn from_exported_model(
             entailed_elem_classes[u].insert(nom);
         }
     }
+    let synthetic_class_shorts: HashSet<&str> =
+        meta.synthetic_classes.iter().map(String::as_str).collect();
     for (u, lbl) in labels.iter().enumerate() {
         for item in lbl {
-            if item.starts_with("__") || item.starts_with("Q_") {
+            if item.starts_with("__") || item.starts_with("Q_") || synthetic_class_shorts.contains(item.as_str()) {
                 continue;
             }
             let full = meta.iri_map.get(item).cloned().unwrap_or_else(|| item.clone());
-            if !full.starts_with("http://km.invalid/") && !full.starts_with("_:") {
+            if !meta.synthetic.classes.contains(&full) && !full.starts_with("_:") {
                 elem_classes[u].insert(full);
             }
         }
@@ -513,11 +519,14 @@ pub(super) fn from_exported_model(
 
     let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
     for [sub, sup] in &classification.subsumptions {
-        if !sub.starts_with("http://km.invalid/") && !sup.starts_with("http://km.invalid/") {
-            subs_map
-                .entry(expand_tok(sub))
-                .or_default()
-                .push(expand_tok(sup));
+        let sub_exp = expand_tok(sub);
+        let sup_exp = expand_tok(sup);
+        if !meta.synthetic.classes.contains(sub.as_str())
+            && !meta.synthetic.classes.contains(sup.as_str())
+            && !meta.synthetic.classes.contains(&sub_exp)
+            && !meta.synthetic.classes.contains(&sup_exp)
+        {
+            subs_map.entry(sub_exp).or_default().push(sup_exp);
             subs_map.entry(sub.clone()).or_default().push(sup.clone());
         }
     }

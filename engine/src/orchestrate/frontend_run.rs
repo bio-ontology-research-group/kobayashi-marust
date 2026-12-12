@@ -55,6 +55,12 @@ pub struct Meta {
     #[serde(default)]
     pub separable_abox_export: Option<crate::frontend::SeparableAboxExport>,
     #[serde(default)]
+    pub synthetic: crate::frontend::synthetic::SyntheticEntities,
+    #[serde(default)]
+    pub synthetic_classes: Vec<String>,
+    #[serde(default)]
+    pub ground_private_classes: Vec<String>,
+    #[serde(default)]
     pub synthetic_individuals: Vec<String>,
     #[serde(default)]
     pub synthetic_roles: Vec<String>,
@@ -329,6 +335,9 @@ fn run_ofn_in_process(
             crate::json_io::NominalAboxMeta::default()
         },
         separable_abox_export: result.separable_abox_export,
+        synthetic: result.synthetic,
+        synthetic_classes: result.synthetic_classes,
+        ground_private_classes: result.ground_private_classes,
         synthetic_individuals: result.synthetic_individuals,
         synthetic_roles: result.synthetic_roles,
     };
@@ -678,6 +687,7 @@ fn run_ofn_split_cached_once(
     } else {
         command.env_remove(super::TRUSTED_REWRITE_ENV);
     }
+    crate::frontend::synthetic::attach_to_command(&mut command);
     crate::mem::release_code_pages();
     let mut child = command.spawn().map_err(|e| OrchestrateError::Spawn {
         bin: "ofn".into(),
@@ -772,6 +782,9 @@ pub fn run_ofn_for_reference(
                 nominal_abox: result.nominal_abox,
                 data_roles: result.data_roles,
                 separable_abox_export: result.separable_abox_export,
+                synthetic: result.synthetic,
+                synthetic_classes: result.synthetic_classes,
+                ground_private_classes: result.ground_private_classes,
                 synthetic_individuals: result.synthetic_individuals,
                 synthetic_roles: result.synthetic_roles,
             };
@@ -796,16 +809,17 @@ pub fn run_ofn_plain(cfg: &Config, ont: &Path, absorb: bool) -> Option<TempPath>
     // The plain probe runs inside the CB arm of a race. When another arm
     // wins, the discarded CB arm must not keep the (single) CPU busy re-parsing
     // the source, nor hold up the race's scope join until the parse ends.
-    let status = crate::orchestrate::engine_run::status_cancellable(
-        Command::new(&ofn_prog)
-            .args(&ofn_pre)
-            .arg(ont)
-            .stdin(Stdio::null())
-            .stdout(File::create(clauses.path()).ok()?)
-            .stderr(Stdio::null())
-            .env_remove(crate::frontend::CLASSIFIER_EXTENDED_ATOMIC_ABOX_ENV)
-            .env("KM_ABSORB", if absorb { "1" } else { "0" }),
-    )?;
+    let mut command = Command::new(&ofn_prog);
+    command
+        .args(&ofn_pre)
+        .arg(ont)
+        .stdin(Stdio::null())
+        .stdout(File::create(clauses.path()).ok()?)
+        .stderr(Stdio::null())
+        .env_remove(crate::frontend::CLASSIFIER_EXTENDED_ATOMIC_ABOX_ENV)
+        .env("KM_ABSORB", if absorb { "1" } else { "0" });
+    crate::frontend::synthetic::attach_to_command(&mut command);
+    let status = crate::orchestrate::engine_run::status_cancellable(&mut command)?;
     if status.code() == Some(0) {
         Some(clauses)
     } else {

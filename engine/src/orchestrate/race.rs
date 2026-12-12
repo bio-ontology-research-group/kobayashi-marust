@@ -286,13 +286,16 @@ where
     F: FnOnce() -> Result<EngineOut, OrchestrateError> + Send,
 {
     let eng_done = Arc::new(AtomicBool::new(false));
+    let parent_synth = crate::frontend::synthetic::current();
     // Every arm bumps this event when it finishes, so the scheduler below
     // wakes immediately instead of at the end of its current sleep quantum.
     let event = engine_run::ArmEvent::new();
     thread::scope(|s| -> Result<EngineOut, OrchestrateError> {
         let ed = eng_done.clone();
         let engine_event = event.clone();
+        let thread_synth = parent_synth.clone();
         let handle = s.spawn(move || {
+            let _synth = crate::frontend::synthetic::enter_exact(thread_synth);
             let r = engine_run();
             ed.store(true, Ordering::SeqCst);
             engine_event.notify();
@@ -647,11 +650,14 @@ pub fn race_adaptive_vs_elc(
     let event = engine_run::ArmEvent::new();
     engine_run::notify_on_exit(elc.id(), event.clone());
     let cb_done = Arc::new(AtomicBool::new(false));
+    let parent_synth = crate::frontend::synthetic::current();
     let result: Result<EngineOut, OrchestrateError> = thread::scope(|s| {
         let cd = cb_done.clone();
         let cb_event = event.clone();
         let cb_budget = engine_threads.clone();
+        let cb_synth = parent_synth.clone();
         let cb = s.spawn(move || {
+            let _synth = crate::frontend::synthetic::enter_exact(cb_synth);
             let r = run_elc_portfolio_cb(cfg, ont, clauses_path, &cb_budget);
             cd.store(true, Ordering::SeqCst);
             cb_event.notify();
@@ -694,7 +700,9 @@ pub fn race_adaptive_vs_elc(
                             let q = names.join(",");
                             let residue_event = event.clone();
                             let residue_budget = engine_threads.clone();
+                            let residue_synth = parent_synth.clone();
                             tgt = Some(s.spawn(move || {
+                                let _synth = crate::frontend::synthetic::enter_exact(residue_synth);
                                 // Python inherits the (possibly reserved) global
                                 // KM_THREADS; we pass it explicitly for the same effect.
                                 let ts = residue_budget.get().map(|t| t.to_string());
@@ -4046,6 +4054,7 @@ where
     // HT-first schedule (see `ht_first_deadline`): the CB stack is held back
     // while a worker whose answer is accepted at once runs alone.
     let ht_first = (race_mode != "race").then(ht_first_deadline).flatten();
+    let parent_synth = crate::frontend::synthetic::current();
     let result: Result<EngineOut, OrchestrateError> = thread::scope(|s| {
         let mut pending_cb = Some(engine_run);
         let mut cb_t0: Option<Instant> = None;
@@ -4055,8 +4064,10 @@ where
                     let slot = cb_slot.clone();
                     let cb_event = event.clone();
                     let cb_budget = budget_cell.clone();
+                    let cb_synth = parent_synth.clone();
                     cb_t0 = Some(Instant::now());
                     s.spawn(move || {
+                        let _synth = crate::frontend::synthetic::enter_exact(cb_synth);
                         let r = engine_run(cb_budget);
                         *slot.lock().unwrap() = Some(r);
                         cb_event.notify();

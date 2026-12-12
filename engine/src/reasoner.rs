@@ -649,24 +649,19 @@ fn has_internal_definer_disjunction(sig: &Sig, clauses: &[OntologyClause]) -> bo
     })
 }
 
-/// Omit a private definitional family from canonical query roots while leaving
-/// its predicates in the ontology. Excluded concepts can still be derived as
-/// supersumers of retained roots. This changes only which subject rows are
-/// requested, not the fixpoint for any retained query. The prefix is matched
-/// against the engine's internal concept names, before output-name remapping.
-fn exclude_query_prefix(
+/// Omit an exact set of private definitional concepts from canonical query roots
+/// while leaving their predicates in the ontology. Excluded concepts can still
+/// be derived as supersumers of retained roots. This changes only which subject
+/// rows are requested, not the fixpoint for any retained query.
+fn exclude_query_names(
     sig: &Sig,
     queries: &mut Vec<Iri>,
-    prefix: &str,
-    retained: &std::collections::HashSet<String>,
+    excluded: &std::collections::HashSet<String>,
 ) {
-    if prefix.is_empty() {
+    if excluded.is_empty() {
         return;
     }
-    queries.retain(|&iri| {
-        let name = &sig.concept_names[iri as usize];
-        !name.starts_with(prefix) || retained.contains(name)
-    });
+    queries.retain(|&iri| !excluded.contains(&sig.concept_names[iri as usize]));
 }
 
 /// A proof boundary encountered while attempting retained CB insertion.  The
@@ -1365,19 +1360,19 @@ impl Reasoner {
             let want: std::collections::HashSet<&str> = text.lines().collect();
             queries.retain(|&iri| want.contains(self.sig0.concept_names[iri as usize].as_str()));
         }
-        if let Ok(prefix) = std::env::var("KM_QUERY_EXCLUDE_PREFIX") {
-            let retained = std::env::var_os("KM_QUERY_RETAIN_FILE")
-                .map(|path| {
-                    std::fs::read_to_string(&path).unwrap_or_else(|err| {
-                        panic!(
-                            "KM_QUERY_RETAIN_FILE {} cannot be read: {err}",
-                            path.to_string_lossy()
-                        )
-                    })
-                })
-                .map(|text| text.lines().map(str::to_owned).collect())
-                .unwrap_or_default();
-            exclude_query_prefix(&self.sig0, &mut queries, &prefix, &retained);
+        if let Some(path) = std::env::var_os("KM_QUERY_EXCLUDE_FILE") {
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|err| {
+                panic!(
+                    "KM_QUERY_EXCLUDE_FILE {} cannot be read: {err}",
+                    path.to_string_lossy()
+                )
+            });
+            let excluded: std::collections::HashSet<String> = text
+                .lines()
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect();
+            exclude_query_names(&self.sig0, &mut queries, &excluded);
         }
         // Direction B (docs/DISJUNCTION-SPLITTING.md): split-classify when
         // KM_SPLIT is set. Gated, default OFF.
@@ -2019,7 +2014,7 @@ mod tests {
     }
 
     #[test]
-    fn private_query_prefix_filter_retains_predicates_as_conclusions() {
+    fn private_query_name_filter_retains_predicates_as_conclusions() {
         let _test_env = crate::test_env::read();
         let clauses = vec![
             cl(vec![c("A", vx())], vec![c("urn:km:private:P", vx())]),
@@ -2028,12 +2023,8 @@ mod tests {
         let reasoner = Reasoner::new(&clauses);
         let prepared = reasoner.prepare();
         let mut queries = prepared.named_queries();
-        exclude_query_prefix(
-            &reasoner.sig0,
-            &mut queries,
-            "urn:km:private:",
-            &std::collections::HashSet::new(),
-        );
+        let excluded = std::collections::HashSet::from(["urn:km:private:P".to_string()]);
+        exclude_query_names(&reasoner.sig0, &mut queries, &excluded);
         assert_eq!(queries.len(), 2, "only A and B remain query roots");
 
         let mut engine = Engine::from_prepared(&prepared);
@@ -2049,14 +2040,14 @@ mod tests {
     }
 
     #[test]
-    fn private_query_prefix_filter_can_retain_selected_roots() {
+    fn private_query_name_filter_preserves_unlisted_roots() {
         let _test_env = crate::test_env::read();
         let clauses = vec![cl(vec![c("urn:km:private:P", vx())], vec![c("B", vx())])];
         let reasoner = Reasoner::new(&clauses);
         let prepared = reasoner.prepare();
         let mut queries = prepared.named_queries();
-        let retained = std::collections::HashSet::from(["urn:km:private:P".to_string()]);
-        exclude_query_prefix(&reasoner.sig0, &mut queries, "urn:km:private:", &retained);
+        let excluded = std::collections::HashSet::from(["urn:km:private:Other".to_string()]);
+        exclude_query_names(&reasoner.sig0, &mut queries, &excluded);
         assert!(queries
             .iter()
             .any(|&iri| { reasoner.sig0.concept_names[iri as usize] == "urn:km:private:P" }));

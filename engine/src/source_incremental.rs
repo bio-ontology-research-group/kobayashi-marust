@@ -2051,6 +2051,7 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
         }
         let response = match serde_json::from_str::<SourceCommand>(&line) {
             Ok(SourceCommand::Init { functional_syntax, unknown_datatypes, lenient }) => {
+                let _synth_root = crate::frontend::synthetic::enter_fresh();
                 apply_session_lenient(lenient);
                 match apply_session_unknown_datatypes(unknown_datatypes.as_deref())
                     .and_then(|()| {
@@ -2073,6 +2074,7 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
             }
             Ok(SourceCommand::Replace { functional_syntax, unknown_datatypes, lenient, .. }) => match session.as_mut() {
                 Some(classifier) => {
+                    let _synth_root = crate::frontend::synthetic::enter_fresh();
                     apply_session_lenient(lenient);
                     match apply_session_unknown_datatypes(unknown_datatypes.as_deref())
                         .and_then(|()| {

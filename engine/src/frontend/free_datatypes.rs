@@ -126,6 +126,10 @@ struct Walk<'t> {
     counted: BTreeSet<String>,
     /// Unions with a member that another member contains: span and new text.
     unions: Vec<(usize, usize, String)>,
+    /// Set when the walk encounters an unrecognized or unanalyzed construct
+    /// (e.g., `Import` or an unknown axiom/class/range/rule-atom kind), forcing
+    /// `encode` to fail closed and leave the source untouched.
+    bail: bool,
 }
 
 /// The datatypes with many values, each with the listed ones it contains.
@@ -247,14 +251,26 @@ impl<'t> Walk<'t> {
                 "DatatypeRestriction" => {
                     // A facet restriction of an unknown datatype is an unknown
                     // subset of it: one occurrence, replaced as a whole.
-                    let Some(token) = args.first().and_then(|n| n.as_atom()) else { return };
-                    let Some(iri) = self.names.full(token) else { return };
+                    let Some(token) = args.first().and_then(|n| n.as_atom()) else {
+                        self.bail = true;
+                        return;
+                    };
+                    let Some(iri) = self.names.full(token) else {
+                        self.bail = true;
+                        return;
+                    };
                     if owl2_datatype(&iri) || self.defined.contains(&iri) { return; }
                     let start = self.offset(kind);
-                    let Some(end) = self.list_end(start, kind) else { return };
+                    let Some(end) = self.list_end(start, kind) else {
+                        self.bail = true;
+                        return;
+                    };
                     self.occurrences.push(Occurrence { iri, start, end, weakening: sign == Some(true) });
                 }
-                _ => {}
+                "DataOneOf" => {}
+                _ => {
+                    self.bail = true;
+                }
             },
         }
     }
@@ -310,6 +326,8 @@ impl<'t> Walk<'t> {
     fn fix(&mut self, property: Option<&&Node<'t>>) {
         if let Some(iri) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
             self.fixed.insert(iri);
+        } else {
+            self.bail = true;
         }
     }
 
@@ -346,7 +364,10 @@ impl<'t> Walk<'t> {
                 let sign = match *kind { "DataMinCardinality" => sign, "DataMaxCardinality" => sign.map(|s| !s), _ => None };
                 if let Some(arg) = args.get(2) { self.range_on(args.get(1).copied(), arg, sign); }
             }
-            _ => {}
+            "ObjectOneOf" | "ObjectHasValue" | "ObjectHasSelf" => {}
+            _ => {
+                self.bail = true;
+            }
         }
     }
 
@@ -363,24 +384,95 @@ impl<'t> Walk<'t> {
             "ClassAssertion" => if let Some(arg) = args.first() { self.class(arg, Some(true)); },
             "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" =>
                 if let Some(arg) = args.get(1) { self.class(arg, Some(true)); },
-            "DataPropertyRange" => if let Some(arg) = args.get(1) { self.range_on(args.first().copied(), arg, Some(true)); },
+            "DataPropertyRange" => {
+                if let Some(arg) = args.get(1) {
+                    self.range_on(args.first().copied(), arg, Some(true));
+                } else {
+                    self.bail = true;
+                }
+            }
             "HasKey" => if let Some(arg) = args.first() { self.class(arg, Some(false)); },
             "DatatypeDefinition" => if let Some(arg) = args.get(1) { self.range(arg, None); },
             "FunctionalDataProperty" => if let Some(iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
                 self.counted.insert(iri);
             },
             "DLSafeRule" => for part in args {
-                let (Node::List(side, atoms), true) = (part, true) else { continue };
-                let sign = match *side { "Body" => Some(false), "Head" => Some(true), _ => continue };
+                let Node::List(side, atoms) = part else {
+                    self.bail = true;
+                    continue;
+                };
+                let sign = match *side {
+                    "Body" => Some(false),
+                    "Head" => Some(true),
+                    _ => {
+                        self.bail = true;
+                        continue;
+                    }
+                };
                 for atom in atoms {
                     match atom {
-                        Node::List("ClassAtom", a) => if let Some(arg) = a.first() { self.class(arg, sign); },
-                        Node::List("DataRangeAtom", a) => if let Some(arg) = a.first() { self.range(arg, None); },
-                        _ => {}
+                        Node::List("ClassAtom", raw_a) => {
+                            let a = strip_annotations(raw_a);
+                            if let Some(arg) = a.first() {
+                                self.class(arg, sign);
+                            } else {
+                                self.bail = true;
+                            }
+                        }
+                        Node::List("DataRangeAtom", raw_a) => {
+                            let a = strip_annotations(raw_a);
+                            if let Some(arg) = a.first() {
+                                self.range(arg, None);
+                            } else {
+                                self.bail = true;
+                            }
+                        }
+                        Node::List("DataPropertyAtom", raw_a) => {
+                            let a = strip_annotations(raw_a);
+                            self.fix(a.first());
+                        }
+                        Node::List(
+                            "ObjectPropertyAtom"
+                                | "SameIndividualAtom"
+                                | "DifferentIndividualsAtom"
+                                | "BuiltInAtom",
+                            _,
+                        ) => {}
+                        _ => {
+                            self.bail = true;
+                        }
                     }
                 }
             },
-            _ => {}
+            "Annotation"
+            | "Declaration"
+            | "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "DisjointObjectProperties"
+            | "InverseObjectProperties"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "ReflexiveObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "TransitiveObjectProperty"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "SameIndividual"
+            | "DifferentIndividuals"
+            | "ObjectPropertyAssertion"
+            | "NegativeObjectPropertyAssertion"
+            | "DataPropertyAssertion"
+            | "NegativeDataPropertyAssertion" => {}
+            _ => {
+                self.bail = true;
+            }
         }
     }
 }
@@ -415,7 +507,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         }
     }
     let mut walk = Walk { text, names, defined: BTreeSet::new(), occurrences: Vec::new(), uses: Vec::new(),
-        fixed: BTreeSet::new(), demand: 0, counted: BTreeSet::new(), unions: Vec::new() };
+        fixed: BTreeSet::new(), demand: 0, counted: BTreeSet::new(), unions: Vec::new(), bail: false };
     for axiom in &axioms {
         if let Node::List("DatatypeDefinition", raw) = axiom {
             if let Some(iri) = strip_annotations(raw).first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
@@ -423,28 +515,20 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             }
         }
     }
-    // A key joins on values. A rule reads values where a data atom has a
-    // variable or a literal of an unknown datatype, or through a built-in.
-    fn reads(node: &Node<'_>, walk: &Walk<'_>) -> bool {
+    // A key joins on values. A rule reads or asserts values whenever it contains
+    // a DataPropertyAtom (even with a ground OWL 2 literal, since rules can assert
+    // or match values on a data property whose range or DataAllValuesFrom must
+    // stay intact), a DataRangeAtom, or a BuiltInAtom.
+    fn reads(node: &Node<'_>) -> bool {
         match node {
             Node::Atom(_) => false,
-            Node::List("BuiltInAtom" | "DataRangeAtom", _) => true,
-            Node::List("DataPropertyAtom", args) => {
-                let args: Vec<&Node<'_>> = args.iter().collect();
-                match glue_literal(&args, 2) {
-                    Some((literal, _)) => literal.rfind('"')
-                        .and_then(|close| literal[close + 1..].strip_prefix("^^"))
-                        .is_some_and(|datatype| walk.names.full(datatype)
-                            .is_none_or(|iri| !owl2_datatype(&iri) && !walk.defined.contains(&iri))),
-                    None => true,
-                }
-            }
-            Node::List(_, args) => args.iter().any(|arg| reads(arg, walk)),
+            Node::List("BuiltInAtom" | "DataRangeAtom" | "DataPropertyAtom", _) => true,
+            Node::List(_, args) => args.iter().any(reads),
         }
     }
     let reads_values = axioms.iter().any(|axiom| match axiom {
         Node::List("HasKey", _) => true,
-        Node::List("DLSafeRule", _) => reads(axiom, &walk),
+        Node::List("DLSafeRule", _) => reads(axiom),
         _ => false,
     });
     // Literals of unknown datatypes: how often each occurs, outside annotations.
@@ -509,6 +593,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             String::new()
         };
         edits.push((start, end, replacement));
+    }
+    if walk.bail {
+        return None;
     }
     // A datatype is replaced only when all its range occurrences weaken.
     let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
@@ -782,5 +869,28 @@ mod tests {
         let out = out.unwrap();
         assert!(out.contains("DataAllValuesFrom(:p xsd:dateTime)"), "{out}");
         assert!(out.contains("DataPropertyRange(:q DataUnionOf(xsd:integer xsd:string))"), "{out}");
+    }
+
+    #[test]
+    fn rule_data_property_atom_blocks_range_and_data_all_relaxation() {
+        for source in [
+            // A16-4b: direct ground Head(DataPropertyAtom) with conflicting DataPropertyRange
+            "DataPropertyRange(:dp2 xsd:string) DLSafeRule(Body() Head(DataPropertyAtom(:dp2 :b \"3\"^^xsd:integer)))",
+            // A16-4c: ground Head(DataPropertyAtom) with conflicting DataAllValuesFrom
+            "ClassAssertion(:A :b) SubClassOf(:A DataAllValuesFrom(:dp2 xsd:string)) \
+             DLSafeRule(Body() Head(DataPropertyAtom(:dp2 :b \"3\"^^xsd:integer)))",
+            // Body(DataPropertyAtom) with a ground literal
+            "DataPropertyRange(:dp2 xsd:string) \
+             DLSafeRule(Body(DataPropertyAtom(:dp2 Variable(:x) \"3\"^^xsd:integer)) Head(ClassAtom(:A Variable(:x))))",
+            // Linked via SubDataPropertyOf
+            "SubDataPropertyOf(:dp1 :dp2) DataPropertyRange(:dp2 xsd:string) \
+             DLSafeRule(Body() Head(DataPropertyAtom(:dp1 :b \"3\"^^xsd:integer)))",
+            // Unknown axiom or Import forces fail-closed bail
+            "Import(<urn:other>) DataPropertyRange(:p xsd:integer)",
+            "DLSafeRule(Body(FutureRuleAtom(:x)) Head()) DataPropertyRange(:p xsd:integer)",
+        ] {
+            let (out, _) = rewritten(source);
+            assert!(out.is_none(), "must not relax {source}: {out:?}");
+        }
     }
 }

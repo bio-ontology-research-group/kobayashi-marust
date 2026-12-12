@@ -635,7 +635,7 @@ fn taxonomy_of(pairs: &[(&str, &str)], unsat: &[&str]) -> Taxonomy {
         unsatisfiable: unsat.iter().map(|c| (*c).to_string()).collect(),
         dropped: 0,
     };
-    index(&classification)
+    index(&classification, &HashSet::new())
 }
 
 #[test]
@@ -644,7 +644,7 @@ fn identical_base_taxonomies_agree() {
     let pairs = [("A", "B"), ("B", "C")];
     let left = taxonomy_of(&pairs, &["D"]);
     let right = taxonomy_of(&pairs, &["D"]);
-    assert_eq!(base_disagreement(&left, &right), None);
+    assert_eq!(base_disagreement(&left, &right, &HashSet::new()), None);
 }
 
 /// The count check the certificate used to make would have passed here: the
@@ -656,7 +656,7 @@ fn equal_pair_counts_with_different_pairs_are_a_disagreement() {
     let right = taxonomy_of(&[("A", "B"), ("B", "D")], &[]);
     assert_eq!(left.base_pairs, right.base_pairs);
     assert_eq!(
-        base_disagreement(&left, &right),
+        base_disagreement(&left, &right, &HashSet::new()),
         Some("slice lost B ⊑ C".to_string())
     );
 }
@@ -667,7 +667,7 @@ fn a_lost_base_subject_is_a_disagreement() {
     let left = taxonomy_of(&[("A", "B"), ("B", "C")], &[]);
     let right = taxonomy_of(&[("A", "B")], &[]);
     assert_eq!(
-        base_disagreement(&left, &right),
+        base_disagreement(&left, &right, &HashSet::new()),
         Some("slice lost every super of B".to_string())
     );
 }
@@ -678,7 +678,7 @@ fn an_invented_base_subject_is_a_disagreement() {
     let left = taxonomy_of(&[("A", "B")], &[]);
     let right = taxonomy_of(&[("A", "B"), ("C", "B")], &[]);
     assert_eq!(
-        base_disagreement(&left, &right),
+        base_disagreement(&left, &right, &HashSet::new()),
         Some("slice invented a base subject C".to_string())
     );
 }
@@ -689,11 +689,11 @@ fn differing_unsatisfiable_sets_are_a_disagreement() {
     let left = taxonomy_of(&[("A", "B")], &["X"]);
     let right = taxonomy_of(&[("A", "B")], &["Y"]);
     assert_eq!(
-        base_disagreement(&left, &right),
+        base_disagreement(&left, &right, &HashSet::new()),
         Some("slice lost unsatisfiable X".to_string())
     );
     assert_eq!(
-        base_disagreement(&right, &left),
+        base_disagreement(&right, &left, &HashSet::new()),
         Some("slice lost unsatisfiable Y".to_string())
     );
 }
@@ -704,9 +704,10 @@ fn differing_unsatisfiable_sets_are_a_disagreement() {
 fn an_unsatisfiable_proxy_is_not_a_base_disagreement() {
     let _test_env = crate::test_env::write();
     let proxy = format!("{PROXY_IRI_PREFIX}7");
+    let proxies = HashSet::from([proxy.as_str()]);
     let left = taxonomy_of(&[("A", "B")], &[]);
     let right = taxonomy_of(&[("A", "B")], &[proxy.as_str()]);
-    assert_eq!(base_disagreement(&left, &right), None);
+    assert_eq!(base_disagreement(&left, &right, &proxies), None);
 }
 
 /// The whole reconstruction must refuse, not just the helper.

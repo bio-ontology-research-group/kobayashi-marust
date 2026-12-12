@@ -17,6 +17,7 @@ use super::tmpfile::TempPath;
 use super::OrchestrateError;
 
 const MIN_SOURCE_BYTES: u64 = 30_000_000;
+pub(super) const MERGED_IRI: &str = "urn:km:positive-abox-quotient";
 const MERGED: &str = "<urn:km:positive-abox-quotient>";
 const SAMPLE_BYTES: usize = 1 << 20;
 const ABOX_TOKENS: &[&[u8]] = &[
@@ -230,6 +231,9 @@ pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateErro
             continue;
         }
         if closed {
+            return Ok(None);
+        }
+        if trimmed.contains(MERGED_IRI) {
             return Ok(None);
         }
         if trimmed.starts_with("Ontology(") {

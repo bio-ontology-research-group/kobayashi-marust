@@ -71,6 +71,7 @@ struct ExportSession {
     inconsistent: bool,
     declined_reason: Option<String>,
     flat_nf1_state: Option<super::flat_nf1::FlatNf1ExportState>,
+    flat_nf1_synthetic: crate::frontend::synthetic::SyntheticEntities,
     engine_meta: Option<frontend_run::Meta>,
     worker_model_path: Option<PathBuf>,
     worker_model_payload: Option<Arc<WorkerModelPayload>>,
@@ -89,6 +90,18 @@ static SESSION: Mutex<ExportSession> = Mutex::new(ExportSession {
     inconsistent: false,
     declined_reason: None,
     flat_nf1_state: None,
+    flat_nf1_synthetic: crate::frontend::synthetic::SyntheticEntities {
+        classes: BTreeSet::new(),
+        individuals: BTreeSet::new(),
+        roles: BTreeSet::new(),
+        probe_classes: BTreeSet::new(),
+        probe_fillers: BTreeSet::new(),
+        ground_private_classes: BTreeSet::new(),
+        ground_private_shorts: BTreeSet::new(),
+        rule_part_classes: BTreeSet::new(),
+        data_probe_datatypes: BTreeSet::new(),
+        skolem_individuals: BTreeSet::new(),
+    },
     engine_meta: None,
     worker_model_path: None,
     worker_model_payload: None,
@@ -162,8 +175,10 @@ pub(crate) fn worker_model_sidecar_if_exists(stdout_path: &Path) -> Option<PathB
 }
 
 pub(crate) fn record_flat_nf1_state(state: super::flat_nf1::FlatNf1ExportState) {
+    let synthetic = crate::frontend::synthetic::current();
     let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
     g.flat_nf1_state = Some(state);
+    g.flat_nf1_synthetic = synthetic;
 }
 
 pub(crate) fn record_inconsistent() {
@@ -433,6 +448,7 @@ fn build_raw_model_from_bridge(
 
 fn build_raw_model_from_flat_nf1(
     state: super::flat_nf1::FlatNf1ExportState,
+    synthetic: crate::frontend::synthetic::SyntheticEntities,
 ) -> Result<(RawModel, frontend_run::Meta), String> {
     let n_classes = state.names.len();
     let is_bottom = |s: &str| {
@@ -681,12 +697,21 @@ fn build_raw_model_from_flat_nf1(
     for ind in &state.individuals {
         iri_map.insert(ind.clone(), ind.clone());
     }
+    let synthetic_classes: Vec<String> = synthetic.classes.iter().cloned().collect();
+    let ground_private_classes: Vec<String> = synthetic.ground_private_classes.iter().cloned().collect();
+    let synthetic_individuals: Vec<String> = synthetic.individuals.iter().cloned().collect();
+    let synthetic_roles: Vec<String> = synthetic.roles.iter().cloned().collect();
     let meta = frontend_run::Meta {
         iri_map,
         named: named.clone(),
         declared: named,
         el_rbox_safe: true,
         rbox: state.rbox_rows,
+        synthetic,
+        synthetic_classes,
+        ground_private_classes,
+        synthetic_individuals,
+        synthetic_roles,
         ..Default::default()
     };
     let raw = RawModel {
@@ -1016,8 +1041,26 @@ fn apply_post_hooks(
                     meta.iri_map.entry(iri.clone()).or_insert_with(|| iri.clone());
                 }
             }
+            let merged_shorts: HashSet<&str> = meta
+                .synthetic_individuals
+                .iter()
+                .map(String::as_str)
+                .collect();
             let is_merged_marker = |s: &str| {
-                s.contains("positive-abox-quotient") || s.contains("__km_abox_merged")
+                if s == "__km_abox_merged" || s == "__nom____km_abox_merged" {
+                    return true;
+                }
+                let base = s.strip_prefix(NOMINAL_PREFIX).unwrap_or(s);
+                if merged_shorts.contains(base)
+                    || meta.synthetic.individuals.contains(base)
+                    || base == super::positive_abox_quotient::MERGED_IRI
+                {
+                    return true;
+                }
+                meta.iri_map.get(base).is_some_and(|full| {
+                    meta.synthetic.individuals.contains(full.as_str())
+                        || full == super::positive_abox_quotient::MERGED_IRI
+                })
             };
             let merged_elem = (0..raw.contexts.len())
                 .find(|&u| {
@@ -1341,18 +1384,22 @@ fn apply_post_hooks(
 
     // 5. `mirror`: reconstruct private negative-existential definitions `N_F ≡ ¬∃R.F`.
     if let Some(specs) = mirror_specs {
+        let synthetic_class_shorts: HashSet<&str> =
+            meta.synthetic_classes.iter().map(String::as_str).collect();
         let is_proxy = |s: &str| {
-            s.starts_with(super::mirror::PROXY_IRI_PREFIX) || s.starts_with("km:mirror-proxy:")
+            synthetic_class_shorts.contains(s)
+                || meta.synthetic.classes.contains(s)
+                || meta
+                    .iri_map
+                    .get(s)
+                    .is_some_and(|u| meta.synthetic.classes.contains(u.as_str()))
         };
-        meta.named.retain(|s| !is_proxy(s) && !meta.iri_map.get(s).is_some_and(|u| is_proxy(u)));
-        meta.declared
-            .retain(|s| !is_proxy(s) && !meta.iri_map.get(s).is_some_and(|u| is_proxy(u)));
-        raw.witnesses
-            .retain(|k, _| !is_proxy(k) && !meta.iri_map.get(k).is_some_and(|u| is_proxy(u)));
-        raw.witness_exact_by_class
-            .retain(|k, _| !is_proxy(k) && !meta.iri_map.get(k).is_some_and(|u| is_proxy(u)));
+        meta.named.retain(|s| !is_proxy(s));
+        meta.declared.retain(|s| !is_proxy(s));
+        raw.witnesses.retain(|k, _| !is_proxy(k));
+        raw.witness_exact_by_class.retain(|k, _| !is_proxy(k));
         for lbl in &mut raw.labels {
-            lbl.retain(|c| !is_proxy(c) && !meta.iri_map.get(c).is_some_and(|u| is_proxy(u)));
+            lbl.retain(|c| !is_proxy(c));
         }
 
         let u_iso = raw.contexts.len();
@@ -1475,7 +1522,8 @@ pub(crate) fn resolve_session_model(
     } else if let Some(reason) = session.declined_reason.take() {
         Err(reason)
     } else if let Some(flat_state) = session.flat_nf1_state.take() {
-        build_raw_model_from_flat_nf1(flat_state).map(Some)
+        let flat_synth = std::mem::take(&mut session.flat_nf1_synthetic);
+        build_raw_model_from_flat_nf1(flat_state, flat_synth).map(Some)
     } else if let Some(meta) = session.engine_meta.take() {
         let dropped: u64 = meta.dropped_source_axioms.values().sum();
         if dropped > 0 || meta.uncarried_data_assertions > 0 {
@@ -2030,6 +2078,9 @@ fn parse_for_export(
         data_roles: result.data_roles.clone(),
         nominal_abox: result.nominal_abox.clone(),
         separable_abox_export: result.separable_abox_export,
+        synthetic: result.synthetic,
+        synthetic_classes: result.synthetic_classes,
+        ground_private_classes: result.ground_private_classes,
         synthetic_individuals: result.synthetic_individuals,
         synthetic_roles: result.synthetic_roles,
     };
@@ -2358,6 +2409,11 @@ fn write_model<W: Write>(
         }};
     }
     let iri = |short: &str| -> String { iri_ref!(short).to_string() };
+    let synthetic_class_shorts: HashSet<&str> = meta
+        .synthetic_classes
+        .iter()
+        .map(String::as_str)
+        .collect();
     let synthetic_ind_shorts: HashSet<&str> = meta
         .synthetic_individuals
         .iter()
@@ -2365,7 +2421,7 @@ fn write_model<W: Write>(
         .collect();
     let synthetic_role_shorts: HashSet<&str> =
         meta.synthetic_roles.iter().map(String::as_str).collect();
-    // Source classes: the frontend's named (non-fresh) classes.
+    // Source classes: the frontend's named (non-fresh, non-synthetic) classes.
     let source: HashSet<&str> = meta
         .named
         .iter()
@@ -2375,14 +2431,11 @@ fn write_model<W: Write>(
             !matches!(
                 s,
                 "owl:Thing" | "Thing" | "owl:Nothing" | "Nothing" | "⊤" | "⊥"
-            ) && !s.starts_with("http://km.invalid/")
-                && !meta
-                    .iri_map
-                    .get(s)
-                    .is_some_and(|u| {
-                        u.starts_with("_:")
-                            || u.starts_with("http://km.invalid/")
-                    })
+            ) && !synthetic_class_shorts.contains(s)
+                && !meta.synthetic.classes.contains(s)
+                && !meta.iri_map.get(s).is_some_and(|u| {
+                    u.starts_with("_:") || meta.synthetic.classes.contains(u.as_str())
+                })
         })
         .collect();
     let data: HashSet<&str> = data_roles.iter().map(String::as_str).collect();
@@ -2390,7 +2443,11 @@ fn write_model<W: Write>(
         !r.starts_with("__")
             && !r.starts_with("Q_")
             && !synthetic_role_shorts.contains(r)
-            && meta.iri_map.contains_key(r)
+            && !meta.synthetic.roles.contains(r)
+            && meta
+                .iri_map
+                .get(r)
+                .is_some_and(|u| !meta.synthetic.roles.contains(u.as_str()))
     };
 
     // Precompute data-cell membership in O(V + E).
@@ -2418,11 +2475,13 @@ fn write_model<W: Write>(
     for (i, label) in raw.labels.iter().enumerate() {
         for name in label.iter().chain(std::iter::once(&raw.contexts[i])) {
             if let Some(a_short) = name.strip_prefix(NOMINAL_PREFIX) {
-                if synthetic_ind_shorts.contains(a_short) {
+                if synthetic_ind_shorts.contains(a_short)
+                    || meta.synthetic.individuals.contains(a_short)
+                {
                     continue;
                 }
                 let a = iri(a_short);
-                if a.starts_with("http://km.invalid/") {
+                if meta.synthetic.individuals.contains(a.as_str()) {
                     continue;
                 }
                 if need_ind_to_eid && !is_cell(i) {

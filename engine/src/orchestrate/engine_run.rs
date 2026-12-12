@@ -319,7 +319,7 @@ pub(crate) fn worker_command(
     deep_stack: bool,
 ) -> Command {
     let stack = deep_stack.then(crate::bigstack::tableau_worker_stack_bytes);
-    match nice.map(|value| (value, value.trim().parse::<i32>())) {
+    let mut cmd = match nice.map(|value| (value, value.trim().parse::<i32>())) {
         Some((value, Err(_))) => {
             let mut c = Command::new("nice");
             c.arg("-n").arg(value).arg(program).args(prefix);
@@ -333,7 +333,9 @@ pub(crate) fn worker_command(
             crate::bigstack::prepare_worker_command(&mut c, stack, increment);
             c
         }
-    }
+    };
+    crate::frontend::synthetic::attach_to_command(&mut cmd);
+    cmd
 }
 
 #[allow(clippy::too_many_arguments)]

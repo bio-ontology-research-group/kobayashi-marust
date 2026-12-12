@@ -355,6 +355,7 @@ fn encode_impl(
     let mut oriented_chains: Vec<(Vec<(String, bool)>, String)> = Vec::new();
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
+    let mut enumerated_classes: Vec<(String, Vec<String>)> = Vec::new();
     let end = loop {
         let token = parser.peek()?;
         if token == ")" { break token.as_ptr() as usize - base; }
@@ -548,6 +549,27 @@ fn encode_impl(
                         &mut self_loop_properties,
                     ) {
                         return None;
+                    }
+                }
+                if allow_nominals && *kind == "EquivalentClasses" && args.len() == 2 {
+                    let pair = match (args[0], args[1]) {
+                        (Node::Atom(c), Node::List("ObjectOneOf", raw_members))
+                        | (Node::List("ObjectOneOf", raw_members), Node::Atom(c)) => {
+                            let c_iri = key(c);
+                            if !c_iri.starts_with("http://www.w3.org/2002/07/owl#") {
+                                let m_keys: Option<Vec<String>> = strip_annotations(raw_members)
+                                    .into_iter()
+                                    .map(|m| m.as_atom().map(&key))
+                                    .collect();
+                                m_keys.map(|ks| (c.to_string(), ks))
+                            } else {
+                                None
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some(item) = pair {
+                        enumerated_classes.push(item);
                     }
                 }
             }
@@ -822,6 +844,15 @@ fn encode_impl(
         }
         for individual in individuals.values() {
             strong.push_str(&format!("ClassAssertion({class} {individual})\n"));
+        }
+        // In `strong`, every named member `ai` of `EquivalentClasses(X ObjectOneOf(a1..an))`
+        // has `ClassAssertion(N ai)`, so `SubClassOf(X N)` is already logically entailed
+        // (`Mod(strong)` is unchanged) and lets rule-free `closed_enumerations` eliminate
+        // closed annotation-value enumerations from `strong` without losing exactness.
+        for (cls_tok, member_keys) in &enumerated_classes {
+            if !member_keys.is_empty() && member_keys.iter().all(|k| individuals.contains_key(k)) {
+                strong.push_str(&format!("SubClassOf({cls_tok} {class})\n"));
+            }
         }
         Some(class_iri)
     } else {

@@ -1375,10 +1375,12 @@ fn try_inproc_engine(
     // saturate: only then is a worker beside it worth starting.
     let saturating = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let worker_saturating = saturating.clone();
+    let parent_synth = crate::frontend::synthetic::current();
     std::thread::Builder::new()
         .name("inproc-cb".into())
         .stack_size(256 << 20)
         .spawn(move || {
+            let _synth = crate::frontend::synthetic::enter_exact(parent_synth);
             use crate::reasoner::Reasoner;
             let t0 = std::time::Instant::now();
             crate::engine::set_thread_cancel_flag(worker_cancel.clone());
@@ -2006,6 +2008,7 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
+        let _synth_validation = crate::frontend::synthetic::enter_fresh();
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
         // Parts of the input that were ignored are also a warning on standard
@@ -2775,6 +2778,9 @@ fn classify_with_evidence_inner(
     ont: &Path,
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
+    // One unified synthetic-entity scope per top-level classification; nested
+    // rewrite/probe calls inherit the caller's active scope automatically.
+    let _synth_root = crate::frontend::synthetic::enter_root_if_needed();
     // Previous race arms have joined before their classification returns.
     // Sequential library calls (including explanation deletion) must not inherit
     // the winning race's cancellation of its losing workers.
@@ -2804,12 +2810,6 @@ fn classify_with_evidence_inner(
                 let rewritten = tmpfile::TempPath::new("-lenient.ofn");
                 std::fs::write(rewritten.path(), rewritten_text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
-                let _skolem_env_guard = crate::routing::EnvironmentGuard::capture();
-                let active_skolems = crate::frontend::lenient::active_skolem_anon_iris();
-                if !active_skolems.is_empty() {
-                    let joined: String = active_skolems.into_iter().collect::<Vec<_>>().join("\n");
-                    std::env::set_var(crate::frontend::lenient::SKOLEM_ANON_ENV, joined);
-                }
                 timing_mark("lenient source rewritten");
                 let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
                 std::env::remove_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
@@ -2925,7 +2925,7 @@ fn classify_with_evidence_inner(
             std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             let _part_guard =
-                crate::frontend::rule_components::enter_active_part_classes(&encoded.fresh_classes);
+                crate::frontend::synthetic::enter_rule_part_classes(&encoded.fresh_classes);
             timing_mark("independent rule body parts split");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
@@ -2956,6 +2956,8 @@ fn classify_with_evidence_inner(
             let rewritten = tmpfile::TempPath::new("-rule-data-atoms.ofn");
             std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
+            let _fresh_guard =
+                crate::frontend::synthetic::enter_fresh_classes(&encoded.fresh_classes);
             timing_mark("rule data variables rewritten as data restrictions");
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
@@ -3016,6 +3018,13 @@ fn classify_with_evidence_inner(
                 }
             }
         }
+        let _existence_fresh_guard = if !existence_fresh_classes.is_empty() {
+            Some(crate::frontend::synthetic::enter_fresh_classes(
+                &existence_fresh_classes,
+            ))
+        } else {
+            None
+        };
         let finish_with_existence_strip =
             |mut evidence: ClassificationEvidence| -> ClassificationEvidence {
                 if !existence_fresh_classes.is_empty() {
@@ -3070,6 +3079,7 @@ fn classify_with_evidence_inner(
             }
             std::fs::write(rewritten.path(), rule_free)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
+            let _fresh_guard = crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
@@ -3124,12 +3134,26 @@ fn classify_with_evidence_inner(
                 if export_was_active {
                     std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
                 }
+                let zero_named_individuals = weak_src == strong0_src;
+                let apply_closed_enums = crate::frontend::lenient::enabled()
+                    && crate::frontend::conformance::tolerate::full_repair();
+                let (weak_src, weak_closed_removed) = if apply_closed_enums {
+                    match crate::frontend::closed_enumerations::encode(&weak_src) {
+                        Some(plain) => (plain, true),
+                        None => (weak_src, false),
+                    }
+                } else {
+                    (weak_src, false)
+                };
                 let weak_counters = PublicationCounters::capture();
                 let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
                 std::fs::write(weak_file.path(), &weak_src)?;
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    if weak_closed_removed {
+                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    }
                     classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
                 };
                 if export_was_active {
@@ -3149,7 +3173,7 @@ fn classify_with_evidence_inner(
                             }
                             return Ok(finish_with_existence_strip(weak_evidence));
                         }
-                        if weak_src == strong0_src {
+                        if zero_named_individuals {
                             timing_mark("idle rules sandwich: zero named individuals");
                             if export_was_active {
                                 model_export::record_declined(
@@ -3173,9 +3197,19 @@ fn classify_with_evidence_inner(
                                 break;
                             }
                             tried_strong = Some(strong_src.clone());
+                            let (strong_src, strong_closed_removed) = if apply_closed_enums {
+                                match crate::frontend::closed_enumerations::encode(&strong_src) {
+                                    Some(plain) => (plain, true),
+                                    None => (strong_src, false),
+                                }
+                            } else {
+                                (strong_src, false)
+                            };
                             let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
                             std::fs::write(strong_file.path(), &strong_src)?;
                             let _trusted_strong = TrustedRewrite::register(strong_file.path());
+                            let _fresh_guard =
+                                crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
                             if export_was_active {
                                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
                             }
@@ -3183,6 +3217,9 @@ fn classify_with_evidence_inner(
                             let strong_attempt = {
                                 let _probe_environment =
                                     crate::routing::EnvironmentGuard::capture();
+                                if strong_closed_removed {
+                                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                                }
                                 classify_with_evidence_mode(
                                     initial_cfg,
                                     strong_file.path(),
@@ -3281,7 +3318,11 @@ fn classify_after_source_rewrites(
                 crate::frontend::data_abox_projection::project(&source)
                     .map(|text| crate::frontend::ground_rule_source::GroundedRuleSource {
                         text,
-                        source_rules: 0, instances: 0, private_classes: Default::default(),
+                        source_rules: 0,
+                        instances: 0,
+                        private_classes: Default::default(),
+                        private_individuals: Default::default(),
+                        private_roles: Default::default(),
                     })
                     .map_err(OrchestrateError::OutOfFragment)?
             } else {
@@ -3318,11 +3359,14 @@ fn classify_after_source_rewrites(
         // and its complete-answer-or-defer admission checks.
         std::env::set_var("KM_HT_ONLY", "bridge");
         // Keep every compiled axiom and the active concept set. Restrict only
-        // subject probes through the bridge's existing query adapter.
-        let private_file = tmpfile::TempPath::new("-private-classes.json");
-        std::fs::write(private_file.path(), serde_json::to_vec(&grounded.private_classes)
-            .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?)?;
-        std::env::set_var("KM_GROUND_PRIVATE_CLASS_FILE", private_file.path());
+        // subject probes through the bridge's existing query adapter, and track
+        // all generated ground-rule entities through the unified synthetic registry.
+        let _ground_synth = crate::frontend::synthetic::enter_ground_rule(
+            &grounded.private_classes,
+            &grounded.private_individuals,
+            &grounded.private_roles,
+        );
+        std::env::set_var("KM_GROUND_RULE_COMPILED", "1");
         if grounded.source_rules > 0 {
             std::env::set_var("KM_GROUND_RULE_HAS_RULES", "1");
         } else {
@@ -3533,6 +3577,9 @@ fn classify_after_source_rewrites(
             anytime::poison("positive ABox quotient");
             let attempt = {
                 let _trusted = TrustedRewrite::register(quotient.path());
+                let mut q_synth = crate::frontend::synthetic::SyntheticEntities::default();
+                q_synth.add_individuals([positive_abox_quotient::MERGED_IRI]);
+                let _synth = crate::frontend::synthetic::enter(&q_synth);
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
                 std::env::set_var("KM_POSITIVE_ABOX_QUOTIENT_ACTIVE", "1");
                 classify_with_evidence_mode(initial_cfg, quotient.path(), retain_grouped_output)
@@ -3813,11 +3860,9 @@ fn classify_after_source_rewrites(
     }
     // Owned here so it is released with this classification on every path.
     let mut positive_el_input = frontend_run::take_positive_el_input(clauses_path.path());
-    let (_public_subject_file, _private_short_file) =
-        if let Some(path) = std::env::var_os("KM_GROUND_PRIVATE_CLASS_FILE") {
-            let private: std::collections::BTreeSet<String> =
-                serde_json::from_slice(&std::fs::read(path)?)
-                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+    let (_public_subject_file, _private_short_guard) =
+        if std::env::var_os("KM_GROUND_RULE_COMPILED").is_some() {
+            let private = crate::frontend::synthetic::current().ground_private_classes;
             let wanted = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE")
                 .map(|path| -> Result<std::collections::BTreeSet<String>, OrchestrateError> {
                     serde_json::from_slice(&std::fs::read(path)?)
@@ -3838,20 +3883,14 @@ fn classify_after_source_rewrites(
                     .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
             )?;
             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
-            let private_shorts: Vec<String> = meta
-                .iri_map
-                .iter()
-                .filter(|(_, full)| private.contains(full.as_str()))
-                .map(|(short, _)| short.clone())
-                .collect();
-            let short_file = tmpfile::TempPath::new("-private-shorts.json");
-            std::fs::write(
-                short_file.path(),
-                serde_json::to_vec(&private_shorts)
-                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
-            )?;
-            std::env::set_var("KM_GROUND_PRIVATE_SHORT_FILE", short_file.path());
-            (Some(file), Some(short_file))
+            let priv_guard = if !meta.ground_private_classes.is_empty() {
+                Some(crate::frontend::synthetic::enter_ground_private_shorts(
+                    &meta.ground_private_classes,
+                ))
+            } else {
+                None
+            };
+            (Some(file), priv_guard)
         } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
             // Retained-session subject restriction: the complete revision is
             // classified; only the bridge's subject probes are restricted.

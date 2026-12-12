@@ -406,6 +406,7 @@ fn routes_cmd(rest: &[String]) {
 }
 
 fn profile_cmd(rest: &[String]) {
+    strip_worker_only_environment("profile");
     #[derive(serde::Serialize)]
     struct ProfileRow {
         ont: String,
@@ -505,6 +506,7 @@ fn profile_cmd(rest: &[String]) {
 }
 
 fn features_cmd(rest: &[String]) {
+    strip_worker_only_environment("features");
     let onts = parse_multi_input_args("features", rest);
     if onts.is_empty() {
         eprintln!("usage: km features [--format FORMAT] <ontology> ...");

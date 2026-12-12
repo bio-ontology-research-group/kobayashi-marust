@@ -123,10 +123,20 @@ pub fn encode(text: &str) -> Option<String> {
                 let Ok(node) = parser.parse() else { return None };
                 let Node::List(kind, raw) = &node else { continue };
                 let args = strip_annotations(raw);
-                let name = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t));
+                let name = |n: &Node<'_>| {
+                    n.as_atom()
+                        .filter(|t| !t.starts_with("_:"))
+                        .and_then(|t| names.full(t))
+                };
                 match *kind {
+                    // DL-safe rules, keys, and unresolved imports can infer new
+                    // assertions on enumerated members without mentioning them
+                    // syntactically (e.g., an empty-body rule over all named
+                    // individuals entails `X <= D` from `X == {a}`), so never
+                    // relax enumerations when any of these is present.
+                    "Import" | "DLSafeRule" | "HasKey" => return None,
                     "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
-                    | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+                    | "AnnotationPropertyRange" | "Annotation" => continue,
                     "EquivalentClasses" if args.len() == 2 => {
                         let (class, list) = match (args[0], args[1]) {
                             (class, Node::List("ObjectOneOf", list)) | (Node::List("ObjectOneOf", list), class) => {
@@ -350,5 +360,18 @@ mod tests {
             assert!(encode(&text).is_none(), "{other}");
         }
         assert!(encode(&ontology("EquivalentClasses(owl:Thing ObjectOneOf(:a))")).is_none());
+    }
+
+    #[test]
+    fn enumeration_is_kept_beside_rules_keys_or_imports() {
+        for extra in [
+            "DLSafeRule(Body() Head(ClassAtom(:D Variable(:x))))",
+            "SubClassOf(:X :P)\nDLSafeRule(Body(ClassAtom(:P Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
+            "HasKey(:P (:r) ())",
+            "Import(<http://e/other>)",
+        ] {
+            let text = ontology(&format!("EquivalentClasses(:X ObjectOneOf(:a))\n{extra}"));
+            assert!(encode(&text).is_none(), "must keep enumeration beside {extra}");
+        }
     }
 }

@@ -1,0 +1,17 @@
+# Defect A16-3 (Residual name-based filter in model_export.rs:2378,2384,2425):
+# `km classify --export-model out.jsonl` silently drops valid user class
+# `<http://km.invalid/user#A>` and user individual `<http://km.invalid/user#a>`
+# from the exported model (returning status="ok" with a non-model), while
+# leaking `urn:km:ground-rule#__ground_assertion_0`. Baseline is also affected.
+Prefix(:=<http://ex.org/a16#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a16/d3_export_model_kminvalid_user_drop>
+Declaration(Class(<http://km.invalid/user#A>))
+Declaration(DataProperty(:dp))
+Declaration(NamedIndividual(<http://km.invalid/user#a>))
+ClassAssertion(<http://km.invalid/user#A> <http://km.invalid/user#a>)
+DataPropertyAssertion(:dp <http://km.invalid/user#a> "1"^^xsd:integer)
+)

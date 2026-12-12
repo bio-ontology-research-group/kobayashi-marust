@@ -83,6 +83,7 @@ pub fn run<T: Send>(what: &str, bytes: usize, f: impl FnOnce() -> T + Send) -> R
         return Ok(f());
     }
     let size = bytes.saturating_add(HEADROOM);
+    let parent_synth = crate::frontend::synthetic::current();
     // `spawn_scoped` consumes its closure even when the spawn fails; keep the
     // work in a slot the closure only borrows, so a retry can still take it.
     let slot = std::sync::Mutex::new(Some(f));
@@ -91,11 +92,13 @@ pub fn run<T: Send>(what: &str, bytes: usize, f: impl FnOnce() -> T + Send) -> R
         loop {
             attempts += 1;
             let slot = &slot;
+            let synth = parent_synth.clone();
             let spawned = std::thread::Builder::new()
                 .name(what.to_string())
                 .stack_size(size)
                 .spawn_scoped(scope, move || {
                     STACK_FLOOR.with(|floor| floor.set(stack_pointer().saturating_sub(bytes)));
+                    let _synth = crate::frontend::synthetic::enter_exact(synth);
                     let f = slot.lock().unwrap_or_else(|e| e.into_inner()).take()
                         .expect("deep-stack work taken twice");
                     f()
@@ -135,12 +138,15 @@ where
 {
     // As in `run`: a failed spawn drops its closure, so the work stays in a
     // shared slot that each attempt's closure only references.
+    let parent_synth = crate::frontend::synthetic::current();
     let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
     let mut attempts = 0usize;
     loop {
         attempts += 1;
         let work = slot.clone();
+        let synth = parent_synth.clone();
         let spawned = std::thread::Builder::new().stack_size(size).spawn_scoped(scope, move || {
+            let _synth = crate::frontend::synthetic::enter_exact(synth);
             let f = work.lock().unwrap_or_else(|e| e.into_inner()).take()
                 .expect("pool work taken twice");
             f()
