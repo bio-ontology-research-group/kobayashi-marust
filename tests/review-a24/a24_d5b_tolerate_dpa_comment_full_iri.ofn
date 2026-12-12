@@ -1,0 +1,15 @@
+Prefix(:=<http://ex.org/w22#>)
+Prefix(swrlb:=<http://www.w3.org/2003/11/swrlb#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w22>
+  Declaration(Class(:A))
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp xsd:string)
+  DataPropertyAssertion(:dp :a "5"^^<http://www.w3.org/2001/XMLSchema#integer> # valid comment
+  )
+  DLSafeRule(Body(DataPropertyAtom(:dp Variable(:x) Variable(:v)) BuiltInAtom(swrlb:stringConcat Variable(:v) "a" "b")) Head(ClassAtom(:A Variable(:x))))
+)

@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/w02#>)
+Prefix(tag:=<http://ex.org/w02#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w02>
+  Declaration(AnnotationProperty(<tag:P>))
+  Declaration(Class(tag:P))
+  Declaration(Class(:X))
+  SubClassOf(:X tag:P)
+)

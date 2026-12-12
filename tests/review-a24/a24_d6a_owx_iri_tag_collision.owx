@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+     ontologyIRI="http://ex.org/w27">
+    <Prefix name="" IRI="http://ex.org/w27#"/>
+    <Prefix name="owl" IRI="http://www.w3.org/2002/07/owl#"/>
+    <Prefix name="tag" IRI="http://ex.org/w27#"/>
+    <Declaration><Class IRI="http://ex.org/w27#P"/></Declaration>
+    <Declaration><Class IRI="tag:P"/></Declaration>
+    <Declaration><Class IRI="owl:Thing"/></Declaration>
+    <Declaration><Class IRI="http://ex.org/w27#A"/></Declaration>
+    <SubClassOf><Class IRI="tag:P"/><Class IRI="http://www.w3.org/2002/07/owl#Nothing"/></SubClassOf>
+    <SubClassOf><Class IRI="http://ex.org/w27#A"/><Class IRI="http://ex.org/w27#P"/></SubClassOf>
+    <SubClassOf><Class IRI="http://ex.org/w27#P"/><Class IRI="owl:Thing"/></SubClassOf>
+</Ontology>
