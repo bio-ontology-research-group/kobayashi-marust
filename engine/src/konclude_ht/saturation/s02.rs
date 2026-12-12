@@ -484,11 +484,9 @@ impl SaturationTaskHandleAlgorithm {
                 let non_dep_direct_bits =
                     blocked_direct.0.get_flags() & !blocked_direct.1.get_flags();
                 if non_dep_direct_bits != 0 {
-                    let mut non_dep_direct = IndividualSaturationProcessNodeStatusFlags::new();
-                    non_dep_direct.add_flags_code(non_dep_direct_bits);
-                    self.update_direct_not_dependent_adding_individual_status_flags_with_flags(
+                    self.update_direct_not_dependent_adding_individual_status_flags(
                         *indi_proc_sat_node,
-                        &non_dep_direct,
+                        non_dep_direct_bits,
                         calc_alg_context,
                     );
                 }
