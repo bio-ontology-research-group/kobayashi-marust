@@ -1436,9 +1436,13 @@ fn ofn_to_clauses_representation_with(
             let declared_classes: Vec<String> = declared_raw
                 .iter()
                 .chain(class_raw.iter())
-                .filter(|raw| !object_guard::builtin_vocabulary(raw))
-                .map(|raw| reg.short(raw))
-                .filter(|name| name != "owl:Thing" && name != "owl:Nothing")
+                .filter_map(|raw| {
+                    if object_guard::builtin_vocabulary(&reg.resolve(raw)) {
+                        return None;
+                    }
+                    let name = reg.short(raw);
+                    (name != "owl:Thing" && name != "owl:Nothing").then_some(name)
+                })
                 .collect();
             let guarded = object_guard::encode(&mut ontology, &guard_data_roles, &declared_classes, |name| {
                 reg.is_named_iri(name) && !name.starts_with("__")
@@ -1615,7 +1619,7 @@ fn ofn_to_clauses_representation_with(
             raw_top_identity_separable = profile.source.role_assertions == 0
                 && data_abox.cassert.len() as u64 == profile.source.class_assertions
                 && data_abox.cassert.iter().all(|&(c, _)| {
-                    matches!(c, "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>")
+                    iri::is_top_class_iri(&reg.resolve(c))
                 });
         } else if profile.existential_witness_abox_candidate {
             for axiom in ontology.abox() {

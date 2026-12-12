@@ -1194,15 +1194,13 @@ impl Grounding<'_> {
     fn query_lit(&mut self, query: &CoverQuery, reg: &mut IriRegistry) -> Result<Lit, Decline> {
         let class = |reg: &mut IriRegistry, name: &str| {
             let raw = name.trim();
-            let full = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(raw);
-            // `<owl:Thing>` is an ordinary IRI; only the bare conventional
-            // spelling or the actual OWL namespace IRI denotes the constant.
-            if raw == "owl:Thing" || full == "http://www.w3.org/2002/07/owl#Thing" {
+            let abs = reg.resolve(raw);
+            if crate::frontend::iri::is_top_class_iri(abs.as_ref()) {
                 Concept::Top
-            } else if raw == "owl:Nothing" || full == "http://www.w3.org/2002/07/owl#Nothing" {
+            } else if crate::frontend::iri::is_bottom_class_iri(abs.as_ref()) {
                 Concept::Bottom
             } else {
-                Concept::Name(reg.short(&format!("<{full}>")))
+                Concept::Name(reg.short_abs(abs.as_ref()))
             }
         };
         match query {

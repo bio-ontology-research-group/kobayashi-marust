@@ -339,10 +339,6 @@ struct NominalFreeIndividualProbes {
 
 const OWL_NS: &str = "http://www.w3.org/2002/07/owl#";
 
-fn is_top_class_token(token: &str) -> bool {
-    matches!(token, "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>")
-}
-
 /// What an OFN token names when it lies in the OWL namespace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OwlToken {
@@ -1001,10 +997,8 @@ fn nominal_free_individual_extension<'a>(
 
     // Class labels of each group. `owl:Thing` is dropped, and so is an
     // existential `∃r.F` over a free property `r` (argued in the docs).
-    let is_thing = |rendered: &str| {
-        is_top_class_token(rendered)
-            || (!rendered.contains('(') && scan.owl_token(rendered) == OwlToken::Thing)
-    };
+    let is_thing =
+        |rendered: &str| !rendered.contains('(') && scan.owl_token(rendered) == OwlToken::Thing;
     let mut labels: Vec<Vec<String>> = vec![Vec::new(); n_comps];
     let mut unnamed_assertion = false;
     for (ind, rendered, outer) in &scan.class_assertions {

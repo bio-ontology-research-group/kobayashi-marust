@@ -170,6 +170,9 @@ fn prefix_declaration(line: &str) -> bool {
     let Some(iri) = iri.strip_suffix('>') else {
         return false;
     };
+    if name == "owl" && iri != "http://www.w3.org/2002/07/owl#" {
+        return false;
+    }
     (name.is_empty()
         || name
             .chars()

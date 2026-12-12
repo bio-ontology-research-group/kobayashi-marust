@@ -5974,8 +5974,8 @@ fn verify_finite_source_abox(g: &Graph, data_nodes: &HashSet<Node>,
     let edge = |role: &str, a, b| {
         let iri = registry.full_iri(role);
         match iri.as_str() {
-            "owl:topObjectProperty" | "http://www.w3.org/2002/07/owl#topObjectProperty" => true,
-            "owl:bottomObjectProperty" | "http://www.w3.org/2002/07/owl#bottomObjectProperty" => false,
+            "http://www.w3.org/2002/07/owl#topObjectProperty" => true,
+            "http://www.w3.org/2002/07/owl#bottomObjectProperty" => false,
             _ => roles.get(&iri).is_some_and(|id| g.edges.contains(&(*id, a, b))),
         }
     };
@@ -6056,8 +6056,8 @@ fn verify_finite_source_rules(g: &Graph, source: &str, classes: &HashMap<String,
         }
         fn edge(&self, role: &str, a: Node, b: Node) -> bool {
             match self.registry.full_iri(role).as_str() {
-                "owl:topObjectProperty" | "http://www.w3.org/2002/07/owl#topObjectProperty" => true,
-                "owl:bottomObjectProperty" | "http://www.w3.org/2002/07/owl#bottomObjectProperty" => false,
+                "http://www.w3.org/2002/07/owl#topObjectProperty" => true,
+                "http://www.w3.org/2002/07/owl#bottomObjectProperty" => false,
                 iri => self.roles.get(iri).is_some_and(|r| self.graph.edges.contains(&(*r,a,b))),
             }
         }
@@ -6141,10 +6141,10 @@ fn verify_finite_source_rules(g: &Graph, source: &str, classes: &HashMap<String,
                 },
                 A::Role(role,a,b) => {
                     let iri = self.registry.full_iri(role);
-                    if matches!(iri.as_str(), "owl:topObjectProperty" | "http://www.w3.org/2002/07/owl#topObjectProperty") {
+                    if iri == "http://www.w3.org/2002/07/owl#topObjectProperty" {
                         return Err("universal source rule relation is outside the admitted fragment".into());
                     }
-                    if matches!(iri.as_str(), "owl:bottomObjectProperty" | "http://www.w3.org/2002/07/owl#bottomObjectProperty") { return Ok(()); }
+                    if iri == "http://www.w3.org/2002/07/owl#bottomObjectProperty" { return Ok(()); }
                     if let Some(id) = self.roles.get(&iri) {
                         for &(x,y) in self.edges.get(id).into_iter().flatten() {
                             if bound(a) && !self.candidates(a,&binding)?.contains(&x) { continue; }
@@ -6321,23 +6321,28 @@ fn verify_finite_source_properties(g: &Graph, data_nodes: &HashSet<Node>, source
             && !data_nodes.contains(a) && !data_nodes.contains(b)).map(|(_, a, b)| (*a, *b)).collect();
         (iri.clone(), edges)
     }).collect();
-    fn role(node: &SNode<'_>, relations: &HashMap<String, Relation>, objects: &[Node]) -> Result<Relation, String> {
+    fn role(
+        node: &SNode<'_>,
+        registry: &IriRegistry,
+        relations: &HashMap<String, Relation>,
+        objects: &[Node],
+    ) -> Result<Relation, String> {
         match node {
             SNode::Atom(name) => {
-                let iri = name.strip_prefix('<').and_then(|n| n.strip_suffix('>')).unwrap_or(name);
-                match iri {
-                    "owl:bottomObjectProperty" | "http://www.w3.org/2002/07/owl#bottomObjectProperty" => Ok(Relation::default()),
-                    "owl:topObjectProperty" | "http://www.w3.org/2002/07/owl#topObjectProperty" => {
+                let iri = registry.resolve(name);
+                match iri.as_ref() {
+                    "http://www.w3.org/2002/07/owl#bottomObjectProperty" => Ok(Relation::default()),
+                    "http://www.w3.org/2002/07/owl#topObjectProperty" => {
                         if objects.len().saturating_mul(objects.len()) > 1_000_000 {
                             return Err("universal source relation exceeds verification budget".into());
                         }
                         Ok(objects.iter().flat_map(|a| objects.iter().map(move |b| (*a, *b))).collect())
                     }
-                    _ => Ok(relations.get(iri).cloned().unwrap_or_default()),
+                    iri => Ok(relations.get(iri).cloned().unwrap_or_default()),
                 }
             }
             SNode::List("ObjectInverseOf", args) if matches!(args.as_slice(), [SNode::Atom(_)]) =>
-                Ok(role(&args[0], relations, objects)?.into_iter().map(|(a,b)| (b,a)).collect()),
+                Ok(role(&args[0], registry, relations, objects)?.into_iter().map(|(a,b)| (b,a)).collect()),
             _ => Err("invalid source object-property expression".into()),
         }
     }
@@ -6359,21 +6364,21 @@ fn verify_finite_source_properties(g: &Graph, data_nodes: &HashSet<Node>, source
         let checked = (|| -> Result<(), String> {
             let SNode::List(kind, raw) = node else { return Err("invalid source property axiom".into()); };
             let args = parse::strip_annotations(raw);
-            let relation = |arg| role(arg, &relations, &objects);
+            let relation = |arg, registry: &IriRegistry| role(arg, registry, &relations, &objects);
             let valid = match *kind {
                 "SubObjectPropertyOf" if args.len() == 2 => {
                     let left = match args[0] {
                         SNode::List("ObjectPropertyChain", parts) if parts.len() >= 2 => {
-                            let mut result = relation(&parts[0])?;
-                            for part in &parts[1..] { result = compose(&result, &relation(part)?, &mut budget)?; }
+                            let mut result = relation(&parts[0], &registry)?;
+                            for part in &parts[1..] { result = compose(&result, &relation(part, &registry)?, &mut budget)?; }
                             result
                         }
-                        _ => relation(args[0])?,
+                        _ => relation(args[0], &registry)?,
                     };
-                    left.is_subset(&relation(args[1])?)
+                    left.is_subset(&relation(args[1], &registry)?)
                 }
                 "EquivalentObjectProperties" | "DisjointObjectProperties" if args.len() >= 2 => {
-                    let values: Vec<_> = args.iter().map(|arg| relation(arg)).collect::<Result<_,_>>()?;
+                    let values: Vec<_> = args.iter().map(|arg| relation(arg, &registry)).collect::<Result<_,_>>()?;
                     let mut valid = true;
                     for i in 0..values.len() { for j in i+1..values.len() {
                         valid &= if *kind == "EquivalentObjectProperties" { values[i] == values[j] }
@@ -6382,15 +6387,15 @@ fn verify_finite_source_properties(g: &Graph, data_nodes: &HashSet<Node>, source
                     valid
                 }
                 "InverseObjectProperties" if args.len() == 2 => {
-                    let inverse: Relation = relation(args[1])?.into_iter().map(|(a,b)| (b,a)).collect();
-                    relation(args[0])? == inverse
+                    let inverse: Relation = relation(args[1], &registry)?.into_iter().map(|(a,b)| (b,a)).collect();
+                    relation(args[0], &registry)? == inverse
                 }
                 "ObjectPropertyDomain" | "ObjectPropertyRange" if args.len() == 2 => {
                     let expression = parse::cls(&mut registry, args[1]).map_err(|e| format!("source property class: {e:?}"))?;
                     // Validate the expression even when the role is empty.
                     let _ = evaluate_source_boolean(&expression, objects[0], g, &registry, classes)?;
                     let mut valid = true;
-                    for (a,b) in relation(args[0])? {
+                    for (a,b) in relation(args[0], &registry)? {
                         let object = if *kind == "ObjectPropertyDomain" { a } else { b };
                         valid &= evaluate_source_boolean(&expression, object, g, &registry, classes)?;
                     }
@@ -6398,18 +6403,18 @@ fn verify_finite_source_properties(g: &Graph, data_nodes: &HashSet<Node>, source
                 }
                 "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" if args.len() == 1 => {
                     let mut seen = HashMap::default();
-                    relation(args[0])?.into_iter().all(|(a,b)| {
+                    relation(args[0], &registry)?.into_iter().all(|(a,b)| {
                         let (key,value) = if *kind == "FunctionalObjectProperty" { (a,b) } else { (b,a) };
                         seen.insert(key,value).is_none_or(|old| old == value)
                     })
                 }
                 "TransitiveObjectProperty" if args.len() == 1 => {
-                    let r = relation(args[0])?;
+                    let r = relation(args[0], &registry)?;
                     compose(&r, &r, &mut budget)?.is_subset(&r)
                 }
                 "SymmetricObjectProperty" | "AsymmetricObjectProperty" |
                 "ReflexiveObjectProperty" | "IrreflexiveObjectProperty" if args.len() == 1 => {
-                    let r = relation(args[0])?;
+                    let r = relation(args[0], &registry)?;
                     match *kind {
                         "SymmetricObjectProperty" => r.iter().all(|&(a,b)| r.contains(&(b,a))),
                         "AsymmetricObjectProperty" => r.iter().all(|&(a,b)| !r.contains(&(b,a))),

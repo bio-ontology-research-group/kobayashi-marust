@@ -85,19 +85,22 @@ pub const GUARD: &str = "__objguard__";
 /// Environment switch set by the orchestrator for the guarded bridge attempt.
 pub const ENV: &str = "KM_BRIDGE_OBJECT_GUARD";
 
-/// A raw source name in the OWL, RDF, RDFS or XSD vocabulary (a builtin
-/// class or a datatype), which never gets `A ⊑ G`.
-pub fn builtin_vocabulary(raw: &str) -> bool {
-    let raw = raw.trim_start_matches('<');
-    ["owl:", "rdf:", "rdfs:", "xsd:"].iter().any(|prefix| raw.starts_with(prefix))
-        || [
-            "http://www.w3.org/2002/07/owl#",
-            "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-            "http://www.w3.org/2000/01/rdf-schema#",
-            "http://www.w3.org/2001/XMLSchema#",
-        ]
-        .iter()
-        .any(|namespace| raw.starts_with(namespace))
+/// Whether a resolved absolute IRI belongs to the OWL, RDF, RDFS, or XSD
+/// vocabulary (a builtin class or a datatype), which never gets `A ⊑ G`.
+///
+/// Callers must pass the resolved absolute IRI (not a raw source token), so
+/// user full IRIs whose scheme happens to be `owl:`, `rdf:`, `rdfs:`, or
+/// `xsd:` (e.g. `<owl:Thing>`, `<xsd:B>`) are never mistaken for builtins.
+pub fn builtin_vocabulary(iri: &str) -> bool {
+    let iri = iri.trim_start_matches('<').trim_end_matches('>');
+    [
+        "http://www.w3.org/2002/07/owl#",
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        "http://www.w3.org/2000/01/rdf-schema#",
+        "http://www.w3.org/2001/XMLSchema#",
+    ]
+    .iter()
+    .any(|namespace| iri.starts_with(namespace))
 }
 
 pub fn requested() -> bool {
@@ -688,5 +691,19 @@ mod tests {
         assert!(encoded.rewritten > 0);
         let axioms: Vec<Axiom> = ontology.axioms_iter().cloned().collect();
         assert!(axioms.contains(&range));
+    }
+
+    #[test]
+    fn builtin_vocabulary_matches_resolved_w3c_namespaces_only() {
+        assert!(builtin_vocabulary("http://www.w3.org/2002/07/owl#Thing"));
+        assert!(builtin_vocabulary("http://www.w3.org/2001/XMLSchema#integer"));
+        assert!(builtin_vocabulary("http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"));
+        assert!(builtin_vocabulary("http://www.w3.org/2000/01/rdf-schema#Literal"));
+        // User full IRIs whose URI scheme happens to be owl:/rdf:/rdfs:/xsd: are NOT builtins.
+        assert!(!builtin_vocabulary("owl:Thing"));
+        assert!(!builtin_vocabulary("<owl:Thing>"));
+        assert!(!builtin_vocabulary("xsd:B"));
+        assert!(!builtin_vocabulary("rdf:C"));
+        assert!(!builtin_vocabulary("rdfs:D"));
     }
 }
