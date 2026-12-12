@@ -1068,7 +1068,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     || n.has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
                             | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
-                    ),
+                    )
+                    || (!self.conf_saturation_caching_with_nominals
+                        && n.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+                        )),
             )
         };
         if succ_ineligible {

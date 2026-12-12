@@ -891,9 +891,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                             )))
                         || (adds_anc_cache && s.no_sat_cache_blocking)
-                        || ((add_restriction_flags
+                        || (((add_restriction_flags
                             & IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED)
                             != 0
+                            || (!self.conf_saturation_caching_with_nominals
+                                && (add_restriction_flags
+                                    & IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED)
+                                    != 0))
                             && s.has_partial_processing_restriction_flags(
                                 IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
                             ))

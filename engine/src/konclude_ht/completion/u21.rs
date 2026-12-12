@@ -1232,7 +1232,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
                         | Node::PRF_INVALIDBLOCKINGORCACHING,
                 ) && !n.no_sat_cache_blocking
-                    && !n.is_nominal_individual_node(),
+                    && !n.is_nominal_individual_node()
+                    && (self.conf_saturation_caching_with_nominals
+                        || !n.has_partial_processing_restriction_flags(
+                            Node::PRF_SUCCESSORNOMINALCONNECTION,
+                        )),
             )
         };
 
@@ -1351,7 +1355,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         expansion_ref.get_has_tight_at_most_restriction(),
                                     )
                                 };
-                                if dependent_nominal_set.is_some()
+                                let sat_node = {
+                                    let pc = calc_alg_context.process_context();
+                                    let sbd = pc
+                                        .node(individual_node)
+                                        .individual_saturation_blocking_data(false);
+                                    if sbd.is_some() {
+                                        pc.indi_sat_block_data(sbd).get_saturation_individual_node()
+                                    } else {
+                                        SatNodeId::NONE
+                                    }
+                                };
+                                let sat_flags = if sat_node.is_some() {
+                                    calc_alg_context
+                                        .process_context()
+                                        .sat_node(sat_node)
+                                        .indirect_status_flags
+                                        .get_flags()
+                                } else {
+                                    0
+                                };
+                                let sat_has_nominal_conn = sat_flags
+                                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGNOMINALCONNECTION
+                                    != 0;
+                                let sat_card_problematic = sat_flags
+                                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC
+                                    != 0;
+                                let succ_creation_disallowed =
+                                    has_tight_at_most_restriction || sat_card_problematic;
+                                if (dependent_nominal_set.is_some() || sat_has_nominal_conn)
                                     && !self.conf_saturation_caching_with_nominals
                                 {
                                     still_saturation_cached = false;
@@ -1362,9 +1394,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         &handler_state.cache_context,
                                         calc_alg_context,
                                     );
-
-                                    if prev_sat_succ_creation_blocked
-                                        && has_tight_at_most_restriction
+                                    if sat_has_nominal_conn && dependent_nominal_set.is_none() {
+                                        let succ_conn_nominal_set = calc_alg_context
+                                            .process_context_mut()
+                                            .sat_node_successor_connected_nominal_set_existing(
+                                                sat_node,
+                                            );
+                                        if succ_conn_nominal_set.is_none()
+                                            || !self.try_install_saturation_caching_reactivation(
+                                                individual_node,
+                                                succ_conn_nominal_set,
+                                                calc_alg_context,
+                                            )
+                                        {
+                                            still_saturation_cached = false;
+                                        }
+                                    }
+                                    if still_saturation_cached
+                                        && prev_sat_succ_creation_blocked
+                                        && succ_creation_disallowed
                                     {
                                         calc_alg_context
                                             .process_context_mut()
@@ -1382,8 +1430,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             calc_alg_context,
                                         );
                                     }
-                                    if !prev_sat_succ_creation_blocked
-                                        && !has_tight_at_most_restriction
+                                    if still_saturation_cached
+                                        && !prev_sat_succ_creation_blocked
+                                        && !succ_creation_disallowed
                                     {
                                         calc_alg_context
                                             .process_context_mut()
@@ -2126,18 +2175,29 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 if role.is_some() {
                     // `get_indirect_super_role_list()` is strict in KM (excludes
                     // `role` itself) and includes negated super-roles (`role ⊑ S⁻`).
-                    // Check `role` itself and every positive indirect super-role `S`
-                    // so we neither miss self-restrictions nor confuse inverse
-                    // super-roles with forward super-roles.
+                    // Check `role` itself, every positive indirect super-role `S`
+                    // on `individual_node -> ancestor_id`, and for each negated
+                    // super-role `S⁻`, both `inv(S)` on `individual_node -> ancestor_id`
+                    // and `S` on `ancestor_indi_node -> individual_id`.
                     let mut check_roles = smallvec::SmallVec::<[RoleId; 4]>::new();
+                    let mut check_inv_roles = smallvec::SmallVec::<[RoleId; 4]>::new();
                     check_roles.push(role);
-                    for super_role in calc_alg_context
-                        .ontology_arenas()
-                        .role(role)
-                        .get_indirect_super_role_list()
                     {
-                        if !super_role.negated && !check_roles.contains(&super_role.target) {
-                            check_roles.push(super_role.target);
+                        let arenas = calc_alg_context.ontology_arenas();
+                        for super_role in arenas.role(role).get_indirect_super_role_list() {
+                            if !super_role.negated {
+                                if !check_roles.contains(&super_role.target) {
+                                    check_roles.push(super_role.target);
+                                }
+                            } else {
+                                let inv_super = arenas.role(super_role.target).get_inverse_role();
+                                if inv_super.is_some() && !check_roles.contains(&inv_super) {
+                                    check_roles.push(inv_super);
+                                }
+                                if !check_inv_roles.contains(&super_role.target) {
+                                    check_inv_roles.push(super_role.target);
+                                }
+                            }
                         }
                     }
                     for check_role in check_roles {
@@ -2151,6 +2211,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             )
                         {
                             return false;
+                        }
+                    }
+                    if !check_inv_roles.is_empty() {
+                        let individual_id = calc_alg_context
+                            .process_context()
+                            .node(individual_node)
+                            .individual_node_id();
+                        for check_inv_role in check_inv_roles {
+                            if calc_alg_context
+                                .process_context_mut()
+                                .node_has_role_successor_to_individual_id(
+                                    ancestor_indi_node,
+                                    check_inv_role,
+                                    individual_id,
+                                    true,
+                                )
+                            {
+                                return false;
+                            }
                         }
                     }
                 }

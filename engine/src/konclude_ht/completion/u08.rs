@@ -1020,7 +1020,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .iter()
             .map(|l| (l.target, l.negated))
             .collect();
+        let mut has_inversed_super = false;
         for (super_role, inversed) in super_links {
+            if inversed {
+                has_inversed_super = true;
+            }
             // createNewIndividualsLinksReapplyed applies EACH super-role's own
             // domain/range at its per-super-role install (cpp 22303–22334): a
             // non-inverted super S puts the S-edge as (source, destination), an
@@ -1118,6 +1122,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 inv_link,
                 calc_alg_context,
             );
+        }
+        if inv_role.is_some() || has_inversed_super {
             self.reapply_absorbed_generating_after_new_outgoing_link(
                 destination,
                 calc_alg_context,
@@ -4912,7 +4918,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // at-least-1 ≡ ∃.
             self.apply_some_rule(process_indi, con_pro_des, false, calc_alg_context);
         } else {
+            // W14-number: distinct-successor generation, over the live ∃-rule
+            // primitives. conceptOpLinkerIt = concept->getOperandList() (the qualifier C).
+            let concept_op_linker: Vec<NegLink<ConceptId>> = calc_alg_context
+                .ontology_arenas()
+                .concept(concept)
+                .get_operand_list()
+                .to_vec();
+            let is_value_shortcut = super::satexp_absorb::some_is_value_shortcut(
+                calc_alg_context.ontology_arenas(),
+                &concept_op_linker,
+                false,
+            );
             if self.conf_sat_exp_cached_succ_absorp
+                && !is_value_shortcut
                 && calc_alg_context
                     .process_context()
                     .node(*process_indi)
@@ -4937,13 +4956,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
                 return;
             }
-            // W14-number: distinct-successor generation, over the live ∃-rule
-            // primitives. conceptOpLinkerIt = concept->getOperandList() (the qualifier C).
-            let concept_op_linker: Vec<NegLink<ConceptId>> = calc_alg_context
-                .ontology_arenas()
-                .concept(concept)
-                .get_operand_list()
-                .to_vec();
             // alreadyExistSuitableSuccessors = hasDistinctRoleSuccessorConcepts(...) —
             // if `cardinality` distinct R-successors already carry C, nothing to do.
             let existing = self.ht_role_successors_with_concepts(
@@ -5045,6 +5057,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 source.is_nominal_individual_node() && source.individual_nominal_level() <= 0
             };
             for successor in created_successors {
+                if is_value_shortcut {
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(successor)
+                        .clear_processing_restriction_flags(
+                            super::satexp_absorb::VALUE_SHORTCUT_CLEARED_ANCESTOR_FLAGS,
+                        );
+                }
                 if self.should_clear_unabsorbed_ancestor_sat_block_for_atleast(
                     calc_alg_context,
                     *process_indi,

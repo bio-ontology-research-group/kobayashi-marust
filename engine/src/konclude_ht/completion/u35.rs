@@ -1811,10 +1811,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
                 );
             }
-            if source_flags
-                & (IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
-                    | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED)
-                != 0
+            if (source_flags & IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED != 0)
+                || ((source_flags & IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED != 0)
+                    && (source_flags
+                        & IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                        != 0))
             {
                 succ_node.add_processing_restriction_flags(
                     IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
@@ -1910,6 +1911,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 false,
                 calc_alg_context,
             );
+            self.retest_native_nominal_after_new_links(*indi, calc_alg_context);
             {
                 let succ_node = calc_alg_context.process_context_mut().node_mut(succ_indi);
                 succ_node.set_ancestor_link(anc_link);
@@ -1932,10 +1934,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
                     );
                 }
-                if source_flags
-                    & (IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
-                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED)
-                    != 0
+                if (source_flags & IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED != 0)
+                    || ((source_flags & IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED != 0)
+                        && (source_flags
+                            & IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                            != 0))
                 {
                     succ_node.add_processing_restriction_flags(
                         IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
