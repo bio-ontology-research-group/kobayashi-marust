@@ -29384,3 +29384,48 @@ fn a27_u20_u21_respect_successor_nominal_connection_without_nominal_sat_cache() 
         IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
     ));
 }
+
+#[test]
+fn a27_u16_nominal_cache_invalidation_rearms_blocking_retest() {
+    let _test_env = crate::test_env::read();
+    let (mut env, node, _sat_node) = saturation_blocked_node(true);
+    env.algo.conf_saturation_caching_with_nominals = false;
+    // Simulate `u19.rs` having skipped blocker search and cleared the direct
+    // blocking-retest bit while saturation caching was active.
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .clear_processing_restriction_flags(
+            IndividualProcessNode::PRF_BLOCKINGRELATEDFLAGCOMPINATION,
+        );
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+    ));
+
+    env.algo
+        .propagate_individual_node_nominal_connection_flags_to_ancestors(
+            node,
+            IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+            &mut env.ctx,
+        );
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+    ));
+    assert!(!node_has_flags(
+        &env,
+        node,
+        IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+    ));
+    assert!(
+        node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+        ),
+        "nominal cache invalidation must re-arm PRF_BLOCKINGRETESTDUEDIRECTMODIFIED"
+    );
+}

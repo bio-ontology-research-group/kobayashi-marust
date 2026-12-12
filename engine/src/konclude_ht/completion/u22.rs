@@ -1084,6 +1084,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
                             | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                     );
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(succ_indi)
+                    .add_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                    );
                 if prev_sat_cached {
                     self.reactivate_indirect_saturation_cached_successors(
                         succ_indi,
@@ -1289,6 +1295,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             .clear_processing_restriction_flags(
                                 IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                             );
+                        calc_alg_context
+                            .process_context_mut()
+                            .node_mut(succ_indi)
+                            .add_processing_restriction_flags(
+                                IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                            );
                         self.reactivate_indirect_saturation_cached_successors(
                             succ_indi,
                             false,
@@ -1325,6 +1337,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .clear_processing_restriction_flags(
                         IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
                             | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                    );
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(succ_indi)
+                    .add_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
                     );
                 if prev_sat_cached {
                     self.reactivate_indirect_saturation_cached_successors(

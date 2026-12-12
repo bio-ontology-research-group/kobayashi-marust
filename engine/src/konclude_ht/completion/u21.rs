@@ -1420,6 +1420,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             .clear_processing_restriction_flags(
                                                 Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                                             );
+                                        calc_alg_context
+                                            .process_context_mut()
+                                            .node_mut(individual_node)
+                                            .add_processing_restriction_flags(
+                                                Node::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                                            );
                                         self.reactivate_indirect_saturation_cached_successors(
                                             individual_node,
                                             false,
@@ -1505,6 +1511,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             .clear_processing_restriction_flags(
                                                 Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                                             );
+                                        calc_alg_context
+                                            .process_context_mut()
+                                            .node_mut(individual_node)
+                                            .add_processing_restriction_flags(
+                                                Node::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                                            );
                                         self.reactivate_indirect_saturation_cached_successors(
                                             individual_node,
                                             false,
@@ -1560,6 +1572,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     individual_node,
                     calc_alg_context,
                 );
+            }
+            if prev_self_sat_cached || prev_sat_succ_creation_blocked {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(individual_node)
+                    .add_processing_restriction_flags(Node::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED);
             }
         } else {
             let now_sat_succ_creation_blocked = calc_alg_context
@@ -1844,6 +1862,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(Node::PRF_SATISFIABLECACHED);
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(individual_node)
+                    .add_processing_restriction_flags(Node::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED);
             }
             self.reactivate_indirect_satisfiable_cached_successors(
                 individual_node,

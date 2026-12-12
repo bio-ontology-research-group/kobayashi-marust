@@ -711,3 +711,53 @@ Ontology(<http://example.org/a14r2/s_0102>
         &[("C5", "C3"), ("C8", "C6")],
     );
 }
+
+#[test]
+fn a27_r3f3_0073_nominal_cache_loss_rearms_blocking() {
+    // Regression for `a26_r3/a26_r3f3_0073`: when a saturation-cached node
+    // skips blocker search (`u19.rs`, clearing `PRF_BLOCKINGRETESTDUEDIRECTMODIFIED`)
+    // and a value-shortcut rule then adds a nominal connection whose ancestor
+    // invalidation (`u16.rs`) strips `PRF_SATURATIONBLOCKINGCACHED`, blocking
+    // retest must be re-armed so subsequent generating rules cannot expand an
+    // unblocked chain forever.
+    check_inline_all_routes(
+        "r3f3_0073_nominal_cache_loss",
+        "Prefix(:=<http://example.org/a26r3#>)
+Ontology(<http://example.org/a26r3#a26_r3f3_0073>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(Class(:C6))
+  Declaration(Class(:C7))
+  Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:q))
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  DisjointClasses(:C0 :C1)
+  DifferentIndividuals(:a0 :a1)
+  SubObjectPropertyOf(:s ObjectInverseOf(:r))
+  SubObjectPropertyOf(:s :p)
+  ObjectPropertyAssertion(:r :a0 :a1)
+  SubClassOf(:C7 ObjectUnionOf(:C3 :C7))
+  SubClassOf(:C1 ObjectMinCardinality(2 :q :C0))
+  SubClassOf(:C5 ObjectSomeValuesFrom(:r :C5))
+  SubClassOf(:C6 ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:a1)))
+  SubClassOf(:C1 ObjectUnionOf(:C5 :C4))
+  SubClassOf(:C5 ObjectSomeValuesFrom(:s :C5))
+  SubClassOf(:C1 :C1)
+  SubClassOf(:C6 ObjectSomeValuesFrom(:s :C7))
+  SubClassOf(:C6 ObjectMinCardinality(2 :s :C6))
+  SubClassOf(:C0 ObjectMinCardinality(2 :p :C6))
+  SubClassOf(:C3 ObjectMaxCardinality(2 ObjectInverseOf(:p)))
+  SubClassOf(:C1 ObjectAllValuesFrom(:p :C4))
+  SubClassOf(:C2 ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectOneOf(:a0)))
+)",
+        &[],
+        &[],
+    );
+}

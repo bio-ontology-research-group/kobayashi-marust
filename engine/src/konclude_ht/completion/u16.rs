@@ -703,6 +703,16 @@ impl CompletionTaskHandleAlgorithm {
             self.reapply_satisfiable_cached_absorbed_generating_concepts(anc_indi, ctx);
         }
         if had_sat_exp_cache || had_sat_block_cache {
+            // `detect_individual_node_blocked_status` (u19.rs) skips blocker
+            // search and clears `PRF_BLOCKINGRELATEDFLAGCOMPINATION` while
+            // saturation/satisfiable caching is active. Re-arm blocking retest
+            // when a nominal connection strips the cache so subsequent
+            // generating rules cannot expand an unblocked chain (a26_r3f3_0073).
+            ctx.process_context_mut()
+                .node_mut(anc_indi)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                );
             self.add_individual_to_processing_queue(anc_indi, ctx);
         }
     }
