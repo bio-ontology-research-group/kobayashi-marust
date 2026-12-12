@@ -172,6 +172,60 @@ pub fn tokenize(text: &str) -> Vec<&str> {
     tokens(text).collect()
 }
 
+/// True iff the first two OWL 2 Functional-Syntax tokens of `text` (skipping
+/// leading whitespace and `#` comments) are `keyword` followed by `(`.
+pub fn starts_with_keyword_call(text: &str, keyword: &str) -> bool {
+    let mut toks = tokens(text);
+    toks.next() == Some(keyword) && toks.next() == Some("(")
+}
+
+/// True iff `text` contains any OWL 2 Functional-Syntax construct whose head
+/// token is in `keywords` followed immediately by `(` (ignoring whitespace,
+/// line breaks, `#` comments, string literals, and `<...>` IRIs).
+///
+/// Fast-returns `false` without tokenizing when no keyword substring appears in
+/// `text`.
+pub fn has_any_keyword_call(text: &str, keywords: &[&str]) -> bool {
+    if !keywords.iter().any(|k| text.contains(k)) {
+        return false;
+    }
+    let mut toks = tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if keywords.contains(&tok) && toks.peek() == Some(&"(") {
+            return true;
+        }
+    }
+    false
+}
+
+/// True iff `text` contains the OWL 2 Functional-Syntax construct `keyword(...)`
+/// under any legal tokenisation (whitespace, line breaks, or comments before `(`).
+pub fn has_keyword_call(text: &str, keyword: &str) -> bool {
+    has_any_keyword_call(text, &[keyword])
+}
+
+/// True iff `text` contains the exact consecutive OWL 2 Functional-Syntax token
+/// sequence `seq` (ignoring whitespace, line breaks, and `#` comments).
+pub fn has_token_sequence(text: &str, seq: &[&str]) -> bool {
+    if seq.is_empty() {
+        return true;
+    }
+    if !seq.iter().all(|part| text.contains(part)) {
+        return false;
+    }
+    let mut window: Vec<&str> = Vec::with_capacity(seq.len());
+    for tok in tokens(text) {
+        if window.len() == seq.len() {
+            window.remove(0);
+        }
+        window.push(tok);
+        if window.len() == seq.len() && window.as_slice() == seq {
+            return true;
+        }
+    }
+    false
+}
+
 /// Port of `frontend.P` recursive-descent parser, over the lazy token stream.
 pub struct Parser<'a> {
     toks: std::iter::Peekable<Tokens<'a>>,
@@ -366,5 +420,28 @@ mod tests {
         let _test_env = crate::test_env::read();
         assert_eq!(tokenize("<http://e#A>\u{b}<http://e#B>"), vec!["<http://e#A>", "\u{b}<http://e#B>"]);
         assert_eq!(tokenize("a\u{c}b c"), vec!["a\u{c}b", "c"]);
+    }
+
+    #[test]
+    fn keyword_call_helpers_handle_whitespace_comments_and_ignore_literals_and_iris() {
+        let _test_env = crate::test_env::read();
+        assert!(has_keyword_call("Ontology(DLSafeRule ( Body() Head() ))", "DLSafeRule"));
+        assert!(has_keyword_call("Ontology(SameIndividual\n# comment\n( :a :b ))", "SameIndividual"));
+        assert!(has_keyword_call("Ontology(SameIndividual\r\n(\t:a :b ))", "SameIndividual"));
+        assert!(!has_keyword_call("Ontology(AnnotationAssertion(rdfs:comment :A \"DLSafeRule(\"))", "DLSafeRule"));
+        assert!(!has_keyword_call("Ontology(# DLSafeRule(\nDeclaration(Class(<http://ex/DLSafeRule(>)))", "DLSafeRule"));
+        assert!(has_any_keyword_call("Ontology(HasKey # c\n ( :A () (:p) ))", &["DLSafeRule", "HasKey"]));
+        assert!(!has_any_keyword_call("Ontology(SubClassOf(:A :B))", &["DLSafeRule", "HasKey"]));
+        assert!(starts_with_keyword_call("# banner\n  Prefix ( :=<http://ex/> )", "Prefix"));
+        assert!(!starts_with_keyword_call("# banner\nOntology ( )", "Prefix"));
+        assert!(starts_with_keyword_call("# banner\nOntology\n( )", "Ontology"));
+        assert!(has_token_sequence(
+            "Ontology(Declaration ( Annotation ( rdfs:label \"x\" ) Class ( :A ) ))",
+            &["Declaration", "(", "Annotation", "("]
+        ));
+        assert!(!has_token_sequence(
+            "Ontology(Declaration(Class(:A)))",
+            &["Declaration", "(", "Annotation", "("]
+        ));
     }
 }

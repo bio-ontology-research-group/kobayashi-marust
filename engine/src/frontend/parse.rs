@@ -1286,7 +1286,9 @@ where
     // which the literal-profile abstraction does not preserve; the parser
     // may drop both, so screen the source (only when the conversion is
     // requested).
-    if data_assertion_as_class_enabled() && (text.contains("HasKey(") || text.contains("DLSafeRule(")) {
+    if data_assertion_as_class_enabled()
+        && super::sexpr::has_any_keyword_call(text, &["HasKey", "DLSafeRule"])
+    {
         ontology.block_literal_abstraction();
     }
     ontology.commit_data_assertions_as_class(data_assertion_literal_cap());

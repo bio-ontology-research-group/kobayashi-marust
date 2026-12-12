@@ -722,33 +722,40 @@ mod symbolic_frontend_tests {
 /// reparses the full ontology. These exclusions merely avoid a second parse on
 /// source shapes that the final certificate necessarily rejects.
 fn likely_separable_positive_abox(text: &str) -> bool {
-    const REJECT: &[&str] = &[
+    const REJECT_SUBSTRINGS: &[&str] = &[
         "owl:Nothing",
         "owl#Nothing",
         "owl:topObjectProperty",
         "owl#topObjectProperty",
-        "DisjointClasses(",
-        "DisjointUnion(",
-        "ObjectComplementOf(",
-        "ObjectMinCardinality(",
-        "ObjectMaxCardinality(",
-        "ObjectExactCardinality(",
-        "DataMinCardinality(",
-        "DataMaxCardinality(",
-        "DataExactCardinality(",
-        "DataPropertyRange(",
-        "FunctionalDataProperty(",
-        "ObjectOneOf(",
-        "ObjectHasValue(",
-        "DataHasValue(",
-        "HasKey(",
-        "DLSafeRule(",
-        "Import(",
     ];
-    (text.contains("ClassAssertion(")
-        || text.contains("ObjectPropertyAssertion(")
-        || text.contains("DataPropertyAssertion("))
-        && !REJECT.iter().any(|token| text.contains(token))
+    const REJECT_KEYWORDS: &[&str] = &[
+        "DisjointClasses",
+        "DisjointUnion",
+        "ObjectComplementOf",
+        "ObjectMinCardinality",
+        "ObjectMaxCardinality",
+        "ObjectExactCardinality",
+        "DataMinCardinality",
+        "DataMaxCardinality",
+        "DataExactCardinality",
+        "DataPropertyRange",
+        "FunctionalDataProperty",
+        "ObjectOneOf",
+        "ObjectHasValue",
+        "DataHasValue",
+        "HasKey",
+        "DLSafeRule",
+        "Import",
+    ];
+    sexpr::has_any_keyword_call(
+        text,
+        &[
+            "ClassAssertion",
+            "ObjectPropertyAssertion",
+            "DataPropertyAssertion",
+        ],
+    ) && !REJECT_SUBSTRINGS.iter().any(|token| text.contains(token))
+        && !sexpr::has_any_keyword_call(text, REJECT_KEYWORDS)
 }
 
 /// Cheap admission screen for speculative omission of a large atomic-class
@@ -759,53 +766,49 @@ fn likely_separable_positive_abox(text: &str) -> bool {
 /// normalization. The screen only avoids constructing a giant syntax AST in
 /// the common annotation-reification shape.
 fn likely_atomic_class_only_abox(text: &str) -> bool {
-    const OTHER_ABOX: &[&str] = &[
-        "ObjectPropertyAssertion(",
-        "NegativeObjectPropertyAssertion(",
-        "DataPropertyAssertion(",
-        "NegativeDataPropertyAssertion(",
-        "SameIndividual(",
-        "DifferentIndividuals(",
-    ];
-    // Mirror the coarse source exclusions of the exact positive-EL gate. This
-    // keeps known non-candidates on the one-pass full parser while still
-    // allowing disjoint classes, transitivity, and role chains, which the
-    // downstream EL completion handles exactly.
-    const NON_EL: &[&str] = &[
-        "ObjectUnionOf(",
-        "ObjectComplementOf(",
-        "ObjectAllValuesFrom(",
-        "ObjectMinCardinality(",
-        "ObjectMaxCardinality(",
-        "ObjectExactCardinality(",
-        "FunctionalObjectProperty(",
-        "InverseFunctionalObjectProperty(",
-        "InverseObjectProperties(",
-        "SymmetricObjectProperty(",
-        "AsymmetricObjectProperty(",
-        "IrreflexiveObjectProperty(",
-        "DisjointObjectProperties(",
-        "ObjectPropertyRange(",
-        "ObjectOneOf(",
-        "ObjectHasValue(",
-        "ObjectHasSelf(",
-        "DataSomeValuesFrom(",
-        "DataAllValuesFrom(",
-        "DataMinCardinality(",
-        "DataMaxCardinality(",
-        "DataExactCardinality(",
-        "DataHasValue(",
-        "DatatypeRestriction(",
-        "DataOneOf(",
-        "HasKey(",
+    const REJECT_SUBSTRINGS: &[&str] = &[
         "owl:topObjectProperty",
         "owl:bottomObjectProperty",
-        "DLSafeRule(",
-        "Import(",
     ];
-    text.contains("ClassAssertion(")
-        && !OTHER_ABOX.iter().any(|token| text.contains(token))
-        && !NON_EL.iter().any(|token| text.contains(token))
+    const REJECT_KEYWORDS: &[&str] = &[
+        "ObjectPropertyAssertion",
+        "NegativeObjectPropertyAssertion",
+        "DataPropertyAssertion",
+        "NegativeDataPropertyAssertion",
+        "SameIndividual",
+        "DifferentIndividuals",
+        "ObjectUnionOf",
+        "ObjectComplementOf",
+        "ObjectAllValuesFrom",
+        "ObjectMinCardinality",
+        "ObjectMaxCardinality",
+        "ObjectExactCardinality",
+        "FunctionalObjectProperty",
+        "InverseFunctionalObjectProperty",
+        "InverseObjectProperties",
+        "SymmetricObjectProperty",
+        "AsymmetricObjectProperty",
+        "IrreflexiveObjectProperty",
+        "DisjointObjectProperties",
+        "ObjectPropertyRange",
+        "ObjectOneOf",
+        "ObjectHasValue",
+        "ObjectHasSelf",
+        "DataSomeValuesFrom",
+        "DataAllValuesFrom",
+        "DataMinCardinality",
+        "DataMaxCardinality",
+        "DataExactCardinality",
+        "DataHasValue",
+        "DatatypeRestriction",
+        "DataOneOf",
+        "HasKey",
+        "DLSafeRule",
+        "Import",
+    ];
+    sexpr::has_keyword_call(text, "ClassAssertion")
+        && !REJECT_SUBSTRINGS.iter().any(|token| text.contains(token))
+        && !sexpr::has_any_keyword_call(text, REJECT_KEYWORDS)
 }
 
 /// Prove that a role-free collection of existential ABox assertions can be

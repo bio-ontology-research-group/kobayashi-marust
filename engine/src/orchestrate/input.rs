@@ -70,7 +70,9 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     let text = String::from_utf8_lossy(&prefix[..prefix.len().min(8192)]);
     let trimmed = text.trim_start_matches('\u{feff}').trim_start();
 
-    if trimmed.starts_with("Prefix(") || trimmed.starts_with("Ontology(") {
+    if crate::frontend::sexpr::starts_with_keyword_call(trimmed, "Prefix")
+        || crate::frontend::sexpr::starts_with_keyword_call(trimmed, "Ontology")
+    {
         return Ok(InputFormat::Functional);
     }
     if trimmed.starts_with("@prefix")
@@ -215,22 +217,13 @@ pub fn functional_prefix_head(path: &Path) -> Result<String, OrchestrateError> {
     Ok(String::from_utf8_lossy(&head).into_owned())
 }
 
-/// Byte offset of the first `Ontology(` that starts a token outside an IRI.
+/// Byte offset of the first `Ontology(` token outside IRIs, literals, and comments.
 fn ontology_keyword(text: &str) -> Option<usize> {
-    let mut in_iri = false;
-    let bytes = text.as_bytes();
-    for (at, &byte) in bytes.iter().enumerate() {
-        match byte {
-            b'<' => in_iri = true,
-            b'>' => in_iri = false,
-            b'O' if !in_iri
-                && text[at..].starts_with("Ontology")
-                && text[at + 8..].trim_start().starts_with('(')
-                && (at == 0 || bytes[at - 1].is_ascii_whitespace() || bytes[at - 1] == b')') =>
-            {
-                return Some(at);
-            }
-            _ => {}
+    let base = text.as_ptr() as usize;
+    let mut toks = crate::frontend::sexpr::tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if tok == "Ontology" && toks.peek() == Some(&"(") {
+            return Some(tok.as_ptr() as usize - base);
         }
     }
     None

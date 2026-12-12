@@ -300,7 +300,7 @@ pub(super) fn from_exported_model(
     if raw.partial_reason.is_some() && raw.route != "ht-bridge" {
         return None;
     }
-    if text.contains("DLSafeRule(") || text.contains("HasKey(") {
+    if crate::frontend::sexpr::has_any_keyword_call(text, &["DLSafeRule", "HasKey"]) {
         return None;
     }
 
@@ -375,7 +375,7 @@ pub(super) fn from_exported_model(
         for [a, b] in &realization.same {
             init_same.push((a.clone(), b.clone()));
         }
-        if text.contains("SameIndividual(") {
+        if crate::frontend::sexpr::has_keyword_call(text, "SameIndividual") {
             let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
                 let Node::List(head, args) = node else {
                     return Ok(());
@@ -1292,10 +1292,10 @@ pub(super) fn from_exported_model(
     // candidate is already in `proved_edge_set`, `proved_edge_set` and
     // `edge_set` are already final on `0..n_elems`.
     let has_elided_func_hazard = raw.abox_elided && {
-        if text.contains("ObjectMaxCardinality(")
-            || text.contains("ObjectExactCardinality(")
-            || text.contains("ObjectMinCardinality(")
-        {
+        if crate::frontend::sexpr::has_any_keyword_call(
+            text,
+            &["ObjectMaxCardinality", "ObjectExactCardinality", "ObjectMinCardinality"],
+        ) {
             true
         } else if func_obj_roles.is_empty() && inv_func_obj_roles.is_empty() {
             false
@@ -1335,9 +1335,10 @@ pub(super) fn from_exported_model(
     };
     if !different_requested
         && !has_elided_func_hazard
-        && !text.contains("ObjectHasValue(")
-        && !text.contains("ObjectOneOf(")
-        && !text.contains("ObjectHasSelf(")
+        && !crate::frontend::sexpr::has_any_keyword_call(
+            text,
+            &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"],
+        )
         && edge_set
             .iter()
             .all(|e| e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e))

@@ -26,36 +26,36 @@ const ABOX_TOKENS: &[&[u8]] = &[
     b"SameIndividual(",
     b"DifferentIndividuals(",
 ];
-const UNSAFE_SOURCE_TOKENS: &[&str] = &[
-    "ObjectUnionOf(",
-    "ObjectComplementOf(",
-    "ObjectAllValuesFrom(",
-    "ObjectMinCardinality(",
-    "ObjectMaxCardinality(",
-    "ObjectExactCardinality(",
-    "ObjectOneOf(",
-    "ObjectHasValue(",
-    "ObjectHasSelf(",
-    "FunctionalObjectProperty(",
-    "InverseFunctionalObjectProperty(",
-    "AsymmetricObjectProperty(",
-    "IrreflexiveObjectProperty(",
-    "ReflexiveObjectProperty(",
-    "DisjointObjectProperties(",
-    "DisjointClasses(",
-    "EquivalentClasses(",
-    "NegativeObjectPropertyAssertion(",
-    "DataPropertyAssertion(",
-    "NegativeDataPropertyAssertion(",
-    "DataSomeValuesFrom(",
-    "DataAllValuesFrom(",
-    "DataHasValue(",
-    "DataMinCardinality(",
-    "DataMaxCardinality(",
-    "DataExactCardinality(",
-    "HasKey(",
-    "DLSafeRule(",
-    "Import(",
+const UNSAFE_SOURCE_KEYWORDS: &[&str] = &[
+    "ObjectUnionOf",
+    "ObjectComplementOf",
+    "ObjectAllValuesFrom",
+    "ObjectMinCardinality",
+    "ObjectMaxCardinality",
+    "ObjectExactCardinality",
+    "ObjectOneOf",
+    "ObjectHasValue",
+    "ObjectHasSelf",
+    "FunctionalObjectProperty",
+    "InverseFunctionalObjectProperty",
+    "AsymmetricObjectProperty",
+    "IrreflexiveObjectProperty",
+    "ReflexiveObjectProperty",
+    "DisjointObjectProperties",
+    "DisjointClasses",
+    "EquivalentClasses",
+    "NegativeObjectPropertyAssertion",
+    "DataPropertyAssertion",
+    "NegativeDataPropertyAssertion",
+    "DataSomeValuesFrom",
+    "DataAllValuesFrom",
+    "DataHasValue",
+    "DataMinCardinality",
+    "DataMaxCardinality",
+    "DataExactCardinality",
+    "HasKey",
+    "DLSafeRule",
+    "Import",
 ];
 
 /// Cheap source-feature gate.  Reading and rewriting every large ontology
@@ -91,10 +91,10 @@ fn source_could_be_positive_el(path: &Path) -> std::io::Result<bool> {
     let mut reader = BufReader::with_capacity(1 << 20, File::open(path)?);
     let mut line = String::new();
     while reader.read_line(&mut line)? != 0 {
-        if UNSAFE_SOURCE_TOKENS
-            .iter()
-            .any(|token| line.contains(token))
-        {
+        // Line-level fast screen: reject if any unsafe keyword appears anywhere
+        // on the line (including multi-line `Keyword\n(`), failing closed to
+        // the full parser.
+        if UNSAFE_SOURCE_KEYWORDS.iter().any(|kw| line.contains(kw)) {
             return Ok(false);
         }
         line.clear();
@@ -276,6 +276,22 @@ pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateErro
             let group = args.into_iter().map(|arg| identities.id(arg)).collect();
             identities.different.push(group);
         } else {
+            // Decline the strict one-line-per-axiom quotient if an ABox or
+            // Ontology keyword appears as a token (including spaced `Keyword (`
+            // or multi-line `Keyword\n(`) so an unmerged assertion is never
+            // copied verbatim alongside merged ones.
+            if crate::frontend::sexpr::tokens(trimmed).any(|tok| {
+                matches!(
+                    tok,
+                    "Ontology"
+                        | "ClassAssertion"
+                        | "ObjectPropertyAssertion"
+                        | "SameIndividual"
+                        | "DifferentIndividuals"
+                )
+            }) {
+                return Ok(None);
+            }
             // Preserve TBox/RBox/declarations/header material byte-for-byte.
             // Any other semantic ABox constructor remains present, causing the
             // normal frontend certificate checked by the caller to refuse.

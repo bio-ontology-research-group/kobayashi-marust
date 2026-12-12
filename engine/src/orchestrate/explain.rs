@@ -778,7 +778,7 @@ pub fn explain(
     let prefix_declarations = document
         .top_level
         .iter()
-        .filter(|item| item.starts_with("Prefix("))
+        .filter(|item| crate::frontend::sexpr::starts_with_keyword_call(item, "Prefix"))
         .cloned()
         .collect();
 

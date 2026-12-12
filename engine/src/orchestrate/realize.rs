@@ -1539,8 +1539,7 @@ pub fn classify_extended(
         && !(bound_disabled && !different)
         && !individuals.is_empty()
         && (!values || !roles.is_empty() || different)
-        && !text.contains("DLSafeRule(")
-        && !text.contains("HasKey(")
+        && !sexpr::has_any_keyword_call(&text, &["DLSafeRule", "HasKey"])
         && std::env::var_os("KM_ABOX_PROBES_ONLY").is_none();
     let need_ind_probes = mode.is_some() || ((values || different) && !want_model_abox);
     let (mut extension, probes, nominal_equality_probes, precomputed_same) = if !need_ind_probes {
@@ -1597,7 +1596,7 @@ pub fn classify_extended(
         && (need_ind_probes
             || property_probes.is_some()
             || want_model_abox
-            || text.contains("DLSafeRule("))
+            || sexpr::has_keyword_call(&text, "DLSafeRule"))
         && std::env::var_os("KM_COMBINED_DATA_PROBES").is_none();
     let data_probes = if data_roles.is_empty() {
         None
@@ -1938,7 +1937,7 @@ fn singleton_domain_individual(text: &str, individuals: &[String]) -> Option<Str
     if individuals.len() < 2
         || crate::frontend::lenient::enabled()
         || std::env::var_os("KM_NO_SINGLETON_DOMAIN").is_some()
-        || !text.contains("ObjectOneOf(")
+        || !sexpr::has_keyword_call(text, "ObjectOneOf")
     {
         return None;
     }
