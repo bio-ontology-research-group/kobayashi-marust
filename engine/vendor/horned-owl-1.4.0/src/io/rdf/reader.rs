@@ -579,6 +579,39 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         }
     }
 
+    pub fn try_from_bufread<'b, R: BufRead>(
+        b: &'a Build<A>,
+        bufread: &'b mut R,
+        config: ParserConfiguration,
+    ) -> Result<OntologyParser<'a, A, AA, O>, HornedError> {
+        Self::try_from_bufread_with_format(
+            b,
+            bufread,
+            config,
+            config.rdf.format.unwrap_or(oxrdfio::RdfFormat::RdfXml),
+        )
+    }
+
+    pub fn try_from_bufread_with_format<'b, R: BufRead>(
+        b: &'a Build<A>,
+        bufread: &'b mut R,
+        config: ParserConfiguration,
+        format: oxrdfio::RdfFormat,
+    ) -> Result<OntologyParser<'a, A, AA, O>, HornedError> {
+        let parser = oxrdfio::RdfParser::from_format(format);
+        let mut triples = vec![];
+        let last_pos = std::cell::Cell::new(0);
+
+        for ox_quad in parser.for_reader(bufread) {
+            let ox_triple = ox_quad
+                .map_err(|err| HornedError::invalid(format!("RDF syntax error: {err}")))?
+                .into();
+            triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+        }
+
+        Ok(OntologyParser::new(b, triples, config))
+    }
+
     /// Return a new OntologyParser taking all triples from an BufRead
     /// in RDF-XML.
     pub fn from_bufread<'b, R: BufRead>(
@@ -2176,8 +2209,8 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                                 self.bnode_seq
                                     .remove(id)?
                                     .iter()
-                                    .map(|t| self.retrieve_to_ope(t).unwrap())
-                                    .collect()
+                                    .map(|t| self.retrieve_to_ope(t))
+                                    .collect::<Option<Vec<_>>>()?
                             ),
                             sup: ObjectProperty(pr.clone()).into(),
                         }.into()
@@ -2823,7 +2856,7 @@ pub fn read_with_build<A: ForIRI, AA: ForIndex<A>, R: BufRead>(
     build: &Build<A>,
     config: ParserConfiguration,
 ) -> Result<(ConcreteRDFOntology<A, AA>, IncompleteParse<A>), HornedError> {
-    parser_with_build(bufread, build, config).parse()
+    OntologyParser::try_from_bufread(build, bufread, config)?.parse()
 }
 
 pub fn read<R: BufRead>(

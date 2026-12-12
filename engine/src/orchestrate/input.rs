@@ -83,13 +83,15 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
         return Ok(InputFormat::Turtle);
     }
     if trimmed.starts_with('<') {
-        if trimmed.contains("http://www.w3.org/2002/07/owl#")
-            && (trimmed.contains("<Ontology") || trimmed.contains(":Ontology"))
-            && !trimmed.contains("rdf:RDF")
-        {
-            return Ok(InputFormat::OwlXml);
+        if let Some(format) = sniff_xml_root(path)? {
+            return Ok(format);
         }
-        return Ok(InputFormat::RdfXml);
+        if trimmed.starts_with("<?xml") || trimmed.starts_with("<!") {
+            return Ok(match path.extension().and_then(|s| s.to_str()) {
+                Some("owx") => InputFormat::OwlXml,
+                _ => InputFormat::RdfXml,
+            });
+        }
     }
 
     match path
@@ -104,6 +106,53 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
         _ => Err(OrchestrateError::OutOfFragment(
             "cannot detect OWL syntax; use --format functional|owlxml|rdfxml|turtle".into(),
         )),
+    }
+}
+
+fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> {
+    let file = File::open(path)?;
+    let mut reader = quick_xml::NsReader::from_reader(BufReader::new(file));
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_resolved_event_into(&mut buf) {
+            Ok((ns, quick_xml::events::Event::Start(ref e)))
+            | Ok((ns, quick_xml::events::Event::Empty(ref e))) => {
+                let local = e.local_name();
+                let ns_bytes = match ns {
+                    quick_xml::name::ResolveResult::Bound(n) => Some(n.into_inner()),
+                    _ => None,
+                };
+                if local.as_ref() == b"Ontology"
+                    && ns_bytes == Some(b"http://www.w3.org/2002/07/owl#".as_slice())
+                {
+                    let has_rdf_about = e.attributes().flatten().any(|attr| {
+                        let (ans, alocal) = reader.resolve_attribute(attr.key);
+                        alocal.as_ref() == b"about"
+                            && matches!(
+                                ans,
+                                quick_xml::name::ResolveResult::Bound(n)
+                                    if n.into_inner() == b"http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                            )
+                    });
+                    return Ok(Some(if has_rdf_about {
+                        InputFormat::RdfXml
+                    } else {
+                        InputFormat::OwlXml
+                    }));
+                }
+                if local.as_ref() == b"RDF"
+                    && ns_bytes
+                        == Some(b"http://www.w3.org/1999/02/22-rdf-syntax-ns#".as_slice())
+                {
+                    return Ok(Some(InputFormat::RdfXml));
+                }
+                return Ok(Some(InputFormat::RdfXml));
+            }
+            Ok((_, quick_xml::events::Event::Eof)) => return Ok(None),
+            Ok(_) => continue,
+            Err(_) => return Ok(None),
+        }
     }
 }
 
