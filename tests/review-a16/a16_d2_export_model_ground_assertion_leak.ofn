@@ -1,0 +1,16 @@
+# Defect A16-2 (NEW REGRESSION in 089ba1135):
+# `km classify --export-model out.jsonl` leaks synthetic internal class
+# `urn:km:ground-rule#__ground_assertion_0` into exported element `"classes"`.
+# Baseline km-dev-merge2 did not leak it into `"classes"`.
+Prefix(:=<http://ex.org/a16#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a16/d2_export_model_ground_assertion_leak>
+Declaration(Class(:A))
+Declaration(DataProperty(:dp))
+Declaration(NamedIndividual(:a))
+ClassAssertion(:A :a)
+DataPropertyAssertion(:dp :a "hello"^^xsd:string)
+)

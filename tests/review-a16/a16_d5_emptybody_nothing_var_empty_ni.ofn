@@ -1,0 +1,15 @@
+# Defect A16-5 (Unsound INCONSISTENT on empty-body owl:Nothing(Var) rule when N_I(O) = empty):
+# Under DL-safe semantics, Variable(:y) ranges over N_I(O) = empty, so the rule is
+# vacuously satisfied (CONSISTENT; Konclude: CONSISTENT, JFact: CONSISTENT).
+# parse.rs:875-877 clears Head to [] losing Variable(:y), so ground-rule source
+# generates 1 contradiction instance and KM returns FALSE INCONSISTENT.
+# Baseline is also affected.
+Prefix(:=<http://ex.org/a16#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a16/d5_emptybody_nothing_var_empty_ni>
+Declaration(Class(:A))
+DLSafeRule(Body() Head(ClassAtom(owl:Nothing Variable(:y))))
+)

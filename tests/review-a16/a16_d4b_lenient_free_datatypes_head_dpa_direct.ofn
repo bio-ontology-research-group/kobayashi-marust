@@ -1,0 +1,14 @@
+# Defect A16-4b (Direct Head(DataPropertyAtom) variant without data_rule_tables):
+# Mathematically INCONSISTENT (HermiT: INCONSISTENT; KM strict: INCONSISTENT).
+# `km classify --lenient` returns FALSE CONSISTENT with zero warnings.
+Prefix(:=<http://ex.org/a16#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/a16/d4b_lenient_free_datatypes_head_dpa_direct>
+Declaration(DataProperty(:dp2))
+Declaration(NamedIndividual(:b))
+DataPropertyRange(:dp2 xsd:string)
+DLSafeRule(Body() Head(DataPropertyAtom(:dp2 :b "3"^^xsd:integer)))
+)
