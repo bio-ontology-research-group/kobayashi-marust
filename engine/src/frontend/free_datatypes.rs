@@ -679,11 +679,13 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
     if edits.is_empty() { return None; }
-    // `rdfs:` must be a declared prefix with its standard meaning.
-    let rdfs = match walk.names.prefixes.iter().find(|(p, _)| p == "rdfs") {
-        Some((_, iri)) if iri == "http://www.w3.org/2000/01/rdf-schema#" => "rdfs:Literal",
-        Some(_) => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
-        None => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
+    // `rdfs:` must map to its standard meaning and must not collide with a
+    // verbatim full IRI `<rdfs:Literal>` in the document.
+    let rdfs = match walk.names.prefixes.get("rdfs").map(String::as_str) {
+        Some("http://www.w3.org/2000/01/rdf-schema#") if !text.contains("<rdfs:Literal>") => {
+            "rdfs:Literal"
+        }
+        _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
     };
     edits.sort();
     let mut out = String::with_capacity(text.len());

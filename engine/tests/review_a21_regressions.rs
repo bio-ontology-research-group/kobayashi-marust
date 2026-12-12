@@ -360,17 +360,27 @@ fn a21_d3_incremental_session_respects_unknown_datatypes_and_lenient() {
     }
 
     // Extra check: switching from lenient:true to lenient:false + unknown_datatypes:free
-    // on rdfs:Literal must not leak stale lenient notes onto the non-lenient revision.
-    let ofn_b = std::fs::read_to_string(witness("a21_d3b_rdfs_literal_strict.ofn")).unwrap();
+    // on an unknown-datatype assertion must not leak stale lenient notes onto the
+    // non-lenient revision.
+    let ofn_note = "\
+Prefix(:=<http://ex.org/w3note#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/w3note>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  Declaration(Datatype(:mytype))
+  DataPropertyAssertion(:dp :a \"v\"^^:mytype)
+)
+";
     let jsonl = format!(
         "{}\n{}\n",
-        serde_json::json!({"op": "init", "functional_syntax": ofn_b, "lenient": true}),
-        serde_json::json!({"op": "replace", "functional_syntax": ofn_b, "lenient": false, "unknown_datatypes": "free"}),
+        serde_json::json!({"op": "init", "functional_syntax": ofn_note, "lenient": true}),
+        serde_json::json!({"op": "replace", "functional_syntax": ofn_note, "lenient": false, "unknown_datatypes": "free"}),
     );
     let rows = run_session(&jsonl, &[]);
-    assert_eq!(rows[0]["status"], "ok");
-    assert!(rows[0]["result"]["lenient"].is_array());
-    assert_eq!(rows[1]["status"], "ok");
+    assert_eq!(rows[0]["status"], "ok", "rev1: {}", rows[0]);
+    assert!(rows[0]["result"]["lenient"].is_array(), "rev1: {}", rows[0]);
+    assert_eq!(rows[1]["status"], "ok", "rev2: {}", rows[1]);
     assert!(
         rows[1]["result"].get("lenient").is_none(),
         "stale lenient note leaked across mode change: {}",
@@ -516,18 +526,19 @@ fn a21_d5_full_iris_preserves_verbatim_full_iris() {
         "d5b-full: {v5b_full}"
     );
 
-    // Extra audit check: dual-prefix canonicalization to <urn:x#B> when `urn:` is
-    // also a declared prefix must not double-expand under --iris full.
+    // Extra audit check: dual-prefix canonicalization to <urn:x_B> when `urn:` is
+    // also a declared prefix (and `urn:x_B` is a distinct abbreviated class) must
+    // neither merge the two classes nor double-expand <urn:x_B> under --iris full.
     let dual_urn = write_temp_ofn(
         "dual-urn",
         "\
-Prefix(a:=<urn:x#>)
-Prefix(b:=<urn:x#>)
+Prefix(a:=<urn:x_>)
+Prefix(b:=<urn:x_>)
 Prefix(urn:=<http://evil.org/>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
 Ontology(<http://ex.org/dual-urn>
   Declaration(Class(a:B))
-  Declaration(Class(urn:x#B))
+  Declaration(Class(urn:x_B))
   SubClassOf(b:B owl:Nothing)
 )
 ",
@@ -536,7 +547,7 @@ Ontology(<http://ex.org/dual-urn>
     let _ = std::fs::remove_file(&dual_urn);
     assert_eq!(
         str_set(&v_dual, "unsatisfiable"),
-        ["urn:x#B".to_string()].into_iter().collect(),
+        ["urn:x_B".to_string()].into_iter().collect(),
         "dual-urn: {v_dual}"
     );
 }
