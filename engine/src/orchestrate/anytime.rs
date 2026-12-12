@@ -725,7 +725,6 @@ fn stage_enabled(stage: char) -> bool {
 /// automatic route's configuration, after the same source rewrites the
 /// classification applies first (lenient input, builtin IRI aliases).
 fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
-    let _synth_root = crate::frontend::synthetic::enter_fresh();
     let prepared = super::input::prepare_for_reasoning(ont).map_err(|e| e.to_string())?;
     let mut text = std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())?;
     if crate::frontend::lenient::enabled() {
@@ -1002,6 +1001,7 @@ fn public_rows(meta: &Meta, mut rows: Rows) -> Rows {
 }
 
 fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
+    let _synth_root = crate::frontend::synthetic::enter_fresh();
     let set = |f: &mut dyn FnMut(&mut Bounds)| {
         let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut g);

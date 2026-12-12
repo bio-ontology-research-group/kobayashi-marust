@@ -89,9 +89,9 @@ impl SourceAbbrev {
         if super::input::sniff(path)? != super::input::InputFormat::Functional {
             return Ok(Self::identity());
         }
+        let _synth = crate::frontend::synthetic::enter_fresh();
         let raw = std::fs::read_to_string(path)?;
         let source = if crate::frontend::lenient::enabled() {
-            let _synth = crate::frontend::synthetic::enter_fresh();
             let (rewritten, _) = crate::frontend::lenient::rewrite_source(&raw)
                 .map_err(OrchestrateError::from_conformance)?;
             rewritten

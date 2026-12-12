@@ -81,22 +81,69 @@ pub fn is_tracked_skolem_anon_iri(token: &str) -> bool {
     super::synthetic::is_tracked_skolem_anon_iri(token)
 }
 
-/// Whether `s` contains any `__km_lenient_` escaped IRI characters.
-pub fn has_escaped_iri(s: &str) -> bool {
-    s.contains(IRI_ESCAPE_MARKER)
+/// Choose a collision-proof escape marker that does not occur anywhere in
+/// `text`. Returns `"__km_lenient_"` whenever `text` does not already contain
+/// it, and otherwise `"__km_lenient_1_"`, `"__km_lenient_2_"`, ...
+fn choose_escape_marker(text: &str) -> String {
+    if !text.contains(IRI_ESCAPE_MARKER) {
+        return IRI_ESCAPE_MARKER.to_string();
+    }
+    let mut n = 1usize;
+    loop {
+        let cand = format!("__km_lenient_{n}_");
+        if !text.contains(&cand) {
+            return cand;
+        }
+        n += 1;
+    }
 }
 
-/// Restore any `__km_lenient_uXXXX__` or `__km_lenient_UXXXXXXXX__` escape
-/// sequences in `s` back to their original characters.
+/// Whether lenient mode actively escaped any invalid IRI in the current run.
+/// Always false when no invalid IRI was escaped (even if user IRIs contain
+/// the literal substring `__km_lenient_`).
+pub fn has_active_escaped_iris() -> bool {
+    super::synthetic::has_escaped_markers()
+}
+
+/// Whether `s` contains any active escape marker introduced by lenient mode in
+/// this run.
+pub fn has_escaped_iri(s: &str) -> bool {
+    if !super::synthetic::has_escaped_markers() {
+        return false;
+    }
+    super::synthetic::active_escaped_markers()
+        .iter()
+        .any(|marker| s.contains(marker.as_str()))
+}
+
+/// Restore only escape sequences introduced by lenient mode in the active run
+/// (using the exact collision-proof marker(s) recorded for this run).
+/// Valid user IRIs containing literal `__km_lenient_uXXXX__` are never altered.
 pub fn unescape_iri(s: &str) -> Cow<'_, str> {
-    if !s.contains(IRI_ESCAPE_MARKER) {
+    if !super::synthetic::has_escaped_markers() {
+        return Cow::Borrowed(s);
+    }
+    let markers = super::synthetic::active_escaped_markers();
+    let mut current: Cow<'_, str> = Cow::Borrowed(s);
+    for marker in &markers {
+        if current.contains(marker.as_str()) {
+            let replaced = unescape_with_marker(current.as_ref(), marker).into_owned();
+            current = Cow::Owned(replaced);
+        }
+    }
+    current
+}
+
+/// Restore `{marker}uXXXX__` and `{marker}UXXXXXXXX__` escape sequences in `s`.
+fn unescape_with_marker<'a>(s: &'a str, marker: &str) -> Cow<'a, str> {
+    if !s.contains(marker) {
         return Cow::Borrowed(s);
     }
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    while let Some(pos) = rest.find(IRI_ESCAPE_MARKER) {
+    while let Some(pos) = rest.find(marker) {
         out.push_str(&rest[..pos]);
-        let after = &rest[pos + IRI_ESCAPE_MARKER.len()..];
+        let after = &rest[pos + marker.len()..];
         if let Some(hex_and_tail) = after.strip_prefix('u') {
             if hex_and_tail.len() >= 6 && hex_and_tail.as_bytes()[4..6] == *b"__" {
                 if let Ok(code) = u32::from_str_radix(&hex_and_tail[..4], 16) {
@@ -118,7 +165,7 @@ pub fn unescape_iri(s: &str) -> Cow<'_, str> {
                 }
             }
         }
-        out.push_str(IRI_ESCAPE_MARKER);
+        out.push_str(marker);
         rest = after;
     }
     out.push_str(rest);
@@ -151,7 +198,7 @@ fn is_rfc3987_ucschar(c: char) -> bool {
 
 /// Escape non-RFC3987 characters in a `<...>` FullIRI token so that the
 /// resulting token satisfies `km_owl_functional_syntax::full_iri_valid`.
-fn escape_full_iri(token: &str) -> Option<String> {
+fn escape_full_iri(token: &str, marker: &str) -> Option<String> {
     let body = token.strip_prefix('<')?.strip_suffix('>')?;
     if body.is_empty() || body.contains(['\n', '\r']) {
         return None;
@@ -208,9 +255,9 @@ fn escape_full_iri(token: &str) -> Option<String> {
         } else {
             let code = ch as u32;
             if code <= 0xFFFF {
-                escaped.push_str(&format!("{IRI_ESCAPE_MARKER}u{code:04x}__"));
+                escaped.push_str(&format!("{marker}u{code:04x}__"));
             } else {
-                escaped.push_str(&format!("{IRI_ESCAPE_MARKER}U{code:08x}__"));
+                escaped.push_str(&format!("{marker}U{code:08x}__"));
             }
         }
         i += len;
@@ -338,9 +385,12 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     }
     let options = RewriteOptions::current();
     if text.len() > REWRITE_MEMO_LIMIT || options.drop_builtin_rules {
-        let (rewritten, notes, skolems, _) = rewrite_source_uncached(text)?;
+        let (rewritten, notes, skolems, _, escaped_marker) = rewrite_source_uncached(text)?;
         if !skolems.is_empty() {
             record_skolem_anon_iris(skolems);
+        }
+        if let Some(marker) = escaped_marker {
+            super::synthetic::record_escaped_marker(marker);
         }
         return Ok((rewritten, notes));
     }
@@ -353,6 +403,9 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             if !hit.skolem_iris.is_empty() {
                 record_skolem_anon_iris(hit.skolem_iris.iter().cloned());
             }
+            if let Some(ref marker) = hit.escaped_marker {
+                super::synthetic::record_escaped_marker(marker.clone());
+            }
             if hit.removed_data_or_enums {
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
@@ -363,9 +416,13 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             return Ok((rewritten, hit.notes.clone()));
         }
     }
-    let (rewritten, notes, skolem_iris, removed_data_or_enums) = rewrite_source_uncached(text)?;
+    let (rewritten, notes, skolem_iris, removed_data_or_enums, escaped_marker) =
+        rewrite_source_uncached(text)?;
     if !skolem_iris.is_empty() {
         record_skolem_anon_iris(skolem_iris.iter().cloned());
+    }
+    if let Some(ref marker) = escaped_marker {
+        super::synthetic::record_escaped_marker(marker.clone());
     }
     let output = match &rewritten {
         Cow::Borrowed(_) => None,
@@ -383,13 +440,15 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
         notes: notes.clone(),
         skolem_iris,
         removed_data_or_enums,
+        escaped_marker,
     });
     Ok((rewritten, notes))
 }
 
 /// One computed rewrite: its option key, input document, rewrite (`None`:
-/// unchanged), notes, Skolemized anonymous-individual IRIs, and whether
-/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`.
+/// unchanged), notes, Skolemized anonymous-individual IRIs, whether
+/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`, and
+/// the collision-proof IRI escape marker (if any invalid IRI was escaped).
 struct RewriteMemo {
     options: RewriteOptions,
     input: Arc<str>,
@@ -397,6 +456,7 @@ struct RewriteMemo {
     notes: Vec<String>,
     skolem_iris: Vec<String>,
     removed_data_or_enums: bool,
+    escaped_marker: Option<String>,
 }
 
 // `rewrite_source` is a pure function of `(document, RewriteOptions)` while
@@ -411,10 +471,11 @@ static REWRITE_MEMO: Mutex<Vec<RewriteMemo>> = Mutex::new(Vec::new());
 
 fn rewrite_source_uncached(
     text: &str,
-) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool), String> {
+) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool, Option<String>), String> {
     let mut notes = Vec::new();
     let mut skolem_iris: Vec<String> = Vec::new();
     let mut removed_data_or_enums = false;
+    let mut used_escape_marker: Option<String> = None;
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 
     crate::orchestrate::timing_mark("lenient: before step 1");
@@ -429,6 +490,7 @@ fn rewrite_source_uncached(
         let mut iri_count = 0usize;
         let mut pattern_count = 0usize;
         let mut prev_tok = "";
+        let mut marker_cache: Option<String> = None;
         for tok in sexpr::tokens(src) {
             if tok.starts_with('<') && tok.ends_with('>') && tok.len() >= 2 {
                 if !valid_iris.contains(tok) {
@@ -441,7 +503,8 @@ fn rewrite_source_uncached(
                     } else if km_owl_functional_syntax::full_iri_valid(tok) {
                         valid_iris.insert(tok);
                     } else {
-                        let escaped = escape_full_iri(tok);
+                        let marker = marker_cache.get_or_insert_with(|| choose_escape_marker(src));
+                        let escaped = escape_full_iri(tok, marker);
                         if let Some(ref repl) = escaped {
                             let start = tok.as_ptr() as usize - src.as_ptr() as usize;
                             edits.push((start, start + tok.len(), repl.clone()));
@@ -462,6 +525,9 @@ fn rewrite_source_uncached(
                 pattern_count += 1;
             }
             prev_tok = tok;
+        }
+        if iri_count > 0 {
+            used_escape_marker = marker_cache;
         }
         if !edits.is_empty() {
             let mut out = String::with_capacity(src.len() + 32 * edits.len());
@@ -503,7 +569,13 @@ fn rewrite_source_uncached(
     }
 
     let Ok(prefixes) = super::conformance::prefixes(&working) else {
-        return Ok((working, notes, skolem_iris, removed_data_or_enums));
+        return Ok((
+            working,
+            notes,
+            skolem_iris,
+            removed_data_or_enums,
+            used_escape_marker,
+        ));
     };
 
     crate::orchestrate::timing_mark("lenient: before step 2");
@@ -699,7 +771,13 @@ fn rewrite_source_uncached(
         }
     }
 
-    Ok((working, notes, skolem_iris, removed_data_or_enums))
+    Ok((
+        working,
+        notes,
+        skolem_iris,
+        removed_data_or_enums,
+        used_escape_marker,
+    ))
 }
 
 #[cfg(test)]
@@ -709,12 +787,14 @@ mod tests {
     #[test]
     fn unescape_iri_roundtrips_non_ascii_and_brackets() {
         let _test_env = crate::test_env::read();
+        let _synth = crate::frontend::synthetic::enter_fresh();
+        crate::frontend::synthetic::record_escaped_marker(IRI_ESCAPE_MARKER.to_string());
         for raw in [
             "<http://puls.cs.helsinki.fi/med/expression1#en-Baden-W\u{FFFD}rttemberg-N>",
             "<http://www.ontologydesignpatterns.org/cp/owl/situation.owl#[event:Event,]>",
         ] {
             assert!(!km_owl_functional_syntax::full_iri_valid(raw));
-            let escaped = escape_full_iri(raw).expect("escaped");
+            let escaped = escape_full_iri(raw, IRI_ESCAPE_MARKER).expect("escaped");
             assert!(km_owl_functional_syntax::full_iri_valid(&escaped));
             let inner = &escaped[1..escaped.len() - 1];
             assert_eq!(
@@ -722,6 +802,37 @@ mod tests {
                 raw
             );
         }
+    }
+
+    #[test]
+    fn literal_user_iri_containing_escape_marker_is_preserved() {
+        let _env = crate::test_env::write();
+        let _lenient = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let _synth = crate::frontend::synthetic::enter_fresh();
+        let user_iri = "http://ex.org/w24#a__km_lenient_u005b__b";
+        let src = format!(
+            "Ontology(\nDeclaration(Class(<{user_iri}>))\nSubClassOf(<{user_iri}> owl:Nothing)\n)"
+        );
+        let (rewritten, notes) = rewrite_source(&src).expect("rewritten");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(!has_active_escaped_iris());
+        assert_eq!(unescape_iri(user_iri).as_ref(), user_iri);
+        assert_eq!(rewritten.as_ref(), src);
+        // Even when ANOTHER IRI in the same document requires escaping, the
+        // marker picks a fresh collision-free prefix and leaves `user_iri` intact.
+        let _synth2 = crate::frontend::synthetic::enter_fresh();
+        let mixed = format!(
+            "Ontology(\nDeclaration(Class(<{user_iri}>))\nDeclaration(Class(<http://ex.org/w24#a[b>))\n)"
+        );
+        let (rewritten2, notes2) = rewrite_source(&mixed).expect("rewritten2");
+        assert!(has_active_escaped_iris());
+        assert!(notes2.iter().any(|n| n.contains("escaped")));
+        assert!(rewritten2.contains(&format!("<{user_iri}>")), "{rewritten2}");
+        assert_eq!(unescape_iri(user_iri).as_ref(), user_iri);
+        assert_eq!(
+            unescape_iri("http://ex.org/w24#a__km_lenient_1_u005b__b").as_ref(),
+            "http://ex.org/w24#a[b"
+        );
     }
 
     #[test]

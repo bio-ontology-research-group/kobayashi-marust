@@ -84,6 +84,13 @@ pub struct SyntheticEntities {
     /// realization individual discovery, `iri_map`, and exported models.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub skolem_individuals: BTreeSet<String>,
+
+    /// Collision-proof IRI escape marker(s) actually introduced by lenient mode
+    /// in this run (guaranteed absent from the original source document).
+    /// Always empty when no invalid IRI was escaped, so user IRIs containing
+    /// literal `__km_lenient_uXXXX__` are never altered.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub escaped_markers: BTreeSet<String>,
 }
 
 fn normalize_iri(raw: &str) -> &str {
@@ -106,6 +113,7 @@ impl SyntheticEntities {
             && self.rule_part_classes.is_empty()
             && self.data_probe_datatypes.is_empty()
             && self.skolem_individuals.is_empty()
+            && self.escaped_markers.is_empty()
     }
 
     pub fn merge(&mut self, other: &SyntheticEntities) {
@@ -124,6 +132,8 @@ impl SyntheticEntities {
             .extend(other.data_probe_datatypes.iter().cloned());
         self.skolem_individuals
             .extend(other.skolem_individuals.iter().cloned());
+        self.escaped_markers
+            .extend(other.escaped_markers.iter().cloned());
     }
 
     pub fn add_classes<I, S>(&mut self, iris: I)
@@ -313,6 +323,51 @@ where
             st.cached_file = None;
         }
     });
+}
+
+/// Record a collision-proof lenient IRI-escape marker introduced in this run
+/// into the active thread-local scope.
+pub fn record_escaped_marker(marker: String) {
+    if marker.is_empty() {
+        return;
+    }
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        if st.active.escaped_markers.insert(marker) {
+            st.generation = st.generation.wrapping_add(1);
+            st.cached_file = None;
+        }
+    });
+}
+
+/// Whether lenient mode actively escaped any invalid IRI in the current scope.
+pub fn has_escaped_markers() -> bool {
+    if STATE.with(|s| !s.borrow().active.escaped_markers.is_empty()) {
+        return true;
+    }
+    with_env_entities(|env_set| env_set.is_some_and(|e| !e.escaped_markers.is_empty()))
+}
+
+/// Snapshot of active lenient IRI-escape markers (empty in O(1) when none).
+pub fn active_escaped_markers() -> Vec<String> {
+    let mut markers = STATE.with(|s| {
+        s.borrow()
+            .active
+            .escaped_markers
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+    });
+    with_env_entities(|env_set| {
+        if let Some(env_set) = env_set {
+            for m in &env_set.escaped_markers {
+                if !markers.contains(m) {
+                    markers.push(m.clone());
+                }
+            }
+        }
+    });
+    markers
 }
 
 /// RAII scope guard that restores the prior [`SyntheticEntities`] and releases

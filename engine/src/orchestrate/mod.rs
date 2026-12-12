@@ -143,8 +143,16 @@ pub(crate) fn inconsistent_unsatisfiable_classes_source_from_text(
 pub(crate) fn inconsistent_unsatisfiable_classes(
     ont: &Path,
 ) -> Result<Vec<String>, OrchestrateError> {
+    let _synth = crate::frontend::synthetic::enter_root_if_needed();
     let prepared = input::prepare_for_reasoning(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
+    let text = if crate::frontend::lenient::enabled() {
+        let (rewritten, _) = crate::frontend::lenient::rewrite_source(&text)
+            .map_err(OrchestrateError::from_conformance)?;
+        rewritten
+    } else {
+        std::borrow::Cow::Borrowed(text.as_str())
+    };
     inconsistent_unsatisfiable_classes_from_text(&text)
 }
 
@@ -2047,12 +2055,12 @@ pub(crate) fn timing_mark(label: &str) {
 // explanation candidates, which can intentionally omit entity declarations.
 fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, OrchestrateError> {
     timing_mark("validation starts");
+    let _synth_validation = crate::frontend::synthetic::enter_fresh();
     let prepared = input::prepare(ont)?;
     let source = std::fs::read_to_string(prepared.path())?;
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
-        let _synth_validation = crate::frontend::synthetic::enter_fresh();
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
         // Parts of the input that were ignored are also a warning on standard
@@ -2292,6 +2300,10 @@ fn classify_with_evidence_mode(
     ont: &Path,
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
+    // One unified synthetic-entity scope per top-level classification; nested
+    // rewrite/probe calls inherit the caller's active scope automatically and
+    // stay alive through `unescape_classification_evidence`.
+    let _synth_root = crate::frontend::synthetic::enter_root_if_needed();
     // Capture the original source before any producer transformation. Keep
     // the snapshot alive until the final result has passed its independent check.
     let checked_source = if CLASSIFY_DEPTH.with(|d| d.get()) == 0 && classification_check::enabled() {
@@ -2539,7 +2551,10 @@ fn drop_unsatisfiable_rows(evidence: &mut ClassificationEvidence) {
 }
 
 fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
-    use crate::frontend::lenient::{has_escaped_iri, unescape_iri};
+    use crate::frontend::lenient::{has_active_escaped_iris, has_escaped_iri, unescape_iri};
+    if !has_active_escaped_iris() {
+        return;
+    }
     let has_escaped = evidence
         .classification
         .unsatisfiable
@@ -3298,7 +3313,7 @@ fn classify_with_evidence_inner(
             && !crate::tableau::ht_lean_certification_requested()
             && crate::frontend::lenient::enabled()
             && crate::frontend::conformance::tolerate::full_repair()
-            && !crate::frontend::lenient::has_escaped_iri(&source)
+            && !crate::frontend::lenient::has_active_escaped_iris()
             && source.contains("ObjectOneOf")
             && !source.contains("ObjectHasValue")
         {

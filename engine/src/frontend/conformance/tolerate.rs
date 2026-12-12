@@ -116,6 +116,16 @@ pub(crate) fn full_repair() -> bool {
 /// process: the rewrite then leaves out the rules with SWRL built-in atoms.
 pub(crate) const DROP_BUILTIN_RULES_ENV: &str = "KM_LENIENT_DROP_BUILTIN_RULES";
 
+/// Whether `node` contains a `BuiltInAtom(...)` outside `Annotation(...)`.
+fn has_builtin_atom(node: &Node<'_>) -> bool {
+    match node {
+        Node::Atom(_) => false,
+        Node::List("Annotation", _) => false,
+        Node::List("BuiltInAtom", _) => true,
+        Node::List(_, children) => children.iter().any(has_builtin_atom),
+    }
+}
+
 /// Remove the `DLSafeRule` axioms that have a SWRL built-in atom. Such rules
 /// are outside the DL-safe rules over class and property atoms; leaving one
 /// out can only lose entailments, and the note says how many were left out.
@@ -126,8 +136,9 @@ pub(crate) fn drop_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<
     let layout = Layout::of(text)?;
     let victims: Vec<usize> = (0..layout.spans.len())
         .filter(|&i| {
-            let body = &text[layout.spans[i].0..layout.spans[i].1];
-            body.starts_with("DLSafeRule") && body.contains("BuiltInAtom")
+            parse_span(text, layout.spans[i]).is_some_and(|node| {
+                matches!(node, Node::List("DLSafeRule", _)) && has_builtin_atom(&node)
+            })
         })
         .collect();
     if victims.is_empty() {
@@ -139,6 +150,33 @@ pub(crate) fn drop_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<
         victims.len()
     ));
     Some(layout.without(text, &victims))
+}
+
+/// Extract the datatype token of the typed literal argument of a parsed
+/// `DataPropertyAssertion` / `NegativeDataPropertyAssertion` node, ignoring
+/// annotations and `#` comments. Returns `None` for plain or language-tagged
+/// literals (which are always in the OWL 2 datatype map).
+fn typed_literal_datatype<'a>(node: &Node<'a>) -> Option<&'a str> {
+    let Node::List(
+        "DataPropertyAssertion" | "NegativeDataPropertyAssertion",
+        args,
+    ) = node
+    else {
+        return None;
+    };
+    let plain: Vec<&Node<'a>> = args
+        .iter()
+        .filter(|arg| arg.head() != Some("Annotation"))
+        .collect();
+    let literal = plain.get(2)?.as_atom()?;
+    if !literal.starts_with('"') {
+        return None;
+    }
+    let suffix = plain.get(3)?.as_atom()?;
+    if suffix == "^^" {
+        return plain.get(4)?.as_atom();
+    }
+    suffix.strip_prefix("^^")
 }
 
 /// Remove the data property assertions whose value has a datatype outside
@@ -161,11 +199,15 @@ pub(crate) fn drop_foreign_datatype_assertions(text: &str, notes: &mut Vec<Strin
             {
                 return false;
             }
-            let Some(close) = body.rfind('"') else { return false };
-            let tail = body[close + 1..].trim().trim_end_matches(')').trim();
-            let Some(datatype) = tail.strip_prefix("^^") else { return false };
-            let datatype = datatype.trim();
-            if owl2(datatype) { return false; }
+            let Some(node) = parse_span(text, layout.spans[i]) else {
+                return false;
+            };
+            let Some(datatype) = typed_literal_datatype(&node) else {
+                return false;
+            };
+            if owl2(datatype) {
+                return false;
+            }
             *kinds.entry(datatype.to_string()).or_default() += 1;
             true
         })
@@ -514,7 +556,7 @@ fn punning_victims(text: &str, layout: &Layout, name: &str, prefixes: &BTreeMap<
         for &bit in group {
             // Declarations do not vote: the uses decide.
             let count = masks.iter().filter(|(i, mask)| mask & bit != 0
-                && !text[layout.spans[*i].0..].starts_with("Declaration")).count();
+                && !sexpr::starts_with_keyword_call(&text[layout.spans[*i].0..layout.spans[*i].1], "Declaration")).count();
             if count > best.0 || best.1 == 0 && masks.iter().any(|(_, mask)| mask & bit != 0) {
                 best = (count, bit);
             }
@@ -540,7 +582,7 @@ fn chain_victims(text: &str, layout: &Layout, prefixes: &BTreeMap<String, String
             let body = &text[layout.spans[i].0..layout.spans[i].1];
             ["SubObjectPropertyOf", "EquivalentObjectProperties", "InverseObjectProperties",
                 "SymmetricObjectProperty", "TransitiveObjectProperty"]
-                .iter().any(|head| body.starts_with(head))
+                .iter().any(|head| sexpr::starts_with_keyword_call(body, head))
         })
         .collect();
     let irregular = |out: &[usize]| {
@@ -682,12 +724,17 @@ mod tests {
         let text = "Prefix ( : := <http://ex.org/> )\n\
             Prefix ( x := <http://www.w3.org/2001/XMLSchema#> )\n\
             Ontology ( <http://ex.org/o>\n\
-            DataPropertyAssertion ( :p :a \"3\"^^x:integer )\n\
+            DataPropertyAssertion ( :p :a \"3\"^^x:integer # comment inside axiom\n )\n\
+            DataPropertyAssertion ( :p :c \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> # full IRI comment\n )\n\
             DataPropertyAssertion ( :p :b \"x\"^^<http://evil.org/owl#real> )\n\
             )\n";
         let mut notes = Vec::new();
         let out = drop_foreign_datatype_assertions(text, &mut notes).expect("drop evil owl#real");
-        assert!(out.contains("\"3\"^^x:integer"), "must keep valid x:integer: {out}");
+        assert!(out.contains("\"3\"^^x:integer"), "must keep valid x:integer with comment: {out}");
+        assert!(
+            out.contains("\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>"),
+            "must keep valid full xsd:integer with comment: {out}"
+        );
         assert!(!out.contains("http://evil.org/owl#real"), "must drop foreign datatype: {out}");
         assert_eq!(notes.len(), 1, "{notes:?}");
     }

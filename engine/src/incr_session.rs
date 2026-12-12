@@ -1567,7 +1567,7 @@ impl Session {
             (text, Vec::new())
         };
         let skolem_individuals = crate::frontend::synthetic::current().skolem_individuals;
-        let (mut tax, receipt) = if crate::frontend::lenient::has_escaped_iri(&text) {
+        let (mut tax, receipt) = if crate::frontend::lenient::has_active_escaped_iris() {
             self.full_without_reuse(
                 Arc::new(text),
                 Instant::now(),
