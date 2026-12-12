@@ -3486,8 +3486,59 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
 
-        // --- Probe 26: nominal-caching-loss reactivation. W3-DEFER[api]:
-        // `getUpToDateIndividual` MISS path + PRFSATURATIONBLOCKINGCACHED flags. ---
+        // --- Probe 26: nominal-caching-loss reactivation (cpp 2597-2610). LIVE. ---
+        if indi_proc_node.is_none() {
+            let q = calc_alg_context.get_nominal_caching_loss_reactivation_processing_queue(false);
+            if q.is_some()
+                && !calc_alg_context
+                    .process_context()
+                    .indi_unsorted_proc_queue(q)
+                    .is_empty()
+            {
+                let q =
+                    calc_alg_context.get_nominal_caching_loss_reactivation_processing_queue(true);
+                while indi_proc_node.is_none()
+                    && !calc_alg_context
+                        .process_context()
+                        .indi_unsorted_proc_queue(q)
+                        .is_empty()
+                {
+                    let tmp_indi_proc_node = calc_alg_context
+                        .process_context_mut()
+                        .indi_unsorted_proc_queue_mut(q)
+                        .take_next_process_individual_node();
+                    if tmp_indi_proc_node.is_none() {
+                        break;
+                    }
+                    let tmp_indi_proc_node =
+                        self.get_up_to_date_individual(tmp_indi_proc_node, calc_alg_context);
+                    if tmp_indi_proc_node.is_some()
+                        && calc_alg_context
+                            .process_context()
+                            .node(tmp_indi_proc_node)
+                            .has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                                    | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                                    | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                            )
+                    {
+                        indi_proc_node = self.get_localized_individual(
+                            tmp_indi_proc_node,
+                            false,
+                            calc_alg_context,
+                        );
+                        calc_alg_context
+                            .process_context_mut()
+                            .node_mut(indi_proc_node)
+                            .add_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                            );
+                    }
+                    self.indi_node_from_queue_type =
+                        IndiNodeQueueType::Inqt_NominalCachingLossReactivation;
+                }
+            }
+        }
 
         // --- Probe 27: individual depth-first queue (cpp 2613-2619). LIVE. ---
         if indi_proc_node.is_none() {

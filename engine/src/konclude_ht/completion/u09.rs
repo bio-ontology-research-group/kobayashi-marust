@@ -1522,6 +1522,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
                 self.retest_native_nominal_after_new_links(*process_indi, calc_alg_context);
+                self.propagate_individual_node_modified(process_indi, calc_alg_context);
             }
         } else {
             if rest_link != Id::NONE {

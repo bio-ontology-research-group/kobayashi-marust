@@ -874,13 +874,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .node(succ_indi)
                 .individual_ancestor_depth();
             if succ_anc_depth > anc_depth {
-                if (add_restriction_flags & IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED)
-                    != 0
-                    && calc_alg_context
-                        .process_context()
-                        .node(succ_indi)
-                        .no_sat_cache_blocking
-                {
+                let skip_succ = {
+                    let s = calc_alg_context.process_context().node(succ_indi);
+                    let adds_anc_cache = (add_restriction_flags
+                        & (IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED))
+                        != 0;
+                    let adds_any_block = adds_anc_cache
+                        || (add_restriction_flags & IndividualProcessNode::PRF_INDIRECTBLOCKED)
+                            != 0;
+                    (adds_any_block
+                        && (s.is_nominal_individual_node()
+                            || s.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                            )))
+                        || (adds_anc_cache && s.no_sat_cache_blocking)
+                        || ((add_restriction_flags
+                            & IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED)
+                            != 0
+                            && s.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+                            ))
+                };
+                if skip_succ {
                     continue;
                 }
                 if !calc_alg_context
@@ -1048,12 +1066,42 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if self.is_signature_blocked_processing_blocked(blocking_test_indi, calc_alg_context) {
             return true;
         }
+        let blocking_ineligible = {
+            let n = calc_alg_context.process_context().node(blocking_test_indi);
+            !n.is_blockable_individual()
+                || n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                )
+        };
+        if blocking_ineligible {
+            if calc_alg_context
+                .process_context()
+                .node(blocking_test_indi)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_PROCESSINGBLOCKED
+                        | IndividualProcessNode::PRF_INDIRECTBLOCKED
+                        | IndividualProcessNode::PRF_DIRECTBLOCKED,
+                )
+            {
+                return self
+                    .detect_individual_node_blocked_status(blocking_test_indi, calc_alg_context);
+            }
+            return false;
+        }
         if calc_alg_context
             .process_context()
             .node(blocking_test_indi)
             .has_partial_processing_restriction_flags(IndividualProcessNode::PRF_PROCESSINGBLOCKED)
         {
-            if self.opt_det_exp_preporcessing {
+            if self.opt_det_exp_preporcessing
+                && !calc_alg_context
+                    .process_context()
+                    .node(blocking_test_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED,
+                    )
+            {
                 return true;
             } else {
                 return self

@@ -333,51 +333,46 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         recursive: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        // succIt = indi->getSuccessorIterator()
-        // W6-DEFER[api]: CSuccessorIterator walks the node's successor-role hash, an
-        // unported satellite. The iteration is transcribed over the deferred-empty
-        // successor link set so no successor is silently skipped once it lands.
-        let succ_links: &[EdgeId] = &[];
-        // ancDepth = indi->getIndividualAncestorDepth()
         let anc_depth = calc_alg_context
             .process_context()
             .node(*indi)
             .individual_ancestor_depth();
-        for &succ_link in succ_links.iter() {
-            // succIndi = getSuccessorIndividual(indi, succLink, ctx)
-            let succ_indi = self.get_successor_individual(indi, succ_link, calc_alg_context);
-            // succAncDepth = succIndi->getIndividualAncestorDepth()
+        let mut succ_it = calc_alg_context
+            .process_context()
+            .node_successor_iterator(*indi);
+        while succ_it.has_next() {
+            let succ_indi_id = succ_it.next_individual_id(true);
+            let succ_indi = self.get_up_to_date_individual_by_id(succ_indi_id, calc_alg_context);
+            if succ_indi.is_none() {
+                continue;
+            }
             let succ_anc_depth = calc_alg_context
                 .process_context()
                 .node(succ_indi)
                 .individual_ancestor_depth();
-            if succ_anc_depth > anc_depth {
-                if calc_alg_context
+            if succ_anc_depth > anc_depth
+                && calc_alg_context
                     .process_context()
                     .node(succ_indi)
                     .has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
                     )
-                {
-                    if !calc_alg_context
-                        .process_context()
-                        .node(succ_indi)
-                        .has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
-                        )
-                    {
-                        // locIndiNode = getLocalizedIndividual(succIndi, false, ctx)
-                        let loc_indi_node =
-                            self.get_localized_individual(succ_indi, false, calc_alg_context);
-                        // locIndiNode->addProcessingRestrictionFlags(PRFANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED)
-                        calc_alg_context
-                            .process_context_mut()
-                            .node_mut(loc_indi_node)
-                            .add_processing_restriction_flags(
-                                IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
-                            );
-                    }
-                }
+                && !calc_alg_context
+                    .process_context()
+                    .node(succ_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
+                    )
+            {
+                let loc_indi_node =
+                    self.get_localized_individual(succ_indi, false, calc_alg_context);
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(loc_indi_node)
+                    .add_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
+                    );
+                self.add_individual_to_processing_queue(loc_indi_node, calc_alg_context);
             }
         }
         let _ = recursive;

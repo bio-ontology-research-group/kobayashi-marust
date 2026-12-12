@@ -573,43 +573,52 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // successor generation, 5. hold blocking status as long subset, 6. validate or
         // remove blocking status at the end of completion graph construction.
 
-        let was_blocking_cached = calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(
-                IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
-                    | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
-            );
-
-        if calc_alg_context
-            .process_context()
-            .node(individual_node)
-            .has_partial_processing_restriction_flags(
-                IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
+        let (prev_self_blocking_cached, prev_anc_blocking_cached) = {
+            let n = calc_alg_context.process_context().node(individual_node);
+            (
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED,
+                ),
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
+                ),
             )
-        {
-            if calc_alg_context
-                .process_context()
-                .node(individual_node)
-                .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
-                )
-            {
+        };
+
+        if prev_anc_blocking_cached {
+            let anc_invalid = {
+                let n = calc_alg_context.process_context().node(individual_node);
+                n.no_sat_cache_blocking
+                    || n.is_nominal_individual_node()
+                    || n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED
+                            | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                    )
+            };
+            if anc_invalid {
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(
-                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
-                    );
-                calc_alg_context
-                    .process_context_mut()
-                    .node_mut(individual_node)
-                    .clear_processing_restriction_flags(
-                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
+                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED
+                            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
                     );
             } else {
                 return true;
             }
+        } else if calc_alg_context
+            .process_context()
+            .node(individual_node)
+            .has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+            )
+        {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(individual_node)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+                );
         }
         if calc_alg_context
             .process_context()
@@ -626,21 +635,21 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
         }
 
-        let mut new_blocking_cached = was_blocking_cached;
+        let mut new_blocking_cached = false;
 
         if self.conf_signature_mirroring_blocking {
             let mut continue_blocker_search = true;
-            if calc_alg_context
-                .process_context()
-                .node(individual_node)
-                .has_partial_processing_restriction_flags(
+            {
+                let n = calc_alg_context.process_context().node(individual_node);
+                if n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
                         | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
-                )
-            {
-                continue_blocker_search = false;
+                ) || n.is_nominal_individual_node()
+                {
+                    continue_blocker_search = false;
+                }
             }
-            if was_blocking_cached {
+            if prev_self_blocking_cached {
                 // W6-DEFER[api]: STATINC(SIGNATUREMIRRORINGBLOCKINGREFRESHCOUNT,...)
                 if continue_blocker_search {
                     new_blocking_cached = self.refresh_individual_node_signature_blocking(
@@ -730,7 +739,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 calc_alg_context,
             );
 
-            if new_blocking_cached && !was_blocking_cached {
+            if new_blocking_cached && !prev_self_blocking_cached {
                 // activate caching status
                 calc_alg_context
                     .process_context_mut()
@@ -743,24 +752,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
                 self.eliminiate_blocked_individuals(individual_node, calc_alg_context);
-            } else if was_blocking_cached && !new_blocking_cached {
-                // deactivate caching status
+            }
+        }
+        if !new_blocking_cached && (prev_self_blocking_cached || prev_anc_blocking_cached) {
+            if prev_self_blocking_cached {
+                if !self.conf_signature_mirroring_blocking {
+                    self.remove_signature_blocking_blocker_following(
+                        individual_node,
+                        calc_alg_context,
+                    );
+                }
                 calc_alg_context
                     .process_context_mut()
                     .node_mut(individual_node)
                     .clear_processing_restriction_flags(
                         IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED,
                     );
-                self.reactivate_indirect_signature_blocked_successors(
-                    individual_node,
-                    false,
-                    calc_alg_context,
-                );
-                self.reapply_satisfiable_cached_absorbed_generating_concepts(
-                    individual_node,
-                    calc_alg_context,
-                );
             }
+            self.reactivate_indirect_signature_blocked_successors(
+                individual_node,
+                false,
+                calc_alg_context,
+            );
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                individual_node,
+                calc_alg_context,
+            );
         }
         new_blocking_cached
     }
@@ -1848,7 +1865,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ) {
         self.propagate_adding_blocked_processing_restriction_to_successors(
             indi,
-            IndividualProcessNode::PRF_REUSINGINDIVIDUAL,
+            IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
             true,
             IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
             calc_alg_context,
@@ -1858,49 +1875,51 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::reactivateIndirectSignatureBlockedSuccessors`.
     pub fn reactivate_indirect_signature_blocked_successors(
         &mut self,
-        mut indi: NodeId,
+        indi: NodeId,
         recursive: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
         let _ = recursive;
-        // W6-DEFER[api]: succIt = indi->getSuccessorIterator(); — node has no successor_iterator accessor yet.
-        let succ_it: Vec<EdgeId> = Vec::new();
         let anc_depth = calc_alg_context
             .process_context()
             .node(indi)
             .individual_ancestor_depth();
-        for succ_link in succ_it {
-            let succ_indi = self.get_successor_individual(&mut indi, succ_link, calc_alg_context);
+        let mut succ_it = calc_alg_context
+            .process_context()
+            .node_successor_iterator(indi);
+        while succ_it.has_next() {
+            let succ_indi_id = succ_it.next_individual_id(true);
+            let succ_indi = self.get_up_to_date_individual_by_id(succ_indi_id, calc_alg_context);
+            if succ_indi.is_none() {
+                continue;
+            }
             let succ_anc_depth = calc_alg_context
                 .process_context()
                 .node(succ_indi)
                 .individual_ancestor_depth();
-            if succ_anc_depth > anc_depth {
-                if calc_alg_context
+            if succ_anc_depth > anc_depth
+                && calc_alg_context
                     .process_context()
                     .node(succ_indi)
                     .has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
                     )
-                {
-                    if !calc_alg_context
-                        .process_context()
-                        .node(succ_indi)
-                        .has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
-                        )
-                    {
-                        let loc_indi_node =
-                            self.get_localized_individual(succ_indi, false, calc_alg_context);
-                        calc_alg_context
-                            .process_context_mut()
-                            .node_mut(loc_indi_node)
-                            .add_processing_restriction_flags(
-                                IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
-                            );
-                        self.add_individual_to_processing_queue(loc_indi_node, calc_alg_context);
-                    }
-                }
+                && !calc_alg_context
+                    .process_context()
+                    .node(succ_indi)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+                    )
+            {
+                let loc_indi_node =
+                    self.get_localized_individual(succ_indi, false, calc_alg_context);
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(loc_indi_node)
+                    .add_processing_restriction_flags(
+                        IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+                    );
+                self.add_individual_to_processing_queue(loc_indi_node, calc_alg_context);
             }
         }
     }
@@ -1955,6 +1974,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         calc_alg_context
             .process_context_mut()
             .node_mut(indi_proc_node)
-            .clear_blocked_individuals_linker();
+            .clear_processing_blocked_individuals_linker();
     }
 }

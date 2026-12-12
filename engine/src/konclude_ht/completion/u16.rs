@@ -658,6 +658,55 @@ impl CompletionTaskHandleAlgorithm {
         );
     }
 
+    fn invalidate_caches_on_nominal_connection(
+        &mut self,
+        anc_indi: NodeId,
+        ctx: &mut CalculationAlgorithmContextBase,
+    ) {
+        let (had_sat_exp_cache, had_sat_block_cache) = {
+            let n = ctx.process_context().node(anc_indi);
+            (
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+                ),
+                !self.conf_saturation_caching_with_nominals
+                    && n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                    ),
+            )
+        };
+        if had_sat_exp_cache {
+            ctx.process_context_mut()
+                .node_mut(anc_indi)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+                );
+            self.reactivate_indirect_satisfiable_cached_successors(anc_indi, false, ctx);
+            self.reapply_satisfiable_cached_absorbed_disjunction_concepts(anc_indi, ctx);
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(anc_indi, ctx);
+        }
+        if had_sat_block_cache {
+            ctx.process_context_mut()
+                .node_mut(anc_indi)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+            self.reactivate_indirect_saturation_cached_successors(anc_indi, false, ctx);
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(anc_indi, ctx);
+        }
+        if had_sat_exp_cache || had_sat_block_cache {
+            self.add_individual_to_processing_queue(anc_indi, ctx);
+        }
+    }
+
     /// Port of `propagateIndividualNodeNominalConnectionFlagsToAncestors`. `.cpp` 20313–20365.
     pub fn propagate_individual_node_nominal_connection_flags_to_ancestors(
         &mut self,
@@ -675,6 +724,11 @@ impl CompletionTaskHandleAlgorithm {
             ctx.process_context_mut()
                 .node_mut(anc_indi)
                 .add_processing_restriction_flags(nominal_propagation_flags);
+            if (nominal_propagation_flags & IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION)
+                != 0
+            {
+                self.invalidate_caches_on_nominal_connection(anc_indi, ctx);
+            }
 
             // CXLinker<CIndividualProcessNode*>* procBlockIndiLinkerIt = ancIndi->getProcessingBlockedIndividualsLinker();
             // [ownership]: snapshot to Vec so the recursive borrow is legal.
@@ -881,6 +935,7 @@ impl CompletionTaskHandleAlgorithm {
                 .add_processing_restriction_flags(nominal_propagation_flags);
             ctx.process_context_mut()
                 .node_add_successor_connection_to_nominal(anc_indi, nominal_id);
+            self.invalidate_caches_on_nominal_connection(anc_indi, ctx);
 
             let proc_block_linker: Vec<NodeId> = ctx
                 .process_context()

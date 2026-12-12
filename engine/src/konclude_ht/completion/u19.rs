@@ -1459,27 +1459,47 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     | IndividualProcessNode::PRF_INDIRECTBLOCKED
                     | IndividualProcessNode::PRF_PROCESSINGBLOCKED,
             );
-        if !self.opt_det_exp_preporcessing
-            && calc_alg_context
-                .process_context()
-                .node(test_indi)
-                .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_PROCESSINGBLOCKED,
+        let blocking_ineligible = {
+            let n = calc_alg_context.process_context().node(test_indi);
+            !n.is_blockable_individual()
+                || n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
                 )
-        {
+        };
+        if blocking_ineligible {
+            if previous_blocked {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(test_indi)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRELATEDFLAGCOMPINATION,
+                    );
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(test_indi)
+                    .set_blocker_individual_node(Id::NONE);
+                self.reactivate_indirect_blocked_successors(test_indi, false, calc_alg_context);
+            }
+            return false;
+        }
+        let has_proc_blocked = calc_alg_context
+            .process_context()
+            .node(test_indi)
+            .has_partial_processing_restriction_flags(IndividualProcessNode::PRF_PROCESSINGBLOCKED);
+        let has_proc_completed = calc_alg_context
+            .process_context()
+            .node(test_indi)
+            .has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED,
+            );
+        if has_proc_blocked && (!self.opt_det_exp_preporcessing || has_proc_completed) {
             calc_alg_context
                 .process_context_mut()
                 .node_mut(test_indi)
                 .clear_processing_restriction_flags(IndividualProcessNode::PRF_PROCESSINGBLOCKED);
             previous_processing_blocked = true;
-        } else if self.opt_det_exp_preporcessing
-            && calc_alg_context
-                .process_context()
-                .node(test_indi)
-                .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_PROCESSINGBLOCKED,
-                )
-        {
+        } else if self.opt_det_exp_preporcessing && has_proc_blocked {
             return true;
         } else {
             if super::block_retest_always_enabled() {
@@ -1498,7 +1518,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_BLOCKINGRETESTDUEANCESTORMODIFIED
                         | IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED
                         | IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED
-                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS,
+                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS
+                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED,
                 )
             {
                 return previous_blocked;
@@ -1574,7 +1595,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_BLOCKINGRETESTDUEANCESTORMODIFIED
                         | IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED
                         | IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED
-                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS,
+                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS
+                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED,
                 )
             && !calc_alg_context
                 .process_context()
@@ -1647,13 +1669,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .process_context_mut()
                 .node_mut(loc_anc_test_indi)
                 .clear_processing_restriction_flags(
-                    IndividualProcessNode::PRF_BLOCKINGRETESTDUEANCESTORMODIFIED
-                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED
-                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED
-                        | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS
-                        | IndividualProcessNode::PRF_DIRECTBLOCKED
-                        | IndividualProcessNode::PRF_INDIRECTBLOCKED
-                        | IndividualProcessNode::PRF_PROCESSINGBLOCKED,
+                    IndividualProcessNode::PRF_BLOCKINGRELATEDFLAGCOMPINATION,
                 );
 
             if blocking_indi.is_none() {

@@ -370,6 +370,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             &mut loc_nominal_indi,
                             calc_alg_context,
                         );
+                        self.propagate_individual_node_modified(process_indi, calc_alg_context);
                         self.add_individual_to_processing_queue(loc_nominal_indi, calc_alg_context);
                     }
                     let _ = &mut loc_nominal_indi;
@@ -521,6 +522,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             &mut loc_nominal_indi,
                             calc_alg_context,
                         );
+                        self.propagate_individual_node_modified(process_indi, calc_alg_context);
                         self.add_individual_to_processing_queue(loc_nominal_indi, calc_alg_context);
                     }
                     let _ = &mut loc_nominal_indi;

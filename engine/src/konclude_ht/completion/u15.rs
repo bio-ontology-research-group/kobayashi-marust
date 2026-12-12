@@ -457,7 +457,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         into: NodeId,
         merge_dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) {
+    ) -> bool {
+        let mut relocated = false;
         let own_id = calc_alg_context.process_context().node(individual).individual_node_id();
         let links: Vec<(super::super::model::RoleId, TrackPointId)> = {
             let pc = calc_alg_context.process_context();
@@ -490,13 +491,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 calc_alg_context,
             );
             if !self.ht_relocated_link_disjoint_roles(into, into, role, new_dep_track_point, calc_alg_context) {
-                return;
+                return relocated;
             }
             self.ht_install_role_successor_edge(into, into, role, new_dep_track_point, calc_alg_context);
+            relocated = true;
             if calc_alg_context.has_pending_signal() {
-                return;
+                return relocated;
             }
         }
+        relocated
     }
 
     /// Merge phase 5, self-link and nominal arms (cpp 21122–21196). Self
@@ -517,15 +520,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         ancestor: NodeId,
         merge_dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) {
+    ) -> bool {
         let individual_nominal = calc_alg_context
             .process_context()
             .node(individual)
             .is_nominal_individual_node();
         let neighbours = self.ht_live_neighbours(individual, calc_alg_context);
-        self.ht_relocate_self_links(individual, into, merge_dep_track_point, calc_alg_context);
+        let mut relocated =
+            self.ht_relocate_self_links(individual, into, merge_dep_track_point, calc_alg_context);
         if calc_alg_context.has_pending_signal() {
-            return;
+            return relocated;
         }
         for neighbour in neighbours {
             if neighbour == ancestor {
@@ -547,15 +551,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // neighbour -> individual becomes neighbour -> into
             // (`ht_relocate_incoming_links` builds self loops when
             // `neighbour == into`).
-            self.ht_relocate_incoming_links(
+            let incoming_added = self.ht_relocate_incoming_links(
                 neighbour,
                 individual,
                 into,
                 merge_dep_track_point,
                 calc_alg_context,
             );
+            let mut neighbour_modified = incoming_added;
+            relocated |= incoming_added;
             if calc_alg_context.has_pending_signal() {
-                return;
+                return relocated;
             }
             // and reverse: individual -> neighbour becomes into -> neighbour.
             let neighbour_id = calc_alg_context.process_context().node(neighbour).individual_node_id();
@@ -596,7 +602,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     new_dep_track_point,
                     calc_alg_context,
                 ) {
-                    return;
+                    return relocated;
                 }
                 self.ht_install_role_successor_edge(
                     into,
@@ -605,11 +611,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     new_dep_track_point,
                     calc_alg_context,
                 );
+                relocated = true;
+                neighbour_modified = true;
                 if calc_alg_context.has_pending_signal() {
-                    return;
+                    return relocated;
                 }
             }
+            if neighbour_modified && neighbour != into {
+                let mut neighbour_mut = neighbour;
+                self.propagate_individual_node_modified(&mut neighbour_mut, calc_alg_context);
+                self.add_individual_to_processing_queue(neighbour_mut, calc_alg_context);
+            }
         }
+        relocated
     }
 
     pub fn merge_individual_node_into(
@@ -781,20 +795,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let mut individual_mut = individual;
             let from_ancestor = self.get_ancestor_individual(&mut individual_mut, calc_alg_context);
             if from_ancestor.is_some() {
-                new_links_added |= self.ht_relocate_incoming_links(
+                let anc_added = self.ht_relocate_incoming_links(
                     from_ancestor,
                     individual,
                     merge_into_individual_node,
                     merge_dep_track_point,
                     calc_alg_context,
                 );
+                new_links_added |= anc_added;
+                if anc_added && from_ancestor != merge_into_individual_node {
+                    let mut anc_mut = from_ancestor;
+                    self.propagate_individual_node_modified(&mut anc_mut, calc_alg_context);
+                    self.add_individual_to_processing_queue(anc_mut, calc_alg_context);
+                }
             }
             if calc_alg_context.has_pending_signal() {
                 return;
             }
             // The self-link and nominal arms of the same walk (cpp 21122–21196):
             // see `ht_relocate_nominal_connections`.
-            self.ht_relocate_nominal_connections(
+            new_links_added |= self.ht_relocate_nominal_connections(
                 individual,
                 merge_into_individual_node,
                 from_ancestor,
@@ -991,13 +1011,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if !self.singleton_concepts.is_empty() {
             self.ht_requeue_generating_concepts_of_pruned_neighbours(calc_alg_context);
         }
-        // propagate PRFINVALIDBLOCKINGORCACHING
-        let indi_has_invalid_blocking = calc_alg_context
-            .process_context()
-            .node(individual)
-            .has_partial_processing_restriction_flags(
-                IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
-            );
+        // propagate PRFINVALIDBLOCKINGORCACHING, PRFSATURATIONBLOCKINGCACHEDINVALIDATED,
+        // and no_sat_cache_blocking, and clear any blocking/caching flags that are no
+        // longer admissible on the surviving node.
+        let (indi_has_invalid_blocking, indi_has_sat_invalidated, indi_no_sat_cache_blocking, indi_has_nom_conn) = {
+            let n = calc_alg_context.process_context().node(individual);
+            (
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                ),
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                ),
+                n.no_sat_cache_blocking,
+                n.is_nominal_individual_node()
+                    || n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION
+                            | IndividualProcessNode::PRF_SUCCESSORNEWNOMINALCONNECTION,
+                    ),
+            )
+        };
         if indi_has_invalid_blocking {
             calc_alg_context
                 .process_context_mut()
@@ -1006,37 +1039,82 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                 );
         }
-        // Propagate query-root `no_sat_cache_blocking` through merges via the
-        // journaled node arena (`ProcessContext.nodes`), so backtracking rolls
-        // back both the merge and the target's flag cleanly while leaving the
-        // unmerged query root protected. If the merge target had already become
-        // `PRF_SATISFIABLECACHED`, `PRF_ANCESTORSATISFIABLECACHED`, or
-        // `PRF_COMPLETIONGRAPHCACHED`, clear those flags, replay any absorbed
-        // disjunctions/existentials, and re-queue the merged root so it fully
-        // materializes.
-        let indi_no_sat_cache_blocking = calc_alg_context
-            .process_context()
-            .node(individual)
-            .no_sat_cache_blocking;
+        if indi_has_sat_invalidated {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                );
+        }
         if indi_no_sat_cache_blocking {
-            let (target_was_sat_cached, target_was_comp_graph_cached) = {
-                let target = calc_alg_context
-                    .process_context()
-                    .node(merge_into_individual_node);
-                (
-                    target.has_partial_processing_restriction_flags(
-                        IndividualProcessNode::PRF_SATISFIABLECACHED
-                            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
-                    ),
-                    target.has_partial_processing_restriction_flags(
-                        IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
-                    ),
-                )
-            };
             calc_alg_context
                 .process_context_mut()
                 .node_mut(merge_into_individual_node)
                 .no_sat_cache_blocking = true;
+        }
+        if indi_has_nom_conn {
+            self.propagate_individual_node_nominal_connection_status_to_ancestors(
+                merge_into_individual_node,
+                individual,
+                calc_alg_context,
+            );
+        }
+        let (
+            target_invalid_or_nominal,
+            target_no_sat_cache,
+            target_sat_invalidated,
+            target_was_sat_cached,
+            target_was_sat_block_cached,
+            target_was_sig_self_blocked,
+            target_was_sig_blocked,
+            target_was_reuse_blocked,
+            target_was_pairwise_blocked,
+            target_was_comp_graph_cached,
+        ) = {
+            let target = calc_alg_context
+                .process_context()
+                .node(merge_into_individual_node);
+            (
+                target.is_nominal_individual_node()
+                    || target.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                    ),
+                target.no_sat_cache_blocking,
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATISFIABLECACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_REUSINGINDIVIDUAL
+                        | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_DIRECTBLOCKED
+                        | IndividualProcessNode::PRF_INDIRECTBLOCKED
+                        | IndividualProcessNode::PRF_PROCESSINGBLOCKED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED,
+                ),
+            )
+        };
+        if target_invalid_or_nominal || target_no_sat_cache {
             if target_was_sat_cached {
                 calc_alg_context
                     .process_context_mut()
@@ -1060,15 +1138,106 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
-            if target_was_comp_graph_cached {
-                self.clear_completion_graph_caching(merge_into_individual_node, calc_alg_context);
-            }
-            if target_was_sat_cached || target_was_comp_graph_cached {
-                self.add_individual_to_processing_queue(
+            if target_was_sat_block_cached {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(merge_into_individual_node)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                    );
+                self.reactivate_indirect_saturation_cached_successors(
+                    merge_into_individual_node,
+                    false,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_generating_concepts(
                     merge_into_individual_node,
                     calc_alg_context,
                 );
             }
+            if target_was_sig_blocked {
+                if target_was_sig_self_blocked {
+                    self.remove_signature_blocking_blocker_following(
+                        merge_into_individual_node,
+                        calc_alg_context,
+                    );
+                }
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(merge_into_individual_node)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
+                            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+                    );
+                self.reactivate_indirect_signature_blocked_successors(
+                    merge_into_individual_node,
+                    false,
+                    calc_alg_context,
+                );
+                self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                    merge_into_individual_node,
+                    calc_alg_context,
+                );
+            }
+            if target_was_reuse_blocked {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(merge_into_individual_node)
+                    .clear_processing_restriction_flags(
+                        IndividualProcessNode::PRF_REUSINGINDIVIDUAL
+                            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
+                            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
+                    );
+                let mut target_mut = merge_into_individual_node;
+                self.reactivate_indirect_reuse_successors(
+                    &mut target_mut,
+                    false,
+                    calc_alg_context,
+                );
+            }
+            if target_was_comp_graph_cached {
+                self.clear_completion_graph_caching(merge_into_individual_node, calc_alg_context);
+            }
+        } else if target_sat_invalidated && target_was_sat_block_cached {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                        | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+            self.reactivate_indirect_saturation_cached_successors(
+                merge_into_individual_node,
+                false,
+                calc_alg_context,
+            );
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                merge_into_individual_node,
+                calc_alg_context,
+            );
+        }
+        if target_invalid_or_nominal && target_was_pairwise_blocked {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_BLOCKINGRELATEDFLAGCOMPINATION,
+                );
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .set_blocker_individual_node(NodeId::NONE);
+            self.reactivate_indirect_blocked_successors(
+                merge_into_individual_node,
+                false,
+                calc_alg_context,
+            );
         }
 
         // ---- phase 10: exact-nominal dependency-tracking connection copy --------
@@ -1438,32 +1607,57 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         //   W6 Cache layer. (`new_links_added` would be set here on a backend-sync flag.)
 
         // ---- phase 13: propagate-modified + enqueue (PORTED) --------------------
-        if new_links_added {
+        let _ = new_links_added;
+        {
             let mut merge_into = merge_into_individual_node;
             self.propagate_individual_node_modified(&mut merge_into, calc_alg_context);
         }
-        // Merging combines another individual's concepts and links onto
-        // `merge_into_individual_node`. If the surviving node still carries
-        // `PRF_ANCESTORSATURATIONBLOCKINGCACHED` (e.g. from a forward-only
-        // functional parent), abolish that block before enqueuing so the
-        // merged label is processed.
-        let survivor_needs_sat_unblock = {
+        // Merging combines another individual's concepts, links, and distinct
+        // constraints onto `merge_into_individual_node`. Abolish any inherited
+        // ancestor-cache/blocking flags on the surviving node before enqueuing
+        // so the merged node is re-evaluated and processed.
+        let mut abolish_flags: Cint64 = 0;
+        {
             let n = calc_alg_context
                 .process_context()
                 .node(merge_into_individual_node);
-            n.has_partial_processing_restriction_flags(
+            if n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
             ) && !n.has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-            )
-        };
-        if survivor_needs_sat_unblock {
+            ) {
+                abolish_flags |=
+                    IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED;
+            }
+            if n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
+            ) && !n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
+            ) {
+                abolish_flags |= IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED;
+            }
+            if n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED,
+            ) && !n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED,
+            ) {
+                abolish_flags |=
+                    IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED;
+            }
+            if n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED,
+            ) && !n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED,
+            ) {
+                abolish_flags |=
+                    IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKEDABOLISHED;
+            }
+        }
+        if abolish_flags != 0 {
             calc_alg_context
                 .process_context_mut()
                 .node_mut(merge_into_individual_node)
-                .add_processing_restriction_flags(
-                    IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-                );
+                .add_processing_restriction_flags(abolish_flags);
         }
         self.add_individual_to_processing_queue(merge_into_individual_node, calc_alg_context);
         // KONCLUCE_TASK_ALGORITHM_MODEL_STRING_INSTRUCTION — debug-only, omitted.

@@ -1694,6 +1694,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
             if new_links_added {
+                self.retest_native_nominal_after_new_links(*indi, calc_alg_context);
+                self.retest_native_nominal_after_new_links(succ_indi, calc_alg_context);
+                self.propagate_individual_node_modified(indi, calc_alg_context);
                 let mut modified = succ_indi;
                 self.propagate_individual_node_modified(&mut modified, calc_alg_context);
             }
