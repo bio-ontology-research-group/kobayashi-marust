@@ -635,7 +635,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         let last_pos = std::cell::Cell::new(0);
 
         if format == oxrdfio::RdfFormat::RdfXml {
-            let guarded = crate::io::xml_dtd::XmlDtdGuardReader::new(bufread)?;
+            let guarded = crate::io::xml_dtd::XmlGuardReader::new(bufread);
             for ox_quad in parser.for_reader(guarded) {
                 let ox_triple = ox_quad
                     .map_err(|err| HornedError::invalid(format!("RDF syntax error: {err}")))?
@@ -681,8 +681,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         let last_pos = std::cell::Cell::new(0);
 
         if format == oxrdfio::RdfFormat::RdfXml {
-            let guarded = crate::io::xml_dtd::XmlDtdGuardReader::new(bufread)
-                .expect("RDF/XML DTD validation failed");
+            let guarded = crate::io::xml_dtd::XmlGuardReader::new(bufread);
             for ox_quad in parser.for_reader(guarded) {
                 // TODO!
                 let ox_triple = ox_quad.unwrap().into();

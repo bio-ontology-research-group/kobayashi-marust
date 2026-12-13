@@ -4,10 +4,7 @@ use quick_xml::name::ResolveResult::Bound;
 
 use crate::error::*;
 use crate::io::ParserConfiguration;
-use crate::io::xml_dtd::{
-    EntityBudget, check_xml_comment_body, check_xml_pi_content, expand_xml_value, is_xml_space,
-    normalize_xml_eol_and_check_chars, parse_doctype_entities, prevalidate_entities,
-};
+use crate::io::xml_dtd::{XmlGuardReader, expand_xml_value_linear, is_xml_space};
 use crate::model::*;
 use crate::vocab::Facet;
 use crate::vocab::Namespace::*;
@@ -15,7 +12,7 @@ use crate::vocab::OWL;
 use crate::vocab::OWL2Datatype;
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::io::BufRead;
 
 use quick_xml::NsReader;
@@ -23,27 +20,39 @@ use quick_xml::events::BytesEnd;
 use quick_xml::events::BytesStart;
 use quick_xml::events::Event;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NsKind {
+    Owl,
+    ForeignBound,
+    Unbound,
+}
+
+#[inline]
+fn may_have_xml_base(e: &BytesStart<'_>) -> bool {
+    let raw = e.attributes_raw();
+    raw.len() >= 11 && raw.windows(8).any(|w| w == b"xml:base")
+}
+
 struct Read<'a, A: ForIRI, R>
 where
     R: BufRead,
 {
     build: &'a Build<A>,
     mapping: PrefixMapping,
-    base_stack: Vec<Option<oxiri::Iri<String>>>,
+    depth: usize,
+    base_stack: Vec<(usize, oxiri::Iri<String>)>,
     empty_base: Option<oxiri::Iri<String>>,
     last_was_empty: bool,
-    seen_doctype: bool,
-    seen_root: bool,
-    entities: BTreeMap<String, String>,
-    entity_budget: EntityBudget,
-    reader: NsReader<R>,
+    reader: NsReader<XmlGuardReader<R>>,
 }
 
 impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
+    #[inline]
     fn stack_base(&self) -> Option<&oxiri::Iri<String>> {
-        self.base_stack.last().and_then(Option::as_ref)
+        self.base_stack.last().map(|(_, b)| b)
     }
 
+    #[inline]
     fn current_base(&self) -> Option<&oxiri::Iri<String>> {
         self.empty_base.as_ref().or_else(|| self.stack_base())
     }
@@ -51,38 +60,62 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     fn set_current_base(&mut self, base: oxiri::Iri<String>) {
         if self.last_was_empty {
             self.empty_base = Some(base);
-        } else if let Some(top) = self.base_stack.last_mut() {
-            *top = Some(base);
+        } else if let Some((d, top)) = self.base_stack.last_mut() {
+            if *d == self.depth {
+                *top = base;
+            } else {
+                self.base_stack.push((self.depth, base));
+            }
         } else {
-            self.base_stack.push(Some(base));
+            self.base_stack.push((self.depth, base));
         }
     }
 
-    fn expand_text(&mut self, raw: &str) -> Result<String, HornedError> {
+    #[inline]
+    fn expand_text<'b>(&self, raw: &'b str) -> Result<Cow<'b, str>, HornedError> {
         let pos = self.reader.buffer_position();
-        expand_xml_value(raw, false, &self.entities, &mut self.entity_budget, pos)
+        expand_xml_value_linear(raw, false, self.reader.get_ref().entities(), pos)
     }
 
-    fn expand_attr(&mut self, raw: &str) -> Result<String, HornedError> {
+    #[inline]
+    fn expand_attr<'b>(&self, raw: &'b str) -> Result<Cow<'b, str>, HornedError> {
         let pos = self.reader.buffer_position();
-        expand_xml_value(raw, true, &self.entities, &mut self.entity_budget, pos)
+        expand_xml_value_linear(raw, true, self.reader.get_ref().entities(), pos)
     }
 
-    fn get_attr_value_str(
-        &mut self,
-        event: &BytesStart,
+    fn get_attr_value_cow<'b>(
+        &self,
+        event: &'b BytesStart<'b>,
         attr_key: &[u8],
-    ) -> Result<Option<String>, HornedError> {
+    ) -> Result<Option<Cow<'b, str>>, HornedError> {
         let Some(raw_bytes) = get_attr_value_bytes(event, attr_key)? else {
             return Ok(None);
         };
-        let decoded = self
-            .reader
-            .decoder()
-            .decode(&raw_bytes)
-            .map_err(|err| HornedError::ParserError(Box::new(err), Location::Unknown))?
-            .into_owned();
-        self.expand_attr(&decoded).map(Some)
+        match raw_bytes {
+            Cow::Borrowed(slice) => {
+                let s = std::str::from_utf8(slice).map_err(|_| {
+                    invalid!("Invalid UTF-8 in XML attribute at {}", self.reader.buffer_position())
+                })?;
+                self.expand_attr(s).map(Some)
+            }
+            Cow::Owned(vec) => {
+                let s = String::from_utf8(vec).map_err(|_| {
+                    invalid!("Invalid UTF-8 in XML attribute at {}", self.reader.buffer_position())
+                })?;
+                match self.expand_attr(&s)? {
+                    Cow::Borrowed(_) => Ok(Some(Cow::Owned(s))),
+                    Cow::Owned(expanded) => Ok(Some(Cow::Owned(expanded))),
+                }
+            }
+        }
+    }
+
+    fn get_attr_value_str(
+        &self,
+        event: &BytesStart,
+        attr_key: &[u8],
+    ) -> Result<Option<String>, HornedError> {
+        Ok(self.get_attr_value_cow(event, attr_key)?.map(Cow::into_owned))
     }
 
     fn resolve_xml_base(&self, raw_base: &str) -> Result<oxiri::Iri<String>, HornedError> {
@@ -101,71 +134,40 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     }
 
     fn handle_event_state(&mut self, ev: &Event<'_>) -> Result<(), HornedError> {
+        // XmlGuardReader has already validated UTF-8, XML 1.0 Chars, EOL
+        // normalization, XMLDecl position/syntax, DOCTYPE plain-string policy,
+        // comments (`--`), PI targets, `]]>` in content, and `<` in attributes.
         match ev {
-            Event::Decl(_) => {
-                if self.seen_root || self.seen_doctype {
-                    return Err(invalid!(
-                        "Misplaced XML declaration at {}",
-                        self.reader.buffer_position()
-                    ));
-                }
-            }
-            Event::DocType(d) => {
-                let pos = self.reader.buffer_position();
-                if self.seen_doctype || self.seen_root {
-                    return Err(invalid!(
-                        "Duplicate or misplaced DOCTYPE declaration at {pos}"
-                    ));
-                }
-                self.seen_doctype = true;
-                let decoded = self
-                    .reader
-                    .decoder()
-                    .decode(d.as_ref())
-                    .map_err(|err| HornedError::ParserError(Box::new(err), Location::Unknown))?
-                    .into_owned();
-                parse_doctype_entities(&decoded, &mut self.entities, pos)?;
-                let _ = prevalidate_entities(&self.entities, pos)?;
-            }
-            Event::Comment(c) => {
-                let pos = self.reader.buffer_position();
-                let decoded = self
-                    .reader
-                    .decoder()
-                    .decode(c.as_ref())
-                    .map_err(|err| HornedError::ParserError(Box::new(err), Location::Unknown))?
-                    .into_owned();
-                check_xml_comment_body(&decoded, pos)?;
-            }
-            Event::PI(pi) => {
-                let pos = self.reader.buffer_position();
-                let decoded = self
-                    .reader
-                    .decoder()
-                    .decode(pi.as_ref())
-                    .map_err(|err| HornedError::ParserError(Box::new(err), Location::Unknown))?
-                    .into_owned();
-                check_xml_pi_content(&decoded, pos)?;
-            }
             Event::Start(e) => {
-                self.seen_root = true;
-                let next_base = match self.get_attr_value_str(e, b"xml:base")? {
-                    Some(raw_base) if !raw_base.is_empty() => Some(self.resolve_xml_base(&raw_base)?),
-                    _ => self.stack_base().cloned(),
-                };
-                self.base_stack.push(next_base);
+                self.depth += 1;
+                if may_have_xml_base(e) {
+                    if let Some(raw_base) = self.get_attr_value_cow(e, b"xml:base")? {
+                        if !raw_base.is_empty() {
+                            let resolved = self.resolve_xml_base(&raw_base)?;
+                            self.base_stack.push((self.depth, resolved));
+                        }
+                    }
+                }
             }
             Event::Empty(e) => {
-                self.seen_root = true;
                 self.last_was_empty = true;
-                if let Some(raw_base) = self.get_attr_value_str(e, b"xml:base")? {
-                    if !raw_base.is_empty() {
-                        self.empty_base = Some(self.resolve_xml_base(&raw_base)?);
+                if may_have_xml_base(e) {
+                    if let Some(raw_base) = self.get_attr_value_cow(e, b"xml:base")? {
+                        if !raw_base.is_empty() {
+                            self.empty_base = Some(self.resolve_xml_base(&raw_base)?);
+                        }
                     }
                 }
             }
             Event::End(_) => {
-                self.base_stack.pop();
+                if self
+                    .base_stack
+                    .last()
+                    .is_some_and(|(d, _)| *d == self.depth)
+                {
+                    self.base_stack.pop();
+                }
+                self.depth = self.depth.saturating_sub(1);
             }
             _ => {}
         }
@@ -180,17 +182,11 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     ) -> Result<(), HornedError> {
         match ev {
             Event::Text(t) => {
-                let decoded = self.reader.decoder().decode(t.as_ref())?.into_owned();
-                let pos = self.reader.buffer_position();
-                let norm = normalize_xml_eol_and_check_chars(&decoded, pos)?;
-                if norm.contains("]]>") {
+                // XmlGuardReader already validated UTF-8, XML 1.0 Chars, EOLs, and `]]>`.
+                if !t.as_ref().iter().all(|&b| is_xml_space(b)) {
                     return Err(invalid!(
-                        "Illegal `]]>` sequence in XML character data at {pos}"
-                    ));
-                }
-                if !norm.bytes().all(is_xml_space) {
-                    return Err(invalid!(
-                        "Unexpected character data or entity reference outside literal/IRI element at {pos}"
+                        "Unexpected character data or entity reference outside literal/IRI element at {}",
+                        self.reader.buffer_position()
                     ));
                 }
                 Ok(())
@@ -214,18 +210,52 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
         }
     }
 
+    fn read_resolved_event_kind_into<'b>(
+        &mut self,
+        buf: &'b mut Vec<u8>,
+    ) -> Result<(NsKind, Event<'b>), HornedError> {
+        self.empty_base = None;
+        self.last_was_empty = false;
+        let (kind, ev) = {
+            let (ns, ev) = self.reader.read_resolved_event_into(buf)?;
+            let kind = match ns {
+                Bound(ns) if ns.as_ref() == OWL.as_bytes() => NsKind::Owl,
+                Bound(_) => NsKind::ForeignBound,
+                ResolveResult::Unbound => NsKind::Unbound,
+                ResolveResult::Unknown(_) => {
+                    return Err(invalid!(
+                        "Unbound XML namespace prefix at {}",
+                        self.reader.buffer_position()
+                    ));
+                }
+            };
+            (kind, ev)
+        };
+        self.handle_event_state(&ev)?;
+        Ok((kind, ev))
+    }
+
     fn read_owl_event_into<'b>(
         &mut self,
         buf: &'b mut Vec<u8>,
     ) -> Result<(bool, Event<'b>), HornedError> {
-        self.empty_base = None;
-        self.last_was_empty = false;
-        let (in_owl, ev) = {
-            let (ns, ev) = self.reader.read_resolved_event_into(buf)?;
-            (is_owl(&ns), ev)
-        };
-        self.handle_event_state(&ev)?;
-        Ok((in_owl, ev))
+        let (kind, ev) = self.read_resolved_event_kind_into(buf)?;
+        Ok((kind == NsKind::Owl, ev))
+    }
+
+    fn skip_foreign_subtree(&mut self) -> Result<(), HornedError> {
+        let mut depth = 1usize;
+        let mut buf = Vec::new();
+        while depth > 0 {
+            let (_, ev) = self.read_resolved_event_kind_into(&mut buf)?;
+            match ev {
+                Event::Start(_) => depth += 1,
+                Event::End(_) => depth -= 1,
+                Event::Eof => return Err(error_eof(self)),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn read_raw_event_into<'b>(
@@ -253,7 +283,8 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
     bufread: R,
     build: &Build<A>,
 ) -> Result<(O, PrefixMapping), HornedError> {
-    let mut reader: NsReader<R> = NsReader::from_reader(bufread);
+    let mut reader: NsReader<XmlGuardReader<R>> =
+        NsReader::from_reader(XmlGuardReader::new(bufread));
     reader.config_mut().check_comments = true;
     let mut ont: O = Default::default();
     let mapping = PrefixMapping::default();
@@ -263,19 +294,16 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
         reader,
         build,
         mapping,
+        depth: 0,
         base_stack: Vec::new(),
         empty_base: None,
         last_was_empty: false,
-        seen_doctype: false,
-        seen_root: false,
-        entities: BTreeMap::new(),
-        entity_budget: EntityBudget::default(),
     };
 
     let mut seen_ontology = false;
     loop {
-        match r.read_owl_event_into(&mut buf)? {
-            (true, Event::Start(ref e)) | (true, Event::Empty(ref e)) => {
+        match r.read_resolved_event_kind_into(&mut buf)? {
+            (NsKind::Owl, Event::Start(ref e)) | (NsKind::Owl, Event::Empty(ref e)) => {
                 match e.local_name().as_ref() {
                     b"Ontology" => {
                         if seen_ontology {
@@ -340,7 +368,14 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
                     }
                 }
             }
-            (in_owl, Event::End(ref e)) if is_owl_name(in_owl, e, b"Ontology") => {
+            // Foreign-namespace extension elements are allowed directly under
+            // `<Ontology>` (a04 / A24); unknown OWL-namespace elements, unbound
+            // prefixes, and nested elements inside axioms/literals remain refused.
+            (NsKind::ForeignBound, Event::Empty(_)) if seen_ontology => {}
+            (NsKind::ForeignBound, Event::Start(_)) if seen_ontology => {
+                r.skip_foreign_subtree()?;
+            }
+            (NsKind::Owl, Event::End(ref e)) if e.local_name().as_ref() == b"Ontology" => {
                 break;
             }
             (_, Event::Eof) => {
@@ -476,10 +511,11 @@ fn get_full_iri_value_for<A: ForIRI, R: BufRead>(
     event: &BytesStart,
     iri_attr: &[u8],
 ) -> Result<Option<IRI<A>>, HornedError> {
-    Ok(r.get_attr_value_str(event, iri_attr)?.map(|st| {
-        let x = resolve_full_iri(r, Cow::Owned(st));
-        r.build.iri(x)
-    }))
+    let Some(st) = r.get_attr_value_cow(event, iri_attr)? else {
+        return Ok(None);
+    };
+    let x = resolve_full_iri(r, st);
+    Ok(Some(r.build.iri(x)))
 }
 
 /// Returns, if present, the abbreviated IRI included in the given attribute,
@@ -489,9 +525,9 @@ fn get_abbreviated_iri_value_for<A: ForIRI, R: BufRead>(
     event: &BytesStart,
     iri_attr: &[u8],
 ) -> Result<Option<IRI<A>>, HornedError> {
-    match r.get_attr_value_str(event, iri_attr)? {
+    match r.get_attr_value_cow(event, iri_attr)? {
         Some(st) => {
-            let x = expand_abbreviated_iri(r, Cow::Owned(st))?;
+            let x = expand_abbreviated_iri(r, st)?;
             Ok(Some(r.build.iri(x)))
         }
         None => Ok(None),
@@ -576,14 +612,6 @@ fn error_missing_element<A: ForIRI, R: BufRead>(tag: &[u8], r: &mut Read<A, R>) 
     }
 }
 
-fn is_owl(res: &ResolveResult) -> bool {
-    if let Bound(ns) = res {
-        ns.as_ref() == OWL.as_bytes()
-    } else {
-        false
-    }
-}
-
 fn is_owl_name(in_owl: bool, e: &BytesEnd, tag: &[u8]) -> bool {
     in_owl && e.local_name().as_ref() == tag
 }
@@ -651,15 +679,17 @@ from_start! {
                 match r.read_raw_event_into(&mut buf)? {
                     Event::End(ref event) if event.local_name().as_ref() == b"Literal" => break,
                     Event::Text(ref t) => {
-                        let decoded = r.reader.decoder().decode(t.as_ref())?.into_owned();
-                        let unescaped = r.expand_text(&decoded)?;
+                        let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                            invalid!("Invalid UTF-8 in XML literal at {}", r.reader.buffer_position())
+                        })?;
+                        let unescaped = r.expand_text(raw)?;
                         literal.push_str(&unescaped);
                     }
                     Event::CData(ref c) => {
-                        let decoded = r.reader.decoder().decode(c.as_ref())?.into_owned();
-                        let pos = r.reader.buffer_position();
-                        let norm = normalize_xml_eol_and_check_chars(&decoded, pos)?;
-                        literal.push_str(&norm);
+                        let raw = std::str::from_utf8(c.as_ref()).map_err(|_| {
+                            invalid!("Invalid UTF-8 in XML CDATA at {}", r.reader.buffer_position())
+                        })?;
+                        literal.push_str(raw);
                     }
                     Event::Comment(_) | Event::PI(_) => {}
                     Event::Start(ref unexpected) | Event::Empty(ref unexpected) => {
@@ -1649,15 +1679,17 @@ from_xml! {IRI, r, end,
                     let e = r.read_owl_event_into(&mut buf)?;
                     match e {
                         (_, Event::Text(ref t)) => {
-                            let decoded = r.reader.decoder().decode(t.as_ref())?.into_owned();
-                            let unescaped = r.expand_text(&decoded)?;
+                            let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                                invalid!("Invalid UTF-8 in XML IRI at {}", r.reader.buffer_position())
+                            })?;
+                            let unescaped = r.expand_text(raw)?;
                             text.push_str(&unescaped);
                         }
                         (_, Event::CData(ref c)) => {
-                            let decoded = r.reader.decoder().decode(c.as_ref())?.into_owned();
-                            let pos = r.reader.buffer_position();
-                            let norm = normalize_xml_eol_and_check_chars(&decoded, pos)?;
-                            text.push_str(&norm);
+                            let raw = std::str::from_utf8(c.as_ref()).map_err(|_| {
+                                invalid!("Invalid UTF-8 in XML CDATA at {}", r.reader.buffer_position())
+                            })?;
+                            text.push_str(raw);
                         }
                         (in_owl, Event::End(ref e))
                             if is_owl_name(in_owl, e, end) =>

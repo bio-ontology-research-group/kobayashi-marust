@@ -189,29 +189,6 @@ fn looks_like_turtle_iri_start(trimmed: &str) -> bool {
         && (inner.is_empty() || inner.contains([':', '/', '#']))
 }
 
-fn is_xml_qname(name: &[u8]) -> bool {
-    let Some(&first) = name.first() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == b'_' || first >= 0x80) {
-        return false;
-    }
-    let mut colons = 0usize;
-    for &b in name {
-        if b == b':' {
-            colons += 1;
-            if colons > 1 {
-                return false;
-            }
-        } else if b.is_ascii_whitespace()
-            || matches!(b, b'/' | b'#' | b'?' | b';' | b'@' | b'<' | b'>' | b'"' | b'\'')
-        {
-            return false;
-        }
-    }
-    name.last() != Some(&b':')
-}
-
 pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     if let Ok(value) = std::env::var("KM_INPUT_FORMAT") {
         if !value.eq_ignore_ascii_case("auto") {
@@ -266,69 +243,12 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     }
 }
 
-const MAX_SNIFF_XML_BYTES: u64 = 4 * 1024 * 1024;
-
 fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> {
     let file = File::open(path)?;
-    // Cap prolog sniffing so an adversarial multi-gigabyte DOCTYPE or comment
-    // cannot exhaust memory before the format-specific reader runs its budgets.
-    let mut reader = quick_xml::NsReader::from_reader(BufReader::new(file.take(MAX_SNIFF_XML_BYTES)));
-    reader.config_mut().check_comments = true;
-    let mut buf = Vec::new();
-    let mut saw_xml_prolog = false;
-    loop {
-        buf.clear();
-        match reader.read_resolved_event_into(&mut buf) {
-            Ok((_, quick_xml::events::Event::Decl(_)))
-            | Ok((_, quick_xml::events::Event::DocType(_)))
-            | Ok((_, quick_xml::events::Event::Comment(_)))
-            | Ok((_, quick_xml::events::Event::PI(_))) => {
-                saw_xml_prolog = true;
-            }
-            Ok((ns, quick_xml::events::Event::Start(ref e)))
-            | Ok((ns, quick_xml::events::Event::Empty(ref e))) => {
-                let local = e.local_name();
-                let ns_bytes = match ns {
-                    quick_xml::name::ResolveResult::Bound(n) => Some(n.into_inner()),
-                    _ => None,
-                };
-                if local.as_ref() == b"Ontology"
-                    && ns_bytes == Some(b"http://www.w3.org/2002/07/owl#".as_slice())
-                {
-                    let has_rdf_about = e.attributes().flatten().any(|attr| {
-                        let (ans, alocal) = reader.resolve_attribute(attr.key);
-                        alocal.as_ref() == b"about"
-                            && matches!(
-                                ans,
-                                quick_xml::name::ResolveResult::Bound(n)
-                                    if n.into_inner() == b"http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-                            )
-                    });
-                    return Ok(Some(if has_rdf_about {
-                        InputFormat::RdfXml
-                    } else {
-                        InputFormat::OwlXml
-                    }));
-                }
-                if local.as_ref() == b"RDF"
-                    && ns_bytes
-                        == Some(b"http://www.w3.org/1999/02/22-rdf-syntax-ns#".as_slice())
-                {
-                    return Ok(Some(InputFormat::RdfXml));
-                }
-                let has_xmlns = e.attributes().flatten().any(|attr| {
-                    let key = attr.key.as_ref();
-                    key == b"xmlns" || key.starts_with(b"xmlns:")
-                });
-                if is_xml_qname(e.name().as_ref()) && (saw_xml_prolog || has_xmlns) {
-                    return Ok(Some(InputFormat::RdfXml));
-                }
-                return Ok(None);
-            }
-            Ok((_, quick_xml::events::Event::Eof)) => return Ok(None),
-            Ok(_) => continue,
-            Err(_) => return Ok(None),
-        }
+    match horned_owl::io::xml_dtd::sniff_xml_root(BufReader::with_capacity(64 * 1024, file))? {
+        Some(horned_owl::io::xml_dtd::XmlRootKind::OwlXml) => Ok(Some(InputFormat::OwlXml)),
+        Some(horned_owl::io::xml_dtd::XmlRootKind::RdfXml) => Ok(Some(InputFormat::RdfXml)),
+        None => Ok(None),
     }
 }
 
