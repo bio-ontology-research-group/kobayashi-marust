@@ -274,18 +274,15 @@ fn a30_d05_data_abox_finite_range_clashes_with_lang_literal() {
     let j = km_json(&["classify", "--iris", "full"], &f5);
     assert_eq!(j["consistent"], false, "D5 classify: {j}");
 
-    // `km ofn --meta` must report abox_inconsistent = true (matching m5/a19).
+    // `km ofn <ont> --meta <meta>` must report abox_inconsistent = true (matching m5/a19).
     let meta_path = temp_file("d05_meta", "json", "");
-    let clauses_path = temp_file("d05_clauses", "json", "");
     let _c1 = Cleanup(meta_path.clone());
-    let _c2 = Cleanup(clauses_path.clone());
     let out = clean_km()
         .args([
             "ofn",
+            f5.to_str().unwrap(),
             "--meta",
             meta_path.to_str().unwrap(),
-            f5.to_str().unwrap(),
-            clauses_path.to_str().unwrap(),
         ])
         .output()
         .unwrap();
@@ -432,15 +429,17 @@ fn a30_d12_incremental_utf8_prefix_cr_comment_reuse_and_iris_cli_validation() {
             .map(|l| serde_json::from_str(l).unwrap())
             .collect();
         assert_eq!(lines.len(), 2, "{label}: {lines:?}");
-        assert_eq!(lines[0]["consistent"], true, "{label} rev1: {}", lines[0]);
-        assert_eq!(lines[1]["consistent"], true, "{label} rev2: {}", lines[1]);
+        assert_eq!(lines[0]["status"], "ok", "{label} rev1: {}", lines[0]);
+        assert_eq!(lines[1]["status"], "ok", "{label} rev2: {}", lines[1]);
+        assert_eq!(lines[0]["result"]["consistent"], true, "{label} rev1: {}", lines[0]);
+        assert_eq!(lines[1]["result"]["consistent"], true, "{label} rev2: {}", lines[1]);
         assert_ne!(
-            lines[1]["mode"].as_str(),
+            lines[1]["strategy"].as_str(),
             Some("full_classify"),
             "{label} rev2 lost incremental reuse: {}",
             lines[1]
         );
-        let subs2 = json_pair_set(&lines[1], "subsumptions");
+        let subs2 = json_pair_set(&lines[1]["result"], "subsumptions");
         assert_eq!(
             subs2,
             BTreeSet::from([
@@ -485,5 +484,67 @@ Ontology(<http://ex.org/p>\n\
         out.status.code().is_some(),
         "must not terminate via signal/panic: stderr={}",
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn a30_self_review_lenient_owx_schemeless_genid_and_rebound_owl_probes() {
+    // Real OBO/BioPortal OWX pattern (htn, BP-METADATA, MSV): delimiter-safe
+    // schemeless `<_:genid...>` IRIs refused strict (RC2) and classified lenient.
+    let owx = temp_file(
+        "genid_owx",
+        "owx",
+        r#"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/sr_genid">
+  <Declaration><Class IRI="http://ex.org/sr_genid#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/sr_genid#B"/></Declaration>
+  <Declaration><DataProperty IRI="_:genid-nodeid-1"/></Declaration>
+  <AnnotationPropertyDomain>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#comment"/>
+    <IRI>_:genid12140</IRI>
+  </AnnotationPropertyDomain>
+  <SubClassOf><Class IRI="http://ex.org/sr_genid#A"/><Class IRI="http://ex.org/sr_genid#B"/></SubClassOf>
+</Ontology>
+"#,
+    );
+    let _c1 = Cleanup(owx.clone());
+    km_expect_fail(&["classify", "--iris", "full"], &owx, 2);
+    let j = km_json(&["classify", "--lenient", "--unknown-datatypes=free", "--iris", "full"], &owx);
+    assert_eq!(j["consistent"], true, "lenient genid OWX: {j}");
+    assert!(
+        json_pair_set(&j, "subsumptions")
+            .contains(&("http://ex.org/sr_genid#A".into(), "http://ex.org/sr_genid#B".into())),
+        "lenient genid OWX missing A <= B: {j}"
+    );
+
+    // Rebound `owl:` prefix must not break `--data-properties` or `--properties` probes.
+    let rebound = temp_file(
+        "rebound_owl_probes",
+        "ofn",
+        "Prefix(:=<http://ex.org/rb#>)\n\
+Prefix(owl:=<http://evil.org/myowl#>)\n\
+Prefix(w3o:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://ex.org/rb>\n\
+  Declaration(Class(:A))\n\
+  Declaration(ObjectProperty(:r))\n\
+  Declaration(ObjectProperty(:s))\n\
+  Declaration(DataProperty(:dp1))\n\
+  Declaration(DataProperty(:dp2))\n\
+  SubObjectPropertyOf(w3o:topObjectProperty :r)\n\
+  SubObjectPropertyOf(:r :s)\n\
+  SubDataPropertyOf(:dp1 :dp2)\n\
+)\n",
+    );
+    let _c2 = Cleanup(rebound.clone());
+    let jp = km_json(&["classify", "--properties", "--data-properties", "--iris", "full"], &rebound);
+    assert_eq!(jp["consistent"], true, "rebound owl probes: {jp}");
+    assert!(
+        json_pair_set(&jp, "subdataproperties")
+            .contains(&("http://ex.org/rb#dp1".into(), "http://ex.org/rb#dp2".into())),
+        "rebound owl missing dp1 <= dp2: {jp}"
+    );
+    assert!(
+        json_str_set(&jp, "topproperties").contains("http://ex.org/rb#r"),
+        "rebound owl missing top property r: {jp}"
     );
 }
