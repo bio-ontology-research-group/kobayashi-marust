@@ -168,6 +168,13 @@ pub fn validate_lenient_iris(source: &str) -> Result<(), String> {
     validate_iri_cached_with_policy(source, true, true)
 }
 
+/// Whether `node_id` (`_:...`) is a legal OWL 2 Functional-Syntax `NodeID`
+/// (`SPARQL_BlankNodeLabel = "_:" ~ SPARQL_PnLocal`), using the exact same
+/// recognizer as the grammar validator.
+pub fn is_valid_ofn_node_id(node_id: &str) -> bool {
+    fast::is_valid_node_id(node_id)
+}
+
 /// Whether `iri` (`<...>`) is a valid RFC 3987 FullIRI token.
 pub fn full_iri_valid(iri: &str) -> bool {
     full_iri_accepted(iri, true)

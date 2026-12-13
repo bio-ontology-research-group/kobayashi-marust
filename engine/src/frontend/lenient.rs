@@ -108,31 +108,24 @@ fn fresh_skolem_anon_namespace(text: &str) -> String {
     super::fresh_iri::fresh_namespace(text, SKOLEM_ANON_PREFIX, "#")
 }
 
-/// Normalize OWLAPI-style non-standard URI blank-node tokens (such as
-/// `_:http://...#genid1`, where the local part begins with an RFC 3987 scheme
-/// `scheme:`) to deterministic fresh valid SPARQL blank-node labels (`_:km_bn_...`).
-/// Preserves co-reference across occurrences so logical axioms using these
-/// OWLAPI blank nodes are kept rather than dropped.
-fn normalize_owlapi_uri_blank_nodes(text: &str) -> Option<(String, usize)> {
-    normalize_owlapi_uri_blank_nodes_with_map(text).map(|(out, pairs)| (out, pairs.len()))
+/// Normalize any non-empty blank-node token (`_:...`) that fails the single
+/// canonical OWL 2 Functional-Syntax `NodeID` grammar
+/// (`km_owl_functional_syntax::is_valid_ofn_node_id`) — including OWLAPI URI
+/// blank nodes (`_:http://...#genid1`), slash/bang/trailing-dot/colon-hash IDs
+/// (`_:a/b`, `_:a!b`, `_:a.`, `_:1:2#3`) — to deterministic fresh valid SPARQL
+/// blank-node labels (`_:km_bn_...`). Preserves co-reference across occurrences
+/// so logical axioms using non-SPARQL blank nodes are never dropped.
+fn normalize_invalid_blank_nodes(text: &str) -> Option<(String, usize)> {
+    normalize_invalid_blank_nodes_with_map(text).map(|(out, pairs)| (out, pairs.len()))
 }
 
-fn normalize_owlapi_uri_blank_nodes_with_map(text: &str) -> Option<(String, Vec<(String, String)>)> {
+fn normalize_invalid_blank_nodes_with_map(text: &str) -> Option<(String, Vec<(String, String)>)> {
     if !text.contains("_:") {
         return None;
     }
-    let is_owlapi_uri_bnode = |tok: &str| -> bool {
-        let Some(local) = tok.strip_prefix("_:") else {
-            return false;
-        };
-        let Some((scheme, rest)) = local.split_once(':') else {
-            return false;
-        };
-        !rest.is_empty()
-            && scheme.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-            && scheme
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+    let is_invalid_nonempty_bnode = |tok: &str| -> bool {
+        tok.strip_prefix("_:").is_some_and(|local| !local.is_empty())
+            && !km_owl_functional_syntax::is_valid_ofn_node_id(tok)
     };
     let base = text.as_ptr() as usize;
     let mut map: BTreeMap<&str, String> = BTreeMap::new();
@@ -146,7 +139,7 @@ fn normalize_owlapi_uri_blank_nodes_with_map(text: &str) -> Option<(String, Vec<
         stem = format!("km_bn{salt}_");
     }
     for tok in sexpr::tokens(text) {
-        if !is_owlapi_uri_bnode(tok) {
+        if !is_invalid_nonempty_bnode(tok) {
             continue;
         }
         let next_idx = map.len() + 1;
@@ -627,13 +620,14 @@ fn rewrite_source_uncached(
         ));
     }
 
-    // 1d. Normalize OWLAPI-style URI blank-node IDs (`_:http://...#genid1`) to
-    // fresh valid SPARQL blank-node labels, preserving co-reference and logical
-    // axioms instead of dropping them as syntax errors.
-    if let Some((repaired, bnode_count)) = normalize_owlapi_uri_blank_nodes(&working) {
+    // 1d. Normalize any non-SPARQL non-empty blank-node IDs (`_:a/b`, `_:1:2#3`,
+    // `_:a.`, `_:a!b`, `_:http://...#genid1`) to fresh valid SPARQL blank-node
+    // labels using the single canonical OFN NodeID predicate, preserving
+    // co-reference and logical axioms instead of dropping them as syntax errors.
+    if let Some((repaired, bnode_count)) = normalize_invalid_blank_nodes(&working) {
         working = Cow::Owned(repaired);
         notes.push(format!(
-            "normalized {bnode_count} non-standard URI blank node ID(s)"
+            "normalized {bnode_count} non-standard blank node ID(s)"
         ));
     }
 
@@ -887,7 +881,7 @@ pub fn prepare_user_source_for_explain(text: &str) -> Result<ExplainPreparedSour
         repaired_pattern_tildes = true;
     }
 
-    if let Some((repaired, pairs)) = normalize_owlapi_uri_blank_nodes_with_map(&working) {
+    if let Some((repaired, pairs)) = normalize_invalid_blank_nodes_with_map(&working) {
         working = repaired;
         bnode_renames = pairs;
     }

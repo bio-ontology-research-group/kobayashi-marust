@@ -332,56 +332,6 @@ fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> 
     }
 }
 
-fn is_pn_chars_base(c: char) -> bool {
-    c.is_ascii_alphabetic()
-        || ('\u{00C0}'..='\u{00D6}').contains(&c)
-        || ('\u{00D8}'..='\u{00F6}').contains(&c)
-        || ('\u{00F8}'..='\u{02FF}').contains(&c)
-        || ('\u{0370}'..='\u{037D}').contains(&c)
-        || ('\u{037F}'..='\u{1FFF}').contains(&c)
-        || ('\u{200C}'..='\u{200D}').contains(&c)
-        || ('\u{2070}'..='\u{218F}').contains(&c)
-        || ('\u{2C00}'..='\u{2FEF}').contains(&c)
-        || ('\u{3001}'..='\u{D7FF}').contains(&c)
-        || ('\u{F900}'..='\u{FDCF}').contains(&c)
-        || ('\u{FDF0}'..='\u{FFFD}').contains(&c)
-        || ('\u{10000}'..='\u{EFFFF}').contains(&c)
-}
-
-fn is_pn_chars_u(c: char) -> bool {
-    is_pn_chars_base(c) || c == '_'
-}
-
-fn is_pn_chars(c: char) -> bool {
-    is_pn_chars_u(c)
-        || c == '-'
-        || c.is_ascii_digit()
-        || c == '\u{00B7}'
-        || ('\u{0300}'..='\u{036F}').contains(&c)
-        || ('\u{203F}'..='\u{2040}').contains(&c)
-}
-
-fn is_sparql_pn_local(local: &str) -> bool {
-    let mut chars = local.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    if !(is_pn_chars_u(first) || first.is_ascii_digit()) {
-        return false;
-    }
-    let mut last_was_dot = false;
-    for c in chars {
-        if c == '.' {
-            last_was_dot = true;
-        } else if is_pn_chars(c) {
-            last_was_dot = false;
-        } else {
-            return false;
-        }
-    }
-    !last_was_dot
-}
-
 fn has_ofn_strict_forbidden_iri_char(iri: &str) -> bool {
     iri.chars().any(|c| {
         c.is_control()
@@ -424,33 +374,13 @@ fn is_safe_lang_for_ofn(lang: &str) -> bool {
         && oxilangtag::LanguageTag::parse(lang).is_ok()
 }
 
-fn is_safe_anon_id_for_ofn(node_id: &str, lenient: bool) -> bool {
-    let Some(local) = node_id.strip_prefix("_:") else {
-        return false;
-    };
-    if local.is_empty() {
-        return false;
-    }
-    if lenient {
-        // Must serialize as a single unbroken OFN atom (no delimiters, spaces,
-        // quotes, or control chars). `#` is allowed ONLY inside OWLAPI-style
-        // URI blank nodes (`_:scheme:...#genid1`) where `:` appears before `#`,
-        // matching `sexpr::Tokens::next` so `#` can never start a comment that
-        // eats the rest of the line.
-        let hash_ok = local
-            .split_once('#')
-            .is_none_or(|(before, _)| before.contains(':'));
-        hash_ok
-            && !node_id.chars().any(|c| {
-                c.is_control()
-                    || matches!(
-                        c,
-                        ' ' | '\t' | '\r' | '\n' | '(' | ')' | '<' | '>' | '"' | '=' | '^'
-                    )
-            })
-    } else {
-        is_sparql_pn_local(local)
-    }
+/// Single definition of a legal OFN blank-node ID, shared with the OFN grammar
+/// validator and the lenient pass (`km_owl_functional_syntax::is_valid_ofn_node_id`).
+/// Any non-SPARQL blank-node ID (e.g. `_:a/b`, `_:1:2#3`, `_:a.`, `_:a!b`,
+/// `_:a#b`, `_:http://...#genid1`) is refused in strict mode and consistently
+/// alpha-renamed in lenient mode so logical axioms are never dropped.
+fn is_safe_anon_id_for_ofn(node_id: &str) -> bool {
+    km_owl_functional_syntax::is_valid_ofn_node_id(node_id)
 }
 
 struct OfnLeafChecker<'a> {
@@ -499,7 +429,7 @@ impl Visit<RcStr> for OfnLeafChecker<'_> {
 
     fn visit_anonymous_individual(&mut self, anon: &AnonymousIndividual<RcStr>) {
         let id: &str = anon.as_ref();
-        if !is_safe_anon_id_for_ofn(id, self.lenient) {
+        if !is_safe_anon_id_for_ofn(id) {
             self.bad_anons.push(anon.0.clone());
         }
     }

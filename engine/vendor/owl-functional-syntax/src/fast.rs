@@ -53,6 +53,19 @@ struct P<'a> {
 
 type R = Option<()>;
 
+/// Single canonical definition of a legal OWL 2 Functional-Syntax blank-node
+/// identifier (`NodeID = SPARQL_BlankNodeLabel = "_:" ~ SPARQL_PnLocal`).
+pub fn is_valid_node_id(text: &str) -> bool {
+    let mut p = P {
+        text,
+        s: text.as_bytes(),
+        i: 0,
+        iris: SpellingSet::default(),
+        tags: SpellingSet::default(),
+    };
+    p.try_node_id() && p.i == p.s.len()
+}
+
 /// Recognize a complete `OntologyDocument`; `None` means "not decided here".
 pub fn recognize(text: &str) -> Option<Recognized<'_>> {
     let mut p = P { text, s: text.as_bytes(), i: 0, iris: SpellingSet::default(), tags: SpellingSet::default() };
