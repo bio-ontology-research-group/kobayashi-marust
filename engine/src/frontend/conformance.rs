@@ -314,7 +314,6 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
                 (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
         }
         grammar.map_err(Invalid)?;
-        check_no_hash_in_atoms(text).map_err(Invalid)?;
         if let (Some(t), Some(t2)) = (t, t2) {
             eprintln!("CONFORMANCE literal_datatypes={:.6} grammar={:.6}",
                 (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
@@ -397,7 +396,6 @@ fn check_source_uncached(text: &str) -> Result<(), String> {
     } else {
         km_owl_functional_syntax::validate(text)?;
     }
-    check_no_hash_in_atoms(text)?;
     let prefixes = prefixes(text)?;
     roles::check(text, &prefixes)?;
     anonymous::check(text, &prefixes)?;
@@ -418,27 +416,6 @@ fn check_source_uncached(text: &str) -> Result<(), String> {
 pub fn unknown_datatypes_free() -> bool {
     std::env::var("KM_UNKNOWN_DATATYPES").is_ok_and(|mode| mode == "free")
         || super::lenient::enabled()
-}
-
-/// Reject `#` embedded inside a bare atom (neither a `<...>` FullIRI nor a
-/// `"..."` quoted string). Because `sexpr::tokens` keeps `#` inside bare atoms
-/// so OWLAPI blank nodes like `_:http://...#genid1` stay balanced during
-/// lenient annotation stripping, any bare atom containing `#` that survives
-/// grammar validation (such as `:a#comment` with no separating whitespace)
-/// would be read differently by `sexpr` and the grammar validator; refusing it
-/// prevents any silent semantic mismatch.
-fn check_no_hash_in_atoms(text: &str) -> Result<(), String> {
-    if !text.contains('#') {
-        return Ok(());
-    }
-    for tok in tokens(text) {
-        if !tok.starts_with('<') && !tok.starts_with('"') && tok.contains('#') {
-            return Err(format!(
-                "invalid OWL 2 DL input: unexpected '#' inside token `{tok}` (separate comments from preceding tokens with whitespace)"
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// Reject use of the top data range as a literal datatype. OWL 2 Direct

@@ -49,12 +49,12 @@ const ATOM_END: u8 = 2;
 /// VT, FF and the bytes 0x85 and 0xA0; the last two occur inside the UTF-8
 /// encoding of characters such as `à` (C3 A0), so a bare word containing one
 /// was cut inside a character and the slice panicked. `ATOM_END` adds
-/// OWL 2 functional-syntax token delimiters `(`, `)`, `<`, `"`, `=`, `^`
+/// OWL 2 functional-syntax token delimiters `(`, `)`, `<`, `"`, `#`, `=`, `^`
 /// so adjacent terminals (`Prefix(p:=<...>)`, `SubClassOf(:A<http://b>)`,
-/// `"5"^^xsd:integer`, `"5"^^ xsd:integer`, `"5"^^<http://a(b)>`) tokenize
-/// consistently. `#` is intentionally NOT in `ATOM_END`: it starts a comment
-/// only at token start (outside IRIs, literals, abbreviated names, and OWLAPI
-/// blank-node IDs such as `_:http://...#genid1`).
+/// `:A#comment`, `_:b1#comment`, `"5"^^xsd:integer`, `"5"^^ xsd:integer`,
+/// `"5"^^<http://a(b)>`) tokenize identically to the W3C OWL 2 FSS grammar.
+/// Inside `Tokens::next`, `#` stays part of an atom only for OWLAPI-style URI
+/// blank-node IDs (`_:scheme:...#genid1`), which have a second `:` before `#`.
 const BYTE_CLASS: [u8; 256] = {
     let mut table = [0u8; 256];
     let mut b = 0;
@@ -63,7 +63,7 @@ const BYTE_CLASS: [u8; 256] = {
             table[b] = WHITESPACE | ATOM_END;
         } else if matches!(
             b as u8,
-            b'(' | b')' | b'<' | b'"' | b'=' | b'^'
+            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
         ) {
             table[b] = ATOM_END;
         }
@@ -170,9 +170,24 @@ impl<'a> Iterator for Tokens<'a> {
                 self.i = i;
                 return Some(&self.text[start..i]);
             }
-            // atom: [^\s()]+
+            // atom: stops at ATOM_END (including '#'), except inside OWLAPI-style
+            // URI blank-node IDs (`_:scheme:...#genid1`) where `:` already appeared
+            // after `_:` (impossible in any valid SPARQL BLANK_NODE_LABEL).
             let start = i;
-            while i < n && BYTE_CLASS[bytes[i] as usize] & ATOM_END == 0 {
+            while i < n {
+                let b = bytes[i];
+                if BYTE_CLASS[b as usize] & ATOM_END != 0 {
+                    if b == b'#'
+                        && i > start + 2
+                        && bytes[start] == b'_'
+                        && bytes[start + 1] == b':'
+                        && bytes[start + 2..i].contains(&b':')
+                    {
+                        i += 1;
+                        continue;
+                    }
+                    break;
+                }
                 i += 1;
             }
             self.i = i;
@@ -402,7 +417,7 @@ mod tests {
             assert_eq!(BYTE_CLASS[b as usize] & WHITESPACE != 0, space, "{b:#x}");
             assert_eq!(
                 BYTE_CLASS[b as usize] & ATOM_END != 0,
-                space || matches!(b, b'(' | b')' | b'<' | b'"' | b'=' | b'^'),
+                space || matches!(b, b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'),
                 "{b:#x}"
             );
         }
@@ -487,6 +502,14 @@ mod tests {
                 "\"note\"",
                 ")"
             ]
+        );
+        assert_eq!(
+            tokenize("SubClassOf(:A#comment\n:B)"),
+            vec!["SubClassOf", "(", ":A", ":B", ")"]
+        );
+        assert_eq!(
+            tokenize("ClassAssertion(owl:Nothing _:b1#c\n)"),
+            vec!["ClassAssertion", "(", "owl:Nothing", "_:b1", ")"]
         );
         assert_eq!(
             tokenize("SubClassOf(:A #comment\n:B)"),

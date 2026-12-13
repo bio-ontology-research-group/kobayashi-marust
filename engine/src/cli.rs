@@ -672,7 +672,7 @@ pub fn run_source_incremental() {
                 }
             }
             value if value.starts_with("--iris=") => {
-                let mode = value.trim_start_matches("--iris=");
+                let mode = value.strip_prefix("--iris=").unwrap_or("");
                 match crate::orchestrate::output_names::IriMode::parse(mode) {
                     Ok(crate::orchestrate::output_names::IriMode::Source) => {
                         std::env::set_var("KM_IRIS", "source");

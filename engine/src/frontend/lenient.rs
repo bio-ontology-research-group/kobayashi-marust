@@ -104,6 +104,65 @@ fn fresh_skolem_anon_namespace(text: &str) -> String {
     super::fresh_iri::fresh_namespace(text, SKOLEM_ANON_PREFIX, "#")
 }
 
+/// Normalize OWLAPI-style non-standard URI blank-node tokens (such as
+/// `_:http://...#genid1`, where the local part begins with an RFC 3987 scheme
+/// `scheme:`) to deterministic fresh valid SPARQL blank-node labels (`_:km_bn_...`).
+/// Preserves co-reference across occurrences so logical axioms using these
+/// OWLAPI blank nodes are kept rather than dropped.
+fn normalize_owlapi_uri_blank_nodes(text: &str) -> Option<(String, usize)> {
+    if !text.contains("_:") {
+        return None;
+    }
+    let is_owlapi_uri_bnode = |tok: &str| -> bool {
+        let Some(local) = tok.strip_prefix("_:") else {
+            return false;
+        };
+        let Some((scheme, rest)) = local.split_once(':') else {
+            return false;
+        };
+        !rest.is_empty()
+            && scheme.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+            && scheme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+    };
+    let base = text.as_ptr() as usize;
+    let mut map: BTreeMap<&str, String> = BTreeMap::new();
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    // Pick a prefix that does not appear anywhere in `text` so generated
+    // labels cannot collide with any existing blank node.
+    let mut stem = String::from("km_bn_");
+    let mut salt = 0usize;
+    while text.contains(stem.as_str()) {
+        salt += 1;
+        stem = format!("km_bn{salt}_");
+    }
+    for tok in sexpr::tokens(text) {
+        if !is_owlapi_uri_bnode(tok) {
+            continue;
+        }
+        let next_idx = map.len() + 1;
+        let replacement = map
+            .entry(tok)
+            .or_insert_with(|| format!("_:{stem}{next_idx}"))
+            .clone();
+        let start = tok.as_ptr() as usize - base;
+        edits.push((start, start + tok.len(), replacement));
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        out.push_str(&text[copied..start]);
+        out.push_str(&repl);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    Some((out, map.len()))
+}
+
 pub(crate) fn ontology_close_offset(text: &str) -> Option<usize> {
     let mut depth = 0usize;
     let mut previous: Option<&str> = None;
@@ -557,6 +616,16 @@ fn rewrite_source_uncached(
         ));
     }
 
+    // 1d. Normalize OWLAPI-style URI blank-node IDs (`_:http://...#genid1`) to
+    // fresh valid SPARQL blank-node labels, preserving co-reference and logical
+    // axioms instead of dropping them as syntax errors.
+    if let Some((repaired, bnode_count)) = normalize_owlapi_uri_blank_nodes(&working) {
+        working = Cow::Owned(repaired);
+        notes.push(format!(
+            "normalized {bnode_count} non-standard URI blank node ID(s)"
+        ));
+    }
+
     crate::orchestrate::timing_mark("lenient: before step 2");
     // 2. Record `rdfs:Literal`-typed literals and unknown datatypes accepted
     // under lenient mode (`conformance::unknown_datatypes_free` is enabled).
@@ -640,7 +709,7 @@ fn rewrite_source_uncached(
         if !missing.is_empty() {
             let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
             for (kind, iri) in missing {
-                if iri.is_empty() || iri.contains(['<', '>', '\r', '\n']) {
+                if iri.is_empty() || iri.contains(['>', '\r', '\n']) {
                     continue;
                 }
                 *counts.entry(kind).or_default() += 1;

@@ -123,7 +123,7 @@ const CLASS: [u8; 256] = {
             t[b] = WS | END;
         } else if matches!(
             b as u8,
-            b'(' | b')' | b'<' | b'"' | b'=' | b'^'
+            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
         ) {
             t[b] = END;
         }
@@ -184,7 +184,20 @@ fn lex(b: &[u8], mut i: usize) -> Option<(usize, usize)> {
             return Some((s, i.min(n)));
         }
         let s = i;
-        while i < n && CLASS[b[i] as usize] & END == 0 {
+        while i < n {
+            let byte = b[i];
+            if CLASS[byte as usize] & END != 0 {
+                if byte == b'#'
+                    && i > s + 2
+                    && b[s] == b'_'
+                    && b[s + 1] == b':'
+                    && b[s + 2..i].contains(&b':')
+                {
+                    i += 1;
+                    continue;
+                }
+                break;
+            }
             i += 1;
         }
         return Some((s, i));

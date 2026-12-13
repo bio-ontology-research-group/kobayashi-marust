@@ -249,27 +249,27 @@ fn explain_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--route=") => {
-                route = Some(value.trim_start_matches("--route=").to_string())
+                route = Some(value.strip_prefix("--route=").unwrap_or("").to_string())
             }
             value if value.starts_with("--max-axioms=") => {
-                max_axioms = parse_usize("--max-axioms", value.trim_start_matches("--max-axioms="))
+                max_axioms = parse_usize("--max-axioms", value.strip_prefix("--max-axioms=").unwrap_or(""))
             }
             value if value.starts_with("--max-checks=") => {
                 max_checks = Some(parse_usize(
                     "--max-checks",
-                    value.trim_start_matches("--max-checks="),
+                    value.strip_prefix("--max-checks=").unwrap_or(""),
                 ))
             }
             value if value.starts_with("--max-justifications=") => {
                 max_justifications = parse_usize(
                     "--max-justifications",
-                    value.trim_start_matches("--max-justifications="),
+                    value.strip_prefix("--max-justifications=").unwrap_or(""),
                 )
             }
             value if value.starts_with("--max-source-bytes=") => {
                 max_source_bytes = parse_usize(
                     "--max-source-bytes",
-                    value.trim_start_matches("--max-source-bytes="),
+                    value.strip_prefix("--max-source-bytes=").unwrap_or(""),
                 ) as u64
             }
             value if value.starts_with('-') => {
@@ -545,7 +545,7 @@ fn parse_multi_input_args<'a>(command: &str, rest: &'a [String]) -> Vec<&'a str>
                 std::env::set_var("KM_INPUT_FORMAT", format);
             }
             value if value.starts_with("--format=") => {
-                std::env::set_var("KM_INPUT_FORMAT", value.trim_start_matches("--format="));
+                std::env::set_var("KM_INPUT_FORMAT", value.strip_prefix("--format=").unwrap_or(""));
             }
             value if value.starts_with('-') => {
                 eprintln!("unknown {command} option: {value}");
@@ -885,7 +885,7 @@ fn classify_cmd(rest: &[String]) {
                     index += 1;
                     rest.get(index).map(String::as_str).unwrap_or("")
                 } else {
-                    rest[index].trim_start_matches("--iris=")
+                    rest[index].strip_prefix("--iris=").unwrap_or("")
                 };
                 iris = match orchestrate::output_names::IriMode::parse(value) {
                     Ok(mode) => mode,
@@ -896,7 +896,7 @@ fn classify_cmd(rest: &[String]) {
                 };
             }
             value if value.starts_with("--iris=") => {
-                eprintln!("--iris takes source or full, got {:?}", value.trim_start_matches("--iris="));
+                eprintln!("--iris takes source or full, got {:?}", value.strip_prefix("--iris=").unwrap_or(""));
                 exit(2);
             }
             "--lines" => lines = true,
@@ -911,12 +911,12 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--cbalg-checker=") => {
-                cbalg_checker = Some(value.trim_start_matches("--cbalg-checker=").to_string());
+                cbalg_checker = Some(value.strip_prefix("--cbalg-checker=").unwrap_or("").to_string());
             }
             "--realize" | "--realize=all" => realize = Some(orchestrate::realize::TypeMode::All),
             "--realize=direct" => realize = Some(orchestrate::realize::TypeMode::Direct),
             value if value.starts_with("--realize=") => {
-                eprintln!("--realize takes all or direct, got {:?}", value.trim_start_matches("--realize="));
+                eprintln!("--realize takes all or direct, got {:?}", value.strip_prefix("--realize=").unwrap_or(""));
                 exit(2);
             }
             "--properties" => properties = true,
@@ -934,7 +934,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--export-model=") => {
-                export_model = Some(value.trim_start_matches("--export-model=").to_string());
+                export_model = Some(value.strip_prefix("--export-model=").unwrap_or("").to_string());
             }
             "--export-model-budget" => {
                 index += 1;
@@ -951,7 +951,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--export-model-budget=") => {
-                let raw = value.trim_start_matches("--export-model-budget=");
+                let raw = value.strip_prefix("--export-model-budget=").unwrap_or("");
                 match raw.parse::<f64>() {
                     Ok(secs) if secs.is_finite() && secs > 0.0 => export_model_budget = Some(secs),
                     _ => {
@@ -969,7 +969,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--el-front-checker=") => {
-                el_front_checker = Some(value.trim_start_matches("--el-front-checker=").to_string());
+                el_front_checker = Some(value.strip_prefix("--el-front-checker=").unwrap_or("").to_string());
             }
             "--route" => {
                 index += 1;
@@ -980,7 +980,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--route=") => {
-                route = Some(value.trim_start_matches("--route="));
+                route = Some(value.strip_prefix("--route=").unwrap_or(""));
             }
             "--format" => {
                 index += 1;
@@ -991,7 +991,7 @@ fn classify_cmd(rest: &[String]) {
                 std::env::set_var("KM_INPUT_FORMAT", format);
             }
             value if value.starts_with("--format=") => {
-                std::env::set_var("KM_INPUT_FORMAT", value.trim_start_matches("--format="));
+                std::env::set_var("KM_INPUT_FORMAT", value.strip_prefix("--format=").unwrap_or(""));
             }
             // W7: datatypes outside the OWL 2 datatype map (see
             // `frontend::conformance::unknown_datatypes_free`).
