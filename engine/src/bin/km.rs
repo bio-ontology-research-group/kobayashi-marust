@@ -68,6 +68,9 @@ fn main() {
         // hidden debug subcommand: stdin {clauses, rbox?} -> TInput JSON (the
         // Phase-2 byte-identity gate vs engine/py/cb_to_ht.py)
         Some("cb_to_ht") => cb_to_ht_cmd(),
+        // hidden gate subcommand: verify that lenient mode never drops any
+        // logical axiom of a strict-valid ontology (counts by axiom head type).
+        Some("lenient-audit") => lenient_audit_cmd(&args[2..]),
         _ => {
             eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
@@ -587,6 +590,113 @@ fn parse_multi_input_args<'a>(command: &str, rest: &'a [String]) -> Vec<&'a str>
         index += 1;
     }
     onts
+}
+
+fn lenient_audit_cmd(rest: &[String]) {
+    strip_worker_only_environment("lenient-audit");
+    if rest.is_empty() {
+        eprintln!("usage: km lenient-audit <ontology> ...");
+        exit(2);
+    }
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut w = stdout.lock();
+    let mut any_violation = false;
+    for ont in rest {
+        let path = Path::new(ont);
+        let _synth_strict = kobayashi_marust::frontend::synthetic::enter_fresh();
+        std::env::remove_var("KM_LENIENT");
+        std::env::remove_var("KM_UNKNOWN_DATATYPES");
+        std::env::remove_var("KM_LENIENT_FULL_REPAIR");
+        std::env::remove_var("KM_LENIENT_SKIP_OPT_REWRITES");
+        let strict_text = match orchestrate::input::prepare(path)
+            .and_then(|p| std::fs::read_to_string(p.path()).map_err(Into::into))
+        {
+            Ok(s) => s,
+            Err(_) => {
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({"ont": ont, "strict_valid": false})
+                );
+                continue;
+            }
+        };
+        if kobayashi_marust::frontend::conformance::check_user_source(&strict_text).is_err() {
+            let _ = writeln!(
+                w,
+                "{}",
+                serde_json::json!({"ont": ont, "strict_valid": false})
+            );
+            continue;
+        }
+        let before = kobayashi_marust::frontend::lenient::logical_axiom_counts_by_type(&strict_text);
+
+        let _synth_lenient = kobayashi_marust::frontend::synthetic::enter_fresh();
+        std::env::set_var("KM_LENIENT", "1");
+        std::env::set_var("KM_UNKNOWN_DATATYPES", "free");
+        std::env::set_var("KM_LENIENT_FULL_REPAIR", "1");
+        std::env::set_var("KM_LENIENT_SKIP_OPT_REWRITES", "1");
+        let lenient_res: Result<(String, Vec<String>), String> =
+            orchestrate::input::prepare(path)
+                .map_err(|e| e.to_string())
+                .and_then(|p| std::fs::read_to_string(p.path()).map_err(|e| e.to_string()))
+                .and_then(|src| {
+                    kobayashi_marust::frontend::lenient::rewrite_source(&src)
+                        .map(|(cow, notes)| (cow.into_owned(), notes))
+                });
+        match lenient_res {
+            Ok((after_text, notes)) => {
+                let after = kobayashi_marust::frontend::lenient::logical_axiom_counts_by_type(&after_text);
+                let mut dropped: std::collections::BTreeMap<String, usize> =
+                    std::collections::BTreeMap::new();
+                for (kind, &b) in &before {
+                    let a = after.get(kind).copied().unwrap_or(0);
+                    if a < b {
+                        dropped.insert(kind.clone(), b - a);
+                    }
+                }
+                let ignored_axiom_notes: Vec<&String> = notes
+                    .iter()
+                    .filter(|n| n.starts_with("ignored ") && n.contains("axiom"))
+                    .collect();
+                let ok = dropped.is_empty() && ignored_axiom_notes.is_empty();
+                if !ok {
+                    any_violation = true;
+                }
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({
+                        "ont": ont,
+                        "strict_valid": true,
+                        "ok": ok,
+                        "before_total": before.values().sum::<usize>(),
+                        "after_total": after.values().sum::<usize>(),
+                        "dropped": dropped,
+                        "ignored_axiom_notes": ignored_axiom_notes,
+                    })
+                );
+            }
+            Err(err) => {
+                any_violation = true;
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({
+                        "ont": ont,
+                        "strict_valid": true,
+                        "ok": false,
+                        "error": err,
+                    })
+                );
+            }
+        }
+    }
+    let _ = w.flush();
+    if any_violation {
+        exit(1);
+    }
 }
 
 fn cb_to_ht_cmd() {

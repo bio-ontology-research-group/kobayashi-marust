@@ -213,33 +213,17 @@ fn a30_d01_owx_ofn_injection_blocked_and_lt_in_iri_handled() {
 
 #[test]
 fn a30_d02_d03_d07_d08_owx_dtd_entities_and_charrefs() {
-    // D2a: XML 1.0 §4.5 declaration-time char-ref (`<!ENTITY e1 "&#38;amp;">`)
-    // expands to `&amp;` -> `&`, equal to `<Literal>&amp;</Literal>` -> CONS (HermiT/expat).
-    let f2a = witness("d02a_owx_entity_charref_unsound_incons.owx");
-    for args in [
-        &["classify", "--iris", "full"][..],
-        &["classify", "--lenient", "--iris", "full"][..],
+    // D2a & D2b: Round 7 replaced DTD expansion budgets with a strict budget-free
+    // plain-string DTD policy (no `&` / `&#38;` nested entity references inside
+    // `<!ENTITY>` values). Both witnesses must be refused cleanly with RC3 in
+    // strict and lenient modes (never unsound INCONS or wrong IRI).
+    for name in [
+        "d02a_owx_entity_charref_unsound_incons.owx",
+        "d02b_owx_entity_charref_wrong_iri.owx",
     ] {
-        let j = km_json(args, &f2a);
-        assert_eq!(j["consistent"], true, "D2a {args:?}: {j}");
-    }
-
-    // D2b: `<!ENTITY ns "d02b#"><!ENTITY ref "&#38;ns;">` -> `http://ex.org/d02b#A <= #B` (HermiT/expat).
-    let f2b = witness("d02b_owx_entity_charref_wrong_iri.owx");
-    for args in [
-        &["classify", "--iris", "full"][..],
-        &["classify", "--lenient", "--iris", "full"][..],
-    ] {
-        let j = km_json(args, &f2b);
-        assert_eq!(j["consistent"], true, "D2b {args:?}: {j}");
-        assert_eq!(
-            json_pair_set(&j, "subsumptions"),
-            BTreeSet::from([(
-                "http://ex.org/d02b#A".to_string(),
-                "http://ex.org/d02b#B".to_string(),
-            )]),
-            "D2b {args:?}: {j}"
-        );
+        let f = witness(name);
+        km_expect_fail(&["classify", "--iris", "full"], &f, 3);
+        km_expect_fail(&["classify", "--lenient", "--iris", "full"], &f, 3);
     }
 
     // D8: Round 6 fail-closed DTD policy refuses ALL external entity declarations

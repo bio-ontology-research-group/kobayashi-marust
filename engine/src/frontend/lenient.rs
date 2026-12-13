@@ -827,6 +827,60 @@ fn rewrite_source_uncached(
 /// `closed_enumerations`, `data_rule_tables`, or `free_datatypes`) together
 /// with exact in-place rename tables so `km explain` maps every kept axiom back
 /// to the user's original source axiom.
+/// Count top-level logical axioms in an OWL 2 Functional-Syntax document by
+/// axiom head type (`SubClassOf`, `ClassAssertion`, `DLSafeRule`, etc.),
+/// excluding `Declaration`, `Import`, and annotation-only constructs.
+pub fn logical_axiom_counts_by_type(text: &str) -> BTreeMap<String, usize> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut toks = super::sexpr::tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if tok == "Ontology" && toks.peek() == Some(&"(") {
+            toks.next(); // consume '('
+            break;
+        }
+    }
+    let mut depth: usize = 1;
+    let mut prev_ident: Option<&str> = None;
+    for tok in toks {
+        match tok {
+            "(" => {
+                if depth == 1 {
+                    if let Some(head) = prev_ident.take() {
+                        if !matches!(
+                            head,
+                            "Import"
+                                | "Annotation"
+                                | "Declaration"
+                                | "AnnotationAssertion"
+                                | "SubAnnotationPropertyOf"
+                                | "AnnotationPropertyDomain"
+                                | "AnnotationPropertyRange"
+                        ) {
+                            *counts.entry(head.to_string()).or_default() += 1;
+                        }
+                    }
+                } else {
+                    prev_ident = None;
+                }
+                depth += 1;
+            }
+            ")" => {
+                prev_ident = None;
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {
+                if depth == 1 {
+                    prev_ident = Some(tok);
+                }
+            }
+        }
+    }
+    counts
+}
+
 pub struct ExplainPreparedSource {
     pub text: String,
     pub bnode_renames: Vec<(String, String)>,
