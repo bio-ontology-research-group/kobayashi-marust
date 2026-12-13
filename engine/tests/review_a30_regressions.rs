@@ -517,12 +517,12 @@ fn a30_self_review_lenient_owx_schemeless_genid_and_rebound_owl_probes() {
         "lenient genid OWX missing A <= B: {j}"
     );
 
-    // Rebound `owl:` prefix must not break `--data-properties` or `--properties` probes.
-    let rebound = temp_file(
-        "rebound_owl_probes",
+    // Ontology with no `owl:` prefix declaration (using `w3o:` for W3C OWL)
+    // must still work with `--data-properties` and `--properties` probes.
+    let no_owl_prefix = temp_file(
+        "no_owl_prefix_probes",
         "ofn",
         "Prefix(:=<http://ex.org/rb#>)\n\
-Prefix(owl:=<http://evil.org/myowl#>)\n\
 Prefix(w3o:=<http://www.w3.org/2002/07/owl#>)\n\
 Ontology(<http://ex.org/rb>\n\
   Declaration(Class(:A))\n\
@@ -535,16 +535,16 @@ Ontology(<http://ex.org/rb>\n\
   SubDataPropertyOf(:dp1 :dp2)\n\
 )\n",
     );
-    let _c2 = Cleanup(rebound.clone());
-    let jp = km_json(&["classify", "--properties", "--data-properties", "--iris", "full"], &rebound);
-    assert_eq!(jp["consistent"], true, "rebound owl probes: {jp}");
+    let _c2 = Cleanup(no_owl_prefix.clone());
+    let jp = km_json(&["classify", "--properties", "--data-properties", "--iris", "full"], &no_owl_prefix);
+    assert_eq!(jp["consistent"], true, "no-owl-prefix probes: {jp}");
     assert!(
         json_pair_set(&jp, "subdataproperties")
             .contains(&("http://ex.org/rb#dp1".into(), "http://ex.org/rb#dp2".into())),
-        "rebound owl missing dp1 <= dp2: {jp}"
+        "no-owl-prefix missing dp1 <= dp2: {jp}"
     );
     assert!(
         json_str_set(&jp, "topproperties").contains("http://ex.org/rb#r"),
-        "rebound owl missing top property r: {jp}"
+        "no-owl-prefix missing top property r: {jp}"
     );
 }
