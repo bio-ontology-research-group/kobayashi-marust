@@ -1553,7 +1553,11 @@ pub fn explain(
 
     let candidate = TempPath::new(".explain.ofn");
     let subset_out_of_fragment = std::cell::Cell::new(false);
+    let last_invalid_subset = std::cell::Cell::new(false);
+    let last_undecided_subset = std::cell::Cell::new(false);
     let verify_candidate = |source_text: String, allow_invalid_subset: bool| -> Result<bool, ExplainError> {
+        last_invalid_subset.set(false);
+        last_undecided_subset.set(false);
         std::fs::write(candidate.path(), source_text)?;
         let evidence = match super::classify_with_evidence_and_retries(
             cfg,
@@ -1563,10 +1567,12 @@ pub fn explain(
         ) {
             Ok(evidence) => evidence,
             Err(OrchestrateError::InvalidOntology(_)) if allow_invalid_subset => {
+                last_invalid_subset.set(true);
                 return Ok(false);
             }
             Err(OrchestrateError::OutOfFragment(_)) if allow_invalid_subset => {
                 subset_out_of_fragment.set(true);
+                last_undecided_subset.set(true);
                 return Ok(false);
             }
             Err(error) => return Err(ExplainError::Classify(error)),
@@ -1640,7 +1646,10 @@ pub fn explain(
             }
             // Verify subset minimality directly on the standalone justification by
             // removing each axiom in turn. `subsetMinimal: true` is ONLY set when
-            // every single-axiom removal has been confirmed non-entailing.
+            // every single-axiom removal has been confirmed non-entailing (or
+            // syntactically requires a remaining DatatypeDefinition in OWL 2 DL);
+            // any undecided (`OutOfFragment`) or unexpected invalid-subset error
+            // sets `subsetMinimal: false`.
             let mut subset_minimal = true;
             let mut shrunk = false;
             let mut idx = 0usize;
@@ -1657,6 +1666,26 @@ pub fn explain(
                         idx = 0;
                     }
                     Ok(false) => {
+                        if last_undecided_subset.get() {
+                            subset_minimal = false;
+                            break;
+                        }
+                        if last_invalid_subset.get() {
+                            let mut without_mask = vec![false; document.axioms.len()];
+                            for kept in &without {
+                                if let Some(pos) = document
+                                    .display_axioms
+                                    .iter()
+                                    .position(|a| a.ordinal == kept.ordinal)
+                                {
+                                    without_mask[pos] = true;
+                                }
+                            }
+                            if !document.has_dangling_datatype_def(&without_mask) {
+                                subset_minimal = false;
+                                break;
+                            }
+                        }
                         idx += 1;
                     }
                     Err(_) => {

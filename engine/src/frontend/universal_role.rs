@@ -245,6 +245,11 @@ struct Rewriter<'a> {
 }
 
 impl<'a> Rewriter<'a> {
+    fn is_builtin_top_token(&self, token: &str) -> bool {
+        super::fresh_iri::expand_token(token, &self.prefixes).as_deref()
+            == Some(OWL_TOP_OBJECT_PROPERTY_IRI)
+    }
+
     fn is_universal_token(&self, token: &str) -> bool {
         super::fresh_iri::expand_token(token, &self.prefixes)
             .is_some_and(|iri| self.universal_roles.contains(&iri))
@@ -303,7 +308,11 @@ impl<'a> Rewriter<'a> {
     fn visit(&mut self, node: &Node<'a>) -> Result<(), String> {
         match node {
             Node::Atom(token) => {
-                if self.is_universal_token(token) {
+                // Only `owl:topObjectProperty` itself is reserved and cannot be
+                // punned; user IRIs in `universal_roles` are valid in Class,
+                // Individual, DataProperty, Datatype, or Variable positions and
+                // are checked strictly in ObjectProperty positions below.
+                if self.is_builtin_top_token(token) {
                     return Err(format!(
                         "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
                         self.context(token)
@@ -318,6 +327,76 @@ impl<'a> Rewriter<'a> {
                 }
             }
             Node::List(head, _) if is_annotation_node(head) => {}
+            Node::List(
+                head @ ("DisjointObjectProperties"
+                | "AsymmetricObjectProperty"
+                | "IrreflexiveObjectProperty"
+                | "FunctionalObjectProperty"
+                | "InverseFunctionalObjectProperty"
+                | "ObjectHasSelf"
+                | "ObjectPropertyChain"),
+                args,
+            ) => {
+                let logical = logical_args(args);
+                for arg in &logical {
+                    if self.is_universal_expr(arg) || self.mentions_universal(arg) {
+                        return Err(format!(
+                            "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
+                            self.context(head)
+                        ));
+                    }
+                }
+            }
+            Node::List(head @ "ObjectInverseOf", args) => {
+                if self.is_universal_expr(node)
+                    || args.iter().any(|arg| self.is_universal_expr(arg))
+                {
+                    return Err(format!(
+                        "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
+                        self.context(head)
+                    ));
+                }
+                for arg in args {
+                    self.visit(arg)?;
+                }
+            }
+            Node::List(
+                head @ ("ObjectMinCardinality"
+                | "ObjectMaxCardinality"
+                | "ObjectExactCardinality"),
+                args,
+            ) => {
+                let logical = logical_args(args);
+                if logical
+                    .get(1)
+                    .is_some_and(|role| self.is_universal_expr(role))
+                {
+                    return Err(format!(
+                        "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
+                        self.context(head)
+                    ));
+                }
+                if let Some(filler) = logical.get(2) {
+                    self.visit(filler)?;
+                }
+            }
+            Node::List(head @ "HasKey", args) => {
+                let logical = logical_args(args);
+                if let Some(cls) = logical.first() {
+                    self.visit(cls)?;
+                }
+                if let Some(Node::List(_, ops)) = logical.get(1) {
+                    if ops.iter().any(|op| self.is_universal_expr(op)) {
+                        return Err(format!(
+                            "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
+                            self.context(head)
+                        ));
+                    }
+                }
+                if let Some(dps) = logical.get(2) {
+                    self.visit(dps)?;
+                }
+            }
             Node::List("SubObjectPropertyOf", args) => {
                 let logical = logical_args(args);
                 match logical.as_slice() {
@@ -890,5 +969,31 @@ mod tests {
         assert!(matches!(encoded.text, Cow::Borrowed(_)));
         assert!(encoded.hub_individual.is_none());
         assert!(encoded.hub_roles.is_empty());
+    }
+
+    #[test]
+    fn punned_universal_role_in_class_individual_and_data_positions_succeeds() {
+        let _test_env = crate::test_env::read();
+        let out = rewritten(
+            "Declaration(ObjectProperty(:p)) Declaration(Class(:p)) Declaration(NamedIndividual(:p)) \
+             Declaration(Class(:A)) Declaration(ObjectProperty(:r)) \
+             EquivalentObjectProperties(:p owl:topObjectProperty) \
+             SubClassOf(:p :A) ClassAssertion(:A :p) \
+             ObjectPropertyDomain(:p :p) \
+             SubClassOf(:A ObjectSomeValuesFrom(:r :p)) \
+             SubClassOf(:A ObjectSomeValuesFrom(:p :p)) \
+             ObjectPropertyAssertion(:r :p :p)",
+        );
+        assert!(!out.contains("topObjectProperty"), "{out}");
+        assert!(out.contains("SubClassOf(:p :A)"), "{out}");
+        assert!(out.contains("ClassAssertion(:A :p)"), "{out}");
+        assert!(out.contains(&format!("SubClassOf({THING} :p)")), "{out}");
+        assert!(out.contains("ObjectSomeValuesFrom(:r :p)"), "{out}");
+        assert!(out.contains("ObjectPropertyAssertion(:r :p :p)"), "{out}");
+        // Non-simple ObjectProperty position on a universal user role is still rejected.
+        let bad = "Prefix(:=<urn:t#>) Ontology(EquivalentObjectProperties(:p owl:topObjectProperty) DisjointObjectProperties(:p :r))";
+        assert!(encode(bad).is_err());
+        let bad_card = "Prefix(:=<urn:t#>) Ontology(EquivalentObjectProperties(:p owl:topObjectProperty) SubClassOf(:A ObjectMinCardinality(2 :p :B)))";
+        assert!(encode(bad_card).is_err());
     }
 }

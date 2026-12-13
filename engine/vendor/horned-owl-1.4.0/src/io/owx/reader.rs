@@ -243,13 +243,47 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
         Ok((kind == NsKind::Owl, ev))
     }
 
+    fn validate_foreign_attrs(&self, e: &BytesStart<'_>) -> Result<(), HornedError> {
+        for attr_res in e.attributes() {
+            let attr = attr_res.map_err(|err| {
+                invalid!(
+                    "Invalid XML attribute in extension element at {}: {err}",
+                    self.reader.buffer_position()
+                )
+            })?;
+            let raw = std::str::from_utf8(attr.value.as_ref()).map_err(|_| {
+                invalid!(
+                    "Invalid UTF-8 in extension attribute at {}",
+                    self.reader.buffer_position()
+                )
+            })?;
+            let _ = self.expand_attr(raw)?;
+        }
+        Ok(())
+    }
+
     fn skip_foreign_subtree(&mut self) -> Result<(), HornedError> {
         let mut depth = 1usize;
         let mut buf = Vec::new();
         while depth > 0 {
             let (_, ev) = self.read_resolved_event_kind_into(&mut buf)?;
             match ev {
-                Event::Start(_) => depth += 1,
+                Event::Start(ref e) => {
+                    self.validate_foreign_attrs(e)?;
+                    depth += 1;
+                }
+                Event::Empty(ref e) => {
+                    self.validate_foreign_attrs(e)?;
+                }
+                Event::Text(ref t) => {
+                    let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                        invalid!(
+                            "Invalid UTF-8 in extension text at {}",
+                            self.reader.buffer_position()
+                        )
+                    })?;
+                    let _ = self.expand_text(raw)?;
+                }
                 Event::End(_) => depth -= 1,
                 Event::Eof => return Err(error_eof(self)),
                 _ => {}
@@ -371,8 +405,11 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
             // Foreign-namespace extension elements are allowed directly under
             // `<Ontology>` (a04 / A24); unknown OWL-namespace elements, unbound
             // prefixes, and nested elements inside axioms/literals remain refused.
-            (NsKind::ForeignBound, Event::Empty(_)) if seen_ontology => {}
-            (NsKind::ForeignBound, Event::Start(_)) if seen_ontology => {
+            (NsKind::ForeignBound, Event::Empty(ref e)) if seen_ontology => {
+                r.validate_foreign_attrs(e)?;
+            }
+            (NsKind::ForeignBound, Event::Start(ref e)) if seen_ontology => {
+                r.validate_foreign_attrs(e)?;
                 r.skip_foreign_subtree()?;
             }
             (NsKind::Owl, Event::End(ref e)) if e.local_name().as_ref() == b"Ontology" => {

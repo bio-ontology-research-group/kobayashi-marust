@@ -404,11 +404,16 @@ pub fn parse_doctype_entities(
                 }
                 i += 1;
                 let decoded = decode_entity_value_one_pass(raw_val, pos)?;
-                // XML 1.0 §4.2 & §4.6: predefined entities retain their fixed
-                // meaning; for all other entities the first declaration wins.
-                if !matches!(name, "amp" | "lt" | "gt" | "quot" | "apos")
-                    && !entities.contains_key(name)
-                {
+                // XML 1.0 §4.2 & §4.6: refuse redeclaring predefined entities
+                // (`amp`, `lt`, `gt`, `quot`, `apos`) so all downstream XML
+                // parsers agree with expat; for all other entities the first
+                // declaration wins.
+                if matches!(name, "amp" | "lt" | "gt" | "quot" | "apos") {
+                    return Err(invalid!(
+                        "Redeclaring predefined XML entity `{name}` in DOCTYPE is not supported at {pos}"
+                    ));
+                }
+                if !entities.contains_key(name) {
                     entities.insert(name.to_string(), decoded);
                 }
                 continue;
@@ -654,6 +659,7 @@ enum ScanState {
         return_prolog: bool,
         target: Vec<u8>,
         in_target: bool,
+        must_close: bool,
         prev_q: bool,
     },
     /// Inside `<!DOCTYPE ...>` in prolog (bounded by `MAX_DOCTYPE_BYTES`).
@@ -908,6 +914,7 @@ impl XmlStreamValidator {
                             return_prolog: in_prolog,
                             target: Vec::with_capacity(16),
                             in_target: true,
+                            must_close: false,
                             prev_q: false,
                         };
                         return Ok(());
@@ -988,6 +995,7 @@ impl XmlStreamValidator {
                 return_prolog,
                 mut target,
                 in_target,
+                must_close,
                 prev_q,
             } => {
                 if in_target {
@@ -1004,6 +1012,7 @@ impl XmlStreamValidator {
                             return_prolog,
                             target,
                             in_target: false,
+                            must_close: b == b'?',
                             prev_q: b == b'?',
                         };
                         return Ok(());
@@ -1016,9 +1025,16 @@ impl XmlStreamValidator {
                         return_prolog,
                         target,
                         in_target: true,
+                        must_close: false,
                         prev_q: false,
                     };
                     return Ok(());
+                }
+                if must_close && b != b'>' {
+                    return Err(invalid_io(format!(
+                        "Invalid XML processing instruction: missing whitespace after target at {}",
+                        self.bytes_seen
+                    )));
                 }
                 if prev_q && b == b'>' {
                     self.state = if return_prolog {
@@ -1032,6 +1048,7 @@ impl XmlStreamValidator {
                     return_prolog,
                     target,
                     in_target: false,
+                    must_close: false,
                     prev_q: b == b'?',
                 };
                 Ok(())
@@ -1854,6 +1871,7 @@ mod tests {
             "<!DOCTYPE Ontology [ <?pi x?> ]><Ontology/>",
             "<!DOCTYPE Ontology SYSTEM \"http://ex.org/a.dtd\"><Ontology/>",
             "<!DOCTYPE Ontology [ <!ENTITY a SYSTEM \"file:///etc/passwd\"> ]><Ontology/>",
+            "<!DOCTYPE Ontology [ <!ENTITY lt \"foo\"> ]><Ontology/>",
             "<!DOCTYPE Ontology [] trailing><Ontology/>",
         ];
         for case in bad_cases {
@@ -1892,6 +1910,7 @@ mod tests {
             "<?xml version=\"1.0\" bogus=\"1\"?><r/>",
             "<?xml ?><r/>",
             "<?xMl ok?><r/>",
+            "<?pi?foo?><r/>",
             "<r><!-- a -- b --></r>",
             "<r><!---></r>",
             "<r><!-----></r>",
@@ -1904,8 +1923,9 @@ mod tests {
         assert!(read_guarded(b"<r a=\"x]]>y\"/>").is_ok());
         // Empty comment `<!---->` is legal
         assert!(read_guarded(b"<r><!----></r>").is_ok());
-        // `<?xml-stylesheet ...?>` is a legal PI target
+        // `<?xml-stylesheet ...?>` and `<?pi?>` are legal PIs
         assert!(read_guarded(b"<?xml-stylesheet type=\"text/xsl\" href=\"a.xsl\"?><r/>").is_ok());
+        assert!(read_guarded(b"<?pi?><r/>").is_ok());
     }
 
     #[test]
