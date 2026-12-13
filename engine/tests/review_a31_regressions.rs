@@ -855,9 +855,13 @@ fn a31_s5_s6_s7_s8_s9_witnesses_and_grammar_edges() {
     let _cb2 = Cleanup(f_ttl_bom.clone());
     assert_eq!(km_json(&["classify", "--iris", "full"], &f_ttl_bom)["consistent"], true);
 
-    let mut owx_pad = vec![b' '; 10_000];
+    // Valid XML 1.0 prolog padding (> 8 KiB comment after `<?xml ...?>`) before `<Ontology>`
+    // in a `.owl` file must sniff as OWL/XML (note: leading whitespace BEFORE `<?xml ...?>`
+    // violates XML 1.0 §2.8 and is refused in Round 7 as `a14_owx_xmldecl_leading_space.owx`).
+    let mut owx_pad = b"<?xml version=\"1.0\"?>\n<!-- ".to_vec();
+    owx_pad.extend(std::iter::repeat(b' ').take(10_000));
     owx_pad.extend_from_slice(
-        br#"<?xml version="1.0"?><Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/pad"><Declaration><Class IRI="http://ex.org/pad#A"/></Declaration></Ontology>"#,
+        br#" --><Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/pad"><Declaration><Class IRI="http://ex.org/pad#A"/></Declaration></Ontology>"#,
     );
     let f_owx_pad = temp_file("s6_pad_owx", "owl", &owx_pad);
     let _cb3 = Cleanup(f_owx_pad.clone());

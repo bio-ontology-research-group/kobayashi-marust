@@ -279,7 +279,38 @@ Ontology(<http://ex.org/c3>
             &[
                 "TOPPROP\thttp://ex.org/c#r1",
                 "TOPPROP\thttp://ex.org/c#r2",
+            ],
+        ),
+        (
+            "c_sub_bot_plus_top",
+            r#"Prefix(:=<http://ex.org/c#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/c3b>
+  Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) Declaration(ObjectProperty(:b))
+  EquivalentObjectProperties(owl:topObjectProperty :r1)
+  SubObjectPropertyOf(:r1 :r2)
+  SubObjectPropertyOf(:b owl:bottomObjectProperty)
+)"#,
+            &[
+                "TOPPROP\thttp://ex.org/c#r1",
+                "TOPPROP\thttp://ex.org/c#r2",
                 "BOTPROP\thttp://ex.org/c#b",
+            ],
+        ),
+        (
+            "c_punned_universal_role_in_class_and_ind",
+            r#"Prefix(:=<http://ex.org/c#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/c3c>
+  Declaration(ObjectProperty(:p)) Declaration(Class(:p)) Declaration(NamedIndividual(:p))
+  Declaration(Class(:A))
+  EquivalentObjectProperties(owl:topObjectProperty :p)
+  SubClassOf(:p :A)
+  ClassAssertion(:p :p)
+)"#,
+            &[
+                "TOPPROP\thttp://ex.org/c#p",
+                "SUB\thttp://ex.org/c#p\thttp://ex.org/c#A",
             ],
         ),
         (
@@ -344,17 +375,20 @@ fn a33_area_e_explain_punned_datatype_definition_minimality() {
             );
             let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
             assert_eq!(v["status"], "entailed", "{name} {extra:?}: {v}");
-            assert_eq!(v["subsetMinimal"], true, "{name} {extra:?}: {v}");
-            let axioms = v["axioms"].as_array().unwrap();
+            assert_eq!(v["oracleSubsetMinimal"], true, "{name} {extra:?}: {v}");
+            let just = &v["justifications"].as_array().unwrap()[0];
+            assert_eq!(just["subsetMinimal"], true, "{name} {extra:?}: {v}");
+            let axioms = just["axioms"].as_array().unwrap();
             assert_eq!(
                 axioms.len(),
                 expected_len,
                 "{name} {extra:?} must be strictly minimal ({expected_len} axioms): {v}"
             );
             assert!(
-                !axioms
-                    .iter()
-                    .any(|a| a.as_str().unwrap_or("").contains("DatatypeDefinition")),
+                !axioms.iter().any(|a| a["functionalSyntax"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("DatatypeDefinition")),
                 "{name} {extra:?} leaked irrelevant DatatypeDefinition: {v}"
             );
         }
