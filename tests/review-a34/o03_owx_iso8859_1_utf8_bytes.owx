@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" ontologyIRI="http://ex.org/w2">
+  <Declaration><DataProperty IRI="http://ex.org/w2#p"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/w2#a"/></Declaration>
+  <FunctionalDataProperty><DataProperty IRI="http://ex.org/w2#p"/></FunctionalDataProperty>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/w2#p"/><NamedIndividual IRI="http://ex.org/w2#a"/><Literal>é</Literal></DataPropertyAssertion>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/w2#p"/><NamedIndividual IRI="http://ex.org/w2#a"/><Literal>&#xC3;&#xA9;</Literal></DataPropertyAssertion>
+</Ontology>

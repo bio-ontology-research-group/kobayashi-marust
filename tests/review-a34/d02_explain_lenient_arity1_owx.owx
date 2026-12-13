@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" ontologyIRI="http://ex.org/w2">
+  <Declaration><Class IRI="http://ex.org/w2#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/w2#B"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/w2#C"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/w2#D"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/w2#A"/><Class IRI="http://ex.org/w2#B"/></SubClassOf>
+  <SubClassOf><Class IRI="http://ex.org/w2#C"/><ObjectUnionOf><Class IRI="http://ex.org/w2#D"/></ObjectUnionOf></SubClassOf>
+</Ontology>
