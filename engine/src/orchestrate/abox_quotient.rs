@@ -501,6 +501,8 @@ const DECLINED_KEYWORDS: &[&str] = &[
 const UNIVERSAL_ROLES: &[&str] = &[
     "<http://www.w3.org/2002/07/owl#topObjectProperty>",
     "<http://www.w3.org/2002/07/owl#topDataProperty>",
+    "<http://www.w3.org/2002/07/owl#bottomObjectProperty>",
+    "<http://www.w3.org/2002/07/owl#bottomDataProperty>",
 ];
 /// Datatypes whose membership of an `xsd:string` value depends on the value.
 const STRING_DERIVED: &[&str] = &[

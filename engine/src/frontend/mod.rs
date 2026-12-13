@@ -819,6 +819,7 @@ fn existential_witness_abox_projection(
     use syntax::{Axiom, Concept, Role};
 
     if !profile.disjoint_union_abox_candidate
+        || profile.source.bottom_role_occurrences != 0
         || profile.source.abox_axioms == 0
         || profile.source.abox_axioms != profile.source.class_assertions
     {
@@ -956,6 +957,7 @@ fn inert_role_abox_probes(
         // than syntax::Axiom values, so reject them explicitly here.
         || source.domain_axioms != 0
         || source.range_axioms != 0
+        || source.bottom_role_occurrences != 0
         || (profile.expressivity.universal_role && !universal_role_elided)
         || profile.expressivity.datatype
         || profile.expressivity.grounding
@@ -1098,6 +1100,20 @@ fn inert_role_abox_probes(
         if !changed {
             break;
         }
+    }
+
+    if active_roles.iter().any(|r| {
+        matches!(
+            r.as_str(),
+            "owl:bottomObjectProperty"
+                | "http://www.w3.org/2002/07/owl#bottomObjectProperty"
+                | "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
+        )
+    }) {
+        if debug {
+            eprintln!("KM_DEBUG_INERT_ABOX decline=bottom-object-property");
+        }
+        return None;
     }
 
     let mut observable: Vec<String> = active_roles.intersection(&read_roles).cloned().collect();

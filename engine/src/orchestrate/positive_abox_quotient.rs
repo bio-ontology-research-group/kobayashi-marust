@@ -56,6 +56,12 @@ const UNSAFE_SOURCE_KEYWORDS: &[&str] = &[
     "HasKey",
     "DLSafeRule",
     "Import",
+    "bottomObjectProperty",
+    "bottomDataProperty",
+    "topObjectProperty",
+    "topDataProperty",
+    "owl:Nothing",
+    "owl#Nothing",
 ];
 
 /// Cheap source-feature gate.  Reading and rewriting every large ontology

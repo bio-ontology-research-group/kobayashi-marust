@@ -327,6 +327,23 @@ fn is_top_data_property(property: &str) -> bool {
         || raw == "<http://www.w3.org/2002/07/owl#topDataProperty>"
 }
 
+fn is_bottom_data_property(property: &str) -> bool {
+    let raw = property.trim();
+    raw == "owl:bottomDataProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
+}
+
+fn is_bottom_object_property(property: &str) -> bool {
+    let raw = property.trim();
+    raw == "owl:bottomObjectProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
+}
+
+fn is_nothing_class(class: &str) -> bool {
+    let raw = class.trim();
+    raw == "owl:Nothing" || raw == "<http://www.w3.org/2002/07/owl#Nothing>"
+}
+
 /// Union-find over interned individual ids (path-halving).
 struct Uf {
     parent: Vec<u32>,
@@ -861,8 +878,10 @@ impl<'a> DataAbox<'a> {
         out
     }
 
-    /// Reflexive-transitive supers of role `p` under simple `SubObjectPropertyOf`.
-    fn role_supers(&self, p: &'a str) -> Vec<&'a str> {
+    /// Reflexive-transitive supers of role `p` under simple `SubObjectPropertyOf`,
+    /// `InverseObjectProperties`, and symmetry (sufficient to detect reachability
+    /// of `owl:bottomObjectProperty`, because an inverse of an empty role is empty).
+    fn role_supers_with_inverses(&self, p: &'a str) -> Vec<&'a str> {
         let mut seen: HashSet<&str> = HashSet::default();
         let mut out = vec![p];
         seen.insert(p);
@@ -874,6 +893,16 @@ impl<'a> DataAbox<'a> {
                         out.push(t);
                         stack.push(t);
                     }
+                }
+            }
+            for &(l, r) in &self.inverses {
+                if l == x && seen.insert(r) {
+                    out.push(r);
+                    stack.push(r);
+                }
+                if r == x && seen.insert(l) {
+                    out.push(l);
+                    stack.push(l);
                 }
             }
         }
@@ -1069,6 +1098,19 @@ impl<'a> DataAbox<'a> {
             || self.global_omission_unsafe
             || self.assertions.is_empty()
             || !self.functional.is_empty()
+            || self
+                .ranges
+                .keys()
+                .chain(self.domains.keys())
+                .chain(self.supers.keys())
+                .chain(self.supers.values().flatten())
+                .chain(self.unsupported_properties.iter())
+                .any(|p| is_bottom_data_property(p) || is_top_data_property(p))
+            || self
+                .domains
+                .values()
+                .flatten()
+                .any(|c| is_nothing_class(c))
         {
             return false;
         }
@@ -1081,10 +1123,11 @@ impl<'a> DataAbox<'a> {
                         None => return false,
                     };
                     let supers = self.all_supers(property);
-                    if supers
-                        .iter()
-                        .any(|p| self.unsupported_properties.contains(p))
-                    {
+                    if supers.iter().any(|p| {
+                        is_bottom_data_property(p)
+                            || is_top_data_property(p)
+                            || self.unsupported_properties.contains(p)
+                    }) {
                         return false;
                     }
                     let ranges_hold = supers.iter().all(|p| {
@@ -1160,11 +1203,14 @@ impl<'a> DataAbox<'a> {
             || self.assertions.len() > 256
             || !self.supers.is_empty()
             || !self.dmax1.is_empty()
-            || self.functional.iter()
+            || self
+                .functional
+                .iter()
                 .chain(self.ranges.keys())
                 .chain(self.domains.keys())
                 .chain(self.unsupported_properties.iter())
-                .any(|p| p.contains("topDataProperty") || p.contains("bottomDataProperty"))
+                .any(|p| is_top_data_property(p) || is_bottom_data_property(p))
+            || self.domains.values().flatten().any(|c| is_nothing_class(c))
         {
             return None;
         }
@@ -1173,10 +1219,8 @@ impl<'a> DataAbox<'a> {
             let literal = parse_lit(token, suffix)?;
             if !is_plain_string(&literal)
                 || self.unsupported_properties.contains(property)
-                || property == "owl:topDataProperty"
-                || property == "owl:bottomDataProperty"
-                || property == "<http://www.w3.org/2002/07/owl#topDataProperty>"
-                || property == "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
+                || is_top_data_property(property)
+                || is_bottom_data_property(property)
             {
                 return None;
             }
@@ -1249,6 +1293,29 @@ impl<'a> DataAbox<'a> {
     /// ranges, at-most-1 constraints, or `DifferentIndividuals`. Sound: every
     /// reported clash is an OWL 2 entailment; caps degrade to "not detected".
     pub fn is_inconsistent(&self) -> bool {
+        // Any data assertion on `owl:bottomDataProperty` (directly or via
+        // `SubDataPropertyOf`) contradicts `(owl:bottomDataProperty)^I = ∅`.
+        for &(property, ..) in &self.assertions {
+            if self
+                .all_supers(property)
+                .iter()
+                .any(|p| is_bottom_data_property(p))
+            {
+                return true;
+            }
+        }
+        // Any object property assertion on `owl:bottomObjectProperty` (directly
+        // or via `SubObjectPropertyOf` / `InverseObjectProperties`) contradicts
+        // `(owl:bottomObjectProperty)^I = ∅`.
+        for &(role, ..) in &self.oedges {
+            if self
+                .role_supers_with_inverses(role)
+                .iter()
+                .any(|r| is_bottom_object_property(r))
+            {
+                return true;
+            }
+        }
         // A range that is a user datatype defined as an empty range admits no
         // value, so any (possibly inherited) assertion on the property clashes.
         if !self.empty_datatypes.is_empty() {
