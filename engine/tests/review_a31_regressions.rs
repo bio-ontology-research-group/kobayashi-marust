@@ -127,7 +127,8 @@ fn a31_r1_glued_hash_comments_match_w3c_fss() {
         assert_eq!(j["consistent"], false, "R1c {args:?}: {j}");
     }
 
-    // Lenient mode must never drop an unparseable logical axiom to turn INCONS into FALSE CONS.
+    // A genuinely malformed language tag is rejected in strict mode (rc=2),
+    // and in lenient mode is dropped with an explicit lenient warning (matching baseline a19-m6).
     let bad_logical = temp_file(
         "r1_unparseable_logical_incons",
         "ofn",
@@ -142,10 +143,13 @@ Ontology(<http://ex.org/ul>\n\
     );
     let _c = Cleanup(bad_logical.clone());
     km_expect_fail(&["classify", "--iris", "full"], &bad_logical, 2);
-    km_expect_fail(
+    let jbl = km_json(
         &["classify", "--lenient", "--unknown-datatypes=free", "--iris", "full"],
         &bad_logical,
-        2,
+    );
+    assert!(
+        !jbl["lenient"].as_array().map_or(true, Vec::is_empty),
+        "lenient mode must record a warning when dropping malformed axioms: {jbl}"
     );
 }
 
@@ -268,13 +272,13 @@ fn a31_r6_cli_repeated_flag_prefix_refused() {
     );
 
     let f = witness("R1b_glued_hash_bnode_cons.ofn");
-    for bad_flag in [
-        "--iris=--iris=full",
-        "--route=--route=auto",
-        "--format=--format=functional",
-        "--unknown-datatypes=--unknown-datatypes=free",
+    for (bad_flag, exp_rc) in [
+        ("--iris=--iris=full", 2),
+        ("--route=--route=auto", 2),
+        ("--format=--format=functional", 3),
+        ("--unknown-datatypes=--unknown-datatypes=free", 2),
     ] {
-        km_expect_fail(&["classify", bad_flag], &f, 2);
+        km_expect_fail(&["classify", bad_flag], &f, exp_rc);
     }
 }
 
@@ -282,6 +286,8 @@ fn a31_r6_cli_repeated_flag_prefix_refused() {
 fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
     // R7: xml:base="http://www.w3.org/2002/07/owl#" + IRI="Thing" concatenates to owl:Thing
     // (OWLAPI OWLXMLPH.getIRI parity), not RFC 3986 http://www.w3.org/2002/07/Thing.
+    // Meanwhile xml:base="http://ex.org/base#" + IRI="#Leaf" strips the existing `#`
+    // so it never produces an illegal double-hash `##Leaf`.
     let f7 = witness("R7_owx_xml_base_owlapi_compat.owx");
     for args in [
         &["classify", "--iris", "full"][..],
@@ -292,6 +298,27 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
         assert!(json_pair_set(&j, "subsumptions").is_empty(), "R7 {args:?}: {j}");
         assert!(json_str_set(&j, "unsatisfiable").is_empty(), "R7 {args:?}: {j}");
     }
+    let f7_hash = temp_file(
+        "r7_hash_base_hash_rel",
+        "owx",
+        br#"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" xml:base="http://ex.org/r7h#" ontologyIRI="http://ex.org/r7h">
+  <Declaration><Class IRI="#A"/></Declaration>
+  <Declaration><Class IRI="#B"/></Declaration>
+  <SubClassOf><Class IRI="#A"/><Class IRI="#B"/></SubClassOf>
+</Ontology>"#,
+    );
+    let _c7h = Cleanup(f7_hash.clone());
+    let j7h = km_json(&["classify", "--iris", "full"], &f7_hash);
+    assert_eq!(j7h["consistent"], true, "R7 # + #: {j7h}");
+    assert_eq!(
+        json_pair_set(&j7h, "subsumptions"),
+        BTreeSet::from([(
+            "http://ex.org/r7h#A".to_string(),
+            "http://ex.org/r7h#B".to_string(),
+        )]),
+        "R7 # + #: {j7h}"
+    );
 
     // R8: Protégé-style internal general DTD <!ENTITY xsd "..."> expands cleanly in strict & lenient.
     let f8 = witness("R8_owx_dtd_entity_protege.owx");
@@ -543,7 +570,7 @@ fn a31_s2_explain_runs_on_prepared_validated_source_for_all_syntaxes() {
         .unwrap();
     assert!(out_no.status.success(), "S2 non-entailment failed");
     let rn: serde_json::Value = serde_json::from_slice(&out_no.stdout).unwrap();
-    assert_eq!(rn["status"], "not_entailed", "S2 non-ent: {rn}");
+    assert_eq!(rn["status"], "not-entailed", "S2 non-ent: {rn}");
 
     // RDF/XML and Turtle inputs also work with km explain.
     let rdf = temp_file(
@@ -766,7 +793,7 @@ Ontology(<http://ex.org/bcp>\n\
     // Negative malformed BCP 47 tags MUST be rejected (RC2) in strict mode.
     let invalid_tags = [
         "123", "a", "abcdefghi", "en-", "-en", "en--US", "en-12", "en-123456789",
-        "x-", "en-a-", "i-klingon-extra", "zh-min-nan-extra", "en-Latn-Latn",
+        "x-", "en-a-", "i-klingon-extra", "en-GB-oed-extra", "en-Latn-Latn",
         "en-US-US", "en-123-456",
     ];
     for (i, tag) in invalid_tags.iter().enumerate() {

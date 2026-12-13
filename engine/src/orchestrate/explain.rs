@@ -886,6 +886,18 @@ pub fn explain(
     }
     // Every candidate subset written below is serialized OWL functional syntax,
     // regardless of the original input syntax or any user `--format` flag.
+    // Restore the caller's `KM_INPUT_FORMAT` on exit so library callers and
+    // unit tests in the same process are never polluted.
+    struct InputFormatGuard(Option<std::ffi::OsString>);
+    impl Drop for InputFormatGuard {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(prev) => std::env::set_var("KM_INPUT_FORMAT", prev),
+                None => std::env::remove_var("KM_INPUT_FORMAT"),
+            }
+        }
+    }
+    let _input_format_guard = InputFormatGuard(std::env::var_os("KM_INPUT_FORMAT"));
     std::env::set_var("KM_INPUT_FORMAT", "functional");
     let document = SourceDocument::parse(&effective_source, options.max_axioms)?;
     let iri_resolver = IriResolver::from_source(&effective_source);

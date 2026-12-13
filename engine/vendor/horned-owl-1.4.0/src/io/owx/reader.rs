@@ -831,9 +831,10 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
                         let prefix = r.get_attr_value_str(e, b"name")?;
                         match (prefix, iri) {
                             (Some(p), Some(i)) => {
-                                let _ = r.mapping.add_prefix(&p, &i);
+                                let resolved = resolve_full_iri(&r, Cow::Owned(i));
+                                let _ = r.mapping.add_prefix(&p, resolved.as_ref());
                                 if p.is_empty() {
-                                    r.mapping.set_default(&i);
+                                    r.mapping.set_default(resolved.as_ref());
                                 }
                             }
                             (None, _) => {
@@ -894,7 +895,20 @@ fn resolve_full_iri_with_base<'a>(
         return val;
     }
     if let Some(base) = base {
-        return Cow::Owned(format!("{}{}", base.as_str(), val.as_ref()));
+        let base_str = base.as_str();
+        // Fragment-only (`#X`) and query-only (`?q`) references replace any
+        // existing `#...` (or `?...?#...`) suffix on `xml:base` per RFC 3986
+        // §5.2 so `xml:base="http://ex.org/a#"` + `IRI="#B"` never emits an
+        // illegal double-hash `##B`. Bare relative paths (`Thing`, `/MAMO_...`)
+        // use OWLAPI concatenation (`base + val`) for Protégé compatibility.
+        let prefix = if val.starts_with('#') {
+            base_str.split('#').next().unwrap_or(base_str)
+        } else if val.starts_with('?') {
+            base_str.split(['?', '#']).next().unwrap_or(base_str)
+        } else {
+            base_str
+        };
+        return Cow::Owned(format!("{prefix}{}", val.as_ref()));
     }
     val
 }

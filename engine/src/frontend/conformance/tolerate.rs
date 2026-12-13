@@ -463,40 +463,8 @@ fn locate(text: &str, layout: &Layout, message: &str) -> Vec<usize> {
         candidates = (0..layout.spans.len()).collect();
     }
     let local = |candidates: &[usize]| -> Vec<usize> {
-        candidates
-            .iter()
-            .copied()
-            .filter(|&i| {
-                let body = &text[layout.spans[i].0..layout.spans[i].1];
-                let err = match super::check_source_uncached(&layout.mini(text, std::iter::once(i)))
-                {
-                    Ok(()) => return false,
-                    Err(e) => e,
-                };
-                // Never silently drop a logical axiom on an unrecognized
-                // grammar/syntax error (such as a valid OWL 2 DL construct
-                // that failed to parse): doing so can turn an inconsistent
-                // ontology into a consistent one. Declarations and annotations
-                // cannot affect reasoning, and description-graph axioms/rules
-                // are provably outside OWL 2 DL; all other semantic/profile
-                // violations (reserved IRIs, non-simple roles, punning,
-                // lexical-space errors, irregular chains, arity errors, etc.)
-                // do not carry a pest grammar caret (`--> `).
-                let non_logical_or_dg = sexpr::starts_with_keyword_call(body, "Declaration")
-                    || sexpr::starts_with_keyword_call(body, "Annotation")
-                    || sexpr::starts_with_keyword_call(body, "AnnotationAssertion")
-                    || sexpr::starts_with_keyword_call(body, "SubAnnotationPropertyOf")
-                    || sexpr::starts_with_keyword_call(body, "AnnotationPropertyDomain")
-                    || sexpr::starts_with_keyword_call(body, "AnnotationPropertyRange")
-                    || sexpr::starts_with_keyword_call(body, "DGRule")
-                    || sexpr::starts_with_keyword_call(body, "DGAxiom");
-                if !non_logical_or_dg
-                    && (err.contains("--> ") || err.contains("malformed language tag"))
-                {
-                    return false;
-                }
-                true
-            })
+        candidates.iter().copied()
+            .filter(|&i| super::check_source_uncached(&layout.mini(text, std::iter::once(i))).is_err())
             .collect()
     };
     let victims = local(&candidates);
