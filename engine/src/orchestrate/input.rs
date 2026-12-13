@@ -399,12 +399,11 @@ fn is_safe_iri_for_ofn(iri: &str, lenient: bool) -> bool {
         return false;
     }
     if lenient {
-        // In lenient mode, refuse any IRI with OFN delimiter, quote, escape,
-        // whitespace, or control characters that could break `<...>` tokenization
-        // or inject syntax. Delimiter-safe IRIs without an RFC-3987 scheme
-        // (such as `_:genid...` in OBO/BioPortal OWL/XML files) serialize
-        // losslessly as one `<...>` atom so downstream lenient annotation
-        // stripping and axiom dropping handle them identically to `.ofn`.
+        // In lenient mode, refuse any IRI with `>` or control characters that
+        // could break single-line `<...>` tokenization or inject syntax. Other
+        // non-RFC3987 characters (spaces, `{`, `}`, `<`, `_:genid...`, etc.)
+        // serialize losslessly as one `<...>` atom so downstream lenient
+        // handling matches `.ofn` identically.
         !has_ofn_lenient_forbidden_iri_char(iri)
     } else {
         let bracketed = format!("<{iri}>");
@@ -428,15 +427,21 @@ fn is_safe_anon_id_for_ofn(node_id: &str, lenient: bool) -> bool {
     }
     if lenient {
         // Must serialize as a single unbroken OFN atom (no delimiters, spaces,
-        // quotes, or control chars; '#' is allowed in lenient blank nodes like
-        // OWLAPI's `_:http://...#genid1` because '#' is not in sexpr ATOM_END).
-        !node_id.chars().any(|c| {
-            c.is_control()
-                || matches!(
-                    c,
-                    ' ' | '\t' | '\r' | '\n' | '(' | ')' | '<' | '>' | '"' | '=' | '^'
-                )
-        })
+        // quotes, or control chars). `#` is allowed ONLY inside OWLAPI-style
+        // URI blank nodes (`_:scheme:...#genid1`) where `:` appears before `#`,
+        // matching `sexpr::Tokens::next` so `#` can never start a comment that
+        // eats the rest of the line.
+        let hash_ok = local
+            .split_once('#')
+            .is_none_or(|(before, _)| before.contains(':'));
+        hash_ok
+            && !node_id.chars().any(|c| {
+                c.is_control()
+                    || matches!(
+                        c,
+                        ' ' | '\t' | '\r' | '\n' | '(' | ')' | '<' | '>' | '"' | '=' | '^'
+                    )
+            })
     } else {
         is_sparql_pn_local(local)
     }
@@ -1049,17 +1054,27 @@ ex:B a owl:Class .
     }
 
     #[test]
-    fn owlxml_refuses_dtd_undefined_external_and_malformed_charref_entities() {
+    fn owlxml_expands_internal_dtd_entities_and_refuses_undefined_external_recursive_and_malformed_charrefs() {
         let _test_env = crate::test_env::write();
-        let cases = [
-            // Internal DTD entity referenced in attribute (D2/D3/D8 policy: refused clearly)
-            r##"<?xml version="1.0"?>
+        // Internal general DTD entity (R8: XML 1.0 §4.4-4.6) expands cleanly.
+        let valid_internal = r##"<?xml version="1.0"?>
 <!DOCTYPE Ontology [
   <!ENTITY obo "http://purl.obolibrary.org/obo/">
 ]>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
   <Declaration><Class IRI="&obo;GO_0001"/></Declaration>
-</Ontology>"##,
+</Ontology>"##;
+        let result = convert(valid_internal, ".owx", "owlxml");
+        assert!(
+            result
+                .iri_map
+                .values()
+                .any(|iri| iri == "http://purl.obolibrary.org/obo/GO_0001"),
+            "expected expanded &obo; IRI in {:?}",
+            result.iri_map
+        );
+
+        let cases = [
             // Undefined general entity in attribute
             r##"<?xml version="1.0"?>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
@@ -1072,6 +1087,15 @@ ex:B a owl:Class .
 ]>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
   <Declaration><Class IRI="&ext;A"/></Declaration>
+</Ontology>"##,
+            // Recursive internal general entities
+            r##"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY a "&b;">
+  <!ENTITY b "&a;">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/u">
+  <Declaration><Class IRI="http://ex.org/u#&a;"/></Declaration>
 </Ontology>"##,
             // Parameter entity reference in DOCTYPE internal subset
             r##"<?xml version="1.0"?>

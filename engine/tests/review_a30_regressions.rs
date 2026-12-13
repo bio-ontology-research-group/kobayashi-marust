@@ -196,28 +196,69 @@ fn a30_d01_owx_ofn_injection_blocked_and_lt_in_iri_handled() {
 }
 
 #[test]
-fn a30_d02_d03_d07_d08_owx_dtd_entities_and_charrefs_refused_cleanly() {
-    // D2a, D2b, D3, D8: DTD <!ENTITY> references are refused cleanly and instantly (RC3).
-    for name in [
-        "d02a_owx_entity_charref_unsound_incons.owx",
-        "d02b_owx_entity_charref_wrong_iri.owx",
-        "d03_owx_empty_entity_bomb_hang.owx",
-        "d08_owx_first_internal_then_external_entity.owx",
+fn a30_d02_d03_d07_d08_owx_dtd_entities_and_charrefs() {
+    // D2a: XML 1.0 §4.5 declaration-time char-ref (`<!ENTITY e1 "&#38;amp;">`)
+    // expands to `&amp;` -> `&`, equal to `<Literal>&amp;</Literal>` -> CONS (HermiT/expat).
+    let f2a = witness("d02a_owx_entity_charref_unsound_incons.owx");
+    for args in [
+        &["classify", "--iris", "full"][..],
+        &["classify", "--lenient", "--iris", "full"][..],
     ] {
-        let f = witness(name);
-        let start = Instant::now();
-        let err_s = km_expect_fail(&["classify", "--iris", "full"], &f, 3);
-        let err_l = km_expect_fail(&["classify", "--lenient", "--iris", "full"], &f, 3);
-        assert!(
-            start.elapsed().as_secs_f64() < 5.0,
-            "{name} took too long: {:?}",
-            start.elapsed()
-        );
-        assert!(
-            err_s.contains("entity") && err_l.contains("entity"),
-            "{name} must report unsupported entity: strict={err_s} lenient={err_l}"
+        let j = km_json(args, &f2a);
+        assert_eq!(j["consistent"], true, "D2a {args:?}: {j}");
+    }
+
+    // D2b: `<!ENTITY ns "d02b#"><!ENTITY ref "&#38;ns;">` -> `http://ex.org/d02b#A <= #B` (HermiT/expat).
+    let f2b = witness("d02b_owx_entity_charref_wrong_iri.owx");
+    for args in [
+        &["classify", "--iris", "full"][..],
+        &["classify", "--lenient", "--iris", "full"][..],
+    ] {
+        let j = km_json(args, &f2b);
+        assert_eq!(j["consistent"], true, "D2b {args:?}: {j}");
+        assert_eq!(
+            json_pair_set(&j, "subsumptions"),
+            BTreeSet::from([(
+                "http://ex.org/d02b#A".to_string(),
+                "http://ex.org/d02b#B".to_string(),
+            )]),
+            "D2b {args:?}: {j}"
         );
     }
+
+    // D8: XML 1.0 §4.2 first declaration wins (`foo` internal before `foo` external;
+    // external entity is never fetched) -> CONS (d08#A <= d08#B, matching HermiT/expat).
+    let f8 = witness("d08_owx_first_internal_then_external_entity.owx");
+    for args in [
+        &["classify", "--iris", "full"][..],
+        &["classify", "--lenient", "--iris", "full"][..],
+    ] {
+        let j = km_json(args, &f8);
+        assert_eq!(j["consistent"], true, "D8 {args:?}: {j}");
+        assert_eq!(
+            json_pair_set(&j, "subsumptions"),
+            BTreeSet::from([(
+                "http://ex.org/d08#A".to_string(),
+                "http://ex.org/d08#B".to_string(),
+            )]),
+            "D8 {args:?}: {j}"
+        );
+    }
+
+    // D3: empty-entity billion-laughs bomb must be refused cleanly and instantly (RC3).
+    let f3 = witness("d03_owx_empty_entity_bomb_hang.owx");
+    let start = Instant::now();
+    let err_s = km_expect_fail(&["classify", "--iris", "full"], &f3, 3);
+    let err_l = km_expect_fail(&["classify", "--lenient", "--iris", "full"], &f3, 3);
+    assert!(
+        start.elapsed().as_secs_f64() < 5.0,
+        "D3 took too long: {:?}",
+        start.elapsed()
+    );
+    assert!(
+        err_s.contains("entity") && err_l.contains("entity"),
+        "D3 must report entity expansion budget: strict={err_s} lenient={err_l}"
+    );
 
     // D7a & D7b: malformed XML 1.0 §4.1 char-refs and illegal XML 1.0 §2.2 control chars
     // must be refused at XML parsing (RC3) in both strict and lenient modes (HermiT/JFact ERR).
@@ -249,8 +290,10 @@ fn a30_d04_lenient_owlapi_bnode_with_hash_classifies_and_bare_hash_atom_refused(
         );
     }
 
-    // Ensure `#` glued directly onto a bare atom (like `:a#comment`) never silently
-    // misparses `:a` as `:a#comment` in strict mode.
+    // `#` glued directly onto a bare atom (like `:a#comment`) starts a comment
+    // per W3C OWL 2 FSS: `:a` is parsed as `:a` (never misparsed as `:a#comment`),
+    // so the two assertions refer to the same individual `:a` and derive INCONS
+    // in both strict and lenient modes.
     let glued_hash = temp_file(
         "d04_glued_hash_atom",
         "ofn",
@@ -264,7 +307,10 @@ Ontology(<http://ex.org/gh>\n\
 )\n",
     );
     let _c = Cleanup(glued_hash.clone());
-    km_expect_fail(&["classify", "--iris", "full"], &glued_hash, 2);
+    let jgh_s = km_json(&["classify", "--iris", "full"], &glued_hash);
+    assert_eq!(jgh_s["consistent"], false, "glued # strict must be INCONS: {jgh_s}");
+    let jgh_l = km_json(&["classify", "--lenient", "--iris", "full"], &glued_hash);
+    assert_eq!(jgh_l["consistent"], false, "glued # lenient must be INCONS: {jgh_l}");
 }
 
 #[test]
