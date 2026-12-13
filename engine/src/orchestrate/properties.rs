@@ -633,15 +633,45 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
     let filler = format!("{ns}filler");
     out.push_str(&format!("Declaration(Class(<{filler}>))\n"));
     probes.insert(filler.clone(), Probe::Filler);
+    let mut top_probe: Option<String> = None;
+    let mut syntactic_univ: BTreeSet<String> = BTreeSet::new();
     if shape.universal_possible {
         let top = format!("{ns}top");
         out.push_str(&format!(
             "Declaration(Class(<{top}>))\nEquivalentClasses(<{top}> ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> <{filler}>))\n"
         ));
-        probes.insert(top, Probe::Top);
+        probes.insert(top.clone(), Probe::Top);
+        top_probe = Some(top);
+        if text.contains("topObjectProperty") {
+            let mut top_nodes = Vec::new();
+            let mut parser = crate::frontend::sexpr::Parser::new(text);
+            while parser.peek() == Some("Prefix") {
+                if parser.parse().is_err() {
+                    break;
+                }
+            }
+            if parser.next_tok() == Some("Ontology") && parser.next_tok() == Some("(") {
+                while let Some(tok) = parser.peek() {
+                    if tok == ")" {
+                        break;
+                    }
+                    match parser.parse() {
+                        Ok(node @ Node::List(_, _)) => top_nodes.push(node),
+                        Ok(_) => {}
+                        Err(_) => break,
+                    }
+                }
+            }
+            let pref_vec = crate::frontend::fresh_iri::parse_prefixes(text);
+            syntactic_univ = crate::frontend::universal_role::syntactic_universal_object_properties(
+                &top_nodes,
+                &pref_vec,
+            );
+        }
     }
     for (index, token) in properties.iter().enumerate() {
         let name = resolved_name(token, &prefixes);
+        let is_univ = top_probe.is_some() && syntactic_univ.contains(&name);
         expressions.push(name.clone());
         expressions.push(format!("ObjectInverseOf({name})"));
         let inverse = format!("ObjectInverseOf({token})");
@@ -649,9 +679,19 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
         let wanted = if shape.inverse_free { &both[..1] } else { &both[..] };
         for (offset, expression) in wanted.iter().enumerate() {
             let probe = format!("{ns}some{}", 2 * index + offset);
-            out.push_str(&format!(
-                "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectSomeValuesFrom({expression} <{filler}>))\n"
-            ));
+            if is_univ {
+                // `r ≡ U` (and `r⁻ ≡ U`) holds in every model, so
+                // `P_r ≡ ∃r.Filler ≡ ∃U.Filler ≡ P_top`: link directly to
+                // `P_top` rather than duplicating nominal hub existentials.
+                let top = top_probe.as_deref().unwrap();
+                out.push_str(&format!(
+                    "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> <{top}>)\n"
+                ));
+            } else {
+                out.push_str(&format!(
+                    "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectSomeValuesFrom({expression} <{filler}>))\n"
+                ));
+            }
             probes.insert(probe, Probe::Some(2 * index + offset));
         }
     }

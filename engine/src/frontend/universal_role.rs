@@ -81,7 +81,9 @@
 //! profile.
 
 use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
+use super::iri::{OWL_BOTTOM_OBJECT_PROPERTY_IRI, OWL_TOP_OBJECT_PROPERTY_IRI};
 use super::sexpr::{tokens, Node, Parser};
 
 /// Base stem of the generated hub symbols. When a source already uses this
@@ -103,30 +105,101 @@ pub struct EncodedUniversalRole<'a> {
     pub hub_roles: Vec<String>,
 }
 
-fn is_universal_role(token: &str) -> bool {
-    matches!(
-        token,
-        "owl:topObjectProperty" | "<http://www.w3.org/2002/07/owl#topObjectProperty>"
-    )
+/// Extract the named object property token from a simple property expression
+/// (`r` or `ObjectInverseOf(r)`).
+fn obj_role_atom<'a>(node: &Node<'a>) -> Option<&'a str> {
+    match node {
+        Node::Atom(token) => Some(*token),
+        Node::List("ObjectInverseOf", args) => match args.as_slice() {
+            [Node::Atom(token)] => Some(*token),
+            _ => None,
+        },
+        Node::List(_, _) => None,
+    }
 }
 
-/// `U` or `ObjectInverseOf(U)`; the universal role is its own inverse.
-fn is_universal_role_expression(node: &Node<'_>) -> bool {
-    match node {
-        Node::Atom(token) => is_universal_role(token),
-        Node::List("ObjectInverseOf", args) => {
-            matches!(args.as_slice(), [Node::Atom(token)] if is_universal_role(token))
+/// Compute the exact syntactic closure of `owl:topObjectProperty`: every object
+/// property IRI entailed universal (`U ⊑* r`, so `r^I = (r⁻)^I = Δ^I × Δ^I`)
+/// through `SubObjectPropertyOf`, `EquivalentObjectProperties`,
+/// `InverseObjectProperties`, and all-universal `ObjectPropertyChain`s.
+pub(crate) fn syntactic_universal_object_properties(
+    nodes: &[Node<'_>],
+    prefixes: &[(String, String)],
+) -> BTreeSet<String> {
+    let resolve = |tok: &str| super::fresh_iri::expand_token(tok, prefixes);
+    let role_iri = |node: &Node<'_>| obj_role_atom(node).and_then(&resolve);
+
+    let mut fwd: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut chains: Vec<(Vec<String>, String)> = Vec::new();
+    for node in nodes {
+        let Node::List(head, args) = node else {
+            continue;
+        };
+        if *head == "Declaration" || is_annotation_node(head) {
+            continue;
         }
-        Node::List(_, _) => false,
+        let logical = logical_args(args);
+        match *head {
+            "SubObjectPropertyOf" => {
+                if let [sub, sup] = logical.as_slice() {
+                    if let Some(sup_iri) = role_iri(sup) {
+                        if let Node::List("ObjectPropertyChain", ops) = sub {
+                            let op_iris: Option<Vec<String>> =
+                                ops.iter().map(&role_iri).collect();
+                            if let Some(op_iris) = op_iris {
+                                if !op_iris.is_empty() {
+                                    chains.push((op_iris, sup_iri));
+                                }
+                            }
+                        } else if let Some(sub_iri) = role_iri(sub) {
+                            fwd.entry(sub_iri).or_default().push(sup_iri);
+                        }
+                    }
+                }
+            }
+            "EquivalentObjectProperties" => {
+                let iris: Vec<String> = logical.iter().filter_map(|n| role_iri(n)).collect();
+                for i in 0..iris.len() {
+                    for j in (i + 1)..iris.len() {
+                        fwd.entry(iris[i].clone()).or_default().push(iris[j].clone());
+                        fwd.entry(iris[j].clone()).or_default().push(iris[i].clone());
+                    }
+                }
+            }
+            "InverseObjectProperties" => {
+                if let [l, r] = logical.as_slice() {
+                    if let (Some(li), Some(ri)) = (role_iri(l), role_iri(r)) {
+                        fwd.entry(li.clone()).or_default().push(ri.clone());
+                        fwd.entry(ri).or_default().push(li);
+                    }
+                }
+            }
+            _ => {}
+        }
     }
-}
 
-/// Does `node` mention `U` anywhere?
-fn mentions_universal_role(node: &Node<'_>) -> bool {
-    match node {
-        Node::Atom(token) => is_universal_role(token),
-        Node::List(_, args) => args.iter().any(mentions_universal_role),
+    let mut univ = BTreeSet::new();
+    univ.insert(OWL_TOP_OBJECT_PROPERTY_IRI.to_string());
+    loop {
+        let before = univ.len();
+        let current: Vec<String> = univ.iter().cloned().collect();
+        for cur in current {
+            if let Some(sups) = fwd.get(&cur) {
+                for sup in sups {
+                    univ.insert(sup.clone());
+                }
+            }
+        }
+        for (ops, sup) in &chains {
+            if ops.iter().all(|op| univ.contains(op)) {
+                univ.insert(sup.clone());
+            }
+        }
+        if univ.len() == before {
+            break;
+        }
     }
+    univ
 }
 
 /// `U = S ∘ S⁻` under the hub axiom: the chain operands that replace `U`.
@@ -160,6 +233,7 @@ fn logical_args<'n, 'a>(args: &'n [Node<'a>]) -> Vec<&'n Node<'a>> {
 struct Rewriter<'a> {
     text: &'a str,
     prefixes: Vec<(String, String)>,
+    universal_roles: BTreeSet<String>,
     hub_role: String,
     hub_individual: String,
     hub_universal: String,
@@ -171,6 +245,21 @@ struct Rewriter<'a> {
 }
 
 impl<'a> Rewriter<'a> {
+    fn is_universal_token(&self, token: &str) -> bool {
+        super::fresh_iri::expand_token(token, &self.prefixes)
+            .is_some_and(|iri| self.universal_roles.contains(&iri))
+    }
+
+    fn is_universal_expr(&self, node: &Node<'_>) -> bool {
+        obj_role_atom(node).is_some_and(|tok| self.is_universal_token(tok))
+    }
+
+    fn mentions_universal(&self, node: &Node<'_>) -> bool {
+        match node {
+            Node::Atom(token) => self.is_universal_token(token),
+            Node::List(_, args) => args.iter().any(|a| self.mentions_universal(a)),
+        }
+    }
     fn offset(&self, token: &str) -> Result<usize, String> {
         let start = (token.as_ptr() as usize)
             .checked_sub(self.text.as_ptr() as usize)
@@ -214,7 +303,7 @@ impl<'a> Rewriter<'a> {
     fn visit(&mut self, node: &Node<'a>) -> Result<(), String> {
         match node {
             Node::Atom(token) => {
-                if is_universal_role(token) {
+                if self.is_universal_token(token) {
                     return Err(format!(
                         "unsupported: owl:topObjectProperty in a position km cannot encode exactly ({})",
                         self.context(token)
@@ -232,14 +321,15 @@ impl<'a> Rewriter<'a> {
             Node::List("SubObjectPropertyOf", args) => {
                 let logical = logical_args(args);
                 match logical.as_slice() {
-                    // `R ⊑ U` is a tautology. Removing it here keeps the
-                    // builtin out of every later stage; left in place, the
-                    // name alone makes the tableau route defer.
-                    [sub, Node::Atom(sup)] if is_universal_role(sup) && !mentions_universal_role(sub) => self.delete(node)?,
-                    // `X ⊑ U` with `U` in `X`, and `X ⊑ U⁻`: tautologies.
-                    [_, sup] if is_universal_role_expression(sup) => self.delete(node)?,
-                    // `U ⊑ R`: `R` is universal.
-                    [sub, sup] if is_universal_role_expression(sub) => {
+                    // `R ⊑ U` (for any `U ∈ universal_roles`) is a tautology.
+                    // Since `universal_roles` is closed forward under RBox
+                    // inclusions, `U ⊑ r` also implies `r ∈ universal_roles`, so
+                    // `U ⊑ r` and `r1 ⊑ r2` (with `r1 ∈ universal_roles`) are
+                    // tautologies too once all occurrences of `r1`/`r2` are
+                    // rewritten as universal — avoiding `S ∘ S⁻ ⊑ r1 ⊑ r2` RIA
+                    // chain automata over the nominal hub.
+                    [_, sup] if self.is_universal_expr(sup) => self.delete(node)?,
+                    [sub, sup] if self.is_universal_expr(sub) => {
                         let start = self.start(sub)?;
                         let end = self.end(sub)?;
                         self.edits.push((
@@ -252,7 +342,7 @@ impl<'a> Rewriter<'a> {
                     }
                     [Node::List("ObjectPropertyChain", chain), sup] => {
                         for operand in chain {
-                            if is_universal_role_expression(operand) {
+                            if self.is_universal_expr(operand) {
                                 let start = self.start(operand)?;
                                 let end = self.end(operand)?;
                                 self.edits.push((start, end, Cow::Owned(self.hub_universal.clone())));
@@ -272,42 +362,25 @@ impl<'a> Rewriter<'a> {
                 }
             }
             Node::List(head @ ("EquivalentObjectProperties" | "InverseObjectProperties"), args)
-                if logical_args(args).iter().any(|arg| is_universal_role_expression(arg)) =>
+                if logical_args(args).iter().any(|arg| self.is_universal_expr(arg)) =>
             {
-                // Every member is equivalent to `U` (the inverse of `U` is
-                // `U`, and `R ≡ U⁻` gives `R⁻ ≡ U`, so `R ≡ U`).
-                let others: Vec<&Node<'a>> = logical_args(args)
-                    .into_iter()
-                    .filter(|arg| !is_universal_role_expression(arg))
-                    .collect();
-                let mut out = String::new();
-                for other in others {
-                    if mentions_universal_role(other) {
+                // Every member is in `universal_roles` (`U ≡ U`), so this
+                // equivalence/inverse axiom is a tautology once every member's
+                // occurrences are rewritten as universal.
+                for other in logical_args(args) {
+                    if !self.is_universal_expr(other) && self.mentions_universal(other) {
                         return Err(format!("unsupported: malformed {head} with owl:topObjectProperty"));
                     }
-                    let start = self.start(other)?;
-                    let end = self.end(other)?;
-                    if !out.is_empty() {
-                        out.push(' ');
-                    }
-                    out.push_str(&format!(
-                        "SubObjectPropertyOf(ObjectPropertyChain({}) {})",
-                        hub_chain_operands(&self.hub_role),
-                        &self.text[start..end]
-                    ));
                 }
-                if !out.is_empty() {
-                    self.needs_hub = true;
-                }
-                self.replace_owned(node, out)?;
+                self.delete(node)?;
             }
             Node::List("TransitiveObjectProperty" | "SymmetricObjectProperty" | "ReflexiveObjectProperty", args)
-                if matches!(logical_args(args).as_slice(), [role] if is_universal_role_expression(role)) =>
+                if matches!(logical_args(args).as_slice(), [role] if self.is_universal_expr(role)) =>
             {
                 self.delete(node)?;
             }
             Node::List(head @ ("ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion"), args)
-                if matches!(logical_args(args).as_slice(), [role, _, _] if is_universal_role_expression(role)) =>
+                if matches!(logical_args(args).as_slice(), [role, _, _] if self.is_universal_expr(role)) =>
             {
                 let logical = logical_args(args);
                 let (Node::Atom(a), Node::Atom(b)) = (logical[1], logical[2]) else {
@@ -321,7 +394,7 @@ impl<'a> Rewriter<'a> {
                 self.replace_owned(node, replacement)?;
             }
             Node::List("ObjectPropertyAtom", args)
-                if matches!(args.as_slice(), [role, _, _] if is_universal_role_expression(role)) =>
+                if matches!(args.as_slice(), [role, _, _] if self.is_universal_expr(role)) =>
             {
                 let t1 = &self.text[self.start(&args[1])?..self.end(&args[1])?];
                 let t2 = &self.text[self.start(&args[2])?..self.end(&args[2])?];
@@ -329,12 +402,12 @@ impl<'a> Rewriter<'a> {
                 self.replace_owned(node, replacement)?;
             }
             Node::List(head @ ("ObjectSomeValuesFrom" | "ObjectAllValuesFrom"), args)
-                if matches!(args.as_slice(), [role, _] if is_universal_role_expression(role)) =>
+                if matches!(args.as_slice(), [role, _] if self.is_universal_expr(role)) =>
             {
                 self.restriction(node, head == &"ObjectSomeValuesFrom", &args[0], &args[1])?;
             }
             Node::List("ObjectHasValue", args)
-                if matches!(args.as_slice(), [role, _] if is_universal_role_expression(role)) =>
+                if matches!(args.as_slice(), [role, _] if self.is_universal_expr(role)) =>
             {
                 // `U hasValue a ≡ ⊤`: every element is U-related to `a`.
                 // Preserve `a` in `N_I(O)` when `ObjectHasValue` is folded away.
@@ -357,7 +430,7 @@ impl<'a> Rewriter<'a> {
                 match logical.as_slice() {
                     // Every element has a U-successor and a U-predecessor
                     // (itself), so both axioms say `⊤ ⊑ C`.
-                    [role, class] if is_universal_role_expression(role) => {
+                    [role, class] if self.is_universal_expr(role) => {
                         let head_start = self.offset(head)?;
                         self.edits.push((head_start, head_start + head.len(), Cow::Borrowed("SubClassOf")));
                         let role_start = self.start(role)?;
@@ -510,9 +583,25 @@ pub fn encode_tracked(text: &str) -> Result<EncodedUniversalRole<'_>, String> {
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return Ok(unchanged());
     }
+    let mut top_nodes: Vec<Node<'_>> = Vec::new();
+    let close_token = loop {
+        match parser.peek() {
+            None => return Err("universal-role rewrite: unterminated Ontology".into()),
+            Some(")") => break parser.next_tok().unwrap_or(")"),
+            Some(_) => {
+                // Bare ontology and version IRIs are not logical occurrences.
+                if let node @ Node::List(_, _) = parser.parse()? {
+                    top_nodes.push(node);
+                }
+            }
+        }
+    };
+    let universal_roles = syntactic_universal_object_properties(&top_nodes, &prefixes);
+    let bottom_is_universal = universal_roles.contains(OWL_BOTTOM_OBJECT_PROPERTY_IRI);
     let mut rewriter = Rewriter {
         text,
         prefixes,
+        universal_roles,
         hub_role,
         hub_individual,
         hub_universal,
@@ -522,25 +611,19 @@ pub fn encode_tracked(text: &str) -> Result<EncodedUniversalRole<'_>, String> {
         declared_individuals: std::collections::BTreeSet::new(),
         dropped_individuals: std::collections::BTreeSet::new(),
     };
-    let close = loop {
-        match parser.peek() {
-            None => return Err("universal-role rewrite: unterminated Ontology".into()),
-            Some(")") => {
-                let token = parser.next_tok().unwrap_or(")");
-                break rewriter.offset(token)?;
-            }
-            Some(_) => {
-                // Bare ontology and version IRIs are not logical occurrences.
-                if let node @ Node::List(_, _) = parser.parse()? {
-                    rewriter.visit(&node)?;
-                }
-            }
-        }
-    };
-    if rewriter.edits.is_empty() {
+    let close = rewriter.offset(close_token)?;
+    for node in &top_nodes {
+        rewriter.visit(node)?;
+    }
+    if rewriter.edits.is_empty() && !bottom_is_universal {
         return Ok(unchanged());
     }
     let mut tail = String::new();
+    if bottom_is_universal {
+        // `Δ^I × Δ^I = U^I ⊆ (owl:bottomObjectProperty)^I = ∅` is unsatisfiable
+        // in every OWL 2 interpretation because `Δ^I ≠ ∅`.
+        tail.push_str(&format!(" SubClassOf({THING} {NOTHING})"));
+    }
     for ind in &rewriter.dropped_individuals {
         if !rewriter.declared_individuals.contains(ind) {
             tail.push_str(&format!(" Declaration(NamedIndividual({ind}))"));
@@ -659,12 +742,13 @@ mod tests {
     }
 
     #[test]
-    fn universal_sub_role_becomes_the_hub_chain() {
+    fn universal_sub_role_propagates_universal_closure_without_hub_chain() {
         let _test_env = crate::test_env::read();
         for sub in ["owl:topObjectProperty", "ObjectInverseOf(owl:topObjectProperty)"] {
-            let out = rewritten(&format!("SubObjectPropertyOf({sub} :r) SubClassOf(owl:Thing ObjectAllValuesFrom(:r :C))"));
+            let out = rewritten(&format!("SubObjectPropertyOf({sub} :r) SubObjectPropertyOf(:r :s) SubClassOf(owl:Thing ObjectAllValuesFrom(:s :C))"));
             assert!(!out.contains("topObjectProperty"), "{out}");
-            assert!(out.contains(&format!("SubObjectPropertyOf({} :r)", chain())), "{out}");
+            assert!(!out.contains("ObjectPropertyChain"), "must not emit S o S^- chain: {out}");
+            assert!(out.contains(&format!("ObjectAllValuesFrom({HUB_ROLE} ObjectAllValuesFrom(ObjectInverseOf({HUB_ROLE}) :C))")), "{out}");
             assert!(out.contains(&hub_axiom()), "{out}");
         }
     }
@@ -679,13 +763,14 @@ mod tests {
     }
 
     #[test]
-    fn equivalent_and_inverse_universal_members_make_the_others_universal() {
+    fn equivalent_and_inverse_universal_members_fold_as_universal_and_detect_bottom_clash() {
         let _test_env = crate::test_env::read();
-        let out = rewritten("EquivalentObjectProperties(:s owl:topObjectProperty ObjectInverseOf(:r)) InverseObjectProperties(:t owl:topObjectProperty)");
+        let out = rewritten("EquivalentObjectProperties(:s owl:topObjectProperty ObjectInverseOf(:r)) InverseObjectProperties(:t owl:topObjectProperty) ObjectPropertyDomain(:t :D)");
         assert!(!out.contains("topObjectProperty"), "{out}");
-        for member in [":s", "ObjectInverseOf(:r)", ":t"] {
-            assert!(out.contains(&format!("SubObjectPropertyOf({} {member})", chain())), "{out}");
-        }
+        assert!(!out.contains("ObjectPropertyChain"), "{out}");
+        assert!(out.contains(&format!("SubClassOf({THING} :D)")), "{out}");
+        let clash = rewritten("EquivalentObjectProperties(:r owl:topObjectProperty) SubObjectPropertyOf(:r owl:bottomObjectProperty)");
+        assert!(clash.contains(&format!("SubClassOf({THING} {NOTHING})")), "{clash}");
     }
 
     #[test]
