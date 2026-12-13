@@ -226,8 +226,9 @@ fn a31_r2_r3_r4_r5_lenient_and_owx_regressions() {
         assert_eq!(j["consistent"], true, "R5 {args:?}: {j}");
     }
 
-    // Hardening: OWX bare nodeID with `#` without scheme `:` must be refused even in lenient mode
-    // so `#` can never comment out the rest of the emitted OFN line.
+    // R4 (Round 6): OWX bare nodeID with `#` without scheme `:` is refused in
+    // strict mode (RC2) and deterministically alpha-renamed in lenient mode so
+    // `#` can never inject an OFN comment while matching HermiT/JFact/Konclude.
     let bad_nodeid_hash = temp_file(
         "r5_owx_nodeid_hash_inject",
         "owx",
@@ -242,11 +243,11 @@ fn a31_r2_r3_r4_r5_lenient_and_owx_regressions() {
     );
     let _c = Cleanup(bad_nodeid_hash.clone());
     km_expect_fail(&["classify", "--iris", "full"], &bad_nodeid_hash, 2);
-    km_expect_fail(
+    let jnh = km_json(
         &["classify", "--lenient", "--unknown-datatypes=free", "--iris", "full"],
         &bad_nodeid_hash,
-        2,
     );
+    assert_eq!(jnh["consistent"], true, "lenient nodeID a#comment: {jnh}");
 }
 
 #[test]
