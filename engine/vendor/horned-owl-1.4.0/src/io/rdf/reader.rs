@@ -545,6 +545,10 @@ pub struct OntologyParser<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>>
     ann_map: BTreeMap<[Term<A>; 3], BTreeSet<Annotation<A>>>,
     atom: BTreeMap<Term<A>, Atom<A>>,
     variable: BTreeMap<IRI<A>, Variable<A>>,
+    // KM patch: all owl:Ontology header IRIs and anonymous ontology bnodes,
+    // stored in sorted sets so header handling is order-independent.
+    ontology_iris: BTreeSet<IRI<A>>,
+    ontology_bnodes: BTreeSet<BNode<A>>,
 
     // How far through the parse have we got?
     state: OntologyParserState,
@@ -577,6 +581,8 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             ann_map: d!(),
             atom: d!(),
             variable: d!(),
+            ontology_iris: d!(),
+            ontology_bnodes: d!(),
             state: OntologyParserState::New,
             p: d!(),
         }
@@ -829,6 +835,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             .map(|(k, _)| k.clone())
             .collect();
         for k in anonymous {
+            self.ontology_bnodes.insert(k.clone());
             let Some(group) = self.bnode.remove(&k) else { continue };
             let mut rest = vec![];
             for t in group.0 {
@@ -841,16 +848,16 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                             ann: BTreeSet::new(),
                         });
                     }
-                    _ => match self.annotation(&t) {
-                        Ok(a) => {
-                            self.o.insert(OntologyAnnotation(a));
-                        }
-                        Err(_) => rest.push(t),
-                    },
+                    // Consume owl:versionIRI on an anonymous ontology header
+                    // cleanly (do not turn it into an AnnotationProperty).
+                    [_, Term::OWL(VOWL::VersionIRI), Term::Iri(_)] => {}
+                    // Defer remaining triples on the anonymous ontology node
+                    // until declarations have run so annotation vs logical
+                    // predicates follow the exact same rule as named headers.
+                    _ => rest.push(t),
                 }
             }
             if !rest.is_empty() {
-                // Left for the completeness report.
                 self.bnode.insert(k, VPosTriple(rest, group.1));
             }
         }
@@ -876,27 +883,36 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         //Section 3.1.2/table 4
         //   *:x rdf:type owl:Ontology .
         //[ *:x owl:versionIRI *:y .]
-        let mut iri: Option<IRI<_>> = None;
-        let mut viri: Option<IRI<_>> = None;
-        let mut onto_iris: BTreeSet<IRI<_>> = BTreeSet::new();
+        let mut version_iris: BTreeMap<IRI<A>, BTreeSet<IRI<A>>> = BTreeMap::new();
         let triples = std::mem::take(&mut self.simple);
         for t in &triples {
             if let [Term::Iri(s), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] = t.triple() {
-                onto_iris.insert(s.clone());
-                iri = Some(s.clone());
+                self.ontology_iris.insert(s.clone());
             }
         }
         for t in triples {
             match t.triple() {
                 [Term::Iri(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] => {}
                 [Term::Iri(s), Term::OWL(VOWL::VersionIRI), Term::Iri(ob)]
-                    if onto_iris.contains(s) =>
+                    if self.ontology_iris.contains(s) =>
                 {
-                    viri = Some(ob.clone());
+                    version_iris
+                        .entry(s.clone())
+                        .or_default()
+                        .insert(ob.clone());
                 }
                 _ => self.simple.push(t),
             }
         }
+
+        // Select OntologyID deterministically (independent of triple order):
+        // prefer the lexicographically first ontology IRI carrying a versionIRI,
+        // otherwise the lexicographically first ontology IRI.
+        let (iri, viri) = if let Some((s, viris)) = version_iris.into_iter().next() {
+            (Some(s), viris.into_iter().next())
+        } else {
+            (self.ontology_iris.iter().next().cloned(), None)
+        };
 
         self.o.insert(OntologyID { iri, viri });
     }
@@ -2624,8 +2640,102 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         Ok(())
     }
 
+    fn is_reserved_non_annotation_iri(iri: &str) -> bool {
+        !is_annotation_builtin(iri)
+            && (iri.starts_with("http://www.w3.org/1999/02/22-rdf-syntax-ns#")
+                || iri.starts_with("http://www.w3.org/2000/01/rdf-schema#")
+                || iri.starts_with("http://www.w3.org/2002/07/owl#")
+                || iri.starts_with("http://www.w3.org/2001/XMLSchema#"))
+    }
+
+    /// Collect IRIs that appear in unambiguous logical property positions
+    /// (object/data property axioms or restrictions) even if undeclared, so
+    /// ontology-header annotation fallback never swallows a logical assertion.
+    fn collect_logical_property_iris(&self) -> BTreeSet<IRI<A>> {
+        let mut props = BTreeSet::new();
+        let mut observe = |triple: &[Term<A>; 3]| match triple {
+            [
+                Term::Iri(p),
+                Term::RDF(VRDF::Type),
+                Term::OWL(
+                    VOWL::FunctionalProperty
+                    | VOWL::TransitiveProperty
+                    | VOWL::SymmetricProperty
+                    | VOWL::AsymmetricProperty
+                    | VOWL::ReflexiveProperty
+                    | VOWL::IrreflexiveProperty
+                    | VOWL::InverseFunctionalProperty,
+                ),
+            ] => {
+                props.insert(p.clone());
+            }
+            [Term::Iri(p), Term::OWL(VOWL::InverseOf | VOWL::PropertyChainAxiom), _] => {
+                props.insert(p.clone());
+            }
+            [_, Term::OWL(VOWL::InverseOf | VOWL::OnProperty | VOWL::AssertionProperty), Term::Iri(p)] => {
+                props.insert(p.clone());
+            }
+            [Term::Iri(p), Term::OWL(VOWL::PropertyDisjointWith | VOWL::EquivalentProperty), Term::Iri(q)] => {
+                props.insert(p.clone());
+                props.insert(q.clone());
+            }
+            _ => {}
+        };
+        for t in &self.simple {
+            observe(t.triple());
+        }
+        for v in self.bnode.values() {
+            for t in v.as_slice() {
+                observe(t);
+            }
+        }
+        props
+    }
+
+    fn is_ontology_annotation_triple(
+        &self,
+        triple: &[Term<A>; 3],
+        logical_props: &BTreeSet<IRI<A>>,
+    ) -> bool {
+        let valid_value = matches!(
+            &triple[2],
+            Term::Literal(_) | Term::Iri(_) | Term::BNode(_)
+        );
+        if !valid_value {
+            return false;
+        }
+        match &triple[1] {
+            Term::RDFS(rdfs) => rdfs.is_builtin(),
+            Term::OWL(owl) => is_annotation_builtin(owl.as_ref()),
+            Term::Iri(ap) => {
+                if is_annotation_builtin(ap.as_ref()) {
+                    return true;
+                }
+                let decl = <O as AsRef<DeclarationMappedIndex<A, AA>>>::as_ref(&self.o);
+                if decl.is_annotation_property(ap) {
+                    return true;
+                }
+                if decl.is_declaration_kind(ap, NamedOWLEntityKind::ObjectProperty)
+                    || decl.is_declaration_kind(ap, NamedOWLEntityKind::DataProperty)
+                    || logical_props.contains(ap)
+                    || Self::is_reserved_non_annotation_iri(ap.as_ref())
+                {
+                    return false;
+                }
+                // Undeclared non-reserved user predicate on an ontology node
+                // (common in OWL API / Protégé ontology headers like dc:title).
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn simple_annotations(&mut self, parse_all: bool) -> Result<(), HornedError> {
-        let ont_id = <O as AsRef<SetIndex<A, AA>>>::as_ref(&self.o).the_ontology_id_or_default();
+        let logical_props = if !self.ontology_iris.is_empty() || !self.ontology_bnodes.is_empty() {
+            self.collect_logical_property_iris()
+        } else {
+            BTreeSet::new()
+        };
         for t in std::mem::take(&mut self.simple) {
             let firi =
                 |s: &mut OntologyParser<_, _, _>, t, iri: &IRI<_>| -> Result<(), HornedError> {
@@ -2642,12 +2752,23 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 };
 
             match t.triple() {
-                // Catch anything about the ontology and assume it is
-                // an annotation. Some versions of the OWL API do not
-                // declare annotation properties for ontology annotations
-                [Term::Iri(iri), _, _] if ont_id.iri.as_ref() == Some(iri) => {
-                    self.o
-                        .insert(OntologyAnnotation(self.annotation(t.triple())?));
+                // OWL 2 RDF Mapping Table 4: triples whose subject is an
+                // ontology IRI are ontology annotations ONLY when the predicate
+                // is an annotation property (built-in, declared, or an
+                // undeclared non-reserved user IRI not used as a logical
+                // property). Logical triples (rdf:type, rdfs:subClassOf,
+                // declared DataProperty/ObjectProperty assertions, etc.) remain
+                // in `self.simple` for `axioms()` as punned class/individual
+                // axioms, uniformly across all ontology nodes in any order.
+                [Term::Iri(iri), _, _]
+                    if self.ontology_iris.contains(iri)
+                        && self.is_ontology_annotation_triple(t.triple(), &logical_props) =>
+                {
+                    let ann = self.ann_map.remove(t.triple()).unwrap_or_default();
+                    self.merge(AnnotatedComponent {
+                        component: OntologyAnnotation(self.annotation(t.triple())?).into(),
+                        ann,
+                    });
                 }
                 [Term::Iri(iri), Term::RDFS(rdfs), _] if rdfs.is_builtin() => {
                     firi(self, t.triple(), iri)?
@@ -2666,6 +2787,24 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             }
         }
         for (k, v) in std::mem::take(&mut self.bnode) {
+            if self.ontology_bnodes.contains(&k) {
+                let mut rest = Vec::new();
+                for triple in v.0 {
+                    if self.is_ontology_annotation_triple(&triple, &logical_props) {
+                        let ann = self.ann_map.remove(&triple).unwrap_or_default();
+                        self.merge(AnnotatedComponent {
+                            component: OntologyAnnotation(self.annotation(&triple)?).into(),
+                            ann,
+                        });
+                    } else {
+                        rest.push(triple);
+                    }
+                }
+                if !rest.is_empty() {
+                    self.bnode.insert(k, VPosTriple(rest, v.1));
+                }
+                continue;
+            }
             let fbnode =
                 |s: &mut OntologyParser<_, _, _>, t, ind_bn: &BNode<A>| -> Result<_, HornedError> {
                     let ann = s.ann_map.remove(t).unwrap_or_default();
