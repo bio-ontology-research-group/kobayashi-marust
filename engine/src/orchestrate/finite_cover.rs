@@ -1026,11 +1026,11 @@ pub(super) fn desugar_domain_range(text: &str) -> Result<String, Decline> {
                 render(ops[1], &mut cls);
                 if *kind == "ObjectPropertyDomain" {
                     out.push_str(&format!(
-                        "SubClassOf(ObjectSomeValuesFrom({role} owl:Thing) {cls})"
+                        "SubClassOf(ObjectSomeValuesFrom({role} <http://www.w3.org/2002/07/owl#Thing>) {cls})"
                     ));
                 } else {
                     out.push_str(&format!(
-                        "SubClassOf(owl:Thing ObjectAllValuesFrom({role} {cls}))"
+                        "SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectAllValuesFrom({role} {cls}))"
                     ));
                 }
                 copied = end;
@@ -2080,8 +2080,8 @@ mod tests {
             )\n";
         assert_eq!(declared_classes(text), vec![":A".to_string(), ":B".to_string()]);
         let desugared = desugar_domain_range(text).expect("desugar spaced domain/range");
-        assert!(desugared.contains("SubClassOf(ObjectSomeValuesFrom(:r owl:Thing) :A)"), "{desugared}");
-        assert!(desugared.contains("SubClassOf(owl:Thing ObjectAllValuesFrom(:r :B))"), "{desugared}");
+        assert!(desugared.contains("SubClassOf(ObjectSomeValuesFrom(:r <http://www.w3.org/2002/07/owl#Thing>) :A)"), "{desugared}");
+        assert!(desugared.contains("SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectAllValuesFrom(:r :B))"), "{desugared}");
     }
 
 }

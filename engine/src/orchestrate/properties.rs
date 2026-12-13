@@ -636,7 +636,7 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
     if shape.universal_possible {
         let top = format!("{ns}top");
         out.push_str(&format!(
-            "Declaration(Class(<{top}>))\nEquivalentClasses(<{top}> ObjectSomeValuesFrom(owl:topObjectProperty <{filler}>))\n"
+            "Declaration(Class(<{top}>))\nEquivalentClasses(<{top}> ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> <{filler}>))\n"
         ));
         probes.insert(top, Probe::Top);
     }
@@ -972,7 +972,7 @@ mod tests {
         assert_eq!(probes.expressions, ["urn:r", "ObjectInverseOf(urn:r)", "urn:s", "ObjectInverseOf(urn:s)"]);
         let ns = "http://km.invalid/properties#";
         for line in [
-            format!("EquivalentClasses(<{ns}top> ObjectSomeValuesFrom(owl:topObjectProperty <{ns}filler>))"),
+            format!("EquivalentClasses(<{ns}top> ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> <{ns}filler>))"),
             format!("EquivalentClasses(<{ns}some0> ObjectSomeValuesFrom(<urn:r> <{ns}filler>))"),
             format!("EquivalentClasses(<{ns}some1> ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) <{ns}filler>))"),
         ] {

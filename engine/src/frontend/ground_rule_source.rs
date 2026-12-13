@@ -463,9 +463,9 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
                     let rendered = match r {
                         Role::Name(n) => source_name(n)?,
                         Role::Inverse(n) => format!("ObjectInverseOf({})", source_name(n)?),
-                        Role::Universal => "owl:topObjectProperty".to_string(),
+                        Role::Universal => "<http://www.w3.org/2002/07/owl#topObjectProperty>".to_string(),
                     };
-                    axioms.push_str(&format!("SubClassOf(owl:Thing ObjectHasSelf({rendered}))\n"));
+                    axioms.push_str(&format!("SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectHasSelf({rendered}))\n"));
                 }
                 Some(axioms)
             };
@@ -676,14 +676,14 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
 fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String,String> {
     let role=|r:&Role| match r {
         Role::Name(n)=>name(n), Role::Inverse(n)=>Ok(format!("ObjectInverseOf({})",name(n)?)),
-        Role::Universal=>Ok("owl:topObjectProperty".into()),
+        Role::Universal=>Ok("<http://www.w3.org/2002/07/owl#topObjectProperty>".into()),
     };
     Ok(match c {
-        Concept::Top=>"owl:Thing".into(), Concept::Bottom=>"owl:Nothing".into(),
+        Concept::Top=>"<http://www.w3.org/2002/07/owl#Thing>".into(), Concept::Bottom=>"<http://www.w3.org/2002/07/owl#Nothing>".into(),
         Concept::Name(n)=>name(n)?, Concept::Nominal(n)=>format!("ObjectOneOf({})",name(n)?),
         Concept::Not(c)=>format!("ObjectComplementOf({})",concept(c,name)?),
         Concept::And(cs) => match cs.len() {
-            0 => "owl:Thing".into(),
+            0 => "<http://www.w3.org/2002/07/owl#Thing>".into(),
             1 => concept(cs.iter().next().unwrap(), name)?,
             _ => format!(
                 "ObjectIntersectionOf({})",
@@ -691,7 +691,7 @@ fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String
             ),
         },
         Concept::Or(cs) => match cs.len() {
-            0 => "owl:Nothing".into(),
+            0 => "<http://www.w3.org/2002/07/owl#Nothing>".into(),
             1 => concept(cs.iter().next().unwrap(), name)?,
             _ => format!(
                 "ObjectUnionOf({})",

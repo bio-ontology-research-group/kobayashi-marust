@@ -214,7 +214,7 @@ pub(crate) fn extension(text: &str, properties: &[String]) -> (String, DataPrope
     let mut out = String::with_capacity(properties.len() * 320 + 128);
     let mut probes = BTreeMap::new();
     let thing = format!("{ns}thing");
-    out.push_str(&format!("Declaration(Class(<{thing}>))\nEquivalentClasses(<{thing}> owl:Thing)\n"));
+    out.push_str(&format!("Declaration(Class(<{thing}>))\nEquivalentClasses(<{thing}> <http://www.w3.org/2002/07/owl#Thing>)\n"));
     probes.insert(thing, Probe::Thing);
     let mut names = Vec::with_capacity(properties.len());
     for (index, token) in properties.iter().enumerate() {
