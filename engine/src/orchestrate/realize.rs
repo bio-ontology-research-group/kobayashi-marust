@@ -1475,8 +1475,7 @@ pub fn classify_extended_with_abbrev(
         )));
     }
     let _synth_root = crate::frontend::synthetic::enter_fresh();
-    let source_abbrev = super::validate_user_input(ont)?;
-    let prepared = super::input::prepare(ont)?;
+    let (source_abbrev, prepared) = super::validate_user_input_and_prepare(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
     let text = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)

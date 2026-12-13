@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
 
 use horned_owl::io::ParserConfiguration;
@@ -17,7 +17,6 @@ use horned_owl::model::{
     RcStr, Variable,
 };
 use horned_owl::ontology::component_mapped::ComponentMappedOntology;
-use horned_owl::ontology::set::SetOntology;
 use horned_owl::visitor::immutable::{Visit, Walk};
 
 use super::tmpfile::TempPath;
@@ -76,6 +75,10 @@ impl PreparedInput<'_> {
     /// tag or blank-node ID that cannot be safely serialized to OFN.
     pub fn dropped_annotations(&self) -> usize {
         self.dropped_annotations
+    }
+
+    pub fn source_format(&self) -> InputFormat {
+        self.source_format
     }
 }
 
@@ -282,9 +285,8 @@ fn is_safe_iri_for_ofn(iri: &str, lenient: bool) -> bool {
         // handling matches `.ofn` identically.
         !has_ofn_lenient_forbidden_iri_char(iri)
     } else {
-        let bracketed = format!("<{iri}>");
         !has_ofn_strict_forbidden_iri_char(iri)
-            && km_owl_functional_syntax::full_iri_valid(&bracketed)
+            && km_owl_functional_syntax::full_iri_body_valid(iri)
     }
 }
 
@@ -794,8 +796,10 @@ fn write_functional(
     let (ontology, dropped_annotations) = validate_and_sanitize_for_ofn(ontology)?;
     let output = TempPath::new(".input.ofn");
     let file = File::create(output.path())?;
-    horned_owl::io::ofn::writer::write(file, &ontology, mapping)
+    let mut writer = BufWriter::with_capacity(256 * 1024, file);
+    horned_owl::io::ofn::writer::write(&mut writer, &ontology, mapping)
         .map_err(|error| OrchestrateError::OutOfFragment(format!("OWL serialization: {error}")))?;
+    writer.flush()?;
     Ok((output, dropped_annotations))
 }
 
@@ -827,15 +831,14 @@ fn prepare_with_format(
     }
 
     let file = File::open(path)?;
-    let mut reader = BufReader::new(file);
+    let mut reader = BufReader::with_capacity(256 * 1024, file);
     let (converted, dropped_annotations) = match format {
         InputFormat::OwlXml => {
-            let (ontology, prefixes): (SetOntology<RcStr>, _) =
+            let (mapped, prefixes): (ComponentMappedOntology<RcStr, RcAnnotatedComponent>, _) =
                 horned_owl::io::owx::reader::read(&mut reader, ParserConfiguration::default())
                     .map_err(|error| {
                         OrchestrateError::OutOfFragment(format!("OWL/XML parse: {error}"))
                     })?;
-            let mapped: ComponentMappedOntology<RcStr, RcAnnotatedComponent> = ontology.into();
             // Write full IRIs. The reader's mapping has the ontology IRI as its
             // default prefix, and the writer would abbreviate every IRI under
             // it to a relative form such as `/A`, which is not functional
@@ -943,6 +946,14 @@ pub fn prepare(path: &Path) -> Result<PreparedInput<'_>, OrchestrateError> {
 /// Its format is established by the producer, independently of whether source
 /// re-validation is enabled. Public input format selection remains in prepare.
 pub(crate) fn prepare_for_reasoning(path: &Path) -> Result<PreparedInput<'_>, OrchestrateError> {
+    if let Some((dropped_annotations, source_format)) = super::lookup_prepared_conversion(path) {
+        return Ok(PreparedInput {
+            original: path,
+            converted: None,
+            dropped_annotations,
+            source_format,
+        });
+    }
     if super::is_registered_functional_rewrite(path) {
         prepare_with_format(path, InputFormat::Functional)
     } else {

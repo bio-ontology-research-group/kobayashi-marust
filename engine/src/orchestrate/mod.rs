@@ -1670,8 +1670,16 @@ pub fn classify_with_abbrev(
     initial_cfg: &Config,
     ont: &Path,
 ) -> Result<(Classification, output_names::SourceAbbrev), OrchestrateError> {
-    let mut abbrev = validate_user_input(ont)?;
-    let evidence = classify_with_evidence_and_retries(initial_cfg, ont, false, Some(&mut abbrev))?;
+    let (mut abbrev, prepared) = validate_user_input_and_prepare(ont)?;
+    let _conv_guard = prepared.converted_path().map(|p| {
+        PreparedConversionGuard::register(p, prepared.dropped_annotations(), prepared.source_format())
+    });
+    let _trusted_strict = (!crate::frontend::lenient::enabled())
+        .then(|| prepared.converted_path().map(TrustedRewrite::register))
+        .flatten();
+    let effective_ont = prepared.path();
+    let evidence =
+        classify_with_evidence_and_retries(initial_cfg, effective_ont, false, Some(&mut abbrev))?;
     Ok((evidence.classification, abbrev))
 }
 
@@ -2036,18 +2044,31 @@ pub fn classify_json_with_abbrev(
 ) -> Result<(JsonClassification, output_names::SourceAbbrev), OrchestrateError> {
     // A registered rewrite names a document whose validation the caller already
     // established (`TrustedRewrite`); unregistered input is always validated.
-    let mut abbrev = if !is_trusted_rewrite(ont) {
-        validate_user_input(ont)?
+    let trusted = is_trusted_rewrite(ont);
+    let (mut abbrev, prepared_opt) = if !trusted {
+        let (abbrev, prepared) = validate_user_input_and_prepare(ont)?;
+        (abbrev, Some(prepared))
     } else {
         let raw = std::fs::read_to_string(ont)?;
-        output_names::SourceAbbrev::from_functional_source(&raw)?
+        (output_names::SourceAbbrev::from_functional_source(&raw)?, None)
     };
     timing_mark("validate_user_input done");
-    let trusted = is_trusted_rewrite(ont);
-    let result = if trusted {
-        classify_with_evidence_mode(initial_cfg, ont, true)
+    let _conv_guard = prepared_opt.as_ref().and_then(|p| {
+        p.converted_path()
+            .map(|cp| PreparedConversionGuard::register(cp, p.dropped_annotations(), p.source_format()))
+    });
+    let _trusted_strict = (!trusted && !crate::frontend::lenient::enabled())
+        .then(|| {
+            prepared_opt
+                .as_ref()
+                .and_then(|p| p.converted_path().map(TrustedRewrite::register))
+        })
+        .flatten();
+    let effective_ont = prepared_opt.as_ref().map_or(ont, |p| p.path());
+    let result = if trusted || _trusted_strict.is_some() {
+        classify_with_evidence_mode(initial_cfg, effective_ont, true)
     } else {
-        classify_with_evidence_and_retries(initial_cfg, ont, true, Some(&mut abbrev))
+        classify_with_evidence_and_retries(initial_cfg, effective_ont, true, Some(&mut abbrev))
     };
     result.map(|evidence| {
         (
@@ -2142,16 +2163,64 @@ pub(crate) fn timing_mark(label: &str) {
     }
 }
 
+/// Temporary functional-syntax files produced during `validate_user_input`
+/// for non-OFN inputs (`.owx`, `.rdf`, `.ttl`) so downstream reasoning and
+/// lenient retries reuse the single conversion instead of parsing XML/RDF twice.
+static PREPARED_CONVERSIONS: std::sync::Mutex<Vec<(std::path::PathBuf, usize, input::InputFormat)>> =
+    std::sync::Mutex::new(Vec::new());
+
+pub(crate) struct PreparedConversionGuard(std::path::PathBuf);
+
+impl PreparedConversionGuard {
+    pub(crate) fn register(
+        path: &Path,
+        dropped_annotations: usize,
+        source_format: input::InputFormat,
+    ) -> Self {
+        PREPARED_CONVERSIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((path.to_path_buf(), dropped_annotations, source_format));
+        Self(path.to_path_buf())
+    }
+}
+
+impl Drop for PreparedConversionGuard {
+    fn drop(&mut self) {
+        let mut entries = PREPARED_CONVERSIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = entries.iter().position(|(p, _, _)| *p == self.0) {
+            entries.swap_remove(index);
+        }
+    }
+}
+
+pub(crate) fn lookup_prepared_conversion(path: &Path) -> Option<(usize, input::InputFormat)> {
+    PREPARED_CONVERSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(p, _, _)| p.as_path() == path)
+        .map(|(_, dropped, fmt)| (*dropped, *fmt))
+}
+
 // Public source validation is separate from generated projections and
 // explanation candidates, which can intentionally omit entity declarations.
 fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, OrchestrateError> {
-    validate_user_input_impl(ont, false).map(|(abbrev, _)| abbrev)
+    validate_user_input_impl(ont, false).map(|(abbrev, _, _)| abbrev)
+}
+
+pub(super) fn validate_user_input_and_prepare(
+    ont: &Path,
+) -> Result<(output_names::SourceAbbrev, input::PreparedInput<'_>), OrchestrateError> {
+    validate_user_input_impl(ont, false).map(|(abbrev, _, prepared)| (abbrev, prepared))
 }
 
 pub(super) fn prepare_and_validate_user_source(
     ont: &Path,
 ) -> Result<(output_names::SourceAbbrev, String), OrchestrateError> {
-    validate_user_input_impl(ont, true).map(|(abbrev, source)| {
+    validate_user_input_impl(ont, true).map(|(abbrev, source, _)| {
         (
             abbrev,
             source.expect("validate_user_input_impl(true) always returns effective source"),
@@ -2162,10 +2231,14 @@ pub(super) fn prepare_and_validate_user_source(
 fn validate_user_input_impl(
     ont: &Path,
     retain_source: bool,
-) -> Result<(output_names::SourceAbbrev, Option<String>), OrchestrateError> {
+) -> Result<(output_names::SourceAbbrev, Option<String>, input::PreparedInput<'_>), OrchestrateError> {
     timing_mark("validation starts");
     let _synth_validation = crate::frontend::synthetic::enter_fresh();
-    let prepared = input::prepare(ont)?;
+    let prepared = if lookup_prepared_conversion(ont).is_some() {
+        input::prepare_for_reasoning(ont)?
+    } else {
+        input::prepare(ont)?
+    };
     let source = std::fs::read_to_string(prepared.path())?;
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
@@ -2208,7 +2281,7 @@ fn validate_user_input_impl(
                 output_names::SourceAbbrev::from_functional_source(&source)?
             };
             let effective = retain_source.then(|| source.into_owned());
-            Ok((abbrev, effective))
+            Ok((abbrev, effective, prepared))
         }
         Err(crate::frontend::conformance::UserSourceError::Imports) => Err(OrchestrateError::OutOfFragment(
             "cannot validate or reason over unresolved owl:imports; provide a self-contained ontology with its complete import closure".into())),

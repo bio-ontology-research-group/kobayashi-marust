@@ -77,10 +77,13 @@ const ASCII_IRI_CLASS: [u8; 256] = {
     table
 };
 
-pub(crate) fn ascii_http_iri(iri: &str) -> bool {
-    let Some(body) = iri.strip_prefix("<http://")
-        .or_else(|| iri.strip_prefix("<https://"))
-        .and_then(|body| body.strip_suffix('>')) else { return false; };
+pub(crate) fn ascii_http_iri_body(iri: &str) -> bool {
+    let Some(body) = iri
+        .strip_prefix("http://")
+        .or_else(|| iri.strip_prefix("https://"))
+    else {
+        return false;
+    };
     let body = body.as_bytes();
     let host_end = body.iter().position(|&b| b == b'/' || b == b'#').unwrap_or(body.len());
     let (host, tail) = body.split_at(host_end);
@@ -116,6 +119,13 @@ pub(crate) fn ascii_http_iri(iri: &str) -> bool {
         }
     }
     true
+}
+
+pub(crate) fn ascii_http_iri(iri: &str) -> bool {
+    let Some(inner) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
+        return false;
+    };
+    ascii_http_iri_body(inner)
 }
 
 /// Hand-written structural recognizer (`fast`) with the original atomic
@@ -178,6 +188,17 @@ pub fn is_valid_ofn_node_id(node_id: &str) -> bool {
 /// Whether `iri` (`<...>`) is a valid RFC 3987 FullIRI token.
 pub fn full_iri_valid(iri: &str) -> bool {
     full_iri_accepted(iri, true)
+}
+
+/// Whether `body` (without surrounding `<` and `>`) is a valid RFC 3987
+/// FullIRI, using the allocation-free ASCII HTTP(S) fast path before falling
+/// back to the full RFC 3987 grammar.
+pub fn full_iri_body_valid(body: &str) -> bool {
+    if ascii_http_iri_body(body) {
+        return true;
+    }
+    let bracketed = format!("<{body}>");
+    full_iri_accepted(&bracketed, true)
 }
 
 /// Whether `iri` (`<...>`) is acceptable in lenient mode: either a valid
