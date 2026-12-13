@@ -84,9 +84,10 @@ impl Hierarchy {
     }
     fn finish(mut self) -> Result<(), String> {
         self.check_regularity()?;
-        for name in ["topObjectProperty", "bottomObjectProperty"] {
-            self.composite(Role(format!("http://www.w3.org/2002/07/owl#{name}"), false));
-        }
+        // W3C OWL 2 Structural Specification §11.1: `owl:topObjectProperty` is
+        // inherently composite (non-simple), whereas `owl:bottomObjectProperty`
+        // is simple unless made composite by the ontology's own RBox axioms.
+        self.composite(Role("http://www.w3.org/2002/07/owl#topObjectProperty".into(), false));
         let mut pending: VecDeque<_> = self.composite.iter().cloned().collect();
         while let Some(r) = pending.pop_front() {
             if let Some(supers) = self.supers.get(&r) {
@@ -97,7 +98,7 @@ impl Hierarchy {
         }
         for (r, construct) in self.required_simple {
             if self.composite.contains(&r) {
-                return Err(format!("invalid OWL 2 DL input: {construct} requires a simple object property, but {}<{}>{} is non-simple (transitive, a property-chain target, a superproperty of one, or a top/bottom property)",
+                return Err(format!("invalid OWL 2 DL input: {construct} requires a simple object property, but {}<{}>{} is non-simple (transitive, a property-chain target, a superproperty of one, or owl:topObjectProperty)",
                     if r.1 { "ObjectInverseOf(" } else { "" }, r.0, if r.1 { ")" } else { "" }));
             }
         }
@@ -194,6 +195,13 @@ mod tests {
         assert!(check_source("Ontology(TransitiveObjectProperty(:r) EquivalentObjectProperties(:r :s :t) DisjointObjectProperties(:t :p))").is_err());
         assert!(check_source("Ontology(SubClassOf(:A ObjectHasSelf(owl:topObjectProperty)))").is_err());
         assert!(check_source("Ontology(TransitiveObjectProperty(:r) SubClassOf(:A ObjectSomeValuesFrom(:r :B)))").is_ok());
+        // OWL 2 §11.1: owl:bottomObjectProperty is simple unless made non-simple by the RBox.
+        assert!(check_source("Ontology(SubClassOf(:A ObjectMinCardinality(1 owl:bottomObjectProperty :B)))").is_ok());
+        assert!(check_source("Ontology(SubClassOf(:A ObjectHasSelf(owl:bottomObjectProperty)))").is_ok());
+        assert!(check_source("Ontology(FunctionalObjectProperty(owl:bottomObjectProperty))").is_ok());
+        assert!(check_source("Ontology(DisjointObjectProperties(:r owl:bottomObjectProperty))").is_ok());
+        assert!(check_source("Ontology(TransitiveObjectProperty(owl:bottomObjectProperty) SubClassOf(:A ObjectMinCardinality(1 owl:bottomObjectProperty :B)))").is_err());
+        assert!(check_source("Ontology(SubObjectPropertyOf(owl:topObjectProperty owl:bottomObjectProperty) SubClassOf(:A ObjectMinCardinality(1 owl:bottomObjectProperty :B)))").is_err());
     }
     #[test]
     fn regular_chains_allow_transitivity_and_end_recursion() {

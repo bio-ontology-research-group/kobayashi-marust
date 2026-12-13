@@ -643,6 +643,18 @@ impl<'a> DataAbox<'a> {
                     self.global_omission_unsafe = true;
                 }
             }
+            "EquivalentDataProperties" => {
+                let args = strip_annotations(args);
+                let props: Vec<&str> = args.iter().filter_map(|n| n.as_atom()).collect();
+                for i in 0..props.len() {
+                    for j in (i + 1)..props.len() {
+                        self.supers.entry(props[i]).or_default().push(props[j]);
+                        self.supers.entry(props[j]).or_default().push(props[i]);
+                    }
+                }
+                self.global_omission_unsafe |=
+                    unsupported_data_constraints(node, &mut self.unsupported_properties);
+            }
             "DataPropertyAssertion" => {
                 let args = strip_annotations(args);
                 if self.assertions.len() >= ASSERTION_CAP {
@@ -715,7 +727,64 @@ impl<'a> DataAbox<'a> {
                 ) {
                     self.osupers.entry(s).or_default().push(t);
                 } else if !matches!(args.first(), Some(Node::List("ObjectPropertyChain", _))) {
-                    // An inverted operand (E9) is not represented here.
+                    // Record inverse-operand sub-property edges so bottom-role
+                    // emptiness propagates across `ObjectInverseOf(...)`, while
+                    // keeping the conservative omission fence.
+                    let unwrap_role = |n: &Node<'a>| match n {
+                        Node::Atom(r) => Some(*r),
+                        Node::List("ObjectInverseOf", inner) => match inner.as_slice() {
+                            [Node::Atom(r)] => Some(*r),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let (Some(s), Some(t)) = (
+                        args.first().and_then(|n| unwrap_role(n)),
+                        args.get(1).and_then(|n| unwrap_role(n)),
+                    ) {
+                        if is_bottom_object_property(t) {
+                            self.osupers.entry(s).or_default().push(t);
+                        }
+                    }
+                    // An inverted operand (E9) is not represented for merging.
+                    self.global_omission_unsafe = true;
+                }
+            }
+            "EquivalentObjectProperties" => {
+                let args = strip_annotations(args);
+                let mut all_plain = true;
+                let mut roles: Vec<(&str, bool)> = Vec::new();
+                for a in &args {
+                    match a {
+                        Node::Atom(r) => roles.push((*r, false)),
+                        Node::List("ObjectInverseOf", inner) => match inner.as_slice() {
+                            [Node::Atom(r)] => {
+                                all_plain = false;
+                                roles.push((*r, true));
+                            }
+                            _ => all_plain = false,
+                        },
+                        _ => all_plain = false,
+                    }
+                }
+                if all_plain {
+                    for i in 0..roles.len() {
+                        for j in (i + 1)..roles.len() {
+                            self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
+                            self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
+                        }
+                    }
+                } else {
+                    for i in 0..roles.len() {
+                        for j in (i + 1)..roles.len() {
+                            if roles[i].1 == roles[j].1 {
+                                self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
+                                self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
+                            } else {
+                                self.inverses.push((roles[i].0, roles[j].0));
+                            }
+                        }
+                    }
                     self.global_omission_unsafe = true;
                 }
             }
@@ -1294,13 +1363,17 @@ impl<'a> DataAbox<'a> {
     /// reported clash is an OWL 2 entailment; caps degrade to "not detected".
     pub fn is_inconsistent(&self) -> bool {
         // Any data assertion on `owl:bottomDataProperty` (directly or via
-        // `SubDataPropertyOf`) contradicts `(owl:bottomDataProperty)^I = ∅`.
+        // `SubDataPropertyOf` / `EquivalentDataProperties`), or on a property
+        // whose (possibly inherited) domain is `owl:Nothing`, is inconsistent.
         for &(property, ..) in &self.assertions {
-            if self
-                .all_supers(property)
-                .iter()
-                .any(|p| is_bottom_data_property(p))
-            {
+            let supers = self.all_supers(property);
+            if supers.iter().any(|p| {
+                is_bottom_data_property(p)
+                    || self
+                        .domains
+                        .get(p)
+                        .is_some_and(|ds| ds.iter().any(|c| is_nothing_class(c)))
+            }) {
                 return true;
             }
         }

@@ -24,6 +24,10 @@ use super::sexpr::{self, Node};
 pub const SKOLEM_ANON_PREFIX: &str = "urn:km:lenient:anon";
 /// Prefix of the local fragment of Skolemized anonymous-individual IRIs.
 pub const SKOLEM_ANON_SHORT_PREFIX: &str = "km_lenient_anon_";
+/// Environment flag to bypass step-6b optional optimization rewrites in lenient
+/// mode (used when falling back on `OutOfFragment` to guarantee strict-valid
+/// ontologies always succeed identically under `--lenient`).
+pub const SKIP_OPT_REWRITES_ENV: &str = "KM_LENIENT_SKIP_OPT_REWRITES";
 
 thread_local! {
     static PUBLISHED_NOTES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -466,6 +470,7 @@ struct RewriteOptions {
     full_repair: bool,
     keep_annotations: bool,
     drop_builtin_rules: bool,
+    skip_opt_rewrites: bool,
     no_data_rule_tables: bool,
     no_idle_data_properties: bool,
     no_closed_enumerations: bool,
@@ -480,6 +485,7 @@ impl RewriteOptions {
             keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
             drop_builtin_rules: std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
                 .is_some(),
+            skip_opt_rewrites: std::env::var_os(SKIP_OPT_REWRITES_ENV).is_some(),
             no_data_rule_tables: std::env::var_os("KM_NO_DATA_RULE_TABLES").is_some(),
             no_idle_data_properties: std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some(),
             no_closed_enumerations: std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some(),
@@ -757,33 +763,38 @@ fn rewrite_source_uncached(
     // (`free_datatypes`). Rules over data values read the asserted values
     // first.
     if super::conformance::tolerate::full_repair() {
-        if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
-            working = Cow::Owned(instances);
-        }
-        // The orchestrator's one-thread schedule reads this mark and
-        // removes it after the classification.
-        let mut plainer = false;
-        if let Some(used) = super::idle_data_properties::encode(&working) {
-            working = Cow::Owned(used);
-            plainer = true;
-        }
-        if let Some(blind) = super::idle_data_properties::value_blind(&working) {
-            working = Cow::Owned(blind);
-            plainer = true;
-        }
-        if let Some(plain) = super::closed_enumerations::encode(&working) {
-            working = Cow::Owned(plain);
-            plainer = true;
-        }
-        if plainer {
-            removed_data_or_enums = true;
-            std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+        let skip_opt = std::env::var_os(SKIP_OPT_REWRITES_ENV).is_some();
+        if !skip_opt {
+            if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
+                working = Cow::Owned(instances);
+            }
+            // The orchestrator's one-thread schedule reads this mark and
+            // removes it after the classification.
+            let mut plainer = false;
+            if let Some(used) = super::idle_data_properties::encode(&working) {
+                working = Cow::Owned(used);
+                plainer = true;
+            }
+            if let Some(blind) = super::idle_data_properties::value_blind(&working) {
+                working = Cow::Owned(blind);
+                plainer = true;
+            }
+            if let Some(plain) = super::closed_enumerations::encode(&working) {
+                working = Cow::Owned(plain);
+                plainer = true;
+            }
+            if plainer {
+                removed_data_or_enums = true;
+                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+            }
         }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
         }
-        if let Some(cleaned) = drop_top_object_property_tautologies(&working, &prefixes) {
-            working = Cow::Owned(cleaned);
+        if !skip_opt {
+            if let Some(cleaned) = drop_top_object_property_tautologies(&working, &prefixes) {
+                working = Cow::Owned(cleaned);
+            }
         }
     }
 

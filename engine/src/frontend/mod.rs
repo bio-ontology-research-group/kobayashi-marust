@@ -8,6 +8,7 @@
 
 pub mod abox_consistency;
 pub mod bottom_prepass;
+pub mod bottom_role;
 pub mod cbalg_source;
 pub(crate) mod builtin_aliases;
 pub mod clauses;
@@ -344,7 +345,13 @@ fn collect_nominal_abox(
             }
             Axiom::NegativeRoleAssertion(role, source, target) => {
                 parsed_negative_role += 1;
-                if iri::is_builtin_object_property_iri(&reg.full_iri(role)) {
+                let full_role = reg.full_iri(role);
+                if full_role == iri::OWL_BOTTOM_OBJECT_PROPERTY_IRI {
+                    // `¬owl:bottomObjectProperty(a, b)` is a tautology in every
+                    // OWL 2 interpretation (`(a, b) ∉ ∅`).
+                    continue;
+                }
+                if iri::is_builtin_object_property_iri(&full_role) {
                     unsupported.insert(format!(
                         "NegativeObjectPropertyAssertion uses builtin role {role}"
                     ));
@@ -1225,6 +1232,8 @@ fn ofn_to_clauses_representation_with(
         }
     };
     let text = universal_source.text.as_ref();
+    let bottom_source = bottom_role::encode(text).map_err(parse::OutOfFragment)?;
+    let text = bottom_source.as_ref();
     let mut t = StageTimer::new();
     let mut reg = IriRegistry::from_source(text);
     // Pass 1: stream the document into SROIQ axioms. No token vector and no

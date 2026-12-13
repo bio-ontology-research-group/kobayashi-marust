@@ -1652,15 +1652,60 @@ pub fn classify_with_abbrev(
     ont: &Path,
 ) -> Result<(Classification, output_names::SourceAbbrev), OrchestrateError> {
     let mut abbrev = validate_user_input(ont)?;
-    let evidence = match classify_with_evidence(initial_cfg, ont) {
-        Err(error) if retry_without_builtin_rules(&error, ont) => {
-            let _flag = BuiltinRulesDropped::set();
-            abbrev = validate_user_input(ont)?;
-            classify_with_evidence(initial_cfg, ont)
-        }
-        other => other,
-    }?;
+    let evidence = classify_with_evidence_and_retries(initial_cfg, ont, false, Some(&mut abbrev))?;
     Ok((evidence.classification, abbrev))
+}
+
+/// Shared classification retry ladder used by `classify_with_abbrev`,
+/// `classify_json_with_abbrev`, and `explain`:
+/// 1. Run `classify_with_evidence_mode`.
+/// 2. In lenient full-repair mode, if an optional step-6b rewrite caused
+///    `OutOfFragment`, retry with `KM_LENIENT_SKIP_OPT_REWRITES=1` so every
+///    strict-valid ontology takes the exact strict path and succeeds with the
+///    same answer.
+/// 3. If rules with SWRL built-in / data-property atoms were refused by every
+///    route, retry once with `DROP_BUILTIN_RULES_ENV`.
+pub(crate) fn classify_with_evidence_and_retries(
+    initial_cfg: &Config,
+    ont: &Path,
+    retain_grouped_output: bool,
+    mut abbrev: Option<&mut output_names::SourceAbbrev>,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    let first = classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
+    let err = match first {
+        Ok(evidence) => return Ok(evidence),
+        Err(error) => error,
+    };
+    if is_trusted_rewrite(ont) {
+        return Err(err);
+    }
+    let err = if retry_without_lenient_opt_rewrites(&err) {
+        let _skip_opt = LenientOptRewritesSkipped::set();
+        if let Some(slot) = abbrev.as_deref_mut() {
+            *slot = validate_user_input(ont)?;
+        }
+        match classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output) {
+            Ok(evidence) => return Ok(evidence),
+            Err(retry_err) => retry_err,
+        }
+    } else {
+        err
+    };
+    if retry_without_builtin_rules(&err, ont) {
+        let _flag = BuiltinRulesDropped::set();
+        if let Some(slot) = abbrev.as_deref_mut() {
+            *slot = validate_user_input(ont)?;
+        }
+        return classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
+    }
+    Err(err)
+}
+
+fn retry_without_lenient_opt_rewrites(error: &OrchestrateError) -> bool {
+    crate::frontend::conformance::tolerate::full_repair()
+        && crate::frontend::lenient::enabled()
+        && matches!(error, OrchestrateError::OutOfFragment(_))
+        && std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none()
 }
 
 pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
@@ -1676,20 +1721,50 @@ pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, Orch
 /// those rules left out (a warning and a note in the answer say so).
 fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
-    crate::frontend::conformance::tolerate::full_repair()
+    if !(crate::frontend::conformance::tolerate::full_repair()
         && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
         && crate::frontend::lenient::enabled()
-        && std::env::var_os(env).is_none()
-        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+        && std::env::var_os(env).is_none())
+    {
+        return false;
+    }
+    if std::fs::read_to_string(ont)
+        .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+    {
+        return true;
+    }
+    // Non-OFN syntaxes (RDF/XML, Turtle, OWL/XML) use XML/RDF SWRL tags rather
+    // than functional-syntax atom names; inspect the prepared OFN conversion.
+    input::prepare(ont).is_ok_and(|prepared| {
+        std::fs::read_to_string(prepared.path())
+            .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+    })
 }
 
 /// Ask for the full repair of tolerant mode: undeclared names are declared,
 /// and rules with built-in atoms that no route processes are left out on a
-/// second attempt. The `classify` command asks for it; sessions and the
-/// incremental protocol do not, so a revision with an undeclared name or
-/// such a rule is refused there as before. Worker processes inherit it.
+/// second attempt. The `classify` and `explain` commands ask for it; sessions
+/// and the incremental protocol do not, so a revision with an undeclared name
+/// or such a rule is refused there as before. Worker processes inherit it.
 pub fn request_full_repair() {
     std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
+}
+
+/// Sets the flag for skipping optional lenient step-6b rewrites and removes it
+/// on drop.
+struct LenientOptRewritesSkipped;
+
+impl LenientOptRewritesSkipped {
+    fn set() -> Self {
+        std::env::set_var(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV, "1");
+        LenientOptRewritesSkipped
+    }
+}
+
+impl Drop for LenientOptRewritesSkipped {
+    fn drop(&mut self) {
+        std::env::remove_var(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV);
+    }
 }
 
 /// Sets the flag for the attempt without built-in rules and removes it again.
@@ -1935,13 +2010,11 @@ pub fn classify_json_with_abbrev(
         output_names::SourceAbbrev::from_functional_source(&raw)?
     };
     timing_mark("validate_user_input done");
-    let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
-        Err(error) if !is_trusted_rewrite(ont) && retry_without_builtin_rules(&error, ont) => {
-            let _flag = BuiltinRulesDropped::set();
-            abbrev = validate_user_input(ont)?;
-            classify_with_evidence_mode(initial_cfg, ont, true)
-        }
-        other => other,
+    let trusted = is_trusted_rewrite(ont);
+    let result = if trusted {
+        classify_with_evidence_mode(initial_cfg, ont, true)
+    } else {
+        classify_with_evidence_and_retries(initial_cfg, ont, true, Some(&mut abbrev))
     };
     result.map(|evidence| {
         (

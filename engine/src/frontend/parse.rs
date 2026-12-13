@@ -1413,23 +1413,107 @@ where
 
 /// `owl:bottomDataProperty` and `owl:bottomObjectProperty` relate nothing
 /// (OWL 2 Direct Semantics, Table 4), but the parser maps each to an ordinary
-/// role name. When the source uses one, add `∃bottom.⊤ ⊑ ⊥`, the exact
-/// meaning of the builtin: every restriction that forces a filler of it (or
-/// of a subproperty) is then `⊥`, and every `∀`/`≤` restriction on it is
-/// `⊤`. The object property also gets the inverse form, so a restriction on
-/// `bottomObjectProperty⁻` is handled without an inverse-role inference.
-/// Sources that mention neither are unchanged.
+/// role name. When the source uses either builtin, compute the backward
+/// closure of empty roles through `RoleInclusion` and `InverseRoles` and add
+/// `∃r.⊤ ⊑ ⊥` (plus `∃r⁻.⊤ ⊑ ⊥` for object roles) for every entailed empty
+/// role. If any empty object role is also asserted reflexive or instantiated
+/// by a role assertion, emit `⊤ ⊑ ⊥`. Sources that mention neither builtin are
+/// unchanged.
 fn add_bottom_property_axioms(reg: &IriRegistry, ontology: &mut Ontology) {
-    let empty = |role: Role| Axiom::SubClassOf(
-        Concept::Exists(role, Box::new(Concept::Top)),
-        Concept::Bottom,
-    );
-    if let Some(name) = reg.assigned_abs(super::iri::OWL_BOTTOM_DATA_PROPERTY_IRI) {
-        ontology.add(empty(Role::Name(name.to_string())));
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let empty = |role: Role| {
+        Axiom::SubClassOf(
+            Concept::Exists(role, Box::new(Concept::Top)),
+            Concept::Bottom,
+        )
+    };
+    let bot_data = reg.assigned_abs(super::iri::OWL_BOTTOM_DATA_PROPERTY_IRI);
+    let bot_obj = reg.assigned_abs(super::iri::OWL_BOTTOM_OBJECT_PROPERTY_IRI);
+    if bot_data.is_none() && bot_obj.is_none() {
+        return;
     }
-    if let Some(name) = reg.assigned_abs(super::iri::OWL_BOTTOM_OBJECT_PROPERTY_IRI) {
-        ontology.add(empty(Role::Name(name.to_string())));
-        ontology.add(empty(Role::Inverse(name.to_string())));
+
+    let mut rev_sub: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut inv_adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut reflexive: BTreeSet<String> = BTreeSet::new();
+    let mut asserted_roles: BTreeSet<String> = BTreeSet::new();
+    for ax in ontology.rbox() {
+        match ax {
+            Axiom::RoleInclusion(sub, sup) => {
+                rev_sub.entry(sup.clone()).or_default().push(sub.clone());
+            }
+            Axiom::InverseRoles(a, b) => {
+                inv_adj.entry(a.clone()).or_default().push(b.clone());
+                inv_adj.entry(b.clone()).or_default().push(a.clone());
+            }
+            Axiom::ReflexiveRole(r) => {
+                reflexive.insert(r.clone());
+            }
+            _ => {}
+        }
+    }
+    for ax in ontology.abox() {
+        if let Axiom::RoleAssertion(r, _, _) = ax {
+            asserted_roles.insert(r.clone());
+        }
+    }
+
+    let mut added_axioms: Vec<Axiom> = Vec::new();
+    let mut inconsistent = false;
+
+    if let Some(name) = bot_data {
+        let mut empty_data: BTreeSet<String> = BTreeSet::new();
+        empty_data.insert(name.to_string());
+        let mut work = vec![name.to_string()];
+        while let Some(cur) = work.pop() {
+            if let Some(subs) = rev_sub.get(&cur) {
+                for sub in subs {
+                    if empty_data.insert(sub.clone()) {
+                        work.push(sub.clone());
+                    }
+                }
+            }
+        }
+        for r in empty_data {
+            added_axioms.push(empty(Role::Name(r)));
+        }
+    }
+
+    if let Some(name) = bot_obj {
+        let mut empty_obj: BTreeSet<String> = BTreeSet::new();
+        empty_obj.insert(name.to_string());
+        let mut work = vec![name.to_string()];
+        while let Some(cur) = work.pop() {
+            if let Some(subs) = rev_sub.get(&cur) {
+                for sub in subs {
+                    if empty_obj.insert(sub.clone()) {
+                        work.push(sub.clone());
+                    }
+                }
+            }
+            if let Some(invs) = inv_adj.get(&cur) {
+                for inv in invs {
+                    if empty_obj.insert(inv.clone()) {
+                        work.push(inv.clone());
+                    }
+                }
+            }
+        }
+        for r in &empty_obj {
+            if reflexive.contains(r) || asserted_roles.contains(r) {
+                inconsistent = true;
+            }
+            added_axioms.push(empty(Role::Name(r.clone())));
+            added_axioms.push(empty(Role::Inverse(r.clone())));
+        }
+    }
+
+    for ax in added_axioms {
+        ontology.add(ax);
+    }
+    if inconsistent {
+        ontology.add(Axiom::SubClassOf(Concept::Top, Concept::Bottom));
     }
 }
 
