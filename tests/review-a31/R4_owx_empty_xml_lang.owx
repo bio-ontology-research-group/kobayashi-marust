@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+          ontologyIRI="http://ex.org/r4">
+  <Declaration><DataProperty IRI="http://ex.org/r4#dp"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/r4#a"/></Declaration>
+  <FunctionalDataProperty><DataProperty IRI="http://ex.org/r4#dp"/></FunctionalDataProperty>
+  <DataPropertyAssertion>
+    <DataProperty IRI="http://ex.org/r4#dp"/>
+    <NamedIndividual IRI="http://ex.org/r4#a"/>
+    <Literal xml:lang="">hello</Literal>
+  </DataPropertyAssertion>
+  <DataPropertyAssertion>
+    <DataProperty IRI="http://ex.org/r4#dp"/>
+    <NamedIndividual IRI="http://ex.org/r4#a"/>
+    <Literal>hello</Literal>
+  </DataPropertyAssertion>
+</Ontology>

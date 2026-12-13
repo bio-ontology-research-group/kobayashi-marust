@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/C13_lenient_invalid_iri_in_prefix_unspaced#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(p:=<http://ex.org/C13/a[b#>)
+Ontology(<http://ex.org/C13_lenient_invalid_iri_in_prefix_unspaced>
+
+  Declaration(Class(p:A))
+  Declaration(Class(:B))
+  SubClassOf(p:A :B)
+
+)

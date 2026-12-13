@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01d">
+  <Declaration><ObjectProperty IRI="http://ex.org/d01d#under&lt;5"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01d#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d01d#B"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/d01d#A"/><Class IRI="http://ex.org/d01d#B"/></SubClassOf>
+</Ontology>

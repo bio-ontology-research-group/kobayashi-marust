@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/d04b#>)
+Ontology(<http://ex.org/d04b>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:dp))
+  DataPropertyAssertion(:dp _:http://ex.org/o#genid1 "val")
+  SubClassOf(:A :B)
+)

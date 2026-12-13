@@ -8,8 +8,8 @@ fn qname(name: &[u8]) -> bool {
         && part.chars().all(super::lexical::name_char))
 }
 fn characters(text: &str) -> bool {
-    text.chars().all(|c| matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}'
-        | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}'))
+    text.chars()
+        .all(|c| horned_owl::io::xml_dtd::is_xml10_char(c as u32))
 }
 pub(super) fn check(text: &str) -> Result<(), String> {
     let error = || "invalid OWL 2 DL input: rdf:XMLLiteral is not self-contained, namespace-well-formed XML content".to_owned();
@@ -46,8 +46,19 @@ pub(super) fn check(text: &str) -> Result<(), String> {
             Event::Text(value) => {
                 if value.as_ref().windows(3).any(|v|v==b"]]>") || !characters(&value.unescape().map_err(|_|error())?) { return Err(error()); }
             }
+            Event::Comment(value) => {
+                let raw = std::str::from_utf8(value.as_ref()).map_err(|_| error())?;
+                if horned_owl::io::xml_dtd::check_xml_comment_body(raw, 0).is_err() {
+                    return Err(error());
+                }
+            }
             Event::PI(value) => {
-                if !qname(value.target()) || value.target().eq_ignore_ascii_case(b"xml") { return Err(error()); }
+                let raw = std::str::from_utf8(value.as_ref()).map_err(|_| error())?;
+                if !qname(value.target())
+                    || horned_owl::io::xml_dtd::check_xml_pi_content(raw, 0).is_err()
+                {
+                    return Err(error());
+                }
             }
             Event::DocType(_) | Event::Decl(_) => return Err(error()),
             Event::End(_) => { depth = depth.checked_sub(1).ok_or_else(error)?; if depth==0 && reader.buffer_position() as usize != source.len() { return Err(error()); } }

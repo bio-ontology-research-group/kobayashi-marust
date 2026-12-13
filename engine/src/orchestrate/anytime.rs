@@ -725,7 +725,6 @@ fn stage_enabled(stage: char) -> bool {
 /// automatic route's configuration, after the same source rewrites the
 /// classification applies first (lenient input, builtin IRI aliases).
 fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
-    let _synth_root = crate::frontend::synthetic::enter_fresh();
     let prepared = super::input::prepare_for_reasoning(ont).map_err(|e| e.to_string())?;
     let mut text = std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())?;
     if crate::frontend::lenient::enabled() {
@@ -925,12 +924,9 @@ fn to_answer(meta: &Meta, rows: &Rows, ctx: &Context) -> Option<Partial> {
         return Some(inconsistent_answer(ctx));
     }
     super::drop_unsatisfiable_rows(&mut evidence);
-    if crate::frontend::lenient::enabled() {
-        super::unescape_classification_evidence(&mut evidence);
-    }
     let mut c = evidence.classification;
-    if let Some(names) = &ctx.full_iris {
-        names.classification(&mut c);
+    if let Some(abbrev) = &ctx.source_abbrev {
+        abbrev.classification(&mut c);
     }
     c.subsumptions.sort();
     c.subsumptions.dedup();
@@ -954,7 +950,7 @@ fn inconsistent_answer(ctx: &Context) -> Partial {
         .as_deref()
         .and_then(|p| super::inconsistent_unsatisfiable_classes(p).ok())
         .unwrap_or_default();
-    if let Some(names) = &ctx.full_iris {
+    if let Some(abbrev) = &ctx.source_abbrev {
         let mut c = super::Classification {
             consistent: false,
             subsumptions: Vec::new(),
@@ -962,7 +958,7 @@ fn inconsistent_answer(ctx: &Context) -> Partial {
             dropped: 0,
             approximate: None,
         };
-        names.classification(&mut c);
+        abbrev.classification(&mut c);
         classes = c.unsatisfiable;
     }
     Partial { consistent: Some(false), subsumptions: Vec::new(), unsatisfiable: classes, dropped: 0, complete: true }
@@ -971,7 +967,7 @@ fn inconsistent_answer(ctx: &Context) -> Partial {
 /// Output context shared by the lower-bound thread and the supervisor.
 struct Context {
     ontology: Option<PathBuf>,
-    full_iris: Option<super::output_names::FullIris>,
+    source_abbrev: Option<super::output_names::SourceAbbrev>,
     lines: bool,
 }
 
@@ -1002,6 +998,7 @@ fn public_rows(meta: &Meta, mut rows: Rows) -> Rows {
 }
 
 fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
+    let _synth_root = crate::frontend::synthetic::enter_fresh();
     let set = |f: &mut dyn FnMut(&mut Bounds)| {
         let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut g);
@@ -1671,10 +1668,10 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
     let shared = Arc::new(Mutex::new(Bounds::default()));
     let ctx = Arc::new(Context {
         ontology: opts.ontology.as_ref().map(PathBuf::from),
-        full_iris: if opts.full_iris {
+        source_abbrev: if !opts.full_iris {
             opts.ontology
                 .as_deref()
-                .and_then(|o| super::output_names::FullIris::for_input(Path::new(o)).ok())
+                .and_then(|o| super::output_names::SourceAbbrev::for_input(Path::new(o)).ok())
         } else {
             None
         },

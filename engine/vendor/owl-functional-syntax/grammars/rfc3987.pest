@@ -13,11 +13,19 @@ RFC3987_IriHierPart = @{
 RFC3987_IriReference    = @{ RFC3987_Iri | RFC3987_IriRelativeRef }
 RFC3987_AbsoluteIri     = @{ RFC3987_IriScheme ~ ":" ~ RFC3987_IriHierPart ~ ("?" ~ RFC3987_IriQuery)? }
 RFC3987_IriRelativeRef  = @{ RFC3987_IriRelativePart ~ ("?" ~ RFC3987_IriQuery)? ~ ("#" ~ RFC3987_IriFragment)? }
-RFC3987_IriRelativePart = @{ ("//" ~ RFC3987_IriAuthority ~ RFC3987_IriPathAbempty?) | RFC3987_IriPathAbsolute | RFC3987_IriPathRootless }
+RFC3987_IriRelativePart = @{ ("//" ~ RFC3987_IriAuthority ~ RFC3987_IriPathAbempty?) | RFC3987_IriPathAbsolute | RFC3987_IriPathNoScheme | RFC3987_IriPathEmpty }
 
 RFC3987_IriAuthority = @{ (RFC3987_IriUserInfo ~ "@")? ~ RFC3987_IriHost ~ (":" ~ RFC3987_IriPort)? }
 RFC3987_IriUserInfo  = @{ (RFC3987_IriUnreserved | RFC3987_IriPctEncoded | RFC3987_IriSubDelims | ":")* }
-RFC3987_IriHost      = @{ RFC3987_IriIpLiteral | RFC3987_IriIpv4Address | RFC3987_IriRegName }
+// RFC 3987 §2.2: `ihost = IP-literal / IPv4address / ireg-name`.
+// In PEG, IPv4address must not commit when followed by more ireg-name
+// characters (e.g. `192.168.1.1-host` or `192.168.1.256`), which belong to
+// `ireg-name`.
+RFC3987_IriHost      = @{
+    RFC3987_IriIpLiteral
+  | (RFC3987_IriIpv4Address ~ !(RFC3987_IriUnreserved | "%" | RFC3987_IriSubDelims))
+  | RFC3987_IriRegName
+}
 RFC3987_IriRegName   = @{ (RFC3987_IriUnreserved | RFC3987_IriPctEncoded | RFC3987_IriSubDelims)* }
 
 RFC3987_IriPath         = @{ RFC3987_IriPathAbempty | RFC3987_IriPathAbsolute | RFC3987_IriPathNoScheme | RFC3987_IriPathRootless | RFC3987_IriPathEmpty }
@@ -64,29 +72,31 @@ RFC3987_IriReserved   = @{ RFC3987_IriGenDelims | RFC3987_IriSubDelims }
 RFC3987_IriGenDelims  = @{ ":" | "/" | "?" | "#" | "[" | "]" | "@" }
 RFC3987_IriSubDelims  = @{ "!" | "$" | "&" | "'" | "(" | ")" | "*" | "+" | ";" | "=" | "," }
 RFC3987_IriDecOctet   = @{
-    ASCII_DIGIT
-  | (ASCII_NONZERO_DIGIT ~ ASCII_DIGIT)
-  | ("1" ~ ASCII_DIGIT ~ ASCII_DIGIT)
+    ("25" ~ ('0' .. '5'))
   | ("2" ~ ('0' .. '4') ~ ASCII_DIGIT)
-  | ("25" ~ ('0' .. '5'))
+  | ("1" ~ ASCII_DIGIT ~ ASCII_DIGIT)
+  | (ASCII_NONZERO_DIGIT ~ ASCII_DIGIT)
+  | ASCII_DIGIT
 }
 
 RFC3987_IriIpChar    = @{ RFC3987_IriUnreserved | RFC3987_IriPctEncoded | RFC3987_IriSubDelims | ":" | "@" }
-RFC3987_IriIpLiteral = @{ "[" ~ (RFC3987_IriIpv6Address ~ RFC3987_IriIpvFutureAddress)* ~ "]" }
+RFC3987_IriIpLiteral = @{ "[" ~ (RFC3987_IriIpv6Address | RFC3987_IriIpvFutureAddress) ~ "]" }
 
 RFC3987_IriIpv6H16  = @{ ASCII_HEX_DIGIT{1, 4} }
 RFC3987_IriIpv6Ls32 = @{ (RFC3987_IriIpv6H16 ~ ":" ~ RFC3987_IriIpv6H16) | RFC3987_IriIpv4Address }
 
+// RFC 3986 §2.3 / §3.2.2: `IPvFuture` uses ASCII `unreserved`, NOT RFC 3987 `iunreserved`.
+RFC3986_Unreserved          = @{ ASCII_ALPHA | ASCII_DIGIT | "-" | "." | "_" | "~" }
 RFC3987_IriIpv4Address      = @{ RFC3987_IriDecOctet ~ "." ~ RFC3987_IriDecOctet ~ "." ~ RFC3987_IriDecOctet ~ "." ~ RFC3987_IriDecOctet }
-RFC3987_IriIpvFutureAddress = @{ "v" ~ ASCII_HEX_DIGIT+ ~ "." ~ (RFC3987_IriUnreserved | RFC3987_IriSubDelims | ":")+ }
+RFC3987_IriIpvFutureAddress = @{ ^"v" ~ ASCII_HEX_DIGIT+ ~ "." ~ (RFC3986_Unreserved | RFC3987_IriSubDelims | ":")+ }
 RFC3987_IriIpv6Address      = @{
     ((RFC3987_IriIpv6H16 ~ ":"){6} ~ RFC3987_IriIpv6Ls32)
   | ("::" ~ (RFC3987_IriIpv6H16 ~ ":"){5} ~ RFC3987_IriIpv6Ls32)
   | (RFC3987_IriIpv6H16? ~ "::" ~ (RFC3987_IriIpv6H16 ~ ":"){4} ~ RFC3987_IriIpv6Ls32)
-  | (((RFC3987_IriIpv6H16 ~ ":"){1} ~ RFC3987_IriIpv6H16)? ~ "::" ~ (RFC3987_IriIpv6H16 ~ ":"){3} ~ RFC3987_IriIpv6Ls32)
-  | (((RFC3987_IriIpv6H16 ~ ":"){2} ~ RFC3987_IriIpv6H16)? ~ "::" ~ (RFC3987_IriIpv6H16 ~ ":"){2} ~ RFC3987_IriIpv6Ls32)
-  | (((RFC3987_IriIpv6H16 ~ ":"){3} ~ RFC3987_IriIpv6H16)? ~ "::" ~ RFC3987_IriIpv6H16 ~ ":" ~ RFC3987_IriIpv6Ls32)
-  | (((RFC3987_IriIpv6H16 ~ ":"){4} ~ RFC3987_IriIpv6H16)? ~ "::" ~ RFC3987_IriIpv6Ls32)
-  | (((RFC3987_IriIpv6H16 ~ ":"){5} ~ RFC3987_IriIpv6H16)? ~ "::" ~ RFC3987_IriIpv6H16)
-  | (((RFC3987_IriIpv6H16 ~ ":"){6} ~ RFC3987_IriIpv6H16)? ~ "::")
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,1})? ~ "::" ~ (RFC3987_IriIpv6H16 ~ ":"){3} ~ RFC3987_IriIpv6Ls32)
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,2})? ~ "::" ~ (RFC3987_IriIpv6H16 ~ ":"){2} ~ RFC3987_IriIpv6Ls32)
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,3})? ~ "::" ~ RFC3987_IriIpv6H16 ~ ":" ~ RFC3987_IriIpv6Ls32)
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,4})? ~ "::" ~ RFC3987_IriIpv6Ls32)
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,5})? ~ "::" ~ RFC3987_IriIpv6H16)
+  | ((RFC3987_IriIpv6H16 ~ (":" ~ RFC3987_IriIpv6H16){,6})? ~ "::")
 }

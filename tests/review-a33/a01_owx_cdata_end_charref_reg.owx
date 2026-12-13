@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [ <!ENTITY e "]]&#62;"> ]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/w09">
+  <Declaration><DataProperty IRI="http://ex.org/w09#p"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/w09#a"/></Declaration>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/w09#p"/><NamedIndividual IRI="http://ex.org/w09#a"/><Literal>&e;</Literal></DataPropertyAssertion>
+</Ontology>

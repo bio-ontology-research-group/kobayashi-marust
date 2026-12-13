@@ -528,32 +528,50 @@ fn decline<T>(reason: impl Into<String>) -> Result<T, Decline> {
 /// Source constructs the grounding does not read. Checked on the functional
 /// syntax text before parsing, because the parser maps several of them to
 /// internal names or drops them.
-const UNSUPPORTED_HEADS: &[&str] = &[
-    "DataSomeValuesFrom(",
-    "DataAllValuesFrom(",
-    "DataHasValue(",
-    "DataMinCardinality(",
-    "DataMaxCardinality(",
-    "DataExactCardinality(",
-    "DataPropertyAssertion(",
-    "NegativeDataPropertyAssertion(",
-    "DataPropertyDomain(",
-    "DataPropertyRange(",
-    "SubDataPropertyOf(",
-    "EquivalentDataProperties(",
-    "DisjointDataProperties(",
-    "FunctionalDataProperty(",
-    "DataProperty(",
-    "DatatypeDefinition(",
-    "Datatype(",
-    "HasKey(",
-    "DLSafeRule(",
+const UNSUPPORTED_KEYWORDS: &[&str] = &[
+    "DataSomeValuesFrom",
+    "DataAllValuesFrom",
+    "DataHasValue",
+    "DataMinCardinality",
+    "DataMaxCardinality",
+    "DataExactCardinality",
+    "DataPropertyAssertion",
+    "NegativeDataPropertyAssertion",
+    "DataPropertyDomain",
+    "DataPropertyRange",
+    "SubDataPropertyOf",
+    "EquivalentDataProperties",
+    "DisjointDataProperties",
+    "FunctionalDataProperty",
+    "DataProperty",
+    "DatatypeDefinition",
+    "Datatype",
+    "HasKey",
+    "DLSafeRule",
+];
+
+const UNSUPPORTED_SUBSTRINGS: &[&str] = &[
     "topObjectProperty",
     "bottomObjectProperty",
     "topDataProperty",
     "bottomDataProperty",
     "_:",
 ];
+
+fn unsupported_construct(text: &str, allow_data_property_decl: bool) -> Option<&'static str> {
+    for &head in UNSUPPORTED_KEYWORDS {
+        if allow_data_property_decl && head == "DataProperty" {
+            continue;
+        }
+        if crate::frontend::sexpr::has_keyword_call(text, head) {
+            return Some(head);
+        }
+    }
+    UNSUPPORTED_SUBSTRINGS
+        .iter()
+        .copied()
+        .find(|needle| text.contains(needle))
+}
 
 /// The ontology over one partition of the cover, grounded.
 struct Grounding<'a> {
@@ -910,118 +928,154 @@ impl<'a> Grounding<'a> {
 // ---------------------------------------------------------------------------
 
 
-/// The top-level operands of the parenthesised list that starts at `open`
-/// (the index of its `(`), and the index just past its `)`. IRIs in `<…>` and
-/// quoted literals are single operands.
-fn list_operands(text: &str, open: usize) -> Option<(Vec<&str>, usize)> {
-    let bytes = text.as_bytes();
-    let mut depth = 0i32;
-    let mut i = open;
-    let mut start: Option<usize> = None;
-    let mut out = Vec::new();
-    while i < bytes.len() {
-        let c = bytes[i];
-        match c {
-            b'<' if depth >= 1 => {
-                if depth == 1 && start.is_none() {
-                    start = Some(i);
-                }
-                while i < bytes.len() && bytes[i] != b'>' {
-                    i += 1;
-                }
-            }
-            b'"' if depth >= 1 => {
-                if depth == 1 && start.is_none() {
-                    start = Some(i);
-                }
-                i += 1;
-                while i < bytes.len() && bytes[i] != b'"' {
-                    if bytes[i] == b'\\' {
-                        i += 1;
-                    }
-                    i += 1;
-                }
-            }
-            b'(' => {
-                depth += 1;
-                if depth == 2 && start.is_none() {
-                    // an operand that is itself a list starts at its head
-                }
-            }
-            b')' => {
-                depth -= 1;
-                if depth == 0 {
-                    if let Some(st) = start.take() {
-                        out.push(text[st..i].trim());
-                    }
-                    return Some((out, i + 1));
-                }
-            }
-            b' ' | b'\t' | b'\n' | b'\r' if depth == 1 => {
-                if let Some(st) = start.take() {
-                    out.push(text[st..i].trim());
-                }
-            }
-            _ => {
-                if depth == 1 && start.is_none() {
-                    start = Some(i);
-                }
-            }
-        }
-        i += 1;
-    }
-    None
-}
-
 /// Rewrite `ObjectPropertyDomain(R C)` to `SubClassOf(ObjectSomeValuesFrom(R
 /// owl:Thing) C)` and `ObjectPropertyRange(R C)` to `SubClassOf(owl:Thing
 /// ObjectAllValuesFrom(R C))` (OWL 2 Direct Semantics, the same equivalences
 /// the parser applies to its complex cases). Axiom annotations are dropped.
 /// Declines on a shape it cannot split into exactly two operands.
 pub(super) fn desugar_domain_range(text: &str) -> Result<String, Decline> {
-    const HEADS: [&str; 2] = ["ObjectPropertyDomain(", "ObjectPropertyRange("];
-    if !HEADS.iter().any(|h| text.contains(h)) {
+    if !crate::frontend::sexpr::has_any_keyword_call(
+        text,
+        &["ObjectPropertyDomain", "ObjectPropertyRange"],
+    ) {
         return Ok(text.to_string());
     }
-    let mut out = String::with_capacity(text.len());
-    let mut rest = 0usize;
-    loop {
-        let next = HEADS
-            .iter()
-            .filter_map(|h| text[rest..].find(h).map(|i| (rest + i, *h)))
-            .min_by_key(|(i, _)| *i);
-        let Some((at, head)) = next else { break };
-        let open = at + head.len() - 1;
-        let Some((ops, end)) = list_operands(text, open) else {
-            return decline("unbalanced domain or range axiom");
-        };
-        let ops: Vec<&str> = ops.into_iter().filter(|o| !o.starts_with("Annotation(")).collect();
-        if ops.len() != 2 {
-            return decline("domain or range axiom with an unexpected shape");
+    fn render(node: &crate::frontend::sexpr::Node<'_>, out: &mut String) {
+        match node {
+            crate::frontend::sexpr::Node::Atom(s) => out.push_str(s),
+            crate::frontend::sexpr::Node::List(head, args) => {
+                out.push_str(head);
+                out.push('(');
+                if *head == "Prefix" && args.iter().all(|a| a.as_atom().is_some()) {
+                    for arg in args {
+                        if let Some(s) = arg.as_atom() {
+                            out.push_str(s);
+                        }
+                    }
+                    out.push(')');
+                    return;
+                }
+                let refs: Vec<&crate::frontend::sexpr::Node<'_>> = args.iter().collect();
+                let mut i = 0;
+                let mut first = true;
+                while i < refs.len() {
+                    if !first {
+                        out.push(' ');
+                    }
+                    first = false;
+                    if let Some((glued, used)) = crate::frontend::parse::glue_literal(&refs, i) {
+                        out.push_str(&glued);
+                        i += used;
+                    } else {
+                        render(refs[i], out);
+                        i += 1;
+                    }
+                }
+                out.push(')');
+            }
         }
-        out.push_str(&text[rest..at]);
-        if head.starts_with("ObjectPropertyDomain") {
-            out.push_str(&format!("SubClassOf(ObjectSomeValuesFrom({} owl:Thing) {})", ops[0], ops[1]));
-        } else {
-            out.push_str(&format!("SubClassOf(owl:Thing ObjectAllValuesFrom({} {}))", ops[0], ops[1]));
-        }
-        rest = end;
     }
-    out.push_str(&text[rest..]);
+    fn span_end(text: &str, start: usize) -> Option<usize> {
+        let base = text.as_ptr() as usize;
+        let mut depth = 0usize;
+        for tok in crate::frontend::sexpr::tokens(&text[start..]) {
+            match tok {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.checked_sub(1)?;
+                    if depth == 0 {
+                        return Some(tok.as_ptr() as usize - base + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+    let mut parser = crate::frontend::sexpr::Parser::new(text);
+    while parser.peek() == Some("Prefix") {
+        parser.skip_node().map_err(Decline)?;
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return decline("missing Ontology( before domain or range axiom");
+    }
+    let base = text.as_ptr() as usize;
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0usize;
+    loop {
+        match parser.peek() {
+            None => return decline("unbalanced domain or range axiom"),
+            Some(")") => break,
+            Some(head @ ("ObjectPropertyDomain" | "ObjectPropertyRange")) => {
+                let start = head.as_ptr() as usize - base;
+                let node = parser.parse().map_err(Decline)?;
+                let crate::frontend::sexpr::Node::List(kind, args) = &node else {
+                    continue;
+                };
+                let ops = parse::strip_annotations(args);
+                if ops.len() != 2 {
+                    return decline("domain or range axiom with an unexpected shape");
+                }
+                let Some(end) = span_end(text, start) else {
+                    return decline("unbalanced domain or range axiom");
+                };
+                out.push_str(&text[copied..start]);
+                let mut role = String::new();
+                let mut cls = String::new();
+                render(ops[0], &mut role);
+                render(ops[1], &mut cls);
+                if *kind == "ObjectPropertyDomain" {
+                    out.push_str(&format!(
+                        "SubClassOf(ObjectSomeValuesFrom({role} <http://www.w3.org/2002/07/owl#Thing>) {cls})"
+                    ));
+                } else {
+                    out.push_str(&format!(
+                        "SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectAllValuesFrom({role} {cls}))"
+                    ));
+                }
+                copied = end;
+            }
+            Some(_) => {
+                parser.skip_node().map_err(Decline)?;
+            }
+        }
+    }
+    out.push_str(&text[copied..]);
     Ok(out)
 }
 
 /// The class tokens of `Declaration(Class(X))` in functional syntax.
 fn declared_classes(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("Declaration(") {
-        rest = &rest[i + "Declaration(".len()..];
-        let body = rest.trim_start();
-        if let Some(after) = body.strip_prefix("Class(") {
-            let after = after.trim_start();
-            if let Some(end) = after.find(|c: char| c == ')' || c.is_whitespace()) {
-                out.push(after[..end].to_string());
+    let mut parser = crate::frontend::sexpr::Parser::new(text);
+    while parser.peek() == Some("Prefix") {
+        if parser.skip_node().is_err() {
+            return out;
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return out;
+    }
+    loop {
+        match parser.peek() {
+            None | Some(")") => break,
+            Some("Declaration") => {
+                let Ok(crate::frontend::sexpr::Node::List(_, args)) = parser.parse() else {
+                    break;
+                };
+                let stripped = parse::strip_annotations(&args);
+                if let [crate::frontend::sexpr::Node::List("Class", class_args)] =
+                    stripped.as_slice()
+                {
+                    if let [crate::frontend::sexpr::Node::Atom(cls)] = class_args.as_slice() {
+                        out.push((*cls).to_string());
+                    }
+                };
+            }
+            Some(_) => {
+                if parser.skip_node().is_err() {
+                    break;
+                }
             }
         }
     }
@@ -1140,15 +1194,13 @@ impl Grounding<'_> {
     fn query_lit(&mut self, query: &CoverQuery, reg: &mut IriRegistry) -> Result<Lit, Decline> {
         let class = |reg: &mut IriRegistry, name: &str| {
             let raw = name.trim();
-            let full = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(raw);
-            // `<owl:Thing>` is an ordinary IRI; only the bare conventional
-            // spelling or the actual OWL namespace IRI denotes the constant.
-            if raw == "owl:Thing" || full == "http://www.w3.org/2002/07/owl#Thing" {
+            let abs = reg.resolve(raw);
+            if crate::frontend::iri::is_top_class_iri(abs.as_ref()) {
                 Concept::Top
-            } else if raw == "owl:Nothing" || full == "http://www.w3.org/2002/07/owl#Nothing" {
+            } else if crate::frontend::iri::is_bottom_class_iri(abs.as_ref()) {
                 Concept::Bottom
             } else {
-                Concept::Name(reg.short(&format!("<{full}>")))
+                Concept::Name(reg.short_abs(abs.as_ref()))
             }
         };
         match query {
@@ -1214,13 +1266,16 @@ fn run_cover(text: &str, query: Option<&CoverQuery>, full_names: bool) -> Result
     // Preserve the existing classifier and single-model exporter behavior;
     // only the new checked classification uses the complete source signature.
     let checked_signature = full_names && query.is_none();
-    if !checked_signature && text.contains("Declaration(Annotation") {
+    if !checked_signature
+        && crate::frontend::sexpr::has_token_sequence(
+            text,
+            &["Declaration", "(", "Annotation", "("],
+        )
+    {
         return decline("annotated declarations");
     }
-    for head in UNSUPPORTED_HEADS {
-        if text.contains(head) {
-            return decline(format!("unsupported construct {head}"));
-        }
+    if let Some(head) = unsupported_construct(text, false) {
+        return decline(format!("unsupported construct {head}"));
     }
     // The frontend's prefix expansion and builtin spellings, then its parser.
     let canonical = if full_names {
@@ -1495,10 +1550,8 @@ struct SearchSource {
 fn search_source(text: &str) -> Result<SearchSource, Decline> {
     let canonical = crate::frontend::builtin_aliases::canonicalize_full(text)
         .map_err(|e| Decline(format!("canonicalize: {e}")))?;
-    for head in UNSUPPORTED_HEADS {
-        if canonical.contains(head) && *head != "DataProperty(" {
-            return decline(format!("unsupported construct {head}"));
-        }
+    if let Some(head) = unsupported_construct(&canonical, true) {
+        return decline(format!("unsupported construct {head}"));
     }
     let canonical = desugar_domain_range(&canonical)?;
     let mut reg = IriRegistry::new();
@@ -2014,6 +2067,21 @@ mod tests {
         for (i, (axioms, q, expected)) in cases.iter().enumerate() {
             assert_eq!(holds(axioms, q), *expected, "case {i}");
         }
+    }
+
+    #[test]
+    fn spaced_declarations_and_domain_range_are_handled() {
+        let _test_env = crate::test_env::read();
+        let text = "Prefix(:=<http://e/>)\nOntology(<http://e/o>\n\
+            Declaration ( Class ( :A ) )\n\
+            Declaration ( Class ( :B ) )\n\
+            ObjectPropertyDomain ( :r :A )\n\
+            ObjectPropertyRange ( :r :B )\n\
+            )\n";
+        assert_eq!(declared_classes(text), vec![":A".to_string(), ":B".to_string()]);
+        let desugared = desugar_domain_range(text).expect("desugar spaced domain/range");
+        assert!(desugared.contains("SubClassOf(ObjectSomeValuesFrom(:r <http://www.w3.org/2002/07/owl#Thing>) :A)"), "{desugared}");
+        assert!(desugared.contains("SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectAllValuesFrom(:r :B))"), "{desugared}");
     }
 
 }

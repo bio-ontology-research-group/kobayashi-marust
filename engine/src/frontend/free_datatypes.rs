@@ -68,26 +68,17 @@ fn owl2_datatype(iri: &str) -> bool {
 }
 
 pub(super) struct Names {
-    pub(super) prefixes: Vec<(String, String)>,
+    pub(super) prefixes: BTreeMap<String, String>,
 }
 
 impl Names {
+    pub(super) fn parse(parser: &mut Parser<'_>) -> Option<Self> {
+        let prefixes = super::iri::parse_prefixes_from_parser(parser).ok()?;
+        Some(Names { prefixes })
+    }
+
     pub(super) fn full(&self, token: &str) -> Option<String> {
-        if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            return Some(iri.to_string());
-        }
-        let (prefix, local) = token.split_once(':')?;
-        if let Some((_, ns)) = self.prefixes.iter().find(|(p, _)| p == prefix) {
-            return Some(format!("{ns}{local}"));
-        }
-        let builtin = match prefix {
-            "owl" => "http://www.w3.org/2002/07/owl#",
-            "rdf" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-            "rdfs" => "http://www.w3.org/2000/01/rdf-schema#",
-            "xsd" => "http://www.w3.org/2001/XMLSchema#",
-            _ => return None,
-        };
-        Some(format!("{builtin}{local}"))
+        super::iri::resolve_token(token, &self.prefixes).map(|iri| iri.into_owned())
     }
 }
 
@@ -484,17 +475,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         return None;
     }
     let mut parser = Parser::new(text);
-    let mut names = Names { prefixes: Vec::new() };
-    while parser.peek() == Some("Prefix") {
-        let Ok(Node::List(_, args)) = parser.parse() else { return None };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let declaration = parts?.concat();
-        if let Some((prefix, value)) = declaration.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                names.prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
+    let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return None;
     }
@@ -698,11 +679,13 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
     if edits.is_empty() { return None; }
-    // `rdfs:` must be a declared prefix with its standard meaning.
-    let rdfs = match walk.names.prefixes.iter().find(|(p, _)| p == "rdfs") {
-        Some((_, iri)) if iri == "http://www.w3.org/2000/01/rdf-schema#" => "rdfs:Literal",
-        Some(_) => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
-        None => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
+    // `rdfs:` must map to its standard meaning and must not collide with a
+    // verbatim full IRI `<rdfs:Literal>` in the document.
+    let rdfs = match walk.names.prefixes.get("rdfs").map(String::as_str) {
+        Some("http://www.w3.org/2000/01/rdf-schema#") if !text.contains("<rdfs:Literal>") => {
+            "rdfs:Literal"
+        }
+        _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
     };
     edits.sort();
     let mut out = String::with_capacity(text.len());

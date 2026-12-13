@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY obo "http://purl.obolibrary.org/obo/">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" xml:base="http://ex.org/" ontologyIRI="http://ex.org/d05c">
+  <Declaration><Class IRI="http://purl.obolibrary.org/obo/GO_0001"/></Declaration>
+  <Declaration><Class IRI="&obo;GO_0002"/></Declaration>
+  <SubClassOf><Class IRI="&obo;GO_0001"/><Class IRI="&obo;GO_0002"/></SubClassOf>
+</Ontology>

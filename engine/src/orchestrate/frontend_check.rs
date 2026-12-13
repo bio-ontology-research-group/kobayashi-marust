@@ -180,42 +180,7 @@ pub fn check(ontology: &Path, answer: &KmAnswer<'_>, timing: bool) -> Outcome {
         Ok(reference) => reference,
         Err(reason) => return declined(reason),
     };
-    let prefixes = match document_prefixes(ontology) {
-        Ok(prefixes) => prefixes,
-        Err(reason) => return declined(reason),
-    };
-    let verbatim = match document_verbatim_names(ontology, &prefixes) {
-        Ok(verbatim) => verbatim,
-        Err(reason) => return declined(reason),
-    };
-    compare_with(&reference, answer, &prefixes, &verbatim)
-}
-
-/// The full IRIs `<p:x>` of the document whose text starts with a known
-/// prefix `p:`. km prints such an IRI as `p:x`, like an abbreviated IRI, but
-/// it is the IRI `p:x` itself: `builtin_aliases::canonicalize` respells every
-/// abbreviated `p:x` of such a document in full. So the comparison must not
-/// expand these names. Empty, without a token scan, when the text has no
-/// `<p:` at all.
-fn document_verbatim_names(
-    ontology: &Path,
-    prefixes: &BTreeMap<String, String>,
-) -> Result<std::collections::HashSet<String>, String> {
-    let mut verbatim = std::collections::HashSet::new();
-    let text = std::fs::read_to_string(ontology)
-        .map_err(|err| format!("cannot read {}: {err}", ontology.display()))?;
-    if !prefixes.keys().any(|prefix| text.contains(&format!("<{prefix}:"))) {
-        return Ok(verbatim);
-    }
-    for token in crate::frontend::sexpr::tokens(&text) {
-        let iri = token.strip_prefix("^^").unwrap_or(token);
-        if let Some(iri) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-            if iri.split_once(':').is_some_and(|(prefix, _)| prefixes.contains_key(prefix)) {
-                verbatim.insert(iri.to_string());
-            }
-        }
-    }
-    Ok(verbatim)
+    compare_exact(&reference, answer)
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -248,43 +213,9 @@ pub(crate) fn parse_reference(stdout: &[u8]) -> Result<ReferenceAnswer<'_>, Stri
     Ok(parsed)
 }
 
-/// The prefix map of the document (its `Prefix` declarations and the four
-/// standard prefixes), read from the head of the file. The declarations come
-/// before `Ontology(`, so a few MiB normally hold them; the whole file is read
-/// when they do not.
-fn document_prefixes(ontology: &Path) -> Result<BTreeMap<String, String>, String> {
-    use std::io::Read;
-    const HEAD: u64 = 4 << 20;
-    let read_err = |err: std::io::Error| format!("cannot read {}: {err}", ontology.display());
-    let mut head = Vec::new();
-    std::fs::File::open(ontology)
-        .map_err(read_err)?
-        .take(HEAD)
-        .read_to_end(&mut head)
-        .map_err(read_err)?;
-    let text = String::from_utf8_lossy(&head);
-    if let Ok(map) = crate::frontend::conformance::prefixes(&text) {
-        if text.contains("Ontology") || (head.len() as u64) < HEAD {
-            return Ok(map);
-        }
-    }
-    let text = std::fs::read_to_string(ontology).map_err(read_err)?;
-    crate::frontend::conformance::prefixes(&text).map_err(|err| format!("prefixes: {err}"))
-}
-
-/// The expanded IRI of a name as km prints it: `p:local` with a declared
-/// prefix `p` expands, anything else (a full IRI) is kept.
+/// Expand a Functional-Syntax entity name using `prefixes`.
 pub(crate) fn expand<'n>(name: &'n str, prefixes: &BTreeMap<String, String>) -> Cow<'n, str> {
-    let name = name
-        .strip_prefix('<')
-        .and_then(|s| s.strip_suffix('>'))
-        .unwrap_or(name);
-    if let Some((prefix, local)) = name.split_once(':') {
-        if let Some(namespace) = prefixes.get(prefix) {
-            return Cow::Owned(format!("{namespace}{local}"));
-        }
-    }
-    Cow::Borrowed(name)
+    crate::frontend::iri::resolve_token_or_self(name, prefixes)
 }
 
 #[derive(Default)]
@@ -340,30 +271,30 @@ fn sides(km_holds: bool) -> &'static str {
     }
 }
 
-/// Compare km's answer with the reference answer in the digest's normal form.
+/// Compare km's answer (in source spellings) with the reference answer in the digest's normal form.
 pub(crate) fn compare(
     reference: &ReferenceAnswer<'_>,
     answer: &KmAnswer<'_>,
     prefixes: &BTreeMap<String, String>,
 ) -> Outcome {
-    compare_with(reference, answer, prefixes, &std::collections::HashSet::new())
+    compare_with(reference, answer, |name| {
+        crate::frontend::iri::resolve_token_or_self(name, prefixes)
+    })
 }
 
-/// [`compare`], keeping the names in `verbatim` (full IRIs that read like
-/// abbreviated ones, [`document_verbatim_names`]) unexpanded.
-pub(crate) fn compare_with(
+/// Compare km's exact absolute-IRI answer directly against `reference`.
+pub(crate) fn compare_exact(
     reference: &ReferenceAnswer<'_>,
     answer: &KmAnswer<'_>,
-    prefixes: &BTreeMap<String, String>,
-    verbatim: &std::collections::HashSet<String>,
 ) -> Outcome {
-    let expand = |name: &'_ str| -> String {
-        if verbatim.contains(name) {
-            name.to_string()
-        } else {
-            expand(name, prefixes).into_owned()
-        }
-    };
+    compare_with(reference, answer, |s| Cow::Borrowed(s))
+}
+
+fn compare_with(
+    reference: &ReferenceAnswer<'_>,
+    answer: &KmAnswer<'_>,
+    expand: impl Fn(&str) -> Cow<'_, str>,
+) -> Outcome {
     let procedure = reference.procedure.clone();
     let disagreed = |first: String| Outcome::Disagreed {
         procedure: procedure.clone(),

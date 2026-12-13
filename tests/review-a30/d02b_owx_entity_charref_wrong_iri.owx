@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY ns "d02b#">
+  <!ENTITY ref "&#38;ns;">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d02b">
+  <Declaration><Class IRI="http://ex.org/&ref;A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/d02b#B"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/&ref;A"/><Class IRI="http://ex.org/d02b#B"/></SubClassOf>
+</Ontology>

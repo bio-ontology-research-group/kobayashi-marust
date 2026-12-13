@@ -81,10 +81,14 @@ pub(super) fn propose(text: &str, scan: &Scan) -> Option<Vec<u128>> {
             }
             Node::List("DataPropertyAssertion", args) => {
                 let [Node::Atom(property), Node::Atom(owner), Node::Atom(literal), rest @ ..] = args.as_slice() else { continue };
-                if !literal.starts_with('"') || rest.len() > 1 { continue; }
-                if let Some(suffix) = rest.first() {
-                    if !suffix.as_atom().is_some_and(|s| s.starts_with('@') || s.starts_with("^^")) { continue; }
-                }
+                if !literal.starts_with('"') { continue; }
+                let valid_suffix = match rest {
+                    [] => true,
+                    [Node::Atom(s)] => s.starts_with('@') || (s.starts_with("^^") && s.len() > 2),
+                    [Node::Atom("^^"), Node::Atom(_)] => true,
+                    _ => false,
+                };
+                if !valid_suffix { continue; }
                 assertions.push((*property, *owner, id));
             }
             _ => {}

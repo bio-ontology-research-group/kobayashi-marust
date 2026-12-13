@@ -1,10 +1,10 @@
 use curie::PrefixMapping;
-use quick_xml::escape::unescape;
 use quick_xml::name::ResolveResult;
 use quick_xml::name::ResolveResult::Bound;
 
 use crate::error::*;
 use crate::io::ParserConfiguration;
+use crate::io::xml_dtd::{XmlGuardReader, expand_xml_value_linear, is_xml_space};
 use crate::model::*;
 use crate::vocab::Facet;
 use crate::vocab::Namespace::*;
@@ -20,14 +20,290 @@ use quick_xml::events::BytesEnd;
 use quick_xml::events::BytesStart;
 use quick_xml::events::Event;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NsKind {
+    Owl,
+    ForeignBound,
+    Unbound,
+}
+
+#[inline]
+fn may_have_xml_base(e: &BytesStart<'_>) -> bool {
+    let raw = e.attributes_raw();
+    raw.len() >= 11 && raw.windows(8).any(|w| w == b"xml:base")
+}
+
 struct Read<'a, A: ForIRI, R>
 where
     R: BufRead,
 {
     build: &'a Build<A>,
     mapping: PrefixMapping,
-    reader: NsReader<R>,
+    depth: usize,
+    base_stack: Vec<(usize, oxiri::Iri<String>)>,
+    empty_base: Option<oxiri::Iri<String>>,
+    last_was_empty: bool,
+    reader: NsReader<XmlGuardReader<R>>,
 }
+
+impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
+    #[inline]
+    fn stack_base(&self) -> Option<&oxiri::Iri<String>> {
+        self.base_stack.last().map(|(_, b)| b)
+    }
+
+    #[inline]
+    fn current_base(&self) -> Option<&oxiri::Iri<String>> {
+        self.empty_base.as_ref().or_else(|| self.stack_base())
+    }
+
+    fn set_current_base(&mut self, base: oxiri::Iri<String>) {
+        if self.last_was_empty {
+            self.empty_base = Some(base);
+        } else if let Some((d, top)) = self.base_stack.last_mut() {
+            if *d == self.depth {
+                *top = base;
+            } else {
+                self.base_stack.push((self.depth, base));
+            }
+        } else {
+            self.base_stack.push((self.depth, base));
+        }
+    }
+
+    #[inline]
+    fn expand_text<'b>(&self, raw: &'b str) -> Result<Cow<'b, str>, HornedError> {
+        let pos = self.reader.buffer_position();
+        expand_xml_value_linear(raw, false, self.reader.get_ref().entities(), pos)
+    }
+
+    #[inline]
+    fn expand_attr<'b>(&self, raw: &'b str) -> Result<Cow<'b, str>, HornedError> {
+        let pos = self.reader.buffer_position();
+        expand_xml_value_linear(raw, true, self.reader.get_ref().entities(), pos)
+    }
+
+    fn get_attr_value_cow<'b>(
+        &self,
+        event: &'b BytesStart<'b>,
+        attr_key: &[u8],
+    ) -> Result<Option<Cow<'b, str>>, HornedError> {
+        let Some(raw_bytes) = get_attr_value_bytes(event, attr_key)? else {
+            return Ok(None);
+        };
+        match raw_bytes {
+            Cow::Borrowed(slice) => {
+                let s = std::str::from_utf8(slice).map_err(|_| {
+                    invalid!("Invalid UTF-8 in XML attribute at {}", self.reader.buffer_position())
+                })?;
+                self.expand_attr(s).map(Some)
+            }
+            Cow::Owned(vec) => {
+                let s = String::from_utf8(vec).map_err(|_| {
+                    invalid!("Invalid UTF-8 in XML attribute at {}", self.reader.buffer_position())
+                })?;
+                match self.expand_attr(&s)? {
+                    Cow::Borrowed(_) => Ok(Some(Cow::Owned(s))),
+                    Cow::Owned(expanded) => Ok(Some(Cow::Owned(expanded))),
+                }
+            }
+        }
+    }
+
+    fn get_attr_value_str(
+        &self,
+        event: &BytesStart,
+        attr_key: &[u8],
+    ) -> Result<Option<String>, HornedError> {
+        Ok(self.get_attr_value_cow(event, attr_key)?.map(Cow::into_owned))
+    }
+
+    fn resolve_xml_base(&self, raw_base: &str) -> Result<oxiri::Iri<String>, HornedError> {
+        if let Ok(abs) = oxiri::Iri::parse(raw_base.to_string()) {
+            return Ok(abs);
+        }
+        if let Some(parent) = self.stack_base() {
+            if let Ok(resolved) = parent.resolve(raw_base) {
+                return Ok(resolved);
+            }
+        }
+        Err(invalid!(
+            "Invalid or unresolvable xml:base `{raw_base}` at {}",
+            self.reader.buffer_position()
+        ))
+    }
+
+    fn handle_event_state(&mut self, ev: &Event<'_>) -> Result<(), HornedError> {
+        // XmlGuardReader has already validated UTF-8, XML 1.0 Chars, EOL
+        // normalization, XMLDecl position/syntax, DOCTYPE plain-string policy,
+        // comments (`--`), PI targets, `]]>` in content, and `<` in attributes.
+        match ev {
+            Event::Start(e) => {
+                self.depth += 1;
+                if may_have_xml_base(e) {
+                    if let Some(raw_base) = self.get_attr_value_cow(e, b"xml:base")? {
+                        if !raw_base.is_empty() {
+                            let resolved = self.resolve_xml_base(&raw_base)?;
+                            self.base_stack.push((self.depth, resolved));
+                        }
+                    }
+                }
+            }
+            Event::Empty(e) => {
+                self.last_was_empty = true;
+                if may_have_xml_base(e) {
+                    if let Some(raw_base) = self.get_attr_value_cow(e, b"xml:base")? {
+                        if !raw_base.is_empty() {
+                            self.empty_base = Some(self.resolve_xml_base(&raw_base)?);
+                        }
+                    }
+                }
+            }
+            Event::End(_) => {
+                if self
+                    .base_stack
+                    .last()
+                    .is_some_and(|(d, _)| *d == self.depth)
+                {
+                    self.base_stack.pop();
+                }
+                self.depth = self.depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn check_ignored_container_event(
+        &mut self,
+        ev: &Event<'_>,
+        allow_prolog: bool,
+        allow_child_end: bool,
+    ) -> Result<(), HornedError> {
+        match ev {
+            Event::Text(t) => {
+                // XmlGuardReader already validated UTF-8, XML 1.0 Chars, EOLs, and `]]>`.
+                if !t.as_ref().iter().all(|&b| is_xml_space(b)) {
+                    return Err(invalid!(
+                        "Unexpected character data or entity reference outside literal/IRI element at {}",
+                        self.reader.buffer_position()
+                    ));
+                }
+                Ok(())
+            }
+            Event::Comment(_) | Event::PI(_) => Ok(()),
+            Event::End(_) if allow_child_end => Ok(()),
+            Event::Decl(_) | Event::DocType(_) if allow_prolog => Ok(()),
+            Event::Start(e) | Event::Empty(e) => {
+                Err(error_unexpected_tag(e.local_name().as_ref(), self))
+            }
+            Event::End(e) => Err(error_unexpected_end_tag(e.local_name().as_ref(), self)),
+            Event::CData(_) => Err(invalid!(
+                "Unexpected CDATA section outside literal/IRI element at {}",
+                self.reader.buffer_position()
+            )),
+            Event::Decl(_) | Event::DocType(_) => Err(invalid!(
+                "Unexpected XML declaration or DOCTYPE inside ontology at {}",
+                self.reader.buffer_position()
+            )),
+            Event::Eof => Err(error_eof(self)),
+        }
+    }
+
+    fn read_resolved_event_kind_into<'b>(
+        &mut self,
+        buf: &'b mut Vec<u8>,
+    ) -> Result<(NsKind, Event<'b>), HornedError> {
+        self.empty_base = None;
+        self.last_was_empty = false;
+        let (kind, ev) = {
+            let (ns, ev) = self.reader.read_resolved_event_into(buf)?;
+            let kind = match ns {
+                Bound(ns) if ns.as_ref() == OWL.as_bytes() => NsKind::Owl,
+                Bound(_) => NsKind::ForeignBound,
+                ResolveResult::Unbound => NsKind::Unbound,
+                ResolveResult::Unknown(_) => {
+                    return Err(invalid!(
+                        "Unbound XML namespace prefix at {}",
+                        self.reader.buffer_position()
+                    ));
+                }
+            };
+            (kind, ev)
+        };
+        self.handle_event_state(&ev)?;
+        Ok((kind, ev))
+    }
+
+    fn read_owl_event_into<'b>(
+        &mut self,
+        buf: &'b mut Vec<u8>,
+    ) -> Result<(bool, Event<'b>), HornedError> {
+        let (kind, ev) = self.read_resolved_event_kind_into(buf)?;
+        Ok((kind == NsKind::Owl, ev))
+    }
+
+    fn validate_foreign_attrs(&self, e: &BytesStart<'_>) -> Result<(), HornedError> {
+        for attr_res in e.attributes() {
+            let attr = attr_res.map_err(|err| {
+                invalid!(
+                    "Invalid XML attribute in extension element at {}: {err}",
+                    self.reader.buffer_position()
+                )
+            })?;
+            let raw = std::str::from_utf8(attr.value.as_ref()).map_err(|_| {
+                invalid!(
+                    "Invalid UTF-8 in extension attribute at {}",
+                    self.reader.buffer_position()
+                )
+            })?;
+            let _ = self.expand_attr(raw)?;
+        }
+        Ok(())
+    }
+
+    fn skip_foreign_subtree(&mut self) -> Result<(), HornedError> {
+        let mut depth = 1usize;
+        let mut buf = Vec::new();
+        while depth > 0 {
+            let (_, ev) = self.read_resolved_event_kind_into(&mut buf)?;
+            match ev {
+                Event::Start(ref e) => {
+                    self.validate_foreign_attrs(e)?;
+                    depth += 1;
+                }
+                Event::Empty(ref e) => {
+                    self.validate_foreign_attrs(e)?;
+                }
+                Event::Text(ref t) => {
+                    let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                        invalid!(
+                            "Invalid UTF-8 in extension text at {}",
+                            self.reader.buffer_position()
+                        )
+                    })?;
+                    let _ = self.expand_text(raw)?;
+                }
+                Event::End(_) => depth -= 1,
+                Event::Eof => return Err(error_eof(self)),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn read_raw_event_into<'b>(
+        &mut self,
+        buf: &'b mut Vec<u8>,
+    ) -> Result<Event<'b>, HornedError> {
+        self.empty_base = None;
+        self.last_was_empty = false;
+        let ev = self.reader.read_event_into(buf)?;
+        self.handle_event_state(&ev)?;
+        Ok(ev)
+    }
+}
+
 
 pub fn read<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
     bufread: &mut R,
@@ -41,7 +317,9 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
     bufread: R,
     build: &Build<A>,
 ) -> Result<(O, PrefixMapping), HornedError> {
-    let reader: NsReader<R> = NsReader::from_reader(bufread);
+    let mut reader: NsReader<XmlGuardReader<R>> =
+        NsReader::from_reader(XmlGuardReader::new(bufread));
+    reader.config_mut().check_comments = true;
     let mut ont: O = Default::default();
     let mapping = PrefixMapping::default();
     let mut buf = Vec::new();
@@ -50,31 +328,55 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
         reader,
         build,
         mapping,
+        depth: 0,
+        base_stack: Vec::new(),
+        empty_base: None,
+        last_was_empty: false,
     };
 
+    let mut seen_ontology = false;
     loop {
-        match r.reader.read_resolved_event_into(&mut buf)? {
-            (ref ns, Event::Start(ref e)) | (ref ns, Event::Empty(ref e)) if is_owl(ns) => {
+        match r.read_resolved_event_kind_into(&mut buf)? {
+            (NsKind::Owl, Event::Start(ref e)) | (NsKind::Owl, Event::Empty(ref e)) => {
                 match e.local_name().as_ref() {
                     b"Ontology" => {
-                        let s = get_attr_value_str(&mut r.reader, e, b"ontologyIRI")?;
-                        if let Some(s) = s {
-                            r.mapping.set_default(&s);
+                        if seen_ontology {
+                            return Err(error_unexpected_tag(b"Ontology", &mut r));
+                        }
+                        seen_ontology = true;
+                        let ont_iri_attr = r.get_attr_value_str(e, b"ontologyIRI")?;
+                        if r.current_base().is_none() {
+                            if let Some(ref s) = ont_iri_attr {
+                                if let Ok(parsed) = oxiri::Iri::parse(s.clone()) {
+                                    r.set_current_base(parsed);
+                                }
+                            }
+                        }
+                        if let Some(ref s) = ont_iri_attr {
+                            let resolved = resolve_full_iri(&r, Cow::Borrowed(s.as_str()));
+                            r.mapping.set_default(&resolved);
                         }
 
                         ont.insert(OntologyID {
-                            iri: get_iri_value_for(&mut r, e, b"ontologyIRI")?,
-                            viri: get_iri_value_for(&mut r, e, b"versionIRI")?,
+                            iri: get_full_iri_value_for(&mut r, e, b"ontologyIRI")?,
+                            viri: get_full_iri_value_for(&mut r, e, b"versionIRI")?,
                         });
+                        if r.last_was_empty {
+                            break;
+                        }
                     }
                     b"Prefix" => {
-                        let iri = get_attr_value_str(&mut r.reader, e, b"IRI")?;
-                        let prefix = get_attr_value_str(&mut r.reader, e, b"name")?;
+                        if !seen_ontology {
+                            return Err(error_unexpected_tag(b"Prefix", &mut r));
+                        }
+                        let iri = r.get_attr_value_str(e, b"IRI")?;
+                        let prefix = r.get_attr_value_str(e, b"name")?;
                         match (prefix, iri) {
                             (Some(p), Some(i)) => {
-                                let _ = r.mapping.add_prefix(&p, &i);
+                                let resolved = resolve_full_iri(&r, Cow::Owned(i));
+                                let _ = r.mapping.add_prefix(&p, resolved.as_ref());
                                 if p.is_empty() {
-                                    r.mapping.set_default(&i);
+                                    r.mapping.set_default(resolved.as_ref());
                                 }
                             }
                             (None, _) => {
@@ -86,68 +388,130 @@ pub fn read_with_build<A: ForIRI, O: MutableOntology<A> + Default, R: BufRead>(
                         }
                     }
                     b"Import" => {
+                        if !seen_ontology {
+                            return Err(error_unexpected_tag(b"Import", &mut r));
+                        }
                         ont.insert(Import(IRI::from_xml(&mut r, b"Import")?));
                     }
                     _ => {
+                        if !seen_ontology {
+                            return Err(error_unexpected_tag(e.local_name().as_ref(), &mut r));
+                        }
                         let aa = AnnotatedComponent::from_start(&mut r, e)?;
                         ont.insert(aa);
                     }
                 }
             }
-            (ref ns, Event::End(ref e)) if is_owl_name(ns, e, b"Ontology") => {
+            // Foreign-namespace extension elements are allowed directly under
+            // `<Ontology>` (a04 / A24); unknown OWL-namespace elements, unbound
+            // prefixes, and nested elements inside axioms/literals remain refused.
+            (NsKind::ForeignBound, Event::Empty(ref e)) if seen_ontology => {
+                r.validate_foreign_attrs(e)?;
+            }
+            (NsKind::ForeignBound, Event::Start(ref e)) if seen_ontology => {
+                r.validate_foreign_attrs(e)?;
+                r.skip_foreign_subtree()?;
+            }
+            (NsKind::Owl, Event::End(ref e)) if e.local_name().as_ref() == b"Ontology" => {
                 break;
             }
-            // this initially was in `read_event`.
             (_, Event::Eof) => {
                 return Err(error_eof(&r));
             }
-            _ => {}
+            (_, ref ev) => {
+                r.check_ignored_container_event(ev, !seen_ontology, seen_ontology)?;
+            }
+        }
+    }
+    // Drain trailing epilog: only whitespace, comments, and PIs are legal after `</Ontology>`.
+    loop {
+        match r.read_owl_event_into(&mut buf)? {
+            (_, Event::Eof) => break,
+            (_, ref ev) => r.check_ignored_container_event(ev, false, false)?,
         }
     }
     Ok((ont, r.mapping))
 }
 
-fn decode_expand_curie_maybe<'a, A: ForIRI, R: BufRead>(
-    r: &mut Read<A, R>,
-    val: &'a [u8],
-) -> Result<Cow<'a, str>, HornedError> {
-    // Okay, so a lot of matching, but without this the borrow checker
-    // is gonna complain. This let's us do the following:
-    // - if the CURIE can be decoded without replacement, and if it is
-    //   already a complete IRI, we don't have to copy it, and we can
-    //   return it as as borrowed string.
-    // - in any other case, we need to perform a copy, otherwise the decoded
-    //   string / unabbreviated IRI is not going to live long enough.
-    #[cfg(feature = "encoding")]
-    match r.reader.decode(val) {
-        Cow::Borrowed(b) => expand_curie_maybe(r, b),
-        Cow::Owned(o) => match expand_curie_maybe(r, &o) {
-            Cow::Borrowed(b) => Cow::Owned(b.to_string()),
-            Cow::Owned(o) => Cow::Owned(o),
-        },
-    }
-
-    #[cfg(not(feature = "encoding"))]
-    match r.reader.decoder().decode(val) {
-        Ok(curie) => {
-            let cur = expand_curie_maybe(r, curie);
-            Ok(cur)
-        }
-        Err(e) => Err(HornedError::from(e)),
-    }
+fn has_iri_scheme(s: &str) -> bool {
+    let Some((scheme, _)) = s.split_once(':') else {
+        return false;
+    };
+    let bytes = scheme.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic)
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
-/// Expand a curie if there is an appropriate prefix
-fn expand_curie_maybe<'a, A: ForIRI, R: BufRead>(
-    r: &mut Read<A, R>,
+/// Resolve a full or relative IRI from an `IRI`, `ontologyIRI`, `versionIRI`,
+/// `datatypeIRI` attribute or `<IRI>` / `<Import>` element (W3C OWL 2 XML
+/// Section 2.1). Full IRIs (such as `tag:P` or `owl:Thing`) have a scheme and
+/// are kept verbatim; they are NEVER expanded against `<Prefix>` declarations.
+/// Relative IRI references (such as `#C`, `/MAMO_0000003`, `Thing`, `.owl#X`)
+/// are resolved against the in-scope `xml:base` (or `ontologyIRI` if `xml:base`
+/// is absent) via OWLAPI/Protégé concatenation (`OWLXMLPH.getIRI`:
+/// `String.valueOf(getBase()) + name`), matching HermiT/JFact/Konclude on real
+/// Protégé-authored OWL/XML files.
+fn resolve_full_iri_with_base<'a>(
+    base: Option<&oxiri::Iri<String>>,
     val: Cow<'a, str>,
 ) -> Cow<'a, str> {
-    match r.mapping.expand_curie_string(&val) {
-        // If we expand use this
-        Ok(n) => Cow::Owned(n),
-        // Else assume it's a complete URI
-        Err(_e) => val,
+    if val.starts_with("_:") || has_iri_scheme(val.as_ref()) || oxiri::Iri::parse(val.as_ref()).is_ok() {
+        return val;
     }
+    if let Some(base) = base {
+        let base_str = base.as_str();
+        // Fragment-only (`#X`) and query-only (`?q`) references replace any
+        // existing `#...` (or `?...?#...`) suffix on `xml:base` per RFC 3986
+        // §5.2 so `xml:base="http://ex.org/a#"` + `IRI="#B"` never emits an
+        // illegal double-hash `##B`. Bare relative paths (`Thing`, `/MAMO_...`)
+        // use OWLAPI concatenation (`base + val`) for Protégé compatibility.
+        let prefix = if val.starts_with('#') {
+            base_str.split('#').next().unwrap_or(base_str)
+        } else if val.starts_with('?') {
+            base_str.split(['?', '#']).next().unwrap_or(base_str)
+        } else {
+            base_str
+        };
+        return Cow::Owned(format!("{prefix}{}", val.as_ref()));
+    }
+    val
+}
+
+fn resolve_full_iri<'a, A: ForIRI, R: BufRead>(
+    r: &Read<A, R>,
+    val: Cow<'a, str>,
+) -> Cow<'a, str> {
+    resolve_full_iri_with_base(r.current_base(), val)
+}
+
+/// Expand an `abbreviatedIRI` attribute or `<AbbreviatedIRI>` element strictly
+/// via declared `<Prefix>` mappings (falling back to the four predefined OWL 2
+/// standard prefixes `owl:`, `rdf:`, `rdfs:`, `xsd:`).
+fn expand_abbreviated_iri<'a, A: ForIRI, R: BufRead>(
+    r: &Read<A, R>,
+    val: Cow<'a, str>,
+) -> Result<Cow<'a, str>, HornedError> {
+    if let Ok(expanded) = r.mapping.expand_curie_string(&val) {
+        return Ok(Cow::Owned(expanded));
+    }
+    if let Some((prefix, local)) = val.split_once(':') {
+        let standard_base = match prefix {
+            "owl" => Some("http://www.w3.org/2002/07/owl#"),
+            "rdf" => Some("http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+            "rdfs" => Some("http://www.w3.org/2000/01/rdf-schema#"),
+            "xsd" => Some("http://www.w3.org/2001/XMLSchema#"),
+            _ => None,
+        };
+        if let Some(base) = standard_base {
+            return Ok(Cow::Owned(format!("{base}{local}")));
+        }
+    }
+    Err(invalid!(
+        "Unknown prefix in abbreviatedIRI `{val}` at {}",
+        r.reader.buffer_position()
+    ))
 }
 
 /// Returns, if present, the byte slice corresponding to the value of the given attribute within opening tag.
@@ -165,60 +529,46 @@ fn get_attr_value_bytes<'a>(
         .map(|opt_attr| opt_attr.map(|attr| attr.value))
 }
 
-/// Returns, if present, the string corresponding to the value of the given attribute within opening tag.
-///
-/// ## Errors
-///
-/// Errors are generated by `quick-xml` and as such they are converted into a `ParserError`.
-fn get_attr_value_str<R: BufRead>(
-    reader: &mut NsReader<R>,
-    event: &BytesStart,
-    attr_key: &[u8],
-) -> Result<Option<String>, HornedError> {
-    // First, get the byte slice containing the attribute value
-    get_attr_value_bytes(event, attr_key)?
-        .as_ref()
-        .map(|val|
-        // Next, decode it to obtain a `str`.
-        reader.decoder().decode(val)
-        .map_err(|err| HornedError::ParserError(Box::new(err), Location::Unknown)))
-        .transpose()
-        .map(|opt| opt.map(|s| s.to_string()))
-}
-
 /// Returns, if present, the IRI for the given opening tag.
 fn get_iri_value<A: ForIRI, R: BufRead>(
     r: &mut Read<A, R>,
     event: &BytesStart,
 ) -> Result<Option<IRI<A>>, HornedError> {
-    let iri = get_iri_value_for(r, event, b"IRI")?;
+    let iri = get_full_iri_value_for(r, event, b"IRI")?;
     if iri.is_none() {
-        get_iri_value_for(r, event, b"abbreviatedIRI")
+        get_abbreviated_iri_value_for(r, event, b"abbreviatedIRI")
     } else {
         Ok(iri)
     }
 }
 
-/// Returns, if present, the IRI included in the given attribute for the given opening tag.
-fn get_iri_value_for<A: ForIRI, R: BufRead>(
+/// Returns, if present, the full/relative IRI included in the given attribute.
+fn get_full_iri_value_for<A: ForIRI, R: BufRead>(
     r: &mut Read<A, R>,
     event: &BytesStart,
     iri_attr: &[u8],
 ) -> Result<Option<IRI<A>>, HornedError> {
-    Ok(
-        // check for the attrib, if malformed return
-        get_attr_value_str(&mut r.reader, event, iri_attr)?
-            // or transform the some String
-            .map(|st| {
-                let cow = Cow::Owned(st);
-                let x = expand_curie_maybe(r, cow);
-                // Into an iri
-                r.build.iri(
-                    // or a curie
-                    x,
-                )
-            }),
-    )
+    let Some(st) = r.get_attr_value_cow(event, iri_attr)? else {
+        return Ok(None);
+    };
+    let x = resolve_full_iri(r, st);
+    Ok(Some(r.build.iri(x)))
+}
+
+/// Returns, if present, the abbreviated IRI included in the given attribute,
+/// expanded via declared `<Prefix>` mappings.
+fn get_abbreviated_iri_value_for<A: ForIRI, R: BufRead>(
+    r: &mut Read<A, R>,
+    event: &BytesStart,
+    iri_attr: &[u8],
+) -> Result<Option<IRI<A>>, HornedError> {
+    match r.get_attr_value_cow(event, iri_attr)? {
+        Some(st) => {
+            let x = expand_abbreviated_iri(r, st)?;
+            Ok(Some(r.build.iri(x)))
+        }
+        None => Ok(None),
+    }
 }
 
 fn decode_tag<A: ForIRI, R: BufRead>(
@@ -299,16 +649,8 @@ fn error_missing_element<A: ForIRI, R: BufRead>(tag: &[u8], r: &mut Read<A, R>) 
     }
 }
 
-fn is_owl(res: &ResolveResult) -> bool {
-    if let Bound(ns) = res {
-        ns.as_ref() == OWL.as_bytes()
-    } else {
-        false
-    }
-}
-
-fn is_owl_name(res: &ResolveResult, e: &BytesEnd, tag: &[u8]) -> bool {
-    is_owl(res) && e.local_name().as_ref() == tag
+fn is_owl_name(in_owl: bool, e: &BytesEnd, tag: &[u8]) -> bool {
+    in_owl && e.local_name().as_ref() == tag
 }
 
 trait FromStart<A: ForIRI>: Sized {
@@ -363,42 +705,59 @@ fn from_start<A: ForIRI, R: BufRead, T: FromStart<A>>(
 from_start! {
     Literal, r, e,
     {
-        let datatype_iri = get_iri_value_for(r, e, b"datatypeIRI")?;
-        let lang = get_attr_value_str(&mut r.reader, e, b"xml:lang")?;
+        let datatype_iri = get_full_iri_value_for(r, e, b"datatypeIRI")?;
+        // XML 1.0 §2.12: empty `xml:lang=""` unsets language scope (plain string).
+        let lang = r.get_attr_value_str(e, b"xml:lang")?.filter(|s| !s.is_empty());
 
-        // quick-xml only offers `r.reader.read_text()` for NsReader<'i &u8> as
-        // of version 0.26.0.
-        // So, we need to work around it.
-        //
-        // # Assumptions
-        // The first closing `Literal` tag that is encountered is the one that
-        // matches the opening tag we are considering.
         let mut literal = String::new();
-        let mut buf = Vec::new();
-        loop {
-            if let Event::End(event) = r.reader.read_event_into(&mut buf)?
-                && let b"Literal" = event.local_name().as_ref() { break; }
-
-            // This decoding step is not sufficient on its own.
-            // For instance, "A --> B" would yield "A --&gt; B".
-            let escaped_str = r.reader.decoder().decode(&buf)?;
-            // Hence this next step.
-            let unescaped_str = unescape(&escaped_str)
-                .map_err(|e| HornedError::ParserError(Box::new(e), Location::BytePosition(r.reader.buffer_position())))?;
-            // Finally, we add the unescaped string to the literal we are building.
-            literal.push_str(&unescaped_str);
+        if !r.last_was_empty {
+            let mut buf = Vec::new();
+            loop {
+                match r.read_raw_event_into(&mut buf)? {
+                    Event::End(ref event) if event.local_name().as_ref() == b"Literal" => break,
+                    Event::Text(ref t) => {
+                        let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                            invalid!("Invalid UTF-8 in XML literal at {}", r.reader.buffer_position())
+                        })?;
+                        let unescaped = r.expand_text(raw)?;
+                        literal.push_str(&unescaped);
+                    }
+                    Event::CData(ref c) => {
+                        let raw = std::str::from_utf8(c.as_ref()).map_err(|_| {
+                            invalid!("Invalid UTF-8 in XML CDATA at {}", r.reader.buffer_position())
+                        })?;
+                        literal.push_str(raw);
+                    }
+                    Event::Comment(_) | Event::PI(_) => {}
+                    Event::Start(ref unexpected) | Event::Empty(ref unexpected) => {
+                        return Err(error_unexpected_tag(unexpected.local_name().as_ref(), r));
+                    }
+                    Event::End(ref unexpected) => {
+                        return Err(error_unexpected_end_tag(unexpected.local_name().as_ref(), r));
+                    }
+                    Event::Decl(_) | Event::DocType(_) => {
+                        return Err(invalid!(
+                            "Unexpected XML declaration or DOCTYPE inside Literal at {}",
+                            r.reader.buffer_position()
+                        ));
+                    }
+                    Event::Eof => return Err(error_eof(r)),
+                }
+            }
         }
         Ok(
             match (datatype_iri, lang, literal) {
                 (None, None, literal) =>
                     Literal::Simple{literal},
                 (Some(ref datatype_iri), None, literal)
-                    if **datatype_iri == *"http://www.w3.org/2001/XMLSchema#string" =>
+                    if **datatype_iri == *"http://www.w3.org/2001/XMLSchema#string"
+                        || **datatype_iri == *"http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" =>
                     Literal::Simple{literal},
                 (None, Some(lang), literal) =>
                     Literal::Language{literal, lang},
                 (Some(ref datatype_iri), Some(ref lang), ref literal)
                     if **datatype_iri == *"http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
+                        || **datatype_iri == *"http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
                     => Literal::Language{literal:literal.to_string(), lang:lang.to_string()},
                 (Some(_), Some(_), _)
                     => return Err(invalid!("Broken literal at {}", r.reader.buffer_position())),
@@ -630,23 +989,25 @@ fn till_end_with<A: ForIRI, R: BufRead, T: FromStart<A> + std::fmt::Debug>(
 ) -> Result<Vec<T>, HornedError> {
     let mut buf = Vec::new();
     loop {
-        let e = r.reader.read_resolved_event_into(&mut buf)?;
+        let e = r.read_owl_event_into(&mut buf)?;
         match e {
-            (ref ns, Event::Empty(ref e)) if is_owl(ns) => {
+            (true, Event::Empty(ref e)) => {
                 let op = from_start(r, e)?;
                 operands.push(op);
             }
-            (ref ns, Event::Start(ref e)) if is_owl(ns) => {
+            (true, Event::Start(ref e)) => {
                 let op = from_start(r, e)?;
                 operands.push(op);
             }
-            (ref ns, Event::End(ref e)) if is_owl_name(ns, e, end_tag) => {
+            (in_owl, Event::End(ref e)) if is_owl_name(in_owl, e, end_tag) => {
                 return Ok(operands);
             }
             (_, Event::Eof) => {
                 return Err(error_eof(r));
             }
-            _ => {}
+            (_, ref ev) => {
+                r.check_ignored_container_event(ev, false, true)?;
+            }
         }
     }
 }
@@ -657,7 +1018,7 @@ fn object_cardinality_restriction<A: ForIRI, R: BufRead>(
     e: &BytesStart,
     end_tag: &[u8],
 ) -> Result<(u32, ObjectPropertyExpression<A>, Box<ClassExpression<A>>), HornedError> {
-    let n = get_attr_value_str(&mut r.reader, e, b"cardinality")?;
+    let n = r.get_attr_value_str(e, b"cardinality")?;
     let n = n.ok_or_else(|| error_missing_attribute("cardinality", r))?;
 
     let ope = from_next(r)?;
@@ -680,7 +1041,7 @@ fn data_cardinality_restriction<A: ForIRI, R: BufRead>(
     e: &BytesStart,
     end_tag: &[u8],
 ) -> Result<(u32, DataProperty<A>, DataRange<A>), HornedError> {
-    let n = get_attr_value_str(&mut r.reader, e, b"cardinality")?;
+    let n = r.get_attr_value_str(e, b"cardinality")?;
     let n = n.ok_or_else(|| error_missing_attribute("cardinality", r))?;
 
     let dp = from_next(r)?;
@@ -828,12 +1189,11 @@ from_start! {
         let mut buf = Vec::new();
 
         loop {
-            let e = r.reader.read_resolved_event_into(&mut buf)?;
+            let e = r.read_owl_event_into(&mut buf)?;
             match e {
-                (ref ns, Event::Start(ref e))
+                (true, Event::Start(ref e))
                     |
-                (ref ns, Event::Empty(ref e))
-                    if is_owl(ns) =>
+                (true, Event::Empty(ref e)) =>
                 {
                     match e.local_name().as_ref() {
                         b"Annotation" => {
@@ -848,15 +1208,16 @@ from_start! {
                         }
                     }
                 }
-                (ref ns, Event::End(ref e))
-                    if is_owl_name(ns, e, axiom_kind.as_ref()) =>
+                (in_owl, Event::End(ref e))
+                    if is_owl_name(in_owl, e, axiom_kind.as_ref()) =>
                 {
                     return Err(error_unexpected_end_tag(axiom_kind.as_ref(), r));
                 },
                 (_, Event::Eof) => {
                     return Err(error_eof(r));
                 }
-                _ =>{
+                (_, ref ev) => {
+                    r.check_ignored_container_event(ev, false, true)?;
                 }
             }
         }
@@ -929,10 +1290,18 @@ impl<A: ForIRI> FromStart<A> for AnonymousIndividual<A> {
         r: &mut Read<A, R>,
         e: &BytesStart,
     ) -> Result<AnonymousIndividual<A>, HornedError> {
-        let ai: AnonymousIndividual<_> = r.build.anon(
-            get_attr_value_str(&mut r.reader, e, b"nodeID")?
-                .ok_or_else(|| error_missing_attribute("nodeID Expected", r))?,
-        );
+        let raw = r
+            .get_attr_value_str(e, b"nodeID")?
+            .ok_or_else(|| error_missing_attribute("nodeID Expected", r))?;
+        // W3C OWL 2 XML §5.6.2 defines `nodeID` as an xsd:NCName (e.g. `a1`
+        // without `_:`), while many serializers also emit `_:a1`. Normalize
+        // bare nodeIDs to `_:...` for OFN serialization.
+        let normalized = if raw.is_empty() || raw.starts_with("_:") {
+            raw
+        } else {
+            format!("_:{raw}")
+        };
+        let ai: AnonymousIndividual<_> = r.build.anon(normalized);
         Ok(ai)
     }
 }
@@ -1001,15 +1370,14 @@ from_start! {
 from_start! {
     FacetRestriction, r, e,
     {
-        let f = get_attr_value_bytes(e, b"facet")?
+        let f = r.get_attr_value_str(e, b"facet")?
             .ok_or_else(|| error_missing_attribute("facet", r))?;
+        let f = resolve_full_iri(r, Cow::Owned(f));
 
         Ok(
             FacetRestriction {
-                f: Facet::try_from(f.as_ref())
-                    .map_err(|_| error_unknown_entity("FacetRestriction", &f, r))?,
-                    // .ok_or_else(
-                    //     || error_unknown_entity("facet", &f, r))?,
+                f: Facet::try_from(f.as_bytes())
+                    .map_err(|_| error_unknown_entity("FacetRestriction", f.as_bytes(), r))?,
                 l: from_next(r)?
             }
         )
@@ -1126,12 +1494,11 @@ from_xml! {
         let mut buf = Vec::new();
 
         loop {
-            let e = r.reader.read_resolved_event_into(&mut buf)?;
+            let e = r.read_owl_event_into(&mut buf)?;
             match e {
-                (ref ns, Event::Start(ref e))
+                (true, Event::Start(ref e))
                 |
-                (ref ns, Event::Empty(ref e))
-                    if is_owl(ns) =>
+                (true, Event::Empty(ref e)) =>
                 {
                     match e.local_name().as_ref() {
                         b"AnnotationProperty" =>
@@ -1140,8 +1507,8 @@ from_xml! {
                             av = Some(from_start(r, e)?),
                     }
                 }
-                (ref ns, Event::End(ref e))
-                    if is_owl_name(ns, e, end) =>
+                (in_owl, Event::End(ref e))
+                    if is_owl_name(in_owl, e, end) =>
                 {
                     if ap.is_none() || av.is_none() {
                         return Err(error_unexpected_end_tag(end, r));
@@ -1154,7 +1521,9 @@ from_xml! {
                 (_, Event::Eof) => {
                     return Err(error_eof(r));
                 },
-                _ =>{}
+                (_, ref ev) => {
+                    r.check_ignored_container_event(ev, false, true)?;
+                }
             }
         }
     }
@@ -1164,15 +1533,17 @@ from_xml! {
 fn from_next<A: ForIRI, R: BufRead, T: FromStart<A>>(r: &mut Read<A, R>) -> Result<T, HornedError> {
     let mut buf = Vec::new();
     loop {
-        let e = r.reader.read_resolved_event_into(&mut buf)?;
+        let e = r.read_owl_event_into(&mut buf)?;
         match e {
-            (ref ns, Event::Empty(ref e)) | (ref ns, Event::Start(ref e)) if is_owl(ns) => {
+            (true, Event::Empty(ref e)) | (true, Event::Start(ref e)) => {
                 return from_start(r, e);
             }
             (_, Event::Eof) => {
                 return Err(error_eof(r));
             }
-            _ => {}
+            (_, ref ev) => {
+                r.check_ignored_container_event(ev, false, true)?;
+            }
         }
     }
 }
@@ -1184,16 +1555,18 @@ fn discard_till_start<A: ForIRI, R: BufRead>(
     let pos = r.reader.buffer_position();
     let mut buf = Vec::new();
     loop {
-        let e = r.reader.read_resolved_event_into(&mut buf)?;
+        let e = r.read_owl_event_into(&mut buf)?;
 
         match e {
-            (ref ns, Event::Start(ref e)) if is_owl(ns) && e.local_name().as_ref() == start => {
+            (true, Event::Start(ref e)) if e.local_name().as_ref() == start => {
                 return Ok(());
             }
             (_, Event::Eof) => {
                 return Err(error_missing_end_tag(start, r, pos));
             }
-            _ => {}
+            (_, ref ev) => {
+                r.check_ignored_container_event(ev, false, true)?;
+            }
         }
     }
 }
@@ -1202,15 +1575,17 @@ fn discard_till<A: ForIRI, R: BufRead>(r: &mut Read<A, R>, end: &[u8]) -> Result
     let pos = r.reader.buffer_position();
     let mut buf = Vec::new();
     loop {
-        let e = r.reader.read_resolved_event_into(&mut buf)?;
+        let e = r.read_owl_event_into(&mut buf)?;
         match e {
-            (ref ns, Event::End(ref e)) if is_owl_name(ns, e, end) => {
+            (in_owl, Event::End(ref e)) if is_owl_name(in_owl, e, end) => {
                 return Ok(());
             }
             (_, Event::Eof) => {
                 return Err(error_missing_end_tag(end, r, pos));
             }
-            _ => {}
+            (_, ref ev) => {
+                r.check_ignored_container_event(ev, false, true)?;
+            }
         }
     }
 }
@@ -1332,27 +1707,63 @@ from_start! {
 
 from_xml! {IRI, r, end,
         {
-            let mut iri: Option<IRI<_>> = None;
-            let mut buf = Vec::new();
-            loop {
-                let e = r.reader.read_resolved_event_into(&mut buf)?;
-                match e {
-                    (ref _ns,Event::Text(ref e)) => {
-                        iri = Some(r.build.iri
-                                   (decode_expand_curie_maybe(r, e)?));
-                    },
-                    (ref ns, Event::End(ref e))
-                        if is_owl_name(ns, e, end) =>
-                    {
-                        return iri.ok_or_else(
-                            || error_unexpected_end_tag(end, r)                        );
-                    },
-                    (_, Event::Eof) => {
-                        return Err(error_eof(r));
-                    },
-                    _=>{}
+            // Capture the in-scope xml:base before Event::End pops it.
+            let active_base = r.current_base().cloned();
+            let mut text = String::new();
+            if !r.last_was_empty {
+                let mut buf = Vec::new();
+                loop {
+                    let e = r.read_owl_event_into(&mut buf)?;
+                    match e {
+                        (_, Event::Text(ref t)) => {
+                            let raw = std::str::from_utf8(t.as_ref()).map_err(|_| {
+                                invalid!("Invalid UTF-8 in XML IRI at {}", r.reader.buffer_position())
+                            })?;
+                            let unescaped = r.expand_text(raw)?;
+                            text.push_str(&unescaped);
+                        }
+                        (_, Event::CData(ref c)) => {
+                            let raw = std::str::from_utf8(c.as_ref()).map_err(|_| {
+                                invalid!("Invalid UTF-8 in XML CDATA at {}", r.reader.buffer_position())
+                            })?;
+                            text.push_str(raw);
+                        }
+                        (in_owl, Event::End(ref e))
+                            if is_owl_name(in_owl, e, end) =>
+                        {
+                            break;
+                        }
+                        (_, Event::Comment(_)) | (_, Event::PI(_)) => {}
+                        (_, Event::Start(ref unexpected)) | (_, Event::Empty(ref unexpected)) => {
+                            return Err(error_unexpected_tag(unexpected.local_name().as_ref(), r));
+                        }
+                        (_, Event::End(ref unexpected)) => {
+                            return Err(error_unexpected_end_tag(unexpected.local_name().as_ref(), r));
+                        }
+                        (_, Event::Decl(_)) | (_, Event::DocType(_)) => {
+                            return Err(invalid!(
+                                "Unexpected XML declaration or DOCTYPE inside IRI element at {}",
+                                r.reader.buffer_position()
+                            ));
+                        }
+                        (_, Event::Eof) => {
+                            return Err(error_eof(r));
+                        }
+                    }
                 }
             }
+            let resolved = if end == b"AbbreviatedIRI" {
+                if text.is_empty() {
+                    return Err(error_unexpected_end_tag(end, r));
+                }
+                expand_abbreviated_iri(r, Cow::Owned(text))?
+            } else {
+                if text.is_empty() && active_base.is_none() {
+                    return Err(error_unexpected_end_tag(end, r));
+                }
+                resolve_full_iri_with_base(active_base.as_ref(), Cow::Owned(text))
+            };
+            Ok(r.build.iri(resolved))
         }
 }
 

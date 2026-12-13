@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/s1b#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/s1b>
+  Declaration(ObjectProperty(:t))
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  SubObjectPropertyOf(owl:topObjectProperty :t)
+  SubDataPropertyOf(:dp owl:bottomDataProperty)
+  DataPropertyAssertion(:dp :a "1"^^xsd:integer)
+)

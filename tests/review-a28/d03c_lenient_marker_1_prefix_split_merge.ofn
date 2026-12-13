@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/d03c#>)
+Prefix(p:=<http://ex.org/d03c#a__km_>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d03c>
+  Declaration(Class(:__km_lenient_))
+  Declaration(Class(:Safe))
+  Declaration(Class(p:lenient_1_u005b__b))
+  Declaration(Class(<http://ex.org/d03c#a[b>))
+  SubClassOf(:Safe p:lenient_1_u005b__b)
+  SubClassOf(<http://ex.org/d03c#a[b> owl:Nothing)
+)

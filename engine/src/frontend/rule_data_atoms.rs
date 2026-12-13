@@ -219,7 +219,7 @@ fn rule<'a>(
             None => Vec::new(),
         };
         let range = match ranges.as_slice() {
-            [] => "rdfs:Literal".to_string(),
+            [] => "<http://www.w3.org/2000/01/rdf-schema#Literal>".to_string(),
             [one] => one.to_string(),
             many => format!("DataIntersectionOf({})", many.join(" ")),
         };
@@ -315,12 +315,15 @@ fn rule<'a>(
 
 /// Whether some `ClassAtom` has a class expression as its class.
 fn has_expression_class_atom(text: &str) -> bool {
-    let mut rest = text;
-    while let Some(at) = rest.find("ClassAtom(") {
-        rest = &rest[at + "ClassAtom(".len()..];
-        let mut after = tokens(rest);
-        if after.next().is_some() && after.next() == Some("(") {
-            return true;
+    let mut toks = tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if tok == "ClassAtom" && toks.peek() == Some(&"(") {
+            toks.next();
+            if let Some(first) = toks.next() {
+                if !matches!(first, "(" | ")") && toks.peek() == Some(&"(") {
+                    return true;
+                }
+            }
         }
     }
     false
@@ -419,7 +422,10 @@ mod tests {
             Head(ClassAtom(:C Variable(<urn:x>))))"), "{out}");
         let plain = rewritten("DLSafeRule(Body(DataPropertyAtom(:p Variable(<urn:x>) Variable(<urn:v>))) \
             Head(ClassAtom(:C Variable(<urn:x>))))");
-        assert!(plain.contains("DataSomeValuesFrom(:p rdfs:Literal)"), "{plain}");
+        assert!(
+            plain.contains("DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>)"),
+            "{plain}"
+        );
     }
 
     #[test]

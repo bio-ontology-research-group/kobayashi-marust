@@ -81,9 +81,9 @@ pub struct Realization {
 pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
     let active_skolems = crate::frontend::synthetic::current().skolem_individuals;
     let prefixes = if !active_skolems.is_empty() {
-        crate::frontend::fresh_iri::parse_prefixes(text)
+        prefix_bindings(text)?
     } else {
-        Vec::new()
+        BTreeMap::new()
     };
     let mut seen: HashSet<&str> = HashSet::new();
     let mut ordered: Vec<String> = Vec::new();
@@ -92,9 +92,8 @@ pub fn source_individuals(text: &str) -> Result<Vec<String>, OrchestrateError> {
         individuals_in(node, &mut found);
         for token in found {
             if !active_skolems.is_empty() {
-                let full = crate::frontend::fresh_iri::expand_token(token, &prefixes)
-                    .unwrap_or_else(|| token.trim_matches(['<', '>']).to_string());
-                if active_skolems.contains(&full) {
+                let full = crate::frontend::iri::resolve_token_or_self(token, &prefixes);
+                if active_skolems.contains(full.as_ref()) {
                     continue;
                 }
             }
@@ -196,22 +195,9 @@ fn individuals_in<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     }
 }
 
-/// The `Prefix(p:=<ns>)` bindings of an OFN document.
+/// The `Prefix(p:=<ns>)` bindings of an OFN document (plus standard prefixes).
 pub(super) fn prefix_bindings(text: &str) -> Result<BTreeMap<String, String>, OrchestrateError> {
-    let mut parser = sexpr::Parser::new(text);
-    let mut prefixes = BTreeMap::new();
-    while parser.peek() == Some("Prefix") {
-        let node = parser.parse().map_err(OrchestrateError::InvalidOntology)?;
-        let Node::List(_, args) = node else { break };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let Some(definition) = parts.map(|p| p.concat()) else { continue };
-        if let Some((prefix, value)) = definition.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                prefixes.insert(prefix.to_string(), iri.to_string());
-            }
-        }
-    }
-    Ok(prefixes)
+    crate::frontend::iri::parse_prefixes(text).map_err(OrchestrateError::InvalidOntology)
 }
 
 /// The source after the classifier's own spelling canonicalization
@@ -243,13 +229,7 @@ pub(super) fn canonical_source(text: &str) -> Result<String, OrchestrateError> {
 pub(super) fn check_one_spelling(canonical: &str, tokens: &[String], what: &str) -> Result<(), OrchestrateError> {
     let prefixes = prefix_bindings(canonical)?;
     let expand = |token: &str| -> String {
-        if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            return iri.to_string();
-        }
-        token
-            .split_once(':')
-            .and_then(|(prefix, local)| prefixes.get(prefix).map(|ns| format!("{ns}{local}")))
-            .unwrap_or_else(|| token.to_string())
+        crate::frontend::iri::resolve_token_or_self(token, &prefixes).into_owned()
     };
     let mut spelling_of: BTreeMap<String, &str> = BTreeMap::new();
     for token in tokens {
@@ -263,14 +243,10 @@ pub(super) fn check_one_spelling(canonical: &str, tokens: &[String], what: &str)
     Ok(())
 }
 
-/// The public name of a source token, as the classification output spells
-/// class names: the IRI without its angle brackets, otherwise the token.
-pub(super) fn public_name(token: &str) -> String {
-    let raw = token
-        .strip_prefix('<')
-        .and_then(|inner| inner.strip_suffix('>'))
-        .unwrap_or(token);
-    crate::frontend::lenient::unescape_iri(raw).into_owned()
+/// The resolved absolute IRI of a source token, matching `IriRegistry`'s
+/// internal exact-IRI representation.
+pub(super) fn resolved_name(token: &str, prefixes: &BTreeMap<String, String>) -> String {
+    crate::frontend::iri::resolve_token_or_self(token, prefixes).into_owned()
 }
 
 /// Byte offset of the `)` that closes the document's `Ontology(` node.
@@ -314,9 +290,11 @@ pub(super) fn fresh_namespace_for(text: &str, base: &str) -> String {
     loop {
         let stem = namespace.trim_end_matches('#');
         let collides = text.contains(stem)
-            || used
-                .iter()
-                .any(|iri| iri.starts_with(&namespace) || namespace.starts_with(iri.as_str()));
+            || used.iter().any(|iri| {
+                iri.starts_with(&namespace)
+                    || iri == stem
+                    || (iri.ends_with('#') && namespace.starts_with(iri.as_str()))
+            });
         if !collides {
             return namespace;
         }
@@ -337,6 +315,7 @@ fn probe_source(text: &str, individuals: &[String]) -> Result<(String, Vec<(Stri
 /// The probe axioms `P ≡ {a}`, one per named individual, and the probe IRI
 /// (as the output spells it) for each individual's public name.
 fn individual_extension(text: &str, individuals: &[String]) -> (String, Vec<(String, String)>) {
+    let prefixes = prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let namespace = fresh_namespace(text);
     let mut extension = String::with_capacity(individuals.len() * 128 + 2);
     let mut probes = Vec::with_capacity(individuals.len());
@@ -346,7 +325,7 @@ fn individual_extension(text: &str, individuals: &[String]) -> (String, Vec<(Str
         extension.push_str(&format!(
             "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectOneOf({token}))\n"
         ));
-        probes.push((probe, public_name(token)));
+        probes.push((probe, resolved_name(token, &prefixes)));
     }
     (extension, probes)
 }
@@ -361,10 +340,6 @@ struct NominalFreeIndividualProbes {
 }
 
 const OWL_NS: &str = "http://www.w3.org/2002/07/owl#";
-
-fn is_top_class_token(token: &str) -> bool {
-    matches!(token, "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>")
-}
 
 /// What an OFN token names when it lies in the OWL namespace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -453,26 +428,13 @@ struct NominalFreeScan<'a> {
 
 impl<'a> NominalFreeScan<'a> {
     fn owl_token(&self, token: &str) -> OwlToken {
-        let local: String = if let Some(inner) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
-            match inner.strip_prefix(OWL_NS) {
-                Some(local) => local.to_string(),
-                None => return OwlToken::NotOwl,
-            }
-        } else if let Some((prefix, local)) = token.split_once(':') {
-            let ns = match self.prefixes.get(prefix) {
-                Some(ns) => ns.as_str(),
-                None if prefix == "owl" => OWL_NS,
-                None => return OwlToken::NotOwl,
-            };
-            let full = format!("{ns}{local}");
-            match full.strip_prefix(OWL_NS) {
-                Some(local) => local.to_string(),
-                None => return OwlToken::NotOwl,
-            }
-        } else {
+        let Some(full) = crate::frontend::iri::resolve_token(token, &self.prefixes) else {
             return OwlToken::NotOwl;
         };
-        match local.as_str() {
+        let Some(local) = full.strip_prefix(OWL_NS) else {
+            return OwlToken::NotOwl;
+        };
+        match local {
             "Thing" => OwlToken::Thing,
             "Nothing" => OwlToken::Nothing,
             "topObjectProperty" => OwlToken::TopObjectProperty,
@@ -1012,7 +974,10 @@ fn nominal_free_individual_extension<'a>(
         if members.len() < 2 {
             continue;
         }
-        let names: Vec<String> = members.iter().map(|&i| public_name(&individuals[i])).collect();
+        let names: Vec<String> = members
+            .iter()
+            .map(|&i| resolved_name(&individuals[i], &scan.prefixes))
+            .collect();
         for i in 0..names.len() {
             for j in (i + 1)..names.len() {
                 if names[i] != names[j] {
@@ -1034,10 +999,8 @@ fn nominal_free_individual_extension<'a>(
 
     // Class labels of each group. `owl:Thing` is dropped, and so is an
     // existential `∃r.F` over a free property `r` (argued in the docs).
-    let is_thing = |rendered: &str| {
-        is_top_class_token(rendered)
-            || (!rendered.contains('(') && scan.owl_token(rendered) == OwlToken::Thing)
-    };
+    let is_thing =
+        |rendered: &str| !rendered.contains('(') && scan.owl_token(rendered) == OwlToken::Thing;
     let mut labels: Vec<Vec<String>> = vec![Vec::new(); n_comps];
     let mut unnamed_assertion = false;
     for (ind, rendered, outer) in &scan.class_assertions {
@@ -1073,7 +1036,7 @@ fn nominal_free_individual_extension<'a>(
         for (comp, members) in comp_members.iter().enumerate() {
             let probe = format!("{namespace}individual{}", comp_probe[comp]);
             for &idx in members {
-                probes.push((probe.clone(), public_name(&individuals[idx])));
+                probes.push((probe.clone(), resolved_name(&individuals[idx], &scan.prefixes)));
             }
         }
         let mut extension = String::with_capacity(ordered.len() * 128 + 2);
@@ -1227,7 +1190,7 @@ fn nominal_free_individual_extension<'a>(
     for (comp, members) in comp_members.iter().enumerate() {
         let probe = format!("{namespace}individual{}", color[comp]);
         for &idx in members {
-            probes.push((probe.clone(), public_name(&individuals[idx])));
+            probes.push((probe.clone(), resolved_name(&individuals[idx], &scan.prefixes)));
         }
     }
     let mut extension = String::with_capacity(n_colors * 160 + 2);
@@ -1477,7 +1440,9 @@ fn split_top(
 /// query, and split the answer (see [`realize`] for the route policy, which
 /// covers both queries: the property probes contain inverse roles and the
 /// universal role, which several non-nominal routes do not handle exactly).
-pub fn classify_extended(
+/// Like [`classify_extended`], returning exact absolute IRIs together with the
+/// validated `--iris source` inverse abbreviation table.
+pub fn classify_extended_with_abbrev(
     cfg: &Config,
     ont: &Path,
     mode: Option<TypeMode>,
@@ -1486,7 +1451,7 @@ pub fn classify_extended(
     data_properties: bool,
     values: bool,
     different: bool,
-) -> Result<Extended, OrchestrateError> {
+) -> Result<(Extended, super::output_names::SourceAbbrev), OrchestrateError> {
     // Classifying a probe extension does not certify the final extracted rows
     // against the original source. Keep the library boundary as strict as the CLI.
     if super::classification_check::enabled() || super::finite_cover_check::enabled() {
@@ -1510,8 +1475,7 @@ pub fn classify_extended(
         )));
     }
     let _synth_root = crate::frontend::synthetic::enter_fresh();
-    super::validate_user_input(ont)?;
-    let prepared = super::input::prepare(ont)?;
+    let (source_abbrev, prepared) = super::validate_user_input_and_prepare(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
     let text = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)
@@ -1526,14 +1490,18 @@ pub fn classify_extended(
     } else {
         (canonical_source(&text)?, Vec::new())
     };
+    let prefixes = prefix_bindings(&text)?;
     // `⊤ ⊑ {o}`: every individual equals `o`, so the rows of `o` are the rows
     // of every individual. Probing only `o` avoids one nominal probe per
     // individual (review/e10/found/hang_f808_194.ofn).
     let singleton = singleton_domain_individual(&text, &individuals);
     let (individuals, collapsed_names) = match singleton {
         Some(o) => {
-            let names: Vec<String> = individuals.iter().map(|t| public_name(t)).collect();
-            (vec![o.clone()], Some((public_name(&o), names)))
+            let names: Vec<String> = individuals
+                .iter()
+                .map(|t| resolved_name(t, &prefixes))
+                .collect();
+            (vec![o.clone()], Some((resolved_name(&o, &prefixes), names)))
         }
         None => (individuals, None),
     };
@@ -1564,15 +1532,17 @@ pub fn classify_extended(
     if individuals.is_empty() && (roles.is_empty() || !properties) && data_roles.is_empty() && !top {
         let classification = super::classify_with_evidence(cfg, ont)?.classification;
         let realization = Realization { classification, types: Vec::new(), same: Vec::new() };
-        return Ok(Extended { realization, properties: empty_properties, data_properties: empty_data, abox: empty_abox, top: None });
+        return Ok((
+            Extended { realization, properties: empty_properties, data_properties: empty_data, abox: empty_abox, top: None },
+            source_abbrev,
+        ));
     }
     let bound_disabled = crate::frontend::named_role_bound::NamedRoleBound::bound_disabled();
     let want_model_abox = (values || different)
         && !(bound_disabled && !different)
         && !individuals.is_empty()
         && (!values || !roles.is_empty() || different)
-        && !text.contains("DLSafeRule(")
-        && !text.contains("HasKey(")
+        && !sexpr::has_any_keyword_call(&text, &["DLSafeRule", "HasKey"])
         && std::env::var_os("KM_ABOX_PROBES_ONLY").is_none();
     let need_ind_probes = mode.is_some() || ((values || different) && !want_model_abox);
     let (mut extension, probes, nominal_equality_probes, precomputed_same) = if !need_ind_probes {
@@ -1629,7 +1599,7 @@ pub fn classify_extended(
         && (need_ind_probes
             || property_probes.is_some()
             || want_model_abox
-            || text.contains("DLSafeRule("))
+            || sexpr::has_keyword_call(&text, "DLSafeRule"))
         && std::env::var_os("KM_COMBINED_DATA_PROBES").is_none();
     let data_probes = if data_roles.is_empty() {
         None
@@ -1955,7 +1925,34 @@ pub fn classify_extended(
     if let Some((o, names)) = collapsed_names {
         expand_singleton_domain(&o, &names, mode.is_some(), &mut realization, &mut abox);
     }
-    Ok(Extended { realization, properties: hierarchy, data_properties: data_hierarchy, abox, top: top_classes })
+    Ok((
+        Extended { realization, properties: hierarchy, data_properties: data_hierarchy, abox, top: top_classes },
+        source_abbrev,
+    ))
+}
+
+pub fn classify_extended(
+    cfg: &Config,
+    ont: &Path,
+    mode: Option<TypeMode>,
+    properties: bool,
+    top: bool,
+    data_properties: bool,
+    values: bool,
+    different: bool,
+) -> Result<Extended, OrchestrateError> {
+    let (mut extended, source_abbrev) = classify_extended_with_abbrev(
+        cfg,
+        ont,
+        mode,
+        properties,
+        top,
+        data_properties,
+        values,
+        different,
+    )?;
+    source_abbrev.extended(&mut extended);
+    Ok(extended)
 }
 
 /// The individual `o` of an asserted `SubClassOf(owl:Thing ObjectOneOf(o))`
@@ -1970,19 +1967,17 @@ fn singleton_domain_individual(text: &str, individuals: &[String]) -> Option<Str
     if individuals.len() < 2
         || crate::frontend::lenient::enabled()
         || std::env::var_os("KM_NO_SINGLETON_DOMAIN").is_some()
-        || !text.contains("ObjectOneOf(")
+        || !sexpr::has_keyword_call(text, "ObjectOneOf")
     {
         return None;
     }
     let prefixes = prefix_bindings(text).ok()?;
     let is_thing = |token: &str| {
-        if is_top_class_token(token) {
-            return true;
-        }
-        let Some((prefix, local)) = token.split_once(':') else { return false };
-        prefixes
-            .get(prefix)
-            .is_some_and(|ns| format!("{ns}{local}") == format!("{OWL_NS}Thing"))
+        crate::frontend::iri::resolve_equals(
+            token,
+            &prefixes,
+            "http://www.w3.org/2002/07/owl#Thing",
+        )
     };
     let mut found: Option<String> = None;
     let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
@@ -2644,7 +2639,7 @@ mod tests {
         assert!(!nf.extension.contains("ObjectOneOf("));
         assert_eq!(
             nf.precomputed_same,
-            vec![[":b1".to_string(), ":b2".to_string()]]
+            vec![["http://ex.org/b1".to_string(), "http://ex.org/b2".to_string()]]
         );
 
         let path = super::tmpfile::TempPath::new("-nf-case-a.ofn");

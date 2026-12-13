@@ -48,15 +48,23 @@ const ATOM_END: u8 = 2;
 /// tokenizer used to take the per-byte `char::is_whitespace` set, which adds
 /// VT, FF and the bytes 0x85 and 0xA0; the last two occur inside the UTF-8
 /// encoding of characters such as `à` (C3 A0), so a bare word containing one
-/// was cut inside a character and the slice panicked. `ATOM_END` adds `(`
-/// and `)`.
+/// was cut inside a character and the slice panicked. `ATOM_END` adds
+/// OWL 2 functional-syntax token delimiters `(`, `)`, `<`, `"`, `#`, `=`, `^`
+/// so adjacent terminals (`Prefix(p:=<...>)`, `SubClassOf(:A<http://b>)`,
+/// `:A#comment`, `_:b1#comment`, `"5"^^xsd:integer`, `"5"^^ xsd:integer`,
+/// `"5"^^<http://a(b)>`) tokenize identically to the W3C OWL 2 FSS grammar.
+/// Inside `Tokens::next`, `#` stays part of an atom only for OWLAPI-style URI
+/// blank-node IDs (`_:scheme:...#genid1`), which have a second `:` before `#`.
 const BYTE_CLASS: [u8; 256] = {
     let mut table = [0u8; 256];
     let mut b = 0;
     while b < 256 {
         if matches!(b, 0x09 | 0x0A | 0x0D | 0x20) {
             table[b] = WHITESPACE | ATOM_END;
-        } else if b == b'(' as usize || b == b')' as usize {
+        } else if matches!(
+            b as u8,
+            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
+        ) {
             table[b] = ATOM_END;
         }
         b += 1;
@@ -127,7 +135,15 @@ impl<'a> Iterator for Tokens<'a> {
                 }
                 continue;
             }
-            if c == '(' || c == ')' {
+            if c == '(' || c == ')' || c == '=' {
+                self.i = i + 1;
+                return Some(&self.text[i..i + 1]);
+            }
+            if c == '^' {
+                if bytes.get(i + 1) == Some(&b'^') {
+                    self.i = i + 2;
+                    return Some(&self.text[i..i + 2]);
+                }
                 self.i = i + 1;
                 return Some(&self.text[i..i + 1]);
             }
@@ -154,9 +170,24 @@ impl<'a> Iterator for Tokens<'a> {
                 self.i = i;
                 return Some(&self.text[start..i]);
             }
-            // atom: [^\s()]+
+            // atom: stops at ATOM_END (including '#'), except inside OWLAPI-style
+            // URI blank-node IDs (`_:scheme:...#genid1`) where `:` already appeared
+            // after `_:` (impossible in any valid SPARQL BLANK_NODE_LABEL).
             let start = i;
-            while i < n && BYTE_CLASS[bytes[i] as usize] & ATOM_END == 0 {
+            while i < n {
+                let b = bytes[i];
+                if BYTE_CLASS[b as usize] & ATOM_END != 0 {
+                    if b == b'#'
+                        && i > start + 2
+                        && bytes[start] == b'_'
+                        && bytes[start + 1] == b':'
+                        && bytes[start + 2..i].contains(&b':')
+                    {
+                        i += 1;
+                        continue;
+                    }
+                    break;
+                }
                 i += 1;
             }
             self.i = i;
@@ -170,6 +201,60 @@ impl<'a> Iterator for Tokens<'a> {
 /// Eager tokenisation (kept for tests / small inputs).
 pub fn tokenize(text: &str) -> Vec<&str> {
     tokens(text).collect()
+}
+
+/// True iff the first two OWL 2 Functional-Syntax tokens of `text` (skipping
+/// leading whitespace and `#` comments) are `keyword` followed by `(`.
+pub fn starts_with_keyword_call(text: &str, keyword: &str) -> bool {
+    let mut toks = tokens(text);
+    toks.next() == Some(keyword) && toks.next() == Some("(")
+}
+
+/// True iff `text` contains any OWL 2 Functional-Syntax construct whose head
+/// token is in `keywords` followed immediately by `(` (ignoring whitespace,
+/// line breaks, `#` comments, string literals, and `<...>` IRIs).
+///
+/// Fast-returns `false` without tokenizing when no keyword substring appears in
+/// `text`.
+pub fn has_any_keyword_call(text: &str, keywords: &[&str]) -> bool {
+    if !keywords.iter().any(|k| text.contains(k)) {
+        return false;
+    }
+    let mut toks = tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if keywords.contains(&tok) && toks.peek() == Some(&"(") {
+            return true;
+        }
+    }
+    false
+}
+
+/// True iff `text` contains the OWL 2 Functional-Syntax construct `keyword(...)`
+/// under any legal tokenisation (whitespace, line breaks, or comments before `(`).
+pub fn has_keyword_call(text: &str, keyword: &str) -> bool {
+    has_any_keyword_call(text, &[keyword])
+}
+
+/// True iff `text` contains the exact consecutive OWL 2 Functional-Syntax token
+/// sequence `seq` (ignoring whitespace, line breaks, and `#` comments).
+pub fn has_token_sequence(text: &str, seq: &[&str]) -> bool {
+    if seq.is_empty() {
+        return true;
+    }
+    if !seq.iter().all(|part| text.contains(part)) {
+        return false;
+    }
+    let mut window: Vec<&str> = Vec::with_capacity(seq.len());
+    for tok in tokens(text) {
+        if window.len() == seq.len() {
+            window.remove(0);
+        }
+        window.push(tok);
+        if window.len() == seq.len() && window.as_slice() == seq {
+            return true;
+        }
+    }
+    false
 }
 
 /// Port of `frontend.P` recursive-descent parser, over the lazy token stream.
@@ -330,8 +415,11 @@ mod tests {
         for b in 0..=255u8 {
             let space = matches!(b, b' ' | b'\t' | b'\n' | b'\r');
             assert_eq!(BYTE_CLASS[b as usize] & WHITESPACE != 0, space, "{b:#x}");
-            assert_eq!(BYTE_CLASS[b as usize] & ATOM_END != 0,
-                space || b == b'(' || b == b')', "{b:#x}");
+            assert_eq!(
+                BYTE_CLASS[b as usize] & ATOM_END != 0,
+                space || matches!(b, b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'),
+                "{b:#x}"
+            );
         }
     }
 
@@ -364,7 +452,95 @@ mod tests {
     #[test]
     fn vertical_tab_and_form_feed_are_not_whitespace() {
         let _test_env = crate::test_env::read();
-        assert_eq!(tokenize("<http://e#A>\u{b}<http://e#B>"), vec!["<http://e#A>", "\u{b}<http://e#B>"]);
+        assert_eq!(tokenize("<http://e#A>\u{b}<http://e#B>"), vec!["<http://e#A>", "\u{b}", "<http://e#B>"]);
         assert_eq!(tokenize("a\u{c}b c"), vec!["a\u{c}b", "c"]);
+    }
+
+    #[test]
+    fn owl2_fss_whitespace_comments_and_adjacent_delimiters() {
+        let _test_env = crate::test_env::read();
+        let expected_lit = vec!["\"5\"", "^^", "xsd:integer"];
+        for variant in [
+            "\"5\"^^xsd:integer",
+            "\"5\"^^ xsd:integer",
+            "\"5\" ^^xsd:integer",
+            "\"5\" ^^ xsd:integer",
+            "\"5\" # c1\n ^^ # c2\n xsd:integer",
+            "\"5\"^^# c\nxsd:integer",
+        ] {
+            assert_eq!(tokenize(variant), expected_lit, "{variant}");
+        }
+        assert_eq!(
+            tokenize("\"5\"^^<http://ex.org/a(b)>"),
+            vec!["\"5\"", "^^", "<http://ex.org/a(b)>"]
+        );
+        assert_eq!(
+            tokenize("\"5\" ^ ^ xsd:integer"),
+            vec!["\"5\"", "^", "^", "xsd:integer"]
+        );
+        let expected_prefix = vec!["Prefix", "(", "p:", "=", "<http://ex.org/a(b)#>", ")"];
+        for variant in [
+            "Prefix(p:=<http://ex.org/a(b)#>)",
+            "Prefix(p: =<http://ex.org/a(b)#>)",
+            "Prefix(p:= <http://ex.org/a(b)#>)",
+            "Prefix(p: = <http://ex.org/a(b)#>)",
+            "Prefix # c\n ( # c\n p: # c\n = # c\n <http://ex.org/a(b)#> # c\n )",
+        ] {
+            assert_eq!(tokenize(variant), expected_prefix, "{variant}");
+        }
+        assert_eq!(
+            tokenize("SubClassOf(:A<http://ex.org/B>)"),
+            vec!["SubClassOf", "(", ":A", "<http://ex.org/B>", ")"]
+        );
+        assert_eq!(
+            tokenize("AnnotationAssertion(rdfs:comment _:http://ex.org/o#genid1 \"note\")"),
+            vec![
+                "AnnotationAssertion",
+                "(",
+                "rdfs:comment",
+                "_:http://ex.org/o#genid1",
+                "\"note\"",
+                ")"
+            ]
+        );
+        assert_eq!(
+            tokenize("SubClassOf(:A#comment\n:B)"),
+            vec!["SubClassOf", "(", ":A", ":B", ")"]
+        );
+        assert_eq!(
+            tokenize("ClassAssertion(owl:Nothing _:b1#c\n)"),
+            vec!["ClassAssertion", "(", "owl:Nothing", "_:b1", ")"]
+        );
+        assert_eq!(
+            tokenize("SubClassOf(:A #comment\n:B)"),
+            vec!["SubClassOf", "(", ":A", ":B", ")"]
+        );
+        assert_eq!(
+            tokenize("DataPropertyAssertion(:dp :a\"5\"^^xsd:integer)"),
+            vec!["DataPropertyAssertion", "(", ":dp", ":a", "\"5\"", "^^", "xsd:integer", ")"]
+        );
+    }
+
+    #[test]
+    fn keyword_call_helpers_handle_whitespace_comments_and_ignore_literals_and_iris() {
+        let _test_env = crate::test_env::read();
+        assert!(has_keyword_call("Ontology(DLSafeRule ( Body() Head() ))", "DLSafeRule"));
+        assert!(has_keyword_call("Ontology(SameIndividual\n# comment\n( :a :b ))", "SameIndividual"));
+        assert!(has_keyword_call("Ontology(SameIndividual\r\n(\t:a :b ))", "SameIndividual"));
+        assert!(!has_keyword_call("Ontology(AnnotationAssertion(rdfs:comment :A \"DLSafeRule(\"))", "DLSafeRule"));
+        assert!(!has_keyword_call("Ontology(# DLSafeRule(\nDeclaration(Class(<http://ex/DLSafeRule(>)))", "DLSafeRule"));
+        assert!(has_any_keyword_call("Ontology(HasKey # c\n ( :A () (:p) ))", &["DLSafeRule", "HasKey"]));
+        assert!(!has_any_keyword_call("Ontology(SubClassOf(:A :B))", &["DLSafeRule", "HasKey"]));
+        assert!(starts_with_keyword_call("# banner\n  Prefix ( :=<http://ex/> )", "Prefix"));
+        assert!(!starts_with_keyword_call("# banner\nOntology ( )", "Prefix"));
+        assert!(starts_with_keyword_call("# banner\nOntology\n( )", "Ontology"));
+        assert!(has_token_sequence(
+            "Ontology(Declaration ( Annotation ( rdfs:label \"x\" ) Class ( :A ) ))",
+            &["Declaration", "(", "Annotation", "("]
+        ));
+        assert!(!has_token_sequence(
+            "Ontology(Declaration(Class(:A)))",
+            &["Declaration", "(", "Annotation", "("]
+        ));
     }
 }

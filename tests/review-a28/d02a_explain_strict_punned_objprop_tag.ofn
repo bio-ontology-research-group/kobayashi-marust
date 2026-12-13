@@ -1,0 +1,10 @@
+Prefix(:=<http://ex.org/d02a#>)
+Prefix(tag:=<http://ex.org/d02a#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d02a>
+  Declaration(Class(:B))
+  Declaration(Class(tag:P))
+  Declaration(ObjectProperty(<tag:P>))
+  SubClassOf(tag:P owl:Nothing)
+  SubClassOf(:B ObjectSomeValuesFrom(<tag:P> :B))
+)

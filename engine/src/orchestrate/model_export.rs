@@ -446,23 +446,30 @@ fn build_raw_model_from_bridge(
     }))
 }
 
+const OWL_THING_IRI: &str = "http://www.w3.org/2002/07/owl#Thing";
+const OWL_NOTHING_IRI: &str = "http://www.w3.org/2002/07/owl#Nothing";
+
+/// Whether an internal class short name represents builtin `owl:Thing` or
+/// `owl:Nothing`, taking `iri_map` into account so user classes with resolved
+/// IRI `"owl:Thing"` / `"owl:Nothing"` (from `<owl:Thing>` / `<owl:Nothing>`)
+/// are never confused with the OWL builtins.
+fn is_builtin_class_short(short: &str, iri_map: &BTreeMap<String, String>) -> bool {
+    if matches!(short, "⊤" | "⊥" | OWL_THING_IRI | OWL_NOTHING_IRI) {
+        return true;
+    }
+    match iri_map.get(short).map(String::as_str) {
+        Some(full) => full == OWL_THING_IRI || full == OWL_NOTHING_IRI,
+        None => matches!(short, "owl:Thing" | "Thing" | "owl:Nothing" | "Nothing"),
+    }
+}
+
 fn build_raw_model_from_flat_nf1(
     state: super::flat_nf1::FlatNf1ExportState,
     synthetic: crate::frontend::synthetic::SyntheticEntities,
 ) -> Result<(RawModel, frontend_run::Meta), String> {
     let n_classes = state.names.len();
-    let is_bottom = |s: &str| {
-        matches!(
-            s,
-            "owl:Nothing" | "Nothing" | "⊥" | "http://www.w3.org/2002/07/owl#Nothing"
-        )
-    };
-    let is_top = |s: &str| {
-        matches!(
-            s,
-            "owl:Thing" | "Thing" | "⊤" | "http://www.w3.org/2002/07/owl#Thing"
-        )
-    };
+    let is_bottom = |s: &str| matches!(s, "⊥" | OWL_NOTHING_IRI);
+    let is_top = |s: &str| matches!(s, "⊤" | OWL_THING_IRI);
     let top_id = (0..n_classes).find(|&i| is_top(state.names[i].as_ref()));
 
     let mut seen = vec![0u32; n_classes];
@@ -879,13 +886,11 @@ fn apply_post_hooks(
                 .iter()
                 .chain(meta.declared.iter())
                 .filter(|s| {
-                    !matches!(
-                        s.as_str(),
-                        "owl:Thing" | "Thing" | "owl:Nothing" | "Nothing" | "⊤" | "⊥"
-                    ) && !meta
-                        .iri_map
-                        .get(*s)
-                        .is_some_and(|iri| iri.starts_with("_:") || unsat_set.contains(iri.as_str()))
+                    !is_builtin_class_short(s.as_str(), &meta.iri_map)
+                        && !meta
+                            .iri_map
+                            .get(*s)
+                            .is_some_and(|iri| iri.starts_with("_:") || unsat_set.contains(iri.as_str()))
                 })
                 .cloned()
                 .collect::<BTreeSet<_>>()
@@ -1135,10 +1140,7 @@ fn apply_post_hooks(
                     .and_then(|s| raw.witnesses.get(s).copied())
                     .or_else(|| raw.witnesses.get(class_iri.as_str()).copied())
                     .or_else(|| {
-                        if matches!(
-                            class_iri.as_str(),
-                            "owl:Thing" | "Thing" | "⊤" | "http://www.w3.org/2002/07/owl#Thing"
-                        ) {
+                        if matches!(class_iri.as_str(), "⊤" | OWL_THING_IRI) {
                             return Some(0);
                         }
                         let idx = label_first_elem.get_or_insert_with(|| {
@@ -1334,14 +1336,24 @@ fn apply_post_hooks(
         if !missing_owners.is_empty() {
             let top_elem = raw
                 .witnesses
-                .get("owl:Thing")
-                .or_else(|| raw.witnesses.get("Thing"))
-                .or_else(|| raw.witnesses.get("⊤"))
+                .get("⊤")
+                .or_else(|| {
+                    is_builtin_class_short("owl:Thing", &meta.iri_map)
+                        .then(|| raw.witnesses.get("owl:Thing"))
+                        .flatten()
+                })
+                .or_else(|| {
+                    is_builtin_class_short("Thing", &meta.iri_map)
+                        .then(|| raw.witnesses.get("Thing"))
+                        .flatten()
+                })
                 .copied()
                 .or_else(|| {
-                    raw.contexts
-                        .iter()
-                        .position(|c| matches!(c.as_str(), "⊤" | "owl:Thing" | "Thing"))
+                    raw.contexts.iter().position(|c| {
+                        c == "⊤"
+                            || (matches!(c.as_str(), "owl:Thing" | "Thing")
+                                && is_builtin_class_short(c, &meta.iri_map))
+                    })
                 });
             let top_labels: Vec<String> = top_elem
                 .and_then(|u| raw.labels.get(u))
@@ -1444,23 +1456,27 @@ fn apply_post_hooks(
             .collect();
 
         let exact_iso = specs.len() == 1;
+        let mut spec_shorts: Vec<String> = Vec::with_capacity(specs.len());
         for (neg_iri, role_iri, filler_opt) in specs {
+            let neg_short = full_to_short
+                .get(neg_iri)
+                .cloned()
+                .unwrap_or_else(|| neg_iri.clone());
             meta.iri_map
-                .entry(neg_iri.clone())
+                .entry(neg_short.clone())
                 .or_insert_with(|| neg_iri.clone());
-            if !meta.named.contains(neg_iri) {
-                meta.named.push(neg_iri.clone());
+            if !meta.named.contains(&neg_short) {
+                meta.named.push(neg_short.clone());
             }
-            if !meta.declared.contains(neg_iri) {
-                meta.declared.push(neg_iri.clone());
+            if !meta.declared.contains(&neg_short) {
+                meta.declared.push(neg_short.clone());
             }
             for u in 0..n_elems {
                 let eff = resolve_b(u);
                 let has_rf = match filler_opt {
                     None => false,
                     Some(f_iri) => {
-                        let is_thing = f_iri == "http://www.w3.org/2002/07/owl#Thing"
-                            || f_iri == "owl:Thing";
+                        let is_thing = f_iri == OWL_THING_IRI;
                         let check_src = |src: usize| -> bool {
                             out_by_role
                                 .get(role_iri)
@@ -1475,12 +1491,13 @@ fn apply_post_hooks(
                     }
                 };
                 if !has_rf {
-                    raw.labels[u].push(neg_iri.clone());
+                    raw.labels[u].push(neg_short.clone());
                 }
             }
-            raw.witnesses.insert(neg_iri.clone(), u_iso);
+            raw.witnesses.insert(neg_short.clone(), u_iso);
             raw.witness_exact_by_class
-                .insert(neg_iri.clone(), exact_iso);
+                .insert(neg_short.clone(), exact_iso);
+            spec_shorts.push(neg_short);
         }
         for lbl in &mut raw.labels {
             lbl.sort();
@@ -1488,7 +1505,7 @@ fn apply_post_hooks(
         }
         raw.witness_exact = false;
         for (k, v) in &mut raw.witness_exact_by_class {
-            if !specs.iter().any(|(neg, _, _)| neg == k) {
+            if !spec_shorts.iter().any(|neg_short| neg_short == k) {
                 *v = false;
             }
         }
@@ -1787,15 +1804,10 @@ fn declined_fallback(
     let text = source_text(ont).map_err(|e| Some(format!("no finite model searched (source: {e})")))?;
     let parsed = super::model_check::parse_source(&text).map_err(|e| Some(format!("no finite model searched ({e})")))?;
     let universe = super::model_check::source_classes(&parsed);
-    // The answer names classes as the source spells them; the check reads
-    // full IRIs.
-    let names = super::output_names::FullIris::for_input(ont)
-        .map_err(|e| Some(format!("no finite model searched (names: {e})")))?;
-    let full: Vec<(String, String)> = pairs.iter().map(|[a, b]| (names.name(a), names.name(b))).collect();
-    let unsat_full: Vec<String> = unsat.iter().map(|c| names.name(c)).collect();
-    let unsat: BTreeSet<&str> = unsat_full.iter().map(String::as_str).collect();
+    // Internal classification answers already carry exact absolute IRIs.
+    let unsat: BTreeSet<&str> = unsat.iter().map(String::as_str).collect();
     let mut supers: HashMap<&str, BTreeSet<&str>> = HashMap::new();
-    for (a, b) in &full {
+    for [a, b] in pairs {
         supers.entry(a.as_str()).or_default().insert(b.as_str());
     }
     let witnessed: Vec<&String> = universe.iter().filter(|c| !unsat.contains(c.as_str())).collect();
@@ -2428,10 +2440,8 @@ fn write_model<W: Write>(
         .chain(meta.declared.iter())
         .map(String::as_str)
         .filter(|&s| {
-            !matches!(
-                s,
-                "owl:Thing" | "Thing" | "owl:Nothing" | "Nothing" | "⊤" | "⊥"
-            ) && !synthetic_class_shorts.contains(s)
+            !is_builtin_class_short(s, &meta.iri_map)
+                && !synthetic_class_shorts.contains(s)
                 && !meta.synthetic.classes.contains(s)
                 && !meta.iri_map.get(s).is_some_and(|u| {
                     u.starts_with("_:") || meta.synthetic.classes.contains(u.as_str())

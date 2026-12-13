@@ -55,7 +55,7 @@ pub fn check_iri_prefixes(text: &str) -> Result<(), String> {
         if !declared.insert(prefix.to_owned()) {
             return Err(format!("invalid OWL 2 input: prefix {prefix}: is declared more than once"));
         }
-        if let Some((_, standard)) = STANDARD_PREFIXES.iter().find(|(name, _)| *name == prefix) {
+        if let Some((_, standard)) = super::iri::STANDARD_PREFIXES.iter().find(|(name, _)| *name == prefix) {
             // Common serializers emit redundant standard declarations. Accept
             // those identical bindings; never let them redefine vocabulary.
             if iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) != Some(*standard) {
@@ -83,46 +83,15 @@ pub fn check_iri_prefixes(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-const STANDARD_PREFIXES: [(&str, &str); 4] = [
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("owl", "http://www.w3.org/2002/07/owl#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-];
-
 /// The prefix map of a document: its `Prefix` declarations and the four
 /// standard prefixes.
 pub(crate) fn prefixes(text: &str) -> Result<BTreeMap<String, String>, String> {
-    let mut prefixes: BTreeMap<_, _> = STANDARD_PREFIXES.iter()
-        .map(|(name, iri)| ((*name).to_owned(), (*iri).to_owned())).collect();
-    let mut parser = Parser::new(text);
-    while parser.peek() == Some("Prefix") {
-        let Node::List(_, args) = parser.parse()? else {
-            return Err("invalid OWL 2 DL input: expected Prefix(...) declaration".into());
-        };
-        let parts: Option<Vec<_>> = args.iter().map(Node::as_atom).collect();
-        if let Some(parts) = parts {
-            let definition = parts.concat();
-            if let Some((prefix, iri)) = definition.split_once(":=") {
-                if let Some(iri) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-                    prefixes.insert(prefix.to_owned(), iri.to_owned());
-                }
-            }
-        }
-    }
-    Ok(prefixes)
+    super::iri::parse_prefixes(text)
 }
 
 /// `expand(datatype, prefixes) == target`, without building the expansion.
 fn expands_to(datatype: &str, prefixes: &BTreeMap<String, String>, target: &str) -> bool {
-    if let Some(iri) = datatype.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-        iri == target
-    } else if let Some((prefix, local)) = datatype.split_once(':') {
-        match prefixes.get(prefix) {
-            Some(base) => target.strip_prefix(base.as_str()) == Some(local),
-            None => datatype == target,
-        }
-    } else { datatype == target }
+    super::iri::resolve_equals(datatype, prefixes, target)
 }
 
 /// The object-property restrictions of OWL 2 DL alone: simple properties and
@@ -132,11 +101,7 @@ pub(crate) fn check_roles(text: &str, prefixes: &BTreeMap<String, String>) -> Re
 }
 
 pub(crate) fn expand(datatype: &str, prefixes: &BTreeMap<String, String>) -> String {
-    if let Some(iri) = datatype.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
-        iri.to_owned()
-    } else if let Some((prefix, local)) = datatype.split_once(':') {
-        prefixes.get(prefix).map(|base| format!("{base}{local}")).unwrap_or_else(|| datatype.to_owned())
-    } else { datatype.to_owned() }
+    super::iri::resolve_token_or_self(datatype, prefixes).into_owned()
 }
 
 /// Check the implemented source constraints, retaining DL-safe rule axioms.
@@ -166,15 +131,31 @@ static USER_SOURCE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
 // (an incremental session can switch the mode between requests).
 static VALIDATED_SOURCE_FREE: Mutex<Option<Arc<str>>> = Mutex::new(None);
 static USER_SOURCE_FREE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
+// Separate cache slots for lenient mode, which additionally permits non-RFC3987
+// characters inside `<...>` FullIRIs without rewriting them.
+static VALIDATED_SOURCE_LENIENT: Mutex<Option<Arc<str>>> = Mutex::new(None);
+static USER_SOURCE_LENIENT: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
 
-/// The validated-document slot of the current datatype mode.
+/// The validated-document slot of the current datatype/lenient mode.
 fn validated_slot() -> &'static Mutex<Option<Arc<str>>> {
-    if unknown_datatypes_free() { &VALIDATED_SOURCE_FREE } else { &VALIDATED_SOURCE }
+    if super::lenient::enabled() {
+        &VALIDATED_SOURCE_LENIENT
+    } else if unknown_datatypes_free() {
+        &VALIDATED_SOURCE_FREE
+    } else {
+        &VALIDATED_SOURCE
+    }
 }
 
-/// The user-source slot of the current datatype mode.
+/// The user-source slot of the current datatype/lenient mode.
 fn user_slot() -> &'static Mutex<Option<(Arc<str>, SourceFacts)>> {
-    if unknown_datatypes_free() { &USER_SOURCE_FREE } else { &USER_SOURCE }
+    if super::lenient::enabled() {
+        &USER_SOURCE_LENIENT
+    } else if unknown_datatypes_free() {
+        &USER_SOURCE_FREE
+    } else {
+        &USER_SOURCE
+    }
 }
 
 /// Pure functions of a validated source document, computed during the shared
@@ -323,7 +304,11 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
         let t = timing.then(std::time::Instant::now);
         check_literal_datatypes(text).map_err(Invalid)?;
         let t2 = timing.then(std::time::Instant::now);
-        let grammar = km_owl_functional_syntax::validate(text);
+        let grammar = if super::lenient::enabled() {
+            km_owl_functional_syntax::validate_lenient_iris(text)
+        } else {
+            km_owl_functional_syntax::validate(text)
+        };
         if let (Some(t), Some(t2), true) = (t, t2, grammar.is_err()) {
             eprintln!("CONFORMANCE literal_datatypes={:.6} grammar={:.6} (rejected)",
                 (t2 - t).as_secs_f64(), t2.elapsed().as_secs_f64());
@@ -406,7 +391,11 @@ fn check_source_cached(text: &str, cache: &mut Option<Arc<str>>, limit: usize) -
 
 fn check_source_uncached(text: &str) -> Result<(), String> {
     check_literal_datatypes(text)?;
-    km_owl_functional_syntax::validate(text)?;
+    if super::lenient::enabled() {
+        km_owl_functional_syntax::validate_lenient_iris(text)?;
+    } else {
+        km_owl_functional_syntax::validate(text)?;
+    }
     let prefixes = prefixes(text)?;
     roles::check(text, &prefixes)?;
     anonymous::check(text, &prefixes)?;
@@ -448,9 +437,12 @@ pub fn check_literal_datatypes(text: &str) -> Result<(), String> {
             stream.next();
             continue;
         }
-        let Some(datatype) = suffix.strip_prefix("^^") else { continue };
-        stream.next();
-        let datatype = if datatype.is_empty() { stream.next().unwrap_or("") } else { datatype };
+        let datatype = if let Some(rest) = suffix.strip_prefix("^^") {
+            stream.next();
+            if rest.is_empty() { stream.next().unwrap_or("") } else { rest }
+        } else {
+            continue;
+        };
         let expanded = expand(datatype, &prefixes);
         if expanded == "http://www.w3.org/2000/01/rdf-schema#Literal" {
             if unknown_datatypes_free() {

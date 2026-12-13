@@ -1,0 +1,9 @@
+Prefix(:=<http://ex.org/w3#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/w3b>
+  Declaration(Class(:A))
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyAssertion(:dp :a "hello"^^rdfs:Literal)
+)

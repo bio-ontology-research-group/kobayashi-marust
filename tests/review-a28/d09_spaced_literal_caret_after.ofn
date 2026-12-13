@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/W2_06_spaced_caret_after#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/W2_06_spaced_caret_after>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp xsd:string)
+  DataPropertyAssertion(:dp :a "5"^^ xsd:integer)
+)

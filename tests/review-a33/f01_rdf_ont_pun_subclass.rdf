@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:owl="http://www.w3.org/2002/07/owl#">
+  <owl:Ontology rdf:about="http://ex.org/w37"/>
+  <owl:Class rdf:about="http://ex.org/w37"><rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Nothing"/></owl:Class>
+  <owl:NamedIndividual rdf:about="http://ex.org/w37#a"><rdf:type rdf:resource="http://ex.org/w37"/></owl:NamedIndividual>
+</rdf:RDF>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/f2a">
+  <Declaration><Class IRI="http://ex.org/f2a#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/f2a#B"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/f2a#A"/><Class IRI="http://ex.org/f2a#B"/></SubClassOf>
+  <AnnotationAssertion><AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#comment"/><IRI>http://ex.org/f2a#a&gt;b</IRI><Literal>note</Literal></AnnotationAssertion>
+</Ontology>

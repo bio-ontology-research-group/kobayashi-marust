@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/f2b">
+  <Declaration><Class IRI="http://ex.org/f2b#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/f2b#B"/></Declaration>
+  <SubClassOf>
+    <Annotation><AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso"/><IRI>http://ex.org/f2b#a&#10;b</IRI></Annotation>
+    <Class IRI="http://ex.org/f2b#A"/><Class IRI="http://ex.org/f2b#B"/>
+  </SubClassOf>
+</Ontology>

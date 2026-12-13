@@ -69,8 +69,9 @@ fn literal_tokens(args: &[Node<'_>]) -> bool {
     }
     match suffix {
         [] => true,
+        [Node::Atom("^^"), dt] => named_atom(dt),
         [Node::Atom(suffix)] => {
-            if let Some(datatype) = suffix.strip_prefix("^^") {
+            if let Some(datatype) = suffix.strip_prefix("^^").filter(|s| !s.is_empty()) {
                 named_atom(&Node::Atom(datatype))
             } else if let Some(language) = suffix.strip_prefix('@') {
                 !language.is_empty() && language.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')

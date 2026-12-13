@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/e2">
+  <Declaration><Class IRI="http://[v1.é]/A"/></Declaration>
+</Ontology>

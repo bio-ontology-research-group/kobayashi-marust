@@ -119,9 +119,12 @@ const CLASS: [u8; 256] = {
     let mut t = [0u8; 256];
     let mut b = 0;
     while b < 256 {
-        if matches!(b, 0x09..=0x0D | 0x20 | 0x85 | 0xA0) {
+        if matches!(b, 0x09 | 0x0A | 0x0D | 0x20) {
             t[b] = WS | END;
-        } else if b == b'(' as usize || b == b')' as usize {
+        } else if matches!(
+            b as u8,
+            b'(' | b')' | b'<' | b'"' | b'#' | b'=' | b'^'
+        ) {
             t[b] = END;
         }
         b += 1;
@@ -150,12 +153,18 @@ fn lex(b: &[u8], mut i: usize) -> Option<(usize, usize)> {
             return Some((s, i));
         }
         if c == b'#' {
-            while i < n && b[i] != b'\n' {
+            while i < n && b[i] != b'\n' && b[i] != b'\r' {
                 i += 1;
             }
             continue;
         }
-        if c == b'(' || c == b')' {
+        if c == b'(' || c == b')' || c == b'=' {
+            return Some((i, i + 1));
+        }
+        if c == b'^' {
+            if b.get(i + 1) == Some(&b'^') {
+                return Some((i, i + 2));
+            }
             return Some((i, i + 1));
         }
         if c == b'"' {
@@ -175,7 +184,20 @@ fn lex(b: &[u8], mut i: usize) -> Option<(usize, usize)> {
             return Some((s, i.min(n)));
         }
         let s = i;
-        while i < n && CLASS[b[i] as usize] & END == 0 {
+        while i < n {
+            let byte = b[i];
+            if CLASS[byte as usize] & END != 0 {
+                if byte == b'#'
+                    && i > s + 2
+                    && b[s] == b'_'
+                    && b[s + 1] == b':'
+                    && b[s + 2..i].contains(&b':')
+                {
+                    i += 1;
+                    continue;
+                }
+                break;
+            }
             i += 1;
         }
         return Some((s, i));
@@ -509,6 +531,7 @@ struct Builder<'p> {
     sym_ids: FxHashMap<std::sync::Arc<str>, u32>,
     is_class: Vec<bool>,
     names: Vec<std::sync::Arc<str>>,
+    spelling_owners: FxHashMap<std::sync::Arc<str>, u32>,
     spelling_conflict: bool,
     /// No universal object property occurs, every compiled construct is
     /// understood, and (outside TBox mode) no nominal occurs.
@@ -525,31 +548,13 @@ struct Builder<'p> {
 
 impl Builder<'_> {
     fn resolve<'a>(&self, tok: &'a str) -> Option<std::borrow::Cow<'a, str>> {
-        if let Some(inner) = tok.strip_prefix('<') {
-            return Some(std::borrow::Cow::Borrowed(inner.strip_suffix('>').unwrap_or(inner)));
-        }
-        let c = *tok.as_bytes().first()?;
-        if c == b'"' || c == b'^' || c == b'@' || c.is_ascii_digit() || c == b'-' || c == b'+'
-            || tok.starts_with("_:")
-        {
-            return None;
-        }
-        let p = tok.find(':')?;
-        let (pre, local) = (&tok[..=p], &tok[p + 1..]);
-        for (name, iri) in self.prefixes.iter().rev() {
-            if name == pre {
-                return Some(std::borrow::Cow::Owned(format!("{iri}{local}")));
-            }
-        }
-        let builtin = match pre {
-            "owl:" => OWL,
-            "rdf:" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-            "rdfs:" => "http://www.w3.org/2000/01/rdf-schema#",
-            "xsd:" => "http://www.w3.org/2001/XMLSchema#",
-            "xml:" => "http://www.w3.org/XML/1998/namespace",
-            _ => return None,
-        };
-        Some(std::borrow::Cow::Owned(format!("{builtin}{local}")))
+        crate::frontend::iri::resolve_token_with_lookup(tok, |pre| {
+            self.prefixes
+                .iter()
+                .rev()
+                .find(|(name, _)| name == pre)
+                .map(|(_, iri)| iri.as_str())
+        })
     }
 
     // Pure admission: never intern symbols or alter producer/locality ordering.
@@ -638,9 +643,17 @@ impl Builder<'_> {
         }
         let id = self.symbols.len() as u32;
         let key: std::sync::Arc<str> = iri.into();
+        let sp: std::sync::Arc<str> = if spelling == iri { key.clone() } else { spelling.into() };
+        if let Some(&prior) = self.spelling_owners.get(sp.as_ref()) {
+            if prior != id {
+                self.spelling_conflict = true;
+            }
+        } else {
+            self.spelling_owners.insert(sp.clone(), id);
+        }
         self.symbols.push(key.clone());
         self.sym_ids.insert(key, id);
-        self.names.push(spelling.into());
+        self.names.push(sp);
         self.is_class.push(false);
         id
     }
@@ -650,8 +663,16 @@ impl Builder<'_> {
         if *slot == u32::MAX {
             let old = self.donor_old.expect("accepted donor");
             let id = self.symbols.len() as u32;
+            let sp = old.names[symbol as usize].clone();
+            if let Some(&prior) = self.spelling_owners.get(sp.as_ref()) {
+                if prior != id {
+                    self.spelling_conflict = true;
+                }
+            } else {
+                self.spelling_owners.insert(sp.clone(), id);
+            }
             self.symbols.push(old.symbols[symbol as usize].clone());
-            self.names.push(old.names[symbol as usize].clone());
+            self.names.push(sp);
             self.is_class.push(false);
             *slot = id;
         }
@@ -748,8 +769,9 @@ impl Builder<'_> {
             ("ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion", 3) =>
                 self.individual(a[1]) && self.individual(a[2]) && self.collect_local_role(a[0], out),
             ("DataPropertyAssertion" | "NegativeDataPropertyAssertion", n)
-                if (n == 3 || n == 4 && a[3].as_atom().is_some_and(|s| s.starts_with("^^") || s.starts_with('@')))
-                    && a[2].as_atom().is_some_and(|s| s.starts_with('"') && s.ends_with('"')) =>
+                if n >= 3
+                    && a[2].as_atom().is_some_and(|s| s.starts_with('"') && s.ends_with('"'))
+                    && 2 + crate::frontend::parse::literal_operand_span(a, 2) == n =>
                 self.individual(a[1]) && matches!(a[0], Node::Atom(_)) && self.collect_local_role(a[0], out),
             ("SameIndividual" | "DifferentIndividuals", n) if n >= 2 =>
                 a.iter().all(|n| self.individual(n)),
@@ -1083,16 +1105,12 @@ impl LocalityIndex {
         }
         Some(self.names.iter().zip(classes).filter_map(|(name, class)| class.then_some(name.as_ref())).collect())
     }
-    /// The session's public class-kind domain over an exact enabled source.
-    /// Besides actual Class contributions, preserve present source spellings
-    /// of Thing/Nothing even when they occur solely as individuals/properties.
-    /// The caller still adds its four unconditional standard builtin names.
-    pub fn live_public_class_names(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+    fn live_public_class_mask(&self, present: impl Fn(u128) -> bool) -> Option<Vec<bool>> {
         if !self.full_mode { return None; }
         let builtin: Vec<bool> = self.symbols.iter().map(|symbol| matches!(symbol.as_ref(),
             "http://www.w3.org/2002/07/owl#Thing" | "http://www.w3.org/2002/07/owl#Nothing")).collect();
         let has_builtin = builtin.iter().any(|present| *present);
-        let mut classes = vec![false; self.names.len()];
+        let mut classes = vec![false; self.symbols.len()];
         for (id, hash) in self.axiom_hash.iter().enumerate() {
             if !present(*hash) { continue; }
             for &symbol in &self.class_lits[self.class_off[id] as usize..self.class_off[id + 1] as usize] {
@@ -1113,7 +1131,21 @@ impl LocalityIndex {
                 if builtin[symbol as usize] && present(hash) { classes[symbol as usize] = true; }
             }
         }
+        Some(classes)
+    }
+
+    /// The session's public class-kind domain over an exact enabled source
+    /// (source spellings).
+    pub fn live_public_class_names(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+        let classes = self.live_public_class_mask(present)?;
         Some(self.names.iter().zip(classes).filter_map(|(name, class)| class.then_some(name.as_ref())).collect())
+    }
+
+    /// The session's public class-kind domain over an exact enabled source,
+    /// keyed by exact resolved absolute IRIs (`self.symbols`).
+    pub fn live_public_class_symbols(&self, present: impl Fn(u128) -> bool) -> Option<Vec<&str>> {
+        let classes = self.live_public_class_mask(present)?;
+        Some(self.symbols.iter().zip(classes).filter_map(|(symbol, class)| class.then_some(symbol.as_ref())).collect())
     }
 
     /// `tbox`: leave assertions and DL-safe rules out of every module, and
@@ -1166,6 +1198,7 @@ impl LocalityIndex {
             sym_ids: FxHashMap::default(),
             is_class: Vec::with_capacity(cap_sym),
             names: Vec::with_capacity(cap_sym),
+            spelling_owners: FxHashMap::default(),
             spelling_conflict: false,
             individual_free: true,
             el_like: true,
@@ -2763,6 +2796,7 @@ impl ToldProofs {
             sym_ids: FxHashMap::default(),
             is_class: Vec::new(),
             names: Vec::new(),
+            spelling_owners: FxHashMap::default(),
             spelling_conflict: false,
             individual_free: true,
             el_like: true,
@@ -3104,6 +3138,21 @@ impl ToldProofs {
     pub(crate) fn proves_all_with_globals(&self, subject: &str, supers: &[&str],
         removed: &crate::fxhash::FxHashSet<u128>, globals: &[String]) -> bool {
         let look = |name: &str| self.spelling.get(name).or_else(|| self.ids.get(name)).copied();
+        self.proves_all_with_lookup(subject, supers, removed, globals, look)
+    }
+
+    /// Like `proves_all_with_globals`, but looks up `subject` and `supers`
+    /// strictly by exact resolved absolute IRI (`self.ids`), never by source
+    /// spelling.
+    pub(crate) fn proves_all_by_iri_with_globals(&self, subject: &str, supers: &[&str],
+        removed: &crate::fxhash::FxHashSet<u128>, globals: &[String]) -> bool {
+        let look = |iri: &str| self.ids.get(iri).copied();
+        self.proves_all_with_lookup(subject, supers, removed, globals, look)
+    }
+
+    fn proves_all_with_lookup(&self, subject: &str, supers: &[&str],
+        removed: &crate::fxhash::FxHashSet<u128>, globals: &[String],
+        look: impl Fn(&str) -> Option<u32>) -> bool {
         let Some(a) = look(subject) else { return supers.is_empty() };
         let mut wanted = Vec::with_capacity(supers.len());
         for s in supers {

@@ -63,19 +63,30 @@ const RDFS_IRI: &str = "http://www.w3.org/2000/01/rdf-schema#";
 /// `None` for unknown datatypes AND for the top-like ranges
 /// (`rdfs:Literal`, `rdf:PlainLiteral`), neither of which may ever clash.
 fn dtype_family(tok: &str) -> Option<Family> {
-    let t = tok.trim_start_matches('<').trim_end_matches('>');
-    let local = if let Some(rest) = t.strip_prefix(XSD_IRI) {
+    let raw = tok.trim();
+    let local = if let Some(inner) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        if let Some(rest) = inner.strip_prefix(XSD_IRI) {
+            rest
+        } else if let Some(rest) = inner.strip_prefix(RDF_IRI) {
+            return match rest {
+                "langString" => Some(Family::LangString),
+                "XMLLiteral" => Some(Family::XmlLiteral),
+                _ => None,
+            };
+        } else if inner.starts_with(RDFS_IRI) {
+            return None;
+        } else {
+            return None;
+        }
+    } else if let Some(rest) = raw.strip_prefix("xsd:") {
         rest
-    } else if let Some(rest) = t.strip_prefix("xsd:") {
-        rest
-    } else if let Some(rest) = t.strip_prefix(RDF_IRI).or_else(|| t.strip_prefix("rdf:")) {
+    } else if let Some(rest) = raw.strip_prefix("rdf:") {
         return match rest {
             "langString" => Some(Family::LangString),
             "XMLLiteral" => Some(Family::XmlLiteral),
             _ => None, // incl. rdf:PlainLiteral (contains string AND langString)
         };
-    } else if let Some(rest) = t.strip_prefix(RDFS_IRI).or_else(|| t.strip_prefix("rdfs:")) {
-        let _ = rest; // rdfs:Literal is the top datatype: compatible with all
+    } else if raw.starts_with("rdfs:") {
         return None;
     } else {
         return None;
@@ -99,18 +110,37 @@ fn dtype_family(tok: &str) -> Option<Family> {
 }
 
 fn dtype_local(tok: &str) -> Option<&str> {
-    let t = tok.trim_start_matches('<').trim_end_matches('>');
-    t.strip_prefix(XSD_IRI)
-        .or_else(|| t.strip_prefix("xsd:"))
-        .or_else(|| t.strip_prefix(RDF_IRI))
-        .or_else(|| t.strip_prefix("rdf:"))
-        .or_else(|| t.strip_prefix(RDFS_IRI))
-        .or_else(|| t.strip_prefix("rdfs:"))
+    let raw = tok.trim();
+    if let Some(inner) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        inner
+            .strip_prefix(XSD_IRI)
+            .or_else(|| inner.strip_prefix(RDF_IRI))
+            .or_else(|| inner.strip_prefix(RDFS_IRI))
+    } else {
+        raw.strip_prefix("xsd:")
+            .or_else(|| raw.strip_prefix("rdf:"))
+            .or_else(|| raw.strip_prefix("rdfs:"))
+    }
 }
 
-/// A literal split into lexical form and tag. The tokeniser ends a quoted
-/// string at its closing quote, so `"lex"@lang` / `"lex"^^dt` arrive as TWO
-/// atoms: the quoted token and a suffix atom (`@lang` / `^^dt`).
+/// Suffix of a parsed string literal (`@lang` or `^^ dt`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LitSuffix<'a> {
+    Lang(&'a str),
+    Datatype(&'a str),
+}
+
+impl LitSuffix<'_> {
+    fn format_value(token: &str, suffix: Option<Self>) -> String {
+        match suffix {
+            None => format!("__dt__val__{token}"),
+            Some(LitSuffix::Lang(lang)) => format!("__dt__val__{token}@{lang}"),
+            Some(LitSuffix::Datatype(dt)) => format!("__dt__val__{token}^^{dt}"),
+        }
+    }
+}
+
+/// A literal split into lexical form and tag.
 #[derive(Debug)]
 enum Lit<'a> {
     Plain(&'a str),          // "lex" == "lex"^^xsd:string in OWL 2
@@ -118,20 +148,15 @@ enum Lit<'a> {
     Typed(&'a str, &'a str), // (lex, datatype token)
 }
 
-fn parse_lit<'b>(tok: &'b str, suffix: Option<&'b str>) -> Option<Lit<'b>> {
+fn parse_lit<'b>(tok: &'b str, suffix: Option<LitSuffix<'b>>) -> Option<Lit<'b>> {
     if tok.len() < 2 || !tok.starts_with('"') || !tok.ends_with('"') {
         return None;
     }
     let lex = &tok[1..tok.len() - 1];
     match suffix {
         None => Some(Lit::Plain(lex)),
-        Some(s) => {
-            if let Some(dt) = s.strip_prefix("^^") {
-                Some(Lit::Typed(lex, dt))
-            } else {
-                s.strip_prefix('@').map(|lang| Lit::Lang(lex, lang))
-            }
-        }
+        Some(LitSuffix::Datatype(dt)) => Some(Lit::Typed(lex, dt)),
+        Some(LitSuffix::Lang(lang)) => Some(Lit::Lang(lex, lang)),
     }
 }
 
@@ -284,16 +309,39 @@ fn is_plain_string(l: &Lit) -> bool {
     match l {
         Lit::Plain(_) => true,
         Lit::Typed(_, dt) => {
-            let t = dt.trim_start_matches('<').trim_end_matches('>');
-            t == "xsd:string" || t.strip_prefix(XSD_IRI) == Some("string")
+            let raw = dt.trim();
+            raw == "xsd:string"
+                || raw
+                    .strip_prefix('<')
+                    .and_then(|s| s.strip_suffix('>'))
+                    .and_then(|inner| inner.strip_prefix(XSD_IRI))
+                    == Some("string")
         }
         Lit::Lang(..) => false,
     }
 }
 
 fn is_top_data_property(property: &str) -> bool {
-    let trimmed = property.trim_start_matches('<').trim_end_matches('>');
-    trimmed == "owl:topDataProperty" || trimmed == "http://www.w3.org/2002/07/owl#topDataProperty"
+    let raw = property.trim();
+    raw == "owl:topDataProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#topDataProperty>"
+}
+
+fn is_bottom_data_property(property: &str) -> bool {
+    let raw = property.trim();
+    raw == "owl:bottomDataProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
+}
+
+fn is_bottom_object_property(property: &str) -> bool {
+    let raw = property.trim();
+    raw == "owl:bottomObjectProperty"
+        || raw == "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
+}
+
+fn is_nothing_class(class: &str) -> bool {
+    let raw = class.trim();
+    raw == "owl:Nothing" || raw == "<http://www.w3.org/2002/07/owl#Nothing>"
 }
 
 /// Union-find over interned individual ids (path-halving).
@@ -345,8 +393,8 @@ pub struct DataAbox<'a> {
     functional: HashSet<&'a str>,
     /// SubDataPropertyOf edges: sub -> direct supers
     supers: HashMap<&'a str, Vec<&'a str>>,
-    /// (property, individual, literal-token, suffix atom `@lang`/`^^dt`)
-    assertions: Vec<(&'a str, &'a str, &'a str, Option<&'a str>)>,
+    /// (property, individual, literal-token, optional suffix `@lang`/`^^ dt`)
+    assertions: Vec<(&'a str, &'a str, &'a str, Option<LitSuffix<'a>>)>,
     /// data at-most-1 constraints from `C ⊑ ≤1 P` / `C ⊑ =1 P` (class, prop)
     dmax1: Vec<(&'a str, &'a str)>,
     // ---- ground object-level data for ≤1-driven individual merging ----
@@ -595,6 +643,18 @@ impl<'a> DataAbox<'a> {
                     self.global_omission_unsafe = true;
                 }
             }
+            "EquivalentDataProperties" => {
+                let args = strip_annotations(args);
+                let props: Vec<&str> = args.iter().filter_map(|n| n.as_atom()).collect();
+                for i in 0..props.len() {
+                    for j in (i + 1)..props.len() {
+                        self.supers.entry(props[i]).or_default().push(props[j]);
+                        self.supers.entry(props[j]).or_default().push(props[i]);
+                    }
+                }
+                self.global_omission_unsafe |=
+                    unsupported_data_constraints(node, &mut self.unsupported_properties);
+            }
             "DataPropertyAssertion" => {
                 let args = strip_annotations(args);
                 if self.assertions.len() >= ASSERTION_CAP {
@@ -606,10 +666,15 @@ impl<'a> DataAbox<'a> {
                     args.get(1).map(|n| n.as_atom()),
                     args.get(2).map(|n| n.as_atom()),
                 ) {
-                    let suffix = args
-                        .get(3)
-                        .and_then(|n| n.as_atom())
-                        .filter(|s| s.starts_with('@') || s.starts_with("^^"));
+                    let suffix = match args.get(3).and_then(|n| n.as_atom()) {
+                        Some(s) if s.starts_with('@') => Some(LitSuffix::Lang(&s[1..])),
+                        Some("^^") => args.get(4).and_then(|n| n.as_atom()).map(LitSuffix::Datatype),
+                        Some(s) => s
+                            .strip_prefix("^^")
+                            .filter(|d| !d.is_empty())
+                            .map(LitSuffix::Datatype),
+                        None => None,
+                    };
                     self.assertions.push((p, i, l, suffix));
                 } else {
                     self.global_omission_unsafe = true;
@@ -662,7 +727,64 @@ impl<'a> DataAbox<'a> {
                 ) {
                     self.osupers.entry(s).or_default().push(t);
                 } else if !matches!(args.first(), Some(Node::List("ObjectPropertyChain", _))) {
-                    // An inverted operand (E9) is not represented here.
+                    // Record inverse-operand sub-property edges so bottom-role
+                    // emptiness propagates across `ObjectInverseOf(...)`, while
+                    // keeping the conservative omission fence.
+                    let unwrap_role = |n: &Node<'a>| match n {
+                        Node::Atom(r) => Some(*r),
+                        Node::List("ObjectInverseOf", inner) => match inner.as_slice() {
+                            [Node::Atom(r)] => Some(*r),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let (Some(s), Some(t)) = (
+                        args.first().and_then(|n| unwrap_role(n)),
+                        args.get(1).and_then(|n| unwrap_role(n)),
+                    ) {
+                        if is_bottom_object_property(t) {
+                            self.osupers.entry(s).or_default().push(t);
+                        }
+                    }
+                    // An inverted operand (E9) is not represented for merging.
+                    self.global_omission_unsafe = true;
+                }
+            }
+            "EquivalentObjectProperties" => {
+                let args = strip_annotations(args);
+                let mut all_plain = true;
+                let mut roles: Vec<(&str, bool)> = Vec::new();
+                for a in &args {
+                    match a {
+                        Node::Atom(r) => roles.push((*r, false)),
+                        Node::List("ObjectInverseOf", inner) => match inner.as_slice() {
+                            [Node::Atom(r)] => {
+                                all_plain = false;
+                                roles.push((*r, true));
+                            }
+                            _ => all_plain = false,
+                        },
+                        _ => all_plain = false,
+                    }
+                }
+                if all_plain {
+                    for i in 0..roles.len() {
+                        for j in (i + 1)..roles.len() {
+                            self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
+                            self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
+                        }
+                    }
+                } else {
+                    for i in 0..roles.len() {
+                        for j in (i + 1)..roles.len() {
+                            if roles[i].1 == roles[j].1 {
+                                self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
+                                self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
+                            } else {
+                                self.inverses.push((roles[i].0, roles[j].0));
+                            }
+                        }
+                    }
                     self.global_omission_unsafe = true;
                 }
             }
@@ -825,8 +947,10 @@ impl<'a> DataAbox<'a> {
         out
     }
 
-    /// Reflexive-transitive supers of role `p` under simple `SubObjectPropertyOf`.
-    fn role_supers(&self, p: &'a str) -> Vec<&'a str> {
+    /// Reflexive-transitive supers of role `p` under simple `SubObjectPropertyOf`,
+    /// `InverseObjectProperties`, and symmetry (sufficient to detect reachability
+    /// of `owl:bottomObjectProperty`, because an inverse of an empty role is empty).
+    fn role_supers_with_inverses(&self, p: &'a str) -> Vec<&'a str> {
         let mut seen: HashSet<&str> = HashSet::default();
         let mut out = vec![p];
         seen.insert(p);
@@ -838,6 +962,16 @@ impl<'a> DataAbox<'a> {
                         out.push(t);
                         stack.push(t);
                     }
+                }
+            }
+            for &(l, r) in &self.inverses {
+                if l == x && seen.insert(r) {
+                    out.push(r);
+                    stack.push(r);
+                }
+                if r == x && seen.insert(l) {
+                    out.push(l);
+                    stack.push(l);
                 }
             }
         }
@@ -1033,6 +1167,19 @@ impl<'a> DataAbox<'a> {
             || self.global_omission_unsafe
             || self.assertions.is_empty()
             || !self.functional.is_empty()
+            || self
+                .ranges
+                .keys()
+                .chain(self.domains.keys())
+                .chain(self.supers.keys())
+                .chain(self.supers.values().flatten())
+                .chain(self.unsupported_properties.iter())
+                .any(|p| is_bottom_data_property(p) || is_top_data_property(p))
+            || self
+                .domains
+                .values()
+                .flatten()
+                .any(|c| is_nothing_class(c))
         {
             return false;
         }
@@ -1045,10 +1192,11 @@ impl<'a> DataAbox<'a> {
                         None => return false,
                     };
                     let supers = self.all_supers(property);
-                    if supers
-                        .iter()
-                        .any(|p| self.unsupported_properties.contains(p))
-                    {
+                    if supers.iter().any(|p| {
+                        is_bottom_data_property(p)
+                            || is_top_data_property(p)
+                            || self.unsupported_properties.contains(p)
+                    }) {
                         return false;
                     }
                     let ranges_hold = supers.iter().all(|p| {
@@ -1091,7 +1239,7 @@ impl<'a> DataAbox<'a> {
         if self.dmax1.is_empty() {
             return true;
         }
-        let mut values: HashMap<&str, (&str, Option<&str>)> = HashMap::default();
+        let mut values: HashMap<&str, (&str, Option<LitSuffix<'a>>)> = HashMap::default();
         for &(p, _, token, suffix) in &self.assertions {
             for q in self.all_supers(p) {
                 if !self.dmax1.iter().any(|&(_, dp)| dp == q) {
@@ -1124,11 +1272,14 @@ impl<'a> DataAbox<'a> {
             || self.assertions.len() > 256
             || !self.supers.is_empty()
             || !self.dmax1.is_empty()
-            || self.functional.iter()
+            || self
+                .functional
+                .iter()
                 .chain(self.ranges.keys())
                 .chain(self.domains.keys())
                 .chain(self.unsupported_properties.iter())
-                .any(|p| p.contains("topDataProperty") || p.contains("bottomDataProperty"))
+                .any(|p| is_top_data_property(p) || is_bottom_data_property(p))
+            || self.domains.values().flatten().any(|c| is_nothing_class(c))
         {
             return None;
         }
@@ -1137,10 +1288,8 @@ impl<'a> DataAbox<'a> {
             let literal = parse_lit(token, suffix)?;
             if !is_plain_string(&literal)
                 || self.unsupported_properties.contains(property)
-                || property == "owl:topDataProperty"
-                || property == "owl:bottomDataProperty"
-                || property == "<http://www.w3.org/2002/07/owl#topDataProperty>"
-                || property == "<http://www.w3.org/2002/07/owl#bottomDataProperty>"
+                || is_top_data_property(property)
+                || is_bottom_data_property(property)
             {
                 return None;
             }
@@ -1213,6 +1362,33 @@ impl<'a> DataAbox<'a> {
     /// ranges, at-most-1 constraints, or `DifferentIndividuals`. Sound: every
     /// reported clash is an OWL 2 entailment; caps degrade to "not detected".
     pub fn is_inconsistent(&self) -> bool {
+        // Any data assertion on `owl:bottomDataProperty` (directly or via
+        // `SubDataPropertyOf` / `EquivalentDataProperties`), or on a property
+        // whose (possibly inherited) domain is `owl:Nothing`, is inconsistent.
+        for &(property, ..) in &self.assertions {
+            let supers = self.all_supers(property);
+            if supers.iter().any(|p| {
+                is_bottom_data_property(p)
+                    || self
+                        .domains
+                        .get(p)
+                        .is_some_and(|ds| ds.iter().any(|c| is_nothing_class(c)))
+            }) {
+                return true;
+            }
+        }
+        // Any object property assertion on `owl:bottomObjectProperty` (directly
+        // or via `SubObjectPropertyOf` / `InverseObjectProperties`) contradicts
+        // `(owl:bottomObjectProperty)^I = ∅`.
+        for &(role, ..) in &self.oedges {
+            if self
+                .role_supers_with_inverses(role)
+                .iter()
+                .any(|r| is_bottom_object_property(r))
+            {
+                return true;
+            }
+        }
         // A range that is a user datatype defined as an empty range admits no
         // value, so any (possibly inherited) assertion on the property clashes.
         if !self.empty_datatypes.is_empty() {
@@ -1231,7 +1407,7 @@ impl<'a> DataAbox<'a> {
         // Keep the existing omission fence even when these checks succeed.
         if !self.finite_ranges.is_empty() {
             for &(property, _, token, suffix) in &self.assertions {
-                let value = format!("__dt__val__{token}{}", suffix.unwrap_or(""));
+                let value = LitSuffix::format_value(token, suffix);
                 for parent in self.all_supers(property) {
                     if let Some(ranges) = self.finite_ranges.get(parent) {
                         for values in ranges {
@@ -1282,7 +1458,7 @@ impl<'a> DataAbox<'a> {
         };
         // rule 2: two provably-distinct values on one (merged) individual for a
         // functional data property or a class-conditional `≤1 P` constraint
-        let mut by_key: HashMap<(&str, u32), Vec<(&str, Option<&str>)>> = HashMap::default();
+        let mut by_key: HashMap<(&str, u32), Vec<(&str, Option<LitSuffix<'a>>)>> = HashMap::default();
         for &(p, i, ltok, suf) in &self.assertions {
             let r = uf.find(ids[i]);
             for q in self.all_supers(p) {
@@ -1822,5 +1998,21 @@ mod tests {
             "DataPropertyAssertion(<http://x#p> <http://x#a> \"x\"@de)",
         ]);
         assert!(diff.is_inconsistent());
+    }
+
+    #[test]
+    fn finite_range_clashes_with_language_tagged_literal() {
+        let _test_env = crate::test_env::read();
+        let src = "\
+Prefix(:=<http://ex.org/d05#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d05>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:dp DataOneOf(\"hello\"^^xsd:string))
+  DataPropertyAssertion(:dp :a \"hello\"@en)
+)";
+        let fr = crate::frontend::ofn_to_clauses(src).unwrap();
+        assert!(fr.abox_inconsistent, "language-tagged literal must clash with xsd:string DataOneOf");
     }
 }

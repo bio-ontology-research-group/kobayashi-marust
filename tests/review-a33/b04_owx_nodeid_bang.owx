@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/W22_owx_nodeid_bang">
+  <Declaration><Class IRI="http://ex.org/W22_owx_nodeid_bang#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/W22_owx_nodeid_bang#B"/></Declaration>
+  <DisjointClasses><Class IRI="http://ex.org/W22_owx_nodeid_bang#A"/><Class IRI="http://ex.org/W22_owx_nodeid_bang#B"/></DisjointClasses>
+  <ClassAssertion><Class IRI="http://ex.org/W22_owx_nodeid_bang#A"/><AnonymousIndividual nodeID="a!b"/></ClassAssertion>
+  <ClassAssertion><Class IRI="http://ex.org/W22_owx_nodeid_bang#B"/><AnonymousIndividual nodeID="a!b"/></ClassAssertion>
+</Ontology>

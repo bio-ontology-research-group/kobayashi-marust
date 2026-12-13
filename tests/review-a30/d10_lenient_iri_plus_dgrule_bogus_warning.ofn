@@ -1,0 +1,7 @@
+Prefix(:=<http://ex.org/d10#>)
+Ontology(<http://ex.org/d10>
+  Declaration(Class(<http://ex.org/d10#C[1]>))
+  Declaration(Class(:B))
+  SubClassOf(<http://ex.org/d10#C[1]> :B)
+  DescriptionGraphRule(Body(ClassAtom(:B Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)

@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/r1a#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/r1a>
+  ClassAssertion(owl:Nothing _:b1#c
+  )
+)

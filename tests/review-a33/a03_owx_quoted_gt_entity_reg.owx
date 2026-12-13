@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [ <!ENTITY unused "&#60;tag>"> ]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/w16"><Declaration><Class IRI="http://ex.org/w16#A"/></Declaration></Ontology>

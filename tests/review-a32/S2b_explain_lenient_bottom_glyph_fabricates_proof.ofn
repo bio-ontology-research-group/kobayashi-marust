@@ -1,0 +1,5 @@
+Prefix(:=<http://ex.org/d2#>)
+Ontology(<http://ex.org/d2>
+  Declaration(Class(<⊥>))
+  Declaration(Class(:B))
+)

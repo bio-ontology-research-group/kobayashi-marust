@@ -77,10 +77,13 @@ const ASCII_IRI_CLASS: [u8; 256] = {
     table
 };
 
-pub(crate) fn ascii_http_iri(iri: &str) -> bool {
-    let Some(body) = iri.strip_prefix("<http://")
-        .or_else(|| iri.strip_prefix("<https://"))
-        .and_then(|body| body.strip_suffix('>')) else { return false; };
+pub(crate) fn ascii_http_iri_body(iri: &str) -> bool {
+    let Some(body) = iri
+        .strip_prefix("http://")
+        .or_else(|| iri.strip_prefix("https://"))
+    else {
+        return false;
+    };
     let body = body.as_bytes();
     let host_end = body.iter().position(|&b| b == b'/' || b == b'#').unwrap_or(body.len());
     let (host, tail) = body.split_at(host_end);
@@ -118,6 +121,13 @@ pub(crate) fn ascii_http_iri(iri: &str) -> bool {
     true
 }
 
+pub(crate) fn ascii_http_iri(iri: &str) -> bool {
+    let Some(inner) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
+        return false;
+    };
+    ascii_http_iri_body(inner)
+}
+
 /// Hand-written structural recognizer (`fast`) with the original atomic
 /// `FullIRI` and `BCP47_LanguageTag` rules applied to each distinct spelling.
 /// Any undecided document, IRI, or tag runs the cached pest validator, which
@@ -141,9 +151,78 @@ pub fn validate_handwritten(source: &str) -> Result<(), String> {
     validate_iri_cached_impl(source, true)
 }
 
+/// Validate a functional-syntax document while permitting non-RFC3987
+/// characters inside `<...>` `FullIRI` tokens (lenient mode). Every structural
+/// OWL 2 FSS grammar rule, BCP 47 language tag check, and description-graph
+/// exclusion remains identical to [`validate`]; only the RFC 3987 character
+/// check inside `FullIRI` is relaxed to [`full_iri_lenient_valid`].
+pub fn validate_lenient_iris(source: &str) -> Result<(), String> {
+    if let Some(recognized) = fast::recognize(source) {
+        let iris_ok = recognized
+            .full_iris
+            .iter()
+            .all(|iri| full_iri_lenient_valid(iri));
+        let tags_ok = iris_ok
+            && recognized.language_tags.iter().all(|tag| {
+                FunctionalSyntax::parse(Rule::BCP47_LanguageTag, tag).is_ok_and(|mut pairs| {
+                    pairs.next().is_some_and(|p| p.as_span().end() == tag.len())
+                })
+            });
+        if tags_ok {
+            return Ok(());
+        }
+        // Never fall back to strict `validate_original`: a valid-in-lenient
+        // non-RFC3987 IRI earlier in the document would hijack the error.
+        return validate_iri_cached_with_policy(source, true, true);
+    }
+    validate_iri_cached_with_policy(source, true, true)
+}
+
+/// Whether `node_id` (`_:...`) is a legal OWL 2 Functional-Syntax `NodeID`
+/// (`SPARQL_BlankNodeLabel = "_:" ~ SPARQL_PnLocal`), using the exact same
+/// recognizer as the grammar validator.
+pub fn is_valid_ofn_node_id(node_id: &str) -> bool {
+    fast::is_valid_node_id(node_id)
+}
+
 /// Whether `iri` (`<...>`) is a valid RFC 3987 FullIRI token.
 pub fn full_iri_valid(iri: &str) -> bool {
     full_iri_accepted(iri, true)
+}
+
+/// Whether `body` (without surrounding `<` and `>`) is a valid RFC 3987
+/// FullIRI, using the allocation-free ASCII HTTP(S) fast path before falling
+/// back to the full RFC 3987 grammar.
+pub fn full_iri_body_valid(body: &str) -> bool {
+    if ascii_http_iri_body(body) {
+        return true;
+    }
+    let bracketed = format!("<{body}>");
+    full_iri_accepted(&bracketed, true)
+}
+
+/// Whether `iri` (`<...>`) is acceptable in lenient mode: either a valid
+/// RFC 3987 FullIRI, or a non-empty single-line `<scheme:...>` IRI containing
+/// non-RFC3987 characters (such as `[`, `]`, spaces, or U+FFFD) with a valid
+/// RFC 3987 scheme prefix.
+pub fn full_iri_lenient_valid(iri: &str) -> bool {
+    if full_iri_accepted(iri, true) {
+        return true;
+    }
+    let Some(body) = iri.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
+        return false;
+    };
+    if body.is_empty() || body.contains(['\n', '\r']) {
+        return false;
+    }
+    let Some((scheme, _)) = body.split_once(':') else {
+        return false;
+    };
+    let bytes = scheme.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic)
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
 fn full_iri_accepted(iri: &str, ascii_fast_path: bool) -> bool {
@@ -155,21 +234,50 @@ fn full_iri_accepted(iri: &str, ascii_fast_path: bool) -> bool {
 }
 
 fn validate_iri_cached_impl(source: &str, ascii_fast_path: bool) -> Result<(), String> {
+    validate_iri_cached_with_policy(source, ascii_fast_path, false)
+}
+
+fn validate_iri_cached_with_policy(
+    source: &str,
+    ascii_fast_path: bool,
+    lenient_iris: bool,
+) -> Result<(), String> {
     let parsed = match iri_cached::Syntax::parse(iri_cached::Rule::OntologyDocument, source) {
         Ok(parsed) => parsed,
-        Err(_) => return validate_original(source),
+        Err(error) => {
+            if lenient_iris {
+                return Err(format!("invalid OWL 2 DL input: {error}"));
+            }
+            return validate_original(source);
+        }
     };
     let mut validated = std::collections::HashSet::new();
     for pair in parsed.flatten() {
         match pair.as_rule() {
             iri_cached::Rule::DGRule | iri_cached::Rule::DGAxiom => {
+                if lenient_iris {
+                    return Err("invalid OWL 2 DL input: description-graph extensions are outside OWL 2 DL plus DL-safe SWRL".into());
+                }
                 return validate_original(source);
             }
             iri_cached::Rule::FullIRI => {
                 let iri = pair.as_str();
                 if !validated.contains(iri) {
-                    let valid = full_iri_accepted(iri, ascii_fast_path);
+                    let valid = if lenient_iris {
+                        full_iri_lenient_valid(iri)
+                    } else {
+                        full_iri_accepted(iri, ascii_fast_path)
+                    };
                     if !valid {
+                        if lenient_iris {
+                            let err = pest::error::Error::<iri_cached::Rule>::new_from_span(
+                                pest::error::ErrorVariant::CustomError {
+                                    message: format!("invalid FullIRI {iri}"),
+                                },
+                                pair.as_span(),
+                            );
+                            return Err(format!("invalid OWL 2 DL input: {err}"));
+                        }
                         // Preserve the original error text and source location.
                         // This slower path is reached only for an invalid IRI.
                         return validate_original(source);
@@ -376,5 +484,89 @@ mod tests {
         let source = format!("Ontology(Declaration(Class(<{iri}>)))");
         let count = FunctionalSyntax::parse(Rule::OntologyDocument, &source).unwrap().flatten().count();
         assert!(count < 20, "validation retained {count} pairs for one IRI");
+    }
+
+    #[test]
+    fn spaced_or_comment_split_double_caret_is_rejected() {
+        for bad in [
+            r#"Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a "5" ^ ^ xsd:integer))"#,
+            "Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a \"5\" ^ # c\n ^ xsd:integer))",
+        ] {
+            assert!(validate(bad).is_err(), "{bad}");
+            assert!(validate_original(bad).is_err(), "{bad}");
+            assert!(validate_lenient_iris(bad).is_err(), "{bad}");
+        }
+        let good = "Prefix(:=<http://ex.org/>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(DataPropertyAssertion(:dp :a \"5\" # c\n ^^ # c\n xsd:integer))";
+        assert!(validate(good).is_ok());
+        assert!(validate_lenient_iris(good).is_ok());
+    }
+
+    #[test]
+    fn lenient_iris_reports_real_dg_and_invalid_iri_errors_without_blaming_lenient_iri() {
+        let dg = "\
+Prefix(:=<http://ex.org/d10#>)
+Ontology(<http://ex.org/d10>
+  Declaration(Class(<http://ex.org/d10#C[1]>))
+  Declaration(Class(:B))
+  SubClassOf(<http://ex.org/d10#C[1]> :B)
+  DescriptionGraphRule(Body(ClassAtom(:B Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)";
+        let err = validate_lenient_iris(dg).unwrap_err();
+        assert!(err.contains("description-graph extensions"), "{err}");
+
+        let noscheme = "\
+Prefix(:=<http://ex.org/d10#>)
+Ontology(<http://ex.org/d10>
+  Declaration(Class(<http://ex.org/d10#C[1]>))
+  SubClassOf(<noscheme> :B)
+)";
+        let err2 = validate_lenient_iris(noscheme).unwrap_err();
+        assert!(err2.contains("<noscheme>"), "{err2}");
+        assert!(!err2.contains("C[1]"), "{err2}");
+    }
+
+    #[test]
+    fn rfc3987_ipv4_prefix_regname_and_ascii_only_ipvfuture() {
+        for valid in [
+            "https://192.168.1.1-host/A",
+            "http://192.168.1.1.example.org/A",
+            "http://192.168.1.256/A",
+            "http://1.2.3.4abc/A",
+            "http://1.2.3.4%20/A",
+            "http://192.168.1.1:8080/A",
+            "http://[v1.fe80::1]/A",
+            "http://[V1a.a-z_~0-9!$&'()*+,;=:]/A",
+            "http://[2001:db8::192.168.1.1]/A",
+            "http://[::1]/A",
+            "http://[1:2:3:4:5:6:7::]/A",
+        ] {
+            let full = format!("<{valid}>");
+            assert!(full_iri_valid(&full), "must accept valid RFC 3987 IRI: {valid}");
+            let doc = format!("Ontology(Declaration(Class({full})))");
+            assert!(validate(&doc).is_ok(), "validate: {valid}");
+            assert!(validate_original(&doc).is_ok(), "validate_original: {valid}");
+            assert!(validate_iri_cached(&doc).is_ok(), "validate_iri_cached: {valid}");
+            assert!(validate_iri_cached_ascii(&doc).is_ok(), "validate_iri_cached_ascii: {valid}");
+        }
+        for invalid in [
+            "http://[v1.é]/A",
+            "http://[v1.漢字]/A",
+            "http://[v1.a%20]/A",
+            "http://[v.abc]/A",
+            "http://[v1.]/A",
+            "http://[v1g.abc]/A",
+            "http://[::ffff:192.168.01.1]/A",
+            "http://[1::2::3]/A",
+            "http://192.168.1.1%ZZ/A",
+            "http://example.org/\u{E000}",
+        ] {
+            let full = format!("<{invalid}>");
+            assert!(!full_iri_valid(&full), "must reject invalid RFC 3987 IRI: {invalid}");
+            let doc = format!("Ontology(Declaration(Class({full})))");
+            assert!(validate(&doc).is_err(), "validate: {invalid}");
+            assert!(validate_original(&doc).is_err(), "validate_original: {invalid}");
+            assert!(validate_iri_cached(&doc).is_err(), "validate_iri_cached: {invalid}");
+            assert!(validate_iri_cached_ascii(&doc).is_err(), "validate_iri_cached_ascii: {invalid}");
+        }
     }
 }

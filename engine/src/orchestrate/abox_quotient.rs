@@ -282,9 +282,19 @@ fn parse_document(text: &str) -> Result<Document<'_>, ()> {
                 if lexer.next()?.map(|t| t.1) != Some(Tok::Open) {
                     return Err(());
                 }
-                let (_, name) = lexer.next()?.ok_or(())?;
-                let Tok::Word(name) = name else { return Err(()) };
-                let name = name.strip_suffix(":=").ok_or(())?;
+                let (_, name_tok) = lexer.next()?.ok_or(())?;
+                let Tok::Word(name_raw) = name_tok else { return Err(()) };
+                let name = if let Some(n) = name_raw.strip_suffix(":=") {
+                    n
+                } else if let Some(n) = name_raw.strip_suffix(':') {
+                    let (_, eq_tok) = lexer.next()?.ok_or(())?;
+                    if eq_tok != Tok::Word("=") {
+                        return Err(());
+                    }
+                    n
+                } else {
+                    return Err(());
+                };
                 let (_, iri) = lexer.next()?.ok_or(())?;
                 let Tok::Iri(iri) = iri else { return Err(()) };
                 if lexer.next()?.map(|t| t.1) != Some(Tok::Close) {
@@ -491,6 +501,8 @@ const DECLINED_KEYWORDS: &[&str] = &[
 const UNIVERSAL_ROLES: &[&str] = &[
     "<http://www.w3.org/2002/07/owl#topObjectProperty>",
     "<http://www.w3.org/2002/07/owl#topDataProperty>",
+    "<http://www.w3.org/2002/07/owl#bottomObjectProperty>",
+    "<http://www.w3.org/2002/07/owl#bottomDataProperty>",
 ];
 /// Datatypes whose membership of an `xsd:string` value depends on the value.
 const STRING_DERIVED: &[&str] = &[
@@ -1147,7 +1159,7 @@ fn canonicalize_components(abox: &mut Abox) -> Vec<u32> {
 /// of the published representations (unsatisfiable list, a flat or grouped
 /// subsumption by `owl:Nothing`).
 pub(super) fn marks_unsatisfiable(evidence: &super::ClassificationEvidence, class: &str) -> bool {
-    let bottom = |name: &str| name == OWL_NOTHING || name == "owl:Nothing";
+    let bottom = |name: &str| name == OWL_NOTHING;
     if evidence.classification.unsatisfiable.iter().any(|name| name == class) {
         return true;
     }
@@ -1191,15 +1203,15 @@ pub(super) fn marks_unsatisfiable(evidence: &super::ClassificationEvidence, clas
 /// transitive closure. Returns `false` (decline) on any doubt.
 pub(super) fn same_taxonomy(left: &super::Classification, right: &super::Classification) -> bool {
     fn normal(c: &super::Classification) -> Option<(Vec<String>, Vec<(String, String)>)> {
-        const THING: &[&str] = &["owl:Thing", "http://www.w3.org/2002/07/owl#Thing"];
-        const NOTHING: &[&str] = &["owl:Nothing", "http://www.w3.org/2002/07/owl#Nothing"];
+        const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+        const NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
         if !c.consistent || c.dropped != 0 {
             return None;
         }
         let mut unsat: Vec<String> = c
             .unsatisfiable
             .iter()
-            .filter(|name| !NOTHING.contains(&name.as_str()))
+            .filter(|name| name.as_str() != NOTHING)
             .cloned()
             .collect();
         unsat.sort_unstable();
@@ -1208,8 +1220,8 @@ pub(super) fn same_taxonomy(left: &super::Classification, right: &super::Classif
         let mut successors: HashMap<&str, Vec<&str>> = HashMap::new();
         for [sub, sup] in &c.subsumptions {
             if sub == sup
-                || THING.contains(&sup.as_str())
-                || NOTHING.contains(&sub.as_str())
+                || sup.as_str() == THING
+                || sub.as_str() == NOTHING
                 || unsat_set.contains(sub.as_str())
             {
                 continue;
@@ -2044,8 +2056,19 @@ mod tests {
             dropped: 0,
         };
         let reduced = c(&[("A", "B"), ("B", "C")], &[]);
-        let closed = c(&[("A", "B"), ("B", "C"), ("A", "C"), ("A", "owl:Thing"), ("A", "A")], &[]);
+        let closed = c(
+            &[
+                ("A", "B"),
+                ("B", "C"),
+                ("A", "C"),
+                ("A", "http://www.w3.org/2002/07/owl#Thing"),
+                ("A", "A"),
+            ],
+            &[],
+        );
         assert!(same_taxonomy(&reduced, &closed));
+        let user_owl_thing = c(&[("A", "B"), ("B", "C"), ("A", "owl:Thing")], &[]);
+        assert!(!same_taxonomy(&reduced, &user_owl_thing));
         let more = c(&[("A", "B"), ("B", "C"), ("C", "A")], &[]);
         assert!(!same_taxonomy(&reduced, &more));
         let unsat = c(&[("A", "B"), ("B", "C"), ("D", "A")], &["D"]);

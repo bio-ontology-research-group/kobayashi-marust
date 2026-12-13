@@ -18,7 +18,7 @@ pub mod explain;
 pub mod features;
 mod flat_nf1;
 mod finite_cover;
-mod finite_cover_check;
+pub(crate) mod finite_cover_check;
 pub(crate) mod classification_check;
 mod publication_check;
 pub mod query_check;
@@ -96,6 +96,8 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
 ) -> Result<Vec<String>, OrchestrateError> {
     let canonical = crate::frontend::builtin_aliases::canonicalize(text)
         .map_err(OrchestrateError::from_conformance)?;
+    let prefixes = crate::frontend::iri::parse_prefixes(&canonical)
+        .map_err(OrchestrateError::InvalidOntology)?;
     let mut builder = crate::frontend::profile::SourceProfileBuilder::new();
     crate::frontend::parse::for_each_ontology_child(&canonical, |node| {
         builder.observe(&node);
@@ -105,27 +107,17 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
     let mut out = std::collections::BTreeSet::new();
     for raw in builder.class_names() {
         let raw = raw.trim();
-        if raw.is_empty()
-            || raw.starts_with("_:")
-            || matches!(
-                raw,
-                "owl:Thing"
-                    | "owl:Nothing"
-                    | "<http://www.w3.org/2002/07/owl#Thing>"
-                    | "<http://www.w3.org/2002/07/owl#Nothing>"
-                    | "\u{22a4}"
-                    | "\u{22a5}"
-            )
+        if raw.is_empty() || raw.starts_with("_:") || matches!(raw, "\u{22a4}" | "\u{22a5}") {
+            continue;
+        }
+        let abs = crate::frontend::iri::resolve_token_or_self(raw, &prefixes);
+        if abs.is_empty()
+            || abs.starts_with("_:")
+            || crate::frontend::iri::is_builtin_class_iri(abs.as_ref())
         {
             continue;
         }
-        let iri = raw
-            .strip_prefix('<')
-            .and_then(|s| s.strip_suffix('>'))
-            .unwrap_or(raw);
-        if !iri.is_empty() && !iri.starts_with("_:") {
-            out.insert(crate::frontend::lenient::unescape_iri(iri).into_owned());
-        }
+        out.insert(abs.into_owned());
     }
     Ok(out.into_iter().collect())
 }
@@ -133,8 +125,16 @@ pub(crate) fn inconsistent_unsatisfiable_classes_from_text(
 pub(crate) fn inconsistent_unsatisfiable_classes(
     ont: &Path,
 ) -> Result<Vec<String>, OrchestrateError> {
+    let _synth = crate::frontend::synthetic::enter_root_if_needed();
     let prepared = input::prepare_for_reasoning(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
+    let text = if crate::frontend::lenient::enabled() {
+        let (rewritten, _) = crate::frontend::lenient::rewrite_source(&text)
+            .map_err(OrchestrateError::from_conformance)?;
+        rewritten
+    } else {
+        std::borrow::Cow::Borrowed(text.as_str())
+    };
     inconsistent_unsatisfiable_classes_from_text(&text)
 }
 
@@ -745,6 +745,25 @@ fn nominal_cb_clause_input(
     let eliminated = inert_sorts::eliminate_universal_definers(&mut input, is_source);
     if released.concepts.is_empty() && eliminated.concepts.is_empty() {
         return Ok(None);
+    }
+    // If eliminating universal definers dropped the last clause mentioning a
+    // declared class (e.g. `SubClassOf(:A ObjectMinCardinality(0 :r :B))`),
+    // the CB worker would not seed that class and the publication coverage
+    // guard would decline. Fall back to the exact original frontend clause
+    // file (the simplified copy only saves time).
+    if !meta.declared.is_empty() && eliminated.clauses > 0 {
+        let remaining: HashSet<&str> = input
+            .clauses
+            .iter()
+            .flat_map(|cl| cl.body.iter().chain(&cl.head))
+            .filter_map(|atom| match atom {
+                crate::json_io::JAtom::Concept { concept, .. } => Some(concept.as_str()),
+                _ => None,
+            })
+            .collect();
+        if meta.declared.iter().any(|d| !remaining.contains(d.as_str())) {
+            return Ok(None);
+        }
     }
     if let (Some((file, checker)), Some((original, reserved))) = (&input_certificate, &certified) {
         let document = inert_sorts::nominal_cb_input_certificate(
@@ -1645,17 +1664,97 @@ fn try_inproc_elc(
 // ---------------------------------------------------------------------------
 // the conductor
 // ---------------------------------------------------------------------------
-pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
-    validate_user_input(ont)?;
-    match classify_with_evidence(initial_cfg, ont) {
-        Err(error) if retry_without_builtin_rules(&error, ont) => {
-            let _flag = BuiltinRulesDropped::set();
-            validate_user_input(ont)?;
-            classify_with_evidence(initial_cfg, ont)
-        }
-        other => other,
+/// Classify `ont` returning exact absolute IRIs together with the validated
+/// `--iris source` inverse abbreviation table.
+pub fn classify_with_abbrev(
+    initial_cfg: &Config,
+    ont: &Path,
+) -> Result<(Classification, output_names::SourceAbbrev), OrchestrateError> {
+    let (mut abbrev, prepared) = validate_user_input_and_prepare(ont)?;
+    let _conv_guard = prepared.converted_path().map(|p| {
+        PreparedConversionGuard::register(p, prepared.dropped_annotations(), prepared.source_format())
+    });
+    let _trusted_strict = (!crate::frontend::lenient::enabled())
+        .then(|| prepared.converted_path().map(TrustedRewrite::register))
+        .flatten();
+    let effective_ont = prepared.path();
+    let evidence =
+        classify_with_evidence_and_retries(initial_cfg, effective_ont, false, Some(&mut abbrev))?;
+    Ok((evidence.classification, abbrev))
+}
+
+/// Shared classification retry ladder used by `classify_with_abbrev`,
+/// `classify_json_with_abbrev`, and `explain`:
+/// 1. Run `classify_with_evidence_mode`.
+/// 2. In lenient full-repair mode, if an optional step-6b rewrite caused
+///    `OutOfFragment`, retry with `KM_LENIENT_SKIP_OPT_REWRITES=1` so every
+///    strict-valid ontology takes the exact strict path and succeeds with the
+///    same answer.
+/// 3. If rules with SWRL built-in / data-property atoms were refused by every
+///    route, retry once with `DROP_BUILTIN_RULES_ENV`.
+pub(crate) fn classify_with_evidence_and_retries(
+    initial_cfg: &Config,
+    ont: &Path,
+    retain_grouped_output: bool,
+    abbrev: Option<&mut output_names::SourceAbbrev>,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    classify_with_evidence_and_retries_detailed(initial_cfg, ont, retain_grouped_output, abbrev)
+        .map(|(evidence, _)| evidence)
+}
+
+/// Same retry ladder as [`classify_with_evidence_and_retries`], also returning
+/// whether the second-attempt built-in rule drop (`DROP_BUILTIN_RULES_ENV`) was
+/// needed to succeed.
+pub(crate) fn classify_with_evidence_and_retries_detailed(
+    initial_cfg: &Config,
+    ont: &Path,
+    retain_grouped_output: bool,
+    mut abbrev: Option<&mut output_names::SourceAbbrev>,
+) -> Result<(ClassificationEvidence, bool), OrchestrateError> {
+    let first = classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
+    let err = match first {
+        Ok(evidence) => return Ok((evidence, false)),
+        Err(error) => error,
+    };
+    if is_trusted_rewrite(ont) {
+        return Err(err);
     }
-    .map(|evidence| evidence.classification)
+    let err = if retry_without_lenient_opt_rewrites(&err) {
+        let _skip_opt = LenientOptRewritesSkipped::set();
+        if let Some(slot) = abbrev.as_deref_mut() {
+            *slot = validate_user_input(ont)?;
+        }
+        match classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output) {
+            Ok(evidence) => return Ok((evidence, false)),
+            Err(retry_err) => retry_err,
+        }
+    } else {
+        err
+    };
+    if retry_without_builtin_rules(&err, ont) {
+        let _flag = BuiltinRulesDropped::set();
+        if let Some(slot) = abbrev.as_deref_mut() {
+            *slot = validate_user_input(ont)?;
+        }
+        return classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output)
+            .map(|evidence| (evidence, true));
+    }
+    Err(err)
+}
+
+fn retry_without_lenient_opt_rewrites(error: &OrchestrateError) -> bool {
+    crate::frontend::conformance::tolerate::full_repair()
+        && crate::frontend::lenient::enabled()
+        && matches!(error, OrchestrateError::OutOfFragment(_))
+        && std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none()
+}
+
+pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
+    let (mut classification, abbrev) = classify_with_abbrev(initial_cfg, ont)?;
+    if !classification_check::enabled() && !finite_cover_check::enabled() {
+        abbrev.classification(&mut classification);
+    }
+    Ok(classification)
 }
 
 /// Tolerant mode: the rules of `ont` were refused by every route and some of
@@ -1663,27 +1762,57 @@ pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, Orch
 /// those rules left out (a warning and a note in the answer say so).
 fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
-    crate::frontend::conformance::tolerate::full_repair()
+    if !(crate::frontend::conformance::tolerate::full_repair()
         && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
         && crate::frontend::lenient::enabled()
-        && std::env::var_os(env).is_none()
-        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+        && std::env::var_os(env).is_none())
+    {
+        return false;
+    }
+    if std::fs::read_to_string(ont)
+        .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+    {
+        return true;
+    }
+    // Non-OFN syntaxes (RDF/XML, Turtle, OWL/XML) use XML/RDF SWRL tags rather
+    // than functional-syntax atom names; inspect the prepared OFN conversion.
+    input::prepare(ont).is_ok_and(|prepared| {
+        std::fs::read_to_string(prepared.path())
+            .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+    })
 }
 
 /// Ask for the full repair of tolerant mode: undeclared names are declared,
 /// and rules with built-in atoms that no route processes are left out on a
-/// second attempt. The `classify` command asks for it; sessions and the
-/// incremental protocol do not, so a revision with an undeclared name or
-/// such a rule is refused there as before. Worker processes inherit it.
+/// second attempt. The `classify` and `explain` commands ask for it; sessions
+/// and the incremental protocol do not, so a revision with an undeclared name
+/// or such a rule is refused there as before. Worker processes inherit it.
 pub fn request_full_repair() {
     std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
 }
 
+/// Sets the flag for skipping optional lenient step-6b rewrites and removes it
+/// on drop.
+struct LenientOptRewritesSkipped;
+
+impl LenientOptRewritesSkipped {
+    fn set() -> Self {
+        std::env::set_var(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV, "1");
+        LenientOptRewritesSkipped
+    }
+}
+
+impl Drop for LenientOptRewritesSkipped {
+    fn drop(&mut self) {
+        std::env::remove_var(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV);
+    }
+}
+
 /// Sets the flag for the attempt without built-in rules and removes it again.
-struct BuiltinRulesDropped;
+pub(super) struct BuiltinRulesDropped;
 
 impl BuiltinRulesDropped {
-    fn set() -> Self {
+    pub(super) fn set() -> Self {
         std::env::set_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV, "1");
         BuiltinRulesDropped
     }
@@ -1907,29 +2036,64 @@ impl serde::Serialize for JsonClassificationEncoding<'_> {
 }
 
 /// Classify for the normal JSON CLI without forcing grouped taxonomy rows into
-/// the flat public representation first.
+/// the flat public representation first, returning exact absolute IRIs together
+/// with the validated `--iris source` inverse abbreviation table.
+pub fn classify_json_with_abbrev(
+    initial_cfg: &Config,
+    ont: &Path,
+) -> Result<(JsonClassification, output_names::SourceAbbrev), OrchestrateError> {
+    // A registered rewrite names a document whose validation the caller already
+    // established (`TrustedRewrite`); unregistered input is always validated.
+    let trusted = is_trusted_rewrite(ont);
+    let (mut abbrev, prepared_opt) = if !trusted {
+        let (abbrev, prepared) = validate_user_input_and_prepare(ont)?;
+        (abbrev, Some(prepared))
+    } else {
+        let raw = std::fs::read_to_string(ont)?;
+        (output_names::SourceAbbrev::from_functional_source(&raw)?, None)
+    };
+    timing_mark("validate_user_input done");
+    let _conv_guard = prepared_opt.as_ref().and_then(|p| {
+        p.converted_path()
+            .map(|cp| PreparedConversionGuard::register(cp, p.dropped_annotations(), p.source_format()))
+    });
+    let _trusted_strict = (!trusted && !crate::frontend::lenient::enabled())
+        .then(|| {
+            prepared_opt
+                .as_ref()
+                .and_then(|p| p.converted_path().map(TrustedRewrite::register))
+        })
+        .flatten();
+    let effective_ont = prepared_opt.as_ref().map_or(ont, |p| p.path());
+    let result = if trusted || _trusted_strict.is_some() {
+        classify_with_evidence_mode(initial_cfg, effective_ont, true)
+    } else {
+        classify_with_evidence_and_retries(initial_cfg, effective_ont, true, Some(&mut abbrev))
+    };
+    result.map(|evidence| {
+        (
+            JsonClassification {
+                classification: evidence.classification,
+                grouped_subsumptions: evidence.grouped_subsumptions,
+            },
+            abbrev,
+        )
+    })
+}
+
+/// Classify for the normal JSON CLI, formatting entity names in `--iris source`
+/// spellings (except under strict classification checking, which emits full IRIs).
 pub fn classify_json(
     initial_cfg: &Config,
     ont: &Path,
 ) -> Result<JsonClassification, OrchestrateError> {
-    // A registered rewrite names a document whose validation the caller already
-    // established (`TrustedRewrite`); unregistered input is always validated.
-    if !is_trusted_rewrite(ont) {
-        validate_user_input(ont)?;
+    let (mut result, abbrev) = classify_json_with_abbrev(initial_cfg, ont)?;
+    let use_source = output_names::IriMode::from_env().unwrap_or(output_names::IriMode::Source)
+        == output_names::IriMode::Source;
+    if use_source && !classification_check::enabled() && !finite_cover_check::enabled() {
+        abbrev.json(&mut result);
     }
-    timing_mark("validate_user_input done");
-    let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
-        Err(error) if !is_trusted_rewrite(ont) && retry_without_builtin_rules(&error, ont) => {
-            let _flag = BuiltinRulesDropped::set();
-            validate_user_input(ont)?;
-            classify_with_evidence_mode(initial_cfg, ont, true)
-        }
-        other => other,
-    };
-    result.map(|evidence| JsonClassification {
-        classification: evidence.classification,
-        grouped_subsumptions: evidence.grouped_subsumptions,
-    })
+    Ok(result)
 }
 
 /// `KM_TIMING` diagnostic marker; output only, no behavior.
@@ -1999,18 +2163,97 @@ pub(crate) fn timing_mark(label: &str) {
     }
 }
 
+/// Temporary functional-syntax files produced during `validate_user_input`
+/// for non-OFN inputs (`.owx`, `.rdf`, `.ttl`) so downstream reasoning and
+/// lenient retries reuse the single conversion instead of parsing XML/RDF twice.
+static PREPARED_CONVERSIONS: std::sync::Mutex<Vec<(std::path::PathBuf, usize, input::InputFormat)>> =
+    std::sync::Mutex::new(Vec::new());
+
+pub(crate) struct PreparedConversionGuard(std::path::PathBuf);
+
+impl PreparedConversionGuard {
+    pub(crate) fn register(
+        path: &Path,
+        dropped_annotations: usize,
+        source_format: input::InputFormat,
+    ) -> Self {
+        PREPARED_CONVERSIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((path.to_path_buf(), dropped_annotations, source_format));
+        Self(path.to_path_buf())
+    }
+}
+
+impl Drop for PreparedConversionGuard {
+    fn drop(&mut self) {
+        let mut entries = PREPARED_CONVERSIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = entries.iter().position(|(p, _, _)| *p == self.0) {
+            entries.swap_remove(index);
+        }
+    }
+}
+
+pub(crate) fn lookup_prepared_conversion(path: &Path) -> Option<(usize, input::InputFormat)> {
+    PREPARED_CONVERSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(p, _, _)| p.as_path() == path)
+        .map(|(_, dropped, fmt)| (*dropped, *fmt))
+}
+
 // Public source validation is separate from generated projections and
 // explanation candidates, which can intentionally omit entity declarations.
-fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
+fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, OrchestrateError> {
+    validate_user_input_impl(ont, false).map(|(abbrev, _, _)| abbrev)
+}
+
+pub(super) fn validate_user_input_and_prepare(
+    ont: &Path,
+) -> Result<(output_names::SourceAbbrev, input::PreparedInput<'_>), OrchestrateError> {
+    validate_user_input_impl(ont, false).map(|(abbrev, _, prepared)| (abbrev, prepared))
+}
+
+pub(super) fn prepare_and_validate_user_source(
+    ont: &Path,
+) -> Result<(output_names::SourceAbbrev, String), OrchestrateError> {
+    validate_user_input_impl(ont, true).map(|(abbrev, source, _)| {
+        (
+            abbrev,
+            source.expect("validate_user_input_impl(true) always returns effective source"),
+        )
+    })
+}
+
+fn validate_user_input_impl(
+    ont: &Path,
+    retain_source: bool,
+) -> Result<(output_names::SourceAbbrev, Option<String>, input::PreparedInput<'_>), OrchestrateError> {
     timing_mark("validation starts");
-    let prepared = input::prepare(ont)?;
+    let _synth_validation = crate::frontend::synthetic::enter_fresh();
+    let prepared = if lookup_prepared_conversion(ont).is_some() {
+        input::prepare_for_reasoning(ont)?
+    } else {
+        input::prepare(ont)?
+    };
     let source = std::fs::read_to_string(prepared.path())?;
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
-        let _synth_validation = crate::frontend::synthetic::enter_fresh();
-        let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
+        let (rewritten, mut notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
+        if prepared.dropped_annotations() > 0 {
+            notes.insert(
+                0,
+                format!(
+                    "ignored {} annotation(s) with invalid IRI, language tag, or blank-node ID during OWL conversion",
+                    prepared.dropped_annotations()
+                ),
+            );
+        }
         // Parts of the input that were ignored are also a warning on standard
         // error, once per run (the notes go into the answer as well).
         static WARNED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -2031,7 +2274,15 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     // has_imports, check_source, check_iri_prefixes, check_declarations: same
     // order and messages, one shared parse (see check_user_source).
     match crate::frontend::conformance::check_user_source(&source) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            let abbrev = if !prepared.source_was_functional() {
+                output_names::SourceAbbrev::identity()
+            } else {
+                output_names::SourceAbbrev::from_functional_source(&source)?
+            };
+            let effective = retain_source.then(|| source.into_owned());
+            Ok((abbrev, effective, prepared))
+        }
         Err(crate::frontend::conformance::UserSourceError::Imports) => Err(OrchestrateError::OutOfFragment(
             "cannot validate or reason over unresolved owl:imports; provide a self-contained ontology with its complete import closure".into())),
         Err(crate::frontend::conformance::UserSourceError::Invalid(message)) =>
@@ -2242,6 +2493,10 @@ fn classify_with_evidence_mode(
     ont: &Path,
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
+    // One unified synthetic-entity scope per top-level classification; nested
+    // rewrite/probe calls inherit the caller's active scope automatically and
+    // stay alive through `unescape_classification_evidence`.
+    let _synth_root = crate::frontend::synthetic::enter_root_if_needed();
     // Capture the original source before any producer transformation. Keep
     // the snapshot alive until the final result has passed its independent check.
     let checked_source = if CLASSIFY_DEPTH.with(|d| d.get()) == 0 && classification_check::enabled() {
@@ -2412,8 +2667,6 @@ fn classify_with_evidence_mode(
         }
         if !crate::frontend::lenient::enabled() {
             crate::frontend::lenient::clear_published_notes();
-        } else if let Ok(evidence) = &mut result {
-            unescape_classification_evidence(evidence);
         }
         if let Ok(evidence) = &mut result {
             drop_unsatisfiable_rows(evidence);
@@ -2486,57 +2739,6 @@ fn drop_unsatisfiable_rows(evidence: &mut ClassificationEvidence) {
             }
         }
     }
-}
-
-fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
-    use crate::frontend::lenient::{has_escaped_iri, unescape_iri};
-    let has_escaped = evidence
-        .classification
-        .unsatisfiable
-        .iter()
-        .any(|u| has_escaped_iri(u))
-        || evidence
-            .classification
-            .subsumptions
-            .iter()
-            .any(|[a, b]| has_escaped_iri(a) || has_escaped_iri(b))
-        || evidence
-            .grouped_subsumptions
-            .as_ref()
-            .is_some_and(|g| g.iris.iter().any(|i| has_escaped_iri(i)));
-    if !has_escaped {
-        return;
-    }
-    if let Some(grouped) = evidence.grouped_subsumptions.take() {
-        let mut pairs = Vec::new();
-        let _ = grouped.try_for_each_pair(false, |s, o| {
-            let us = unescape_iri(s).into_owned();
-            let uo = unescape_iri(o).into_owned();
-            if us != uo {
-                pairs.push([us, uo]);
-            }
-            Ok::<(), std::convert::Infallible>(())
-        });
-        evidence.classification.subsumptions = pairs;
-    } else {
-        for [a, b] in &mut evidence.classification.subsumptions {
-            if has_escaped_iri(a) {
-                *a = unescape_iri(a).into_owned();
-            }
-            if has_escaped_iri(b) {
-                *b = unescape_iri(b).into_owned();
-            }
-        }
-    }
-    evidence.classification.subsumptions.sort_unstable();
-    evidence.classification.subsumptions.dedup();
-    for u in &mut evidence.classification.unsatisfiable {
-        if has_escaped_iri(u) {
-            *u = unescape_iri(u).into_owned();
-        }
-    }
-    evidence.classification.unsatisfiable.sort_unstable();
-    evidence.classification.unsatisfiable.dedup();
 }
 
 /// Remove internal fresh classes from `classification` while preserving the
@@ -2697,23 +2899,48 @@ fn strip_fresh_classes(
 /// composed with `closed_enumerations::encode_tracked` on `S`:
 ///
 /// Suppose `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
-/// `HasKey`, or `Import`, every `ObjectOneOf` in `O` is a closed enumeration
-/// `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`, and `S'`
-/// is consistent and exact (with `N` stripped).
+/// Exact single-run certificate for `idle_rules` + `closed_enumerations`.
 ///
-/// 1. Because `Mod(S) <= Mod(O)` and `closed_enumerations` is exact on rule-free `S`,
-///    every entailment of `O` holds in `S'`.
+/// Preconditions (enforced by callers):
+/// - Prior in-memory passes (`existence_only`, `idle_object_properties`) are
+///   model-conservative on all remaining symbols (`N_I(O) = N_I(O_0)` and
+///   `N_C(O) = N_C(O_0)` modulo tracked fresh classes `F_ex`), so the ontology
+///   `O` reaching this stage has the exact same consistency, unsatisfiable
+///   classes, and named-class hierarchy as `O_0`.
+/// - `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
+///   `HasKey`, or `Import`; every `ObjectOneOf` in `O` is a closed enumeration
+///   `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`
+///   (`all_enumerations_closed == true`); and `S'` is consistent and exact
+///   (with `N` stripped).
+/// - All entity names in `cls` (which are `source`-mode names emitted for
+///   `S'`) and in `closed_told_supers` (which are full IRIs parsed by
+///   `frontend::iri::resolve_token`) are resolved through the single parser-based
+///   internal classification `cls` already carries exact absolute IRIs, matching
+///   verbatim full IRIs from `builtin_aliases::canonicalize(&S')` and never
+///   mis-expands `<owl:Thing>`, `<tag:P>`, or canonicalized full IRIs.
+///
+/// Proof of exactness:
+/// 1. `Mod(S) <= Mod(O)` (proven in `idle_rules`) and `closed_enumerations` is
+///    exact on rule-free `S`, so `S'` is consistent => `O` is consistent, and
+///    every class entailment of `O` holds in `S'`.
 /// 2. For any source class `C` outside `{X_k}`, any model `I |= O` witnessing
-///    `d in C^I \ D^I` combines with any model `J |= S` into the disjoint union
-///    `U = J uplus I` (interpreting all named individuals, `N`, and every `X_k`
-///    inside `J` only), which is a model of `S` witnessing `d in C^U \ D^U`.
-///    Thus `S'` is exact for every `C` outside `{X_k}` (both satisfiability and
-///    all subsumptions).
+///    `d in C^I \ D^I` (including `D = bot` or `D = X_j`) combines with any
+///    model `J |= S` into the disjoint union `U = J uplus I` (interpreting all
+///    individuals, `N`, and every `X_k` inside `J` only, and every other class
+///    and role as the disjoint union). Since `X_k` occurs only in
+///    `EquivalentClasses(X_k ObjectOneOf(...))`, `SubClassOf(X_k E)`, and
+///    `ClassAssertion(X_k a)`, and no other axiom of `S` mentions `X_k`, `N`,
+///    nominals, keys, `SameIndividual`, or `owl:topObjectProperty`, `U |= S`
+///    and `d in C^U \ D^U`. Thus for every `C notin {X_k}` and every `D`,
+///    `O |= C <= D  <=>  S |= C <= D  <=>  S' |= C <= D`.
 /// 3. For each closed-enumeration class `X_k`, if `X_k` is satisfiable in `S'`,
 ///    no satisfiable `C != X_k` is subsumed by `X_k` in `S'`, and every inferred
-///    superclass `D` of `X_k` in `S'` is either a direct told named superclass
-///    `P != N` of `X_k` in `O \ R` or a superclass of such a `P` in `S'`, then
-///    by (2) `O |= P <= D`, hence `O |= X_k <= D` by transitivity.
+///    superclass `D != X_k, top` of `X_k` in `S'` is reachable in `S'` from a
+///    direct told named superclass `P` of `X_k` in `O \ R` (`P notin {N, top,
+///    bot} union {X_j}` and `P` satisfiable in `S'`), then `O |= X_k <= P` and
+///    by (2) `O |= P <= D`, hence `O |= X_k <= D`. (If `existence_only` fresh
+///    classes were stripped from `cls`, `allowed` can only shrink, failing
+///    closed.)
 ///
 /// Therefore `S' \ {N}` has the exact unsatisfiable classes and class hierarchy
 /// of `O` in a single classification run. Otherwise we fail closed and fall
@@ -2722,65 +2949,31 @@ fn closed_enumerations_exact_in_strong(
     cls: &Classification,
     closed_told_supers: &std::collections::BTreeMap<String, Vec<String>>,
     fresh_class: Option<&str>,
-    prefixes: &std::collections::BTreeMap<String, String>,
 ) -> bool {
     const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
-    fn expand<'a>(
-        prefixes: &std::collections::BTreeMap<String, String>,
-        name: &'a str,
-    ) -> std::borrow::Cow<'a, str> {
-        if let Some(iri) = name.strip_prefix('<').and_then(|rest| rest.strip_suffix('>')) {
-            return std::borrow::Cow::Borrowed(iri);
-        }
-        if let Some((prefix, local)) = name.split_once(':') {
-            if !local.starts_with("//") {
-                if let Some(base) = prefixes.get(prefix) {
-                    return std::borrow::Cow::Owned(format!("{base}{local}"));
-                }
-            }
-        }
-        std::borrow::Cow::Borrowed(name)
-    }
-    // Fail closed if any closed-enumeration IRI or direct told superclass IRI
-    // has a scheme that collides with a declared Prefix name (where source-style
-    // output names could be ambiguous with prefixed names).
-    for (enum_cls, told_supers) in closed_told_supers {
-        if expand(prefixes, enum_cls).as_ref() != enum_cls.as_str() {
-            return false;
-        }
-        if told_supers
-            .iter()
-            .any(|p| expand(prefixes, p).as_ref() != p.as_str())
-        {
-            return false;
-        }
-    }
-    let unsat: HashSet<String> = cls
-        .unsatisfiable
-        .iter()
-        .map(|u| expand(prefixes, u).into_owned())
-        .collect();
+    const OWL_NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
+    let unsat: HashSet<&str> = cls.unsatisfiable.iter().map(String::as_str).collect();
     if closed_told_supers
         .keys()
         .any(|enum_cls| unsat.contains(enum_cls.as_str()))
     {
         return false;
     }
-    let mut adj: HashMap<String, Vec<String>> = HashMap::new();
+    let mut adj: HashMap<&str, Vec<&str>> = HashMap::new();
     for [a, b] in &cls.subsumptions {
-        let a_full = expand(prefixes, a).into_owned();
-        let b_full = expand(prefixes, b).into_owned();
-        if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full.as_str()) {
+        let a_full = a.as_str();
+        let b_full = b.as_str();
+        if a_full == b_full || b_full == OWL_THING || unsat.contains(a_full) {
             continue;
         }
-        if closed_told_supers.contains_key(b_full.as_str()) {
+        if closed_told_supers.contains_key(b_full) {
             // A satisfiable class other than `b` is subsumed by a closed
             // enumeration class: fail closed to the two-run sandwich.
             return false;
         }
         adj.entry(a_full).or_default().push(b_full);
     }
-    fn reachable<'a>(adj: &'a HashMap<String, Vec<String>>, starts: &[&'a str]) -> HashSet<&'a str> {
+    fn reachable<'a>(adj: &HashMap<&'a str, Vec<&'a str>>, starts: &[&'a str]) -> HashSet<&'a str> {
         let mut seen: HashSet<&'a str> = HashSet::new();
         let mut stack: Vec<&'a str> = Vec::new();
         for &s in starts {
@@ -2790,9 +2983,9 @@ fn closed_enumerations_exact_in_strong(
         }
         while let Some(u) = stack.pop() {
             if let Some(nexts) = adj.get(u) {
-                for v in nexts {
-                    if seen.insert(v.as_str()) {
-                        stack.push(v.as_str());
+                for &v in nexts {
+                    if seen.insert(v) {
+                        stack.push(v);
                     }
                 }
             }
@@ -2811,6 +3004,7 @@ fn closed_enumerations_exact_in_strong(
             .filter(|&p| {
                 Some(p) != fresh_class
                     && p != OWL_THING
+                    && p != OWL_NOTHING
                     && !closed_told_supers.contains_key(p)
                     && !unsat.contains(p)
             })
@@ -2924,8 +3118,17 @@ fn classify_with_evidence_inner(
         let prepared_input = input::prepare_for_reasoning(ont)?;
         let source = std::fs::read_to_string(prepared_input.path())?;
         if !is_trusted_rewrite(ont) && crate::frontend::lenient::enabled() {
-            let (rewritten_text, notes) = crate::frontend::lenient::rewrite_source(&source)
+            let (rewritten_text, mut notes) = crate::frontend::lenient::rewrite_source(&source)
                 .map_err(OrchestrateError::from_conformance)?;
+            if prepared_input.dropped_annotations() > 0 {
+                notes.insert(
+                    0,
+                    format!(
+                        "ignored {} annotation(s) with invalid IRI, language tag, or blank-node ID during OWL conversion",
+                        prepared_input.dropped_annotations()
+                    ),
+                );
+            }
             crate::frontend::lenient::record_published_notes(notes);
             if let std::borrow::Cow::Owned(rewritten_text) = rewritten_text {
                 if crate::frontend::conformance::has_imports(&rewritten_text)
@@ -3259,82 +3462,79 @@ fn classify_with_evidence_inner(
             && source.contains("ObjectOneOf")
             && !source.contains("ObjectHasValue")
         {
-            if let Ok(prefixes) = crate::frontend::conformance::prefixes(&source) {
-                let mut tried_closed: Option<String> = None;
-                for prefer_classes in [false, true] {
-                    let Some((strong_src, fresh_class)) =
-                        crate::frontend::idle_rules::encode_with_closed_enums_tracked(
-                            &source,
-                            prefer_classes,
-                        )
-                    else {
-                        break;
-                    };
-                    if tried_closed.as_deref() == Some(strong_src.as_str()) {
-                        break;
-                    }
-                    tried_closed = Some(strong_src.clone());
-                    let Some(closed) =
-                        crate::frontend::closed_enumerations::encode_tracked(&strong_src)
-                    else {
-                        break;
-                    };
-                    if !closed.all_enumerations_closed {
-                        break;
-                    }
-                    let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
-                    std::fs::write(rewritten.path(), &closed.text)?;
-                    let _trusted = TrustedRewrite::register(rewritten.path());
-                    let _fresh_guard =
-                        crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-                    let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-                    if export_was_active {
-                        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                    }
-                    let counters = PublicationCounters::capture();
-                    let attempt = {
-                        let _probe_environment = crate::routing::EnvironmentGuard::capture();
-                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
-                        classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
-                    };
-                    if export_was_active {
-                        std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                    }
-                    match attempt {
-                        Ok(mut evidence)
-                            if evidence.classification.consistent
-                                && evidence.classification.dropped == 0
-                                && evidence.classification.approximate.is_none()
-                                && PublicationCounters::capture().omitted() == counters.omitted() =>
-                        {
-                            debug_assert!(evidence.grouped_subsumptions.is_none());
-                            let fresh = |name: &str| fresh_class.as_deref() == Some(name);
-                            strip_fresh_classes(&mut evidence.classification, fresh);
-                            evidence.grouped_subsumptions = None;
-                            if closed_enumerations_exact_in_strong(
-                                &evidence.classification,
-                                &closed.closed_told_supers,
-                                fresh_class.as_deref(),
-                                &prefixes,
-                            ) {
-                                timing_mark(
-                                    "idle rules (closed-enums): single-run exact taxonomy verified",
+            let mut tried_closed: Option<String> = None;
+            for prefer_classes in [false, true] {
+                let Some((strong_src, fresh_class)) =
+                    crate::frontend::idle_rules::encode_with_closed_enums_tracked(
+                        &source,
+                        prefer_classes,
+                    )
+                else {
+                    break;
+                };
+                if tried_closed.as_deref() == Some(strong_src.as_str()) {
+                    break;
+                }
+                tried_closed = Some(strong_src.clone());
+                let Some(closed) =
+                    crate::frontend::closed_enumerations::encode_tracked(&strong_src)
+                else {
+                    break;
+                };
+                if !closed.all_enumerations_closed {
+                    break;
+                }
+                let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
+                std::fs::write(rewritten.path(), &closed.text)?;
+                let _trusted = TrustedRewrite::register(rewritten.path());
+                let _fresh_guard =
+                    crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
+                let counters = PublicationCounters::capture();
+                let attempt = {
+                    let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
+                };
+                if export_was_active {
+                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                }
+                match attempt {
+                    Ok(mut evidence)
+                        if evidence.classification.consistent
+                            && evidence.classification.dropped == 0
+                            && evidence.classification.approximate.is_none()
+                            && PublicationCounters::capture().omitted() == counters.omitted() =>
+                    {
+                        debug_assert!(evidence.grouped_subsumptions.is_none());
+                        let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                        strip_fresh_classes(&mut evidence.classification, fresh);
+                        evidence.grouped_subsumptions = None;
+                        if closed_enumerations_exact_in_strong(
+                            &evidence.classification,
+                            &closed.closed_told_supers,
+                            fresh_class.as_deref(),
+                        ) {
+                            timing_mark(
+                                "idle rules (closed-enums): single-run exact taxonomy verified",
+                            );
+                            if export_was_active {
+                                model_export::record_declined(
+                                    "DL-safe SWRL rules are outside the model export fragment"
+                                        .into(),
                                 );
-                                if export_was_active {
-                                    model_export::record_declined(
-                                        "DL-safe SWRL rules are outside the model export fragment"
-                                            .into(),
-                                    );
-                                }
-                                return Ok(finish_with_existence_strip(evidence));
                             }
-                            counters.restore();
+                            return Ok(finish_with_existence_strip(evidence));
                         }
-                        Ok(evidence) if !evidence.classification.consistent => counters.restore(),
-                        _ => {
-                            counters.restore();
-                            break;
-                        }
+                        counters.restore();
+                    }
+                    Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                    _ => {
+                        counters.restore();
+                        break;
                     }
                 }
             }
@@ -8239,11 +8439,7 @@ mod finite_cover_gate_tests {
     }
 
     #[test]
-    fn closed_enumerations_exact_in_strong_expands_prefixed_names() {
-        let prefixes = crate::frontend::conformance::prefixes(
-            "Prefix(:=<http://ex.org/t#>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n",
-        )
-        .unwrap();
+    fn closed_enumerations_exact_in_strong_handles_exact_absolute_iris() {
         let mut told = std::collections::BTreeMap::new();
         told.insert(
             "http://ex.org/t#X".to_string(),
@@ -8259,25 +8455,44 @@ mod finite_cover_gate_tests {
             dropped: 0,
             approximate: None,
         };
-        // Exact told + transitive superclass via prefixed source spellings passes.
-        let ok = mk(&[(":X", ":P"), (":X", ":SuperP"), (":P", ":SuperP")], &[]);
-        assert!(super::closed_enumerations_exact_in_strong(
-            &ok, &told, None, &prefixes
-        ));
-        // Spurious extra superclass on `:X` (prefixed) must fail closed.
-        let extra = mk(&[(":X", ":P"), (":X", ":Q")], &[]);
+        let x = "http://ex.org/t#X";
+        let p = "http://ex.org/t#P";
+        let super_p = "http://ex.org/t#SuperP";
+        let q = "http://ex.org/t#Q";
+        let other = "http://ex.org/t#Other";
+        let c = "http://ex.org/t#C";
+        // Exact told + transitive superclass passes.
+        let ok = mk(&[(x, p), (x, super_p), (p, super_p)], &[]);
+        assert!(super::closed_enumerations_exact_in_strong(&ok, &told, None));
+        // Spurious extra superclass on X must fail closed.
+        let extra = mk(&[(x, p), (x, q)], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(&extra, &told, None));
+        // X becoming unsatisfiable must fail closed.
+        let unsat_x = mk(&[], &[x]);
+        assert!(!super::closed_enumerations_exact_in_strong(&unsat_x, &told, None));
+        // Satisfiable class subsumed by X must fail closed.
+        let sub_of_x = mk(&[(c, x)], &[]);
+        assert!(!super::closed_enumerations_exact_in_strong(&sub_of_x, &told, None));
+        // A21-1a: full IRI `<owl:Thing>` (abs IRI `"owl:Thing"`) must NOT be skipped as builtin owl:Thing.
+        let owl_thing_spurious = mk(&[(x, p), (x, "owl:Thing")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &extra, &told, None, &prefixes
+            &owl_thing_spurious,
+            &told,
+            None
         ));
-        // Prefixed `:X` becoming unsatisfiable must fail closed.
-        let unsat_x = mk(&[], &[":X"]);
+        // A21-1b/d: full IRI `<tag:P>` (abs IRI `"tag:P"`) must NOT alias P or pull Other into allowed.
+        let tag_p_spurious = mk(&[(x, p), (x, "tag:P"), (x, other), ("tag:P", other)], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &unsat_x, &told, None, &prefixes
+            &tag_p_spurious,
+            &told,
+            None
         ));
-        // Satisfiable class subsumed by prefixed `:X` must fail closed.
-        let sub_of_x = mk(&[(":C", ":X")], &[]);
+        // A21-1c: full IRI `<tag:X>` (abs IRI `"tag:X"`) must NOT be skipped as self-edge X <= X.
+        let tag_x_spurious = mk(&[(x, p), (x, "tag:X")], &[]);
         assert!(!super::closed_enumerations_exact_in_strong(
-            &sub_of_x, &told, None, &prefixes
+            &tag_x_spurious,
+            &told,
+            None
         ));
     }
 }

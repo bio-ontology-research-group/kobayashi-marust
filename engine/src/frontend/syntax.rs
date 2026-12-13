@@ -380,11 +380,7 @@ impl Ontology {
                 }
                 let raw = String::from_utf8(bytes)
                     .map_err(|_| format!("datatype definition: invalid utf8 `{name}`"))?;
-                return Ok(if raw.contains("://") || raw.starts_with("urn:") {
-                    format!("<{raw}>")
-                } else {
-                    raw
-                });
+                return Ok(format!("<{raw}>"));
             }
             if rest.starts_with("val__") || matches!(rest, "opaque" | "val") {
                 return Err(format!("datatype definition: invalid target `{name}`"));

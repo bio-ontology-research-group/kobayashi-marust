@@ -1,0 +1,15 @@
+Prefix(:=<http://ex.org/B06_explain_lenient_dropped_tag_axiom#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(tag:=<http://ex.org/B06#>)
+Ontology(<http://ex.org/B06_explain_lenient_dropped_tag_axiom>
+
+  Declaration(Class(tag:P))
+  Declaration(ObjectProperty(:r))
+  TransitiveObjectProperty(:r)
+  SubClassOf(<tag:P> ObjectMaxCardinality(1 :r owl:Thing))
+  SubClassOf(tag:P owl:Nothing)
+
+)

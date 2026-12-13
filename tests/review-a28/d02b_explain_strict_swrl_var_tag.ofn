@@ -1,0 +1,9 @@
+Prefix(:=<http://ex.org/d02b#>)
+Prefix(tag:=<http://ex.org/d02b#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d02b>
+  Declaration(Class(:A))
+  Declaration(Class(tag:P))
+  SubClassOf(tag:P owl:Nothing)
+  DLSafeRule(Body(ClassAtom(:A Variable(<tag:P>))) Head(ClassAtom(:A Variable(<tag:P>))))
+)

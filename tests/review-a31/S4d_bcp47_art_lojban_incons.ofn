@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/s4d#>)
+Ontology(<http://ex.org/s4d>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  FunctionalDataProperty(:dp)
+  DataPropertyAssertion(:dp :a "one"@art-lojban)
+  DataPropertyAssertion(:dp :a "two"@art-lojban)
+)

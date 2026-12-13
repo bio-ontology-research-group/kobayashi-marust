@@ -4,6 +4,7 @@
 pub mod ofn;
 pub mod owx;
 pub mod rdf;
+pub mod xml_dtd;
 
 use curie::PrefixMapping;
 

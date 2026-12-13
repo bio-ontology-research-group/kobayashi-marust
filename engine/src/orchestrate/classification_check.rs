@@ -26,18 +26,16 @@ pub(crate) struct Snapshot {
 }
 
 fn source_names(canonical: &str) -> Result<BTreeSet<String>, OrchestrateError> {
+    let prefixes = crate::frontend::iri::parse_prefixes(canonical)
+        .map_err(|e| POLICY.decline(e))?;
     let mut profile = crate::frontend::profile::SourceProfileBuilder::new();
     crate::frontend::parse::for_each_ontology_child(canonical, |node| {
         profile.observe(&node);
         Ok(())
     }).map_err(|e| POLICY.decline(e.0))?;
     Ok(profile.class_names().into_iter().filter_map(|raw| {
-        match raw {
-            "owl:Thing" | "owl:Nothing" |
-            "<http://www.w3.org/2002/07/owl#Thing>" |
-            "<http://www.w3.org/2002/07/owl#Nothing>" => None,
-            _ => Some(raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(raw).to_owned()),
-        }
+        let abs = crate::frontend::iri::resolve_token_or_self(raw, &prefixes);
+        (!crate::frontend::iri::is_builtin_class_iri(abs.as_ref())).then(|| abs.into_owned())
     }).collect())
 }
 

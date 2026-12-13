@@ -8,41 +8,15 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use super::sexpr::{tokens, Node, Parser};
-
-const STANDARD_PREFIXES: &[(&str, &str)] = &[
-    ("owl", "http://www.w3.org/2002/07/owl#"),
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
-    ("xml", "http://www.w3.org/XML/1998/namespace"),
-];
+use super::sexpr::tokens;
 
 /// Parse `Prefix(p:=<base>)` declarations from the header of an OFN document,
 /// appending the standard OWL/RDF/RDFS/XSD/XML prefixes as fallbacks.
 pub(crate) fn parse_prefixes(text: &str) -> Vec<(String, String)> {
-    let mut prefixes: Vec<(String, String)> = Vec::new();
-    let mut parser = Parser::new(text);
-    while parser.peek() == Some("Prefix") {
-        let Ok(Node::List(_, args)) = parser.parse() else {
-            break;
-        };
-        let Some(parts): Option<Vec<&str>> = args.iter().map(Node::as_atom).collect() else {
-            continue;
-        };
-        let decl = parts.concat();
-        if let Some((prefix, value)) = decl.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
-    for &(pfx, ns) in STANDARD_PREFIXES {
-        if !prefixes.iter().any(|(p, _)| p == pfx) {
-            prefixes.push((pfx.to_string(), ns.to_string()));
-        }
-    }
-    prefixes
+    let mut map = super::iri::parse_prefixes(text).unwrap_or_else(|_| super::iri::standard_prefixes());
+    map.entry("xml".to_string())
+        .or_insert_with(|| "http://www.w3.org/XML/1998/namespace".to_string());
+    map.into_iter().collect()
 }
 
 fn unescape_local(local: &str) -> Cow<'_, str> {
@@ -71,17 +45,14 @@ pub(crate) fn expand_token(tok: &str, prefixes: &[(String, String)]) -> Option<S
     if let Some(iri) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
         return Some(iri.to_string());
     }
-    if raw.is_empty()
-        || raw.starts_with(['"', '@'])
-        || raw.starts_with("_:")
-        || raw.starts_with("^^")
-    {
-        return None;
+    let resolved = super::iri::resolve_token_with_lookup(raw, |pre_colon| {
+        let pfx = pre_colon.strip_suffix(':')?;
+        prefixes.iter().find(|(p, _)| p == pfx).map(|(_, base)| base.as_str())
+    })?;
+    if !raw.contains('\\') {
+        return Some(resolved.into_owned());
     }
     let (pfx, local) = raw.split_once(':')?;
-    if local.starts_with('=') {
-        return None;
-    }
     let (_, base) = prefixes.iter().find(|(p, _)| p == pfx)?;
     Some(format!("{base}{}", unescape_local(local)))
 }
@@ -146,9 +117,11 @@ pub(crate) fn fresh_namespace(text: &str, stem: &str, sep: &str) -> String {
         let cand = format!("{stem_cand}{sep}");
         let collides = text.contains(&cand)
             || text.contains(&stem_cand)
-            || used
-                .iter()
-                .any(|iri| iri.starts_with(&cand) || cand.starts_with(iri.as_str()));
+            || used.iter().any(|iri| {
+                iri.starts_with(&cand)
+                    || iri == &stem_cand
+                    || (!sep.is_empty() && iri.ends_with(sep) && cand.starts_with(iri.as_str()))
+            });
         if !collides {
             return cand;
         }
@@ -186,6 +159,12 @@ mod tests {
         let escaped = r"Prefix(p:=<urn:km:internal:>) Ontology(Declaration(NamedIndividual(p:universal\-role\#hub)))";
         assert_eq!(
             fresh_namespace(escaped, "urn:km:internal:universal-role", "#"),
+            "urn:km:internal:universal-role-1#"
+        );
+
+        let exact_stem = "Ontology(Declaration(NamedIndividual(<urn:km:internal:universal-role>)))";
+        assert_eq!(
+            fresh_namespace(exact_stem, "urn:km:internal:universal-role", "#"),
             "urn:km:internal:universal-role-1#"
         );
 

@@ -8,6 +8,7 @@
 
 pub mod abox_consistency;
 pub mod bottom_prepass;
+pub mod bottom_role;
 pub mod cbalg_source;
 pub(crate) mod builtin_aliases;
 pub mod clauses;
@@ -201,6 +202,7 @@ fn collect_nominal_abox(
     abox: &[DLClause],
     hooks: &normalise::GroundHooks,
     source: &profile::SourceStatistics,
+    reg: &IriRegistry,
 ) -> crate::json_io::NominalAboxMeta {
     use crate::json_io::{NominalAboxMeta, NominalIndividualMeta, NominalRoleAssertionMeta};
     use syntax::Axiom;
@@ -318,13 +320,7 @@ fn collect_nominal_abox(
             }
             Axiom::RoleAssertion(role, source, target) => {
                 parsed_role += 1;
-                if matches!(
-                    role.as_str(),
-                    "owl:topObjectProperty"
-                        | "topObjectProperty"
-                        | "owl:bottomObjectProperty"
-                        | "bottomObjectProperty"
-                ) {
+                if iri::is_builtin_object_property_iri(&reg.full_iri(role)) {
                     unsupported.insert(format!("ObjectPropertyAssertion uses builtin role {role}"));
                     continue;
                 }
@@ -349,13 +345,13 @@ fn collect_nominal_abox(
             }
             Axiom::NegativeRoleAssertion(role, source, target) => {
                 parsed_negative_role += 1;
-                if matches!(
-                    role.as_str(),
-                    "owl:topObjectProperty"
-                        | "topObjectProperty"
-                        | "owl:bottomObjectProperty"
-                        | "bottomObjectProperty"
-                ) {
+                let full_role = reg.full_iri(role);
+                if full_role == iri::OWL_BOTTOM_OBJECT_PROPERTY_IRI {
+                    // `¬owl:bottomObjectProperty(a, b)` is a tautology in every
+                    // OWL 2 interpretation (`(a, b) ∉ ∅`).
+                    continue;
+                }
+                if iri::is_builtin_object_property_iri(&full_role) {
                     unsupported.insert(format!(
                         "NegativeObjectPropertyAssertion uses builtin role {role}"
                     ));
@@ -722,33 +718,40 @@ mod symbolic_frontend_tests {
 /// reparses the full ontology. These exclusions merely avoid a second parse on
 /// source shapes that the final certificate necessarily rejects.
 fn likely_separable_positive_abox(text: &str) -> bool {
-    const REJECT: &[&str] = &[
+    const REJECT_SUBSTRINGS: &[&str] = &[
         "owl:Nothing",
         "owl#Nothing",
         "owl:topObjectProperty",
         "owl#topObjectProperty",
-        "DisjointClasses(",
-        "DisjointUnion(",
-        "ObjectComplementOf(",
-        "ObjectMinCardinality(",
-        "ObjectMaxCardinality(",
-        "ObjectExactCardinality(",
-        "DataMinCardinality(",
-        "DataMaxCardinality(",
-        "DataExactCardinality(",
-        "DataPropertyRange(",
-        "FunctionalDataProperty(",
-        "ObjectOneOf(",
-        "ObjectHasValue(",
-        "DataHasValue(",
-        "HasKey(",
-        "DLSafeRule(",
-        "Import(",
     ];
-    (text.contains("ClassAssertion(")
-        || text.contains("ObjectPropertyAssertion(")
-        || text.contains("DataPropertyAssertion("))
-        && !REJECT.iter().any(|token| text.contains(token))
+    const REJECT_KEYWORDS: &[&str] = &[
+        "DisjointClasses",
+        "DisjointUnion",
+        "ObjectComplementOf",
+        "ObjectMinCardinality",
+        "ObjectMaxCardinality",
+        "ObjectExactCardinality",
+        "DataMinCardinality",
+        "DataMaxCardinality",
+        "DataExactCardinality",
+        "DataPropertyRange",
+        "FunctionalDataProperty",
+        "ObjectOneOf",
+        "ObjectHasValue",
+        "DataHasValue",
+        "HasKey",
+        "DLSafeRule",
+        "Import",
+    ];
+    sexpr::has_any_keyword_call(
+        text,
+        &[
+            "ClassAssertion",
+            "ObjectPropertyAssertion",
+            "DataPropertyAssertion",
+        ],
+    ) && !REJECT_SUBSTRINGS.iter().any(|token| text.contains(token))
+        && !sexpr::has_any_keyword_call(text, REJECT_KEYWORDS)
 }
 
 /// Cheap admission screen for speculative omission of a large atomic-class
@@ -759,53 +762,49 @@ fn likely_separable_positive_abox(text: &str) -> bool {
 /// normalization. The screen only avoids constructing a giant syntax AST in
 /// the common annotation-reification shape.
 fn likely_atomic_class_only_abox(text: &str) -> bool {
-    const OTHER_ABOX: &[&str] = &[
-        "ObjectPropertyAssertion(",
-        "NegativeObjectPropertyAssertion(",
-        "DataPropertyAssertion(",
-        "NegativeDataPropertyAssertion(",
-        "SameIndividual(",
-        "DifferentIndividuals(",
-    ];
-    // Mirror the coarse source exclusions of the exact positive-EL gate. This
-    // keeps known non-candidates on the one-pass full parser while still
-    // allowing disjoint classes, transitivity, and role chains, which the
-    // downstream EL completion handles exactly.
-    const NON_EL: &[&str] = &[
-        "ObjectUnionOf(",
-        "ObjectComplementOf(",
-        "ObjectAllValuesFrom(",
-        "ObjectMinCardinality(",
-        "ObjectMaxCardinality(",
-        "ObjectExactCardinality(",
-        "FunctionalObjectProperty(",
-        "InverseFunctionalObjectProperty(",
-        "InverseObjectProperties(",
-        "SymmetricObjectProperty(",
-        "AsymmetricObjectProperty(",
-        "IrreflexiveObjectProperty(",
-        "DisjointObjectProperties(",
-        "ObjectPropertyRange(",
-        "ObjectOneOf(",
-        "ObjectHasValue(",
-        "ObjectHasSelf(",
-        "DataSomeValuesFrom(",
-        "DataAllValuesFrom(",
-        "DataMinCardinality(",
-        "DataMaxCardinality(",
-        "DataExactCardinality(",
-        "DataHasValue(",
-        "DatatypeRestriction(",
-        "DataOneOf(",
-        "HasKey(",
+    const REJECT_SUBSTRINGS: &[&str] = &[
         "owl:topObjectProperty",
         "owl:bottomObjectProperty",
-        "DLSafeRule(",
-        "Import(",
     ];
-    text.contains("ClassAssertion(")
-        && !OTHER_ABOX.iter().any(|token| text.contains(token))
-        && !NON_EL.iter().any(|token| text.contains(token))
+    const REJECT_KEYWORDS: &[&str] = &[
+        "ObjectPropertyAssertion",
+        "NegativeObjectPropertyAssertion",
+        "DataPropertyAssertion",
+        "NegativeDataPropertyAssertion",
+        "SameIndividual",
+        "DifferentIndividuals",
+        "ObjectUnionOf",
+        "ObjectComplementOf",
+        "ObjectAllValuesFrom",
+        "ObjectMinCardinality",
+        "ObjectMaxCardinality",
+        "ObjectExactCardinality",
+        "FunctionalObjectProperty",
+        "InverseFunctionalObjectProperty",
+        "InverseObjectProperties",
+        "SymmetricObjectProperty",
+        "AsymmetricObjectProperty",
+        "IrreflexiveObjectProperty",
+        "DisjointObjectProperties",
+        "ObjectPropertyRange",
+        "ObjectOneOf",
+        "ObjectHasValue",
+        "ObjectHasSelf",
+        "DataSomeValuesFrom",
+        "DataAllValuesFrom",
+        "DataMinCardinality",
+        "DataMaxCardinality",
+        "DataExactCardinality",
+        "DataHasValue",
+        "DatatypeRestriction",
+        "DataOneOf",
+        "HasKey",
+        "DLSafeRule",
+        "Import",
+    ];
+    sexpr::has_keyword_call(text, "ClassAssertion")
+        && !REJECT_SUBSTRINGS.iter().any(|token| text.contains(token))
+        && !sexpr::has_any_keyword_call(text, REJECT_KEYWORDS)
 }
 
 /// Prove that a role-free collection of existential ABox assertions can be
@@ -827,6 +826,7 @@ fn existential_witness_abox_projection(
     use syntax::{Axiom, Concept, Role};
 
     if !profile.disjoint_union_abox_candidate
+        || profile.source.bottom_role_occurrences != 0
         || profile.source.abox_axioms == 0
         || profile.source.abox_axioms != profile.source.class_assertions
     {
@@ -964,6 +964,7 @@ fn inert_role_abox_probes(
         // than syntax::Axiom values, so reject them explicitly here.
         || source.domain_axioms != 0
         || source.range_axioms != 0
+        || source.bottom_role_occurrences != 0
         || (profile.expressivity.universal_role && !universal_role_elided)
         || profile.expressivity.datatype
         || profile.expressivity.grounding
@@ -1108,6 +1109,20 @@ fn inert_role_abox_probes(
         }
     }
 
+    if active_roles.iter().any(|r| {
+        matches!(
+            r.as_str(),
+            "owl:bottomObjectProperty"
+                | "http://www.w3.org/2002/07/owl#bottomObjectProperty"
+                | "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
+        )
+    }) {
+        if debug {
+            eprintln!("KM_DEBUG_INERT_ABOX decline=bottom-object-property");
+        }
+        return None;
+    }
+
     let mut observable: Vec<String> = active_roles.intersection(&read_roles).cloned().collect();
     observable.sort();
     if !observable.is_empty() {
@@ -1217,15 +1232,17 @@ fn ofn_to_clauses_representation_with(
         }
     };
     let text = universal_source.text.as_ref();
+    let bottom_source = bottom_role::encode(text).map_err(parse::OutOfFragment)?;
+    let text = bottom_source.as_ref();
     let mut t = StageTimer::new();
-    let mut reg = IriRegistry::new();
+    let mut reg = IriRegistry::from_source(text);
     // Pass 1: stream the document into SROIQ axioms. No token vector and no
     // document AST is ever materialised (both used to be O(document) with a
     // heap string per token, and the AST was additionally deep-cloned for the
     // rbox/declared scans — together the 20 GB peak on 500 MB ontologies).
     let mut profile_builder = profile::SourceProfileBuilder::new();
     let mut rule_certificate_scan = rule_certificate::RuleCertificateScan::default();
-    let mut top_role_scan = top_role::TopRoleScan::default();
+    let mut top_role_scan = top_role::TopRoleScan::with_prefixes(reg.prefixes().clone());
     // Side-channel observers retain only borrowed tokens, compact derived data,
     // and the RBox axiom subtrees that must be replayed after normalization.
     // None touches `reg`, so first-use internal-name assignment remains exactly
@@ -1301,15 +1318,7 @@ fn ofn_to_clauses_representation_with(
     let active_skolems = &active_synthetic.skolem_individuals;
     let synthetic_ind_full = &active_synthetic.individuals;
     let synthetic_role_full = &active_synthetic.roles;
-    let source_prefixes = if !synthetic_ind_full.is_empty() || !synthetic_role_full.is_empty() {
-        fresh_iri::parse_prefixes(text)
-    } else {
-        Vec::new()
-    };
-    let resolve_raw = |raw: &str| -> String {
-        fresh_iri::expand_token(raw, &source_prefixes)
-            .unwrap_or_else(|| raw.trim_matches(['<', '>']).to_string())
-    };
+    let resolve_raw = |raw: &str| -> String { reg.resolve(raw).into_owned() };
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let export_all_individuals = if export_active {
         profile_builder
@@ -1452,9 +1461,13 @@ fn ofn_to_clauses_representation_with(
             let declared_classes: Vec<String> = declared_raw
                 .iter()
                 .chain(class_raw.iter())
-                .filter(|raw| !object_guard::builtin_vocabulary(raw))
-                .map(|raw| reg.short(raw))
-                .filter(|name| name != "owl:Thing" && name != "owl:Nothing")
+                .filter_map(|raw| {
+                    if object_guard::builtin_vocabulary(&reg.resolve(raw)) {
+                        return None;
+                    }
+                    let name = reg.short(raw);
+                    (name != "owl:Thing" && name != "owl:Nothing").then_some(name)
+                })
                 .collect();
             let guarded = object_guard::encode(&mut ontology, &guard_data_roles, &declared_classes, |name| {
                 reg.is_named_iri(name) && !name.starts_with("__")
@@ -1631,7 +1644,7 @@ fn ofn_to_clauses_representation_with(
             raw_top_identity_separable = profile.source.role_assertions == 0
                 && data_abox.cassert.len() as u64 == profile.source.class_assertions
                 && data_abox.cassert.iter().all(|&(c, _)| {
-                    matches!(c, "owl:Thing" | "<http://www.w3.org/2002/07/owl#Thing>")
+                    iri::is_top_class_iri(&reg.resolve(c))
                 });
         } else if profile.existential_witness_abox_candidate {
             for axiom in ontology.abox() {
@@ -1808,7 +1821,7 @@ fn ofn_to_clauses_representation_with(
         // its nominal inclusion `{a} ⊑ C`, no longer as an ABox axiom.
         let mut source = profile.source.clone();
         source.class_assertions -= guard_moved_assertions.min(source.class_assertions);
-        collect_nominal_abox(&ontology, &abox, &hooks, &source)
+        collect_nominal_abox(&ontology, &abox, &hooks, &source, &reg)
     };
     // Project the named-class ABox-consistency data before the AST is dropped
     // (cheap: `None` unless the ontology has named-class disjointness). The
@@ -2018,11 +2031,11 @@ fn ofn_to_clauses_representation_with(
             let mut normalized = Vec::new();
             for (left, right) in pairs {
                 let lookup = |raw: &str| {
-                    let full = raw.trim_start_matches('<').trim_end_matches('>');
+                    let full = reg.resolve(raw);
                     nominal_abox
                         .individuals
                         .iter()
-                        .find(|entry| reg.full_iri(&entry.individual) == full)
+                        .find(|entry| reg.full_iri(&entry.individual) == full.as_ref())
                         .map(|entry| entry.individual.clone())
                 };
                 normalized.push((lookup(left)?, lookup(right)?));
@@ -4020,7 +4033,7 @@ mod nominal_abox_contract_tests {
         let source_class = registry
             .owned_names()
             .into_iter()
-            .find(|name| registry.full_iri(name) == ":__nom__a")
+            .find(|name| registry.full_iri(name) == "http://example.org/__nom__a")
             .expect("source generated-looking class retained");
         assert_ne!(generated, source_class);
         assert!(source_class.starts_with("km_src_"));
@@ -4048,20 +4061,26 @@ mod nominal_abox_contract_tests {
             redundant_positive_data.unsupported
         );
 
-        for (source, expected) in [
-            (
-                format!(
-                    "{PREFIX} Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a)) NegativeDataPropertyAssertion(:p :a \"x\"))"
-                ),
-                "data-property assertion",
+        // `owl:bottomObjectProperty` assertions are now folded by `bottom_role::encode`
+        // into `ClassAssertion(owl:Nothing :a)` + `ClassAssertion(owl:Thing :b)`, so the
+        // nominal ABox representation is complete and sound.
+        let bot_obj_assert = ofn_to_clauses(&format!(
+            "{PREFIX} Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) ObjectPropertyAssertion(owl:bottomObjectProperty :a :b))"
+        ))
+        .expect("bottomObjectProperty assertion parses")
+        .nominal_abox;
+        assert!(
+            bot_obj_assert.complete,
+            "bottomObjectProperty assertion must fold cleanly: {:?}",
+            bot_obj_assert.unsupported
+        );
+
+        for (source, expected) in [(
+            format!(
+                "{PREFIX} Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a)) NegativeDataPropertyAssertion(:p :a \"x\"))"
             ),
-            (
-                format!(
-                    "{PREFIX} Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) ObjectPropertyAssertion(owl:bottomObjectProperty :a :b))"
-                ),
-                "builtin role",
-            ),
-        ] {
+            "data-property assertion",
+        )] {
             let meta = ofn_to_clauses(&source)
                 .expect("unsupported ABox still parses for fail-closed metadata")
                 .nominal_abox;

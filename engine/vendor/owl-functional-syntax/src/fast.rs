@@ -53,6 +53,19 @@ struct P<'a> {
 
 type R = Option<()>;
 
+/// Single canonical definition of a legal OWL 2 Functional-Syntax blank-node
+/// identifier (`NodeID = SPARQL_BlankNodeLabel = "_:" ~ SPARQL_PnLocal`).
+pub fn is_valid_node_id(text: &str) -> bool {
+    let mut p = P {
+        text,
+        s: text.as_bytes(),
+        i: 0,
+        iris: SpellingSet::default(),
+        tags: SpellingSet::default(),
+    };
+    p.try_node_id() && p.i == p.s.len()
+}
+
 /// Recognize a complete `OntologyDocument`; `None` means "not decided here".
 pub fn recognize(text: &str) -> Option<Recognized<'_>> {
     let mut p = P { text, s: text.as_bytes(), i: 0, iris: SpellingSet::default(), tags: SpellingSet::default() };
@@ -190,10 +203,16 @@ impl<'a> P<'a> {
     fn pn_tail(&self, mut i: usize) -> usize {
         loop {
             match self.ch(i) {
-                Some('.') => match self.ch(i + 1) {
-                    Some(c) if pn_chars(c) => i += 1 + c.len_utf8(),
-                    _ => return i,
-                },
+                Some('.') => {
+                    let mut j = i + 1;
+                    while self.s.get(j) == Some(&b'.') {
+                        j += 1;
+                    }
+                    match self.ch(j) {
+                        Some(c) if pn_chars(c) => i = j + c.len_utf8(),
+                        _ => return i,
+                    }
+                }
                 Some(c) if pn_chars(c) => i += c.len_utf8(),
                 _ => return i,
             }
@@ -285,8 +304,12 @@ impl<'a> P<'a> {
         self.quoted_string()?;
         match self.peek() {
             Some(b'^') => {
-                self.i += 1;
-                self.expect(b'^')?;
+                // W3C OWL 2 FSS §5.7/§13: `'^^'` is a single terminal; spaces
+                // or comments are forbidden between the two `^` characters.
+                if self.s.get(self.i + 1) != Some(&b'^') {
+                    return None;
+                }
+                self.i += 2;
                 self.iri()
             }
             Some(b'@') => {

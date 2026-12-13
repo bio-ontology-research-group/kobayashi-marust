@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/r1c#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/r1c>
+  SubClassOf(owl:Thing#c
+   owl:Nothing)
+)

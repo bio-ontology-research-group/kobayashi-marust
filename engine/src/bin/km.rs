@@ -68,6 +68,9 @@ fn main() {
         // hidden debug subcommand: stdin {clauses, rbox?} -> TInput JSON (the
         // Phase-2 byte-identity gate vs engine/py/cb_to_ht.py)
         Some("cb_to_ht") => cb_to_ht_cmd(),
+        // hidden gate subcommand: verify that lenient mode never drops any
+        // logical axiom of a strict-valid ontology (counts by axiom head type).
+        Some("lenient-audit") => lenient_audit_cmd(&args[2..]),
         _ => {
             eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
@@ -202,10 +205,13 @@ fn explain_cmd(rest: &[String]) {
     use kobayashi_marust::orchestrate::explain::{self, ExplainError, Options, Query};
 
     let usage = || {
-        eprintln!("usage: km explain [--pretty] [--route auto] [--max-axioms N] [--max-checks N] [--max-justifications N] [--max-source-bytes N] <ontology.ofn> subclass <SUB> <SUPER>");
-        eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
-        eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
+        eprintln!("usage: km explain [--pretty] [--lenient] [--unknown-datatypes=strict|free] [--format FORMAT] [--route auto] [--max-axioms N] [--max-checks N] [--max-justifications N] [--max-source-bytes N] <ontology> subclass <SUB> <SUPER>");
+        eprintln!("       km explain [OPTIONS] <ontology> unsatisfiable <CLASS>");
+        eprintln!("       km explain [OPTIONS] <ontology> inconsistent");
     };
+    // Match `km classify`: enable full lenient repair when `--lenient` / `KM_LENIENT=1`
+    // is active so `explain` and `classify` share one lenient policy.
+    orchestrate::request_full_repair();
     let mut pretty = false;
     let mut route: Option<String> = None;
     let mut max_axioms = explain::DEFAULT_MAX_AXIOMS;
@@ -249,28 +255,55 @@ fn explain_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--route=") => {
-                route = Some(value.trim_start_matches("--route=").to_string())
+                route = Some(value.strip_prefix("--route=").unwrap_or("").to_string())
             }
             value if value.starts_with("--max-axioms=") => {
-                max_axioms = parse_usize("--max-axioms", value.trim_start_matches("--max-axioms="))
+                max_axioms = parse_usize("--max-axioms", value.strip_prefix("--max-axioms=").unwrap_or(""))
             }
             value if value.starts_with("--max-checks=") => {
                 max_checks = Some(parse_usize(
                     "--max-checks",
-                    value.trim_start_matches("--max-checks="),
+                    value.strip_prefix("--max-checks=").unwrap_or(""),
                 ))
             }
             value if value.starts_with("--max-justifications=") => {
                 max_justifications = parse_usize(
                     "--max-justifications",
-                    value.trim_start_matches("--max-justifications="),
+                    value.strip_prefix("--max-justifications=").unwrap_or(""),
                 )
             }
             value if value.starts_with("--max-source-bytes=") => {
                 max_source_bytes = parse_usize(
                     "--max-source-bytes",
-                    value.trim_start_matches("--max-source-bytes="),
+                    value.strip_prefix("--max-source-bytes=").unwrap_or(""),
                 ) as u64
+            }
+            "--format" => {
+                index += 1;
+                let Some(format) = rest.get(index) else {
+                    eprintln!("--format requires a format name");
+                    usage();
+                    exit(2);
+                };
+                std::env::set_var("KM_INPUT_FORMAT", format);
+            }
+            value if value.starts_with("--format=") => {
+                std::env::set_var(
+                    "KM_INPUT_FORMAT",
+                    value.strip_prefix("--format=").unwrap_or(""),
+                );
+            }
+            "--unknown-datatypes=strict" => std::env::remove_var("KM_UNKNOWN_DATATYPES"),
+            "--unknown-datatypes=free" => std::env::set_var("KM_UNKNOWN_DATATYPES", "free"),
+            "--lenient" | "--lenient=true" | "--lenient=1" => std::env::set_var("KM_LENIENT", "1"),
+            "--lenient=false" | "--lenient=0" => std::env::remove_var("KM_LENIENT"),
+            value if value.starts_with("--lenient=") => {
+                eprintln!("--lenient takes true or false, got {value:?}");
+                exit(2);
+            }
+            value if value.starts_with("--unknown-datatypes") => {
+                eprintln!("--unknown-datatypes takes strict or free, got {value:?}");
+                exit(2);
             }
             value if value.starts_with('-') => {
                 eprintln!("unknown explain option: {value}");
@@ -347,10 +380,11 @@ fn explain_cmd(rest: &[String]) {
         Err(error) => {
             eprintln!("explanation failed: {error}");
             match error {
+                ExplainError::Classify(ref inner) => exit(inner.exit_code()),
                 ExplainError::Parse(_)
                 | ExplainError::Limit(_)
                 | ExplainError::UnsafeRoute(_)
-                | ExplainError::Classify(OrchestrateError::OutOfFragment(_)) => exit(3),
+                | ExplainError::Verification(_) => exit(3),
                 _ => exit(1),
             }
         }
@@ -545,7 +579,7 @@ fn parse_multi_input_args<'a>(command: &str, rest: &'a [String]) -> Vec<&'a str>
                 std::env::set_var("KM_INPUT_FORMAT", format);
             }
             value if value.starts_with("--format=") => {
-                std::env::set_var("KM_INPUT_FORMAT", value.trim_start_matches("--format="));
+                std::env::set_var("KM_INPUT_FORMAT", value.strip_prefix("--format=").unwrap_or(""));
             }
             value if value.starts_with('-') => {
                 eprintln!("unknown {command} option: {value}");
@@ -556,6 +590,113 @@ fn parse_multi_input_args<'a>(command: &str, rest: &'a [String]) -> Vec<&'a str>
         index += 1;
     }
     onts
+}
+
+fn lenient_audit_cmd(rest: &[String]) {
+    strip_worker_only_environment("lenient-audit");
+    if rest.is_empty() {
+        eprintln!("usage: km lenient-audit <ontology> ...");
+        exit(2);
+    }
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut w = stdout.lock();
+    let mut any_violation = false;
+    for ont in rest {
+        let path = Path::new(ont);
+        let _synth_strict = kobayashi_marust::frontend::synthetic::enter_fresh();
+        std::env::remove_var("KM_LENIENT");
+        std::env::remove_var("KM_UNKNOWN_DATATYPES");
+        std::env::remove_var("KM_LENIENT_FULL_REPAIR");
+        std::env::remove_var("KM_LENIENT_SKIP_OPT_REWRITES");
+        let strict_text = match orchestrate::input::prepare(path)
+            .and_then(|p| std::fs::read_to_string(p.path()).map_err(Into::into))
+        {
+            Ok(s) => s,
+            Err(_) => {
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({"ont": ont, "strict_valid": false})
+                );
+                continue;
+            }
+        };
+        if kobayashi_marust::frontend::conformance::check_user_source(&strict_text).is_err() {
+            let _ = writeln!(
+                w,
+                "{}",
+                serde_json::json!({"ont": ont, "strict_valid": false})
+            );
+            continue;
+        }
+        let before = kobayashi_marust::frontend::lenient::logical_axiom_counts_by_type(&strict_text);
+
+        let _synth_lenient = kobayashi_marust::frontend::synthetic::enter_fresh();
+        std::env::set_var("KM_LENIENT", "1");
+        std::env::set_var("KM_UNKNOWN_DATATYPES", "free");
+        std::env::set_var("KM_LENIENT_FULL_REPAIR", "1");
+        std::env::set_var("KM_LENIENT_SKIP_OPT_REWRITES", "1");
+        let lenient_res: Result<(String, Vec<String>), String> =
+            orchestrate::input::prepare(path)
+                .map_err(|e| e.to_string())
+                .and_then(|p| std::fs::read_to_string(p.path()).map_err(|e| e.to_string()))
+                .and_then(|src| {
+                    kobayashi_marust::frontend::lenient::rewrite_source(&src)
+                        .map(|(cow, notes)| (cow.into_owned(), notes))
+                });
+        match lenient_res {
+            Ok((after_text, notes)) => {
+                let after = kobayashi_marust::frontend::lenient::logical_axiom_counts_by_type(&after_text);
+                let mut dropped: std::collections::BTreeMap<String, usize> =
+                    std::collections::BTreeMap::new();
+                for (kind, &b) in &before {
+                    let a = after.get(kind).copied().unwrap_or(0);
+                    if a < b {
+                        dropped.insert(kind.clone(), b - a);
+                    }
+                }
+                let ignored_axiom_notes: Vec<&String> = notes
+                    .iter()
+                    .filter(|n| n.starts_with("ignored ") && n.contains("axiom"))
+                    .collect();
+                let ok = dropped.is_empty() && ignored_axiom_notes.is_empty();
+                if !ok {
+                    any_violation = true;
+                }
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({
+                        "ont": ont,
+                        "strict_valid": true,
+                        "ok": ok,
+                        "before_total": before.values().sum::<usize>(),
+                        "after_total": after.values().sum::<usize>(),
+                        "dropped": dropped,
+                        "ignored_axiom_notes": ignored_axiom_notes,
+                    })
+                );
+            }
+            Err(err) => {
+                any_violation = true;
+                let _ = writeln!(
+                    w,
+                    "{}",
+                    serde_json::json!({
+                        "ont": ont,
+                        "strict_valid": true,
+                        "ok": false,
+                        "error": err,
+                    })
+                );
+            }
+        }
+    }
+    let _ = w.flush();
+    if any_violation {
+        exit(1);
+    }
 }
 
 fn cb_to_ht_cmd() {
@@ -885,7 +1026,7 @@ fn classify_cmd(rest: &[String]) {
                     index += 1;
                     rest.get(index).map(String::as_str).unwrap_or("")
                 } else {
-                    rest[index].trim_start_matches("--iris=")
+                    rest[index].strip_prefix("--iris=").unwrap_or("")
                 };
                 iris = match orchestrate::output_names::IriMode::parse(value) {
                     Ok(mode) => mode,
@@ -896,7 +1037,7 @@ fn classify_cmd(rest: &[String]) {
                 };
             }
             value if value.starts_with("--iris=") => {
-                eprintln!("--iris takes source or full, got {:?}", value.trim_start_matches("--iris="));
+                eprintln!("--iris takes source or full, got {:?}", value.strip_prefix("--iris=").unwrap_or(""));
                 exit(2);
             }
             "--lines" => lines = true,
@@ -911,12 +1052,12 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--cbalg-checker=") => {
-                cbalg_checker = Some(value.trim_start_matches("--cbalg-checker=").to_string());
+                cbalg_checker = Some(value.strip_prefix("--cbalg-checker=").unwrap_or("").to_string());
             }
             "--realize" | "--realize=all" => realize = Some(orchestrate::realize::TypeMode::All),
             "--realize=direct" => realize = Some(orchestrate::realize::TypeMode::Direct),
             value if value.starts_with("--realize=") => {
-                eprintln!("--realize takes all or direct, got {:?}", value.trim_start_matches("--realize="));
+                eprintln!("--realize takes all or direct, got {:?}", value.strip_prefix("--realize=").unwrap_or(""));
                 exit(2);
             }
             "--properties" => properties = true,
@@ -934,7 +1075,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--export-model=") => {
-                export_model = Some(value.trim_start_matches("--export-model=").to_string());
+                export_model = Some(value.strip_prefix("--export-model=").unwrap_or("").to_string());
             }
             "--export-model-budget" => {
                 index += 1;
@@ -951,7 +1092,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--export-model-budget=") => {
-                let raw = value.trim_start_matches("--export-model-budget=");
+                let raw = value.strip_prefix("--export-model-budget=").unwrap_or("");
                 match raw.parse::<f64>() {
                     Ok(secs) if secs.is_finite() && secs > 0.0 => export_model_budget = Some(secs),
                     _ => {
@@ -969,7 +1110,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--el-front-checker=") => {
-                el_front_checker = Some(value.trim_start_matches("--el-front-checker=").to_string());
+                el_front_checker = Some(value.strip_prefix("--el-front-checker=").unwrap_or("").to_string());
             }
             "--route" => {
                 index += 1;
@@ -980,7 +1121,7 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
             value if value.starts_with("--route=") => {
-                route = Some(value.trim_start_matches("--route="));
+                route = Some(value.strip_prefix("--route=").unwrap_or(""));
             }
             "--format" => {
                 index += 1;
@@ -991,7 +1132,7 @@ fn classify_cmd(rest: &[String]) {
                 std::env::set_var("KM_INPUT_FORMAT", format);
             }
             value if value.starts_with("--format=") => {
-                std::env::set_var("KM_INPUT_FORMAT", value.trim_start_matches("--format="));
+                std::env::set_var("KM_INPUT_FORMAT", value.strip_prefix("--format=").unwrap_or(""));
             }
             // W7: datatypes outside the OWL 2 datatype map (see
             // `frontend::conformance::unknown_datatypes_free`).
@@ -1036,26 +1177,8 @@ fn classify_cmd(rest: &[String]) {
         eprintln!("Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published");
         exit(3);
     }
-    // `--iris full`: every printed entity name as its full IRI
-    // (`orchestrate::output_names`, docs/INPUT-FORMATS.md, "Entity names in output"). Read before
-    // classification so a malformed prefix header fails at once.
-    let full_iris = match iris {
-        orchestrate::output_names::IriMode::Source => None,
-        // Strictly checked output already contains complete source IRIs.
-        // Expanding again would reinterpret an ordinary IRI such as the
-        // bracketed source `<owl:Nothing>` as an OWL shorthand.
-        orchestrate::output_names::IriMode::Full
-            if strict_classification => None,
-        orchestrate::output_names::IriMode::Full => {
-            match orchestrate::output_names::FullIris::for_input(Path::new(ontology)) {
-                Ok(names) => Some(names),
-                Err(error) => {
-                    eprintln!("{error}");
-                    exit(error.exit_code());
-                }
-            }
-        }
-    };
+    let abbreviate_source =
+        iris == orchestrate::output_names::IriMode::Source && !strict_classification;
     if el_front_checker.is_some() && cbalg_checker.is_some() {
         eprintln!("--el-front-checker and --cbalg-checker select different routes; give one of them");
         exit(2);
@@ -1281,7 +1404,7 @@ fn classify_cmd(rest: &[String]) {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
         }
-        let realized = orchestrate::realize::classify_extended(
+        let realized = orchestrate::realize::classify_extended_with_abbrev(
             &cfg,
             Path::new(ontology),
             realize,
@@ -1294,9 +1417,9 @@ fn classify_cmd(rest: &[String]) {
         lean_gate(lean_run);
         cbalg_gate(&cbalg_log);
         match realized {
-            Ok(mut res) => {
-                if let Some(names) = &full_iris {
-                    names.extended(&mut res);
+            Ok((mut res, source_abbrev)) => {
+                if abbreviate_source {
+                    source_abbrev.extended(&mut res);
                 }
                 use std::io::{BufWriter, Write};
                 let stdout = std::io::stdout();
@@ -1328,19 +1451,19 @@ fn classify_cmd(rest: &[String]) {
     }
     if !lines {
         orchestrate::request_full_repair();
-        let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
+        let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));
         lean_gate(lean_run);
         el_front_gate(&el_front_log);
         cbalg_gate(&cbalg_log);
         match classified {
-            Ok(mut res) => {
+            Ok((mut res, source_abbrev)) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
                 cbalg_audit(&cbalg_log, &|| res.cbalg_published());
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: classify_json returned");
                 }
-                if let Some(names) = &full_iris {
-                    names.json(&mut res);
+                if abbreviate_source {
+                    source_abbrev.json(&mut res);
                 }
                 use std::io::{BufWriter, Write};
                 let stdout = std::io::stdout();
@@ -1375,16 +1498,16 @@ fn classify_cmd(rest: &[String]) {
         }
     }
     orchestrate::request_full_repair();
-    let classified = orchestrate::classify(&cfg, Path::new(ontology));
+    let classified = orchestrate::classify_with_abbrev(&cfg, Path::new(ontology));
     lean_gate(lean_run);
     el_front_gate(&el_front_log);
     cbalg_gate(&cbalg_log);
     match classified {
-        Ok(mut res) => {
+        Ok((mut res, source_abbrev)) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));
             cbalg_audit(&cbalg_log, &|| res.cbalg_published());
-            if let Some(names) = &full_iris {
-                names.classification(&mut res);
+            if abbreviate_source {
+                source_abbrev.classification(&mut res);
             }
             use std::io::{BufWriter, Write};
             let stdout = std::io::stdout();

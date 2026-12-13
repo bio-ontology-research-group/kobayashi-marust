@@ -4,20 +4,30 @@
 //! Rewrites OWL 2 Functional Syntax inputs that OWL API 4.5.29 and HermiT
 //! 1.4.3.456 accept in Protégé into valid OWL 2 DL Functional Syntax before the
 //! certified reasoning pipeline runs (see `docs/V1.7.0-LENIENT-INPUT.md`).
+//!
+//! Design invariants:
+//! - **Zero internal escape markers**: non-RFC3987 `<scheme:...>` IRIs are
+//!   accepted directly at the grammar validator (`validate_lenient_iris`) with
+//!   zero IRI rewriting and zero marker strings.
+//! - **AST-only rewrites**: every lenient edit operates on parsed AST nodes
+//!   with exact byte spans; string literals and user IRIs are never edited by
+//!   substring replacement.
 
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use super::sexpr;
+use super::sexpr::{self, Node};
 
 /// Prefix of Skolemized anonymous-individual IRIs.
 pub const SKOLEM_ANON_PREFIX: &str = "urn:km:lenient:anon";
 /// Prefix of the local fragment of Skolemized anonymous-individual IRIs.
 pub const SKOLEM_ANON_SHORT_PREFIX: &str = "km_lenient_anon_";
-/// Marker substring used when escaping non-RFC3987 characters inside `<...>`.
-const IRI_ESCAPE_MARKER: &str = "__km_lenient_";
+/// Environment flag to bypass step-6b optional optimization rewrites in lenient
+/// mode (used when falling back on `OutOfFragment` to guarantee strict-valid
+/// ontologies always succeed identically under `--lenient`).
+pub const SKIP_OPT_REWRITES_ENV: &str = "KM_LENIENT_SKIP_OPT_REWRITES";
 
 thread_local! {
     static PUBLISHED_NOTES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -81,144 +91,6 @@ pub fn is_tracked_skolem_anon_iri(token: &str) -> bool {
     super::synthetic::is_tracked_skolem_anon_iri(token)
 }
 
-/// Whether `s` contains any `__km_lenient_` escaped IRI characters.
-pub fn has_escaped_iri(s: &str) -> bool {
-    s.contains(IRI_ESCAPE_MARKER)
-}
-
-/// Restore any `__km_lenient_uXXXX__` or `__km_lenient_UXXXXXXXX__` escape
-/// sequences in `s` back to their original characters.
-pub fn unescape_iri(s: &str) -> Cow<'_, str> {
-    if !s.contains(IRI_ESCAPE_MARKER) {
-        return Cow::Borrowed(s);
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(pos) = rest.find(IRI_ESCAPE_MARKER) {
-        out.push_str(&rest[..pos]);
-        let after = &rest[pos + IRI_ESCAPE_MARKER.len()..];
-        if let Some(hex_and_tail) = after.strip_prefix('u') {
-            if hex_and_tail.len() >= 6 && hex_and_tail.as_bytes()[4..6] == *b"__" {
-                if let Ok(code) = u32::from_str_radix(&hex_and_tail[..4], 16) {
-                    if let Some(ch) = char::from_u32(code) {
-                        out.push(ch);
-                        rest = &hex_and_tail[6..];
-                        continue;
-                    }
-                }
-            }
-        } else if let Some(hex_and_tail) = after.strip_prefix('U') {
-            if hex_and_tail.len() >= 10 && hex_and_tail.as_bytes()[8..10] == *b"__" {
-                if let Ok(code) = u32::from_str_radix(&hex_and_tail[..8], 16) {
-                    if let Some(ch) = char::from_u32(code) {
-                        out.push(ch);
-                        rest = &hex_and_tail[10..];
-                        continue;
-                    }
-                }
-            }
-        }
-        out.push_str(IRI_ESCAPE_MARKER);
-        rest = after;
-    }
-    out.push_str(rest);
-    Cow::Owned(out)
-}
-
-fn is_rfc3987_ucschar(c: char) -> bool {
-    let u = c as u32;
-    matches!(
-        u,
-        0xA0..=0xD7FF
-            | 0xF900..=0xFDCF
-            | 0xFDF0..=0xFFEF
-            | 0x10000..=0x1FFFD
-            | 0x20000..=0x2FFFD
-            | 0x30000..=0x3FFFD
-            | 0x40000..=0x4FFFD
-            | 0x50000..=0x5FFFD
-            | 0x60000..=0x6FFFD
-            | 0x70000..=0x7FFFD
-            | 0x80000..=0x8FFFD
-            | 0x90000..=0x9FFFD
-            | 0xA0000..=0xAFFFD
-            | 0xB0000..=0xBFFFD
-            | 0xC0000..=0xCFFFD
-            | 0xD0000..=0xDFFFD
-            | 0xE1000..=0xEFFFD
-    )
-}
-
-/// Escape non-RFC3987 characters in a `<...>` FullIRI token so that the
-/// resulting token satisfies `km_owl_functional_syntax::full_iri_valid`.
-fn escape_full_iri(token: &str) -> Option<String> {
-    let body = token.strip_prefix('<')?.strip_suffix('>')?;
-    if body.is_empty() || body.contains(['\n', '\r']) {
-        return None;
-    }
-    let mut escaped = String::with_capacity(body.len() + 32);
-    let mut seen_hash = false;
-    let bytes = body.as_bytes();
-    let mut i = 0usize;
-    while i < body.len() {
-        let ch = body[i..].chars().next()?;
-        let len = ch.len_utf8();
-        let safe = if ch.is_ascii() {
-            let b = ch as u8;
-            if b.is_ascii_alphanumeric()
-                || matches!(
-                    b,
-                    b'-' | b'.'
-                        | b'_'
-                        | b'~'
-                        | b'/'
-                        | b':'
-                        | b'@'
-                        | b'!'
-                        | b'$'
-                        | b'&'
-                        | b'\''
-                        | b'('
-                        | b')'
-                        | b'*'
-                        | b'+'
-                        | b';'
-                        | b'='
-                        | b','
-                )
-            {
-                true
-            } else if b == b'?' {
-                !seen_hash
-            } else if b == b'#' && !seen_hash {
-                seen_hash = true;
-                true
-            } else if b == b'%' {
-                i + 2 < bytes.len()
-                    && bytes[i + 1].is_ascii_hexdigit()
-                    && bytes[i + 2].is_ascii_hexdigit()
-            } else {
-                false
-            }
-        } else {
-            is_rfc3987_ucschar(ch)
-        };
-        if safe {
-            escaped.push(ch);
-        } else {
-            let code = ch as u32;
-            if code <= 0xFFFF {
-                escaped.push_str(&format!("{IRI_ESCAPE_MARKER}u{code:04x}__"));
-            } else {
-                escaped.push_str(&format!("{IRI_ESCAPE_MARKER}U{code:08x}__"));
-            }
-        }
-        i += len;
-    }
-    let full = format!("<{escaped}>");
-    km_owl_functional_syntax::full_iri_valid(&full).then_some(full)
-}
-
 fn sanitize_anon_id(raw: &str) -> String {
     let id = raw.strip_prefix("_:").unwrap_or(raw);
     let mut out = String::with_capacity(id.len());
@@ -236,7 +108,64 @@ fn fresh_skolem_anon_namespace(text: &str) -> String {
     super::fresh_iri::fresh_namespace(text, SKOLEM_ANON_PREFIX, "#")
 }
 
-fn ontology_close_offset(text: &str) -> Option<usize> {
+/// Normalize any non-empty blank-node token (`_:...`) that fails the single
+/// canonical OWL 2 Functional-Syntax `NodeID` grammar
+/// (`km_owl_functional_syntax::is_valid_ofn_node_id`) — including OWLAPI URI
+/// blank nodes (`_:http://...#genid1`), slash/bang/trailing-dot/colon-hash IDs
+/// (`_:a/b`, `_:a!b`, `_:a.`, `_:1:2#3`) — to deterministic fresh valid SPARQL
+/// blank-node labels (`_:km_bn_...`). Preserves co-reference across occurrences
+/// so logical axioms using non-SPARQL blank nodes are never dropped.
+fn normalize_invalid_blank_nodes(text: &str) -> Option<(String, usize)> {
+    normalize_invalid_blank_nodes_with_map(text).map(|(out, pairs)| (out, pairs.len()))
+}
+
+fn normalize_invalid_blank_nodes_with_map(text: &str) -> Option<(String, Vec<(String, String)>)> {
+    if !text.contains("_:") {
+        return None;
+    }
+    let is_invalid_nonempty_bnode = |tok: &str| -> bool {
+        tok.strip_prefix("_:").is_some_and(|local| !local.is_empty())
+            && !km_owl_functional_syntax::is_valid_ofn_node_id(tok)
+    };
+    let base = text.as_ptr() as usize;
+    let mut map: BTreeMap<&str, String> = BTreeMap::new();
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    // Pick a prefix that does not appear anywhere in `text` so generated
+    // labels cannot collide with any existing blank node.
+    let mut stem = String::from("km_bn_");
+    let mut salt = 0usize;
+    while text.contains(stem.as_str()) {
+        salt += 1;
+        stem = format!("km_bn{salt}_");
+    }
+    for tok in sexpr::tokens(text) {
+        if !is_invalid_nonempty_bnode(tok) {
+            continue;
+        }
+        let next_idx = map.len() + 1;
+        let replacement = map
+            .entry(tok)
+            .or_insert_with(|| format!("_:{stem}{next_idx}"))
+            .clone();
+        let start = tok.as_ptr() as usize - base;
+        edits.push((start, start + tok.len(), replacement));
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        out.push_str(&text[copied..start]);
+        out.push_str(&repl);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    let pairs = map.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    Some((out, pairs))
+}
+
+pub(crate) fn ontology_close_offset(text: &str) -> Option<usize> {
     let mut depth = 0usize;
     let mut previous: Option<&str> = None;
     let mut inside = false;
@@ -261,6 +190,236 @@ fn ontology_close_offset(text: &str) -> Option<usize> {
     None
 }
 
+/// Count `<...>` FullIRI occurrences in `src` that fail strict RFC 3987
+/// validation yet are accepted by lenient grammar validation. Operates purely
+/// on the token stream (never touching string literals or `#` comments).
+fn count_non_rfc3987_iris(src: &str) -> usize {
+    let mut valid_iris: crate::fxhash::FxHashSet<&str> = crate::fxhash::FxHashSet::default();
+    let mut lenient_iris: crate::fxhash::FxHashMap<&str, bool> =
+        crate::fxhash::FxHashMap::default();
+    let mut count = 0usize;
+    for tok in sexpr::tokens(src) {
+        if tok.starts_with('<') && tok.ends_with('>') && tok.len() >= 2 {
+            if valid_iris.contains(tok) {
+                continue;
+            }
+            if let Some(&is_lenient) = lenient_iris.get(tok) {
+                if is_lenient {
+                    count += 1;
+                }
+                continue;
+            }
+            if km_owl_functional_syntax::full_iri_valid(tok) {
+                valid_iris.insert(tok);
+            } else {
+                let is_lenient = km_owl_functional_syntax::full_iri_lenient_valid(tok);
+                lenient_iris.insert(tok, is_lenient);
+                if is_lenient {
+                    count += 1;
+                }
+            }
+        }
+    }
+    count
+}
+
+/// Remove Java-style invalid XSD regex `\~` escape sequences inside an OFN
+/// quoted string literal, respecting OFN `\\` / `\"` escaping and even/odd
+/// backslash parity (`"a\\\\~b"` represents literal `\` followed by `~` and is
+/// left untouched; `"[\\~]a"` represents invalid `\~` and becomes `"[~]a"`).
+fn unescape_tilde_in_ofn_pattern_literal(tok: &str) -> Option<String> {
+    let body = tok.strip_prefix('"')?.strip_suffix('"')?;
+    let bytes = body.as_bytes();
+    let mut out = String::with_capacity(tok.len());
+    out.push('"');
+    let mut i = 0usize;
+    let mut changed = false;
+    let mut decoded_backslashes = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && i + 1 < bytes.len() {
+            let next_ch = body[i + 1..].chars().next()?;
+            if next_ch == '\\' {
+                decoded_backslashes += 1;
+                out.push_str("\\\\");
+                i += 2;
+                continue;
+            }
+            decoded_backslashes = 0;
+            out.push('\\');
+            out.push(next_ch);
+            i += 1 + next_ch.len_utf8();
+            continue;
+        }
+        if bytes[i] == b'~' && decoded_backslashes % 2 == 1 {
+            out.truncate(out.len() - 2);
+            out.push('~');
+            decoded_backslashes = 0;
+            changed = true;
+            i += 1;
+            continue;
+        }
+        decoded_backslashes = 0;
+        let ch = body[i..].chars().next()?;
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out.push('"');
+    changed.then_some(out)
+}
+
+const XSD_PATTERN_IRI: &str = "http://www.w3.org/2001/XMLSchema#pattern";
+
+fn collect_xsd_pattern_tilde_edits<'a>(
+    node: &Node<'a>,
+    src: &'a str,
+    prefixes: &BTreeMap<String, String>,
+    edits: &mut Vec<(usize, usize, String)>,
+) {
+    let Node::List(head, args) = node else {
+        return;
+    };
+    if *head == "Annotation" {
+        return;
+    }
+    if *head == "DatatypeRestriction" {
+        let refs: Vec<&Node<'a>> = args.iter().collect();
+        let mut i = 1usize; // skip base datatype at index 0
+        while i + 1 < refs.len() {
+            let is_pattern = refs[i]
+                .as_atom()
+                .is_some_and(|f| super::iri::resolve_equals(f, prefixes, XSD_PATTERN_IRI));
+            let span = super::parse::literal_operand_span(&refs, i + 1);
+            if is_pattern {
+                if let Some(lit_tok) = refs[i + 1].as_atom() {
+                    if lit_tok.starts_with('"')
+                        && lit_tok.ends_with('"')
+                        && lit_tok.contains(r"\\~")
+                    {
+                        if let Some(repaired) = unescape_tilde_in_ofn_pattern_literal(lit_tok) {
+                            let start = lit_tok.as_ptr() as usize - src.as_ptr() as usize;
+                            edits.push((start, start + lit_tok.len(), repaired));
+                        }
+                    }
+                }
+            }
+            i += 1 + span;
+        }
+        return;
+    }
+    for arg in args {
+        collect_xsd_pattern_tilde_edits(arg, src, prefixes, edits);
+    }
+}
+
+/// AST-based repair of `\~` inside `DatatypeRestriction(... xsd:pattern "...")`
+/// facets only. Never modifies string literals in `DataPropertyAssertion`,
+/// `DataHasValue`, `Annotation`, or user properties like `ex:pattern`.
+fn repair_xsd_pattern_tildes(
+    src: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> Option<(String, usize)> {
+    if !src.contains(r"\\~") || !sexpr::has_keyword_call(src, "DatatypeRestriction") {
+        return None;
+    }
+    let layout = super::conformance::tolerate::Layout::of(src)?;
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    for &span in &layout.spans {
+        let slice = &src[span.0..span.1];
+        if !slice.contains(r"\\~") || !slice.contains("DatatypeRestriction") {
+            continue;
+        }
+        if let Some(node) = super::conformance::tolerate::parse_span(src, span) {
+            collect_xsd_pattern_tilde_edits(&node, src, prefixes, &mut edits);
+        }
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    edits.sort_by_key(|(start, _, _)| *start);
+    let count = edits.len();
+    let mut out = String::with_capacity(src.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        if start < copied {
+            continue;
+        }
+        out.push_str(&src[copied..start]);
+        out.push_str(&repl);
+        copied = end;
+    }
+    out.push_str(&src[copied..]);
+    Some((out, count))
+}
+
+/// AST-based elimination of two universal-role tautologies on top-level
+/// ontology axioms:
+/// - `SubClassOf(C ObjectSomeValuesFrom(owl:topObjectProperty C))`
+/// - `InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)`
+///
+/// Uses resolved IRIs on parsed top-level axiom spans, so string literals,
+/// comments, and user `<owl:topObjectProperty>` entities are never touched.
+fn drop_top_object_property_tautologies(
+    src: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> Option<String> {
+    if !src.contains("topObjectProperty") {
+        return None;
+    }
+    let layout = super::conformance::tolerate::Layout::of(src)?;
+    let mut victims: Vec<usize> = Vec::new();
+    for (i, &span) in layout.spans.iter().enumerate() {
+        let slice = &src[span.0..span.1];
+        if !slice.contains("topObjectProperty") {
+            continue;
+        }
+        let Some(node) = super::conformance::tolerate::parse_span(src, span) else {
+            continue;
+        };
+        let Node::List(head, args) = &node else {
+            continue;
+        };
+        let ops: Vec<&Node<'_>> = args
+            .iter()
+            .filter(|a| a.head() != Some("Annotation"))
+            .collect();
+        let is_tautology = match (*head, ops.as_slice()) {
+            (
+                "SubClassOf",
+                [Node::Atom(sub), Node::List("ObjectSomeValuesFrom", some_args)],
+            ) => match some_args.as_slice() {
+                [Node::Atom(role), Node::Atom(filler)] => {
+                    super::iri::resolve_equals(
+                        role,
+                        prefixes,
+                        super::iri::OWL_TOP_OBJECT_PROPERTY_IRI,
+                    ) && super::iri::resolve_token(sub, prefixes)
+                        .is_some_and(|s| super::iri::resolve_token(filler, prefixes) == Some(s))
+                }
+                _ => false,
+            },
+            ("InverseObjectProperties", [Node::Atom(r1), Node::Atom(r2)]) => {
+                super::iri::resolve_equals(
+                    r1,
+                    prefixes,
+                    super::iri::OWL_TOP_OBJECT_PROPERTY_IRI,
+                ) && super::iri::resolve_equals(
+                    r2,
+                    prefixes,
+                    super::iri::OWL_TOP_OBJECT_PROPERTY_IRI,
+                )
+            }
+            _ => false,
+        };
+        if is_tautology {
+            victims.push(i);
+        }
+    }
+    if victims.is_empty() {
+        return None;
+    }
+    Some(layout.without(src, &victims))
+}
+
 fn count_lenient_datatypes(
     text: &str,
     prefixes: &BTreeMap<String, String>,
@@ -279,14 +438,15 @@ fn count_lenient_datatypes(
             stream.next();
             continue;
         }
-        let Some(datatype) = suffix.strip_prefix("^^") else {
-            continue;
-        };
-        stream.next();
-        let datatype = if datatype.is_empty() {
-            stream.next().unwrap_or("")
+        let datatype = if let Some(rest) = suffix.strip_prefix("^^") {
+            stream.next();
+            if rest.is_empty() {
+                stream.next().unwrap_or("")
+            } else {
+                rest
+            }
         } else {
-            datatype
+            continue;
         };
         let expanded = super::conformance::expand(datatype, prefixes);
         if expanded == "http://www.w3.org/2000/01/rdf-schema#Literal" {
@@ -303,6 +463,36 @@ fn count_lenient_datatypes(
     (rdfs_literal, unknown_literal + unknown_ranges)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RewriteOptions {
+    full_repair: bool,
+    keep_annotations: bool,
+    drop_builtin_rules: bool,
+    skip_opt_rewrites: bool,
+    no_data_rule_tables: bool,
+    no_idle_data_properties: bool,
+    no_closed_enumerations: bool,
+    no_free_datatype_rewrite: bool,
+    unknown_datatypes_free: bool,
+}
+
+impl RewriteOptions {
+    fn current() -> Self {
+        Self {
+            full_repair: super::conformance::tolerate::full_repair(),
+            keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
+            drop_builtin_rules: std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
+                .is_some(),
+            skip_opt_rewrites: std::env::var_os(SKIP_OPT_REWRITES_ENV).is_some(),
+            no_data_rule_tables: std::env::var_os("KM_NO_DATA_RULE_TABLES").is_some(),
+            no_idle_data_properties: std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some(),
+            no_closed_enumerations: std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some(),
+            no_free_datatype_rewrite: std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_some(),
+            unknown_datatypes_free: super::conformance::unknown_datatypes_free(),
+        }
+    }
+}
+
 /// Rewrite `text` under lenient mode into valid OWL 2 DL Functional Syntax,
 /// returning `(rewritten_text, lenient_notes)`. When lenient mode is off or no
 /// rewrite applies, returns `Cow::Borrowed(text)`.
@@ -310,10 +500,9 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     if !enabled() {
         return Ok((Cow::Borrowed(text), Vec::new()));
     }
-    if text.len() > REWRITE_MEMO_LIMIT
-        || std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some()
-    {
-        let (rewritten, notes, skolems) = rewrite_source_uncached(text)?;
+    let options = RewriteOptions::current();
+    if text.len() > REWRITE_MEMO_LIMIT || options.drop_builtin_rules {
+        let (rewritten, notes, skolems, _) = rewrite_source_uncached(text)?;
         if !skolems.is_empty() {
             record_skolem_anon_iris(skolems);
         }
@@ -321,9 +510,15 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     }
     {
         let memo = REWRITE_MEMO.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(hit) = memo.iter().find(|entry| *entry.input == *text) {
+        if let Some(hit) = memo
+            .iter()
+            .find(|entry| entry.options == options && *entry.input == *text)
+        {
             if !hit.skolem_iris.is_empty() {
                 record_skolem_anon_iris(hit.skolem_iris.iter().cloned());
+            }
+            if hit.removed_data_or_enums {
+                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
             let rewritten = match &hit.output {
                 None => Cow::Borrowed(text),
@@ -332,7 +527,7 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             return Ok((rewritten, hit.notes.clone()));
         }
     }
-    let (rewritten, notes, skolem_iris) = rewrite_source_uncached(text)?;
+    let (rewritten, notes, skolem_iris, removed_data_or_enums) = rewrite_source_uncached(text)?;
     if !skolem_iris.is_empty() {
         record_skolem_anon_iris(skolem_iris.iter().cloned());
     }
@@ -346,107 +541,48 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
         memo.remove(0);
     }
     memo.push(RewriteMemo {
+        options,
         input: Arc::from(text),
         output,
         notes: notes.clone(),
         skolem_iris,
+        removed_data_or_enums,
     });
     Ok((rewritten, notes))
 }
 
-/// One computed rewrite: the input document, its rewrite (`None`: unchanged),
-/// notes, and any Skolemized anonymous-individual full IRIs synthesized.
+/// One computed rewrite: its option key, input document, rewrite (`None`:
+/// unchanged), notes, Skolemized anonymous-individual IRIs, and whether
+/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`.
 struct RewriteMemo {
+    options: RewriteOptions,
     input: Arc<str>,
     output: Option<Arc<str>>,
     notes: Vec<String>,
     skolem_iris: Vec<String>,
+    removed_data_or_enums: bool,
 }
 
-// `rewrite_source` is a pure function of the document while lenient mode is
-// on, and one classification calls it on the same document more than once
-// (user-input validation, the pipeline, and the incremental session before
-// both): on large inputs each call is a full tokenisation (about 1 s on a
-// 60 MB source). The last two results are kept; a hit needs byte equality.
+// `rewrite_source` is a pure function of `(document, RewriteOptions)` while
+// lenient mode is on, and one classification calls it on the same document more
+// than once (user-input validation, the pipeline, and the incremental session
+// before both): on large inputs each call is a full tokenisation (about 1 s on
+// a 60 MB source). The last two results are kept; a hit needs exact option and
+// byte equality.
 const REWRITE_MEMO_ENTRIES: usize = 2;
 const REWRITE_MEMO_LIMIT: usize = 256 * 1024 * 1024;
 static REWRITE_MEMO: Mutex<Vec<RewriteMemo>> = Mutex::new(Vec::new());
 
-fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>), String> {
+fn rewrite_source_uncached(
+    text: &str,
+) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool), String> {
     let mut notes = Vec::new();
     let mut skolem_iris: Vec<String> = Vec::new();
+    let mut removed_data_or_enums = false;
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 
     crate::orchestrate::timing_mark("lenient: before step 1");
-    // 1. Escape non-RFC3987 characters in `<...>` FullIRIs and unescape `\~`
-    // in `xsd:pattern` facet literals.
-    {
-        let src: &str = &working;
-        let mut valid_iris: crate::fxhash::FxHashSet<&str> = crate::fxhash::FxHashSet::default();
-        let mut invalid_iris: crate::fxhash::FxHashMap<&str, Option<String>> =
-            crate::fxhash::FxHashMap::default();
-        let mut edits: Vec<(usize, usize, String)> = Vec::new();
-        let mut iri_count = 0usize;
-        let mut pattern_count = 0usize;
-        let mut prev_tok = "";
-        for tok in sexpr::tokens(src) {
-            if tok.starts_with('<') && tok.ends_with('>') && tok.len() >= 2 {
-                if !valid_iris.contains(tok) {
-                    if let Some(cached) = invalid_iris.get(tok) {
-                        if let Some(escaped) = cached {
-                            let start = tok.as_ptr() as usize - src.as_ptr() as usize;
-                            edits.push((start, start + tok.len(), escaped.clone()));
-                            iri_count += 1;
-                        }
-                    } else if km_owl_functional_syntax::full_iri_valid(tok) {
-                        valid_iris.insert(tok);
-                    } else {
-                        let escaped = escape_full_iri(tok);
-                        if let Some(ref repl) = escaped {
-                            let start = tok.as_ptr() as usize - src.as_ptr() as usize;
-                            edits.push((start, start + tok.len(), repl.clone()));
-                            iri_count += 1;
-                        }
-                        invalid_iris.insert(tok, escaped);
-                    }
-                }
-            } else if tok.starts_with('"')
-                && tok.ends_with('"')
-                && tok.contains(r"\\~")
-                && (prev_tok == "xsd:pattern"
-                    || prev_tok.ends_with("#pattern>")
-                    || prev_tok.ends_with(":pattern"))
-            {
-                let start = tok.as_ptr() as usize - src.as_ptr() as usize;
-                edits.push((start, start + tok.len(), tok.replace(r"\\~", "~")));
-                pattern_count += 1;
-            }
-            prev_tok = tok;
-        }
-        if !edits.is_empty() {
-            let mut out = String::with_capacity(src.len() + 32 * edits.len());
-            let mut copied = 0usize;
-            for (start, end, repl) in edits {
-                out.push_str(&src[copied..start]);
-                out.push_str(&repl);
-                copied = end;
-            }
-            out.push_str(&src[copied..]);
-            working = Cow::Owned(out);
-            if iri_count > 0 {
-                notes.push(format!(
-                    "escaped non-RFC3987 character(s) in {iri_count} IRI occurrence(s)"
-                ));
-            }
-            if pattern_count > 0 {
-                notes.push(format!(
-                    "unescaped \\~ in {pattern_count} xsd:pattern literal(s)"
-                ));
-            }
-        }
-    }
-
-    // 1b. The `classify` command: annotations go first. They do not affect
+    // 1a. The `classify` command: annotations go first. They do not affect
     // reasoning, they are most of a typical document, and the repair of step
     // 6 removes them from a rejected document anyway; removed here, no later
     // step reads them. KM_LENIENT_KEEP_ANNOTATIONS=1 restores the old order.
@@ -462,9 +598,38 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
         }
     }
 
+    // 1b. Report non-RFC3987 `<scheme:...>` FullIRIs accepted directly by the
+    // lenient grammar validator (no escaping, no marker strings).
+    let iri_count = count_non_rfc3987_iris(&working);
+    if iri_count > 0 {
+        notes.push(format!(
+            "accepted non-RFC3987 character(s) in {iri_count} IRI occurrence(s)"
+        ));
+    }
+
     let Ok(prefixes) = super::conformance::prefixes(&working) else {
-        return Ok((working, notes, skolem_iris));
+        return Ok((working, notes, skolem_iris, removed_data_or_enums));
     };
+
+    // 1c. AST-based repair of Java-style `\~` inside `DatatypeRestriction`
+    // `xsd:pattern` facets only.
+    if let Some((repaired, pattern_count)) = repair_xsd_pattern_tildes(&working, &prefixes) {
+        working = Cow::Owned(repaired);
+        notes.push(format!(
+            "unescaped \\~ in {pattern_count} xsd:pattern literal(s)"
+        ));
+    }
+
+    // 1d. Normalize any non-SPARQL non-empty blank-node IDs (`_:a/b`, `_:1:2#3`,
+    // `_:a.`, `_:a!b`, `_:http://...#genid1`) to fresh valid SPARQL blank-node
+    // labels using the single canonical OFN NodeID predicate, preserving
+    // co-reference and logical axioms instead of dropping them as syntax errors.
+    if let Some((repaired, bnode_count)) = normalize_invalid_blank_nodes(&working) {
+        working = Cow::Owned(repaired);
+        notes.push(format!(
+            "normalized {bnode_count} non-standard blank node ID(s)"
+        ));
+    }
 
     crate::orchestrate::timing_mark("lenient: before step 2");
     // 2. Record `rdfs:Literal`-typed literals and unknown datatypes accepted
@@ -541,10 +706,17 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
 
     crate::orchestrate::timing_mark("lenient: before step 4");
     // 4. Inject missing entity declarations (`AnnotationProperty`, etc.).
-    if let Ok(missing) = if accepted { Ok(Vec::new()) } else { super::conformance::entities::missing_declarations(&working, &prefixes) } {
+    if let Ok(missing) = if accepted {
+        Ok(Vec::new())
+    } else {
+        super::conformance::entities::missing_declarations(&working, &prefixes)
+    } {
         if !missing.is_empty() {
             let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
             for (kind, iri) in missing {
+                if iri.is_empty() || iri.contains(['>', '\r', '\n']) {
+                    continue;
+                }
                 *counts.entry(kind).or_default() += 1;
                 extra_declarations.push(format!("Declaration({kind}(<{iri}>))"));
             }
@@ -577,7 +749,9 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
     // 6. A document the conformance checks still reject: remove annotations,
     // then the axioms outside OWL 2 DL, each reported as a note.
     if !accepted {
-        if let Some(repaired) = super::conformance::tolerate::repair_rejected(&working, &mut notes, violation) {
+        if let Some(repaired) =
+            super::conformance::tolerate::repair_rejected(&working, &mut notes, violation)
+        {
             working = Cow::Owned(repaired);
         }
     }
@@ -588,55 +762,37 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
     // (`free_datatypes`). Rules over data values read the asserted values
     // first.
     if super::conformance::tolerate::full_repair() {
-        if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
-            working = Cow::Owned(instances);
-        }
-        // The orchestrator's one-thread schedule reads this mark and
-        // removes it after the classification.
-        let mut plainer = false;
-        if let Some(used) = super::idle_data_properties::encode(&working) {
-            working = Cow::Owned(used);
-            plainer = true;
-        }
-        if let Some(blind) = super::idle_data_properties::value_blind(&working) {
-            working = Cow::Owned(blind);
-            plainer = true;
-        }
-        if let Some(plain) = super::closed_enumerations::encode(&working) {
-            working = Cow::Owned(plain);
-            plainer = true;
-        }
-        if plainer {
-            std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+        let skip_opt = std::env::var_os(SKIP_OPT_REWRITES_ENV).is_some();
+        if !skip_opt {
+            if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
+                working = Cow::Owned(instances);
+            }
+            // The orchestrator's one-thread schedule reads this mark and
+            // removes it after the classification.
+            let mut plainer = false;
+            if let Some(used) = super::idle_data_properties::encode(&working) {
+                working = Cow::Owned(used);
+                plainer = true;
+            }
+            if let Some(blind) = super::idle_data_properties::value_blind(&working) {
+                working = Cow::Owned(blind);
+                plainer = true;
+            }
+            if let Some(plain) = super::closed_enumerations::encode(&working) {
+                working = Cow::Owned(plain);
+                plainer = true;
+            }
+            if plainer {
+                removed_data_or_enums = true;
+                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+            }
         }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
         }
-        // `SubClassOf(C ObjectSomeValuesFrom(owl:topObjectProperty C))` holds
-        // in every model: each element of C is related to itself by the top
-        // object property.
-        if working.contains("topObjectProperty") {
-            let mut out = String::with_capacity(working.len());
-            let mut dropped = false;
-            for line in working.split_inclusive('\n') {
-                let trimmed = line.trim();
-                let tautology = trimmed.strip_prefix("SubClassOf(").and_then(|rest| rest.strip_suffix("))")).is_some_and(|rest| {
-                    [" ObjectSomeValuesFrom(owl:topObjectProperty ",
-                     " ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> "].iter().any(|middle| {
-                        rest.split_once(middle).is_some_and(|(sub, filler)| sub == filler
-                            && !sub.is_empty() && !sub.contains(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '"'))
-                    })
-                });
-                if tautology { dropped = true; } else { out.push_str(line); }
-            }
-            if dropped { working = Cow::Owned(out); }
-        }
-        // The top object property is its own inverse in every model.
-        const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
-        for spelling in [format!("InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)"),
-            format!("InverseObjectProperties(<{TOP}> <{TOP}>)")] {
-            if working.contains(&spelling) {
-                working = Cow::Owned(working.replace(&spelling, ""));
+        if !skip_opt {
+            if let Some(cleaned) = drop_top_object_property_tautologies(&working, &prefixes) {
+                working = Cow::Owned(cleaned);
             }
         }
     }
@@ -650,15 +806,277 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>, Vec
         if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
             working = Cow::Owned(instances);
         }
-        if let Some(without) = super::conformance::tolerate::drop_foreign_datatype_assertions(&working, &mut notes) {
+        if let Some(without) =
+            super::conformance::tolerate::drop_foreign_datatype_assertions(&working, &mut notes)
+        {
             working = Cow::Owned(without);
         }
-        if let Some(without) = super::conformance::tolerate::drop_builtin_rules(&working, &mut notes) {
+        if let Some(without) =
+            super::conformance::tolerate::drop_builtin_rules(&working, &mut notes)
+        {
             working = Cow::Owned(without);
         }
     }
 
-    Ok((working, notes, skolem_iris))
+    Ok((working, notes, skolem_iris, removed_data_or_enums))
+}
+
+/// Output of [`prepare_user_source_for_explain`]: the user-axiom-preserving
+/// lenient repair (steps 1a–6 and optional step-7 rule/foreign-assertion drops,
+/// NEVER step-6b synthetic rewrites like `value_blind`, `idle_data_properties`,
+/// `closed_enumerations`, `data_rule_tables`, or `free_datatypes`) together
+/// with exact in-place rename tables so `km explain` maps every kept axiom back
+/// to the user's original source axiom.
+/// Count top-level logical axioms in an OWL 2 Functional-Syntax document by
+/// axiom head type (`SubClassOf`, `ClassAssertion`, `DLSafeRule`, etc.),
+/// excluding `Declaration`, `Import`, and annotation-only constructs.
+pub fn logical_axiom_counts_by_type(text: &str) -> BTreeMap<String, usize> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut toks = super::sexpr::tokens(text).peekable();
+    while let Some(tok) = toks.next() {
+        if tok == "Ontology" && toks.peek() == Some(&"(") {
+            toks.next(); // consume '('
+            break;
+        }
+    }
+    let mut depth: usize = 1;
+    let mut prev_ident: Option<&str> = None;
+    for tok in toks {
+        match tok {
+            "(" => {
+                if depth == 1 {
+                    if let Some(head) = prev_ident.take() {
+                        if !matches!(
+                            head,
+                            "Import"
+                                | "Annotation"
+                                | "Declaration"
+                                | "AnnotationAssertion"
+                                | "SubAnnotationPropertyOf"
+                                | "AnnotationPropertyDomain"
+                                | "AnnotationPropertyRange"
+                        ) {
+                            *counts.entry(head.to_string()).or_default() += 1;
+                        }
+                    }
+                } else {
+                    prev_ident = None;
+                }
+                depth += 1;
+            }
+            ")" => {
+                prev_ident = None;
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {
+                if depth == 1 {
+                    prev_ident = Some(tok);
+                }
+            }
+        }
+    }
+    counts
+}
+
+pub struct ExplainPreparedSource {
+    pub text: String,
+    pub bnode_renames: Vec<(String, String)>,
+    pub skolem_renames: Vec<(String, String)>,
+    pub repaired_pattern_tildes: bool,
+    pub stripped_annotations: bool,
+}
+
+/// Apply ONLY the user-axiom-preserving lenient conformance repairs (never
+/// step-6b synthetic rewrites) so `km explain` operates on exact user axioms
+/// while excluding the exact invalid axioms / built-in rules that `classify`
+/// excluded.
+pub fn prepare_user_source_for_explain(text: &str) -> Result<ExplainPreparedSource, String> {
+    if !enabled() {
+        return Ok(ExplainPreparedSource {
+            text: text.to_string(),
+            bnode_renames: Vec::new(),
+            skolem_renames: Vec::new(),
+            repaired_pattern_tildes: false,
+            stripped_annotations: false,
+        });
+    }
+    let mut notes = Vec::new();
+    let mut working = text.to_string();
+    let mut bnode_renames = Vec::new();
+    let mut skolem_renames = Vec::new();
+    let mut repaired_pattern_tildes = false;
+    let mut stripped_annotations = false;
+
+    if super::conformance::tolerate::full_repair()
+        && std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_none()
+    {
+        let (stripped, removed) = super::conformance::tolerate::strip_annotations(&working);
+        if removed > 0 {
+            stripped_annotations = true;
+            working = stripped;
+        }
+    }
+
+    let Ok(prefixes) = super::conformance::prefixes(&working) else {
+        return Ok(ExplainPreparedSource {
+            text: working,
+            bnode_renames,
+            skolem_renames,
+            repaired_pattern_tildes,
+            stripped_annotations,
+        });
+    };
+
+    if let Some((repaired, _)) = repair_xsd_pattern_tildes(&working, &prefixes) {
+        working = repaired;
+        repaired_pattern_tildes = true;
+    }
+
+    if let Some((repaired, pairs)) = normalize_invalid_blank_nodes_with_map(&working) {
+        working = repaired;
+        bnode_renames = pairs;
+    }
+
+    let mut extra_declarations: Vec<String> = Vec::new();
+    let verdict = super::conformance::check_user_source(&working);
+    let accepted = verdict.is_ok();
+    let mut violation = match verdict {
+        Err(super::conformance::UserSourceError::Invalid(message)) => Some(message),
+        _ => None,
+    };
+
+    if !accepted && working.contains("_:") {
+        if super::conformance::anonymous::skolemizable_violation(&working, &prefixes).is_some() {
+            let src = working.as_str();
+            let ns = fresh_skolem_anon_namespace(src);
+            let mut edits: Vec<(usize, usize, String)> = Vec::new();
+            let mut declared_skolems: BTreeSet<String> = BTreeSet::new();
+            let mut rename_map: BTreeMap<String, String> = BTreeMap::new();
+            for tok in sexpr::tokens(src) {
+                if tok.starts_with("_:") {
+                    let sanitized = sanitize_anon_id(tok);
+                    let full_iri = format!("{ns}{SKOLEM_ANON_SHORT_PREFIX}{sanitized}");
+                    let iri = format!("<{full_iri}>");
+                    let start = tok.as_ptr() as usize - src.as_ptr() as usize;
+                    declared_skolems.insert(full_iri);
+                    rename_map.entry(tok.to_string()).or_insert_with(|| iri.clone());
+                    edits.push((start, start + tok.len(), iri));
+                }
+            }
+            if !edits.is_empty() {
+                let mut out = String::with_capacity(src.len() + 32 * edits.len());
+                let mut copied = 0usize;
+                for (start, end, repl) in edits {
+                    out.push_str(&src[copied..start]);
+                    out.push_str(&repl);
+                    copied = end;
+                }
+                out.push_str(&src[copied..]);
+                working = out;
+                violation = None;
+                for full_iri in declared_skolems {
+                    extra_declarations.push(format!("Declaration(NamedIndividual(<{full_iri}>))"));
+                }
+                skolem_renames = rename_map.into_iter().collect();
+            }
+        }
+    }
+
+    if let Ok(missing) = if accepted {
+        Ok(Vec::new())
+    } else {
+        super::conformance::entities::missing_declarations(&working, &prefixes)
+    } {
+        for (kind, iri) in missing {
+            if iri.is_empty() || iri.contains(['>', '\r', '\n']) {
+                continue;
+            }
+            extra_declarations.push(format!("Declaration({kind}(<{iri}>))"));
+        }
+    }
+
+    if !extra_declarations.is_empty() {
+        if let Some(close) = ontology_close_offset(&working) {
+            let mut out =
+                String::with_capacity(working.len() + extra_declarations.len() * 64 + 4);
+            out.push_str(&working[..close]);
+            out.push('\n');
+            for decl in extra_declarations {
+                out.push_str(&decl);
+                out.push('\n');
+            }
+            out.push_str(&working[close..]);
+            working = out;
+            violation = None;
+        }
+    }
+
+    if !accepted {
+        if let Some(repaired) =
+            super::conformance::tolerate::repair_rejected(&working, &mut notes, violation)
+        {
+            working = repaired;
+            stripped_annotations = true;
+        }
+    }
+
+    // Step 7 only (NO data_rule_tables synthetic instantiation, NO step 6b).
+    if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {
+        if let Some(without) =
+            super::conformance::tolerate::drop_foreign_datatype_assertions(&working, &mut notes)
+        {
+            working = without;
+        }
+        if let Some(without) =
+            super::conformance::tolerate::drop_builtin_rules(&working, &mut notes)
+        {
+            working = without;
+        }
+    }
+
+    Ok(ExplainPreparedSource {
+        text: working,
+        bnode_renames,
+        skolem_renames,
+        repaired_pattern_tildes,
+        stripped_annotations,
+    })
+}
+
+/// Apply the same `xsd:pattern` `\~` unescape repair to a single serialized
+/// functional-syntax axiom string so `explain` can map repaired axioms back to
+/// their exact original source axiom.
+pub fn repair_pattern_tildes_in_axiom(
+    axiom_text: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> String {
+    if !axiom_text.contains(r"\\~") || !axiom_text.contains("DatatypeRestriction") {
+        return axiom_text.to_string();
+    }
+    let Ok(node) = sexpr::Parser::new(axiom_text).parse() else {
+        return axiom_text.to_string();
+    };
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    collect_xsd_pattern_tilde_edits(&node, axiom_text, prefixes, &mut edits);
+    if edits.is_empty() {
+        return axiom_text.to_string();
+    }
+    edits.sort_by_key(|(start, _, _)| *start);
+    let mut out = String::with_capacity(axiom_text.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        if start < copied {
+            continue;
+        }
+        out.push_str(&axiom_text[copied..start]);
+        out.push_str(&repl);
+        copied = end;
+    }
+    out.push_str(&axiom_text[copied..]);
+    out
 }
 
 #[cfg(test)]
@@ -666,21 +1084,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unescape_iri_roundtrips_non_ascii_and_brackets() {
-        let _test_env = crate::test_env::read();
-        for raw in [
-            "<http://puls.cs.helsinki.fi/med/expression1#en-Baden-W\u{FFFD}rttemberg-N>",
-            "<http://www.ontologydesignpatterns.org/cp/owl/situation.owl#[event:Event,]>",
-        ] {
-            assert!(!km_owl_functional_syntax::full_iri_valid(raw));
-            let escaped = escape_full_iri(raw).expect("escaped");
-            assert!(km_owl_functional_syntax::full_iri_valid(&escaped));
-            let inner = &escaped[1..escaped.len() - 1];
-            assert_eq!(
-                format!("<{}>", unescape_iri(inner)),
-                raw
-            );
-        }
+    fn non_rfc3987_iris_are_accepted_without_markers_and_never_collide_with_user_iris() {
+        let _env = crate::test_env::write();
+        let _lenient = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let _synth = crate::frontend::synthetic::enter_fresh();
+        let src = "\
+Prefix(:=<http://ex.org/d03c#>)
+Prefix(p:=<http://ex.org/d03c#a__km_>)
+Prefix(q:=<http://ex.org/C13/a[b#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/d03c>
+  Declaration(Class(:__km_lenient_))
+  Declaration(Class(:Safe))
+  Declaration(Class(p:lenient_1_u005b__b))
+  Declaration(Class(<http://ex.org/d03c#a[b>))
+  Declaration(Class(q:A))
+  SubClassOf(:Safe p:lenient_1_u005b__b)
+  SubClassOf(<http://ex.org/d03c#a[b> owl:Nothing)
+)";
+        let (rewritten, notes) = rewrite_source(src).expect("rewritten");
+        assert_eq!(rewritten.as_ref(), src, "no marker text rewriting");
+        assert!(notes.iter().any(|n| n.contains("IRI")));
+        crate::frontend::conformance::check_user_source(&rewritten).expect("valid under lenient");
+    }
+
+    #[test]
+    fn ast_rewrites_never_modify_string_literals_or_non_pattern_properties() {
+        let _env = crate::test_env::write();
+        let _lenient = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let _full = crate::test_env::EnvVar::set(super::super::conformance::tolerate::FULL_REPAIR_ENV, "1");
+        let _synth = crate::frontend::synthetic::enter_fresh();
+        let src = r#"Prefix(:=<http://ex.org/d07#>)
+Prefix(ex:=<http://ex.org/d07_ex#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d07>
+  Declaration(DataProperty(:dp))
+  Declaration(DataProperty(ex:pattern))
+  Declaration(NamedIndividual(:a))
+  FunctionalDataProperty(:dp)
+  FunctionalDataProperty(ex:pattern)
+  DataPropertyAssertion(:dp :a "InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)")
+  DataPropertyAssertion(:dp :a "")
+  DataPropertyAssertion(ex:pattern :a "a\\~b")
+)"#;
+        let (rewritten, notes) = rewrite_source(src).expect("rewritten");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(rewritten.contains("\"InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)\""));
+        assert!(rewritten.contains("\"a\\\\~b\""));
     }
 
     #[test]
@@ -708,5 +1159,7 @@ mod tests {
         assert!(notes.iter().any(|n| n.contains("rdfs:Literal")));
         assert!(notes.iter().any(|n| n.contains("ObjectHasValue")));
         assert!(notes.iter().any(|n| n.contains("AnnotationProperty")));
+        assert!(rewritten.contains("<http://example.org/t#B\u{FFFD}[1]>"));
+        assert!(!rewritten.contains("__km_lenient_"));
     }
 }

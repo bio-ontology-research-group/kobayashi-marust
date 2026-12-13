@@ -110,17 +110,7 @@ pub fn encode(text: &str) -> Option<String> {
         return None;
     }
     let mut parser = Parser::new(text);
-    let mut names = Names { prefixes: Vec::new() };
-    while parser.peek() == Some("Prefix") {
-        let Ok(Node::List(_, args)) = parser.parse() else { return None };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let declaration = parts?.concat();
-        if let Some((prefix, value)) = declaration.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                names.prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
+    let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return None;
     }
@@ -381,17 +371,7 @@ pub fn value_blind(text: &str) -> Option<String> {
         return None;
     }
     let mut parser = Parser::new(text);
-    let mut names = Names { prefixes: Vec::new() };
-    while parser.peek() == Some("Prefix") {
-        let Ok(Node::List(_, args)) = parser.parse() else { return None };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let declaration = parts?.concat();
-        if let Some((prefix, value)) = declaration.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                names.prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
+    let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return None;
     }
@@ -582,17 +562,7 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
         return None;
     }
     let mut parser = Parser::new(text);
-    let mut names = Names { prefixes: Vec::new() };
-    while parser.peek() == Some("Prefix") {
-        let Ok(Node::List(_, args)) = parser.parse() else { return None };
-        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
-        let declaration = parts?.concat();
-        if let Some((prefix, value)) = declaration.split_once(":=") {
-            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-                names.prefixes.push((prefix.to_string(), iri.to_string()));
-            }
-        }
-    }
+    let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
         return None;
     }

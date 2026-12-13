@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/w17"><Declaration><Class IRI="http://ex.org/w17#A"/></Declaration><ext:note xmlns:ext="http://ext.example/">hi</ext:note></Ontology>

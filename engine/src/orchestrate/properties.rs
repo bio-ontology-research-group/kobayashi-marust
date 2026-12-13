@@ -66,7 +66,7 @@ use std::io::Write;
 
 use crate::frontend::sexpr::Node;
 
-use super::realize::{check_one_spelling, fresh_namespace_for, public_name};
+use super::realize::{check_one_spelling, fresh_namespace_for, prefix_bindings, resolved_name};
 use super::{Classification, OrchestrateError};
 
 const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
@@ -86,14 +86,9 @@ pub struct PropertyHierarchy {
     pub ranges: Vec<[String; 2]>,
 }
 
-fn is_builtin_property(token: &str) -> bool {
-    matches!(
-        token,
-        "owl:topObjectProperty"
-            | "owl:bottomObjectProperty"
-            | "<http://www.w3.org/2002/07/owl#topObjectProperty>"
-            | "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
-    )
+fn is_builtin_property(token: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    crate::frontend::iri::resolve_token(token, prefixes)
+        .is_some_and(|abs| crate::frontend::iri::is_builtin_object_property_iri(abs.as_ref()))
 }
 
 /// The source spelling of every named object property of an OFN document,
@@ -105,13 +100,14 @@ fn is_builtin_property(token: &str) -> bool {
 /// DL-safe rule atoms. The OFN syntax tells object and data properties
 /// apart by position, so no data property is collected.
 pub fn source_object_properties(text: &str) -> Result<Vec<String>, OrchestrateError> {
+    let prefixes = prefix_bindings(text)?;
     let mut seen: HashSet<&str> = HashSet::new();
     let mut ordered: Vec<String> = Vec::new();
     crate::frontend::parse::for_each_ontology_child(text, |node| {
         let mut found = Vec::new();
         properties_in(node, &mut found);
         for token in found {
-            if !is_builtin_property(token) && seen.insert(token) {
+            if !is_builtin_property(token, &prefixes) && seen.insert(token) {
                 ordered.push(token.to_string());
             }
         }
@@ -208,23 +204,32 @@ pub(super) struct SourceShape {
     pub inverse_free: bool,
 }
 
-fn is_universal_property(token: &str) -> bool {
-    matches!(token, "owl:topObjectProperty" | "<http://www.w3.org/2002/07/owl#topObjectProperty>")
+fn is_universal_property(token: &str, prefixes: &BTreeMap<String, String>) -> bool {
+    crate::frontend::iri::resolve_equals(
+        token,
+        prefixes,
+        crate::frontend::iri::OWL_TOP_OBJECT_PROPERTY_IRI,
+    )
 }
 
-fn mentions_universal_property(node: &Node<'_>) -> bool {
+fn mentions_universal_property(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> bool {
     match node {
-        Node::Atom(token) => is_universal_property(token),
+        Node::Atom(token) => is_universal_property(token, prefixes),
         Node::List("Annotation", _) => false,
-        Node::List(_, args) => args.iter().any(mentions_universal_property),
+        Node::List(_, args) => args.iter().any(|a| mentions_universal_property(a, prefixes)),
     }
 }
 
 /// Collect the shape facts of one logical node (annotations are skipped).
-fn shape_in(node: &Node<'_>, universal: &mut bool, inverse: &mut bool) {
+fn shape_in(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    universal: &mut bool,
+    inverse: &mut bool,
+) {
     let Node::List(head, args) = node else {
         if let Node::Atom(token) = node {
-            if is_universal_property(token) {
+            if is_universal_property(token, prefixes) {
                 *universal = true;
                 *inverse = true;
             }
@@ -239,8 +244,8 @@ fn shape_in(node: &Node<'_>, universal: &mut bool, inverse: &mut bool) {
                 args.iter().filter(|arg| arg.head() != Some("Annotation")).collect();
             // `R ⊑ U` holds in every interpretation (see `frontend::top_role`).
             if let [sub, Node::Atom(sup)] = plain.as_slice() {
-                if is_universal_property(sup) && !mentions_universal_property(sub) {
-                    shape_in(sub, universal, inverse);
+                if is_universal_property(sup, prefixes) && !mentions_universal_property(sub, prefixes) {
+                    shape_in(sub, prefixes, universal, inverse);
                     return;
                 }
             }
@@ -255,17 +260,18 @@ fn shape_in(node: &Node<'_>, universal: &mut bool, inverse: &mut bool) {
         _ => {}
     }
     for arg in args {
-        shape_in(arg, universal, inverse);
+        shape_in(arg, prefixes, universal, inverse);
     }
 }
 
 /// The [`SourceShape`] of the canonical source, decided syntactically on the
 /// document km parses (km resolves no imports).
 pub(super) fn source_shape(canonical: &str) -> Result<SourceShape, OrchestrateError> {
+    let prefixes = prefix_bindings(canonical)?;
     let mut universal = false;
     let mut inverse = false;
     crate::frontend::parse::for_each_ontology_child(canonical, |node| {
-        shape_in(node, &mut universal, &mut inverse);
+        shape_in(node, &prefixes, &mut universal, &mut inverse);
         Ok(())
     })
     .map_err(|error| OrchestrateError::OutOfFragment(error.0))?;
@@ -278,9 +284,12 @@ pub(super) fn source_shape(canonical: &str) -> Result<SourceShape, OrchestrateEr
 /// outside `SubObjectPropertyOf(R, owl:topObjectProperty)`, no named object
 /// property can cover `Δ^I × Δ^I` in any model, so `P_⊤` is not needed.
 pub(super) fn isolated_blank_element_admissible(canonical: &str) -> bool {
-    fn mentions_top_role_non_tautology(node: &Node<'_>) -> bool {
+    let Ok(prefixes) = prefix_bindings(canonical) else {
+        return false;
+    };
+    fn mentions_top_role_non_tautology(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> bool {
         let Node::List(head, args) = node else {
-            return matches!(node, Node::Atom(token) if is_universal_property(token));
+            return matches!(node, Node::Atom(token) if is_universal_property(token, prefixes));
         };
         match *head {
             "Annotation" | "AnnotationAssertion" | "SubAnnotationPropertyOf"
@@ -289,19 +298,19 @@ pub(super) fn isolated_blank_element_admissible(canonical: &str) -> bool {
                 let plain: Vec<&Node<'_>> =
                     args.iter().filter(|arg| arg.head() != Some("Annotation")).collect();
                 if let [sub, Node::Atom(sup)] = plain.as_slice() {
-                    if is_universal_property(sup) && !mentions_universal_property(sub) {
+                    if is_universal_property(sup, prefixes) && !mentions_universal_property(sub, prefixes) {
                         return false;
                     }
                 }
-                args.iter().any(mentions_top_role_non_tautology)
+                args.iter().any(|a| mentions_top_role_non_tautology(a, prefixes))
             }
-            _ => args.iter().any(mentions_top_role_non_tautology),
+            _ => args.iter().any(|a| mentions_top_role_non_tautology(a, prefixes)),
         }
     }
     let mut has_top_role = false;
     let mut raw_rbox = crate::frontend::rbox::RawRbox::default();
     if crate::frontend::parse::for_each_ontology_child(canonical, |node| {
-        if mentions_top_role_non_tautology(node) {
+        if mentions_top_role_non_tautology(node, &prefixes) {
             has_top_role = true;
         }
         raw_rbox.observe(node);
@@ -312,7 +321,7 @@ pub(super) fn isolated_blank_element_admissible(canonical: &str) -> bool {
     {
         return false;
     }
-    let mut registry = crate::frontend::iri::IriRegistry::new();
+    let mut registry = crate::frontend::iri::IriRegistry::from_source(canonical);
     let Ok(ontology) = crate::frontend::parse::parse_axioms(&mut registry, canonical) else {
         return false;
     };
@@ -616,6 +625,7 @@ impl PropertyProbes {
 /// source is inverse-free; `P_⊤ ≡ ∃owl:topObjectProperty.B` only when a
 /// universal named property is possible (see [`SourceShape`]).
 pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -> (String, PropertyProbes) {
+    let prefixes = prefix_bindings(text).unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
     let ns = fresh_namespace_for(text, "properties");
     let mut out = String::with_capacity(properties.len() * 256 + 256);
     let mut probes = BTreeMap::new();
@@ -623,15 +633,45 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
     let filler = format!("{ns}filler");
     out.push_str(&format!("Declaration(Class(<{filler}>))\n"));
     probes.insert(filler.clone(), Probe::Filler);
+    let mut top_probe: Option<String> = None;
+    let mut syntactic_univ: BTreeSet<String> = BTreeSet::new();
     if shape.universal_possible {
         let top = format!("{ns}top");
         out.push_str(&format!(
-            "Declaration(Class(<{top}>))\nEquivalentClasses(<{top}> ObjectSomeValuesFrom(owl:topObjectProperty <{filler}>))\n"
+            "Declaration(Class(<{top}>))\nEquivalentClasses(<{top}> ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> <{filler}>))\n"
         ));
-        probes.insert(top, Probe::Top);
+        probes.insert(top.clone(), Probe::Top);
+        top_probe = Some(top);
+        if text.contains("topObjectProperty") {
+            let mut top_nodes = Vec::new();
+            let mut parser = crate::frontend::sexpr::Parser::new(text);
+            while parser.peek() == Some("Prefix") {
+                if parser.parse().is_err() {
+                    break;
+                }
+            }
+            if parser.next_tok() == Some("Ontology") && parser.next_tok() == Some("(") {
+                while let Some(tok) = parser.peek() {
+                    if tok == ")" {
+                        break;
+                    }
+                    match parser.parse() {
+                        Ok(node @ Node::List(_, _)) => top_nodes.push(node),
+                        Ok(_) => {}
+                        Err(_) => break,
+                    }
+                }
+            }
+            let pref_vec = crate::frontend::fresh_iri::parse_prefixes(text);
+            syntactic_univ = crate::frontend::universal_role::syntactic_universal_object_properties(
+                &top_nodes,
+                &pref_vec,
+            );
+        }
     }
     for (index, token) in properties.iter().enumerate() {
-        let name = public_name(token);
+        let name = resolved_name(token, &prefixes);
+        let is_univ = top_probe.is_some() && syntactic_univ.contains(&name);
         expressions.push(name.clone());
         expressions.push(format!("ObjectInverseOf({name})"));
         let inverse = format!("ObjectInverseOf({token})");
@@ -639,9 +679,19 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
         let wanted = if shape.inverse_free { &both[..1] } else { &both[..] };
         for (offset, expression) in wanted.iter().enumerate() {
             let probe = format!("{ns}some{}", 2 * index + offset);
-            out.push_str(&format!(
-                "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectSomeValuesFrom({expression} <{filler}>))\n"
-            ));
+            if is_univ {
+                // `r ≡ U` (and `r⁻ ≡ U`) holds in every model, so
+                // `P_r ≡ ∃r.Filler ≡ ∃U.Filler ≡ P_top`: link directly to
+                // `P_top` rather than duplicating nominal hub existentials.
+                let top = top_probe.as_deref().unwrap();
+                out.push_str(&format!(
+                    "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> <{top}>)\n"
+                ));
+            } else {
+                out.push_str(&format!(
+                    "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> ObjectSomeValuesFrom({expression} <{filler}>))\n"
+                ));
+            }
             probes.insert(probe, Probe::Some(2 * index + offset));
         }
     }
@@ -693,8 +743,9 @@ pub(super) fn ranges_from_types(
     pairs: &[(usize, String)],
     types: &[[String; 2]],
 ) -> Vec<[String; 2]> {
+    let empty = BTreeMap::new();
     let property_of: BTreeMap<String, usize> =
-        pairs.iter().map(|(index, b)| (public_name(b), *index)).collect();
+        pairs.iter().map(|(index, b)| (resolved_name(b, &empty), *index)).collect();
     let mut ranges = BTreeSet::new();
     for [individual, class] in types {
         if let Some(&index) = property_of.get(individual) {
@@ -961,7 +1012,7 @@ mod tests {
         assert_eq!(probes.expressions, ["urn:r", "ObjectInverseOf(urn:r)", "urn:s", "ObjectInverseOf(urn:s)"]);
         let ns = "http://km.invalid/properties#";
         for line in [
-            format!("EquivalentClasses(<{ns}top> ObjectSomeValuesFrom(owl:topObjectProperty <{ns}filler>))"),
+            format!("EquivalentClasses(<{ns}top> ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> <{ns}filler>))"),
             format!("EquivalentClasses(<{ns}some0> ObjectSomeValuesFrom(<urn:r> <{ns}filler>))"),
             format!("EquivalentClasses(<{ns}some1> ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) <{ns}filler>))"),
         ] {

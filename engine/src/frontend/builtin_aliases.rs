@@ -125,66 +125,82 @@ fn canonicalize_entity_spellings(text: &str, full_names: bool) -> Result<Cow<'_,
             .then_some(body)
     }
 
-    /// Visit the atoms of `node` in logical positions, in document order.
-    fn atoms<'a>(node: &Node<'a>, f: &mut dyn FnMut(&'a str)) {
-        match node {
-            Node::List("Annotation" | "AnnotationAssertion" | "SubAnnotationPropertyOf"
-                | "AnnotationPropertyDomain" | "AnnotationPropertyRange", _) => {}
-            Node::List(_, args) => {
-                for arg in args {
-                    atoms(arg, f);
-                }
-            }
-            Node::Atom(token) => f(token),
-        }
-    }
-
+    let bases: Vec<&str> = prefixes.values().map(String::as_str).collect();
     let mut seen = Seen::default();
-    while parser.peek() != Some(")") {
-        if parser.peek().is_none() {
-            return Err("spelling canonicalization: unterminated Ontology".into());
+    super::iri::for_each_logical_token(text, |token| {
+        let Some(body) = iri_part(token) else { return };
+        if let Some(iri) = body.strip_prefix('<') {
+            let iri = iri.strip_suffix('>').unwrap_or(iri);
+            let scheme_collides = iri
+                .split_once(':')
+                .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p));
+            if scheme_collides || bases.iter().any(|b| iri.starts_with(b)) {
+                seen.full.insert(iri);
+            }
+            return;
         }
-        if let node @ Node::List(_, _) = parser.parse()? {
-            atoms(&node, &mut |token| {
-                let Some(body) = iri_part(token) else { return };
-                if let Some(iri) = body.strip_prefix('<') {
-                    seen.full.insert(iri.strip_suffix('>').unwrap_or(iri));
-                    return;
-                }
-                if seen.spellings.contains_key(body) {
-                    return;
-                }
-                let expansion = body.split_once(':').and_then(|(prefix, local)| {
-                    prefixes.get(prefix).map(|ns| format!("{ns}{local}"))
-                });
-                let id = expansion.map(|iri| {
-                    let next = seen.iris.len() as u32;
-                    let id = *seen.index.entry(iri.clone()).or_insert(next);
-                    if id == next {
-                        seen.iris.push((iri, 0));
-                    }
-                    seen.iris[id as usize].1 += 1;
-                    id
-                });
-                seen.spellings.insert(body, id);
-            });
+        if seen.spellings.contains_key(body) {
+            return;
         }
-    }
+        let expansion = body.split_once(':').and_then(|(prefix, local)| {
+            if local.starts_with("//") {
+                return None;
+            }
+            prefixes.get(prefix).map(|ns| format!("{ns}{local}"))
+        });
+        let id = expansion.map(|iri| {
+            let next = seen.iris.len() as u32;
+            let id = *seen.index.entry(iri.clone()).or_insert(next);
+            if id == next {
+                seen.iris.push((iri, 0));
+            }
+            seen.iris[id as usize].1 += 1;
+            id
+        });
+        seen.spellings.insert(body, id);
+    })
+    .map_err(|e| format!("spelling canonicalization: {e}"))?;
 
     let mut respell: FxHashMap<&str, String> = FxHashMap::default();
+    let mut full_after: FxHashSet<String> = seen.full.iter().map(|s| (*s).to_owned()).collect();
     for (&spelling, id) in &seen.spellings {
         let Some(id) = id else { continue };
         let (iri, count) = &seen.iris[*id as usize];
         if full_names || seen.full.contains(spelling) {
             // `<p:x>` is the IRI `p:x`, not the expansion of `p:x`.
+            full_after.insert(iri.clone());
             respell.insert(spelling, format!("<{iri}>"));
         } else if let Some((name, ns)) = STANDARD.iter().find(|(_, ns)| iri.starts_with(ns)) {
             let standard = format!("{name}:{}", &iri[ns.len()..]);
-            if spelling != standard {
+            if seen.full.contains(standard.as_str()) || seen.full.contains(iri.as_str()) {
+                full_after.insert(iri.clone());
+                respell.insert(spelling, format!("<{iri}>"));
+            } else if spelling != standard {
                 respell.insert(spelling, standard);
             }
         } else if *count > 1 || seen.full.contains(iri.as_str()) {
+            full_after.insert(iri.clone());
             respell.insert(spelling, format!("<{iri}>"));
+        }
+    }
+    // Fixpoint: if a respelled `<iri>` (e.g. `<urn:x#B>` from `a:B` + `b:B`)
+    // has the same spelling text as another abbreviated IRI `urn:x#B` in this
+    // document, respell that abbreviated IRI to its full form too so no
+    // downstream source-level consumer can merge them.
+    loop {
+        let mut changed = false;
+        for (&spelling, id) in &seen.spellings {
+            let Some(id) = id else { continue };
+            let (iri, _) = &seen.iris[*id as usize];
+            let current_spelling = respell.get(spelling).map(String::as_str).unwrap_or(spelling);
+            if !current_spelling.starts_with('<') && full_after.contains(current_spelling) {
+                full_after.insert(iri.clone());
+                respell.insert(spelling, format!("<{iri}>"));
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
         }
     }
     if respell.is_empty() {
@@ -192,36 +208,26 @@ fn canonicalize_entity_spellings(text: &str, full_names: bool) -> Result<Cow<'_,
     }
 
     // Second walk: copy the text, replacing each respelled atom.
-    let mut parser = Parser::new(text);
-    while parser.peek() == Some("Prefix") {
-        parser.parse()?;
-    }
-    parser.next_tok();
-    parser.next_tok();
     let mut out = String::with_capacity(text.len() + respell.len() * 32);
     let mut copied = 0;
     let mut failure: Option<String> = None;
-    while parser.peek() != Some(")") && parser.peek().is_some() {
-        if let node @ Node::List(_, _) = parser.parse()? {
-            atoms(&node, &mut |token| {
-                let Some(body) = iri_part(token) else { return };
-                let Some(replacement) = respell.get(body) else { return };
-                let Some(start) = (body.as_ptr() as usize).checked_sub(text.as_ptr() as usize)
-                else {
-                    failure.get_or_insert("spelling canonicalization: foreign token".into());
-                    return;
-                };
-                let end = start + body.len();
-                if start < copied || text.get(start..end) != Some(body) {
-                    failure.get_or_insert("spelling canonicalization: invalid token range".into());
-                    return;
-                }
-                out.push_str(&text[copied..start]);
-                out.push_str(replacement);
-                copied = end;
-            });
+    super::iri::for_each_logical_token(text, |token| {
+        let Some(body) = iri_part(token) else { return };
+        let Some(replacement) = respell.get(body) else { return };
+        let Some(start) = (body.as_ptr() as usize).checked_sub(text.as_ptr() as usize) else {
+            failure.get_or_insert("spelling canonicalization: foreign token".into());
+            return;
+        };
+        let end = start + body.len();
+        if start < copied || text.get(start..end) != Some(body) {
+            failure.get_or_insert("spelling canonicalization: invalid token range".into());
+            return;
         }
-    }
+        out.push_str(&text[copied..start]);
+        out.push_str(replacement);
+        copied = end;
+    })
+    .map_err(|e| format!("spelling canonicalization: {e}"))?;
     if let Some(failure) = failure {
         return Err(failure);
     }

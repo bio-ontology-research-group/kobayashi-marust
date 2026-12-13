@@ -22,10 +22,14 @@ fn named(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> Option<String>
     if let Some(full) = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
         return (!full.is_empty() && full.contains(':')).then(|| full.to_owned());
     }
-    let (prefix, local) = raw.split_once(':')?;
-    let base = prefixes.get(&format!("{prefix}:"))?;
-    if local.is_empty() || base.len().checked_add(local.len())? > MAX_IRI_BYTES { return None; }
-    Some(format!("{base}{local}"))
+    let (_, local) = raw.split_once(':')?;
+    if local.is_empty() { return None; }
+    let resolved = crate::frontend::iri::resolve_token_with_lookup(
+        raw,
+        |pre| prefixes.get(pre).map(String::as_str),
+    )?;
+    if resolved.len() > MAX_IRI_BYTES { return None; }
+    Some(resolved.into_owned())
 }
 
 /// Every returned IRI denotes the whole class domain in actual NEW:

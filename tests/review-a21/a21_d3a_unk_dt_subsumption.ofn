@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/w3#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/w3a>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:dp))
+  Declaration(Datatype(:mytype))
+  SubClassOf(:A DataSomeValuesFrom(:dp :mytype))
+  SubClassOf(DataSomeValuesFrom(:dp :mytype) :B)
+)

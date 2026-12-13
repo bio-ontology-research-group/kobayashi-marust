@@ -18,7 +18,7 @@
 //! classification per source axiom.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::Path;
 
 use serde::Serialize;
@@ -49,6 +49,27 @@ pub enum Query {
 }
 
 impl Query {
+    /// True iff `self` holds in every OWL 2 DL interpretation (empty ontology).
+    /// Only a tautology may ever be returned with an empty justification.
+    fn is_tautology(&self, iris: &IriResolver) -> bool {
+        match self {
+            Query::Inconsistent => false,
+            Query::Unsatisfiable { class_iri } => {
+                is_bottom_abs(iris.resolve_query(class_iri).as_ref())
+            }
+            Query::SubClass {
+                sub_class,
+                super_class,
+            } => {
+                let sub = iris.resolve_query(sub_class);
+                let sup = iris.resolve_query(super_class);
+                sub.as_ref() == sup.as_ref()
+                    || is_bottom_abs(sub.as_ref())
+                    || is_top_abs(sup.as_ref())
+            }
+        }
+    }
+
     fn entailed_by(&self, classification: &Classification, iris: &IriResolver) -> bool {
         if !classification.consistent {
             // Classical OWL semantics: an inconsistent ontology entails every
@@ -58,91 +79,195 @@ impl Query {
         match self {
             Query::Inconsistent => false,
             Query::Unsatisfiable { class_iri } => {
-                is_bottom(class_iri, iris)
+                let target = iris.resolve_query(class_iri);
+                is_bottom_abs(target.as_ref())
                     || classification
                         .unsatisfiable
                         .iter()
-                        .any(|candidate| same_iri(candidate, class_iri, iris))
+                        .any(|candidate| candidate.as_str() == target.as_ref())
             }
             Query::SubClass {
                 sub_class,
                 super_class,
             } => {
-                same_iri(sub_class, super_class, iris)
-                    || is_bottom(sub_class, iris)
-                    || is_top(super_class, iris)
+                let sub = iris.resolve_query(sub_class);
+                let sup = iris.resolve_query(super_class);
+                sub.as_ref() == sup.as_ref()
+                    || is_bottom_abs(sub.as_ref())
+                    || is_top_abs(sup.as_ref())
                     || classification
                         .unsatisfiable
                         .iter()
-                        .any(|candidate| same_iri(candidate, sub_class, iris))
+                        .any(|candidate| candidate.as_str() == sub.as_ref())
                     || classification.subsumptions.iter().any(|pair| {
-                        same_iri(&pair[0], sub_class, iris) && same_iri(&pair[1], super_class, iris)
+                        pair[0].as_str() == sub.as_ref() && pair[1].as_str() == sup.as_ref()
                     })
             }
         }
     }
 }
 
-fn unbracketed(iri: &str) -> &str {
-    let iri = iri.trim();
-    iri.strip_prefix('<')
-        .and_then(|value| value.strip_suffix('>'))
-        .unwrap_or(iri)
+struct IriResolver {
+    prefixes: BTreeMap<String, String>,
+    /// Full IRIs written verbatim in `<...>` in **class** positions of the
+    /// post-lenient document whose scheme matches a declared or standard prefix
+    /// (such as `Class(<owl:Thing>)` or `Class(<tag:P>)`). Non-class entities
+    /// (object/data/annotation properties, individuals, datatypes, SWRL
+    /// variables) and axioms dropped by lenient mode never enter this set, so
+    /// punned `ObjectProperty(<tag:P>)` or `Variable(<tag:P>)` never hijack a
+    /// class query `tag:P`.
+    verbatim_class_iris: HashSet<String>,
 }
 
-#[derive(Default)]
-struct IriResolver {
-    prefixes: HashMap<String, String>,
+impl Default for IriResolver {
+    fn default() -> Self {
+        IriResolver {
+            prefixes: crate::frontend::iri::standard_prefixes(),
+            verbatim_class_iris: HashSet::new(),
+        }
+    }
 }
 
 impl IriResolver {
-    fn from_preamble(items: &[String]) -> Self {
-        let mut prefixes = HashMap::new();
-        for item in items {
-            let Some(body) = item
-                .strip_prefix("Prefix(")
-                .and_then(|body| body.strip_suffix(')'))
-            else {
-                continue;
+    fn from_source(text: &str) -> Self {
+        let prefixes = crate::frontend::iri::parse_prefixes(text)
+            .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
+        let mut verbatim_class_iris = HashSet::new();
+        let mut parser = Parser::new(text);
+        while parser.peek().is_some() {
+            let Ok(node) = parser.parse() else {
+                break;
             };
-            let Some((prefix, iri)) = body.split_once("=<") else {
-                continue;
-            };
-            if let Some(base) = iri.strip_suffix('>') {
-                prefixes.insert(prefix.to_string(), base.to_string());
+            if let Node::List("Ontology", args) = node {
+                for child in &args {
+                    collect_verbatim_class_iris_axiom(child, &prefixes, &mut verbatim_class_iris);
+                }
             }
         }
-        IriResolver { prefixes }
+        IriResolver {
+            prefixes,
+            verbatim_class_iris,
+        }
     }
 
-    fn resolve<'a>(&self, iri: &'a str) -> Cow<'a, str> {
-        let iri = unbracketed(iri);
-        if let Some(colon) = iri.find(':') {
-            let (prefix, local) = iri.split_at(colon + 1);
-            if let Some(base) = self.prefixes.get(prefix) {
-                return Cow::Owned(format!("{base}{local}"));
+    fn resolve_query<'a>(&self, iri: &'a str) -> Cow<'a, str> {
+        let raw = iri.trim();
+        if let Some(inner) = raw.strip_prefix('<').and_then(|value| value.strip_suffix('>')) {
+            return Cow::Borrowed(inner);
+        }
+        if self.verbatim_class_iris.contains(raw) {
+            return Cow::Borrowed(raw);
+        }
+        crate::frontend::iri::resolve_token_or_self(raw, &self.prefixes)
+    }
+}
+
+fn record_verbatim_class_token(
+    token: &str,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    if let Some(inner) = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+        if inner
+            .split_once(':')
+            .is_some_and(|(p, l)| !l.starts_with("//") && prefixes.contains_key(p))
+        {
+            out.insert(inner.to_owned());
+        }
+    }
+}
+
+fn collect_verbatim_class_iris_expr(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    match node {
+        Node::Atom(tok) => record_verbatim_class_token(tok, prefixes, out),
+        Node::List(head, args) => match *head {
+            "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                for arg in args {
+                    collect_verbatim_class_iris_expr(arg, prefixes, out);
+                }
+            }
+            "ObjectComplementOf" => {
+                if let Some(arg) = args.first() {
+                    collect_verbatim_class_iris_expr(arg, prefixes, out);
+                }
+            }
+            "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
+                if let Some(filler) = args.get(1) {
+                    collect_verbatim_class_iris_expr(filler, prefixes, out);
+                }
+            }
+            "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
+                if let Some(filler) = args.get(2) {
+                    collect_verbatim_class_iris_expr(filler, prefixes, out);
+                }
+            }
+            _ => {}
+        },
+    }
+}
+
+fn collect_verbatim_class_iris_axiom(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    out: &mut HashSet<String>,
+) {
+    let Node::List(head, args) = node else {
+        return;
+    };
+    let ops: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|arg| arg.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "Declaration" => {
+            if let Some(Node::List("Class", class_args)) = ops.first() {
+                if let Some(Node::Atom(tok)) = class_args.first() {
+                    record_verbatim_class_token(tok, prefixes, out);
+                }
             }
         }
-        Cow::Borrowed(iri)
+        "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
+            for op in ops {
+                collect_verbatim_class_iris_expr(op, prefixes, out);
+            }
+        }
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" => {
+            if let Some(ce) = ops.get(1) {
+                collect_verbatim_class_iris_expr(ce, prefixes, out);
+            }
+        }
+        "HasKey" | "ClassAssertion" => {
+            if let Some(ce) = ops.first() {
+                collect_verbatim_class_iris_expr(ce, prefixes, out);
+            }
+        }
+        "DLSafeRule" => {
+            for section in ops {
+                if let Node::List("Body" | "Head", atoms) = section {
+                    for atom in atoms {
+                        if let Node::List("ClassAtom", atom_args) = atom {
+                            if let Some(ce) = atom_args.first() {
+                                collect_verbatim_class_iris_expr(ce, prefixes, out);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
     }
 }
 
-fn same_iri(left: &str, right: &str, iris: &IriResolver) -> bool {
-    iris.resolve(left) == iris.resolve(right)
+fn is_top_abs(abs_iri: &str) -> bool {
+    abs_iri == crate::frontend::iri::OWL_THING_IRI
 }
 
-fn is_top(iri: &str, iris: &IriResolver) -> bool {
-    matches!(
-        iris.resolve(iri).as_ref(),
-        "owl:Thing" | "http://www.w3.org/2002/07/owl#Thing"
-    )
-}
-
-fn is_bottom(iri: &str, iris: &IriResolver) -> bool {
-    matches!(
-        iris.resolve(iri).as_ref(),
-        "owl:Nothing" | "http://www.w3.org/2002/07/owl#Nothing" | "⊥"
-    )
+fn is_bottom_abs(abs_iri: &str) -> bool {
+    abs_iri == crate::frontend::iri::OWL_NOTHING_IRI
 }
 
 #[derive(Clone, Debug)]
@@ -274,8 +399,14 @@ impl From<OrchestrateError> for ExplainError {
 struct SourceDocument {
     top_level: Vec<String>,
     ontology_metadata: Vec<String>,
-    /// Logical source axioms: the deletion candidates.
+    /// Logical source axioms used when rendering candidate subsets during
+    /// minimisation (with lenient conformance repairs applied, NEVER step-6b
+    /// synthetic rewrites).
     axioms: Vec<SourceAxiom>,
+    /// Exact original user `SourceAxiom` corresponding 1-to-1 to `axioms[i]`
+    /// (same length as `axioms`). Every published justification axiom is taken
+    /// from `display_axioms` and verified to be in the original user source.
+    display_axioms: Vec<SourceAxiom>,
     /// Declarations and annotation axioms. They have no logical content, so
     /// they stay in every candidate subset and never enter a justification.
     /// Deleting them made the oracle non-monotone: the input check accepts a
@@ -285,6 +416,14 @@ struct SourceDocument {
     /// justification (2026-12-01 justification suite, regression test
     /// `declarations_are_background_not_deletion_candidates`).
     background: Vec<String>,
+    /// For each index `i` in `axioms`: if `axioms[i]` is `DatatypeDefinition(D R)`,
+    /// holds the resolved IRI of `D`.
+    defined_datatype_of: Vec<Option<String>>,
+    /// For each index `i` in `axioms`: resolved IRIs of all defined datatypes
+    /// referenced by `axioms[i]` (excluding the LHS of `DatatypeDefinition(D R)`).
+    used_datatypes_of: Vec<Vec<String>>,
+    /// True iff any axiom in `axioms` is a `DatatypeDefinition`.
+    has_datatype_defs: bool,
 }
 
 /// Ontology children without logical content (OWL 2 structural spec,
@@ -293,6 +432,7 @@ fn is_background_axiom(head: &str) -> bool {
     matches!(
         head,
         "Declaration"
+            | "Annotation"
             | "AnnotationAssertion"
             | "SubAnnotationPropertyOf"
             | "AnnotationPropertyDomain"
@@ -327,7 +467,7 @@ impl SourceDocument {
         let mut ontology_seen = false;
         while parser.peek().is_some() {
             let node = parser.parse().map_err(ExplainError::Parse)?;
-            match node {
+            match &node {
                 Node::List("Ontology", args) => {
                     if ontology_seen {
                         return Err(ExplainError::Parse(
@@ -352,7 +492,13 @@ impl SourceDocument {
                         }
                     }
                 }
-                other => top_level.push(render_node(&other)),
+                Node::List("Prefix", _) => top_level.push(render_node(&node)),
+                other => {
+                    return Err(ExplainError::Parse(format!(
+                        "unexpected top-level form outside Ontology(...): {}",
+                        render_node(other)
+                    )));
+                }
             }
         }
         if !ontology_seen {
@@ -367,12 +513,76 @@ impl SourceDocument {
                 max_axioms
             )));
         }
+        let (defined_datatype_of, used_datatypes_of, has_datatype_defs) =
+            compute_datatype_def_deps(&top_level, &axioms);
+        let display_axioms = axioms.clone();
         Ok(SourceDocument {
             top_level,
             ontology_metadata,
             axioms,
+            display_axioms,
             background,
+            defined_datatype_of,
+            used_datatypes_of,
+            has_datatype_defs,
         })
+    }
+
+    fn is_datatype_def_mask(&self) -> Vec<bool> {
+        self.defined_datatype_of
+            .iter()
+            .map(Option::is_some)
+            .collect()
+    }
+
+    /// True iff some active axiom references a defined datatype whose
+    /// `DatatypeDefinition` axiom(s) are all inactive. Such a subset is not a
+    /// valid OWL 2 DL ontology (would trigger `InvalidOntology`).
+    fn has_dangling_datatype_def(&self, active: &[bool]) -> bool {
+        if !self.has_datatype_defs {
+            return false;
+        }
+        let active_defs: HashSet<&str> = active
+            .iter()
+            .zip(&self.defined_datatype_of)
+            .filter_map(|(&keep, def)| if keep { def.as_deref() } else { None })
+            .collect();
+        for (&keep, used) in active.iter().zip(&self.used_datatypes_of) {
+            if keep && used.iter().any(|dt| !active_defs.contains(dt.as_str())) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// When branching in the hitting-set tree by turning off one axiom, turn
+    /// off any active axioms whose referenced defined datatype no longer has an
+    /// active `DatatypeDefinition`.
+    fn close_omissions(&self, active: &mut [bool]) {
+        if !self.has_datatype_defs {
+            return;
+        }
+        loop {
+            let active_defs: HashSet<&str> = active
+                .iter()
+                .zip(&self.defined_datatype_of)
+                .filter_map(|(&keep, def)| if keep { def.as_deref() } else { None })
+                .collect();
+            let mut changed = false;
+            for idx in 0..active.len() {
+                if active[idx]
+                    && self.used_datatypes_of[idx]
+                        .iter()
+                        .any(|dt| !active_defs.contains(dt.as_str()))
+                {
+                    active[idx] = false;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
     }
 
     fn render(&self, active: &[bool]) -> String {
@@ -403,6 +613,413 @@ impl SourceDocument {
         out.push_str(")\n");
         out
     }
+
+    /// Render a standalone OWL functional-syntax ontology containing only
+    /// `Prefix(...)` declarations, `Declaration(...)` background axioms (no
+    /// annotations or other content), and the exact `axioms` of a candidate
+    /// justification, for independent self-verification.
+    fn render_standalone_justification(
+        &self,
+        user_background_decls: &[String],
+        axioms: &[SourceAxiom],
+    ) -> String {
+        let mut out = String::new();
+        for item in &self.top_level {
+            out.push_str(item);
+            out.push('\n');
+        }
+        out.push_str("Ontology(\n");
+        for item in &self.ontology_metadata {
+            out.push_str("  ");
+            out.push_str(item);
+            out.push('\n');
+        }
+        for item in user_background_decls {
+            if crate::frontend::sexpr::starts_with_keyword_call(item, "Declaration") {
+                out.push_str("  ");
+                out.push_str(item);
+                out.push('\n');
+            }
+        }
+        for axiom in axioms {
+            out.push_str("  ");
+            out.push_str(&axiom.functional_syntax);
+            out.push('\n');
+        }
+        out.push_str(")\n");
+        out
+    }
+}
+
+fn record_defined_datatype_token(
+    tok: &str,
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    if let Some(iri) = crate::frontend::iri::resolve_token(tok, prefixes) {
+        if defined.contains(iri.as_ref()) {
+            out.insert(iri.into_owned());
+        }
+    }
+}
+
+/// Record any defined datatype IRI appearing as the datatype suffix of a typed
+/// literal (`"..."^^DT`) inside an argument slice.
+fn collect_literal_defined_datatypes(
+    args: &[&Node<'_>],
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    let mut i = 0usize;
+    while i < args.len() {
+        if let Some(Node::Atom("^^")) = args.get(i + 1) {
+            if let Some(Node::Atom(dt)) = args.get(i + 2) {
+                record_defined_datatype_token(dt, prefixes, defined, out);
+                i += 3;
+                continue;
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Collect defined datatype IRIs strictly from OWL 2 `DataRange` positions
+/// (never from Class, ObjectProperty, DataProperty, Individual, or Variable
+/// positions, so valid OWL 2 DL punning never creates spurious dependencies).
+fn collect_datatypes_in_data_range(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    match node {
+        Node::Atom(tok) => record_defined_datatype_token(tok, prefixes, defined, out),
+        Node::List("DataIntersectionOf" | "DataUnionOf" | "DataComplementOf", args) => {
+            for arg in args {
+                collect_datatypes_in_data_range(arg, prefixes, defined, out);
+            }
+        }
+        Node::List("DatatypeRestriction", args) => {
+            if let Some(first) = args.first() {
+                collect_datatypes_in_data_range(first, prefixes, defined, out);
+            }
+            let refs: Vec<&Node<'_>> = args.iter().skip(1).collect();
+            collect_literal_defined_datatypes(&refs, prefixes, defined, out);
+        }
+        Node::List("DataOneOf", args) => {
+            let refs: Vec<&Node<'_>> = args.iter().collect();
+            collect_literal_defined_datatypes(&refs, prefixes, defined, out);
+        }
+        Node::List(_, _) => {}
+    }
+}
+
+fn collect_used_defined_datatypes(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    let Node::List(head, args) = node else {
+        return;
+    };
+    if matches!(
+        *head,
+        "Annotation"
+            | "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Declaration"
+    ) {
+        return;
+    }
+    let logical: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|a| a.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "DatatypeDefinition" => {
+            if let Some(range) = logical.get(1) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataPropertyRange" => {
+            if let Some(range) = logical.get(1) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataRangeAtom" => {
+            if let Some(range) = logical.first() {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+            if logical.len() > 1 {
+                collect_literal_defined_datatypes(&logical[1..], prefixes, defined, out);
+            }
+        }
+        "DataSomeValuesFrom" | "DataAllValuesFrom" => {
+            if logical.len() >= 2 {
+                if let Some(range) = logical.last() {
+                    collect_datatypes_in_data_range(range, prefixes, defined, out);
+                }
+            }
+        }
+        "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
+            if let Some(range) = logical.get(2) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataHasValue"
+        | "DataPropertyAssertion"
+        | "NegativeDataPropertyAssertion"
+        | "DataPropertyAtom"
+        | "BuiltInAtom" => {
+            collect_literal_defined_datatypes(&logical, prefixes, defined, out);
+        }
+        "SubClassOf"
+        | "EquivalentClasses"
+        | "DisjointClasses"
+        | "DisjointUnion"
+        | "ObjectPropertyDomain"
+        | "ObjectPropertyRange"
+        | "DataPropertyDomain"
+        | "ClassAssertion"
+        | "HasKey"
+        | "DLSafeRule"
+        | "Body"
+        | "Head"
+        | "ClassAtom"
+        | "ObjectIntersectionOf"
+        | "ObjectUnionOf"
+        | "ObjectComplementOf"
+        | "ObjectSomeValuesFrom"
+        | "ObjectAllValuesFrom"
+        | "ObjectMinCardinality"
+        | "ObjectMaxCardinality"
+        | "ObjectExactCardinality" => {
+            for arg in logical {
+                collect_used_defined_datatypes(arg, prefixes, defined, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn compute_datatype_def_deps(
+    top_level: &[String],
+    axioms: &[SourceAxiom],
+) -> (Vec<Option<String>>, Vec<Vec<String>>, bool) {
+    let mut header = String::new();
+    for p in top_level {
+        header.push_str(p);
+        header.push('\n');
+    }
+    let prefixes = crate::frontend::iri::parse_prefixes(&header)
+        .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
+    let mut defined_of: Vec<Option<String>> = vec![None; axioms.len()];
+    let mut defined_set: HashSet<String> = HashSet::new();
+    for (i, ax) in axioms.iter().enumerate() {
+        if !ax.functional_syntax.starts_with("DatatypeDefinition(") {
+            continue;
+        }
+        if let Ok(Node::List("DatatypeDefinition", args)) = Parser::new(&ax.functional_syntax).parse()
+        {
+            let ops: Vec<&Node<'_>> = args
+                .iter()
+                .filter(|a| a.head() != Some("Annotation"))
+                .collect();
+            if let Some(tok) = ops.first().and_then(|n| n.as_atom()) {
+                if let Some(iri) = crate::frontend::iri::resolve_token(tok, &prefixes) {
+                    let iri_str = iri.into_owned();
+                    defined_set.insert(iri_str.clone());
+                    defined_of[i] = Some(iri_str);
+                }
+            }
+        }
+    }
+    if defined_set.is_empty() {
+        return (defined_of, vec![Vec::new(); axioms.len()], false);
+    }
+    let mut used_of: Vec<Vec<String>> = vec![Vec::new(); axioms.len()];
+    for (i, ax) in axioms.iter().enumerate() {
+        if let Ok(node) = Parser::new(&ax.functional_syntax).parse() {
+            let mut used = HashSet::new();
+            match &node {
+                Node::List("DatatypeDefinition", args) => {
+                    let ops: Vec<&Node<'_>> = args
+                        .iter()
+                        .filter(|a| a.head() != Some("Annotation"))
+                        .collect();
+                    if let Some(range) = ops.get(1) {
+                        collect_used_defined_datatypes(range, &prefixes, &defined_set, &mut used);
+                    }
+                }
+                _ => collect_used_defined_datatypes(&node, &prefixes, &defined_set, &mut used),
+            }
+            let mut list: Vec<String> = used.into_iter().collect();
+            list.sort();
+            used_of[i] = list;
+        }
+    }
+    (defined_of, used_of, true)
+}
+
+fn render_node_without_annotations(node: &Node<'_>) -> String {
+    match node {
+        Node::Atom(atom) => (*atom).to_string(),
+        Node::List(head, args) => {
+            let mut out = String::from(*head);
+            out.push('(');
+            if *head == "Prefix" && args.iter().all(|a| a.as_atom().is_some()) {
+                for arg in args {
+                    if let Node::Atom(atom) = arg {
+                        out.push_str(atom);
+                    }
+                }
+                out.push(')');
+                return out;
+            }
+            let refs: Vec<&Node<'_>> = args
+                .iter()
+                .filter(|a| a.head() != Some("Annotation"))
+                .collect();
+            let mut index = 0usize;
+            let mut first = true;
+            while index < refs.len() {
+                if !first {
+                    out.push(' ');
+                }
+                first = false;
+                if let Some((glued, used)) = crate::frontend::parse::glue_literal(&refs, index) {
+                    out.push_str(&glued);
+                    index += used;
+                    continue;
+                }
+                out.push_str(&render_node_without_annotations(refs[index]));
+                index += 1;
+            }
+            out.push(')');
+            out
+        }
+    }
+}
+
+fn replace_exact_tokens(text: &str, renames: &[(String, String)]) -> String {
+    if renames.is_empty() {
+        return text.to_string();
+    }
+    let map: BTreeMap<&str, &str> = renames
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let base = text.as_ptr() as usize;
+    let mut edits: Vec<(usize, usize, &str)> = Vec::new();
+    for tok in crate::frontend::sexpr::tokens(text) {
+        if let Some(&repl) = map.get(tok) {
+            let start = tok.as_ptr() as usize - base;
+            edits.push((start, start + tok.len(), repl));
+        }
+    }
+    if edits.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 32 * edits.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        out.push_str(&text[copied..start]);
+        out.push_str(repl);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+fn canonicalize_raw_axiom_for_explain_match(
+    raw_axiom_text: &str,
+    prep: &crate::frontend::lenient::ExplainPreparedSource,
+    prefixes: &BTreeMap<String, String>,
+) -> String {
+    let mut cur = if prep.stripped_annotations {
+        match Parser::new(raw_axiom_text).parse() {
+            Ok(node) => render_node_without_annotations(&node),
+            Err(_) => raw_axiom_text.to_string(),
+        }
+    } else {
+        raw_axiom_text.to_string()
+    };
+    if prep.repaired_pattern_tildes {
+        cur = crate::frontend::lenient::repair_pattern_tildes_in_axiom(&cur, prefixes);
+    }
+    if !prep.bnode_renames.is_empty() {
+        cur = replace_exact_tokens(&cur, &prep.bnode_renames);
+    }
+    if !prep.skolem_renames.is_empty() {
+        cur = replace_exact_tokens(&cur, &prep.skolem_renames);
+    }
+    match Parser::new(&cur).parse() {
+        Ok(node) => render_node(&node),
+        Err(_) => cur,
+    }
+}
+
+/// Map every axiom in `repaired` back to a unique verbatim user `SourceAxiom`
+/// in `raw`. Refuses with `ExplainError::Verification` if any rewritten axiom
+/// cannot be traced back to an actual user axiom (R6).
+fn map_repaired_to_user_axioms(
+    raw: &SourceDocument,
+    repaired: &SourceDocument,
+    prep: &crate::frontend::lenient::ExplainPreparedSource,
+) -> Result<Vec<SourceAxiom>, ExplainError> {
+    let mut header = String::new();
+    for p in &raw.top_level {
+        header.push_str(p);
+        header.push('\n');
+    }
+    let prefixes = crate::frontend::iri::parse_prefixes(&header)
+        .unwrap_or_else(|_| crate::frontend::iri::standard_prefixes());
+    let raw_canon: Vec<String> = raw
+        .axioms
+        .iter()
+        .map(|ax| canonicalize_raw_axiom_for_explain_match(&ax.functional_syntax, prep, &prefixes))
+        .collect();
+    let mut used = vec![false; raw.axioms.len()];
+    let mut mapped = Vec::with_capacity(repaired.axioms.len());
+    let mut cursor = 0usize;
+    for rep in &repaired.axioms {
+        let mut found: Option<usize> = None;
+        for idx in cursor..raw.axioms.len() {
+            if !used[idx]
+                && (raw.axioms[idx].functional_syntax == rep.functional_syntax
+                    || raw_canon[idx] == rep.functional_syntax)
+            {
+                found = Some(idx);
+                cursor = idx + 1;
+                break;
+            }
+        }
+        if found.is_none() {
+            for idx in 0..cursor.min(raw.axioms.len()) {
+                if !used[idx]
+                    && (raw.axioms[idx].functional_syntax == rep.functional_syntax
+                        || raw_canon[idx] == rep.functional_syntax)
+                {
+                    found = Some(idx);
+                    break;
+                }
+            }
+        }
+        let Some(raw_idx) = found else {
+            return Err(ExplainError::Verification(format!(
+                "refused rewritten axiom not present in user source: {}",
+                rep.functional_syntax
+            )));
+        };
+        used[raw_idx] = true;
+        mapped.push(raw.axioms[raw_idx].clone());
+    }
+    Ok(mapped)
 }
 
 /// Canonical functional-syntax spelling of one zero-copy parser node.  The
@@ -414,28 +1031,29 @@ fn render_node(node: &Node<'_>) -> String {
         Node::List(head, args) => {
             let mut out = String::from(*head);
             out.push('(');
+            if *head == "Prefix" && args.iter().all(|a| a.as_atom().is_some()) {
+                for arg in args {
+                    if let Node::Atom(atom) = arg {
+                        out.push_str(atom);
+                    }
+                }
+                out.push(')');
+                return out;
+            }
+            let refs: Vec<&Node<'_>> = args.iter().collect();
             let mut index = 0usize;
             let mut first = true;
-            while index < args.len() {
+            while index < refs.len() {
                 if !first {
                     out.push(' ');
                 }
                 first = false;
-                if let Node::Atom(literal) = &args[index] {
-                    if literal.starts_with('"') {
-                        out.push_str(literal);
-                        if let Some(Node::Atom(suffix)) = args.get(index + 1) {
-                            if suffix.starts_with("^^") || suffix.starts_with('@') {
-                                out.push_str(suffix);
-                                index += 2;
-                                continue;
-                            }
-                        }
-                        index += 1;
-                        continue;
-                    }
+                if let Some((glued, used)) = crate::frontend::parse::glue_literal(&refs, index) {
+                    out.push_str(&glued);
+                    index += used;
+                    continue;
                 }
-                out.push_str(&render_node(&args[index]));
+                out.push_str(&render_node(refs[index]));
                 index += 1;
             }
             out.push(')');
@@ -480,6 +1098,8 @@ where
 /// classification per source axiom.
 fn minimise<F>(
     candidate: &[bool],
+    is_dt_def: &[bool],
+    subset_refused: Option<&std::cell::Cell<bool>>,
     checks: &mut usize,
     max_checks: usize,
     oracle: &mut F,
@@ -488,23 +1108,66 @@ where
     F: FnMut(&[bool]) -> Result<bool, ExplainError>,
 {
     let mut active = candidate.to_vec();
+    let has_dt_defs = is_dt_def.iter().any(|&b| b);
     let active_count = active.iter().filter(|present| **present).count();
     if active_count <= 32 {
-        for index in 0..active.len() {
-            if !active[index] {
-                continue;
+        // Delete non-DatatypeDefinition axioms before DatatypeDefinition axioms
+        // so removing a user of a defined datatype frees its definition for
+        // removal in the second pass (S2a). Only repeat if an earlier deletion
+        // hit `OutOfFragment` (e.g. an unsupported SWRL rule that was removed
+        // later in the same pass); normal ontologies take a single pass.
+        loop {
+            if let Some(flag) = subset_refused {
+                flag.set(false);
             }
-            active[index] = false;
-            let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
-                return Ok(None);
-            };
-            if !entailed {
-                active[index] = true;
+            let mut removed_any = false;
+            for index in 0..active.len() {
+                if !active[index] || (has_dt_defs && is_dt_def[index]) {
+                    continue;
+                }
+                active[index] = false;
+                let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                    return Ok(None);
+                };
+                if entailed {
+                    removed_any = true;
+                } else {
+                    active[index] = true;
+                }
+            }
+            let saw_refusal = subset_refused.is_some_and(|f| f.get());
+            if !removed_any || !saw_refusal {
+                break;
+            }
+        }
+        if has_dt_defs {
+            loop {
+                let mut removed_any = false;
+                for index in 0..active.len() {
+                    if !active[index] || !is_dt_def[index] {
+                        continue;
+                    }
+                    active[index] = false;
+                    let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                        return Ok(None);
+                    };
+                    if entailed {
+                        removed_any = true;
+                    } else {
+                        active[index] = true;
+                    }
+                }
+                if !removed_any {
+                    break;
+                }
             }
         }
         return Ok(Some(active));
     }
 
+    if let Some(flag) = subset_refused {
+        flag.set(false);
+    }
     let mut granularity = 2usize;
     loop {
         let indices: Vec<usize> = active
@@ -536,35 +1199,111 @@ where
             continue;
         }
         if granularity >= indices.len() {
-            return Ok(Some(active));
+            break;
         }
         granularity = (granularity * 2).min(indices.len());
     }
+    if subset_refused.is_some_and(|f| f.get()) {
+        // A chunk trial hit OutOfFragment before a later chunk removed the
+        // unsupported axiom; run a final singleton pass over remaining axioms.
+        loop {
+            if let Some(flag) = subset_refused {
+                flag.set(false);
+            }
+            let mut removed_any = false;
+            for index in 0..active.len() {
+                if !active[index] || (has_dt_defs && is_dt_def[index]) {
+                    continue;
+                }
+                active[index] = false;
+                let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                    return Ok(None);
+                };
+                if entailed {
+                    removed_any = true;
+                } else {
+                    active[index] = true;
+                }
+            }
+            if !removed_any {
+                break;
+            }
+        }
+    }
+    if has_dt_defs {
+        // Final cleanup pass over remaining DatatypeDefinition axioms after
+        // delta debugging removed their users in later chunks.
+        loop {
+            let mut removed_any = false;
+            for index in 0..active.len() {
+                if !active[index] || !is_dt_def[index] {
+                    continue;
+                }
+                active[index] = false;
+                let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                    return Ok(None);
+                };
+                if entailed {
+                    removed_any = true;
+                } else {
+                    active[index] = true;
+                }
+            }
+            if !removed_any {
+                break;
+            }
+        }
+    }
+    Ok(Some(active))
 }
 
-/// Enumerate subset-minimal supports with a deterministic hitting-set tree.
-///
-/// Each entailing branch is minimized by greedy deletion. Greedy deletion is
-/// one-pass subset minimisation because OWL entailment is monotone: if removing
-/// axiom `a` from a superset loses the entailment, no later subset without `a`
-/// can regain it merely by deleting more axioms. To find alternatives, branch
-/// from the pre-minimization candidate once for every axiom in the resulting
-/// support. Every support is classified once more after minimization; a support
-/// is never published when that verification or the minimization budget cannot
-/// complete.
+#[cfg(test)]
 fn enumerate<F>(
     axiom_count: usize,
     max_checks: usize,
     max_justifications: usize,
-    mut oracle: F,
+    oracle: F,
 ) -> Result<Enumeration, ExplainError>
 where
     F: FnMut(&[bool]) -> Result<bool, ExplainError>,
 {
+    let is_dt_def = vec![false; axiom_count];
+    enumerate_with_deps(
+        axiom_count,
+        &is_dt_def,
+        None,
+        None,
+        max_checks,
+        max_justifications,
+        oracle,
+        |_| {},
+    )
+}
+
+fn enumerate_with_deps<F, C>(
+    axiom_count: usize,
+    is_dt_def: &[bool],
+    initial_check: Option<(bool, usize)>,
+    subset_refused: Option<&std::cell::Cell<bool>>,
+    max_checks: usize,
+    max_justifications: usize,
+    mut oracle: F,
+    mut close_child: C,
+) -> Result<Enumeration, ExplainError>
+where
+    F: FnMut(&[bool]) -> Result<bool, ExplainError>,
+    C: FnMut(&mut [bool]),
+{
     let full = vec![true; axiom_count];
-    let mut checks = 0usize;
-    let initially_entailed = checked(&full, &mut checks, max_checks, &mut oracle)?
-        .expect("max_checks is validated before enumeration");
+    let (initially_entailed, mut checks) = match initial_check {
+        Some((entailed, used_checks)) => (entailed, used_checks),
+        None => {
+            let mut checks = 0usize;
+            let entailed = checked(&full, &mut checks, max_checks, &mut oracle)?
+                .expect("max_checks is validated before enumeration");
+            (entailed, checks)
+        }
+    };
     if !initially_entailed {
         return Ok(Enumeration {
             entailed: false,
@@ -598,7 +1337,15 @@ where
             }
         }
 
-        let Some(active) = minimise(&candidate, &mut checks, max_checks, &mut oracle)? else {
+        let Some(active) = minimise(
+            &candidate,
+            is_dt_def,
+            subset_refused,
+            &mut checks,
+            max_checks,
+            &mut oracle,
+        )?
+        else {
             check_limit_reached = true;
             break 'search;
         };
@@ -626,6 +1373,7 @@ where
             if *present {
                 let mut child = candidate.clone();
                 child[index] = false;
+                close_child(&mut child);
                 if seen_candidates.insert(child.clone()) {
                     queue.push_back((child, false));
                 }
@@ -711,62 +1459,287 @@ pub fn explain(
             options.max_source_bytes
         )));
     }
-    super::validate_user_input(ontology)?;
-    let source = std::fs::read_to_string(ontology)?;
-    let document = SourceDocument::parse(&source, options.max_axioms)?;
-    drop(source);
-    let iri_resolver = IriResolver::from_preamble(&document.top_level);
+    // Prepare the user's source once (preserving exact user axioms) and run
+    // the exact same validation + classification retry ladder as `km classify`
+    // (including `KM_LENIENT_SKIP_OPT_REWRITES` and `DROP_BUILTIN_RULES_ENV`)
+    // so `explain` and `classify` always share ONE code path and never disagree.
+    let prepared_input = super::input::prepare(ontology)?;
+    let raw_ofn = std::fs::read_to_string(prepared_input.path())?;
+    if raw_ofn.len() as u64 > options.max_source_bytes {
+        return Err(ExplainError::Limit(format!(
+            "prepared functional source is {} bytes; --max-source-bytes is {}",
+            raw_ofn.len(),
+            options.max_source_bytes
+        )));
+    }
+    let _ = super::prepare_and_validate_user_source(ontology)?;
+
+    // Fast-fail `--max-axioms` before invoking the full classifier whenever no
+    // second-attempt built-in rule drop can reduce the axiom count below the
+    // limit.
+    let may_drop_builtin_rules = crate::frontend::lenient::enabled()
+        && crate::frontend::conformance::tolerate::full_repair()
+        && (raw_ofn.contains("BuiltInAtom") || raw_ofn.contains("DataPropertyAtom"));
+    if !may_drop_builtin_rules {
+        let pre_prep = crate::frontend::lenient::prepare_user_source_for_explain(&raw_ofn)
+            .map_err(|e| ExplainError::Classify(OrchestrateError::from_conformance(e)))?;
+        let _ = SourceDocument::parse(&pre_prep.text, options.max_axioms)?;
+    }
+
+    // Every candidate subset written below is serialized OWL functional syntax,
+    // regardless of the original input syntax or any user `--format` flag.
+    // Restore the caller's `KM_INPUT_FORMAT` on exit so library callers and
+    // unit tests in the same process are never polluted.
+    struct InputFormatGuard(Option<std::ffi::OsString>);
+    impl Drop for InputFormatGuard {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(prev) => std::env::set_var("KM_INPUT_FORMAT", prev),
+                None => std::env::remove_var("KM_INPUT_FORMAT"),
+            }
+        }
+    }
+    let _input_format_guard = InputFormatGuard(std::env::var_os("KM_INPUT_FORMAT"));
+
+    // Run full-ontology classification first through the exact production retry
+    // ladder so we know (a) whether the query is entailed, and (b) whether
+    // `DROP_BUILTIN_RULES_ENV` was needed (e.g. DMDSONT).
+    let (full_evidence, used_drop_builtin_rules) =
+        super::classify_with_evidence_and_retries_detailed(cfg, ontology, false, None)?;
+    let _builtin_drop_guard = used_drop_builtin_rules.then(super::BuiltinRulesDropped::set);
+
+    let full_class = &full_evidence.classification;
+    let full_consistency_only =
+        matches!(query, Query::Inconsistent) && full_evidence.consistency_certified;
+    if full_class.dropped != 0 && !full_consistency_only && full_class.consistent {
+        return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
+            format!(
+                "classification dropped {} clause(s) for the ontology",
+                full_class.dropped
+            ),
+        )));
+    }
+
+    // Build `SourceDocument` from user-axiom-preserving lenient preparation
+    // (NEVER step-6b synthetic rewrites like `value_blind`) and map every kept
+    // axiom back to its exact original user axiom in `raw_ofn` (R6).
+    let explain_prep = crate::frontend::lenient::prepare_user_source_for_explain(&raw_ofn)
+        .map_err(|e| ExplainError::Classify(OrchestrateError::from_conformance(e)))?;
+    if explain_prep.text.len() as u64 > options.max_source_bytes {
+        return Err(ExplainError::Limit(format!(
+            "prepared functional source is {} bytes; --max-source-bytes is {}",
+            explain_prep.text.len(),
+            options.max_source_bytes
+        )));
+    }
+    let iri_resolver = IriResolver::from_source(&explain_prep.text);
+    let initially_entailed = query.entailed_by(full_class, &iri_resolver);
+
+    std::env::set_var("KM_INPUT_FORMAT", "functional");
+    let mut document = SourceDocument::parse(&explain_prep.text, options.max_axioms)?;
+    let raw_doc = SourceDocument::parse(&raw_ofn, usize::MAX)?;
+    let user_background_decls = raw_doc.background.clone();
+    let user_axiom_set: HashSet<String> = raw_doc
+        .axioms
+        .iter()
+        .map(|ax| ax.functional_syntax.clone())
+        .collect();
+    if crate::frontend::lenient::enabled() {
+        document.display_axioms = map_repaired_to_user_axioms(&raw_doc, &document, &explain_prep)?;
+    }
+    drop(raw_doc);
+    drop(raw_ofn);
+    drop(explain_prep);
 
     let candidate = TempPath::new(".explain.ofn");
-    let enumeration = enumerate(
+    let subset_out_of_fragment = std::cell::Cell::new(false);
+    let last_invalid_subset = std::cell::Cell::new(false);
+    let last_undecided_subset = std::cell::Cell::new(false);
+    let verify_candidate = |source_text: String, allow_invalid_subset: bool| -> Result<bool, ExplainError> {
+        last_invalid_subset.set(false);
+        last_undecided_subset.set(false);
+        std::fs::write(candidate.path(), source_text)?;
+        let evidence = match super::classify_with_evidence_and_retries(
+            cfg,
+            candidate.path(),
+            false,
+            None,
+        ) {
+            Ok(evidence) => evidence,
+            Err(OrchestrateError::InvalidOntology(_)) if allow_invalid_subset => {
+                last_invalid_subset.set(true);
+                return Ok(false);
+            }
+            Err(OrchestrateError::OutOfFragment(_)) if allow_invalid_subset => {
+                subset_out_of_fragment.set(true);
+                last_undecided_subset.set(true);
+                return Ok(false);
+            }
+            Err(error) => return Err(ExplainError::Classify(error)),
+        };
+        let classification = evidence.classification;
+        let consistency_only_certificate =
+            matches!(query, Query::Inconsistent) && evidence.consistency_certified;
+        if classification.dropped != 0 && !consistency_only_certificate && classification.consistent {
+            return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
+                format!(
+                    "classification dropped {} clause(s) for an explanation candidate",
+                    classification.dropped
+                ),
+            )));
+        }
+        Ok(query.entailed_by(&classification, &iri_resolver))
+    };
+
+    let is_dt_def = document.is_datatype_def_mask();
+    let enumeration = enumerate_with_deps(
         document.axioms.len(),
+        &is_dt_def,
+        Some((initially_entailed, 1)),
+        Some(&subset_out_of_fragment),
         options.max_checks,
         options.max_justifications,
-        |active| -> Result<bool, ExplainError> {
-            std::fs::write(candidate.path(), document.render(active))?;
-            let evidence = super::classify_with_evidence(cfg, candidate.path())?;
-            let classification = evidence.classification;
-            let consistency_only_certificate =
-                matches!(query, Query::Inconsistent) && evidence.consistency_certified;
-            if classification.dropped != 0 && !consistency_only_certificate {
-                return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
-                    format!(
-                        "classification dropped {} clause(s) for an explanation candidate",
-                        classification.dropped
-                    ),
-                )));
+        |active| {
+            if document.has_dangling_datatype_def(active) {
+                return Ok(false);
             }
-            Ok(query.entailed_by(&classification, &iri_resolver))
+            verify_candidate(document.render(active), true)
         },
+        |child| document.close_omissions(child),
     )?;
 
     let notes = vec![
         "The justification is validated by KM's classification oracle, not by an independent proof checker.",
         "Every returned support was minimized and then reclassified as an exact source subset.",
         "Subset minimality and enumeration are relative to source axiom occurrences and KM's automatic production policy.",
-        "Only self-contained OWL functional syntax and named-class subclass, unsatisfiability, or inconsistency queries are supported.",
+        "Only self-contained OWL ontologies and named-class subclass, unsatisfiability, or inconsistency queries are supported.",
     ];
     let (status, justifications) = if enumeration.entailed {
-        (
-            Status::Entailed,
-            enumeration
-                .justifications
+        let mut verified_justifications: Vec<Justification> =
+            Vec::with_capacity(enumeration.justifications.len());
+        let mut seen_verified: HashSet<Vec<usize>> = HashSet::new();
+        for active in &enumeration.justifications {
+            let mut axioms: Vec<SourceAxiom> = active
                 .iter()
-                .map(|active| {
-                    let axioms: Vec<SourceAxiom> = active
-                        .iter()
-                        .zip(&document.axioms)
-                        .filter_map(|(active, axiom)| active.then_some(axiom.clone()))
-                        .collect();
-                    Justification {
-                        axiom_count: axioms.len(),
-                        verified: true,
-                        subset_minimal: true,
-                        axioms,
+                .zip(&document.display_axioms)
+                .filter_map(|(active, axiom)| active.then_some(axiom.clone()))
+                .collect();
+            if axioms.is_empty() && !query.is_tautology(&iri_resolver) {
+                return Err(ExplainError::Verification(
+                    "refused empty justification for a non-tautological query".into(),
+                ));
+            }
+            for ax in &axioms {
+                if !user_axiom_set.contains(&ax.functional_syntax) {
+                    return Err(ExplainError::Verification(format!(
+                        "refused justification axiom not present in user source: {}",
+                        ax.functional_syntax
+                    )));
+                }
+            }
+            let standalone =
+                document.render_standalone_justification(&user_background_decls, &axioms);
+            if !verify_candidate(standalone, false)? {
+                return Err(ExplainError::Verification(
+                    "self-check failed: standalone justification does not entail the query".into(),
+                ));
+            }
+            // Verify subset minimality directly on the standalone justification by
+            // removing each axiom in turn. `subsetMinimal: true` is ONLY set when
+            // every single-axiom removal has been confirmed non-entailing (or
+            // syntactically requires a remaining DatatypeDefinition in OWL 2 DL);
+            // any undecided (`OutOfFragment`) or unexpected invalid-subset error
+            // sets `subsetMinimal: false`.
+            let mut subset_minimal = true;
+            let mut shrunk = false;
+            let mut idx = 0usize;
+            while idx < axioms.len() {
+                let mut without = Vec::with_capacity(axioms.len() - 1);
+                without.extend_from_slice(&axioms[..idx]);
+                without.extend_from_slice(&axioms[idx + 1..]);
+                let candidate_without =
+                    document.render_standalone_justification(&user_background_decls, &without);
+                match verify_candidate(candidate_without, true) {
+                    Ok(true) => {
+                        axioms = without;
+                        shrunk = true;
+                        idx = 0;
                     }
+                    Ok(false) => {
+                        if last_undecided_subset.get() {
+                            subset_minimal = false;
+                            break;
+                        }
+                        if last_invalid_subset.get() {
+                            let mut without_mask = vec![false; document.axioms.len()];
+                            for kept in &without {
+                                if let Some(pos) = document
+                                    .display_axioms
+                                    .iter()
+                                    .position(|a| a.ordinal == kept.ordinal)
+                                {
+                                    without_mask[pos] = true;
+                                }
+                            }
+                            if !document.has_dangling_datatype_def(&without_mask) {
+                                subset_minimal = false;
+                                break;
+                            }
+                        }
+                        idx += 1;
+                    }
+                    Err(_) => {
+                        subset_minimal = false;
+                        break;
+                    }
+                }
+            }
+            if shrunk {
+                if axioms.is_empty() && !query.is_tautology(&iri_resolver) {
+                    return Err(ExplainError::Verification(
+                        "refused empty justification for a non-tautological query".into(),
+                    ));
+                }
+                let recheck =
+                    document.render_standalone_justification(&user_background_decls, &axioms);
+                if !verify_candidate(recheck, false)? {
+                    return Err(ExplainError::Verification(
+                        "self-check failed: shrunk standalone justification does not entail the query"
+                            .into(),
+                    ));
+                }
+            }
+            let key: Vec<usize> = axioms.iter().map(|ax| ax.ordinal).collect();
+            if seen_verified.insert(key) {
+                verified_justifications.push(Justification {
+                    axiom_count: axioms.len(),
+                    verified: true,
+                    subset_minimal,
+                    axioms,
+                });
+            }
+        }
+        // Drop any strict superset if shrinking produced a subset of another justification.
+        if verified_justifications.len() > 1 {
+            let ord_sets: Vec<HashSet<usize>> = verified_justifications
+                .iter()
+                .map(|j| j.axioms.iter().map(|ax| ax.ordinal).collect())
+                .collect();
+            let keep: Vec<bool> = (0..verified_justifications.len())
+                .map(|i| {
+                    !ord_sets.iter().enumerate().any(|(j, other)| {
+                        j != i && other.len() < ord_sets[i].len() && other.is_subset(&ord_sets[i])
+                    })
                 })
-                .collect(),
-        )
+                .collect();
+            let mut idx = 0usize;
+            verified_justifications.retain(|_| {
+                let k = keep[idx];
+                idx += 1;
+                k
+            });
+        }
+        (Status::Entailed, verified_justifications)
     } else {
         (Status::NotEntailed, Vec::new())
     };
@@ -778,7 +1751,7 @@ pub fn explain(
     let prefix_declarations = document
         .top_level
         .iter()
-        .filter(|item| item.starts_with("Prefix("))
+        .filter(|item| crate::frontend::sexpr::starts_with_keyword_call(item, "Prefix"))
         .cloned()
         .collect();
 
@@ -1010,14 +1983,13 @@ Ontology(
     #[test]
     fn query_resolves_source_prefixes_without_local_name_matching() {
         let _test_env = crate::test_env::write();
-        let iris = IriResolver::from_preamble(&[
-            "Prefix(:=<http://example.org/>)".into(),
-            "Prefix(other:=<http://other.example/>)".into(),
-        ]);
+        let iris = IriResolver::from_source(
+            "Prefix( : = <http://example.org/> )\nPrefix(other:=<http://other.example/>)\nOntology(Declaration(Class(:A)) Declaration(Class(:B)))",
+        );
         let classification = Classification {
             approximate: None,
             consistent: true,
-            subsumptions: vec![[":A".into(), ":B".into()]],
+            subsumptions: vec![["http://example.org/A".into(), "http://example.org/B".into()]],
             unsatisfiable: Vec::new(),
             dropped: 0,
         };
@@ -1026,9 +1998,99 @@ Ontology(
             super_class: "http://example.org/B".into(),
         }
         .entailed_by(&classification, &iris));
+        assert!(Query::SubClass {
+            sub_class: ":A".into(),
+            super_class: ":B".into(),
+        }
+        .entailed_by(&classification, &iris));
         assert!(!Query::SubClass {
             sub_class: "http://other.example/A".into(),
             super_class: "http://example.org/B".into(),
+        }
+        .entailed_by(&classification, &iris));
+    }
+
+    #[test]
+    fn query_isolates_verbatim_user_owl_and_prefixed_full_iris() {
+        let _test_env = crate::test_env::write();
+        let iris = IriResolver::from_source(
+            "Prefix(tag:=<http://ex.org/w19#>)\nOntology(Declaration(Class(<tag:P>)) Declaration(Class(tag:P)) Declaration(Class(<owl:Thing>)) Declaration(Class(<owl:Nothing>)) Declaration(Class(<http://ex.org/A>)))",
+        );
+        let classification = Classification {
+            approximate: None,
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: vec!["tag:P".into()],
+            dropped: 0,
+        };
+        // A24-4a: satisfiable http://ex.org/w19#P is not entailed unsatisfiable by <tag:P>.
+        assert!(!Query::Unsatisfiable {
+            class_iri: "http://ex.org/w19#P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "tag:P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "<tag:P>".into(),
+        }
+        .entailed_by(&classification, &iris));
+        // A24-4b: user <owl:Thing> and <owl:Nothing> are not OWL tautologies.
+        assert!(!Query::SubClass {
+            sub_class: "http://ex.org/A".into(),
+            super_class: "owl:Thing".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(!Query::SubClass {
+            sub_class: "owl:Nothing".into(),
+            super_class: "http://ex.org/A".into(),
+        }
+        .entailed_by(&classification, &iris));
+        // Real OWL built-ins by full IRI remain tautologies.
+        assert!(Query::SubClass {
+            sub_class: "http://ex.org/A".into(),
+            super_class: "http://www.w3.org/2002/07/owl#Thing".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::SubClass {
+            sub_class: "http://www.w3.org/2002/07/owl#Nothing".into(),
+            super_class: "http://ex.org/A".into(),
+        }
+        .entailed_by(&classification, &iris));
+    }
+
+    #[test]
+    fn non_class_verbatim_full_iris_do_not_hijack_prefixed_class_queries() {
+        let _test_env = crate::test_env::write();
+        // D2a/D2b: <tag:P> appears as ObjectProperty and SWRL Variable, never as Class.
+        let iris = IriResolver::from_source(
+            "Prefix(tag:=<http://ex.org/d02#>)\n\
+             Ontology(\n\
+               Declaration(Class(tag:P))\n\
+               Declaration(ObjectProperty(<tag:P>))\n\
+               Declaration(NamedIndividual(<tag:Q>))\n\
+               SubClassOf(tag:P owl:Nothing)\n\
+               DLSafeRule(Body(ClassAtom(tag:P Variable(<tag:P>))) Head(ClassAtom(tag:P Variable(<tag:P>))))\n\
+             )",
+        );
+        let classification = Classification {
+            approximate: None,
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: vec!["http://ex.org/d02#P".into()],
+            dropped: 0,
+        };
+        assert!(Query::Unsatisfiable {
+            class_iri: "tag:P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(Query::Unsatisfiable {
+            class_iri: "http://ex.org/d02#P".into(),
+        }
+        .entailed_by(&classification, &iris));
+        assert!(!Query::Unsatisfiable {
+            class_iri: "<tag:P>".into(),
         }
         .entailed_by(&classification, &iris));
     }
@@ -1065,5 +2127,174 @@ Ontology(
         )
         .unwrap_err();
         assert!(matches!(error, ExplainError::UnsafeRoute(route) if route == "ht_qo"));
+    }
+
+    #[test]
+    fn bottom_glyph_is_not_treated_as_owl_nothing() {
+        let _test_env = crate::test_env::read();
+        assert!(!is_bottom_abs("⊥"));
+        assert!(is_bottom_abs(crate::frontend::iri::OWL_NOTHING_IRI));
+        let iris = IriResolver::from_source(
+            "Prefix(:=<http://ex.org/d2#>)\nOntology(<http://ex.org/d2> Declaration(Class(<⊥>)) Declaration(Class(:B)))",
+        );
+        let empty_cons = Classification {
+            approximate: None,
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: Vec::new(),
+            dropped: 0,
+        };
+        for q in [
+            Query::Unsatisfiable {
+                class_iri: "⊥".into(),
+            },
+            Query::Unsatisfiable {
+                class_iri: "<⊥>".into(),
+            },
+            Query::SubClass {
+                sub_class: "⊥".into(),
+                super_class: ":B".into(),
+            },
+            Query::SubClass {
+                sub_class: "<⊥>".into(),
+                super_class: ":B".into(),
+            },
+        ] {
+            assert!(!q.is_tautology(&iris), "must not be tautology: {q:?}");
+            assert!(!q.entailed_by(&empty_cons, &iris), "must not be entailed: {q:?}");
+        }
+    }
+
+    #[test]
+    fn datatype_definition_deps_and_minimization_never_leave_dangling_def() {
+        let _test_env = crate::test_env::read();
+        let src = "\
+Prefix(:=<http://ex.org/d1#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d1>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Datatype(:SmallInt))
+  Declaration(DataProperty(:p))
+  DatatypeDefinition(:SmallInt DatatypeRestriction(xsd:integer xsd:minInclusive \"0\"^^xsd:integer))
+  DataPropertyRange(:p :SmallInt)
+  SubClassOf(:A :B)
+)";
+        let doc = SourceDocument::parse(src, 16).expect("parse");
+        assert_eq!(doc.axioms.len(), 3);
+        assert!(doc.has_datatype_defs);
+        assert!(doc.has_dangling_datatype_def(&[false, true, true]));
+        assert!(!doc.has_dangling_datatype_def(&[false, false, true]));
+        assert!(!doc.has_dangling_datatype_def(&[true, true, true]));
+
+        let is_dt_def = doc.is_datatype_def_mask();
+        assert_eq!(is_dt_def, vec![true, false, false]);
+        // Oracle rejects any dangling DatatypeDefinition and checks axiom 2.
+        let res = enumerate_with_deps(
+            3,
+            &is_dt_def,
+            None,
+            None,
+            16,
+            1,
+            |active| {
+                assert!(!doc.has_dangling_datatype_def(active), "must never evaluate dangling subset");
+                Ok(active[2])
+            },
+            |child| doc.close_omissions(child),
+        )
+        .expect("enumerate");
+        assert!(res.entailed);
+        assert_eq!(res.justifications, vec![vec![false, false, true]]);
+    }
+
+    #[test]
+    fn map_repaired_to_user_axioms_maps_back_and_refuses_synthetic() {
+        let _test_env = crate::test_env::read();
+        let raw_src = "\
+Prefix(:=<http://ex.org/d5#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/d5>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyDomain(Annotation(rdfs:comment \"d\") :p owl:Nothing)
+  DataPropertyAssertion(:p :a \"hello\")
+)";
+        let raw_doc = SourceDocument::parse(raw_src, 16).unwrap();
+        let prep = crate::frontend::lenient::ExplainPreparedSource {
+            text: "\
+Prefix(:=<http://ex.org/d5#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/d5>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyDomain(:p owl:Nothing)
+  DataPropertyAssertion(:p :a \"hello\")
+)"
+            .into(),
+            bnode_renames: Vec::new(),
+            skolem_renames: Vec::new(),
+            repaired_pattern_tildes: false,
+            stripped_annotations: true,
+        };
+        let rep_doc = SourceDocument::parse(&prep.text, 16).unwrap();
+        let mapped = map_repaired_to_user_axioms(&raw_doc, &rep_doc, &prep).unwrap();
+        assert_eq!(mapped.len(), 2);
+        assert!(mapped[0].functional_syntax.contains("Annotation(rdfs:comment"));
+        assert_eq!(mapped[1].functional_syntax, "DataPropertyAssertion(:p :a \"hello\")");
+
+        // Synthetic axiom not present in user source must be refused cleanly.
+        let synthetic_doc = SourceDocument::parse(
+            "Prefix(:=<http://ex.org/d5#>)\nOntology(ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a))",
+            16,
+        )
+        .unwrap();
+        assert!(matches!(
+            map_repaired_to_user_axioms(&raw_doc, &synthetic_doc, &prep),
+            Err(ExplainError::Verification(_))
+        ));
+    }
+
+    #[test]
+    fn datatype_definition_deps_ignores_punned_non_datatype_positions() {
+        let _test_env = crate::test_env::read();
+        // e01/e02/e03: `:X` is a defined Datatype punned as Individual,
+        // ObjectProperty, DataProperty, and Class. None of those positions
+        // reference `:X` as a DataRange, so omitting DatatypeDefinition(:X ...)
+        // must NOT be treated as a dangling datatype dependency.
+        let src = "\
+Prefix(:=<http://ex.org/w#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w>
+  Declaration(Datatype(:X))
+  Declaration(NamedIndividual(:X))
+  Declaration(ObjectProperty(:X))
+  Declaration(DataProperty(:X))
+  Declaration(Class(:X))
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  DatatypeDefinition(:X DatatypeRestriction(xsd:integer xsd:minInclusive \"0\"^^xsd:integer))
+  ClassAssertion(:A :X)
+  SubClassOf(:A ObjectSomeValuesFrom(:X :B))
+  SubClassOf(:A DataSomeValuesFrom(:X xsd:string))
+  DataPropertyDomain(:X :B)
+  SubClassOf(:X :B)
+  SubClassOf(:A DataSomeValuesFrom(:X :X))
+)";
+        let doc = SourceDocument::parse(src, 32).expect("parse");
+        assert_eq!(doc.axioms.len(), 7);
+        assert!(doc.used_datatypes_of[0].is_empty(), "DatatypeDefinition LHS");
+        assert!(doc.used_datatypes_of[1].is_empty(), "ClassAssertion individual pun");
+        assert!(doc.used_datatypes_of[2].is_empty(), "ObjectSomeValuesFrom OP pun");
+        assert!(doc.used_datatypes_of[3].is_empty(), "DataSomeValuesFrom DP pun");
+        assert!(doc.used_datatypes_of[4].is_empty(), "DataPropertyDomain DP pun");
+        assert!(doc.used_datatypes_of[5].is_empty(), "SubClassOf Class pun");
+        assert_eq!(
+            doc.used_datatypes_of[6],
+            vec!["http://ex.org/w#X".to_string()],
+            "DataSomeValuesFrom DataRange position MUST depend on :X"
+        );
     }
 }

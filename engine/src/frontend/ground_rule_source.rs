@@ -28,7 +28,33 @@ static CACHED_GROUNDED_SOURCE: Mutex<
 fn render(node: &Node<'_>) -> String {
     match node {
         Node::Atom(s) => s.to_string(),
-        Node::List(h,args) => format!("{h}({})", args.iter().map(render).collect::<Vec<_>>().join(" ")),
+        Node::List("Prefix", args) if args.iter().all(|a| a.as_atom().is_some()) => {
+            format!(
+                "Prefix({})",
+                args.iter().filter_map(Node::as_atom).collect::<String>()
+            )
+        }
+        Node::List(h, args) => {
+            let refs: Vec<&Node<'_>> = args.iter().collect();
+            let mut out = format!("{h}(");
+            let mut i = 0;
+            let mut first = true;
+            while i < refs.len() {
+                if !first {
+                    out.push(' ');
+                }
+                first = false;
+                if let Some((glued, used)) = super::parse::glue_literal(&refs, i) {
+                    out.push_str(&glued);
+                    i += used;
+                } else {
+                    out.push_str(&render(refs[i]));
+                    i += 1;
+                }
+            }
+            out.push(')');
+            out
+        }
     }
 }
 
@@ -36,6 +62,7 @@ fn render(node: &Node<'_>) -> String {
 /// that spelling, and with the prefix declarations of `source` that `text`
 /// lacks. Quoted literals are copied unchanged.
 fn respell_as_source(text: &str, source: &str) -> String {
+    let mut prefix_map: std::collections::BTreeMap<String, String> = Default::default();
     let mut prefixes: Vec<(String, String, String)> = Vec::new();
     let mut parser = Parser::new(source);
     while parser.peek() == Some("Prefix") {
@@ -46,6 +73,7 @@ fn respell_as_source(text: &str, source: &str) -> String {
         let Some(definition) = parts.map(|p| p.concat()) else { continue };
         if let Some((prefix, value)) = definition.split_once(":=") {
             if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                prefix_map.insert(prefix.to_string(), iri.to_string());
                 prefixes.push((prefix.to_string(), iri.to_string(), declaration));
             }
         }
@@ -53,21 +81,40 @@ fn respell_as_source(text: &str, source: &str) -> String {
     let mut spelled: std::collections::HashMap<String, Option<String>> = Default::default();
     for token in super::sexpr::tokens(source) {
         if token.starts_with('"') || token.starts_with('<') { continue }
-        let Some((prefix, local)) = token.split_once(':') else { continue };
-        if local.starts_with('=') { continue }
-        let Some((_, ns, _)) = prefixes.iter().find(|(p, _, _)| p == prefix) else { continue };
-        let entry = spelled.entry(format!("{ns}{local}")).or_insert_with(|| Some(token.to_string()));
+        let Some(full) = super::iri::resolve_token(token, &prefix_map) else { continue };
+        let entry = spelled.entry(full.into_owned()).or_insert_with(|| Some(token.to_string()));
         if entry.as_deref() != Some(token) { *entry = None }
     }
-    // An IRI the source also writes in full keeps its full form.
+    // An IRI the source also writes in full keeps its full form, and any
+    // abbreviated spelling `p:x` that collides with a full IRI `<p:x>` keeps
+    // its full form too.
+    let mut full_iris: std::collections::HashSet<&str> = Default::default();
     for token in super::sexpr::tokens(source) {
         if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
+            full_iris.insert(iri);
             if let Some(entry) = spelled.get_mut(iri) { *entry = None }
         }
     }
+    for entry in spelled.values_mut() {
+        if entry.as_deref().is_some_and(|tok| full_iris.contains(tok)) {
+            *entry = None;
+        }
+    }
+    let existing_prefixes = {
+        let mut p = Parser::new(text);
+        let mut declared: std::collections::HashSet<String> = Default::default();
+        while p.peek() == Some("Prefix") {
+            let Ok(Node::List(_, args)) = p.parse() else { break };
+            let Some(parts): Option<Vec<&str>> = args.iter().map(Node::as_atom).collect() else { continue };
+            if let Some((prefix, _)) = parts.concat().split_once(":=") {
+                declared.insert(prefix.to_string());
+            }
+        }
+        declared
+    };
     let mut out = String::with_capacity(text.len());
     for (prefix, _, declaration) in &prefixes {
-        if !text.contains(&format!("Prefix({prefix}:=")) {
+        if !existing_prefixes.contains(prefix.as_str()) {
             out.push_str(declaration);
             out.push('\n');
         }
@@ -416,9 +463,9 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
                     let rendered = match r {
                         Role::Name(n) => source_name(n)?,
                         Role::Inverse(n) => format!("ObjectInverseOf({})", source_name(n)?),
-                        Role::Universal => "owl:topObjectProperty".to_string(),
+                        Role::Universal => "<http://www.w3.org/2002/07/owl#topObjectProperty>".to_string(),
                     };
-                    axioms.push_str(&format!("SubClassOf(owl:Thing ObjectHasSelf({rendered}))\n"));
+                    axioms.push_str(&format!("SubClassOf(<http://www.w3.org/2002/07/owl#Thing> ObjectHasSelf({rendered}))\n"));
                 }
                 Some(axioms)
             };
@@ -433,7 +480,15 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
                     || (!matches!(*head, "Annotation" | "AnnotationAssertion") && args.iter().any(role_relevant))
             }
             let mut context = String::new();
-            if let Some(at) = text.find("Ontology(") { context.push_str(&text[..at]); }
+            let base = text.as_ptr() as usize;
+            let mut toks = super::sexpr::tokens(text).peekable();
+            while let Some(tok) = toks.next() {
+                if tok == "Ontology" && toks.peek() == Some(&"(") {
+                    let at = tok.as_ptr() as usize - base;
+                    context.push_str(&text[..at]);
+                    break;
+                }
+            }
             context.push_str("Ontology(\n");
             let _ = parse::for_each_ontology_child(text, |node| {
                 if role_relevant(node) { context.push_str(&render(node)); context.push('\n'); }
@@ -621,14 +676,14 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
 fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String,String> {
     let role=|r:&Role| match r {
         Role::Name(n)=>name(n), Role::Inverse(n)=>Ok(format!("ObjectInverseOf({})",name(n)?)),
-        Role::Universal=>Ok("owl:topObjectProperty".into()),
+        Role::Universal=>Ok("<http://www.w3.org/2002/07/owl#topObjectProperty>".into()),
     };
     Ok(match c {
-        Concept::Top=>"owl:Thing".into(), Concept::Bottom=>"owl:Nothing".into(),
+        Concept::Top=>"<http://www.w3.org/2002/07/owl#Thing>".into(), Concept::Bottom=>"<http://www.w3.org/2002/07/owl#Nothing>".into(),
         Concept::Name(n)=>name(n)?, Concept::Nominal(n)=>format!("ObjectOneOf({})",name(n)?),
         Concept::Not(c)=>format!("ObjectComplementOf({})",concept(c,name)?),
         Concept::And(cs) => match cs.len() {
-            0 => "owl:Thing".into(),
+            0 => "<http://www.w3.org/2002/07/owl#Thing>".into(),
             1 => concept(cs.iter().next().unwrap(), name)?,
             _ => format!(
                 "ObjectIntersectionOf({})",
@@ -636,7 +691,7 @@ fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String
             ),
         },
         Concept::Or(cs) => match cs.len() {
-            0 => "owl:Nothing".into(),
+            0 => "<http://www.w3.org/2002/07/owl#Nothing>".into(),
             1 => concept(cs.iter().next().unwrap(), name)?,
             _ => format!(
                 "ObjectUnionOf({})",
@@ -780,7 +835,11 @@ DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y)) ObjectPropertyA
 )"#;
         let compiled = compile(source, 16).expect("rule-only constant chain rule compiles");
         assert!(!compiled.text.contains("DLSafeRule("));
-        assert!(compiled.text.contains("ObjectOneOf(:c)"), "{}", compiled.text);
+        assert!(
+            compiled.text.contains("ObjectOneOf(<http://ex.org/t#c>)"),
+            "{}",
+            compiled.text
+        );
         assert!(compiled.text.contains("ObjectPropertyChain("), "{}", compiled.text);
         super::super::conformance::check_source(&compiled.text)
             .expect("compiled source must satisfy OWL 2 DL conformance");
