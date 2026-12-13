@@ -5,8 +5,8 @@ SPARQL_BlankNodeLabel = @{ "_:" ~ SPARQL_PnLocal }
 SPARQL_PnameNs        = @{ SPARQL_PnPrefix? ~ ":" }
 SPARQL_PnameLn        = @{ SPARQL_PnameNs ~ SPARQL_PnLocal }
 
-SPARQL_PnLocal  = @{ (SPARQL_PnCharsU | ASCII_DIGIT) ~ (("." ~ SPARQL_PnChars) | SPARQL_PnChars)* }
-SPARQL_PnPrefix = @{ SPARQL_PnCharsBase ~ (("." ~ SPARQL_PnChars) | SPARQL_PnChars)* }
+SPARQL_PnLocal  = @{ (SPARQL_PnCharsU | ASCII_DIGIT) ~ ("."* ~ SPARQL_PnChars)* }
+SPARQL_PnPrefix = @{ SPARQL_PnCharsBase ~ ("."* ~ SPARQL_PnChars)* }
 
 SPARQL_PnChars     = @{ SPARQL_PnCharsU | "-" | ASCII_DIGIT | "\u{00B7}" | '\u{0300}'..'\u{036F}' | '\u{203F}'..'\u{2040}' }
 SPARQL_PnCharsU    = @{ SPARQL_PnCharsBase | "_" }

@@ -2078,7 +2078,7 @@ fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, Orchest
     // order and messages, one shared parse (see check_user_source).
     match crate::frontend::conformance::check_user_source(&source) {
         Ok(()) => {
-            if prepared.converted_path().is_some() {
+            if !prepared.source_was_functional() {
                 Ok(output_names::SourceAbbrev::identity())
             } else {
                 output_names::SourceAbbrev::from_functional_source(&source)

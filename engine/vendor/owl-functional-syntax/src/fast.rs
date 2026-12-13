@@ -190,10 +190,16 @@ impl<'a> P<'a> {
     fn pn_tail(&self, mut i: usize) -> usize {
         loop {
             match self.ch(i) {
-                Some('.') => match self.ch(i + 1) {
-                    Some(c) if pn_chars(c) => i += 1 + c.len_utf8(),
-                    _ => return i,
-                },
+                Some('.') => {
+                    let mut j = i + 1;
+                    while self.s.get(j) == Some(&b'.') {
+                        j += 1;
+                    }
+                    match self.ch(j) {
+                        Some(c) if pn_chars(c) => i = j + c.len_utf8(),
+                        _ => return i,
+                    }
+                }
                 Some(c) if pn_chars(c) => i += c.len_utf8(),
                 _ => return i,
             }

@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 
 use horned_owl::io::ParserConfiguration;
@@ -48,12 +48,19 @@ pub struct PreparedInput<'a> {
     original: &'a Path,
     converted: Option<TempPath>,
     dropped_annotations: usize,
+    source_format: InputFormat,
 }
 
 impl PreparedInput<'_> {
-    /// The functional-syntax copy, when the input was in another syntax.
+    /// The functional-syntax copy, when the input was converted or BOM-stripped.
     pub fn converted_path(&self) -> Option<&Path> {
         self.converted.as_ref().map(TempPath::path)
+    }
+
+    /// True when the original input syntax was OWL Functional Syntax (even if
+    /// a leading UTF-8 BOM was stripped into a temporary copy).
+    pub fn source_was_functional(&self) -> bool {
+        self.source_format == InputFormat::Functional
     }
 
     pub fn path(&self) -> &Path {
@@ -71,6 +78,139 @@ impl PreparedInput<'_> {
     }
 }
 
+/// Scan past an optional UTF-8 BOM, leading whitespace, and any leading `#`
+/// comment lines (up to 1 MiB) and return `(sample, saw_hash_comment)` where
+/// `sample` holds up to 8 KiB starting at the first significant byte.
+fn read_sniff_sample(path: &Path) -> Result<(String, bool), OrchestrateError> {
+    const MAX_SCAN_BYTES: usize = 1024 * 1024;
+    const SAMPLE_BYTES: usize = 8192;
+    let mut reader = BufReader::new(File::open(path)?);
+    let mut scanned = 0usize;
+    let mut checked_bom = false;
+    let mut saw_hash_comment = false;
+    let mut in_comment = false;
+    let mut sample: Vec<u8> = Vec::new();
+    let mut started = false;
+
+    while scanned < MAX_SCAN_BYTES && sample.len() < SAMPLE_BYTES {
+        let chunk = reader.fill_buf()?;
+        if chunk.is_empty() {
+            break;
+        }
+        let mut idx = 0usize;
+        if !checked_bom {
+            checked_bom = true;
+            if chunk.starts_with(&[0xEF, 0xBB, 0xBF]) {
+                idx = 3;
+            }
+        }
+        if started {
+            let take = (chunk.len() - idx).min(SAMPLE_BYTES - sample.len());
+            sample.extend_from_slice(&chunk[idx..idx + take]);
+            let consumed = idx + take;
+            reader.consume(consumed);
+            scanned += consumed;
+            continue;
+        }
+        while idx < chunk.len() && scanned + idx < MAX_SCAN_BYTES {
+            let b = chunk[idx];
+            if in_comment {
+                idx += 1;
+                if b == b'\n' || b == b'\r' {
+                    in_comment = false;
+                }
+                continue;
+            }
+            if matches!(b, b' ' | b'\t' | b'\r' | b'\n') {
+                idx += 1;
+                continue;
+            }
+            if b == b'#' {
+                saw_hash_comment = true;
+                in_comment = true;
+                idx += 1;
+                continue;
+            }
+            started = true;
+            let take = (chunk.len() - idx).min(SAMPLE_BYTES - sample.len());
+            sample.extend_from_slice(&chunk[idx..idx + take]);
+            idx += take;
+            break;
+        }
+        reader.consume(idx);
+        scanned += idx;
+    }
+
+    Ok((
+        String::from_utf8_lossy(&sample).into_owned(),
+        saw_hash_comment,
+    ))
+}
+
+fn starts_with_turtle_directive(trimmed: &str) -> bool {
+    if let Some(rest) = trimmed
+        .strip_prefix("@prefix")
+        .or_else(|| trimmed.strip_prefix("@base"))
+    {
+        return rest
+            .as_bytes()
+            .first()
+            .is_none_or(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'<'));
+    }
+    let prefix_match = trimmed
+        .get(..6)
+        .is_some_and(|w| w.eq_ignore_ascii_case("prefix"))
+        && trimmed
+            .as_bytes()
+            .get(6)
+            .is_some_and(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'));
+    let base_match = trimmed
+        .get(..4)
+        .is_some_and(|w| w.eq_ignore_ascii_case("base"))
+        && trimmed
+            .as_bytes()
+            .get(4)
+            .is_some_and(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'));
+    prefix_match || base_match
+}
+
+fn looks_like_turtle_iri_start(trimmed: &str) -> bool {
+    let Some(rest) = trimmed.strip_prefix('<') else {
+        return false;
+    };
+    let Some(close) = rest.find('>') else {
+        return false;
+    };
+    let inner = &rest[..close];
+    !inner
+        .bytes()
+        .any(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b'<'))
+        && (inner.is_empty() || inner.contains([':', '/', '#']))
+}
+
+fn is_xml_qname(name: &[u8]) -> bool {
+    let Some(&first) = name.first() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == b'_' || first >= 0x80) {
+        return false;
+    }
+    let mut colons = 0usize;
+    for &b in name {
+        if b == b':' {
+            colons += 1;
+            if colons > 1 {
+                return false;
+            }
+        } else if b.is_ascii_whitespace()
+            || matches!(b, b'/' | b'#' | b'?' | b';' | b'@' | b'<' | b'>' | b'"' | b'\'')
+        {
+            return false;
+        }
+    }
+    name.last() != Some(&b':')
+}
+
 pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     if let Ok(value) = std::env::var("KM_INPUT_FORMAT") {
         if !value.eq_ignore_ascii_case("auto") {
@@ -78,24 +218,21 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
         }
     }
 
-    let mut reader = BufReader::new(File::open(path)?);
-    let prefix = reader.fill_buf()?;
-    let text = String::from_utf8_lossy(&prefix[..prefix.len().min(8192)]);
-    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+    let (sample, saw_hash_comment) = read_sniff_sample(path)?;
+    let trimmed = sample.as_str();
 
     if crate::frontend::sexpr::starts_with_keyword_call(trimmed, "Prefix")
         || crate::frontend::sexpr::starts_with_keyword_call(trimmed, "Ontology")
     {
         return Ok(InputFormat::Functional);
     }
-    if trimmed.starts_with("@prefix")
-        || trimmed.starts_with("@base")
-        || trimmed.starts_with("PREFIX ")
-        || trimmed.starts_with("BASE ")
-    {
+    if starts_with_turtle_directive(trimmed) {
         return Ok(InputFormat::Turtle);
     }
     if trimmed.starts_with('<') {
+        if saw_hash_comment {
+            return Ok(InputFormat::Turtle);
+        }
         if let Some(format) = sniff_xml_root(path)? {
             return Ok(format);
         }
@@ -105,6 +242,12 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
                 _ => InputFormat::RdfXml,
             });
         }
+        if looks_like_turtle_iri_start(trimmed) {
+            return Ok(InputFormat::Turtle);
+        }
+    }
+    if trimmed.starts_with("_:") || trimmed.starts_with('[') {
+        return Ok(InputFormat::Turtle);
     }
 
     match path
@@ -126,9 +269,16 @@ fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> 
     let file = File::open(path)?;
     let mut reader = quick_xml::NsReader::from_reader(BufReader::new(file));
     let mut buf = Vec::new();
+    let mut saw_xml_prolog = false;
     loop {
         buf.clear();
         match reader.read_resolved_event_into(&mut buf) {
+            Ok((_, quick_xml::events::Event::Decl(_)))
+            | Ok((_, quick_xml::events::Event::DocType(_)))
+            | Ok((_, quick_xml::events::Event::Comment(_)))
+            | Ok((_, quick_xml::events::Event::PI(_))) => {
+                saw_xml_prolog = true;
+            }
             Ok((ns, quick_xml::events::Event::Start(ref e)))
             | Ok((ns, quick_xml::events::Event::Empty(ref e))) => {
                 let local = e.local_name();
@@ -160,7 +310,14 @@ fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> 
                 {
                     return Ok(Some(InputFormat::RdfXml));
                 }
-                return Ok(Some(InputFormat::RdfXml));
+                let has_xmlns = e.attributes().flatten().any(|attr| {
+                    let key = attr.key.as_ref();
+                    key == b"xmlns" || key.starts_with(b"xmlns:")
+                });
+                if is_xml_qname(e.name().as_ref()) && (saw_xml_prolog || has_xmlns) {
+                    return Ok(Some(InputFormat::RdfXml));
+                }
+                return Ok(None);
             }
             Ok((_, quick_xml::events::Event::Eof)) => return Ok(None),
             Ok(_) => continue,
@@ -199,24 +356,24 @@ fn is_pn_chars(c: char) -> bool {
 }
 
 fn is_sparql_pn_local(local: &str) -> bool {
-    let mut chars = local.chars().peekable();
+    let mut chars = local.chars();
     let Some(first) = chars.next() else {
         return false;
     };
     if !(is_pn_chars_u(first) || first.is_ascii_digit()) {
         return false;
     }
-    while let Some(c) = chars.next() {
+    let mut last_was_dot = false;
+    for c in chars {
         if c == '.' {
-            match chars.peek().copied() {
-                Some(next) if is_pn_chars(next) => {}
-                _ => return false,
-            }
-        } else if !is_pn_chars(c) {
+            last_was_dot = true;
+        } else if is_pn_chars(c) {
+            last_was_dot = false;
+        } else {
             return false;
         }
     }
-    true
+    !last_was_dot
 }
 
 fn has_ofn_strict_forbidden_iri_char(iri: &str) -> bool {
@@ -230,13 +387,11 @@ fn has_ofn_strict_forbidden_iri_char(iri: &str) -> bool {
 }
 
 fn has_ofn_lenient_forbidden_iri_char(iri: &str) -> bool {
-    iri.chars().any(|c| {
-        c.is_control()
-            || matches!(
-                c,
-                ' ' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\'
-            )
-    })
+    // Inside `<...>` in OFN lenient mode, only `>` (which would close the IRI
+    // token and allow syntax injection) and control characters (including CR/LF)
+    // break single-line `<[^>]*>` tokenization. Spaces, `{`, `}`, `|`, `^`, `\`,
+    // `` ` ``, `"`, and `<` serialize losslessly and match `.ofn` lenient mode.
+    iri.chars().any(|c| c.is_control() || c == '>')
 }
 
 fn is_safe_iri_for_ofn(iri: &str, lenient: bool) -> bool {
@@ -505,10 +660,25 @@ fn prepare_with_format(
     format: InputFormat,
 ) -> Result<PreparedInput<'_>, OrchestrateError> {
     if format == InputFormat::Functional {
+        let mut file = File::open(path)?;
+        let mut bom = [0u8; 3];
+        let n = file.read(&mut bom)?;
+        if n == 3 && bom == [0xEF, 0xBB, 0xBF] {
+            let output = TempPath::new(".input.ofn");
+            let mut dst = File::create(output.path())?;
+            std::io::copy(&mut file, &mut dst)?;
+            return Ok(PreparedInput {
+                original: path,
+                converted: Some(output),
+                dropped_annotations: 0,
+                source_format: format,
+            });
+        }
         return Ok(PreparedInput {
             original: path,
             converted: None,
             dropped_annotations: 0,
+            source_format: format,
         });
     }
 
@@ -530,6 +700,10 @@ fn prepare_with_format(
             write_functional(mapped, None)?
         }
         InputFormat::RdfXml | InputFormat::Turtle => {
+            if format == InputFormat::Turtle && reader.fill_buf()?.starts_with(&[0xEF, 0xBB, 0xBF])
+            {
+                reader.consume(3);
+            }
             let rdf_format = match format {
                 InputFormat::RdfXml => oxrdfio::RdfFormat::RdfXml,
                 InputFormat::Turtle => oxrdfio::RdfFormat::Turtle,
@@ -572,6 +746,7 @@ fn prepare_with_format(
         original: path,
         converted: Some(converted),
         dropped_annotations,
+        source_format: format,
     })
 }
 
@@ -594,11 +769,14 @@ pub fn functional_prefix_head(path: &Path) -> Result<String, OrchestrateError> {
         head.extend_from_slice(chunk);
         reader.consume(taken);
         let text = String::from_utf8_lossy(&head);
-        if let Some(at) = ontology_keyword(&text) {
-            return Ok(text[..at].to_string());
+        let stripped = text.trim_start_matches('\u{feff}');
+        if let Some(at) = ontology_keyword(stripped) {
+            return Ok(stripped[..at].to_string());
         }
     }
-    Ok(String::from_utf8_lossy(&head).into_owned())
+    Ok(String::from_utf8_lossy(&head)
+        .trim_start_matches('\u{feff}')
+        .to_string())
 }
 
 /// Byte offset of the first `Ontology(` token outside IRIs, literals, and comments.

@@ -219,7 +219,7 @@ fn rule<'a>(
             None => Vec::new(),
         };
         let range = match ranges.as_slice() {
-            [] => "rdfs:Literal".to_string(),
+            [] => "<http://www.w3.org/2000/01/rdf-schema#Literal>".to_string(),
             [one] => one.to_string(),
             many => format!("DataIntersectionOf({})", many.join(" ")),
         };
@@ -422,7 +422,10 @@ mod tests {
             Head(ClassAtom(:C Variable(<urn:x>))))"), "{out}");
         let plain = rewritten("DLSafeRule(Body(DataPropertyAtom(:p Variable(<urn:x>) Variable(<urn:v>))) \
             Head(ClassAtom(:C Variable(<urn:x>))))");
-        assert!(plain.contains("DataSomeValuesFrom(:p rdfs:Literal)"), "{plain}");
+        assert!(
+            plain.contains("DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>)"),
+            "{plain}"
+        );
     }
 
     #[test]
