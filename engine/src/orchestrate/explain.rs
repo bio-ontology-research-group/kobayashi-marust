@@ -651,26 +651,159 @@ impl SourceDocument {
     }
 }
 
-fn collect_used_defined_datatypes(
+fn record_defined_datatype_token(
+    tok: &str,
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    if let Some(iri) = crate::frontend::iri::resolve_token(tok, prefixes) {
+        if defined.contains(iri.as_ref()) {
+            out.insert(iri.into_owned());
+        }
+    }
+}
+
+/// Record any defined datatype IRI appearing as the datatype suffix of a typed
+/// literal (`"..."^^DT`) inside an argument slice.
+fn collect_literal_defined_datatypes(
+    args: &[&Node<'_>],
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    let mut i = 0usize;
+    while i < args.len() {
+        if let Some(Node::Atom("^^")) = args.get(i + 1) {
+            if let Some(Node::Atom(dt)) = args.get(i + 2) {
+                record_defined_datatype_token(dt, prefixes, defined, out);
+                i += 3;
+                continue;
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Collect defined datatype IRIs strictly from OWL 2 `DataRange` positions
+/// (never from Class, ObjectProperty, DataProperty, Individual, or Variable
+/// positions, so valid OWL 2 DL punning never creates spurious dependencies).
+fn collect_datatypes_in_data_range(
     node: &Node<'_>,
     prefixes: &BTreeMap<String, String>,
     defined: &HashSet<String>,
     out: &mut HashSet<String>,
 ) {
     match node {
-        Node::Atom(tok) => {
-            if let Some(iri) = crate::frontend::iri::resolve_token(tok, prefixes) {
-                if defined.contains(iri.as_ref()) {
-                    out.insert(iri.into_owned());
+        Node::Atom(tok) => record_defined_datatype_token(tok, prefixes, defined, out),
+        Node::List("DataIntersectionOf" | "DataUnionOf" | "DataComplementOf", args) => {
+            for arg in args {
+                collect_datatypes_in_data_range(arg, prefixes, defined, out);
+            }
+        }
+        Node::List("DatatypeRestriction", args) => {
+            if let Some(first) = args.first() {
+                collect_datatypes_in_data_range(first, prefixes, defined, out);
+            }
+            let refs: Vec<&Node<'_>> = args.iter().skip(1).collect();
+            collect_literal_defined_datatypes(&refs, prefixes, defined, out);
+        }
+        Node::List("DataOneOf", args) => {
+            let refs: Vec<&Node<'_>> = args.iter().collect();
+            collect_literal_defined_datatypes(&refs, prefixes, defined, out);
+        }
+        Node::List(_, _) => {}
+    }
+}
+
+fn collect_used_defined_datatypes(
+    node: &Node<'_>,
+    prefixes: &BTreeMap<String, String>,
+    defined: &HashSet<String>,
+    out: &mut HashSet<String>,
+) {
+    let Node::List(head, args) = node else {
+        return;
+    };
+    if matches!(
+        *head,
+        "Annotation"
+            | "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Declaration"
+    ) {
+        return;
+    }
+    let logical: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|a| a.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "DatatypeDefinition" => {
+            if let Some(range) = logical.get(1) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataPropertyRange" => {
+            if let Some(range) = logical.get(1) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataRangeAtom" => {
+            if let Some(range) = logical.first() {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+            if logical.len() > 1 {
+                collect_literal_defined_datatypes(&logical[1..], prefixes, defined, out);
+            }
+        }
+        "DataSomeValuesFrom" | "DataAllValuesFrom" => {
+            if logical.len() >= 2 {
+                if let Some(range) = logical.last() {
+                    collect_datatypes_in_data_range(range, prefixes, defined, out);
                 }
             }
         }
-        Node::List("Annotation", _) => {}
-        Node::List(_, args) => {
-            for arg in args {
+        "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
+            if let Some(range) = logical.get(2) {
+                collect_datatypes_in_data_range(range, prefixes, defined, out);
+            }
+        }
+        "DataHasValue"
+        | "DataPropertyAssertion"
+        | "NegativeDataPropertyAssertion"
+        | "DataPropertyAtom"
+        | "BuiltInAtom" => {
+            collect_literal_defined_datatypes(&logical, prefixes, defined, out);
+        }
+        "SubClassOf"
+        | "EquivalentClasses"
+        | "DisjointClasses"
+        | "DisjointUnion"
+        | "ObjectPropertyDomain"
+        | "ObjectPropertyRange"
+        | "DataPropertyDomain"
+        | "ClassAssertion"
+        | "HasKey"
+        | "DLSafeRule"
+        | "Body"
+        | "Head"
+        | "ClassAtom"
+        | "ObjectIntersectionOf"
+        | "ObjectUnionOf"
+        | "ObjectComplementOf"
+        | "ObjectSomeValuesFrom"
+        | "ObjectAllValuesFrom"
+        | "ObjectMinCardinality"
+        | "ObjectMaxCardinality"
+        | "ObjectExactCardinality" => {
+            for arg in logical {
                 collect_used_defined_datatypes(arg, prefixes, defined, out);
             }
         }
+        _ => {}
     }
 }
 
@@ -1476,9 +1609,11 @@ pub fn explain(
         "Only self-contained OWL ontologies and named-class subclass, unsatisfiability, or inconsistency queries are supported.",
     ];
     let (status, justifications) = if enumeration.entailed {
-        let mut verified_justifications = Vec::with_capacity(enumeration.justifications.len());
+        let mut verified_justifications: Vec<Justification> =
+            Vec::with_capacity(enumeration.justifications.len());
+        let mut seen_verified: HashSet<Vec<usize>> = HashSet::new();
         for active in &enumeration.justifications {
-            let axioms: Vec<SourceAxiom> = active
+            let mut axioms: Vec<SourceAxiom> = active
                 .iter()
                 .zip(&document.display_axioms)
                 .filter_map(|(active, axiom)| active.then_some(axiom.clone()))
@@ -1503,11 +1638,76 @@ pub fn explain(
                     "self-check failed: standalone justification does not entail the query".into(),
                 ));
             }
-            verified_justifications.push(Justification {
-                axiom_count: axioms.len(),
-                verified: true,
-                subset_minimal: true,
-                axioms,
+            // Verify subset minimality directly on the standalone justification by
+            // removing each axiom in turn. `subsetMinimal: true` is ONLY set when
+            // every single-axiom removal has been confirmed non-entailing.
+            let mut subset_minimal = true;
+            let mut shrunk = false;
+            let mut idx = 0usize;
+            while idx < axioms.len() {
+                let mut without = Vec::with_capacity(axioms.len() - 1);
+                without.extend_from_slice(&axioms[..idx]);
+                without.extend_from_slice(&axioms[idx + 1..]);
+                let candidate_without =
+                    document.render_standalone_justification(&user_background_decls, &without);
+                match verify_candidate(candidate_without, true) {
+                    Ok(true) => {
+                        axioms = without;
+                        shrunk = true;
+                        idx = 0;
+                    }
+                    Ok(false) => {
+                        idx += 1;
+                    }
+                    Err(_) => {
+                        subset_minimal = false;
+                        break;
+                    }
+                }
+            }
+            if shrunk {
+                if axioms.is_empty() && !query.is_tautology(&iri_resolver) {
+                    return Err(ExplainError::Verification(
+                        "refused empty justification for a non-tautological query".into(),
+                    ));
+                }
+                let recheck =
+                    document.render_standalone_justification(&user_background_decls, &axioms);
+                if !verify_candidate(recheck, false)? {
+                    return Err(ExplainError::Verification(
+                        "self-check failed: shrunk standalone justification does not entail the query"
+                            .into(),
+                    ));
+                }
+            }
+            let key: Vec<usize> = axioms.iter().map(|ax| ax.ordinal).collect();
+            if seen_verified.insert(key) {
+                verified_justifications.push(Justification {
+                    axiom_count: axioms.len(),
+                    verified: true,
+                    subset_minimal,
+                    axioms,
+                });
+            }
+        }
+        // Drop any strict superset if shrinking produced a subset of another justification.
+        if verified_justifications.len() > 1 {
+            let ord_sets: Vec<HashSet<usize>> = verified_justifications
+                .iter()
+                .map(|j| j.axioms.iter().map(|ax| ax.ordinal).collect())
+                .collect();
+            let keep: Vec<bool> = (0..verified_justifications.len())
+                .map(|i| {
+                    !ord_sets.iter().enumerate().any(|(j, other)| {
+                        j != i && other.len() < ord_sets[i].len() && other.is_subset(&ord_sets[i])
+                    })
+                })
+                .collect();
+            let mut idx = 0usize;
+            verified_justifications.retain(|_| {
+                let k = keep[idx];
+                idx += 1;
+                k
             });
         }
         (Status::Entailed, verified_justifications)
@@ -2026,5 +2226,46 @@ Ontology(<http://ex.org/d5>
             map_repaired_to_user_axioms(&raw_doc, &synthetic_doc, &prep),
             Err(ExplainError::Verification(_))
         ));
+    }
+
+    #[test]
+    fn datatype_definition_deps_ignores_punned_non_datatype_positions() {
+        let _test_env = crate::test_env::read();
+        // e01/e02/e03: `:X` is a defined Datatype punned as Individual,
+        // ObjectProperty, DataProperty, and Class. None of those positions
+        // reference `:X` as a DataRange, so omitting DatatypeDefinition(:X ...)
+        // must NOT be treated as a dangling datatype dependency.
+        let src = "\
+Prefix(:=<http://ex.org/w#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w>
+  Declaration(Datatype(:X))
+  Declaration(NamedIndividual(:X))
+  Declaration(ObjectProperty(:X))
+  Declaration(DataProperty(:X))
+  Declaration(Class(:X))
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  DatatypeDefinition(:X DatatypeRestriction(xsd:integer xsd:minInclusive \"0\"^^xsd:integer))
+  ClassAssertion(:A :X)
+  SubClassOf(:A ObjectSomeValuesFrom(:X :B))
+  SubClassOf(:A DataSomeValuesFrom(:X xsd:string))
+  DataPropertyDomain(:X :B)
+  SubClassOf(:X :B)
+  SubClassOf(:A DataSomeValuesFrom(:X :X))
+)";
+        let doc = SourceDocument::parse(src, 32).expect("parse");
+        assert_eq!(doc.axioms.len(), 7);
+        assert!(doc.used_datatypes_of[0].is_empty(), "DatatypeDefinition LHS");
+        assert!(doc.used_datatypes_of[1].is_empty(), "ClassAssertion individual pun");
+        assert!(doc.used_datatypes_of[2].is_empty(), "ObjectSomeValuesFrom OP pun");
+        assert!(doc.used_datatypes_of[3].is_empty(), "DataSomeValuesFrom DP pun");
+        assert!(doc.used_datatypes_of[4].is_empty(), "DataPropertyDomain DP pun");
+        assert!(doc.used_datatypes_of[5].is_empty(), "SubClassOf Class pun");
+        assert_eq!(
+            doc.used_datatypes_of[6],
+            vec!["http://ex.org/w#X".to_string()],
+            "DataSomeValuesFrom DataRange position MUST depend on :X"
+        );
     }
 }
