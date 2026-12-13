@@ -263,6 +263,39 @@ fn a32_s1_s6_s7_s8_s11_s12_builtin_properties_plainliteral_and_turtle_witnesses(
             "S12 {args:?}: {j}"
         );
     }
+
+    // S12 multi-header regression (BioPortal WIKIPATHWAYS.owl): two `rdf:type owl:Ontology`
+    // subjects where the first carries `owl:versionIRI` must consume the `owl:versionIRI`
+    // triple cleanly without leaving an unmapped simple triple.
+    let td_s12 = std::env::temp_dir().join(format!("km_r6_s12_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&td_s12);
+    let multi_ont = td_s12.join("multi_ontology_viri.ttl");
+    std::fs::write(
+        &multi_ont,
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\
+         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+         <http://ex.org/wp#> a owl:Ontology ; owl:versionIRI <http://ex.org/wp.owl> .\n\
+         <http://ex.org/wpTypes#> a owl:Ontology .\n\
+         <http://ex.org/wp#A> a owl:Class ; rdfs:subClassOf <http://ex.org/wp#B> .\n\
+         <http://ex.org/wp#B> a owl:Class .\n",
+    )
+    .unwrap();
+    for args in [
+        &["classify", "--iris", "full"][..],
+        &["classify", "--lenient", "--unknown-datatypes=free", "--iris", "full"][..],
+    ] {
+        let j = km_json(args, &multi_ont);
+        assert_eq!(j["consistent"], true, "S12 multi-ont {args:?}: {j}");
+        assert_eq!(
+            json_pair_set(&j, "subsumptions"),
+            BTreeSet::from([(
+                "http://ex.org/wp#A".to_string(),
+                "http://ex.org/wp#B".to_string(),
+            )]),
+            "S12 multi-ont {args:?}: {j}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&td_s12);
 }
 
 #[test]

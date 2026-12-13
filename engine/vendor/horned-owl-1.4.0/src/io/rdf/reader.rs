@@ -878,9 +878,11 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         //[ *:x owl:versionIRI *:y .]
         let mut iri: Option<IRI<_>> = None;
         let mut viri: Option<IRI<_>> = None;
+        let mut onto_iris: BTreeSet<IRI<_>> = BTreeSet::new();
         let triples = std::mem::take(&mut self.simple);
         for t in &triples {
             if let [Term::Iri(s), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] = t.triple() {
+                onto_iris.insert(s.clone());
                 iri = Some(s.clone());
             }
         }
@@ -888,7 +890,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             match t.triple() {
                 [Term::Iri(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] => {}
                 [Term::Iri(s), Term::OWL(VOWL::VersionIRI), Term::Iri(ob)]
-                    if iri.as_ref() == Some(s) =>
+                    if onto_iris.contains(s) =>
                 {
                     viri = Some(ob.clone());
                 }
