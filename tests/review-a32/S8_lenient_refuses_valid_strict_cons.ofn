@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/f3#>)
+Ontology(<http://ex.org/f3>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyAssertion(:dp :a "1")
+  NegativeObjectPropertyAssertion(<http://www.w3.org/2002/07/owl#bottomObjectProperty> :a :b)
+)

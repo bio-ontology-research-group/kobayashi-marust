@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!DOCTYPE rdf:RDF [
+  <!ENTITY b0 "lololololo">
+  <!ENTITY b1 "&b0;&b0;&b0;&b0;&b0;&b0;&b0;&b0;&b0;&b0;">
+  <!ENTITY b2 "&b1;&b1;&b1;&b1;&b1;&b1;&b1;&b1;&b1;&b1;">
+  <!ENTITY b3 "&b2;&b2;&b2;&b2;&b2;&b2;&b2;&b2;&b2;&b2;">
+  <!ENTITY b4 "&b3;&b3;&b3;&b3;&b3;&b3;&b3;&b3;&b3;&b3;">
+  <!ENTITY b5 "&b4;&b4;&b4;&b4;&b4;&b4;&b4;&b4;&b4;&b4;">
+  <!ENTITY b6 "&b5;&b5;&b5;&b5;&b5;&b5;&b5;&b5;&b5;&b5;">
+  <!ENTITY b7 "&b6;&b6;&b6;&b6;&b6;&b6;&b6;&b6;&b6;&b6;">
+  <!ENTITY b8 "&b7;&b7;&b7;&b7;&b7;&b7;&b7;&b7;&b7;&b7;">
+  <!ENTITY b9 "&b8;&b8;&b8;&b8;&b8;&b8;&b8;&b8;&b8;&b8;">
+]>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+  <owl:Ontology rdf:about="http://ex.org/rdfbl"/>
+  <owl:Class rdf:about="http://ex.org/rdfbl#A"><rdfs:label>&b9;</rdfs:label></owl:Class>
+</rdf:RDF>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Ontology [
+  <!ENTITY clash "<ClassAssertion><Class IRI='http://www.w3.org/2002/07/owl#Nothing'/><NamedIndividual IRI='http://ex.org/t#a'/></ClassAssertion>">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/t">
+  <Declaration><NamedIndividual IRI="http://ex.org/t#a"/></Declaration>
+  &clash;
+</Ontology>

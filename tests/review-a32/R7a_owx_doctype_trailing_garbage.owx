@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Ontology [ <!ENTITY x "http://ex.org/t#"> ] GARBAGE_HERE >
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/t">
+  <Declaration><Class IRI="&x;A"/></Declaration>
+  <Declaration><Class IRI="&x;B"/></Declaration>
+  <SubClassOf><Class IRI="&x;A"/><Class IRI="&x;B"/></SubClassOf>
+</Ontology>

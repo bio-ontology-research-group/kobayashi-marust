@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Ontology [
+  <!ATTLIST Literal datatypeIRI CDATA "http://www.w3.org/2001/XMLSchema#integer">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/t" >
+  <Declaration><DataProperty IRI="http://ex.org/t#p"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/t#a"/></Declaration>
+  <FunctionalDataProperty><DataProperty IRI="http://ex.org/t#p"/></FunctionalDataProperty>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/t#p"/><NamedIndividual IRI="http://ex.org/t#a"/><Literal>01</Literal></DataPropertyAssertion>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/t#p"/><NamedIndividual IRI="http://ex.org/t#a"/><Literal>1</Literal></DataPropertyAssertion>
+</Ontology>

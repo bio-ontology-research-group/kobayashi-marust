@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/d1#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/d1>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Datatype(:SmallInt))
+  Declaration(DataProperty(:p))
+  DatatypeDefinition(:SmallInt DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer))
+  DataPropertyRange(:p :SmallInt)
+  SubClassOf(:A :B)
+)

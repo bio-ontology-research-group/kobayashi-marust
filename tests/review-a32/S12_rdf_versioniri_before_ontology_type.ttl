@@ -1,0 +1,7 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <http://ex.org/e6e#> .
+<http://ex.org/e6e> owl:versionIRI <http://ex.org/e6e/v1> .
+<http://ex.org/e6e> a owl:Ontology .
+:A a owl:Class ; rdfs:subClassOf :B .
+:B a owl:Class .

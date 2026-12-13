@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Ontology [ <!ENTITY x "http://ex.org/t#"> ]>
+<!DOCTYPE Ontology [ <!ENTITY y "http://ex.org/t#"> ]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/t">
+  <Declaration><Class IRI="&x;A"/></Declaration>
+  <Declaration><Class IRI="&y;B"/></Declaration>
+  <SubClassOf><Class IRI="&x;A"/><Class IRI="&y;B"/></SubClassOf>
+</Ontology>
