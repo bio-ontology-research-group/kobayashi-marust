@@ -301,12 +301,12 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
     let f7_hash = temp_file(
         "r7_hash_base_hash_rel",
         "owx",
-        br#"<?xml version="1.0"?>
+        br##"<?xml version="1.0"?>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" xml:base="http://ex.org/r7h#" ontologyIRI="http://ex.org/r7h">
   <Declaration><Class IRI="#A"/></Declaration>
   <Declaration><Class IRI="#B"/></Declaration>
   <SubClassOf><Class IRI="#A"/><Class IRI="#B"/></SubClassOf>
-</Ontology>"#,
+</Ontology>"##,
     );
     let _c7h = Cleanup(f7_hash.clone());
     let j7h = km_json(&["classify", "--iris", "full"], &f7_hash);
