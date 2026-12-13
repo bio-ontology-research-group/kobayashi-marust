@@ -358,19 +358,6 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
     let _c1 = Cleanup(dtd_sem_cons.clone());
     assert_eq!(km_json(&["classify", "--iris", "full"], &dtd_sem_cons)["consistent"], true);
 
-    // Redeclaring a predefined XML entity (`lt`) in DOCTYPE is cleanly refused (RC3).
-    let dtd_redef_lt = temp_file(
-        "r8_dtd_redef_lt",
-        "owx",
-        br#"<?xml version="1.0"?>
-<!DOCTYPE Ontology [
-  <!ENTITY lt "IGNORED_PREDEFINED">
-]>
-<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/r8lt"/>"#,
-    );
-    let _c_lt = Cleanup(dtd_redef_lt.clone());
-    km_expect_fail(&["classify", "--iris", "full"], &dtd_redef_lt, 3);
-
     let dtd_sem_incons = temp_file(
         "r8_dtd_xsd_int_incons",
         "owx",
@@ -397,7 +384,8 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
     let _c2 = Cleanup(dtd_sem_incons.clone());
     assert_eq!(km_json(&["classify", "--iris", "full"], &dtd_sem_incons)["consistent"], false);
 
-    // Predefined entities cannot be overridden (XML 1.0 §4.6): &lt; stays '<', never 'X'.
+    // Predefined entities cannot be overridden (XML 1.0 §4.6): redeclaring `lt`
+    // in DOCTYPE is cleanly refused (RC3) so all XML readers agree with expat.
     let predef = temp_file(
         "r8_predef_immutable",
         "owx",
@@ -422,7 +410,7 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
 </Ontology>"#,
     );
     let _c3 = Cleanup(predef.clone());
-    assert_eq!(km_json(&["classify", "--iris", "full"], &predef)["consistent"], false);
+    km_expect_fail(&["classify", "--iris", "full"], &predef, 3);
 
     // Raw `<` produced by entity replacement text inside an attribute value is illegal (XML 1.0 §3.1).
     let lt_attr = temp_file(
