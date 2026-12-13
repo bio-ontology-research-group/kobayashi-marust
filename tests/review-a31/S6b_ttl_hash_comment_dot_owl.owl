@@ -1,0 +1,5 @@
+# baseURI: http://ex.org/s6b
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+<http://ex.org/s6b> a owl:Ontology .
+<http://ex.org/s6b#A> a owl:Class .

@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/s4c#>)
+Ontology(<http://ex.org/s4c>
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:a))
+  FunctionalDataProperty(:dp)
+  DataPropertyAssertion(:dp :a "one"@de-1901)
+  DataPropertyAssertion(:dp :a "two"@de-1901)
+)

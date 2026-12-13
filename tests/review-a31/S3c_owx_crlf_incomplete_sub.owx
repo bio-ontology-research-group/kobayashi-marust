@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/s3c">
+  <Declaration><Class IRI="http://ex.org/s3c#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/s3c#B"/></Declaration>
+  <Declaration><DataProperty IRI="http://ex.org/s3c#dp"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/s3c#A"/><DataHasValue><DataProperty IRI="http://ex.org/s3c#dp"/><Literal>line1
+line2</Literal></DataHasValue></SubClassOf>
+  <EquivalentClasses><Class IRI="http://ex.org/s3c#B"/><DataHasValue><DataProperty IRI="http://ex.org/s3c#dp"/><Literal>line1&#10;line2</Literal></DataHasValue></EquivalentClasses>
+</Ontology>

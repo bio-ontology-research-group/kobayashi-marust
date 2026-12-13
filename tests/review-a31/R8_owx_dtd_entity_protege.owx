@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+    <!ENTITY xsd "http://www.w3.org/2001/XMLSchema#" >
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+          ontologyIRI="http://ex.org/r8">
+  <Declaration><DataProperty IRI="http://ex.org/r8#dp"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/r8#a"/></Declaration>
+  <DataPropertyAssertion>
+    <DataProperty IRI="http://ex.org/r8#dp"/>
+    <NamedIndividual IRI="http://ex.org/r8#a"/>
+    <Literal datatypeIRI="&xsd;integer">1</Literal>
+  </DataPropertyAssertion>
+</Ontology>

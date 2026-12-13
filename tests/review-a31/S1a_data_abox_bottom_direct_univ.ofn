@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/s1a#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/s1a>
+  Declaration(ObjectProperty(:t))
+  Declaration(NamedIndividual(:a))
+  SubObjectPropertyOf(owl:topObjectProperty :t)
+  DataPropertyAssertion(owl:bottomDataProperty :a "1")
+)

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+          xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+          ontologyIRI="http://ex.org/r3a">
+  <Declaration><Class IRI="http://ex.org/r3a#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/r3a#B"/></Declaration>
+  <SubClassOf><Class IRI="http://ex.org/r3a#A"/><Class IRI="http://ex.org/r3a#B"/></SubClassOf>
+  <AnnotationAssertion>
+    <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+    <IRI>http://ex.org/r3a#A </IRI>
+    <Literal>trailing space like BioPortal UCVA.owl</Literal>
+  </AnnotationAssertion>
+</Ontology>

@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/r1b#>)
+Ontology(<http://ex.org/r1b>
+  Declaration(Class(:A))
+  ClassAssertion(:A _:b1#comment
+  )
+)

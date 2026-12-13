@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+          xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+          ontologyIRI="http://ex.org/s2">
+  <Annotation>
+    <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+    <Literal>Follow Human Phenotype Ontology (HPO) conventions.</Literal>
+  </Annotation>
+  <Declaration><Class IRI="http://ex.org/s2#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/s2#B"/></Declaration>
+  <SubClassOf>
+    <Class IRI="http://ex.org/s2#A"/>
+    <Class IRI="http://ex.org/s2#B"/>
+  </SubClassOf>
+</Ontology>
