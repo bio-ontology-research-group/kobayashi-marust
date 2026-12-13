@@ -2705,6 +2705,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         }
         match &triple[1] {
             Term::RDFS(rdfs) => rdfs.is_builtin(),
+            Term::OWL(VOWL::VersionIRI) => matches!(&triple[2], Term::Literal(_)),
             Term::OWL(owl) => is_annotation_builtin(owl.as_ref()),
             Term::Iri(ap) => {
                 if is_annotation_builtin(ap.as_ref()) {

@@ -338,7 +338,6 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
         br#"<?xml version="1.0"?>
 <!DOCTYPE Ontology [
   <!ENTITY xsd "http://www.w3.org/2001/XMLSchema#">
-  <!ENTITY lt "IGNORED_PREDEFINED">
 ]>
 <Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/r8c">
   <Declaration><DataProperty IRI="http://ex.org/r8c#dp"/></Declaration>
@@ -358,6 +357,19 @@ fn a31_r7_r8_owx_xml_base_owlapi_and_dtd_entities() {
     );
     let _c1 = Cleanup(dtd_sem_cons.clone());
     assert_eq!(km_json(&["classify", "--iris", "full"], &dtd_sem_cons)["consistent"], true);
+
+    // Redeclaring a predefined XML entity (`lt`) in DOCTYPE is cleanly refused (RC3).
+    let dtd_redef_lt = temp_file(
+        "r8_dtd_redef_lt",
+        "owx",
+        br#"<?xml version="1.0"?>
+<!DOCTYPE Ontology [
+  <!ENTITY lt "IGNORED_PREDEFINED">
+]>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/r8lt"/>"#,
+    );
+    let _c_lt = Cleanup(dtd_redef_lt.clone());
+    km_expect_fail(&["classify", "--iris", "full"], &dtd_redef_lt, 3);
 
     let dtd_sem_incons = temp_file(
         "r8_dtd_xsd_int_incons",
