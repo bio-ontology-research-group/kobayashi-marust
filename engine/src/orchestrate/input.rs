@@ -12,8 +12,9 @@ use std::path::Path;
 
 use horned_owl::io::ParserConfiguration;
 use horned_owl::model::{
-    AnnotatedComponent, Annotation, AnonymousIndividual, Component, IRI, Literal,
-    RcAnnotatedComponent, RcStr, Variable,
+    AnnotatedComponent, Annotation, AnnotationSubject, AnnotationValue, AnonymousIndividual, Atom,
+    Build, ClassExpression, Component, IArgument, Individual, IRI, Literal, RcAnnotatedComponent,
+    RcStr, Variable,
 };
 use horned_owl::ontology::component_mapped::ComponentMappedOntology;
 use horned_owl::ontology::set::SetOntology;
@@ -457,7 +458,7 @@ struct OfnLeafChecker<'a> {
     seen_iris: &'a mut crate::fxhash::FxHashSet<RcStr>,
     bad_iri: Option<String>,
     bad_lang: Option<String>,
-    bad_anon: Option<String>,
+    bad_anons: Vec<RcStr>,
 }
 
 impl OfnLeafChecker<'_> {
@@ -497,12 +498,20 @@ impl Visit<RcStr> for OfnLeafChecker<'_> {
     }
 
     fn visit_anonymous_individual(&mut self, anon: &AnonymousIndividual<RcStr>) {
-        if self.bad_anon.is_none() {
-            let id: &str = anon.as_ref();
-            if !is_safe_anon_id_for_ofn(id, self.lenient) {
-                self.bad_anon = Some(id.to_string());
-            }
+        let id: &str = anon.as_ref();
+        if !is_safe_anon_id_for_ofn(id, self.lenient) {
+            self.bad_anons.push(anon.0.clone());
         }
+    }
+}
+
+struct AnonCollector<'a> {
+    anons: &'a mut crate::fxhash::FxHashSet<RcStr>,
+}
+
+impl Visit<RcStr> for AnonCollector<'_> {
+    fn visit_anonymous_individual(&mut self, anon: &AnonymousIndividual<RcStr>) {
+        self.anons.insert(anon.0.clone());
     }
 }
 
@@ -510,99 +519,333 @@ fn check_component_leaves(
     component: &Component<RcStr>,
     lenient: bool,
     seen_iris: &mut crate::fxhash::FxHashSet<RcStr>,
-) -> (Option<String>, Option<String>, Option<String>) {
+) -> (Option<String>, Option<String>, Vec<RcStr>) {
     let mut walk = Walk::new(OfnLeafChecker {
         lenient,
         seen_iris,
         bad_iri: None,
         bad_lang: None,
-        bad_anon: None,
+        bad_anons: Vec::new(),
     });
     walk.component(component);
     let v = walk.into_visit();
-    (v.bad_iri, v.bad_lang, v.bad_anon)
+    (v.bad_iri, v.bad_lang, v.bad_anons)
 }
 
 fn check_annotation_leaves(
     ann: &Annotation<RcStr>,
     lenient: bool,
     seen_iris: &mut crate::fxhash::FxHashSet<RcStr>,
-) -> (Option<String>, Option<String>, Option<String>) {
+) -> (Option<String>, Option<String>, Vec<RcStr>) {
     let mut walk = Walk::new(OfnLeafChecker {
         lenient,
         seen_iris,
         bad_iri: None,
         bad_lang: None,
-        bad_anon: None,
+        bad_anons: Vec::new(),
     });
     walk.annotation(ann);
     let v = walk.into_visit();
-    (v.bad_iri, v.bad_lang, v.bad_anon)
+    (v.bad_iri, v.bad_lang, v.bad_anons)
+}
+
+fn is_pure_annotation_component(component: &Component<RcStr>) -> bool {
+    matches!(
+        component,
+        Component::AnnotationAssertion(_)
+            | Component::OntologyAnnotation(_)
+            | Component::SubAnnotationPropertyOf(_)
+            | Component::AnnotationPropertyDomain(_)
+            | Component::AnnotationPropertyRange(_)
+            | Component::DeclareAnnotationProperty(_)
+    )
+}
+
+fn remap_anon(
+    anon: &mut AnonymousIndividual<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    if let Some(replacement) = remap.get(&anon.0) {
+        *anon = replacement.clone();
+    }
+}
+
+fn remap_individual(
+    ind: &mut Individual<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match ind {
+        Individual::Named(_) => {}
+        Individual::Anonymous(anon) => remap_anon(anon, remap),
+    }
+}
+
+fn remap_iargument(
+    arg: &mut IArgument<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match arg {
+        IArgument::Individual(ind) => remap_individual(ind, remap),
+        IArgument::Variable(_) => {}
+    }
+}
+
+fn remap_class_expression(
+    ce: &mut ClassExpression<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match ce {
+        ClassExpression::Class(_)
+        | ClassExpression::ObjectHasSelf(_)
+        | ClassExpression::DataSomeValuesFrom { .. }
+        | ClassExpression::DataAllValuesFrom { .. }
+        | ClassExpression::DataHasValue { .. }
+        | ClassExpression::DataMinCardinality { .. }
+        | ClassExpression::DataMaxCardinality { .. }
+        | ClassExpression::DataExactCardinality { .. } => {}
+        ClassExpression::ObjectIntersectionOf(ces) | ClassExpression::ObjectUnionOf(ces) => {
+            for c in ces {
+                remap_class_expression(c, remap);
+            }
+        }
+        ClassExpression::ObjectComplementOf(inner)
+        | ClassExpression::ObjectSomeValuesFrom { bce: inner, .. }
+        | ClassExpression::ObjectAllValuesFrom { bce: inner, .. }
+        | ClassExpression::ObjectMinCardinality { bce: inner, .. }
+        | ClassExpression::ObjectMaxCardinality { bce: inner, .. }
+        | ClassExpression::ObjectExactCardinality { bce: inner, .. } => {
+            remap_class_expression(inner, remap);
+        }
+        ClassExpression::ObjectOneOf(inds) => {
+            for ind in inds {
+                remap_individual(ind, remap);
+            }
+        }
+        ClassExpression::ObjectHasValue { i, .. } => remap_individual(i, remap),
+    }
+}
+
+fn remap_atom(
+    atom: &mut Atom<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match atom {
+        Atom::BuiltInAtom { .. }
+        | Atom::DataPropertyAtom { .. }
+        | Atom::DataRangeAtom { .. } => {}
+        Atom::ClassAtom { pred, arg } => {
+            remap_class_expression(pred, remap);
+            remap_iargument(arg, remap);
+        }
+        Atom::ObjectPropertyAtom { args: (a, b), .. }
+        | Atom::SameIndividualAtom(a, b)
+        | Atom::DifferentIndividualsAtom(a, b) => {
+            remap_iargument(a, remap);
+            remap_iargument(b, remap);
+        }
+    }
+}
+
+fn remap_annotation(
+    ann: &mut Annotation<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match &mut ann.av {
+        AnnotationValue::Literal(_) | AnnotationValue::IRI(_) => {}
+        AnnotationValue::AnonymousIndividual(anon) => remap_anon(anon, remap),
+    }
+}
+
+fn remap_component_anons(
+    component: &mut Component<RcStr>,
+    remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
+) {
+    match component {
+        Component::OntologyID(_)
+        | Component::DocIRI(_)
+        | Component::Import(_)
+        | Component::DeclareClass(_)
+        | Component::DeclareObjectProperty(_)
+        | Component::DeclareAnnotationProperty(_)
+        | Component::DeclareDataProperty(_)
+        | Component::DeclareNamedIndividual(_)
+        | Component::DeclareDatatype(_)
+        | Component::SubObjectPropertyOf(_)
+        | Component::EquivalentObjectProperties(_)
+        | Component::DisjointObjectProperties(_)
+        | Component::InverseObjectProperties(_)
+        | Component::FunctionalObjectProperty(_)
+        | Component::InverseFunctionalObjectProperty(_)
+        | Component::ReflexiveObjectProperty(_)
+        | Component::IrreflexiveObjectProperty(_)
+        | Component::SymmetricObjectProperty(_)
+        | Component::AsymmetricObjectProperty(_)
+        | Component::TransitiveObjectProperty(_)
+        | Component::SubDataPropertyOf(_)
+        | Component::EquivalentDataProperties(_)
+        | Component::DisjointDataProperties(_)
+        | Component::DataPropertyRange(_)
+        | Component::FunctionalDataProperty(_)
+        | Component::DatatypeDefinition(_)
+        | Component::SubAnnotationPropertyOf(_)
+        | Component::AnnotationPropertyDomain(_)
+        | Component::AnnotationPropertyRange(_) => {}
+        Component::OntologyAnnotation(oa) => remap_annotation(&mut oa.0, remap),
+        Component::SubClassOf(ax) => {
+            remap_class_expression(&mut ax.sup, remap);
+            remap_class_expression(&mut ax.sub, remap);
+        }
+        Component::EquivalentClasses(ax) => {
+            for ce in &mut ax.0 {
+                remap_class_expression(ce, remap);
+            }
+        }
+        Component::DisjointClasses(ax) => {
+            for ce in &mut ax.0 {
+                remap_class_expression(ce, remap);
+            }
+        }
+        Component::DisjointUnion(ax) => {
+            for ce in &mut ax.1 {
+                remap_class_expression(ce, remap);
+            }
+        }
+        Component::ObjectPropertyDomain(ax) => remap_class_expression(&mut ax.ce, remap),
+        Component::ObjectPropertyRange(ax) => remap_class_expression(&mut ax.ce, remap),
+        Component::DataPropertyDomain(ax) => remap_class_expression(&mut ax.ce, remap),
+        Component::HasKey(ax) => remap_class_expression(&mut ax.ce, remap),
+        Component::SameIndividual(ax) => {
+            for ind in &mut ax.0 {
+                remap_individual(ind, remap);
+            }
+        }
+        Component::DifferentIndividuals(ax) => {
+            for ind in &mut ax.0 {
+                remap_individual(ind, remap);
+            }
+        }
+        Component::ClassAssertion(ax) => {
+            remap_class_expression(&mut ax.ce, remap);
+            remap_individual(&mut ax.i, remap);
+        }
+        Component::ObjectPropertyAssertion(ax) => {
+            remap_individual(&mut ax.from, remap);
+            remap_individual(&mut ax.to, remap);
+        }
+        Component::NegativeObjectPropertyAssertion(ax) => {
+            remap_individual(&mut ax.from, remap);
+            remap_individual(&mut ax.to, remap);
+        }
+        Component::DataPropertyAssertion(ax) => remap_individual(&mut ax.from, remap),
+        Component::NegativeDataPropertyAssertion(ax) => remap_individual(&mut ax.from, remap),
+        Component::AnnotationAssertion(ax) => {
+            match &mut ax.subject {
+                AnnotationSubject::IRI(_) => {}
+                AnnotationSubject::AnonymousIndividual(anon) => remap_anon(anon, remap),
+            }
+            remap_annotation(&mut ax.ann, remap);
+        }
+        Component::Rule(rule) => {
+            for atom in &mut rule.head {
+                remap_atom(atom, remap);
+            }
+            for atom in &mut rule.body {
+                remap_atom(atom, remap);
+            }
+        }
+    }
 }
 
 /// Validate every `IRI`, `Variable`, `Literal::Language`, and
 /// `AnonymousIndividual` before handing an ontology to Horned-OWL's functional
 /// syntax writer so unescaped tokens can never inject OFN syntax.
 ///
-/// - Any forbidden IRI is refused immediately (`InvalidOntology`, never written).
-/// - In strict mode, any invalid BCP 47 language tag or non-SPARQL blank-node
-///   ID is refused immediately (`InvalidOntology`, never written).
-/// - In lenient mode, invalid language tags or unsafe blank-node IDs inside
-///   non-logical annotations (`AnnotationAssertion`, `OntologyAnnotation`, or
-///   axiom-level `Annotation`) are omitted before serialization; in logical
-///   axioms they are still refused immediately.
+/// - In strict mode, any invalid IRI, invalid BCP 47 language tag, or
+///   non-SPARQL blank-node ID is refused immediately (`InvalidOntology`, never
+///   written).
+/// - In lenient mode:
+///   - Invalid IRIs, language tags, or blank-node IDs in non-logical positions
+///     (pure annotation components and axiom-level `Annotation`s) are dropped
+///     before serialization so no OFN injection can occur and the file is not
+///     rejected for bad annotation metadata.
+///   - Unsafe non-empty blank-node IDs (`_:...`) in logical axioms are
+///     deterministically alpha-renamed to collision-free SPARQL blank-node
+///     labels (`_:km_bnode_00000001`, ...), preserving co-reference across all
+///     logical axioms and linked annotations.
+///   - Forbidden IRIs (`>` or control characters), invalid language tags, and
+///     empty blank-node IDs in logical axioms are still refused immediately.
 fn validate_and_sanitize_for_ofn(
     ontology: ComponentMappedOntology<RcStr, RcAnnotatedComponent>,
 ) -> Result<(ComponentMappedOntology<RcStr, RcAnnotatedComponent>, usize), OrchestrateError> {
     let lenient = crate::frontend::lenient::enabled();
     let mut seen_iris: crate::fxhash::FxHashSet<RcStr> = crate::fxhash::FxHashSet::default();
     let mut needs_sanitize = false;
+    let mut logical_bad_anons: BTreeSet<RcStr> = BTreeSet::new();
 
     for ac in ontology.i().iter() {
-        let is_pure_ann = matches!(
-            ac.component,
-            Component::AnnotationAssertion(_)
-                | Component::OntologyAnnotation(_)
-                | Component::SubAnnotationPropertyOf(_)
-                | Component::AnnotationPropertyDomain(_)
-                | Component::AnnotationPropertyRange(_)
-        );
-        let (bad_iri, bad_lang, bad_anon) =
+        let is_pure_ann = is_pure_annotation_component(&ac.component);
+        let (bad_iri, bad_lang, bad_anons) =
             check_component_leaves(&ac.component, lenient, &mut seen_iris);
-        if let Some(iri) = bad_iri {
-            return Err(OrchestrateError::InvalidOntology(format!(
-                "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
-            )));
-        }
-        if bad_lang.is_some() || bad_anon.is_some() {
-            if lenient && is_pure_ann {
-                needs_sanitize = true;
-            } else if let Some(lang) = bad_lang {
-                return Err(OrchestrateError::InvalidOntology(format!(
-                    "invalid OWL 2 DL input: malformed language tag @{lang}"
-                )));
-            } else if let Some(anon) = bad_anon {
-                return Err(OrchestrateError::InvalidOntology(format!(
-                    "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
-                )));
+        if is_pure_ann {
+            if bad_iri.is_some() || bad_lang.is_some() || !bad_anons.is_empty() {
+                if lenient {
+                    needs_sanitize = true;
+                } else if let Some(iri) = bad_iri {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
+                    )));
+                } else if let Some(lang) = bad_lang {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: malformed language tag @{lang}"
+                    )));
+                } else if let Some(anon) = bad_anons.into_iter().next() {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
+                    )));
+                }
             }
-        }
-        for ann in &ac.ann {
-            let (bad_iri, bad_lang, bad_anon) =
-                check_annotation_leaves(ann, lenient, &mut seen_iris);
+        } else {
             if let Some(iri) = bad_iri {
                 return Err(OrchestrateError::InvalidOntology(format!(
                     "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
                 )));
             }
-            if bad_lang.is_some() || bad_anon.is_some() {
+            if let Some(lang) = bad_lang {
+                return Err(OrchestrateError::InvalidOntology(format!(
+                    "invalid OWL 2 DL input: malformed language tag @{lang}"
+                )));
+            }
+            for anon in bad_anons {
+                let can_rename = lenient
+                    && anon
+                        .as_ref()
+                        .strip_prefix("_:")
+                        .is_some_and(|local| !local.is_empty());
+                if can_rename {
+                    logical_bad_anons.insert(anon);
+                    needs_sanitize = true;
+                } else {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
+                    )));
+                }
+            }
+        }
+        for ann in &ac.ann {
+            let (bad_iri, bad_lang, bad_anons) =
+                check_annotation_leaves(ann, lenient, &mut seen_iris);
+            if bad_iri.is_some() || bad_lang.is_some() || !bad_anons.is_empty() {
                 if lenient {
                     needs_sanitize = true;
+                } else if let Some(iri) = bad_iri {
+                    return Err(OrchestrateError::InvalidOntology(format!(
+                        "invalid OWL 2 DL input: IRI <{iri}> is not valid for OWL functional syntax"
+                    )));
                 } else if let Some(lang) = bad_lang {
                     return Err(OrchestrateError::InvalidOntology(format!(
                         "invalid OWL 2 DL input: malformed language tag @{lang}"
                     )));
-                } else if let Some(anon) = bad_anon {
+                } else if let Some(anon) = bad_anons.into_iter().next() {
                     return Err(OrchestrateError::InvalidOntology(format!(
                         "invalid OWL 2 DL input: malformed anonymous individual nodeID `{anon}`"
                     )));
@@ -615,31 +858,71 @@ fn validate_and_sanitize_for_ofn(
         return Ok((ontology, 0));
     }
 
+    let mut anon_remap: crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>> =
+        crate::fxhash::FxHashMap::default();
+    if !logical_bad_anons.is_empty() {
+        let mut existing_anons: crate::fxhash::FxHashSet<RcStr> =
+            crate::fxhash::FxHashSet::default();
+        {
+            let mut walk = Walk::new(AnonCollector {
+                anons: &mut existing_anons,
+            });
+            for ac in ontology.i().iter() {
+                walk.component(&ac.component);
+                for ann in &ac.ann {
+                    walk.annotation(ann);
+                }
+            }
+        }
+        let build = Build::new_rc();
+        let mut counter = 1usize;
+        for old in logical_bad_anons {
+            let fresh = loop {
+                let candidate = format!("_:km_bnode_{counter:08}");
+                counter += 1;
+                if !existing_anons.contains(candidate.as_str()) {
+                    break candidate;
+                }
+            };
+            let fresh_ai = build.anon(fresh);
+            existing_anons.insert(fresh_ai.0.clone());
+            anon_remap.insert(old, fresh_ai);
+        }
+    }
+
     let mut dropped_annotations = 0usize;
     let mut cleaned = Vec::new();
-    for ac in ontology.into_iter() {
-        let is_pure_ann = matches!(
-            ac.component,
-            Component::AnnotationAssertion(_)
-                | Component::OntologyAnnotation(_)
-                | Component::SubAnnotationPropertyOf(_)
-                | Component::AnnotationPropertyDomain(_)
-                | Component::AnnotationPropertyRange(_)
-        );
+    for mut ac in ontology.into_iter() {
+        let is_pure_ann = is_pure_annotation_component(&ac.component);
         if is_pure_ann {
-            let (_, bad_lang, bad_anon) =
+            let (bad_iri, bad_lang, bad_anons) =
                 check_component_leaves(&ac.component, lenient, &mut seen_iris);
-            if bad_lang.is_some() || bad_anon.is_some() {
+            if bad_iri.is_some()
+                || bad_lang.is_some()
+                || bad_anons.iter().any(|a| !anon_remap.contains_key(a))
+            {
                 dropped_annotations += 1;
                 continue;
             }
+            if !anon_remap.is_empty() {
+                remap_component_anons(&mut ac.component, &anon_remap);
+            }
+        } else if !anon_remap.is_empty() {
+            remap_component_anons(&mut ac.component, &anon_remap);
         }
         let mut kept_ann = BTreeSet::new();
-        for ann in ac.ann {
-            let (_, bad_lang, bad_anon) = check_annotation_leaves(&ann, lenient, &mut seen_iris);
-            if bad_lang.is_some() || bad_anon.is_some() {
+        for mut ann in ac.ann {
+            let (bad_iri, bad_lang, bad_anons) =
+                check_annotation_leaves(&ann, lenient, &mut seen_iris);
+            if bad_iri.is_some()
+                || bad_lang.is_some()
+                || bad_anons.iter().any(|a| !anon_remap.contains_key(a))
+            {
                 dropped_annotations += 1;
             } else {
+                if !anon_remap.is_empty() {
+                    remap_annotation(&mut ann, &anon_remap);
+                }
                 kept_ann.insert(ann);
             }
         }
@@ -1178,7 +1461,20 @@ ex:B a owl:Class .
     <Literal>hi</Literal>
   </AnnotationAssertion>
 </Ontology>"##;
-        for (label, src) in [("iri", iri_inj), ("lang", lang_inj), ("node", node_inj)] {
+        let iri_inj_logical = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/d01l">
+  <Declaration><Class IRI="http://ex.org/d01l#A"/></Declaration>
+  <SubClassOf>
+    <Class IRI="http://ex.org/d01l#A&gt; &lt;http://ex.org/d01l#B"/>
+    <Class IRI="http://ex.org/d01l#A"/>
+  </SubClassOf>
+</Ontology>"##;
+        for (label, src) in [
+            ("iri", iri_inj),
+            ("iri_logical", iri_inj_logical),
+            ("lang", lang_inj),
+            ("node", node_inj),
+        ] {
             let path = TempPath::new(".owx");
             std::fs::write(path.path(), src).unwrap();
             let err = prepare_with_format(path.path(), InputFormat::OwlXml)
@@ -1186,14 +1482,18 @@ ex:B a owl:Class .
                 .unwrap_or_else(|| panic!("strict {label} injection must be refused"));
             assert_eq!(err.exit_code(), 2, "strict {label} exit code: {err}");
         }
-        // In lenient mode, IRI injection is still refused, while invalid lang/nodeID
-        // inside non-logical AnnotationAssertion is omitted before OFN serialization.
+        // In lenient mode, forbidden IRI injection in a logical axiom is still
+        // refused, while invalid IRI/lang/nodeID inside non-logical annotations
+        // is dropped before OFN serialization with zero injected syntax.
         let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
-        let path_iri = TempPath::new(".owx");
-        std::fs::write(path_iri.path(), iri_inj).unwrap();
-        assert!(prepare_with_format(path_iri.path(), InputFormat::OwlXml).is_err());
+        let path_iri_logical = TempPath::new(".owx");
+        std::fs::write(path_iri_logical.path(), iri_inj_logical).unwrap();
+        let err_logical = prepare_with_format(path_iri_logical.path(), InputFormat::OwlXml)
+            .err()
+            .expect("lenient logical IRI injection must be refused");
+        assert_eq!(err_logical.exit_code(), 2, "lenient logical IRI exit code: {err_logical}");
 
-        for (label, src) in [("lang", lang_inj), ("node", node_inj)] {
+        for (label, src) in [("iri", iri_inj), ("lang", lang_inj), ("node", node_inj)] {
             let path = TempPath::new(".owx");
             std::fs::write(path.path(), src).unwrap();
             let prep = prepare_with_format(path.path(), InputFormat::OwlXml)
@@ -1202,6 +1502,42 @@ ex:B a owl:Class .
             let ofn = std::fs::read_to_string(prep.path()).unwrap();
             assert!(!ofn.contains("SubClassOf"), "lenient {label} leaked SubClassOf into OFN: {ofn}");
         }
+    }
+
+    #[test]
+    fn owlxml_lenient_renames_unsafe_logical_nodeid_and_preserves_coreference() {
+        let _test_env = crate::test_env::write();
+        let src = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/r4">
+  <Declaration><Class IRI="http://ex.org/r4#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/r4#B"/></Declaration>
+  <ClassAssertion>
+    <Class IRI="http://ex.org/r4#A"/>
+    <AnonymousIndividual nodeID="a#b"/>
+  </ClassAssertion>
+  <ClassAssertion>
+    <Class IRI="http://ex.org/r4#B"/>
+    <AnonymousIndividual nodeID="a#b"/>
+  </ClassAssertion>
+</Ontology>"##;
+        let path = TempPath::new(".owx");
+        std::fs::write(path.path(), src).unwrap();
+        let err = prepare_with_format(path.path(), InputFormat::OwlXml)
+            .err()
+            .expect("strict mode must refuse non-SPARQL nodeID");
+        assert_eq!(err.exit_code(), 2, "strict nodeID exit code: {err}");
+
+        let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let prep = prepare_with_format(path.path(), InputFormat::OwlXml)
+            .expect("lenient mode must rename unsafe logical nodeID");
+        assert_eq!(prep.dropped_annotations(), 0);
+        let ofn = std::fs::read_to_string(prep.path()).unwrap();
+        assert!(!ofn.contains("a#b"), "raw unsafe nodeID leaked into OFN: {ofn}");
+        assert_eq!(
+            ofn.matches("_:km_bnode_00000001").count(),
+            2,
+            "co-reference across both logical axioms must be preserved: {ofn}"
+        );
     }
 
     #[test]

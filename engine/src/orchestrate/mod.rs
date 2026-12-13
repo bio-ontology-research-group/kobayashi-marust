@@ -2070,7 +2070,7 @@ fn validate_user_input_impl(
             notes.insert(
                 0,
                 format!(
-                    "ignored {} annotation(s) with invalid language tag or blank-node ID during OWL conversion",
+                    "ignored {} annotation(s) with invalid IRI, language tag, or blank-node ID during OWL conversion",
                     prepared.dropped_annotations()
                 ),
             );
@@ -2945,7 +2945,7 @@ fn classify_with_evidence_inner(
                 notes.insert(
                     0,
                     format!(
-                        "ignored {} annotation(s) with invalid language tag or blank-node ID during OWL conversion",
+                        "ignored {} annotation(s) with invalid IRI, language tag, or blank-node ID during OWL conversion",
                         prepared_input.dropped_annotations()
                     ),
                 );

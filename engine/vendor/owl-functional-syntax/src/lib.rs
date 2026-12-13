@@ -496,4 +496,49 @@ Ontology(<http://ex.org/d10>
         assert!(err2.contains("<noscheme>"), "{err2}");
         assert!(!err2.contains("C[1]"), "{err2}");
     }
+
+    #[test]
+    fn rfc3987_ipv4_prefix_regname_and_ascii_only_ipvfuture() {
+        for valid in [
+            "https://192.168.1.1-host/A",
+            "http://192.168.1.1.example.org/A",
+            "http://192.168.1.256/A",
+            "http://1.2.3.4abc/A",
+            "http://1.2.3.4%20/A",
+            "http://192.168.1.1:8080/A",
+            "http://[v1.fe80::1]/A",
+            "http://[V1a.a-z_~0-9!$&'()*+,;=:]/A",
+            "http://[2001:db8::192.168.1.1]/A",
+            "http://[::1]/A",
+            "http://[1:2:3:4:5:6:7::]/A",
+        ] {
+            let full = format!("<{valid}>");
+            assert!(full_iri_valid(&full), "must accept valid RFC 3987 IRI: {valid}");
+            let doc = format!("Ontology(Declaration(Class({full})))");
+            assert!(validate(&doc).is_ok(), "validate: {valid}");
+            assert!(validate_original(&doc).is_ok(), "validate_original: {valid}");
+            assert!(validate_iri_cached(&doc).is_ok(), "validate_iri_cached: {valid}");
+            assert!(validate_iri_cached_ascii(&doc).is_ok(), "validate_iri_cached_ascii: {valid}");
+        }
+        for invalid in [
+            "http://[v1.é]/A",
+            "http://[v1.漢字]/A",
+            "http://[v1.a%20]/A",
+            "http://[v.abc]/A",
+            "http://[v1.]/A",
+            "http://[v1g.abc]/A",
+            "http://[::ffff:192.168.01.1]/A",
+            "http://[1::2::3]/A",
+            "http://192.168.1.1%ZZ/A",
+            "http://example.org/\u{E000}",
+        ] {
+            let full = format!("<{invalid}>");
+            assert!(!full_iri_valid(&full), "must reject invalid RFC 3987 IRI: {invalid}");
+            let doc = format!("Ontology(Declaration(Class({full})))");
+            assert!(validate(&doc).is_err(), "validate: {invalid}");
+            assert!(validate_original(&doc).is_err(), "validate_original: {invalid}");
+            assert!(validate_iri_cached(&doc).is_err(), "validate_iri_cached: {invalid}");
+            assert!(validate_iri_cached_ascii(&doc).is_err(), "validate_iri_cached_ascii: {invalid}");
+        }
+    }
 }
