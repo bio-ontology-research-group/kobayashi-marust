@@ -220,29 +220,32 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
         self.last_was_empty = false;
         let (kind, ev) = {
             let (ns, ev) = self.reader.read_resolved_event_into(buf)?;
-            let kind = match ns {
-                Bound(ns) if ns.as_ref() == OWL.as_bytes() => NsKind::Owl,
+            let (raw_kind, amp_ns) = match ns {
+                Bound(ns) if ns.as_ref() == OWL.as_bytes() => (NsKind::Owl, None),
                 Bound(ns) => {
-                    // If a namespace URI contained an entity reference (e.g. `xmlns:o="&owl;"`),
-                    // expand it before classifying so OWL-namespace elements cannot evade detection.
-                    if ns.as_ref().contains(&b'&')
-                        && std::str::from_utf8(ns.as_ref())
-                            .ok()
-                            .and_then(|s| self.expand_attr(s).ok())
-                            .is_some_and(|exp| exp.as_bytes() == OWL.as_bytes())
-                    {
-                        NsKind::Owl
-                    } else {
-                        NsKind::ForeignBound
-                    }
+                    let amp = ns.as_ref().contains(&b'&').then(|| ns.as_ref().to_vec());
+                    (NsKind::ForeignBound, amp)
                 }
-                ResolveResult::Unbound => NsKind::Unbound,
+                ResolveResult::Unbound => (NsKind::Unbound, None),
                 ResolveResult::Unknown(_) => {
                     return Err(invalid!(
                         "Unbound XML namespace prefix at {}",
                         self.reader.buffer_position()
                     ));
                 }
+            };
+            let kind = if let Some(bytes) = amp_ns {
+                if std::str::from_utf8(&bytes)
+                    .ok()
+                    .and_then(|s| self.expand_attr(s).ok())
+                    .is_some_and(|exp| exp.as_bytes() == OWL.as_bytes())
+                {
+                    NsKind::Owl
+                } else {
+                    raw_kind
+                }
+            } else {
+                raw_kind
             };
             (kind, ev)
         };
@@ -339,7 +342,7 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
             if key.contains(&b':') {
                 let (ans, alocal) = self.reader.resolve_attribute(attr.key);
                 let ns_bytes = match ans {
-                    Bound(ns) => ns.as_ref(),
+                    Bound(ns) => ns.as_ref().to_vec(),
                     ResolveResult::Unbound | ResolveResult::Unknown(_) => {
                         return Err(invalid!(
                             "Unbound XML namespace prefix on extension attribute `{}` at {}",
@@ -348,7 +351,7 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
                         ));
                     }
                 };
-                if !seen_expanded.insert((Some(ns_bytes.to_vec()), alocal.as_ref().to_vec())) {
+                if !seen_expanded.insert((Some(ns_bytes), alocal.as_ref().to_vec())) {
                     return Err(invalid!(
                         "Duplicate expanded attribute `{}` on extension element at {}",
                         String::from_utf8_lossy(key),
