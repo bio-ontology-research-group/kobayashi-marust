@@ -243,11 +243,16 @@ fn is_safe_iri_for_ofn(iri: &str, lenient: bool) -> bool {
     if iri.is_empty() {
         return false;
     }
-    let bracketed = format!("<{iri}>");
     if lenient {
+        // In lenient mode, refuse any IRI with OFN delimiter, quote, escape,
+        // whitespace, or control characters that could break `<...>` tokenization
+        // or inject syntax. Delimiter-safe IRIs without an RFC-3987 scheme
+        // (such as `_:genid...` in OBO/BioPortal OWL/XML files) serialize
+        // losslessly as one `<...>` atom so downstream lenient annotation
+        // stripping and axiom dropping handle them identically to `.ofn`.
         !has_ofn_lenient_forbidden_iri_char(iri)
-            && km_owl_functional_syntax::full_iri_lenient_valid(&bracketed)
     } else {
+        let bracketed = format!("<{iri}>");
         !has_ofn_strict_forbidden_iri_char(iri)
             && km_owl_functional_syntax::full_iri_valid(&bracketed)
     }
@@ -391,7 +396,11 @@ fn validate_and_sanitize_for_ofn(
     for ac in ontology.i().iter() {
         let is_pure_ann = matches!(
             ac.component,
-            Component::AnnotationAssertion(_) | Component::OntologyAnnotation(_)
+            Component::AnnotationAssertion(_)
+                | Component::OntologyAnnotation(_)
+                | Component::SubAnnotationPropertyOf(_)
+                | Component::AnnotationPropertyDomain(_)
+                | Component::AnnotationPropertyRange(_)
         );
         let (bad_iri, bad_lang, bad_anon) =
             check_component_leaves(&ac.component, lenient, &mut seen_iris);
@@ -446,7 +455,11 @@ fn validate_and_sanitize_for_ofn(
     for ac in ontology.into_iter() {
         let is_pure_ann = matches!(
             ac.component,
-            Component::AnnotationAssertion(_) | Component::OntologyAnnotation(_)
+            Component::AnnotationAssertion(_)
+                | Component::OntologyAnnotation(_)
+                | Component::SubAnnotationPropertyOf(_)
+                | Component::AnnotationPropertyDomain(_)
+                | Component::AnnotationPropertyRange(_)
         );
         if is_pure_ann {
             let (_, bad_lang, bad_anon) =
@@ -1008,5 +1021,32 @@ ex:B a owl:Class .
         // Feeding OWL/XML explicitly to the RDF/XML reader must return Err, never panic.
         let err = prepare_with_format(p1.path(), InputFormat::RdfXml).err().unwrap();
         assert_eq!(err.exit_code(), 3, "malformed RDF must return exit code 3: {err}");
+    }
+
+    #[test]
+    fn owlxml_lenient_allows_delimiter_safe_schemeless_iris() {
+        let _test_env = crate::test_env::write();
+        let src = r##"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/genid">
+  <Declaration><Class IRI="http://ex.org/genid#A"/></Declaration>
+  <Declaration><DataProperty IRI="_:genid-nodeid-1"/></Declaration>
+  <AnnotationPropertyDomain>
+    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#comment"/>
+    <IRI>_:genid12140</IRI>
+  </AnnotationPropertyDomain>
+</Ontology>"##;
+        let path = TempPath::new(".owx");
+        std::fs::write(path.path(), src).unwrap();
+        let err = prepare_with_format(path.path(), InputFormat::OwlXml)
+            .err()
+            .expect("strict mode must refuse schemeless IRI");
+        assert_eq!(err.exit_code(), 2, "strict schemeless IRI exit code: {err}");
+
+        let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let prep = prepare_with_format(path.path(), InputFormat::OwlXml)
+            .expect("lenient mode must serialize delimiter-safe schemeless IRIs cleanly");
+        let ofn = std::fs::read_to_string(prep.path()).unwrap();
+        assert!(ofn.contains("<_:genid-nodeid-1>"), "expected serialized IRI in {ofn}");
+        assert!(ofn.contains("<_:genid12140>"), "expected serialized IRI in {ofn}");
     }
 }
