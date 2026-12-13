@@ -23,8 +23,7 @@ use crate::{
 };
 
 use std::borrow::Borrow;
-use std::collections::BTreeSet;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 use std::io::Cursor;
 use std::{io::BufRead, marker::PhantomData};
@@ -416,11 +415,11 @@ pub struct IncompleteParse<A: ForIRI> {
     pub data_range: Vec<DataRange<A>>,
     /// Atom's that are otherwise unconnected to other parts of the
     /// Ontology.
-    pub atom: HashMap<Term<A>, Atom<A>>,
+    pub atom: BTreeMap<Term<A>, Atom<A>>,
 
     /// Annotations that are otherwise unconnected to other parts of
     /// the Ontology
-    pub ann_map: HashMap<[Term<A>; 3], BTreeSet<Annotation<A>>>,
+    pub ann_map: BTreeMap<[Term<A>; 3], BTreeSet<Annotation<A>>>,
 }
 
 impl<A: ForIRI> IncompleteParse<A> {
@@ -526,24 +525,26 @@ pub struct OntologyParser<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>>
     // Triples with an IRI for subject, predicate and object
     simple: Vec<PosTriple<A>>,
     // Triples that start with a BNode
-    bnode: HashMap<BNode<A>, VPosTriple<A>>,
+    bnode: BTreeMap<BNode<A>, VPosTriple<A>>,
     // The object of triples that are part of a sequence, keyed on the
     // bnode subject of the first known triple that is part of that sequence
-    bnode_seq: HashMap<BNode<A>, Vec<Term<A>>>,
+    bnode_seq: BTreeMap<BNode<A>, Vec<Term<A>>>,
 
     // Parsed OWL Objects keyed on their bnode
-    class_expression: HashMap<BNode<A>, ClassExpression<A>>,
-    // KM patch: blank-node class expressions already used by an axiom or a
-    // larger expression. OWL 1 files reuse one blank node in several places
-    // (W3C test WebOnt-disjointWith-003); it is read each time and counts as
-    // mapped once used.
-    used_class_expression: std::collections::HashSet<BNode<A>>,
-    object_property_expression: HashMap<BNode<A>, ObjectPropertyExpression<A>>,
-    data_range: HashMap<BNode<A>, DataRange<A>>,
+    class_expression: BTreeMap<BNode<A>, ClassExpression<A>>,
+    // KM patch: blank-node expressions already used by an axiom or a larger
+    // expression. OWL 1 files reuse one blank node in several places
+    // (W3C test WebOnt-disjointWith-003); keeping them non-destructively also
+    // makes recursive multi-pass parsing order-independent.
+    used_class_expression: BTreeSet<BNode<A>>,
+    object_property_expression: BTreeMap<BNode<A>, ObjectPropertyExpression<A>>,
+    used_object_property_expression: BTreeSet<BNode<A>>,
+    data_range: BTreeMap<BNode<A>, DataRange<A>>,
+    used_data_range: BTreeSet<BNode<A>>,
     // Annotations mapped to Triples
-    ann_map: HashMap<[Term<A>; 3], BTreeSet<Annotation<A>>>,
-    atom: HashMap<Term<A>, Atom<A>>,
-    variable: HashMap<IRI<A>, Variable<A>>,
+    ann_map: BTreeMap<[Term<A>; 3], BTreeSet<Annotation<A>>>,
+    atom: BTreeMap<Term<A>, Atom<A>>,
+    variable: BTreeMap<IRI<A>, Variable<A>>,
 
     // How far through the parse have we got?
     state: OntologyParserState,
@@ -570,7 +571,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             class_expression: d!(),
             used_class_expression: d!(),
             object_property_expression: d!(),
+            used_object_property_expression: d!(),
             data_range: d!(),
+            used_data_range: d!(),
             ann_map: d!(),
             atom: d!(),
             variable: d!(),
@@ -592,6 +595,29 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         )
     }
 
+    /// Deterministically remap blank-node IDs in triple-stream order so
+    /// randomized blank-node IDs from `oxrdfio` cannot affect `BTreeMap`
+    /// traversal order or serialized OFN output across runs, and every ID is
+    /// a valid SPARQL `PN_LOCAL` label (`b00000001`, ...).
+    fn canonicalize_bnode_ids(triples: &mut [PosTriple<A>]) {
+        let mut map: BTreeMap<A, BNode<A>> = BTreeMap::new();
+        let mut next_id = 0usize;
+        let mut remap = |term: &mut Term<A>| {
+            if let Term::BNode(bn) = term {
+                let mapped = map.entry(bn.0.clone()).or_insert_with(|| {
+                    next_id += 1;
+                    BNode(format!("b{next_id:08}").into())
+                });
+                *bn = mapped.clone();
+            }
+        };
+        for PosTriple(triple, _) in triples.iter_mut() {
+            for term in triple.iter_mut() {
+                remap(term);
+            }
+        }
+    }
+
     pub fn try_from_bufread_with_format<'b, R: BufRead>(
         b: &'a Build<A>,
         bufread: &'b mut R,
@@ -608,6 +634,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 .into();
             triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
         }
+        Self::canonicalize_bnode_ids(&mut triples);
 
         Ok(OntologyParser::new(b, triples, config))
     }
@@ -643,6 +670,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
             //last_pos.set(parser.buffer_position().try_into().unwrap());
         }
+        Self::canonicalize_bnode_ids(&mut triples);
 
         OntologyParser::new(b, triples, config)
     }
@@ -664,7 +692,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     fn group_triples(
         triples: Vec<PosTriple<A>>,
         simple: &mut Vec<PosTriple<A>>,
-        bnode: &mut HashMap<BNode<A>, VPosTriple<A>>,
+        bnode: &mut BTreeMap<BNode<A>, VPosTriple<A>>,
     ) {
         // Next group together triples on a BNode, so we have
         // HashMap<BNodeID, Vec<[SpTerm; 3]> All of which should be
@@ -862,7 +890,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     fn owl1_compat(triples: Vec<PosTriple<A>>) -> Vec<PosTriple<A>> {
         let mut out = Vec::with_capacity(triples.len());
         let mut declared: Vec<PosTriple<A>> = Vec::new();
-        let mut object_properties: std::collections::HashSet<IRI<A>> = Default::default();
+        let mut object_properties: BTreeSet<IRI<A>> = Default::default();
         for t in triples {
             match &t.0 {
                 [x, Term::RDF(VRDF::Type), Term::Iri(kind)]
@@ -923,9 +951,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                     av: ob.clone().into(),
                 })
             }
-            [_, Iri(p), Term::BNode(_)] => Ok(Annotation {
+            [_, Iri(p), Term::BNode(bn)] => Ok(Annotation {
                 ap: AnnotationProperty(p.clone()),
-                av: self.b.anon_renumbered().into(),
+                av: self.anonymous_individual(bn).into(),
             }),
             all => Err(HornedError::invalid(format!(
                 "Invalid annotation found {:?}",
@@ -1005,7 +1033,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// Process data ranges
     fn data_ranges(&mut self) -> Result<(), HornedError> {
         let data_range_len = self.data_range.len();
-        let mut facet_map: HashMap<Term<A>, PosTriple<A>> = HashMap::new();
+        let mut facet_map: BTreeMap<Term<A>, PosTriple<A>> = BTreeMap::new();
 
         for (k, v) in std::mem::take(&mut self.bnode) {
             match v.as_slice() {
@@ -1078,8 +1106,15 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 ] => {
                     ok_some! {
                         {
-                            let facet_seq = self.bnode_seq
-                                .remove(id)?;
+                            if !self
+                                .bnode_seq
+                                .get(id)?
+                                .iter()
+                                .all(|fid| facet_map.contains_key(fid))
+                            {
+                                return None;
+                            }
+                            let facet_seq = self.bnode_seq.remove(id)?;
                             let some_facets =
                                 facet_seq.into_iter().map(|id|
                                                           match facet_map.remove(&id)?.0 {
@@ -1173,8 +1208,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// into an IRI, then form an ObjectProperty from that.
     fn retrieve_to_ope(&mut self, t: &Term<A>) -> Option<ObjectPropertyExpression<A>> {
         if let Term::BNode(id) = t {
-            // If it is a BNode then extract
-            self.object_property_expression.remove(id)
+            let ope = self.object_property_expression.get(id).cloned()?;
+            self.used_object_property_expression.insert(id.clone());
+            Some(ope)
         } else {
             // Else convert it to an ObjectProperty
             self.convert_to_iri(t).map(Into::into)
@@ -1256,6 +1292,12 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
 
     /// Retrieve a Vec of DataRange or None.
     fn retrieve_to_dr_seq(&mut self, bnodeid: &BNode<A>) -> Option<Vec<DataRange<A>>> {
+        if !self.bnode_seq.get(bnodeid)?.iter().all(|tdr| match tdr {
+            Term::BNode(id) => self.data_range.contains_key(id),
+            _ => true,
+        }) {
+            return None;
+        }
         self.retrieve_to_seq(bnodeid, |slf, t| slf.retrieve_to_dr(t))
     }
 
@@ -1281,7 +1323,11 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 let dt: Datatype<_> = iri.into();
                 Some(dt.into())
             }
-            Term::BNode(id) => self.data_range.remove(id),
+            Term::BNode(id) => {
+                let dr = self.data_range.get(id).cloned()?;
+                self.used_data_range.insert(id.clone());
+                Some(dr)
+            }
             _ => None,
         }
     }
@@ -1305,7 +1351,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// Convert to an IArgument or None
     fn retrieve_to_iargument(&mut self, t: &Term<A>) -> Option<IArgument<A>> {
         match t {
-            Term::BNode(_) => Some(IArgument::Individual(self.b.anon_renumbered().into())),
+            Term::BNode(bn) => Some(IArgument::Individual(self.anonymous_individual(bn).into())),
             Term::Iri(iri) => self
                 // if it is a variable return it
                 .variable
@@ -1406,7 +1452,11 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 }
                 _ => None,
             },
-            Term::BNode(id) => Some(self.object_property_expression.remove(id)?.into()),
+            Term::BNode(id) => {
+                let ope = self.object_property_expression.get(id).cloned()?;
+                self.used_object_property_expression.insert(id.clone());
+                Some(ope.into())
+            }
             _ => None,
         }
     }
@@ -1424,33 +1474,43 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         b: &Term<A>,
         ic: &[&O],
     ) -> Result<Option<(PropertyExpression<A>, PropertyExpression<A>)>, HornedError> {
-        let mut mix_match = |a, b| match (
-            self.object_property_expression.remove(a),
-            self.distinguish_declaration_kind(b, ic),
-        ) {
-            (Some(ope), Some(NamedOWLEntityKind::ObjectProperty)) | (Some(ope), None) => {
-                Ok(Some((ope.into(), ObjectProperty(b.clone()).into())))
+        let mut mix_match = |a: &BNode<A>, b| {
+            let ope = self.object_property_expression.get(a).cloned();
+            let decl = self.distinguish_declaration_kind(b, ic);
+            match (ope, decl) {
+                (Some(ope), Some(NamedOWLEntityKind::ObjectProperty)) | (Some(ope), None) => {
+                    self.used_object_property_expression.insert(a.clone());
+                    Ok(Some((ope.into(), ObjectProperty(b.clone()).into())))
+                }
+                (Some(ope), _any) if self.config.rdf.lax => {
+                    self.used_object_property_expression.insert(a.clone());
+                    Ok(Some((ope.into(), ObjectProperty(b.clone()).into())))
+                }
+                _ => Err(HornedError::invalid(format!(
+                    "Types of two properties do not match: {:?} and {:?}",
+                    a, b
+                ))),
             }
-            (Some(ope), _any) if self.config.rdf.lax => {
-                Ok(Some((ope.into(), ObjectProperty(b.clone()).into())))
-            }
-            _ => Err(HornedError::invalid(format!(
-                "Types of two properties do not match: {:?} and {:?}",
-                a, b
-            ))),
         };
 
         match (a, b) {
-            (Term::BNode(a), Term::BNode(b)) => Ok(self
-                .object_property_expression
-                .remove(a)
-                .zip(self.object_property_expression.remove(b))
-                .map(|(a, b)| {
+            (Term::BNode(a), Term::BNode(b)) => {
+                let pair = self
+                    .object_property_expression
+                    .get(a)
+                    .cloned()
+                    .zip(self.object_property_expression.get(b).cloned());
+                if pair.is_some() {
+                    self.used_object_property_expression.insert(a.clone());
+                    self.used_object_property_expression.insert(b.clone());
+                }
+                Ok(pair.map(|(a, b)| {
                     (
                         PropertyExpression::ObjectPropertyExpression(a),
                         PropertyExpression::ObjectPropertyExpression(b),
                     )
-                })),
+                }))
+            }
             (Term::BNode(a), Term::Iri(b)) => mix_match(a, b),
             (Term::Iri(a), Term::BNode(b)) => {
                 let t = mix_match(b, a);
@@ -1849,7 +1909,12 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
 
     /// KM patch: the anonymous individual of blank node `x` (one per node).
     fn anonymous_individual(&self, x: &BNode<A>) -> AnonymousIndividual<A> {
-        self.b.anon(format!("_:{}", x.0.borrow()))
+        let raw: &str = x.0.borrow();
+        if raw.starts_with("_:") {
+            self.b.anon(raw)
+        } else {
+            self.b.anon(format!("_:{raw}"))
+        }
     }
 
     /// KM patch: an IRI is a named individual, a blank node an anonymous one.
@@ -2576,9 +2641,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         }
         for (k, v) in std::mem::take(&mut self.bnode) {
             let fbnode =
-                |s: &mut OntologyParser<_, _, _>, t, _: &BNode<A>| -> Result<_, HornedError> {
+                |s: &mut OntologyParser<_, _, _>, t, ind_bn: &BNode<A>| -> Result<_, HornedError> {
                     let ann = s.ann_map.remove(t).unwrap_or_default();
-                    let ind: AnonymousIndividual<A> = s.b.anon_renumbered();
+                    let ind: AnonymousIndividual<A> = s.anonymous_individual(ind_bn);
                     s.merge(AnnotatedComponent {
                         component: AnnotationAssertion {
                             subject: ind.into(),
@@ -2805,7 +2870,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         // WebOnt-I5.26-001) states nothing. An axiom that failed to map keeps
         // its own triples, so dropping unreferenced expressions hides nothing.
         let _used = std::mem::take(&mut self.used_class_expression);
-        let referenced: std::collections::HashSet<BNode<A>> = simple
+        let used_ope = std::mem::take(&mut self.used_object_property_expression);
+        let used_dr = std::mem::take(&mut self.used_data_range);
+        let referenced: BTreeSet<BNode<A>> = simple
             .iter()
             .flat_map(|t| t.0.iter())
             .chain(self.bnode.values().flat_map(|v| v.iter().flat_map(|t| t.iter())))
@@ -2823,9 +2890,18 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             .collect();
         let bnode: Vec<_> = self.bnode.into_values().collect();
         let bnode_seq: Vec<_> = self.bnode_seq.into_values().collect();
-        let object_property_expression: Vec<_> =
-            self.object_property_expression.into_values().collect();
-        let data_range = self.data_range.into_values().collect();
+        let object_property_expression: Vec<_> = self
+            .object_property_expression
+            .into_iter()
+            .filter(|(k, _)| !used_ope.contains(k) || referenced.contains(k))
+            .map(|(_, v)| v)
+            .collect();
+        let data_range = self
+            .data_range
+            .into_iter()
+            .filter(|(k, _)| !used_dr.contains(k) || referenced.contains(k))
+            .map(|(_, v)| v)
+            .collect();
 
         (
             self.o,
