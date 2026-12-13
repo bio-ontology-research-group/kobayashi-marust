@@ -560,9 +560,10 @@ fn remap_atom(
     remap: &crate::fxhash::FxHashMap<RcStr, AnonymousIndividual<RcStr>>,
 ) {
     match atom {
-        Atom::BuiltInAtom { .. }
-        | Atom::DataPropertyAtom { .. }
-        | Atom::DataRangeAtom { .. } => {}
+        Atom::BuiltInAtom { .. } | Atom::DataRangeAtom { .. } => {}
+        Atom::DataPropertyAtom { args: (a, _), .. } => {
+            remap_iargument(a, remap);
+        }
         Atom::ClassAtom { pred, arg } => {
             remap_class_expression(pred, remap);
             remap_iargument(arg, remap);
