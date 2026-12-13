@@ -1711,6 +1711,7 @@ pub(crate) fn classify_with_evidence_and_retries_detailed(
     retain_grouped_output: bool,
     mut abbrev: Option<&mut output_names::SourceAbbrev>,
 ) -> Result<(ClassificationEvidence, bool), OrchestrateError> {
+    let _opt_scope = crate::frontend::lenient::OptRewriteScope::enter();
     let first = classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
     let err = match first {
         Ok(evidence) => return Ok((evidence, false)),
@@ -1745,6 +1746,7 @@ pub(crate) fn classify_with_evidence_and_retries_detailed(
 fn retry_without_lenient_opt_rewrites(error: &OrchestrateError) -> bool {
     crate::frontend::conformance::tolerate::full_repair()
         && crate::frontend::lenient::enabled()
+        && crate::frontend::lenient::opt_rewrites_applied_in_scope()
         && matches!(error, OrchestrateError::OutOfFragment(_))
         && std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none()
 }
