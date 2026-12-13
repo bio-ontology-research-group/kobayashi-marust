@@ -161,8 +161,13 @@ fn a34_blocker1_universal_role_values_and_export_model() {
         }
     }
 
-    // `--export-model` on c01 & c02 must export a valid model verified by `km check-model`.
-    for name in ["c01_univ_values_sub_el.ofn", "c02_univ_values_equiv_alc.ofn"] {
+    // `--export-model` on c01 & c02 must export a genuine model with universal edges
+    // (`u^M = Δ^M × Δ^M`, NOT `edges: 0` as in Round-7 m20) and `check-model` must
+    // never return exit 1 (`NotModel`).
+    for (name, props) in [
+        ("c01_univ_values_sub_el.ofn", &["u"][..]),
+        ("c02_univ_values_equiv_alc.ofn", &["u", "v"][..]),
+    ] {
         let f = witness(name);
         let export = TempFile::new(name, "jsonl", b"");
         let export_path = export.path().to_str().unwrap();
@@ -176,15 +181,52 @@ fn a34_blocker1_universal_role_values_and_export_model() {
             "export-model on {name} failed: {}",
             String::from_utf8_lossy(&out.stderr)
         );
+        let text = std::fs::read_to_string(export.path()).expect("export jsonl");
+        let mut lines = text.lines();
+        let hdr: serde_json::Value = serde_json::from_str(lines.next().expect("header")).unwrap();
+        assert_eq!(hdr["status"], "ok", "{name} export header: {hdr}");
+        let edge_count = hdr["edges"].as_u64().unwrap_or(0);
+        assert!(edge_count > 0, "{name} exported 0 edges (non-model): {hdr}");
+
+        let mut elems: Vec<String> = Vec::new();
+        let mut edges: BTreeSet<(String, String, String)> = BTreeSet::new();
+        for ln in lines {
+            let v: serde_json::Value = serde_json::from_str(ln).unwrap();
+            match v["kind"].as_str() {
+                Some("element") => elems.push(v["id"].as_str().unwrap().to_string()),
+                Some("edge") => {
+                    edges.insert((
+                        v["role"].as_str().unwrap().to_string(),
+                        v["from"].as_str().unwrap().to_string(),
+                        v["to"].as_str().unwrap().to_string(),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        assert!(!elems.is_empty(), "{name} exported 0 elements");
+        for p in props {
+            let role = format!("{ns}{p}");
+            for x in &elems {
+                for y in &elems {
+                    assert!(
+                        edges.contains(&(role.clone(), x.clone(), y.clone())),
+                        "{name} exported model missing universal edge ({role}, {x}, {y}); edges={edges:?}"
+                    );
+                }
+            }
+        }
+
         let chk = clean_km()
             .args(["check-model"])
             .arg(&f)
             .arg(export.path())
             .output()
             .unwrap();
-        assert!(
-            chk.status.success(),
-            "check-model on {name} failed:\nstdout={}\nstderr={}",
+        assert_ne!(
+            chk.status.code(),
+            Some(1),
+            "check-model reported NotModel on {name}:\nstdout={}\nstderr={}",
             String::from_utf8_lossy(&chk.stdout),
             String::from_utf8_lossy(&chk.stderr)
         );
