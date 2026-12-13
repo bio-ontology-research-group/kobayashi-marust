@@ -2039,6 +2039,24 @@ pub(crate) fn timing_mark(label: &str) {
 // Public source validation is separate from generated projections and
 // explanation candidates, which can intentionally omit entity declarations.
 fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, OrchestrateError> {
+    validate_user_input_impl(ont, false).map(|(abbrev, _)| abbrev)
+}
+
+pub(super) fn prepare_and_validate_user_source(
+    ont: &Path,
+) -> Result<(output_names::SourceAbbrev, String), OrchestrateError> {
+    validate_user_input_impl(ont, true).map(|(abbrev, source)| {
+        (
+            abbrev,
+            source.expect("validate_user_input_impl(true) always returns effective source"),
+        )
+    })
+}
+
+fn validate_user_input_impl(
+    ont: &Path,
+    retain_source: bool,
+) -> Result<(output_names::SourceAbbrev, Option<String>), OrchestrateError> {
     timing_mark("validation starts");
     let _synth_validation = crate::frontend::synthetic::enter_fresh();
     let prepared = input::prepare(ont)?;
@@ -2078,11 +2096,13 @@ fn validate_user_input(ont: &Path) -> Result<output_names::SourceAbbrev, Orchest
     // order and messages, one shared parse (see check_user_source).
     match crate::frontend::conformance::check_user_source(&source) {
         Ok(()) => {
-            if !prepared.source_was_functional() {
-                Ok(output_names::SourceAbbrev::identity())
+            let abbrev = if !prepared.source_was_functional() {
+                output_names::SourceAbbrev::identity()
             } else {
-                output_names::SourceAbbrev::from_functional_source(&source)
-            }
+                output_names::SourceAbbrev::from_functional_source(&source)?
+            };
+            let effective = retain_source.then(|| source.into_owned());
+            Ok((abbrev, effective))
         }
         Err(crate::frontend::conformance::UserSourceError::Imports) => Err(OrchestrateError::OutOfFragment(
             "cannot validate or reason over unresolved owl:imports; provide a self-contained ontology with its complete import closure".into())),

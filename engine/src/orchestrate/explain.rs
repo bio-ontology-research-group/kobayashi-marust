@@ -49,6 +49,27 @@ pub enum Query {
 }
 
 impl Query {
+    /// True iff `self` holds in every OWL 2 DL interpretation (empty ontology).
+    /// Only a tautology may ever be returned with an empty justification.
+    fn is_tautology(&self, iris: &IriResolver) -> bool {
+        match self {
+            Query::Inconsistent => false,
+            Query::Unsatisfiable { class_iri } => {
+                is_bottom_abs(iris.resolve_query(class_iri).as_ref())
+            }
+            Query::SubClass {
+                sub_class,
+                super_class,
+            } => {
+                let sub = iris.resolve_query(sub_class);
+                let sup = iris.resolve_query(super_class);
+                sub.as_ref() == sup.as_ref()
+                    || is_bottom_abs(sub.as_ref())
+                    || is_top_abs(sup.as_ref())
+            }
+        }
+    }
+
     fn entailed_by(&self, classification: &Classification, iris: &IriResolver) -> bool {
         if !classification.consistent {
             // Classical OWL semantics: an inconsistent ontology entails every
@@ -397,6 +418,7 @@ fn is_background_axiom(head: &str) -> bool {
     matches!(
         head,
         "Declaration"
+            | "Annotation"
             | "AnnotationAssertion"
             | "SubAnnotationPropertyOf"
             | "AnnotationPropertyDomain"
@@ -431,7 +453,7 @@ impl SourceDocument {
         let mut ontology_seen = false;
         while parser.peek().is_some() {
             let node = parser.parse().map_err(ExplainError::Parse)?;
-            match node {
+            match &node {
                 Node::List("Ontology", args) => {
                     if ontology_seen {
                         return Err(ExplainError::Parse(
@@ -456,7 +478,13 @@ impl SourceDocument {
                         }
                     }
                 }
-                other => top_level.push(render_node(&other)),
+                Node::List("Prefix", _) => top_level.push(render_node(&node)),
+                other => {
+                    return Err(ExplainError::Parse(format!(
+                        "unexpected top-level form outside Ontology(...): {}",
+                        render_node(other)
+                    )));
+                }
             }
         }
         if !ontology_seen {
@@ -503,6 +531,38 @@ impl SourceDocument {
                 out.push_str(&axiom.functional_syntax);
                 out.push('\n');
             }
+        }
+        out.push_str(")\n");
+        out
+    }
+
+    /// Render a standalone OWL functional-syntax ontology containing only
+    /// `Prefix(...)` declarations, `Declaration(...)` background axioms (no
+    /// annotations or other content), and the exact `axioms` of a candidate
+    /// justification, for independent self-verification.
+    fn render_standalone_justification(&self, axioms: &[SourceAxiom]) -> String {
+        let mut out = String::new();
+        for item in &self.top_level {
+            out.push_str(item);
+            out.push('\n');
+        }
+        out.push_str("Ontology(\n");
+        for item in &self.ontology_metadata {
+            out.push_str("  ");
+            out.push_str(item);
+            out.push('\n');
+        }
+        for item in &self.background {
+            if crate::frontend::sexpr::starts_with_keyword_call(item, "Declaration") {
+                out.push_str("  ");
+                out.push_str(item);
+                out.push('\n');
+            }
+        }
+        for axiom in axioms {
+            out.push_str("  ");
+            out.push_str(&axiom.functional_syntax);
+            out.push('\n');
         }
         out.push_str(")\n");
         out
@@ -816,41 +876,43 @@ pub fn explain(
             options.max_source_bytes
         )));
     }
-    super::validate_user_input(ontology)?;
-    let source = std::fs::read_to_string(ontology)?;
-    let effective_source = if crate::frontend::lenient::enabled() {
-        crate::frontend::lenient::rewrite_source(&source)
-            .map_err(|error| ExplainError::Classify(OrchestrateError::from_conformance(error)))?
-            .0
-    } else {
-        Cow::Borrowed(source.as_str())
-    };
+    let (_abbrev, effective_source) = super::prepare_and_validate_user_source(ontology)?;
+    if effective_source.len() as u64 > options.max_source_bytes {
+        return Err(ExplainError::Limit(format!(
+            "prepared functional source is {} bytes; --max-source-bytes is {}",
+            effective_source.len(),
+            options.max_source_bytes
+        )));
+    }
+    // Every candidate subset written below is serialized OWL functional syntax,
+    // regardless of the original input syntax or any user `--format` flag.
+    std::env::set_var("KM_INPUT_FORMAT", "functional");
     let document = SourceDocument::parse(&effective_source, options.max_axioms)?;
     let iri_resolver = IriResolver::from_source(&effective_source);
     drop(effective_source);
-    drop(source);
 
     let candidate = TempPath::new(".explain.ofn");
+    let verify_candidate = |source_text: String| -> Result<bool, ExplainError> {
+        std::fs::write(candidate.path(), source_text)?;
+        let evidence = super::classify_with_evidence(cfg, candidate.path())?;
+        let classification = evidence.classification;
+        let consistency_only_certificate =
+            matches!(query, Query::Inconsistent) && evidence.consistency_certified;
+        if classification.dropped != 0 && !consistency_only_certificate {
+            return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
+                format!(
+                    "classification dropped {} clause(s) for an explanation candidate",
+                    classification.dropped
+                ),
+            )));
+        }
+        Ok(query.entailed_by(&classification, &iri_resolver))
+    };
     let enumeration = enumerate(
         document.axioms.len(),
         options.max_checks,
         options.max_justifications,
-        |active| -> Result<bool, ExplainError> {
-            std::fs::write(candidate.path(), document.render(active))?;
-            let evidence = super::classify_with_evidence(cfg, candidate.path())?;
-            let classification = evidence.classification;
-            let consistency_only_certificate =
-                matches!(query, Query::Inconsistent) && evidence.consistency_certified;
-            if classification.dropped != 0 && !consistency_only_certificate {
-                return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
-                    format!(
-                        "classification dropped {} clause(s) for an explanation candidate",
-                        classification.dropped
-                    ),
-                )));
-            }
-            Ok(query.entailed_by(&classification, &iri_resolver))
-        },
+        |active| verify_candidate(document.render(active)),
     )?;
 
     let notes = vec![
@@ -860,26 +922,31 @@ pub fn explain(
         "Only self-contained OWL functional syntax and named-class subclass, unsatisfiability, or inconsistency queries are supported.",
     ];
     let (status, justifications) = if enumeration.entailed {
-        (
-            Status::Entailed,
-            enumeration
-                .justifications
+        let mut verified_justifications = Vec::with_capacity(enumeration.justifications.len());
+        for active in &enumeration.justifications {
+            let axioms: Vec<SourceAxiom> = active
                 .iter()
-                .map(|active| {
-                    let axioms: Vec<SourceAxiom> = active
-                        .iter()
-                        .zip(&document.axioms)
-                        .filter_map(|(active, axiom)| active.then_some(axiom.clone()))
-                        .collect();
-                    Justification {
-                        axiom_count: axioms.len(),
-                        verified: true,
-                        subset_minimal: true,
-                        axioms,
-                    }
-                })
-                .collect(),
-        )
+                .zip(&document.axioms)
+                .filter_map(|(active, axiom)| active.then_some(axiom.clone()))
+                .collect();
+            if axioms.is_empty() && !query.is_tautology(&iri_resolver) {
+                return Err(ExplainError::Verification(
+                    "refused empty justification for a non-tautological query".into(),
+                ));
+            }
+            if !verify_candidate(document.render_standalone_justification(&axioms))? {
+                return Err(ExplainError::Verification(
+                    "self-check failed: standalone justification does not entail the query".into(),
+                ));
+            }
+            verified_justifications.push(Justification {
+                axiom_count: axioms.len(),
+                verified: true,
+                subset_minimal: true,
+                axioms,
+            });
+        }
+        (Status::Entailed, verified_justifications)
     } else {
         (Status::NotEntailed, Vec::new())
     };
