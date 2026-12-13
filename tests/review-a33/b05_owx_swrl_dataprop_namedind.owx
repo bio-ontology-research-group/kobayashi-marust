@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/w23">
+  <Declaration><DataProperty IRI="http://ex.org/w23#dp"/></Declaration>
+  <Declaration><NamedIndividual IRI="http://ex.org/w23#a"/></Declaration>
+  <DataPropertyAssertion><DataProperty IRI="http://ex.org/w23#dp"/><NamedIndividual IRI="http://ex.org/w23#a"/><Literal>1</Literal></DataPropertyAssertion>
+  <DLSafeRule><Body><DataPropertyAtom><DataProperty IRI="http://ex.org/w23#dp"/><NamedIndividual IRI="http://ex.org/w23#a"/><Literal>1</Literal></DataPropertyAtom></Body><Head><ClassAtom><Class IRI="http://www.w3.org/2002/07/owl#Nothing"/><NamedIndividual IRI="http://ex.org/w23#a"/></ClassAtom></Head></DLSafeRule>
+</Ontology>

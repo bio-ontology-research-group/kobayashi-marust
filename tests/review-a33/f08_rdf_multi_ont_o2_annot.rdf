@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:owl="http://www.w3.org/2002/07/owl#">
+  <owl:Ontology rdf:about="http://ex.org/f06/o1"/>
+  <owl:Ontology rdf:about="http://ex.org/f06/o2">
+    <owl:versionIRI rdf:resource="http://ex.org/f06/o2/v1"/>
+    <meta xmlns="http://ex.org/f06#">from_o2</meta>
+  </owl:Ontology>
+  <owl:Class rdf:about="http://ex.org/f06#A"><rdfs:subClassOf rdf:resource="http://ex.org/f06#B"/></owl:Class>
+  <owl:Class rdf:about="http://ex.org/f06#B"/>
+</rdf:RDF>

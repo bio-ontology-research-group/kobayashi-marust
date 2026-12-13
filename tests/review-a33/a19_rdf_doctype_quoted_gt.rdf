@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!DOCTYPE rdf:RDF [ <!ENTITY g ">"> ]>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:owl="http://www.w3.org/2002/07/owl#">
+  <owl:Ontology rdf:about="http://ex.org/a29"/>
+  <owl:DatatypeProperty rdf:about="http://ex.org/a29#p"><rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/></owl:DatatypeProperty>
+  <owl:NamedIndividual rdf:about="http://ex.org/a29#a"><p xmlns="http://ex.org/a29#">&g;</p><p xmlns="http://ex.org/a29#">&gt;</p></owl:NamedIndividual>
+</rdf:RDF>
