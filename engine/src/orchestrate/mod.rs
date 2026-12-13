@@ -1669,11 +1669,24 @@ pub(crate) fn classify_with_evidence_and_retries(
     initial_cfg: &Config,
     ont: &Path,
     retain_grouped_output: bool,
-    mut abbrev: Option<&mut output_names::SourceAbbrev>,
+    abbrev: Option<&mut output_names::SourceAbbrev>,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
+    classify_with_evidence_and_retries_detailed(initial_cfg, ont, retain_grouped_output, abbrev)
+        .map(|(evidence, _)| evidence)
+}
+
+/// Same retry ladder as [`classify_with_evidence_and_retries`], also returning
+/// whether the second-attempt built-in rule drop (`DROP_BUILTIN_RULES_ENV`) was
+/// needed to succeed.
+pub(crate) fn classify_with_evidence_and_retries_detailed(
+    initial_cfg: &Config,
+    ont: &Path,
+    retain_grouped_output: bool,
+    mut abbrev: Option<&mut output_names::SourceAbbrev>,
+) -> Result<(ClassificationEvidence, bool), OrchestrateError> {
     let first = classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
     let err = match first {
-        Ok(evidence) => return Ok(evidence),
+        Ok(evidence) => return Ok((evidence, false)),
         Err(error) => error,
     };
     if is_trusted_rewrite(ont) {
@@ -1685,7 +1698,7 @@ pub(crate) fn classify_with_evidence_and_retries(
             *slot = validate_user_input(ont)?;
         }
         match classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output) {
-            Ok(evidence) => return Ok(evidence),
+            Ok(evidence) => return Ok((evidence, false)),
             Err(retry_err) => retry_err,
         }
     } else {
@@ -1696,7 +1709,8 @@ pub(crate) fn classify_with_evidence_and_retries(
         if let Some(slot) = abbrev.as_deref_mut() {
             *slot = validate_user_input(ont)?;
         }
-        return classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output);
+        return classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output)
+            .map(|evidence| (evidence, true));
     }
     Err(err)
 }
@@ -1768,10 +1782,10 @@ impl Drop for LenientOptRewritesSkipped {
 }
 
 /// Sets the flag for the attempt without built-in rules and removes it again.
-struct BuiltinRulesDropped;
+pub(super) struct BuiltinRulesDropped;
 
 impl BuiltinRulesDropped {
-    fn set() -> Self {
+    pub(super) fn set() -> Self {
         std::env::set_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV, "1");
         BuiltinRulesDropped
     }

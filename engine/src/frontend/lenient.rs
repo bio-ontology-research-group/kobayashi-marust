@@ -114,6 +114,10 @@ fn fresh_skolem_anon_namespace(text: &str) -> String {
 /// Preserves co-reference across occurrences so logical axioms using these
 /// OWLAPI blank nodes are kept rather than dropped.
 fn normalize_owlapi_uri_blank_nodes(text: &str) -> Option<(String, usize)> {
+    normalize_owlapi_uri_blank_nodes_with_map(text).map(|(out, pairs)| (out, pairs.len()))
+}
+
+fn normalize_owlapi_uri_blank_nodes_with_map(text: &str) -> Option<(String, Vec<(String, String)>)> {
     if !text.contains("_:") {
         return None;
     }
@@ -164,7 +168,8 @@ fn normalize_owlapi_uri_blank_nodes(text: &str) -> Option<(String, usize)> {
         copied = end;
     }
     out.push_str(&text[copied..]);
-    Some((out, map.len()))
+    let pairs = map.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    Some((out, pairs))
 }
 
 pub(crate) fn ontology_close_offset(text: &str) -> Option<usize> {
@@ -820,6 +825,210 @@ fn rewrite_source_uncached(
     }
 
     Ok((working, notes, skolem_iris, removed_data_or_enums))
+}
+
+/// Output of [`prepare_user_source_for_explain`]: the user-axiom-preserving
+/// lenient repair (steps 1a–6 and optional step-7 rule/foreign-assertion drops,
+/// NEVER step-6b synthetic rewrites like `value_blind`, `idle_data_properties`,
+/// `closed_enumerations`, `data_rule_tables`, or `free_datatypes`) together
+/// with exact in-place rename tables so `km explain` maps every kept axiom back
+/// to the user's original source axiom.
+pub struct ExplainPreparedSource {
+    pub text: String,
+    pub bnode_renames: Vec<(String, String)>,
+    pub skolem_renames: Vec<(String, String)>,
+    pub repaired_pattern_tildes: bool,
+    pub stripped_annotations: bool,
+}
+
+/// Apply ONLY the user-axiom-preserving lenient conformance repairs (never
+/// step-6b synthetic rewrites) so `km explain` operates on exact user axioms
+/// while excluding the exact invalid axioms / built-in rules that `classify`
+/// excluded.
+pub fn prepare_user_source_for_explain(text: &str) -> Result<ExplainPreparedSource, String> {
+    if !enabled() {
+        return Ok(ExplainPreparedSource {
+            text: text.to_string(),
+            bnode_renames: Vec::new(),
+            skolem_renames: Vec::new(),
+            repaired_pattern_tildes: false,
+            stripped_annotations: false,
+        });
+    }
+    let mut notes = Vec::new();
+    let mut working = text.to_string();
+    let mut bnode_renames = Vec::new();
+    let mut skolem_renames = Vec::new();
+    let mut repaired_pattern_tildes = false;
+    let mut stripped_annotations = false;
+
+    if super::conformance::tolerate::full_repair()
+        && std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_none()
+    {
+        let (stripped, removed) = super::conformance::tolerate::strip_annotations(&working);
+        if removed > 0 {
+            stripped_annotations = true;
+            working = stripped;
+        }
+    }
+
+    let Ok(prefixes) = super::conformance::prefixes(&working) else {
+        return Ok(ExplainPreparedSource {
+            text: working,
+            bnode_renames,
+            skolem_renames,
+            repaired_pattern_tildes,
+            stripped_annotations,
+        });
+    };
+
+    if let Some((repaired, _)) = repair_xsd_pattern_tildes(&working, &prefixes) {
+        working = repaired;
+        repaired_pattern_tildes = true;
+    }
+
+    if let Some((repaired, pairs)) = normalize_owlapi_uri_blank_nodes_with_map(&working) {
+        working = repaired;
+        bnode_renames = pairs;
+    }
+
+    let mut extra_declarations: Vec<String> = Vec::new();
+    let verdict = super::conformance::check_user_source(&working);
+    let accepted = verdict.is_ok();
+    let mut violation = match verdict {
+        Err(super::conformance::UserSourceError::Invalid(message)) => Some(message),
+        _ => None,
+    };
+
+    if !accepted && working.contains("_:") {
+        if super::conformance::anonymous::skolemizable_violation(&working, &prefixes).is_some() {
+            let src = working.as_str();
+            let ns = fresh_skolem_anon_namespace(src);
+            let mut edits: Vec<(usize, usize, String)> = Vec::new();
+            let mut declared_skolems: BTreeSet<String> = BTreeSet::new();
+            let mut rename_map: BTreeMap<String, String> = BTreeMap::new();
+            for tok in sexpr::tokens(src) {
+                if tok.starts_with("_:") {
+                    let sanitized = sanitize_anon_id(tok);
+                    let full_iri = format!("{ns}{SKOLEM_ANON_SHORT_PREFIX}{sanitized}");
+                    let iri = format!("<{full_iri}>");
+                    let start = tok.as_ptr() as usize - src.as_ptr() as usize;
+                    declared_skolems.insert(full_iri);
+                    rename_map.entry(tok.to_string()).or_insert_with(|| iri.clone());
+                    edits.push((start, start + tok.len(), iri));
+                }
+            }
+            if !edits.is_empty() {
+                let mut out = String::with_capacity(src.len() + 32 * edits.len());
+                let mut copied = 0usize;
+                for (start, end, repl) in edits {
+                    out.push_str(&src[copied..start]);
+                    out.push_str(&repl);
+                    copied = end;
+                }
+                out.push_str(&src[copied..]);
+                working = out;
+                violation = None;
+                for full_iri in declared_skolems {
+                    extra_declarations.push(format!("Declaration(NamedIndividual(<{full_iri}>))"));
+                }
+                skolem_renames = rename_map.into_iter().collect();
+            }
+        }
+    }
+
+    if let Ok(missing) = if accepted {
+        Ok(Vec::new())
+    } else {
+        super::conformance::entities::missing_declarations(&working, &prefixes)
+    } {
+        for (kind, iri) in missing {
+            if iri.is_empty() || iri.contains(['>', '\r', '\n']) {
+                continue;
+            }
+            extra_declarations.push(format!("Declaration({kind}(<{iri}>))"));
+        }
+    }
+
+    if !extra_declarations.is_empty() {
+        if let Some(close) = ontology_close_offset(&working) {
+            let mut out =
+                String::with_capacity(working.len() + extra_declarations.len() * 64 + 4);
+            out.push_str(&working[..close]);
+            out.push('\n');
+            for decl in extra_declarations {
+                out.push_str(&decl);
+                out.push('\n');
+            }
+            out.push_str(&working[close..]);
+            working = out;
+            violation = None;
+        }
+    }
+
+    if !accepted {
+        if let Some(repaired) =
+            super::conformance::tolerate::repair_rejected(&working, &mut notes, violation)
+        {
+            working = repaired;
+            stripped_annotations = true;
+        }
+    }
+
+    // Step 7 only (NO data_rule_tables synthetic instantiation, NO step 6b).
+    if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {
+        if let Some(without) =
+            super::conformance::tolerate::drop_foreign_datatype_assertions(&working, &mut notes)
+        {
+            working = without;
+        }
+        if let Some(without) =
+            super::conformance::tolerate::drop_builtin_rules(&working, &mut notes)
+        {
+            working = without;
+        }
+    }
+
+    Ok(ExplainPreparedSource {
+        text: working,
+        bnode_renames,
+        skolem_renames,
+        repaired_pattern_tildes,
+        stripped_annotations,
+    })
+}
+
+/// Apply the same `xsd:pattern` `\~` unescape repair to a single serialized
+/// functional-syntax axiom string so `explain` can map repaired axioms back to
+/// their exact original source axiom.
+pub fn repair_pattern_tildes_in_axiom(
+    axiom_text: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> String {
+    if !axiom_text.contains(r"\\~") || !axiom_text.contains("DatatypeRestriction") {
+        return axiom_text.to_string();
+    }
+    let Ok(node) = sexpr::Parser::new(axiom_text).parse() else {
+        return axiom_text.to_string();
+    };
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    collect_xsd_pattern_tilde_edits(&node, axiom_text, prefixes, &mut edits);
+    if edits.is_empty() {
+        return axiom_text.to_string();
+    }
+    edits.sort_by_key(|(start, _, _)| *start);
+    let mut out = String::with_capacity(axiom_text.len());
+    let mut copied = 0usize;
+    for (start, end, repl) in edits {
+        if start < copied {
+            continue;
+        }
+        out.push_str(&axiom_text[copied..start]);
+        out.push_str(&repl);
+        copied = end;
+    }
+    out.push_str(&axiom_text[copied..]);
+    out
 }
 
 #[cfg(test)]

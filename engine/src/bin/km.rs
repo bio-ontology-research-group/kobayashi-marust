@@ -202,10 +202,13 @@ fn explain_cmd(rest: &[String]) {
     use kobayashi_marust::orchestrate::explain::{self, ExplainError, Options, Query};
 
     let usage = || {
-        eprintln!("usage: km explain [--pretty] [--route auto] [--max-axioms N] [--max-checks N] [--max-justifications N] [--max-source-bytes N] <ontology.ofn> subclass <SUB> <SUPER>");
-        eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
-        eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
+        eprintln!("usage: km explain [--pretty] [--lenient] [--unknown-datatypes=strict|free] [--format FORMAT] [--route auto] [--max-axioms N] [--max-checks N] [--max-justifications N] [--max-source-bytes N] <ontology> subclass <SUB> <SUPER>");
+        eprintln!("       km explain [OPTIONS] <ontology> unsatisfiable <CLASS>");
+        eprintln!("       km explain [OPTIONS] <ontology> inconsistent");
     };
+    // Match `km classify`: enable full lenient repair when `--lenient` / `KM_LENIENT=1`
+    // is active so `explain` and `classify` share one lenient policy.
+    orchestrate::request_full_repair();
     let mut pretty = false;
     let mut route: Option<String> = None;
     let mut max_axioms = explain::DEFAULT_MAX_AXIOMS;
@@ -271,6 +274,33 @@ fn explain_cmd(rest: &[String]) {
                     "--max-source-bytes",
                     value.strip_prefix("--max-source-bytes=").unwrap_or(""),
                 ) as u64
+            }
+            "--format" => {
+                index += 1;
+                let Some(format) = rest.get(index) else {
+                    eprintln!("--format requires a format name");
+                    usage();
+                    exit(2);
+                };
+                std::env::set_var("KM_INPUT_FORMAT", format);
+            }
+            value if value.starts_with("--format=") => {
+                std::env::set_var(
+                    "KM_INPUT_FORMAT",
+                    value.strip_prefix("--format=").unwrap_or(""),
+                );
+            }
+            "--unknown-datatypes=strict" => std::env::remove_var("KM_UNKNOWN_DATATYPES"),
+            "--unknown-datatypes=free" => std::env::set_var("KM_UNKNOWN_DATATYPES", "free"),
+            "--lenient" | "--lenient=true" | "--lenient=1" => std::env::set_var("KM_LENIENT", "1"),
+            "--lenient=false" | "--lenient=0" => std::env::remove_var("KM_LENIENT"),
+            value if value.starts_with("--lenient=") => {
+                eprintln!("--lenient takes true or false, got {value:?}");
+                exit(2);
+            }
+            value if value.starts_with("--unknown-datatypes") => {
+                eprintln!("--unknown-datatypes takes strict or free, got {value:?}");
+                exit(2);
             }
             value if value.starts_with('-') => {
                 eprintln!("unknown explain option: {value}");
@@ -347,10 +377,11 @@ fn explain_cmd(rest: &[String]) {
         Err(error) => {
             eprintln!("explanation failed: {error}");
             match error {
+                ExplainError::Classify(ref inner) => exit(inner.exit_code()),
                 ExplainError::Parse(_)
                 | ExplainError::Limit(_)
                 | ExplainError::UnsafeRoute(_)
-                | ExplainError::Classify(OrchestrateError::OutOfFragment(_)) => exit(3),
+                | ExplainError::Verification(_) => exit(3),
                 _ => exit(1),
             }
         }
