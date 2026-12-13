@@ -14,7 +14,7 @@
 //!   substring replacement.
 
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -31,6 +31,40 @@ pub const SKIP_OPT_REWRITES_ENV: &str = "KM_LENIENT_SKIP_OPT_REWRITES";
 
 thread_local! {
     static PUBLISHED_NOTES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static OPT_REWRITES_APPLIED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Scoped tracker for whether any `SKIP_OPT_REWRITES_ENV`-gated step-6b
+/// rewrite actually modified the document during a classification attempt.
+/// When `opt_rewrites_applied_in_scope()` is `false`, re-running with
+/// `KM_LENIENT_SKIP_OPT_REWRITES=1` feeds the byte-identical rewritten
+/// document and environment into the classifier and cannot change an
+/// `OutOfFragment` refusal.
+pub struct OptRewriteScope {
+    prev: bool,
+}
+
+impl OptRewriteScope {
+    pub fn enter() -> Self {
+        let prev = OPT_REWRITES_APPLIED.with(|flag| flag.replace(false));
+        Self { prev }
+    }
+}
+
+impl Drop for OptRewriteScope {
+    fn drop(&mut self) {
+        OPT_REWRITES_APPLIED.with(|flag| flag.set(self.prev));
+    }
+}
+
+/// Whether any `SKIP_OPT_REWRITES_ENV`-gated step-6b optimization rewrite
+/// actually modified the document in the active [`OptRewriteScope`].
+pub fn opt_rewrites_applied_in_scope() -> bool {
+    OPT_REWRITES_APPLIED.with(Cell::get)
+}
+
+fn record_opt_rewrites_applied() {
+    OPT_REWRITES_APPLIED.with(|flag| flag.set(true));
 }
 
 /// Whether lenient input mode is active (`--lenient` or `KM_LENIENT=1`).
@@ -524,9 +558,12 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     }
     let options = RewriteOptions::current();
     if text.len() > REWRITE_MEMO_LIMIT || options.drop_builtin_rules {
-        let (rewritten, notes, skolems, _) = rewrite_source_uncached(text)?;
+        let (rewritten, notes, skolems, _, opt_rewrites_applied) = rewrite_source_uncached(text)?;
         if !skolems.is_empty() {
             record_skolem_anon_iris(skolems);
+        }
+        if opt_rewrites_applied {
+            record_opt_rewrites_applied();
         }
         return Ok((rewritten, notes));
     }
@@ -542,6 +579,9 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             if hit.removed_data_or_enums {
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
+            if hit.opt_rewrites_applied {
+                record_opt_rewrites_applied();
+            }
             let rewritten = match &hit.output {
                 None => Cow::Borrowed(text),
                 Some(output) => Cow::Owned(output.to_string()),
@@ -549,9 +589,13 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
             return Ok((rewritten, hit.notes.clone()));
         }
     }
-    let (rewritten, notes, skolem_iris, removed_data_or_enums) = rewrite_source_uncached(text)?;
+    let (rewritten, notes, skolem_iris, removed_data_or_enums, opt_rewrites_applied) =
+        rewrite_source_uncached(text)?;
     if !skolem_iris.is_empty() {
         record_skolem_anon_iris(skolem_iris.iter().cloned());
+    }
+    if opt_rewrites_applied {
+        record_opt_rewrites_applied();
     }
     let output = match &rewritten {
         Cow::Borrowed(_) => None,
@@ -569,13 +613,15 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
         notes: notes.clone(),
         skolem_iris,
         removed_data_or_enums,
+        opt_rewrites_applied,
     });
     Ok((rewritten, notes))
 }
 
 /// One computed rewrite: its option key, input document, rewrite (`None`:
-/// unchanged), notes, Skolemized anonymous-individual IRIs, and whether
-/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`.
+/// unchanged), notes, Skolemized anonymous-individual IRIs, whether
+/// data/enumeration removal set `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`, and
+/// whether any `SKIP_OPT_REWRITES_ENV`-gated step-6b rewrite modified the text.
 struct RewriteMemo {
     options: RewriteOptions,
     input: Arc<str>,
@@ -583,6 +629,7 @@ struct RewriteMemo {
     notes: Vec<String>,
     skolem_iris: Vec<String>,
     removed_data_or_enums: bool,
+    opt_rewrites_applied: bool,
 }
 
 // `rewrite_source` is a pure function of `(document, RewriteOptions)` while
@@ -597,10 +644,11 @@ static REWRITE_MEMO: Mutex<Vec<RewriteMemo>> = Mutex::new(Vec::new());
 
 fn rewrite_source_uncached(
     text: &str,
-) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool), String> {
+) -> Result<(Cow<'_, str>, Vec<String>, Vec<String>, bool, bool), String> {
     let mut notes = Vec::new();
     let mut skolem_iris: Vec<String> = Vec::new();
     let mut removed_data_or_enums = false;
+    let mut opt_rewrites_applied = false;
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 
     crate::orchestrate::timing_mark("lenient: before step 1");
@@ -630,7 +678,7 @@ fn rewrite_source_uncached(
     }
 
     let Ok(prefixes) = super::conformance::prefixes(&working) else {
-        return Ok((working, notes, skolem_iris, removed_data_or_enums));
+        return Ok((working, notes, skolem_iris, removed_data_or_enums, opt_rewrites_applied));
     };
 
     // 1c. AST-based repair of Java-style `\~` inside `DatatypeRestriction`
@@ -788,6 +836,7 @@ fn rewrite_source_uncached(
         if !skip_opt {
             if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
                 working = Cow::Owned(instances);
+                opt_rewrites_applied = true;
             }
             // The orchestrator's one-thread schedule reads this mark and
             // removes it after the classification.
@@ -806,6 +855,7 @@ fn rewrite_source_uncached(
             }
             if plainer {
                 removed_data_or_enums = true;
+                opt_rewrites_applied = true;
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
         }
@@ -815,6 +865,7 @@ fn rewrite_source_uncached(
         if !skip_opt {
             if let Some(cleaned) = drop_top_object_property_tautologies(&working, &prefixes) {
                 working = Cow::Owned(cleaned);
+                opt_rewrites_applied = true;
             }
         }
     }
@@ -840,7 +891,7 @@ fn rewrite_source_uncached(
         }
     }
 
-    Ok((working, notes, skolem_iris, removed_data_or_enums))
+    Ok((working, notes, skolem_iris, removed_data_or_enums, opt_rewrites_applied))
 }
 
 /// Output of [`prepare_user_source_for_explain`]: the user-axiom-preserving
@@ -1279,6 +1330,93 @@ Ontology(<http://ex.org/d07>
             assert_eq!(decode(&ea).as_deref(), Some(a.as_bytes()));
             assert_eq!(decode(&eb).as_deref(), Some(b.as_bytes()));
             tested += 1;
+        }
+    }
+
+    #[test]
+    fn opt_rewrite_scope_tracks_step_6b_only_when_applied() {
+        let _env = crate::test_env::write();
+        let _lenient = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let _full = crate::test_env::EnvVar::set(
+            super::super::conformance::tolerate::FULL_REPAIR_ENV,
+            "1",
+        );
+        let _skip_off = crate::test_env::EnvVar::remove(SKIP_OPT_REWRITES_ENV);
+        let _removed_guard =
+            crate::test_env::EnvVar::remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+        let _synth = crate::frontend::synthetic::enter_fresh();
+
+        // Plain ontology with an annotation (step 1a strips it), but ZERO step-6b rewrites.
+        let plain = "Prefix(:=<http://ex.org/opt0#>)\n\
+            Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)\n\
+            Ontology(<http://ex.org/opt0>\n\
+              Declaration(Class(:A))\n\
+              Declaration(Class(:B))\n\
+              AnnotationAssertion(rdfs:label :A \"A\")\n\
+              SubClassOf(:A :B)\n\
+            )";
+        {
+            let _scope = OptRewriteScope::enter();
+            let _ = rewrite_source(plain).expect("plain uncached");
+            assert!(
+                !opt_rewrites_applied_in_scope(),
+                "plain ontology without step-6b edits must not flag opt_rewrites_applied"
+            );
+        }
+        // Second call hits REWRITE_MEMO and must preserve false.
+        {
+            let _scope = OptRewriteScope::enter();
+            let _ = rewrite_source(plain).expect("plain memo hit");
+            assert!(
+                !opt_rewrites_applied_in_scope(),
+                "REWRITE_MEMO hit on plain ontology must keep opt_rewrites_applied = false"
+            );
+        }
+
+        // Ontology where step-6b fires (idle_data_properties removes unused DataPropertyAssertion).
+        let with_opt = "Prefix(:=<http://ex.org/opt1#>)\n\
+            Ontology(<http://ex.org/opt1>\n\
+              Declaration(DataProperty(:dp))\n\
+              Declaration(NamedIndividual(:a))\n\
+              DataPropertyAssertion(:dp :a \"1\")\n\
+            )";
+        {
+            let _outer = OptRewriteScope::enter();
+            let _ = rewrite_source(with_opt).expect("opt uncached");
+            assert!(
+                opt_rewrites_applied_in_scope(),
+                "step-6b idle_data_properties edit must flag opt_rewrites_applied"
+            );
+            // Nested scope starts false and restores outer true on drop.
+            {
+                let _inner = OptRewriteScope::enter();
+                assert!(!opt_rewrites_applied_in_scope());
+                let _ = rewrite_source(plain).expect("plain inside inner");
+                assert!(!opt_rewrites_applied_in_scope());
+            }
+            assert!(
+                opt_rewrites_applied_in_scope(),
+                "outer scope must be restored after nested scope drops"
+            );
+        }
+        // Memo hit on `with_opt` must still flag true.
+        {
+            let _scope = OptRewriteScope::enter();
+            let _ = rewrite_source(with_opt).expect("opt memo hit");
+            assert!(
+                opt_rewrites_applied_in_scope(),
+                "REWRITE_MEMO hit on step-6b-edited ontology must keep opt_rewrites_applied = true"
+            );
+        }
+        // With SKIP_OPT_REWRITES_ENV set, step-6b is skipped and flag stays false.
+        {
+            let _skip = crate::test_env::EnvVar::set(SKIP_OPT_REWRITES_ENV, "1");
+            let _scope = OptRewriteScope::enter();
+            let _ = rewrite_source(with_opt).expect("opt skipped");
+            assert!(
+                !opt_rewrites_applied_in_scope(),
+                "when SKIP_OPT_REWRITES_ENV=1, opt_rewrites_applied must be false"
+            );
         }
     }
 }
