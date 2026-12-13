@@ -265,9 +265,14 @@ pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
     }
 }
 
+const MAX_SNIFF_XML_BYTES: u64 = 4 * 1024 * 1024;
+
 fn sniff_xml_root(path: &Path) -> Result<Option<InputFormat>, OrchestrateError> {
     let file = File::open(path)?;
-    let mut reader = quick_xml::NsReader::from_reader(BufReader::new(file));
+    // Cap prolog sniffing so an adversarial multi-gigabyte DOCTYPE or comment
+    // cannot exhaust memory before the format-specific reader runs its budgets.
+    let mut reader = quick_xml::NsReader::from_reader(BufReader::new(file.take(MAX_SNIFF_XML_BYTES)));
+    reader.config_mut().check_comments = true;
     let mut buf = Vec::new();
     let mut saw_xml_prolog = false;
     loop {

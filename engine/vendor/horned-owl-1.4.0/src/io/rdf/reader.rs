@@ -628,11 +628,21 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         let mut triples = vec![];
         let last_pos = std::cell::Cell::new(0);
 
-        for ox_quad in parser.for_reader(bufread) {
-            let ox_triple = ox_quad
-                .map_err(|err| HornedError::invalid(format!("RDF syntax error: {err}")))?
-                .into();
-            triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+        if format == oxrdfio::RdfFormat::RdfXml {
+            let guarded = crate::io::xml_dtd::XmlDtdGuardReader::new(bufread)?;
+            for ox_quad in parser.for_reader(guarded) {
+                let ox_triple = ox_quad
+                    .map_err(|err| HornedError::invalid(format!("RDF syntax error: {err}")))?
+                    .into();
+                triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+            }
+        } else {
+            for ox_quad in parser.for_reader(bufread) {
+                let ox_triple = ox_quad
+                    .map_err(|err| HornedError::invalid(format!("RDF syntax error: {err}")))?
+                    .into();
+                triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+            }
         }
         Self::canonicalize_bnode_ids(&mut triples);
 
@@ -664,11 +674,22 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         let mut triples = vec![];
         let last_pos = std::cell::Cell::new(0);
 
-        for ox_quad in parser.for_reader(bufread) {
-            // TODO!
-            let ox_triple = ox_quad.unwrap().into();
-            triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
-            //last_pos.set(parser.buffer_position().try_into().unwrap());
+        if format == oxrdfio::RdfFormat::RdfXml {
+            let guarded = crate::io::xml_dtd::XmlDtdGuardReader::new(bufread)
+                .expect("RDF/XML DTD validation failed");
+            for ox_quad in parser.for_reader(guarded) {
+                // TODO!
+                let ox_triple = ox_quad.unwrap().into();
+                triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+                //last_pos.set(parser.buffer_position().try_into().unwrap());
+            }
+        } else {
+            for ox_quad in parser.for_reader(bufread) {
+                // TODO!
+                let ox_triple = ox_quad.unwrap().into();
+                triples.push(b.convert_substitute_triple(ox_triple, last_pos.get()));
+                //last_pos.set(parser.buffer_position().try_into().unwrap());
+            }
         }
         Self::canonicalize_bnode_ids(&mut triples);
 
@@ -857,12 +878,15 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         //[ *:x owl:versionIRI *:y .]
         let mut iri: Option<IRI<_>> = None;
         let mut viri: Option<IRI<_>> = None;
-
-        for t in std::mem::take(&mut self.simple) {
+        let triples = std::mem::take(&mut self.simple);
+        for t in &triples {
+            if let [Term::Iri(s), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] = t.triple() {
+                iri = Some(s.clone());
+            }
+        }
+        for t in triples {
             match t.triple() {
-                [Term::Iri(s), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] => {
-                    iri = Some(s.clone());
-                }
+                [Term::Iri(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] => {}
                 [Term::Iri(s), Term::OWL(VOWL::VersionIRI), Term::Iri(ob)]
                     if iri.as_ref() == Some(s) =>
                 {
