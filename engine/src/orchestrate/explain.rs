@@ -966,6 +966,7 @@ where
 fn minimise<F>(
     candidate: &[bool],
     is_dt_def: &[bool],
+    subset_refused: Option<&std::cell::Cell<bool>>,
     checks: &mut usize,
     max_checks: usize,
     oracle: &mut F,
@@ -979,17 +980,31 @@ where
     if active_count <= 32 {
         // Delete non-DatatypeDefinition axioms before DatatypeDefinition axioms
         // so removing a user of a defined datatype frees its definition for
-        // removal in the second pass (S2a).
-        for index in 0..active.len() {
-            if !active[index] || (has_dt_defs && is_dt_def[index]) {
-                continue;
+        // removal in the second pass (S2a). Only repeat if an earlier deletion
+        // hit `OutOfFragment` (e.g. an unsupported SWRL rule that was removed
+        // later in the same pass); normal ontologies take a single pass.
+        loop {
+            if let Some(flag) = subset_refused {
+                flag.set(false);
             }
-            active[index] = false;
-            let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
-                return Ok(None);
-            };
-            if !entailed {
-                active[index] = true;
+            let mut removed_any = false;
+            for index in 0..active.len() {
+                if !active[index] || (has_dt_defs && is_dt_def[index]) {
+                    continue;
+                }
+                active[index] = false;
+                let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                    return Ok(None);
+                };
+                if entailed {
+                    removed_any = true;
+                } else {
+                    active[index] = true;
+                }
+            }
+            let saw_refusal = subset_refused.is_some_and(|f| f.get());
+            if !removed_any || !saw_refusal {
+                break;
             }
         }
         if has_dt_defs {
@@ -1017,6 +1032,9 @@ where
         return Ok(Some(active));
     }
 
+    if let Some(flag) = subset_refused {
+        flag.set(false);
+    }
     let mut granularity = 2usize;
     loop {
         let indices: Vec<usize> = active
@@ -1051,6 +1069,33 @@ where
             break;
         }
         granularity = (granularity * 2).min(indices.len());
+    }
+    if subset_refused.is_some_and(|f| f.get()) {
+        // A chunk trial hit OutOfFragment before a later chunk removed the
+        // unsupported axiom; run a final singleton pass over remaining axioms.
+        loop {
+            if let Some(flag) = subset_refused {
+                flag.set(false);
+            }
+            let mut removed_any = false;
+            for index in 0..active.len() {
+                if !active[index] || (has_dt_defs && is_dt_def[index]) {
+                    continue;
+                }
+                active[index] = false;
+                let Some(entailed) = checked(&active, checks, max_checks, oracle)? else {
+                    return Ok(None);
+                };
+                if entailed {
+                    removed_any = true;
+                } else {
+                    active[index] = true;
+                }
+            }
+            if !removed_any {
+                break;
+            }
+        }
     }
     if has_dt_defs {
         // Final cleanup pass over remaining DatatypeDefinition axioms after
@@ -1094,6 +1139,7 @@ where
         axiom_count,
         &is_dt_def,
         None,
+        None,
         max_checks,
         max_justifications,
         oracle,
@@ -1105,6 +1151,7 @@ fn enumerate_with_deps<F, C>(
     axiom_count: usize,
     is_dt_def: &[bool],
     initial_check: Option<(bool, usize)>,
+    subset_refused: Option<&std::cell::Cell<bool>>,
     max_checks: usize,
     max_justifications: usize,
     mut oracle: F,
@@ -1157,7 +1204,14 @@ where
             }
         }
 
-        let Some(active) = minimise(&candidate, is_dt_def, &mut checks, max_checks, &mut oracle)?
+        let Some(active) = minimise(
+            &candidate,
+            is_dt_def,
+            subset_refused,
+            &mut checks,
+            max_checks,
+            &mut oracle,
+        )?
         else {
             check_limit_reached = true;
             break 'search;
@@ -1365,6 +1419,7 @@ pub fn explain(
     drop(explain_prep);
 
     let candidate = TempPath::new(".explain.ofn");
+    let subset_out_of_fragment = std::cell::Cell::new(false);
     let verify_candidate = |source_text: String, allow_invalid_subset: bool| -> Result<bool, ExplainError> {
         std::fs::write(candidate.path(), source_text)?;
         let evidence = match super::classify_with_evidence_and_retries(
@@ -1375,6 +1430,10 @@ pub fn explain(
         ) {
             Ok(evidence) => evidence,
             Err(OrchestrateError::InvalidOntology(_)) if allow_invalid_subset => {
+                return Ok(false);
+            }
+            Err(OrchestrateError::OutOfFragment(_)) if allow_invalid_subset => {
+                subset_out_of_fragment.set(true);
                 return Ok(false);
             }
             Err(error) => return Err(ExplainError::Classify(error)),
@@ -1398,6 +1457,7 @@ pub fn explain(
         document.axioms.len(),
         &is_dt_def,
         Some((initially_entailed, 1)),
+        Some(&subset_out_of_fragment),
         options.max_checks,
         options.max_justifications,
         |active| {
@@ -1904,6 +1964,7 @@ Ontology(<http://ex.org/d1>
         let res = enumerate_with_deps(
             3,
             &is_dt_def,
+            None,
             None,
             16,
             1,

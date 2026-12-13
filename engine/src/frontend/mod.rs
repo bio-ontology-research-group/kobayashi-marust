@@ -4061,20 +4061,26 @@ mod nominal_abox_contract_tests {
             redundant_positive_data.unsupported
         );
 
-        for (source, expected) in [
-            (
-                format!(
-                    "{PREFIX} Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a)) NegativeDataPropertyAssertion(:p :a \"x\"))"
-                ),
-                "data-property assertion",
+        // `owl:bottomObjectProperty` assertions are now folded by `bottom_role::encode`
+        // into `ClassAssertion(owl:Nothing :a)` + `ClassAssertion(owl:Thing :b)`, so the
+        // nominal ABox representation is complete and sound.
+        let bot_obj_assert = ofn_to_clauses(&format!(
+            "{PREFIX} Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) ObjectPropertyAssertion(owl:bottomObjectProperty :a :b))"
+        ))
+        .expect("bottomObjectProperty assertion parses")
+        .nominal_abox;
+        assert!(
+            bot_obj_assert.complete,
+            "bottomObjectProperty assertion must fold cleanly: {:?}",
+            bot_obj_assert.unsupported
+        );
+
+        for (source, expected) in [(
+            format!(
+                "{PREFIX} Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a)) NegativeDataPropertyAssertion(:p :a \"x\"))"
             ),
-            (
-                format!(
-                    "{PREFIX} Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) ObjectPropertyAssertion(owl:bottomObjectProperty :a :b))"
-                ),
-                "builtin role",
-            ),
-        ] {
+            "data-property assertion",
+        )] {
             let meta = ofn_to_clauses(&source)
                 .expect("unsupported ABox still parses for fail-closed metadata")
                 .nominal_abox;

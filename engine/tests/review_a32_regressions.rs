@@ -364,4 +364,74 @@ fn a32_r6_s2a_s2b_explain_witnesses() {
         "S2b strict explain should exit 2: {}",
         String::from_utf8_lossy(&out_strict.stderr)
     );
+
+    // Regression: universal-definer elimination must not orphan a declared class whose
+    // only clause is `SubClassOf(:A ObjectMinCardinality(0 :r :B))` when paired with a
+    // folded `NegativeObjectPropertyAssertion(owl:bottomObjectProperty :a :b)` and a data
+    // assertion (bi_2832_mixed_valid).
+    let td = std::env::temp_dir().join(format!("km_r6_extra_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&td);
+    let min0_path = td.join("min0_botop_coverage.ofn");
+    std::fs::write(
+        &min0_path,
+        "Prefix(:=<http://ex.org/m0#>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+         Ontology(<http://ex.org/m0>\n\
+           Declaration(Class(:A)) Declaration(Class(:B))\n\
+           Declaration(ObjectProperty(:r)) Declaration(DataProperty(:dp))\n\
+           Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+           DataPropertyAssertion(:dp :a \"v\")\n\
+           NegativeObjectPropertyAssertion(owl:bottomObjectProperty :a :b)\n\
+           SubClassOf(:A ObjectMinCardinality(0 :r :B))\n)\n",
+    )
+    .unwrap();
+    for args in [
+        &["classify", "--iris", "full"][..],
+        &["classify", "--lenient", "--unknown-datatypes=free", "--iris", "full"][..],
+    ] {
+        let j = km_json(args, &min0_path);
+        assert_eq!(j["consistent"], true, "min0_botop {args:?}: {j}");
+    }
+
+    // Regression: strict `km explain` on an ontology with a rule-independent ABox clash
+    // plus an unsupported SWRL BuiltInAtom rule must agree with strict `km classify` (INCONS)
+    // and return the exact minimal 3-axiom ABox clash justification.
+    let rule_clash_path = td.join("strict_rule_clash_explain.ofn");
+    std::fs::write(
+        &rule_clash_path,
+        "Prefix(:=<http://ex.org/rc#>)\nPrefix(swrlb:=<http://www.w3.org/2003/11/swrlb#>)\n\
+         Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+         Ontology(<http://ex.org/rc>\n\
+           Declaration(Class(:A)) Declaration(Class(:B)) Declaration(NamedIndividual(:x))\n\
+           DisjointClasses(:A :B)\n\
+           ClassAssertion(:A :x)\n\
+           ClassAssertion(:B :x)\n\
+           DLSafeRule(Body(ClassAtom(:A Variable(:v)) BuiltInAtom(swrlb:greaterThan Variable(:v) \"0\"^^xsd:integer)) Head(ClassAtom(:B Variable(:v))))\n)\n",
+    )
+    .unwrap();
+    let j_rc = km_json(&["classify", "--iris", "full"], &rule_clash_path);
+    assert_eq!(j_rc["consistent"], false, "rule_clash classify: {j_rc}");
+    for extra in [&[][..], &["--lenient"][..]] {
+        let out = clean_km()
+            .arg("explain")
+            .args(extra)
+            .arg("--max-justifications")
+            .arg("1")
+            .arg(&rule_clash_path)
+            .arg("inconsistent")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "rule_clash explain {extra:?} failed (rc={:?}): {}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let rep: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(rep["status"], "entailed", "rule_clash explain {extra:?}: {rep}");
+        assert_eq!(
+            rep["justifications"][0]["axiomCount"], 3,
+            "rule_clash explain {extra:?} must minimize to exact 3 ABox axioms: {rep}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&td);
 }

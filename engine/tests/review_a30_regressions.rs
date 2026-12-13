@@ -112,16 +112,32 @@ fn km_session(cli_args: &[&str], jsonl: &str, extra_env: &[(&str, &str)]) -> std
 
 #[test]
 fn a30_d01_owx_ofn_injection_blocked_and_lt_in_iri_handled() {
-    // D1a & D1b: IRI attribute injection must be refused at reading (RC2) in both
-    // strict and lenient modes (HermiT/JFact: ERR; never unsound A <= B or INCONS).
+    // D1a & D1b: IRI attribute injection inside AnnotationAssertion.
+    // Strict: refused at reading (RC2). Lenient (Round 6 R3): malformed non-logical
+    // annotation is warned & dropped -> CONS with 0 subs and 0 unsat (NEVER unsound
+    // injection!). Logical-position IRI injection remains RC2 in BOTH strict and lenient.
     for name in [
         "d01a_owx_attr_iri_ofn_injection_subsumption.owx",
         "d01b_owx_attr_iri_ofn_injection_incons.owx",
     ] {
         let f = witness(name);
         km_expect_fail(&["classify", "--iris", "full"], &f, 2);
-        km_expect_fail(&["classify", "--lenient", "--iris", "full"], &f, 2);
+        let jl = km_json(&["classify", "--lenient", "--iris", "full"], &f);
+        assert_eq!(jl["consistent"], true, "{name} lenient must be CONS: {jl}");
+        assert!(json_str_set(&jl, "unsatisfiable").is_empty(), "{name}: {jl}");
+        assert!(json_pair_set(&jl, "subsumptions").is_empty(), "{name}: {jl}");
     }
+    let logical_iri_inj = temp_file(
+        "d01_logical_iri_inj",
+        "owx",
+        r#"<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="http://ex.org/li">
+  <Declaration><Class IRI="http://ex.org/li#A&gt;) SubClassOf(&lt;http://www.w3.org/2002/07/owl#Thing&gt; &lt;http://www.w3.org/2002/07/owl#Nothing&gt;) Declaration(Class(&lt;http://ex.org/li#B"/></Declaration>
+</Ontology>"#,
+    );
+    let _c0 = Cleanup(logical_iri_inj.clone());
+    km_expect_fail(&["classify", "--iris", "full"], &logical_iri_inj, 2);
+    km_expect_fail(&["classify", "--lenient", "--iris", "full"], &logical_iri_inj, 2);
 
     // D1c & D1d: xml:lang injection inside AnnotationAssertion.
     // Strict: refused (RC2). Lenient: invalid annotation omitted -> CONS (0 subs),
@@ -226,23 +242,14 @@ fn a30_d02_d03_d07_d08_owx_dtd_entities_and_charrefs() {
         );
     }
 
-    // D8: XML 1.0 §4.2 first declaration wins (`foo` internal before `foo` external;
-    // external entity is never fetched) -> CONS (d08#A <= d08#B, matching HermiT/expat).
+    // D8: Round 6 fail-closed DTD policy refuses ALL external entity declarations
+    // (`SYSTEM`/`PUBLIC`), even when shadowed by an earlier internal entity, with RC3.
     let f8 = witness("d08_owx_first_internal_then_external_entity.owx");
     for args in [
         &["classify", "--iris", "full"][..],
         &["classify", "--lenient", "--iris", "full"][..],
     ] {
-        let j = km_json(args, &f8);
-        assert_eq!(j["consistent"], true, "D8 {args:?}: {j}");
-        assert_eq!(
-            json_pair_set(&j, "subsumptions"),
-            BTreeSet::from([(
-                "http://ex.org/d08#A".to_string(),
-                "http://ex.org/d08#B".to_string(),
-            )]),
-            "D8 {args:?}: {j}"
-        );
+        km_expect_fail(args, &f8, 3);
     }
 
     // D3: empty-entity billion-laughs bomb must be refused cleanly and instantly (RC3).

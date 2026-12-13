@@ -746,6 +746,25 @@ fn nominal_cb_clause_input(
     if released.concepts.is_empty() && eliminated.concepts.is_empty() {
         return Ok(None);
     }
+    // If eliminating universal definers dropped the last clause mentioning a
+    // declared class (e.g. `SubClassOf(:A ObjectMinCardinality(0 :r :B))`),
+    // the CB worker would not seed that class and the publication coverage
+    // guard would decline. Fall back to the exact original frontend clause
+    // file (the simplified copy only saves time).
+    if !meta.declared.is_empty() && eliminated.clauses > 0 {
+        let remaining: HashSet<&str> = input
+            .clauses
+            .iter()
+            .flat_map(|cl| cl.body.iter().chain(&cl.head))
+            .filter_map(|atom| match atom {
+                crate::json_io::JAtom::Concept { concept, .. } => Some(concept.as_str()),
+                _ => None,
+            })
+            .collect();
+        if meta.declared.iter().any(|d| !remaining.contains(d.as_str())) {
+            return Ok(None);
+        }
+    }
     if let (Some((file, checker)), Some((original, reserved))) = (&input_certificate, &certified) {
         let document = inert_sorts::nominal_cb_input_certificate(
             original,
