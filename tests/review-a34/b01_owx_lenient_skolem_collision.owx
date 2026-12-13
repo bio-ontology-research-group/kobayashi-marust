@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" ontologyIRI="http://ex.org/w2">
+  <Declaration><Class IRI="http://ex.org/w2#A"/></Declaration>
+  <Declaration><Class IRI="http://ex.org/w2#B"/></Declaration>
+  <Declaration><ObjectProperty IRI="http://ex.org/w2#r"/></Declaration>
+  <DisjointClasses><Class IRI="http://ex.org/w2#A"/><Class IRI="http://ex.org/w2#B"/></DisjointClasses>
+  <SubClassOf><Class IRI="http://ex.org/w2#A"/><ObjectHasValue><ObjectProperty IRI="http://ex.org/w2#r"/><AnonymousIndividual nodeID="trigger"/></ObjectHasValue></SubClassOf>
+  <ClassAssertion><Class IRI="http://ex.org/w2#A"/><AnonymousIndividual nodeID="é"/></ClassAssertion>
+  <ClassAssertion><Class IRI="http://ex.org/w2#B"/><AnonymousIndividual nodeID="_xc3__xa9_"/></ClassAssertion>
+</Ontology>

@@ -1530,7 +1530,14 @@ pub enum XmlRootKind {
     RdfXml,
 }
 
-fn is_xml_qname_bytes(name: &[u8]) -> bool {
+pub(crate) fn is_xml_ncname_bytes(name: &[u8]) -> bool {
+    let Ok(s) = std::str::from_utf8(name) else {
+        return false;
+    };
+    !s.contains(':') && is_xml_name(s)
+}
+
+pub(crate) fn is_xml_qname_bytes(name: &[u8]) -> bool {
     let Ok(s) = std::str::from_utf8(name) else {
         return false;
     };

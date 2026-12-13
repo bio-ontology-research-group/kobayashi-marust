@@ -91,12 +91,34 @@ pub fn is_tracked_skolem_anon_iri(token: &str) -> bool {
     super::synthetic::is_tracked_skolem_anon_iri(token)
 }
 
-fn sanitize_anon_id(raw: &str) -> String {
+/// Injectively map an OFN blank-node token `_:ID` (after stripping its single
+/// leading `"_:"` syntax sigil) to an RFC 3987 `unreserved`-only ASCII fragment
+/// safe in all syntaxes (OFN, OWX, RDF/XML, Turtle).
+///
+/// # Injectivity proof
+/// Every input byte `b` of `id` is mapped to a codeword in a prefix-free code:
+/// - `b ∈ [A-Za-z0-9.-]` -> 1-byte codeword `[b]` (never begins with `'_'`),
+/// - `b == b'_'`         -> 2-byte codeword `"__"` (begins with `"__"`),
+/// - all other bytes     -> 5-byte codeword `"_xHH_"` (begins with `"_x"`,
+///                          where `HH` is the unique 2-digit lowercase hex of `b`).
+///
+/// No codeword is a prefix of any other codeword: 1-byte codewords never start
+/// with `'_'`; the 2-byte (`"__"`) and 5-byte (`"_xHH_"`) codewords diverge at
+/// their second byte (`'_' != 'x'`); and distinct escaped bytes have distinct
+/// 2-digit lowercase hex payloads `HH`. Scanning the output left-to-right
+/// therefore uniquely decodes the original byte sequence `id`. Because the
+/// single `"_:"` token prefix is bijective on OFN blank-node tokens,
+/// `sanitize_anon_id` is injective across all blank-node tokens in every input
+/// syntax (e.g. `_:é` -> `"_xc3__xa9_"` whereas `_:_xc3__xa9_` ->
+/// `"__xc3____xa9__"`).
+pub(crate) fn sanitize_anon_id(raw: &str) -> String {
     let id = raw.strip_prefix("_:").unwrap_or(raw);
     let mut out = String::with_capacity(id.len());
     for b in id.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.') {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.') {
             out.push(b as char);
+        } else if b == b'_' {
+            out.push_str("__");
         } else {
             out.push_str(&format!("_x{b:02x}_"));
         }
@@ -1161,5 +1183,102 @@ Ontology(<http://ex.org/d07>
         assert!(notes.iter().any(|n| n.contains("AnnotationProperty")));
         assert!(rewritten.contains("<http://example.org/t#B\u{FFFD}[1]>"));
         assert!(!rewritten.contains("__km_lenient_"));
+    }
+
+    #[test]
+    fn sanitize_anon_id_is_injective_over_100k_random_pairs() {
+        fn decode(encoded: &str) -> Option<Vec<u8>> {
+            let bytes = encoded.as_bytes();
+            let mut out = Vec::with_capacity(bytes.len());
+            let mut i = 0usize;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if b != b'_' {
+                    if !(b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.')) {
+                        return None;
+                    }
+                    out.push(b);
+                    i += 1;
+                } else if bytes.get(i + 1) == Some(&b'_') {
+                    out.push(b'_');
+                    i += 2;
+                } else if bytes.get(i + 1) == Some(&b'x') && bytes.get(i + 4) == Some(&b'_') {
+                    let hex = std::str::from_utf8(&bytes[i + 2..i + 4]).ok()?;
+                    let val = u8::from_str_radix(hex, 16).ok()?;
+                    out.push(val);
+                    i += 5;
+                } else {
+                    return None;
+                }
+            }
+            Some(out)
+        }
+
+        // Exact adversarial witness pairs (BLOCKER-4 / OLDER-6).
+        for (a, b) in [
+            ("é", "_xc3__xa9_"),
+            ("_", "__"),
+            ("_", "_x5f_"),
+            ("_x00_", "\0"),
+            ("_:a", "a"),
+            ("a_b", "a__b"),
+            ("x00_", "_x00_"),
+            ("", "_"),
+        ] {
+            let ea = sanitize_anon_id(&format!("_:{a}"));
+            let eb = sanitize_anon_id(&format!("_:{b}"));
+            assert_ne!(ea, eb, "collision between {a:?} and {b:?}: {ea:?}");
+            assert_eq!(decode(&ea).as_deref(), Some(a.as_bytes()));
+            assert_eq!(decode(&eb).as_deref(), Some(b.as_bytes()));
+        }
+
+        // Deterministic SplitMix64 generator over an adversarial alphabet
+        // biased toward `_`, hex digits, `x`, punctuation, and multi-byte UTF-8.
+        const FRAGMENTS: &[&str] = &[
+            "_", "__", "_x", "x", "0", "9", "a", "f", "A", "Z", "-", ".", ":", "/", "#",
+            "é", "ü", "Ω", "中", "🦀", "_xc3_", "_xa9_", "_x5f_", "_x00_", " ", "\t",
+        ];
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next_u64 = || -> u64 {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        };
+        let mut gen_id = || -> String {
+            let parts = (next_u64() % 7) as usize;
+            let mut s = String::new();
+            for _ in 0..parts {
+                let idx = (next_u64() as usize) % FRAGMENTS.len();
+                s.push_str(FRAGMENTS[idx]);
+            }
+            s
+        };
+
+        let mut tested = 0usize;
+        while tested < 100_000 {
+            let a = gen_id();
+            let b = if tested % 5 == 0 {
+                // Directly pit `a` against its own sanitized encoding!
+                sanitize_anon_id(&format!("_:{a}"))
+            } else {
+                gen_id()
+            };
+            if a == b {
+                continue;
+            }
+            let ea = sanitize_anon_id(&format!("_:{a}"));
+            let eb = sanitize_anon_id(&format!("_:{b}"));
+            assert!(
+                ea.bytes()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'_' | b'-' | b'.')),
+                "unsafe IRI fragment byte in {ea:?}"
+            );
+            assert_ne!(ea, eb, "collision on pair {tested}: {a:?} vs {b:?} -> {ea:?}");
+            assert_eq!(decode(&ea).as_deref(), Some(a.as_bytes()));
+            assert_eq!(decode(&eb).as_deref(), Some(b.as_bytes()));
+            tested += 1;
+        }
     }
 }

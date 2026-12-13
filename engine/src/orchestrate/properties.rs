@@ -619,6 +619,109 @@ impl PropertyProbes {
     }
 }
 
+/// Extract the named object-property token from a simple property expression
+/// (`r` or `ObjectInverseOf(r)`).
+fn property_expr_atom<'a>(node: &Node<'a>) -> Option<&'a str> {
+    match node {
+        Node::Atom(token) => Some(*token),
+        Node::List("ObjectInverseOf", args) => match args.as_slice() {
+            [Node::Atom(token)] => Some(*token),
+            _ => None,
+        },
+        Node::List(_, _) => None,
+    }
+}
+
+/// Compute the syntactic RBox closure of `owl:topObjectProperty` for
+/// `--properties` probe generation ONLY (the source ontology itself is never
+/// rewritten). Every returned property `r` satisfies `r^I = (r⁻)^I = Δ^I × Δ^I`
+/// in every model of `text` (since `Δ^I ≠ ∅`), so `∃r.B ≡ ∃r⁻.B ≡ ∃U.B = P_top`
+/// holds in every model. Linking `P_r` and `P_{r⁻}` directly to `P_top` avoids
+/// generating bidirectional RIA automata over the hub chain `S ∘ S⁻ ⊑ r ⊑ s`
+/// that otherwise cause the CB message loop to explode on `--properties` (c01).
+fn syntactic_universal_object_properties(
+    text: &str,
+    prefixes: &BTreeMap<String, String>,
+) -> BTreeSet<String> {
+    let resolve = |node: &Node<'_>| {
+        property_expr_atom(node)
+            .and_then(|tok| crate::frontend::iri::resolve_token(tok, prefixes))
+            .map(std::borrow::Cow::into_owned)
+    };
+    let mut fwd: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut chains: Vec<(Vec<String>, String)> = Vec::new();
+    let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        let Node::List(head, args) = node else {
+            return Ok(());
+        };
+        let plain: Vec<&Node<'_>> = args
+            .iter()
+            .filter(|a| a.head() != Some("Annotation"))
+            .collect();
+        match *head {
+            "SubObjectPropertyOf" => {
+                if let [sub, sup] = plain.as_slice() {
+                    if let Some(sup_iri) = resolve(sup) {
+                        if let Some(sub_iri) = resolve(sub) {
+                            fwd.entry(sub_iri).or_default().push(sup_iri);
+                        } else if let Node::List("ObjectPropertyChain", items) = sub {
+                            let resolved: Option<Vec<String>> = items.iter().map(resolve).collect();
+                            if let Some(steps) = resolved.filter(|s| !s.is_empty()) {
+                                chains.push((steps, sup_iri));
+                            }
+                        }
+                    }
+                }
+            }
+            "EquivalentObjectProperties" => {
+                let members: Vec<String> = plain.iter().filter_map(|n| resolve(n)).collect();
+                for i in 0..members.len() {
+                    for j in 0..members.len() {
+                        if i != j {
+                            fwd.entry(members[i].clone())
+                                .or_default()
+                                .push(members[j].clone());
+                        }
+                    }
+                }
+            }
+            "InverseObjectProperties" => {
+                if let [a, b] = plain.as_slice() {
+                    if let (Some(a_iri), Some(b_iri)) = (resolve(a), resolve(b)) {
+                        fwd.entry(a_iri.clone()).or_default().push(b_iri.clone());
+                        fwd.entry(b_iri).or_default().push(a_iri);
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    });
+
+    let mut univ: BTreeSet<String> = BTreeSet::new();
+    univ.insert(crate::frontend::iri::OWL_TOP_OBJECT_PROPERTY_IRI.to_string());
+    loop {
+        let mut changed = false;
+        let current: Vec<String> = univ.iter().cloned().collect();
+        for u in &current {
+            if let Some(targets) = fwd.get(u) {
+                for t in targets {
+                    changed |= univ.insert(t.clone());
+                }
+            }
+        }
+        for (steps, sup) in &chains {
+            if !univ.contains(sup) && steps.iter().all(|s| univ.contains(s)) {
+                changed |= univ.insert(sup.clone());
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    univ
+}
+
 /// The probe axioms for `properties` (source spellings) and their probes.
 ///
 /// `P_e ≡ ∃e.B` for every named property, and for its inverse unless the
@@ -642,32 +745,7 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
         ));
         probes.insert(top.clone(), Probe::Top);
         top_probe = Some(top);
-        if text.contains("topObjectProperty") {
-            let mut top_nodes = Vec::new();
-            let mut parser = crate::frontend::sexpr::Parser::new(text);
-            while parser.peek() == Some("Prefix") {
-                if parser.parse().is_err() {
-                    break;
-                }
-            }
-            if parser.next_tok() == Some("Ontology") && parser.next_tok() == Some("(") {
-                while let Some(tok) = parser.peek() {
-                    if tok == ")" {
-                        break;
-                    }
-                    match parser.parse() {
-                        Ok(node @ Node::List(_, _)) => top_nodes.push(node),
-                        Ok(_) => {}
-                        Err(_) => break,
-                    }
-                }
-            }
-            let pref_vec = crate::frontend::fresh_iri::parse_prefixes(text);
-            syntactic_univ = crate::frontend::universal_role::syntactic_universal_object_properties(
-                &top_nodes,
-                &pref_vec,
-            );
-        }
+        syntactic_univ = syntactic_universal_object_properties(text, &prefixes);
     }
     for (index, token) in properties.iter().enumerate() {
         let name = resolved_name(token, &prefixes);
@@ -680,9 +758,6 @@ pub(super) fn extension(text: &str, properties: &[String], shape: SourceShape) -
         for (offset, expression) in wanted.iter().enumerate() {
             let probe = format!("{ns}some{}", 2 * index + offset);
             if is_univ {
-                // `r ≡ U` (and `r⁻ ≡ U`) holds in every model, so
-                // `P_r ≡ ∃r.Filler ≡ ∃U.Filler ≡ P_top`: link directly to
-                // `P_top` rather than duplicating nominal hub existentials.
                 let top = top_probe.as_deref().unwrap();
                 out.push_str(&format!(
                     "Declaration(Class(<{probe}>))\nEquivalentClasses(<{probe}> <{top}>)\n"

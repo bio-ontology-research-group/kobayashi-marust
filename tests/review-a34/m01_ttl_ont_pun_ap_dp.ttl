@@ -1,0 +1,5 @@
+@prefix : <http://ex.org/w2#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+<http://ex.org/O> a owl:Ontology, owl:NamedIndividual ; :p "1"^^xsd:integer, "2"^^xsd:integer .
+:p a owl:AnnotationProperty, owl:DatatypeProperty, owl:FunctionalProperty .

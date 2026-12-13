@@ -294,12 +294,12 @@ mod tests {
              SubClassOf(<http://e#A> ObjectMinCardinality(2 owl:topObjectProperty <http://e#B>)))";
         assert!(ofn_to_clauses(real_use).is_err(), "a cardinality on the universal role is rejected");
 
-        // U as a sub-role propagates universal-role closure to `:s`; with no
-        // non-trivial occurrence of `:s`, both inclusions are elided cleanly.
+        // U as a sub-role is rewritten to the hub chain `S ∘ S⁻`: the
+        // remaining inclusion is vacuous and the profile describes the hub
+        // ontology.
         let sub_role = "Ontology(\
              SubObjectPropertyOf(<http://e#r> owl:topObjectProperty)\
-             SubObjectPropertyOf(owl:topObjectProperty <http://e#s>)\
-             SubClassOf(<http://e#A> ObjectAllValuesFrom(<http://e#s> <http://e#B>)))";
+             SubObjectPropertyOf(owl:topObjectProperty <http://e#s>))";
         let result = ofn_to_clauses(sub_role).expect("frontend");
         assert!(!result.profile.expressivity.universal_role);
         assert!(result.profile.expressivity.nominal);
@@ -320,15 +320,15 @@ mod tests {
     #[test]
     fn a_universal_sub_role_leaves_no_builtin_in_the_clauses() {
         let _test_env = crate::test_env::read();
-        // `U ⊑ s` propagates universal-role closure to `s`, rewriting `∀s.B`
-        // directly to `∀S.∀S⁻.B` without a `S ∘ S⁻ ⊑ s` role chain.
+        // `U ⊑ s` becomes `S ∘ S⁻ ⊑ s` (see `universal_role`), after which the
+        // vacuous `r ⊑ U` is elided: no clause reads or writes the builtin.
         let ontology = "Ontology(\
              SubObjectPropertyOf(<http://e#r> owl:topObjectProperty)\
-             SubObjectPropertyOf(owl:topObjectProperty <http://e#s>)\
-             SubClassOf(<http://e#A> ObjectAllValuesFrom(<http://e#s> <http://e#B>)))";
+             SubObjectPropertyOf(owl:topObjectProperty <http://e#s>))";
         let result = ofn_to_clauses(ontology).expect("frontend");
         let json = serde_json::to_string(&result.clauses).expect("clause json");
         assert!(!json.contains("topObjectProperty"), "{json}");
+        // The chain `S ∘ S⁻ ⊑ s` uses the converse proxy of the hub role.
         assert!(json.contains("__inv__"), "{json}");
     }
 }

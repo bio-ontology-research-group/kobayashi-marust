@@ -351,6 +351,8 @@ pub struct Report {
     #[serde(rename = "prefixDeclarations")]
     pub prefix_declarations: Vec<String>,
     pub justifications: Vec<Justification>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lenient: Vec<String>,
     pub notes: Vec<&'static str>,
 }
 
@@ -458,7 +460,23 @@ impl SourceDocument {
                 max_axioms
             )));
         }
+        Self::parse_sexpr(text, max_axioms, true)
+    }
 
+    /// Parse raw user OFN strictly at the s-expression level (skipping
+    /// `for_each_ontology_child` / `check_operands` and datatype-def analysis)
+    /// so user-source provenance mapping succeeds even when `--lenient` dropped
+    /// malformed axioms (such as arity-1 `ObjectUnionOf` / `ObjectIntersectionOf`
+    /// / `DifferentIndividuals`) from the repaired document.
+    fn parse_raw_for_provenance(text: &str) -> Result<Self, ExplainError> {
+        Self::parse_sexpr(text, usize::MAX, false)
+    }
+
+    fn parse_sexpr(
+        text: &str,
+        max_axioms: usize,
+        compute_deps: bool,
+    ) -> Result<Self, ExplainError> {
         let mut parser = Parser::new(text);
         let mut top_level = Vec::new();
         let mut ontology_metadata = Vec::new();
@@ -513,8 +531,11 @@ impl SourceDocument {
                 max_axioms
             )));
         }
-        let (defined_datatype_of, used_datatypes_of, has_datatype_defs) =
-            compute_datatype_def_deps(&top_level, &axioms);
+        let (defined_datatype_of, used_datatypes_of, has_datatype_defs) = if compute_deps {
+            compute_datatype_def_deps(&top_level, &axioms)
+        } else {
+            (Vec::new(), Vec::new(), false)
+        };
         let display_axioms = axioms.clone();
         Ok(SourceDocument {
             top_level,
@@ -1472,14 +1493,16 @@ pub fn explain(
             options.max_source_bytes
         )));
     }
-    let _ = super::prepare_and_validate_user_source(ontology)?;
+    let (mut abbrev, _) = super::prepare_and_validate_user_source(ontology)?;
 
     // Fast-fail `--max-axioms` before invoking the full classifier whenever no
-    // second-attempt built-in rule drop can reduce the axiom count below the
-    // limit.
+    // second-attempt built-in rule / foreign-datatype assertion drop can reduce
+    // the axiom count below the limit.
     let may_drop_builtin_rules = crate::frontend::lenient::enabled()
         && crate::frontend::conformance::tolerate::full_repair()
-        && (raw_ofn.contains("BuiltInAtom") || raw_ofn.contains("DataPropertyAtom"));
+        && (raw_ofn.contains("BuiltInAtom")
+            || raw_ofn.contains("DataPropertyAtom")
+            || raw_ofn.contains("DataPropertyAssertion"));
     if !may_drop_builtin_rules {
         let pre_prep = crate::frontend::lenient::prepare_user_source_for_explain(&raw_ofn)
             .map_err(|e| ExplainError::Classify(OrchestrateError::from_conformance(e)))?;
@@ -1502,10 +1525,12 @@ pub fn explain(
     let _input_format_guard = InputFormatGuard(std::env::var_os("KM_INPUT_FORMAT"));
 
     // Run full-ontology classification first through the exact production retry
-    // ladder so we know (a) whether the query is entailed, and (b) whether
-    // `DROP_BUILTIN_RULES_ENV` was needed (e.g. DMDSONT).
+    // ladder so we know (a) whether the query is entailed, (b) whether
+    // `DROP_BUILTIN_RULES_ENV` was needed (e.g. DMDSONT), and (c) the exact
+    // lenient warnings emitted by `km classify --lenient`.
     let (full_evidence, used_drop_builtin_rules) =
-        super::classify_with_evidence_and_retries_detailed(cfg, ontology, false, None)?;
+        super::classify_with_evidence_and_retries_detailed(cfg, ontology, false, Some(&mut abbrev))?;
+    let lenient_notes = crate::frontend::lenient::published_notes();
     let _builtin_drop_guard = used_drop_builtin_rules.then(super::BuiltinRulesDropped::set);
 
     let full_class = &full_evidence.classification;
@@ -1537,8 +1562,22 @@ pub fn explain(
 
     std::env::set_var("KM_INPUT_FORMAT", "functional");
     let mut document = SourceDocument::parse(&explain_prep.text, options.max_axioms)?;
-    let raw_doc = SourceDocument::parse(&raw_ofn, usize::MAX)?;
-    let user_background_decls = raw_doc.background.clone();
+    let raw_doc = SourceDocument::parse_raw_for_provenance(&raw_ofn)?;
+    let user_background_decls: Vec<String> = if crate::frontend::lenient::enabled() {
+        let skolem_iris: HashSet<&str> = explain_prep
+            .skolem_renames
+            .iter()
+            .map(|(_, iri)| iri.as_str())
+            .collect();
+        document
+            .background
+            .iter()
+            .filter(|decl| !skolem_iris.iter().any(|iri| decl.contains(iri)))
+            .cloned()
+            .collect()
+    } else {
+        raw_doc.background.clone()
+    };
     let user_axiom_set: HashSet<String> = raw_doc
         .axioms
         .iter()
@@ -1755,6 +1794,7 @@ pub fn explain(
         .cloned()
         .collect();
 
+    crate::frontend::lenient::set_published_notes(lenient_notes.clone());
     Ok(Report {
         schema_version: 2,
         status,
@@ -1773,6 +1813,7 @@ pub fn explain(
         justification_limit_reached: enumeration.justification_limit_reached,
         prefix_declarations,
         justifications,
+        lenient: lenient_notes,
         notes,
     })
 }

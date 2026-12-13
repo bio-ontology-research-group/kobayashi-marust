@@ -4,7 +4,9 @@ use quick_xml::name::ResolveResult::Bound;
 
 use crate::error::*;
 use crate::io::ParserConfiguration;
-use crate::io::xml_dtd::{XmlGuardReader, expand_xml_value_linear, is_xml_space};
+use crate::io::xml_dtd::{
+    XmlGuardReader, expand_xml_value_linear, is_xml_ncname_bytes, is_xml_qname_bytes, is_xml_space,
+};
 use crate::model::*;
 use crate::vocab::Facet;
 use crate::vocab::Namespace::*;
@@ -218,16 +220,32 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
         self.last_was_empty = false;
         let (kind, ev) = {
             let (ns, ev) = self.reader.read_resolved_event_into(buf)?;
-            let kind = match ns {
-                Bound(ns) if ns.as_ref() == OWL.as_bytes() => NsKind::Owl,
-                Bound(_) => NsKind::ForeignBound,
-                ResolveResult::Unbound => NsKind::Unbound,
+            let (raw_kind, amp_ns) = match ns {
+                Bound(ns) if ns.as_ref() == OWL.as_bytes() => (NsKind::Owl, None),
+                Bound(ns) => {
+                    let amp = ns.as_ref().contains(&b'&').then(|| ns.as_ref().to_vec());
+                    (NsKind::ForeignBound, amp)
+                }
+                ResolveResult::Unbound => (NsKind::Unbound, None),
                 ResolveResult::Unknown(_) => {
                     return Err(invalid!(
                         "Unbound XML namespace prefix at {}",
                         self.reader.buffer_position()
                     ));
                 }
+            };
+            let kind = if let Some(bytes) = amp_ns {
+                if std::str::from_utf8(&bytes)
+                    .ok()
+                    .and_then(|s| self.expand_attr(s).ok())
+                    .is_some_and(|exp| exp.as_bytes() == OWL.as_bytes())
+                {
+                    NsKind::Owl
+                } else {
+                    raw_kind
+                }
+            } else {
+                raw_kind
             };
             (kind, ev)
         };
@@ -244,6 +262,23 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
     }
 
     fn validate_foreign_attrs(&self, e: &BytesStart<'_>) -> Result<(), HornedError> {
+        const XML_NS: &[u8] = b"http://www.w3.org/XML/1998/namespace";
+        const XMLNS_NS: &[u8] = b"http://www.w3.org/2000/xmlns/";
+        let elem_name = e.name();
+        if !is_xml_qname_bytes(elem_name.as_ref()) {
+            return Err(invalid!(
+                "Invalid XML QName `{}` on extension element at {}",
+                String::from_utf8_lossy(elem_name.as_ref()),
+                self.reader.buffer_position()
+            ));
+        }
+        if elem_name.as_ref().starts_with(b"xmlns:") {
+            return Err(invalid!(
+                "Reserved `xmlns` prefix used on extension element at {}",
+                self.reader.buffer_position()
+            ));
+        }
+        let mut seen_expanded: BTreeSet<(Option<Vec<u8>>, Vec<u8>)> = BTreeSet::new();
         for attr_res in e.attributes() {
             let attr = attr_res.map_err(|err| {
                 invalid!(
@@ -257,7 +292,75 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
                     self.reader.buffer_position()
                 )
             })?;
-            let _ = self.expand_attr(raw)?;
+            let expanded = self.expand_attr(raw)?;
+            let key = attr.key.as_ref();
+            if key == b"xmlns" {
+                if expanded.as_bytes() == XML_NS || expanded.as_bytes() == XMLNS_NS {
+                    return Err(invalid!(
+                        "Illegal default XML namespace binding `{expanded}` on extension element at {}",
+                        self.reader.buffer_position()
+                    ));
+                }
+                continue;
+            }
+            if let Some(prefix) = key.strip_prefix(b"xmlns:") {
+                if !is_xml_ncname_bytes(prefix) || prefix == b"xmlns" {
+                    return Err(invalid!(
+                        "Invalid XML namespace prefix declaration `{}` on extension element at {}",
+                        String::from_utf8_lossy(key),
+                        self.reader.buffer_position()
+                    ));
+                }
+                if expanded.is_empty() {
+                    return Err(invalid!(
+                        "Empty XML namespace binding for prefix `{}` on extension element at {}",
+                        String::from_utf8_lossy(prefix),
+                        self.reader.buffer_position()
+                    ));
+                }
+                let ok_reserved = if prefix == b"xml" {
+                    expanded.as_bytes() == XML_NS
+                } else {
+                    expanded.as_bytes() != XML_NS && expanded.as_bytes() != XMLNS_NS
+                };
+                if !ok_reserved {
+                    return Err(invalid!(
+                        "Illegal XML namespace binding `{}`=`{expanded}` on extension element at {}",
+                        String::from_utf8_lossy(key),
+                        self.reader.buffer_position()
+                    ));
+                }
+                continue;
+            }
+            if !is_xml_qname_bytes(key) {
+                return Err(invalid!(
+                    "Invalid XML QName `{}` on extension attribute at {}",
+                    String::from_utf8_lossy(key),
+                    self.reader.buffer_position()
+                ));
+            }
+            if key.contains(&b':') {
+                let (ans, alocal) = self.reader.resolve_attribute(attr.key);
+                let ns_bytes = match ans {
+                    Bound(ns) => ns.as_ref().to_vec(),
+                    ResolveResult::Unbound | ResolveResult::Unknown(_) => {
+                        return Err(invalid!(
+                            "Unbound XML namespace prefix on extension attribute `{}` at {}",
+                            String::from_utf8_lossy(key),
+                            self.reader.buffer_position()
+                        ));
+                    }
+                };
+                if !seen_expanded.insert((Some(ns_bytes), alocal.as_ref().to_vec())) {
+                    return Err(invalid!(
+                        "Duplicate expanded attribute `{}` on extension element at {}",
+                        String::from_utf8_lossy(key),
+                        self.reader.buffer_position()
+                    ));
+                }
+            } else {
+                seen_expanded.insert((None, key.to_vec()));
+            }
         }
         Ok(())
     }
@@ -266,13 +369,27 @@ impl<'a, A: ForIRI, R: BufRead> Read<'a, A, R> {
         let mut depth = 1usize;
         let mut buf = Vec::new();
         while depth > 0 {
-            let (_, ev) = self.read_resolved_event_kind_into(&mut buf)?;
+            let (kind, ev) = self.read_resolved_event_kind_into(&mut buf)?;
             match ev {
                 Event::Start(ref e) => {
+                    if kind == NsKind::Owl {
+                        return Err(invalid!(
+                            "OWL namespace element `{}` nested inside foreign extension element at {}",
+                            String::from_utf8_lossy(e.local_name().as_ref()),
+                            self.reader.buffer_position()
+                        ));
+                    }
                     self.validate_foreign_attrs(e)?;
                     depth += 1;
                 }
                 Event::Empty(ref e) => {
+                    if kind == NsKind::Owl {
+                        return Err(invalid!(
+                            "OWL namespace element `{}` nested inside foreign extension element at {}",
+                            String::from_utf8_lossy(e.local_name().as_ref()),
+                            self.reader.buffer_position()
+                        ));
+                    }
                     self.validate_foreign_attrs(e)?;
                 }
                 Event::Text(ref t) => {
