@@ -692,6 +692,9 @@ pub(crate) struct RetainedCbReasoner {
     /// The engine runs on the input without its Skolem inequation clauses
     /// (`ineqdrop`).
     ineqdrop: bool,
+    /// The engine runs on the input with complementary `Q_` definers eliminated
+    /// (`cb_emelim`).
+    cb_emelim: bool,
 }
 
 impl RetainedCbReasoner {
@@ -710,6 +713,9 @@ impl RetainedCbReasoner {
         let dropped = if selfq { None } else { crate::ineqdrop::prepare(input) };
         let ineqdrop = dropped.is_some();
         let input = dropped.as_deref().unwrap_or(input);
+        let emelim_buf = crate::cb_emelim::prepare(input);
+        let cb_emelim = emelim_buf.is_some();
+        let input = emelim_buf.as_deref().unwrap_or(input);
         let mut builder = Builder::new();
         let clauses = builder.clauses(input);
         let internal_definer_disjunction = has_internal_definer_disjunction(&builder.sig, &clauses);
@@ -727,6 +733,7 @@ impl RetainedCbReasoner {
             selfq,
             base_loop,
             ineqdrop,
+            cb_emelim,
         }
     }
 
@@ -755,9 +762,11 @@ impl RetainedCbReasoner {
         if self.selfq || self.base_loop || crate::selfq::has_loop(additions) {
             return Err(RetainedCbBoundary::OrderingRouterChanged);
         }
-        // Likewise for the inequation pass on the ground route.
+        // Likewise for the inequation pass on the ground route and cb_emelim.
         if self.ineqdrop
             || (std::env::var_os("KM_NOMINALS").is_some() && crate::ineqdrop::has_equation(additions))
+            || self.cb_emelim
+            || crate::cb_emelim::has_candidate(additions)
         {
             return Err(RetainedCbBoundary::OrderingRouterChanged);
         }
@@ -816,6 +825,10 @@ impl Reasoner {
         // left out (`ineqdrop`, lean/ContextCalculus/CBAlg/AtLeastGround.lean).
         let dropped = if merged.is_some() { None } else { crate::ineqdrop::prepare(input) };
         let input = dropped.as_deref().unwrap_or(input);
+        // Model-equivalent complementary `Q_` definer elimination (`cb_emelim`):
+        // skipped in Lean-certified, trace, and export modes.
+        let emelim_buf = crate::cb_emelim::prepare(input);
+        let input = emelim_buf.as_deref().unwrap_or(input);
         // Certified mode: loops without equality run on `elimN` (`selfq`).
         let original = input;
         let looped = if merged.is_some() || dropped.is_some() {

@@ -7061,14 +7061,15 @@ impl Engine {
         root: bool,
     ) -> Vec<ContextClause> {
         if !self.prof_time {
-            return self.pred_local_inner(id, side, max, root);
+            return self.pred_local_inner_opts(id, side, max, root, true);
         }
         let t = std::time::Instant::now();
-        let r = self.pred_local_inner(id, side, max, root);
+        let r = self.pred_local_inner_opts(id, side, max, root, true);
         prof_add(&PREDLOCAL_NS, t);
         r
     }
 
+    #[cfg(test)]
     fn pred_local_inner(
         &self,
         id: usize,
@@ -7076,9 +7077,22 @@ impl Engine {
         max: Pred,
         root: bool,
     ) -> Vec<ContextClause> {
+        self.pred_local_inner_opts(id, side, max, root, false)
+    }
+
+    fn pred_local_inner_opts(
+        &self,
+        id: usize,
+        side: &ContextClause,
+        max: Pred,
+        root: bool,
+        prune_ctx: bool,
+    ) -> Vec<ContextClause> {
         let mut out = PredResultBuffer::default();
         let ctx = &self.contexts[id];
         let arena = &self.cc_arena[root as usize];
+        let sigs = &self.cc_sig[root as usize];
+        let can_prune = prune_ctx && sigs.len() == arena.len();
         let relevant = match ctx.neighbor_pred_body_index.get(&max) {
             Some(relevant) => relevant.as_slice(),
             None => return out.into_vec(),
@@ -7184,7 +7198,11 @@ impl Engine {
             let Some(head) = self.filter_head(pc.head.clone()) else {
                 continue;
             };
-            let mut partials = vec![ContextClause::new(ground, head, root, &self.sig)];
+            let seed = ContextClause::new(ground, head, root, &self.sig);
+            if can_prune && ctx.fwd_subsumed(arena, sigs, &seed, None) {
+                continue;
+            }
+            let mut partials = vec![seed];
             for dimension in &candidates {
                 let mut next = PredResultBuffer::default();
                 for partial in &partials {
@@ -7199,10 +7217,11 @@ impl Engine {
                             Some(Lit::P(matched)),
                         );
                         if let Some(head) = self.filter_head(head) {
-                            push_nonredundant_pred_result(
-                                &mut next,
-                                ContextClause::from_sorted_unique(body, head, root, &self.sig),
-                            );
+                            let candidate =
+                                ContextClause::from_sorted_unique(body, head, root, &self.sig);
+                            if !can_prune || !ctx.fwd_subsumed(arena, sigs, &candidate, None) {
+                                push_nonredundant_pred_result(&mut next, candidate);
+                            }
                         }
                     }
                 }
@@ -9610,7 +9629,13 @@ impl Engine {
         let Some(head) = self.filter_head(pc.head.clone()) else {
             return Vec::new();
         };
-        let mut partials = vec![ContextClause::new(ground, head, root, &self.sig)];
+        let sigs = &self.cc_sig[root as usize];
+        let can_prune = sigs.len() == arena.len();
+        let seed = ContextClause::new(ground, head, root, &self.sig);
+        if can_prune && ctx.fwd_subsumed(arena, sigs, &seed, None) {
+            return Vec::new();
+        }
+        let mut partials = vec![seed];
         let trace_join = pred_join_trace_enabled();
         for (stage, dimension) in candidates.into_iter().enumerate() {
             let mut next = PredResultBuffer::default();
@@ -9622,10 +9647,11 @@ impl Engine {
                     let head =
                         merge_sorted_unique(&partial.head, &provider.head, Some(Lit::P(matched)));
                     if let Some(head) = self.filter_head(head) {
-                        push_nonredundant_pred_result(
-                            &mut next,
-                            ContextClause::from_sorted_unique(body, head, root, &self.sig),
-                        );
+                        let candidate =
+                            ContextClause::from_sorted_unique(body, head, root, &self.sig);
+                        if !can_prune || !ctx.fwd_subsumed(arena, sigs, &candidate, None) {
+                            push_nonredundant_pred_result(&mut next, candidate);
+                        }
                     }
                     if trace_join {
                         pairs = pairs.saturating_add(1);

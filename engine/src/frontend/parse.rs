@@ -444,10 +444,9 @@ fn dt_concept(reg: &IriRegistry, node: &Node) -> Concept {
             "__dt__{}",
             super::datatypes::datatype_concept_key_with_prefixes(s, reg.prefixes())
         )),
-        _ => Concept::Name(format!(
-            "__dt__c__{}",
-            serialize_node_resolved(node, reg.prefixes())
-        )),
+        _ => Concept::Name(
+            super::datatypes::simplify::simplify_to_concept_name(node, reg.prefixes()),
+        ),
     }
 }
 
