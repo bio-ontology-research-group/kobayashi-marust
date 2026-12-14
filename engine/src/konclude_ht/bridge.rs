@@ -7242,16 +7242,63 @@ fn bridge_tinput_with_trigger_absorption(
         }
         None
     };
+    let is_inverse_functional = |cl: &HtClause| -> Option<usize> {
+        if cl.body.len() != 2 || cl.head.len() != 1 {
+            return None;
+        }
+        let (b0, b1) = (&cl.body[0], &cl.body[1]);
+        if let (
+            HAtom::Role {
+                r: r0,
+                s: s0,
+                t: t0,
+            },
+            HAtom::Role {
+                r: r1,
+                s: s1,
+                t: t1,
+            },
+            HAtom::Eq { s: es, t: et },
+        ) = (b0, b1, &cl.head[0])
+        {
+            // same role, shared target, distinct sources, head equates them.
+            if r0 == r1 && t0 == t1 && s0 != s1 {
+                let (a, b) = (*s0.min(s1), *s0.max(s1));
+                let (ea, eb) = (*es.min(et), *es.max(et));
+                if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
+                    return Some(*r0);
+                }
+            }
+        }
+        None
+    };
     let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
+    let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
     for cl in &tin.clauses {
         if let Some(r) = is_functional(cl) {
             functional_roles.insert(r);
+        } else if let Some(r) = is_inverse_functional(cl) {
+            inverse_functional_roles.insert(r);
         }
     }
     for &role in &functional_roles {
         b.ctx
             .ontology_arenas_mut()
             .role_mut(roles[role])
+            .set_functional(true);
+        b.ctx
+            .ontology_arenas_mut()
+            .role_mut(inv_roles[role])
+            .set_inverse_functional(true);
+    }
+    for &role in &inverse_functional_roles {
+        b.ctx
+            .ontology_arenas_mut()
+            .role_mut(roles[role])
+            .set_inverse_functional(true);
+        b.ctx
+            .ontology_arenas_mut()
+            .role_mut(inv_roles[role])
             .set_functional(true);
     }
     bridge_phase!("functional-scan");
