@@ -3092,6 +3092,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let _ = role;
             return links_deactivated;
         }
+        // When `indi_proc_sat_node` carries a predecessor-merged extension link,
+        // an extension successor under `inv_creation_role` may simultaneously be
+        // linked through a sibling sub-role `r ⊑ inv_role` that is NOT recorded in
+        // `inv_creation_role`'s `creation_role_linker`. Deactivating it as a subset
+        // of another successor drops `r` on the merged witness.
+        if self.has_predecessor_merged_extension_link(*indi_proc_sat_node, calc_alg_context) {
+            return links_deactivated;
+        }
         let mut succ_data_entries: Vec<(Cint64, SaturationSuccessorDataId)> = calc_alg_context
             .process_context()
             .linked_role_sat_succ_data(succ_data_map)
@@ -3690,6 +3698,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             && !sn.is_abox_individual_representation_node()
                     }
                     && !self.has_predecessor_merged_extension_link(succ_node, calc_alg_context)
+                    && !self
+                        .has_predecessor_merged_extension_link(*indi_proc_sat_node, calc_alg_context)
                     && (self.value_singletons.is_empty()
                         || !self.singleton_carriers.contains(&succ_node));
                 let succ_con_set = calc_alg_context
@@ -4702,6 +4712,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .sat_succ_data(succ_link_data)
             .get_successor_count();
+        // When the owner node carries a predecessor-merged extension link, an
+        // extension successor `(inv_c, X)` may also be linked through a sibling
+        // role `r ⊑ inv_f` not listed in `inv_c`'s `creation_role_linker`. Simple
+        // subset-merging `X` into another `inv_c`-successor `X+P` without `r` would
+        // drop `∀inv(r).Win` consequences (a48 laser2/laser3 `v2_01_687_max1`).
+        if self.has_predecessor_merged_extension_link(*indi_proc_sat_node, calc_alg_context) {
+            return 0;
+        }
         let mut remaining_cardinality = succ_count;
 
         let mut merging_succ_data_linker_it = merging_succ_data_linker;
@@ -5373,6 +5391,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         )>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> Cint64 {
+        if self.has_predecessor_merged_extension_link(*indi_proc_sat_node, calc_alg_context) {
+            return 0;
+        }
         let mut merged_succ_link_data = merged_succ_link_data;
         let mut merging_succ_data_linker_it = merging_succ_data_linker;
         while merging_succ_data_linker_it.is_some() {
@@ -8775,7 +8796,7 @@ mod tests {
                 c_atmost.set_concept_tag(9825);
                 c_atmost.set_operator_code(CCATMOST);
                 c_atmost.set_role(c);
-                c_atmost.set_cardinality(1);
+                c_atmost.set_parameter(1);
                 c_atmost.add_operand_linker(bearer, false);
                 c_atmost.set_operand_count(1);
                 ctx.ontology_arenas_mut().alloc_concept(c_atmost);

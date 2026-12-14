@@ -1330,3 +1330,72 @@ Ontology(<http://example.org/a48f#a48_f07_reapply_soundness>
     assert!(ans_sound.unsat.contains(":A"));
     assert!(ans_sound.unsat.contains(":Start"));
 }
+
+#[test]
+fn a48_laser2_predecessor_merged_owner_disables_atmost_simple_merge() {
+    // a48 laser2/laser3 (`v2_01_687_max1_dx0_dp1` / `v2_02_687_unsat_dx0_dp1`, also wrong
+    // in base `ht`): `B` holds both `(s, X+P)` (with `s ⊑ inv_c`) and `(r, X)` (with
+    // `r ⊑ inv(f)`), plus `(inv_c, X)` installed via DP-2 predecessor merge. Because `r`
+    // is not listed in `(inv_c, X)`'s `creation_role_linker`, DP-6/DP-7/DP-8 and subset
+    // deactivation must not merge `X` into `X+P` on an owner node `B` carrying a
+    // predecessor-merged extension link.
+    let subs_ofn = r#"
+Prefix(:=<http://example.org/a48l2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48l2#v2_01_687_max1_dx0_dp1>
+  Declaration(Class(:B)) Declaration(Class(:X)) Declaration(Class(:Y))
+  Declaration(Class(:P)) Declaration(Class(:Win)) Declaration(Class(:V0))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:c)) Declaration(ObjectProperty(:inv_c))
+  Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:v0))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r ObjectInverseOf(:f))
+  SubObjectPropertyOf(:c :f)
+  InverseObjectProperties(:c :inv_c)
+  SubObjectPropertyOf(:s :inv_c)
+  SubClassOf(:B ObjectIntersectionOf(ObjectSomeValuesFrom(:s :X) ObjectSomeValuesFrom(:r :X) ObjectMaxCardinality(1 :inv_c owl:Thing)))
+  SubClassOf(:P ObjectAllValuesFrom(ObjectInverseOf(:r) :Win))
+  SubClassOf(:X ObjectSomeValuesFrom(:c :Y))
+  SubClassOf(:B ObjectSomeValuesFrom(:v0 :V0))
+  SubClassOf(:V0 ObjectAllValuesFrom(ObjectInverseOf(:v0) ObjectAllValuesFrom(:s :P)))
+)
+"#;
+    let ans = assert_modes_match("a48_laser2_v2_01", subs_ofn);
+    assert!(ans.consistent);
+    assert!(
+        ans.subs.contains(&(":B".into(), ":Win".into())),
+        ":B must entail :Win"
+    );
+
+    let unsat_ofn = subs_ofn.replace(
+        ")\n",
+        "  DisjointClasses(:B :Win)\n)\n",
+    );
+    let ans_u = assert_modes_match("a48_laser2_v2_02", &unsat_ofn);
+    assert!(ans_u.consistent);
+    assert!(ans_u.unsat.contains(":B"), ":B must be unsatisfiable");
+
+    let k1_09 = r#"
+Prefix(:=<http://example.org/a48s#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48s#k1_09_subrole_deact_atmost1_clash>
+  Declaration(Class(:B)) Declaration(Class(:P)) Declaration(Class(:Q))
+  Declaration(Class(:X)) Declaration(Class(:Y))
+  Declaration(ObjectProperty(:c)) Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:inv_c)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r ObjectInverseOf(:f))
+  SubObjectPropertyOf(:c :f)
+  InverseObjectProperties(:c :inv_c)
+  SubObjectPropertyOf(:s :inv_c)
+  SubClassOf(:B ObjectIntersectionOf(ObjectSomeValuesFrom(:s :X) ObjectSomeValuesFrom(:r :X) ObjectMaxCardinality(1 :inv_c)))
+  SubClassOf(:X ObjectSomeValuesFrom(:c :Y))
+  SubClassOf(:Y ObjectIntersectionOf(ObjectAllValuesFrom(:s :P) ObjectAllValuesFrom(:r :Q)))
+  DisjointClasses(:P :Q)
+)
+"#;
+    let ans_k109 = assert_modes_match("a48_k1_09", k1_09);
+    assert!(ans_k109.consistent);
+    assert!(ans_k109.unsat.contains(":B"), "k1_09 :B must be unsatisfiable");
+}
