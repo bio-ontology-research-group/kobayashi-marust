@@ -1207,18 +1207,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut delta_roles_cache: crate::fxhash::FxHashMap<(RoleId, RoleId), Vec<NegLink<RoleId>>> =
             crate::fxhash::FxHashMap::default();
 
-        // Static read-only RBox & concept summary over `OntologyArenas`
+        // Lazy static read-only RBox & concept summary over `OntologyArenas`
         // (O(|roles| + |concepts| + |role_chains|), 100% order-independent)
         // backing the Model-Theoretic Truth-Invariance predicate
-        // `roles_delta_is_inert` (a48 MINOR-4).
+        // `roles_delta_is_inert` (a48 MINOR-4). Built on first call so ontologies
+        // that never invoke Case (d) (e.g. `obi`, `cdao`, OBOs) pay zero cost.
         struct InertRoleSummary {
             role_concepts: Vec<Vec<ConceptId>>,
             has_forbidden_pos_op: Vec<bool>,
             has_forbidden_neg_op: Vec<bool>,
             has_forbidden_rbox: Vec<bool>,
         }
-        let inert_summary = {
-            let onto = calc_alg_context.ontology_arenas();
+        let build_inert_summary = |ctx: &CalculationAlgorithmContextBase| -> InertRoleSummary {
+            let onto = ctx.ontology_arenas();
             let rc = onto.role_count() as usize;
             let mut role_concepts: Vec<Vec<ConceptId>> = vec![Vec::new(); rc];
             let mut has_forbidden_pos_op = vec![false; rc];
@@ -1282,6 +1283,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 has_forbidden_rbox,
             }
         };
+        let mut inert_summary_cache: Option<InertRoleSummary> = None;
 
         // Pure non-recursive truth-invariance predicate over the frozen RBox and
         // saturated labels of `(dep, u)`: returns `true` iff adding every extra
@@ -1312,6 +1314,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
              inv_role: RoleId,
              target_inv_role: RoleId,
              delta_cache: &mut crate::fxhash::FxHashMap<(RoleId, RoleId), Vec<NegLink<RoleId>>>,
+             summary_cache: &mut Option<InertRoleSummary>,
              reject_budget: &mut usize,
              ctx: &CalculationAlgorithmContextBase|
              -> bool {
@@ -1323,6 +1326,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 if dep_ls.is_none() || u_ls.is_none() {
                     return false;
                 }
+                let inert_summary = summary_cache.get_or_insert_with(|| build_inert_summary(ctx));
                 let delta = delta_cache
                     .entry((inv_role, target_inv_role))
                     .or_insert_with(|| {
@@ -1753,6 +1757,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                  (RoleId, RoleId),
                                  Vec<NegLink<RoleId>>,
                              >,
+                             summary_cache: &mut Option<InertRoleSummary>,
                              reject_budget: &mut usize,
                              ctx: &mut CalculationAlgorithmContextBase|
          -> Result<(usize, usize, usize), FailReason> {
@@ -1796,6 +1801,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                      (RoleId, RoleId),
                      Vec<NegLink<RoleId>>,
                  >,
+                 summary_cache: &mut Option<InertRoleSummary>,
                  reject_budget: &mut usize,
                  ctx: &mut CalculationAlgorithmContextBase|
                  -> bool {
@@ -1831,6 +1837,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         inv_role,
                         inv_creation_role,
                         delta_cache,
+                        summary_cache,
                         reject_budget,
                         ctx,
                     ) {
@@ -1895,6 +1902,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         inv_role,
                                         inv_c_prime,
                                         delta_cache,
+                                        summary_cache,
                                         reject_budget,
                                         ctx,
                                     );
@@ -1939,6 +1947,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                      (RoleId, RoleId),
                      Vec<NegLink<RoleId>>,
                  >,
+                 summary_cache: &mut Option<InertRoleSummary>,
                  reject_budget: &mut usize,
                  ctx: &mut CalculationAlgorithmContextBase|
                  -> bool {
@@ -2152,6 +2161,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 stale_cache,
                                 subset_cache,
                                 delta_cache,
+                                summary_cache,
                                 reject_budget,
                                 ctx,
                             ) {
@@ -2273,6 +2283,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             stale_cache,
                             subset_cache,
                             delta_cache,
+                            summary_cache,
                             reject_budget,
                             ctx,
                         )
@@ -2307,6 +2318,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         stale_cache,
                         subset_cache,
                         delta_cache,
+                        summary_cache,
                         reject_budget,
                         ctx,
                     ) {
@@ -2394,6 +2406,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         stale_cache,
                         subset_cache,
                         delta_cache,
+                        summary_cache,
                         reject_budget,
                         ctx,
                     ) {
@@ -2555,6 +2568,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     &mut active_succs_cache,
                     &mut subset_cache,
                     &mut delta_roles_cache,
+                    &mut inert_summary_cache,
                     &mut inert_reject_trace_budget,
                     calc_alg_context,
                 ) {
@@ -2670,6 +2684,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut fresh_succs = crate::fxhash::FxHashMap::default();
             let mut fresh_sub = crate::fxhash::FxHashMap::default();
             let mut fresh_delta = crate::fxhash::FxHashMap::default();
+            let mut fresh_summary: Option<InertRoleSummary> = None;
             let mut no_budget = 0usize;
             for (idx, &(origin, dep)) in pairs.iter().enumerate() {
                 if !failed[idx] {
@@ -2689,6 +2704,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             &mut fresh_succs,
                             &mut fresh_sub,
                             &mut fresh_delta,
+                            &mut fresh_summary,
                             &mut no_budget,
                             calc_alg_context,
                         )
@@ -8852,6 +8868,21 @@ mod tests {
             let h_u = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(u, true);
             ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_u, f, v, c, 1);
             ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_u, c, v, c, 1);
+            // Advance `h_u`'s examined concept descriptor cursor past `u`'s label head so
+            // `u` is non-stale (mirroring `collect_linked_successor_nodes`).
+            let u_head = {
+                let pc = ctx.process_context();
+                let ls = pc.sat_node(u).reapply_con_sat_label_set;
+                if ls.is_some() {
+                    pc.reapply_con_sat_label_set(ls)
+                        .get_concept_saturation_description_linker()
+                } else {
+                    ConceptSaturationDescriptorId::NONE
+                }
+            };
+            ctx.process_context_mut()
+                .linked_role_sat_succ_hash_mut(h_u)
+                .set_last_examined_concept_descriptor(u_head);
 
             algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, u, 1, &mut ctx);
             algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
@@ -8877,6 +8908,65 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn s08_dp8_predecessor_merged_owner_returns_zero_mergeable() {
+        // When the owner node carries a predecessor-merged extension link, DP-8
+        // (`get_successor_link_simply_mergeable_cardinality_count`) MUST return `0`
+        // (zero mergeable cardinality, never `succ_count`), so `s09` retains full
+        // cardinality and marks `≤k` insufficient instead of dropping sibling roles.
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9901);
+        let inv_c = make_role(&mut ctx, 9903);
+        let s = make_role(&mut ctx, 9905);
+        ctx.ontology_arenas_mut()
+            .role_mut(s)
+            .add_indirect_super_role_linker(NegLink { target: inv_c, negated: false });
+
+        let cls_x = atom(&mut ctx, 9911);
+        let cls_p = atom(&mut ctx, 9913);
+
+        let mut owner = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9920));
+        let x = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9921));
+        let xp = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9922));
+        for (n, id) in [(owner, 9920), (x, 9921), (xp, 9922)] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+        }
+        insert_label(&mut ctx, x, cls_x, false);
+        insert_label(&mut ctx, xp, cls_x, false);
+        insert_label(&mut ctx, xp, cls_p, false);
+
+        let h = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(owner, true);
+        let sd_x = ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h, inv_c, x, inv_c, 1);
+        let sd_xp = ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h, inv_c, xp, s, 1);
+
+        let l2 = algo.create_individual_saturation_successor_link_data_linker(&mut ctx);
+        ctx.process_context_mut().indi_sat_succ_link_data_linker_mut(l2).init_successor_link_data_linker(sd_xp);
+        let l1 = algo.create_individual_saturation_successor_link_data_linker(&mut ctx);
+        ctx.process_context_mut().indi_sat_succ_link_data_linker_mut(l1).init_successor_link_data_linker(sd_x);
+        ctx.process_context_mut().indi_sat_succ_link_data_linker_mut(l1).set_next(l2);
+
+        // Before predecessor-merge flag: `x` (`L(x) <= L(xp)`, `inv_c ∈ Super⁺(s)`) merges (returns 1).
+        let mut rem = crate::fxhash::FxHashMap::default();
+        let mut dh = crate::fxhash::FxHashMap::default();
+        let mut ds = crate::fxhash::FxHashSet::default();
+        let before = algo.get_successor_link_simply_mergeable_cardinality_count(
+            &mut owner, sd_x, l1, &mut rem, inv_c, 1, &mut dh, &mut ds, &mut ctx,
+        );
+        assert_eq!(before, 1, "unflagged owner allows simple subset merge of x into xp");
+
+        // After predecessor-merge flag on `owner`: MUST return 0 mergeable (not 1!).
+        algo.record_predecessor_merged_extension_on_node(owner, inv_f, inv_c, x, 1, &mut ctx);
+        rem.clear();
+        dh.clear();
+        ds.clear();
+        let after = algo.get_successor_link_simply_mergeable_cardinality_count(
+            &mut owner, sd_x, l1, &mut rem, inv_c, 1, &mut dh, &mut ds, &mut ctx,
+        );
+        assert_eq!(after, 0, "predecessor-merged owner must return 0 mergeable cardinality");
     }
 
 }
