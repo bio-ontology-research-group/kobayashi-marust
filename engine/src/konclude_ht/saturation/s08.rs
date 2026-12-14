@@ -1457,7 +1457,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
 
             let mut has_exact_creation_role = false;
             let mut has_other_creation_role = false;
-            for link in &creation_role_linker {
+            for link in creation_role_linker.iter() {
                 if !link.negated {
                     if link.target == role {
                         has_exact_creation_role = true;
