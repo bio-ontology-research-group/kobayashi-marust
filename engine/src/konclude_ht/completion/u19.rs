@@ -875,20 +875,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
 
                 if needs_restriction_test {
-                    // B4b
+                    // B4b: a single parent `v` witnesses at most one `role`-successor
+                    // of `w`, so it satisfies `≥m role.C` on its own only when `m == 1`
+                    // (a45 MINOR-4; prevents prematurely clearing `≥m` for `m >= 2`).
                     let mut restriction_holds = false;
-                    if self.has_individuals_link(
-                        &mut w_node,
-                        &mut v_node,
-                        role,
-                        false,
-                        calc_alg_context,
-                    ) && self.contains_individual_node_concepts_label_negated(
-                        v_con_set,
-                        &op_linker,
-                        negate_ops,
-                        calc_alg_context,
-                    ) {
+                    if cardinality == 1
+                        && self.has_individuals_link(
+                            &mut w_node,
+                            &mut v_node,
+                            role,
+                            false,
+                            calc_alg_context,
+                        )
+                        && self.contains_individual_node_concepts_label_negated(
+                            v_con_set,
+                            &op_linker,
+                            negate_ops,
+                            calc_alg_context,
+                        )
+                    {
                         restriction_holds = true;
                     }
                     if !restriction_holds {
