@@ -5105,4 +5105,421 @@ mod tests {
         assert_eq!(ext_ref.get_required_successor_cardinality(), 2);
         assert!(ext_ref.is_extension_processing_queued());
     }
+
+    fn make_succ_data(
+        ctx: &mut CalculationAlgorithmContextBase,
+        node: SatNodeId,
+        count: Cint64,
+        creation_role: RoleId,
+    ) -> SaturationSuccessorDataId {
+        let creation_role_linker = ctx.process_context_mut().intern_creation_role_link(
+            creation_role,
+            false,
+            super::super::satellites::CompactCreationRoleLinks::NONE,
+        );
+        let mut data = SaturationSuccessorData::new();
+        data.set_successor_individual_node(node)
+            .set_successor_count(count)
+            .set_active_count(1);
+        data.creation_role_linker = creation_role_linker;
+        ctx.process_context_mut().alloc_sat_succ_data(data)
+    }
+
+    fn make_merging_list(
+        algo: &mut SaturationTaskHandleAlgorithm,
+        ctx: &mut CalculationAlgorithmContextBase,
+        items: &[SaturationSuccessorDataId],
+    ) -> IndividualSaturationSuccessorLinkDataLinkerId {
+        let mut head = IndividualSaturationSuccessorLinkDataLinkerId::NONE;
+        for &item in items.iter().rev() {
+            let linker = algo.create_individual_saturation_successor_link_data_linker(ctx);
+            ctx.process_context_mut()
+                .indi_sat_succ_link_data_linker_mut(linker)
+                .init_successor_link_data_linker(item)
+                .set_next(head);
+            head = linker;
+        }
+        head
+    }
+
+    #[test]
+    fn s08_simply_mergeable_lookahead_checks_rem_test_not_merge_target() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let w = make_role(&mut ctx, 8101);
+        let w1 = make_role(&mut ctx, 8103);
+        let w2 = make_role(&mut ctx, 8105);
+        let e = atom(&mut ctx, 8107);
+        let base = atom(&mut ctx, 8109);
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let n_e = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let n_be = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let n_base = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+
+        insert_label(&mut ctx, n_e, e, false);
+        insert_label(&mut ctx, n_be, base, false);
+        insert_label(&mut ctx, n_be, e, false);
+        insert_label(&mut ctx, n_base, base, false);
+
+        // Exact BLOCKER-1 / OLDER-1 shape:
+        // s_e = (E, w1, card=3), s_be = (Base&E, w1, card=1), s_base = (Base, w2, card=1).
+        // `s_e` merges into `s_be` (1) but NOT into `s_base`, so only 1 copy can merge.
+        let s_e = make_succ_data(&mut ctx, n_e, 3, w1);
+        let s_be = make_succ_data(&mut ctx, n_be, 1, w1);
+        let s_base = make_succ_data(&mut ctx, n_base, 1, w2);
+        let list = make_merging_list(&mut algo, &mut ctx, &[s_e, s_be, s_base]);
+
+        let mut remain = crate::fxhash::FxHashMap::default();
+        let mut distint_hash = crate::fxhash::FxHashMap::default();
+        let mut distint_set = crate::fxhash::FxHashSet::default();
+        let merged = algo.get_successor_link_simply_mergeable_cardinality_count(
+            &mut root,
+            s_e,
+            list,
+            &mut remain,
+            w,
+            3,
+            &mut distint_hash,
+            &mut distint_set,
+            &mut ctx,
+        );
+        assert_eq!(merged, 1, "s_e (E, w1) must not merge into incompatible s_base (Base, w2)");
+    }
+
+    #[test]
+    fn s08_simply_mergeable_phase1_propagates_distinctness_constraints() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let w = make_role(&mut ctx, 8201);
+        let w1 = make_role(&mut ctx, 8203);
+        let w2 = make_role(&mut ctx, 8205);
+        let e = atom(&mut ctx, 8207);
+        let a = atom(&mut ctx, 8209);
+        let b = atom(&mut ctx, 8211);
+        let c = atom(&mut ctx, 8213);
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let n_e = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let n_ea = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let n_eb = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+        let n_eab = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(5));
+        let n_c = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(6));
+
+        insert_label(&mut ctx, n_e, e, false);
+        insert_label(&mut ctx, n_ea, e, false);
+        insert_label(&mut ctx, n_ea, a, false);
+        insert_label(&mut ctx, n_eb, e, false);
+        insert_label(&mut ctx, n_eb, b, false);
+        insert_label(&mut ctx, n_eab, e, false);
+        insert_label(&mut ctx, n_eab, a, false);
+        insert_label(&mut ctx, n_eab, b, false);
+        insert_label(&mut ctx, n_c, c, false);
+
+        // s0=(E,w1,2), s1=(E&A,w1,1), s3=(E&B,w1,1), s2=(E&A&B,w1,1), s4=(C,w2,1).
+        // Total found=6, allowed=2. True minimum distinct elements = 3 (2 for s0 + 1 for s4).
+        let s0 = make_succ_data(&mut ctx, n_e, 2, w1);
+        let s1 = make_succ_data(&mut ctx, n_ea, 1, w1);
+        let s3 = make_succ_data(&mut ctx, n_eb, 1, w1);
+        let s2 = make_succ_data(&mut ctx, n_eab, 1, w1);
+        let s4 = make_succ_data(&mut ctx, n_c, 1, w2);
+        let items = [s0, s1, s3, s2, s4];
+        let list = make_merging_list(&mut algo, &mut ctx, &items);
+
+        let mut remain = crate::fxhash::FxHashMap::default();
+        let mut distint_hash = crate::fxhash::FxHashMap::default();
+        let mut distint_set = crate::fxhash::FxHashSet::default();
+        let found: Cint64 = 6;
+        let allowed: Cint64 = 2;
+        let mut total_merged: Cint64 = 0;
+        for &item in &items {
+            if found - total_merged < allowed {
+                break;
+            }
+            let cnt = ctx.process_context().sat_succ_data(item).get_successor_count();
+            let max_req = found - total_merged - (allowed - 1);
+            let m = algo.get_successor_link_simply_mergeable_cardinality_count(
+                &mut root,
+                item,
+                list,
+                &mut remain,
+                w,
+                max_req,
+                &mut distint_hash,
+                &mut distint_set,
+                &mut ctx,
+            );
+            remain.insert(item, cnt - m);
+            total_merged += m;
+        }
+        assert!(
+            found - total_merged > allowed,
+            "Phase-1 folding s1->s2 must propagate (s2, s3) distinctness so s3 cannot also fold into s2 (found={}, merged={})",
+            found,
+            total_merged
+        );
+    }
+
+    #[test]
+    fn s08_label_merging_problematic_checks_negated_and_chained_implications() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let a = atom(&mut ctx, 8301);
+        let h1 = atom(&mut ctx, 8303);
+        let h2 = atom(&mut ctx, 8305);
+
+        // Negated-trigger implication: ¬A -> H2 (head=H2, trigger=(A, negated=false) wants ¬A)
+        let impl_neg = {
+            let mut c = Concept::new();
+            c.set_operator_code(super::super::super::model::op::CCIMPL)
+                .set_concept_tag(8307)
+                .add_operand_linker(h2, false)
+                .add_operand_linker(a, false)
+                .set_operand_count(2);
+            ctx.ontology_arenas_mut().alloc_concept(c)
+        };
+        // Opposite-polarity head implication: A -> ¬H1 (head=¬H1, trigger=(A, negated=true) wants +A)
+        let impl_opp = {
+            let mut c = Concept::new();
+            c.set_operator_code(super::super::super::model::op::CCIMPL)
+                .set_concept_tag(8309)
+                .add_operand_linker(h1, true)
+                .add_operand_linker(a, true)
+                .set_operand_count(2);
+            ctx.ontology_arenas_mut().alloc_concept(c)
+        };
+        // Already-satisfied first implication in chain: A -> +H1
+        let impl_sat = {
+            let mut c = Concept::new();
+            c.set_operator_code(super::super::super::model::op::CCIMPL)
+                .set_concept_tag(8311)
+                .add_operand_linker(h1, false)
+                .add_operand_linker(a, true)
+                .set_operand_count(2);
+            ctx.ontology_arenas_mut().alloc_concept(c)
+        };
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let merging_neg = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let merging_pos = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let prob = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+
+        insert_label(&mut ctx, merging_neg, a, true);
+        insert_label(&mut ctx, merging_pos, a, false);
+        insert_label(&mut ctx, prob, h1, false);
+
+        // Chain `impl_sat` -> `impl_opp` -> `impl_neg` on tag `a` in `prob`.
+        let mut d_neg = ImplicationReapplyConceptSaturationDescriptor::new();
+        d_neg.init_implication_reaplly_concept_saturation_descriptor(impl_neg, Some(1));
+        let d_neg = ctx.process_context_mut().alloc_imp_reapply_con_sat_desc(d_neg);
+        let mut d_opp = ImplicationReapplyConceptSaturationDescriptor::new();
+        d_opp
+            .init_implication_reaplly_concept_saturation_descriptor(impl_opp, Some(1))
+            .set_next(d_neg);
+        let d_opp = ctx.process_context_mut().alloc_imp_reapply_con_sat_desc(d_opp);
+        let mut d_sat = ImplicationReapplyConceptSaturationDescriptor::new();
+        d_sat
+            .init_implication_reaplly_concept_saturation_descriptor(impl_sat, Some(1))
+            .set_next(d_opp);
+        let d_sat = ctx.process_context_mut().alloc_imp_reapply_con_sat_desc(d_sat);
+
+        let prob_set = ctx
+            .process_context_mut()
+            .sat_node_reapply_concept_saturation_label_set(prob, true);
+        let a_tag = ctx.ontology_arenas().concept(a).get_concept_tag();
+        ctx.process_context_mut()
+            .reapply_con_sat_label_set_mut(prob_set)
+            .concept_des_dep_hash
+            .insert(
+                a_tag,
+                ConceptSaturationDescriptorReapplyData {
+                    con_sat_des: ConceptSaturationDescriptorId::NONE,
+                    imp_reapply_con_sat_des: d_sat,
+                },
+            );
+
+        assert!(
+            algo.is_individual_node_label_merging_problematic(
+                &mut root,
+                merging_neg,
+                prob,
+                Vec::new(),
+                &mut ctx,
+            ),
+            "negated trigger ¬A waiting in reapply queue must be flagged problematic"
+        );
+        assert!(
+            algo.is_individual_node_label_merging_problematic(
+                &mut root,
+                merging_pos,
+                prob,
+                Vec::new(),
+                &mut ctx,
+            ),
+            "chained opposite-polarity head ¬H1 (when prob carries +H1) must be flagged problematic"
+        );
+    }
+
+    #[test]
+    fn s08_collect_atmost_irrelevant_successor_does_not_set_last_successor() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role = make_role(&mut ctx, 8401);
+        let qual = atom(&mut ctx, 8403);
+        let atmost = {
+            let mut concept = Concept::new();
+            concept
+                .set_operator_code(CCATMOST)
+                .set_role(role)
+                .set_parameter(1)
+                .set_concept_tag(8405)
+                .add_operand_linker(qual, false)
+                .set_operand_count(1);
+            ctx.ontology_arenas_mut().alloc_concept(concept)
+        };
+        let con_des = {
+            let mut d = ConceptSaturationDescriptor::new();
+            d.init_concept_saturation_descriptor(atmost, false);
+            ctx.process_context_mut().alloc_con_sat_desc(d)
+        };
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let irrel = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        insert_label(&mut ctx, irrel, qual, true); // ¬qual => irrelevant
+
+        let succ_data = make_succ_data(&mut ctx, irrel, 1, role);
+        let linked_data = {
+            let mut data = LinkedRoleSaturationSuccessorData::new();
+            data.get_successor_node_data_map_mut()
+                .insert(2, succ_data);
+            ctx.process_context_mut()
+                .alloc_linked_role_sat_succ_data(data)
+        };
+
+        let mut merging = IndividualSaturationSuccessorLinkDataLinkerId::NONE;
+        let mut last_successor = SatNodeId::NONE;
+        let mut last_roles = Vec::new();
+        let mut min_cardinality = 0;
+        let found = algo.collect_atmost_concept_relevant_successors(
+            con_des,
+            &mut root,
+            linked_data,
+            &mut merging,
+            &mut last_successor,
+            &mut last_roles,
+            &mut min_cardinality,
+            &mut ctx,
+        );
+        assert_eq!(found, 0);
+        assert_eq!(last_successor, SatNodeId::NONE);
+    }
+
+    #[test]
+    fn s08_propagate_predecessor_merged_extension_installs_negated_super_role_backward_link() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_q0 = make_role(&mut ctx, 8501);
+        let g = make_role(&mut ctx, 8503);
+        ctx.ontology_arenas_mut()
+            .role_mut(inv_q0)
+            .add_indirect_super_role_linker(NegLink {
+                target: inv_q0,
+                negated: false,
+            })
+            .add_indirect_super_role_linker(NegLink {
+                target: g,
+                negated: true,
+            });
+
+        let origin = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let dependent = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let succ = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        ctx.process_context_mut()
+            .sat_node_mut(origin)
+            .set_individual_id(1)
+            .add_copy_depending_individual_node_linker(NegLink {
+                target: dependent,
+                negated: true,
+            });
+        ctx.process_context_mut()
+            .sat_node_mut(dependent)
+            .set_individual_id(2);
+        ctx.process_context_mut()
+            .sat_node_mut(succ)
+            .set_individual_id(3);
+
+        algo.propagate_predecessor_merged_extension_to_dependents(origin, inv_q0, succ, 1, &mut ctx);
+        // Repeat with count=2 to ensure no duplicate backward link is installed.
+        algo.propagate_predecessor_merged_extension_to_dependents(origin, inv_q0, succ, 2, &mut ctx);
+
+        let back_hash = ctx.process_context().sat_node(succ).role_back_prop_hash;
+        assert!(back_hash.is_some());
+        let mut link = ctx
+            .process_context()
+            .role_backward_sat_prop_hash(back_hash)
+            .get_role_backward_propagation_data_hash()
+            .get(&g)
+            .map(|d| d.link_linker)
+            .unwrap_or(BackwardSaturationPropagationLinkId::NONE);
+        let mut dep_links = 0;
+        while link.is_some() {
+            let l = ctx.process_context().backward_sat_prop_link(link);
+            if l.source_individual == dependent {
+                dep_links += 1;
+            }
+            link = l.next;
+        }
+        assert_eq!(
+            dep_links, 1,
+            "copy-dependent must receive exactly one negated super-role backward link"
+        );
+    }
 }

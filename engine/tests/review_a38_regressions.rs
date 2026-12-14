@@ -483,3 +483,324 @@ Ontology(<http://example.org/a10/f_A_10359>
     let ans = assert_modes_match("a10_f_a_0358", ofn);
     assert!(ans.consistent);
 }
+
+#[test]
+fn blocker1_a43_bare_orig_func_atmost3_and_no_or_witnesses() {
+    // a43 BLOCKER-1 witnesses (`b1_bare_10ax`, `b1_orig_10ax`, `b1_bare_func`,
+    // `b1_atmost3_10ax`, `b1_thing_10ax`, `b1_no_or_9ax`) plus OLDER-1
+    // (`older1_f03_1457_10ax`, `older_s08_2714_6ax`).
+    let bare = r#"
+Prefix(:=<http://example.org/a43f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a43f#b1_bare>
+  Declaration(Class(:Base)) Declaration(Class(:D1)) Declaration(Class(:D2))
+  Declaration(Class(:E)) Declaration(Class(:K1)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:r1 :f) SubObjectPropertyOf(:r2 :f)
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  SubClassOf(:E ObjectIntersectionOf(ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:r1 :K1)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectComplementOf(ObjectMinCardinality(4 :w)) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E)))
+  SubClassOf(:Z ObjectUnionOf(ObjectIntersectionOf(:D1 ObjectSomeValuesFrom(:w2 :Base)) ObjectIntersectionOf(:D2 ObjectSomeValuesFrom(:w2 :Base))))
+  SubClassOf(:Z ObjectMinCardinality(3 :w1))
+  SubClassOf(:E ObjectSomeValuesFrom(:r2 :D2))
+)
+"#;
+    let ans_bare = assert_modes_match("b1_bare_10ax", bare);
+    assert!(ans_bare.consistent);
+    assert!(ans_bare.subs.contains(&(":Z".into(), ":D2".into())));
+    assert!(ans_bare.subs.contains(&(":Z".into(), ":K1".into())));
+
+    // `ObjectComplementOf(owl:Nothing)` spelling (`b1_orig_10ax`), direct `ObjectMaxCardinality(3 :w)`
+    // (`b1_atmost3_10ax`), and `owl:Thing` filler (`b1_thing_10ax`).
+    let orig = bare
+        .replace(
+            "ObjectMaxCardinality(1 :f)",
+            "ObjectMaxCardinality(1 :f ObjectComplementOf(owl:Nothing))",
+        )
+        .replace(
+            "ObjectMinCardinality(4 :w)",
+            "ObjectMinCardinality(4 :w ObjectComplementOf(owl:Nothing))",
+        )
+        .replace(
+            "ObjectMinCardinality(3 :w1)",
+            "ObjectMinCardinality(3 :w1 ObjectComplementOf(owl:Nothing))",
+        );
+    assert_eq!(assert_modes_match("b1_orig_10ax", &orig), ans_bare);
+
+    let atmost3 = orig.replace(
+        "ObjectComplementOf(ObjectMinCardinality(4 :w ObjectComplementOf(owl:Nothing)))",
+        "ObjectMaxCardinality(3 :w)",
+    );
+    assert_eq!(assert_modes_match("b1_atmost3_10ax", &atmost3), ans_bare);
+
+    let thing = bare
+        .replace(
+            "ObjectMaxCardinality(1 :f)",
+            "ObjectMaxCardinality(1 :f owl:Thing)",
+        )
+        .replace(
+            "ObjectMinCardinality(4 :w)",
+            "ObjectMinCardinality(4 :w owl:Thing)",
+        )
+        .replace(
+            "ObjectMinCardinality(3 :w1)",
+            "ObjectMinCardinality(3 :w1 owl:Thing)",
+        );
+    assert_eq!(assert_modes_match("b1_thing_10ax", &thing), ans_bare);
+
+    // FunctionalObjectProperty spelling (also failed on base a40-base).
+    let func = bare.replace(
+        "ObjectMaxCardinality(1 :f)",
+        "owl:Thing",
+    ).replace(
+        "SubObjectPropertyOf(:r1 :f)",
+        "FunctionalObjectProperty(:f)\n  SubObjectPropertyOf(:r1 :f)",
+    );
+    let ans_func = assert_modes_match("b1_bare_func", &func);
+    assert!(ans_func.subs.contains(&(":Z".into(), ":D2".into())));
+    assert!(ans_func.subs.contains(&(":Z".into(), ":K1".into())));
+
+    // Disjunction-free 7-axiom witness (`b1_no_or_9ax`).
+    let no_or = r#"
+Prefix(:=<http://example.org/a43#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a43#b1_no_or>
+  Declaration(Class(:Base)) Declaration(Class(:D2)) Declaration(Class(:E))
+  Declaration(Class(:K1)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:r1 :f) SubObjectPropertyOf(:r2 :f)
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  SubClassOf(:E ObjectIntersectionOf(ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:r1 :K1) ObjectSomeValuesFrom(:r2 :D2)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(3 :w) ObjectMinCardinality(3 :w1) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E) ObjectSomeValuesFrom(:w2 :Base)))
+)
+"#;
+    let ans_no_or = assert_modes_match("b1_no_or_9ax", no_or);
+    assert!(ans_no_or.subs.contains(&(":Z".into(), ":D2".into())));
+    assert!(ans_no_or.subs.contains(&(":Z".into(), ":K1".into())));
+
+    // 4-logical-axiom OLDER-1 isolation witness (`older_s08_2714_6ax`).
+    let older_6ax = r#"
+Prefix(:=<http://example.org/a43#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a43#older_s08_2714_6ax>
+  Declaration(Class(:Base)) Declaration(Class(:E)) Declaration(Class(:K)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubClassOf(:E ObjectAllValuesFrom(ObjectInverseOf(:w2) :K))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(3 :w) ObjectMinCardinality(3 :w1) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E) ObjectSomeValuesFrom(:w2 :Base)))
+)
+"#;
+    let ans_6ax = assert_modes_match("older_s08_2714_6ax", older_6ax);
+    assert!(ans_6ax.subs.contains(&(":Z".into(), ":K".into())));
+
+    // a43 Wave 2 OLDER-1 hit (`older1_f03_1457_10ax`).
+    let older_1457 = r#"
+Prefix(:=<http://example.org/a43f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a43f#a43_f03_1457>
+  Declaration(Class(:Base)) Declaration(Class(:C)) Declaration(Class(:D1)) Declaration(Class(:D2))
+  Declaration(Class(:E)) Declaration(Class(:TopA)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubClassOf(owl:Thing :TopA)
+  SubObjectPropertyOf(:r2 :f) SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  SubClassOf(:E ObjectIntersectionOf(ObjectMaxCardinality(1 :f) ObjectMinCardinality(1 :r1)))
+  SubClassOf(:E ObjectSomeValuesFrom(:f :C))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(3 :w) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E)))
+  SubClassOf(:Z ObjectUnionOf(ObjectIntersectionOf(:D1 ObjectSomeValuesFrom(:w2 :Base)) ObjectIntersectionOf(:D2 ObjectSomeValuesFrom(:w2 :Base))))
+  SubClassOf(:TopA ObjectMinCardinality(3 :w1))
+)
+"#;
+    let ans_1457 = assert_modes_match("older1_f03_1457", older_1457);
+    assert!(ans_1457.subs.contains(&(":Z".into(), ":C".into())));
+}
+
+#[test]
+fn blocker1_sibling_phase1_distinctness_propagation_witnesses() {
+    // Both failed in default `auto` on base `a40-base` and `a38-v6`:
+    // Phase-1 folding of `EA -> EAB` must propagate distinctness `(EA, EB)` onto `EAB`
+    // so `EB` cannot also fold into `EAB`.
+    let p1_v1 = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38r2#b1_phase1_distint_v1>
+  Declaration(Class(:E)) Declaration(Class(:EA)) Declaration(Class(:EB))
+  Declaration(Class(:EAB)) Declaration(Class(:C)) Declaration(Class(:K)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubClassOf(:EA :E) SubClassOf(:EB :E) SubClassOf(:EAB :EA) SubClassOf(:EAB :EB)
+  SubClassOf(:E ObjectAllValuesFrom(ObjectInverseOf(:w2) :K))
+  SubClassOf(:Z ObjectIntersectionOf(
+    ObjectMaxCardinality(2 :w)
+    ObjectMinCardinality(2 :w1 :E)
+    ObjectSomeValuesFrom(:w1 :EA)
+    ObjectSomeValuesFrom(:w1 :EB)
+    ObjectSomeValuesFrom(:w1 :EAB)
+    ObjectSomeValuesFrom(:w2 :C)
+  ))
+)
+"#;
+    let ans_v1 = assert_modes_match("b1_phase1_distint_v1", p1_v1);
+    assert!(ans_v1.consistent);
+    assert!(ans_v1.subs.contains(&(":Z".into(), ":K".into())));
+
+    let p1_card3 = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38r2#b1_phase1_distint_card3>
+  Declaration(Class(:E)) Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+  Declaration(Class(:ABC)) Declaration(Class(:X)) Declaration(Class(:K)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1)) Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubClassOf(:A :E) SubClassOf(:B :E) SubClassOf(:C :E)
+  SubClassOf(:ABC ObjectIntersectionOf(:A :B :C))
+  SubClassOf(:E ObjectAllValuesFrom(ObjectInverseOf(:w2) :K))
+  SubClassOf(:Z ObjectIntersectionOf(
+    ObjectMaxCardinality(3 :w)
+    ObjectMinCardinality(3 :w1 :E)
+    ObjectSomeValuesFrom(:w1 :A)
+    ObjectSomeValuesFrom(:w1 :B)
+    ObjectSomeValuesFrom(:w1 :C)
+    ObjectMinCardinality(2 :w1 :ABC)
+    ObjectSomeValuesFrom(:w2 :X)
+  ))
+)
+"#;
+    let ans_c3 = assert_modes_match("b1_phase1_distint_card3", p1_card3);
+    assert!(ans_c3.consistent);
+    assert!(ans_c3.subs.contains(&(":Z".into(), ":K".into())));
+}
+
+#[test]
+fn blocker2_and_older2_singleton_datatype_cardinality_witnesses() {
+    // a43 BLOCKER-2 (`b2_min_3ax`, `b2_orig_5ax`), OLDER-2 (`older2_f10_0399_2ax`),
+    // plus delayed cardinality bump, sub-data-property, OR-branch, and size-2 pigeonhole.
+    let b2_min = r#"
+Prefix(:=<http://example.org/a43#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a43#b2_min_3ax>
+  Declaration(Class(:C2)) Declaration(ObjectProperty(:g)) Declaration(DataProperty(:dp2))
+  SubClassOf(:C2 DataMinCardinality(2 :dp2 xsd:integer))
+  SubClassOf(:C2 DataAllValuesFrom(:dp2 DataOneOf("2"^^xsd:integer)))
+  SubClassOf(:C2 ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+)
+"#;
+    let ans = assert_modes_match("b2_min_3ax", b2_min);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":C2"));
+
+    let b2_orig = r#"
+Prefix(:=<http://example.org/a43f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a43f#a43_f10_0112>
+  Declaration(Class(:C0)) Declaration(Class(:C2)) Declaration(Class(:C4))
+  Declaration(ObjectProperty(:g)) Declaration(ObjectProperty(:r1)) Declaration(DataProperty(:dp2))
+  SubClassOf(:C2 DataMinCardinality(2 :dp2 xsd:integer))
+  SubClassOf(:C0 DataAllValuesFrom(:dp2 DataOneOf("2"^^xsd:integer)))
+  SubClassOf(:C4 ObjectAllValuesFrom(:r1 :C2))
+  SubClassOf(:C2 ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+  SubClassOf(:C4 ObjectSomeValuesFrom(:r1 :C0))
+)
+"#;
+    let ans_orig = assert_modes_match("b2_orig_5ax", b2_orig);
+    assert!(ans_orig.consistent);
+    assert!(ans_orig.unsat.contains(":C4"));
+
+    let older2 = r#"
+Prefix(:=<http://example.org/a43f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a43f#older2_f10_0399_2ax>
+  Declaration(Class(:C2)) Declaration(DataProperty(:dp2))
+  SubClassOf(:C2 DataAllValuesFrom(:dp2 DataOneOf("3"^^xsd:integer)))
+  SubClassOf(:C2 DataMinCardinality(2 :dp2))
+)
+"#;
+    let ans_o2 = assert_modes_match("older2_f10_0399_2ax", older2);
+    assert!(ans_o2.consistent);
+    assert!(ans_o2.unsat.contains(":C2"));
+
+    // Delayed cardinality bump (`∃ + ∀` at card 1, then subclass adds `≥2`),
+    // sub-data-property, and OR-branches.
+    let delayed = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a38r2#dt_delayed_bump>
+  Declaration(Class(:C)) Declaration(Class(:D)) Declaration(DataProperty(:dp))
+  Declaration(ObjectProperty(:g))
+  SubClassOf(:D DataSomeValuesFrom(:dp xsd:integer))
+  SubClassOf(:D DataAllValuesFrom(:dp DataOneOf("2"^^xsd:integer)))
+  SubClassOf(:C :D)
+  SubClassOf(:C DataMinCardinality(2 :dp xsd:integer))
+  SubClassOf(:C ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+)
+"#;
+    let ans_del = assert_modes_match("dt_delayed_bump", delayed);
+    assert!(ans_del.unsat.contains(":C"));
+
+    let subdp = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a38r2#dt_oneof1_subdp>
+  Declaration(Class(:C)) Declaration(DataProperty(:dp1)) Declaration(DataProperty(:dp2))
+  Declaration(ObjectProperty(:g))
+  SubDataPropertyOf(:dp1 :dp2)
+  SubClassOf(:C DataMinCardinality(2 :dp1 xsd:integer))
+  SubClassOf(:C DataAllValuesFrom(:dp2 DataOneOf("2"^^xsd:integer)))
+  SubClassOf(:C ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+)
+"#;
+    let ans_subdp = assert_modes_match("dt_oneof1_subdp", subdp);
+    assert!(ans_subdp.unsat.contains(":C"));
+
+    let or_branches = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a38r2#dt_or_branches>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+  Declaration(DataProperty(:dp)) Declaration(ObjectProperty(:g))
+  SubClassOf(:C DataMinCardinality(2 :dp xsd:integer))
+  SubClassOf(:C ObjectUnionOf(
+    ObjectIntersectionOf(:A DataAllValuesFrom(:dp DataOneOf("1"^^xsd:integer)))
+    ObjectIntersectionOf(:B DataAllValuesFrom(:dp DataOneOf("2"^^xsd:integer)))
+  ))
+  SubClassOf(:C ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+)
+"#;
+    let ans_or = assert_modes_match("dt_or_branches", or_branches);
+    assert!(ans_or.unsat.contains(":C"));
+
+    // Size-2 DataOneOf pigeonhole entailment (`C ⊑ F`) with inverse-only role,
+    // also verified with OR-lookahead disabled so `s06` multi-card tracking alone decides it.
+    let pigeon = r#"
+Prefix(:=<http://example.org/a38r2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a38r2#dt_pigeonhole>
+  Declaration(Class(:C)) Declaration(Class(:F))
+  Declaration(DataProperty(:dp)) Declaration(ObjectProperty(:g))
+  EquivalentClasses(:F DataHasValue(:dp "1"^^xsd:integer))
+  SubClassOf(:C DataMinCardinality(2 :dp xsd:integer))
+  SubClassOf(:C DataAllValuesFrom(:dp DataOneOf("1"^^xsd:integer "2"^^xsd:integer)))
+  SubClassOf(:C ObjectComplementOf(ObjectMaxCardinality(1 ObjectInverseOf(:g))))
+)
+"#;
+    let ans_pig = assert_modes_match("dt_pigeonhole", pigeon);
+    assert!(ans_pig.subs.contains(&(":C".into(), ":F".into())));
+    let f = TempOfn::new("dt_pigeonhole_nola", pigeon);
+    let (ht_nola, _) = run_classify(
+        f.path(),
+        &[("KM_HT_FIRST_S", "30"), ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1")],
+    );
+    assert_eq!(ht_nola, ans_pig);
+}

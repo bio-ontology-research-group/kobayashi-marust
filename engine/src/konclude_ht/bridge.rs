@@ -33587,6 +33587,77 @@ mod tests {
         assert!(saw_atmost && saw_atleast);
     }
 
+    #[test]
+    fn source_tbox_not_bottom_filler_atmost_and_atleast_drop_operand() {
+        let _test_env = crate::test_env::read();
+        let mut env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:B))\n\
+               Declaration(ObjectProperty(:r))\n\
+               SubClassOf(:A ObjectMaxCardinality(1 :r))\n\
+               SubClassOf(:B ObjectMinCardinality(2 :r))\n\
+             )",
+        );
+        let name_a = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("A"))
+            .cloned()
+            .unwrap();
+        let name_b = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("B"))
+            .cloned()
+            .unwrap();
+        let name_r = env
+            .tin
+            .roles
+            .iter()
+            .find(|r| r.ends_with("r"))
+            .cloned()
+            .unwrap();
+        env.tin.source_axioms = vec![
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_a),
+                right: SourceConcept::AtMost(
+                    1,
+                    SourceRole::Name(name_r.clone()),
+                    Box::new(SourceConcept::Not(Box::new(SourceConcept::Bottom))),
+                ),
+            },
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_b),
+                right: SourceConcept::AtLeast(
+                    2,
+                    SourceRole::Name(name_r),
+                    Box::new(SourceConcept::Not(Box::new(SourceConcept::Bottom))),
+                ),
+            },
+        ];
+        let (_, ctx, _) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        let arenas = ctx.ontology_arenas();
+        let mut saw_atmost = false;
+        let mut saw_atleast = false;
+        for i in 0..arenas.concept_count() {
+            let c = arenas.concept(ConceptId::new(i as Cint64));
+            if c.get_operator_code() == op::CCATMOST {
+                saw_atmost = true;
+                assert!(c.get_operand_list().is_empty());
+            } else if c.get_operator_code() == op::CCATLEAST {
+                saw_atleast = true;
+                assert!(c.get_operand_list().is_empty());
+            }
+        }
+        assert!(saw_atmost && saw_atleast);
+    }
+
     /// Konclude's `triggerImpHash` guard: a concept that triggers an
     /// implication keeps its own saturation node (COPY), so a trigger that
     /// meets the other conjunct there still fires. 2026-12-01 random suite,
