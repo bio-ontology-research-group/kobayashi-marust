@@ -210,6 +210,33 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         inv_role
     }
 
+    /// Exact RBox implication check: returns `true` iff `sub_role ⊑* super_role`
+    /// and every positive and negative indirect super-role of `super_role` is
+    /// already an indirect super-role of `sub_role`. When true, an active
+    /// `(sub_role, x, c)` edge on any node already supplies `(super_role, x, >=c)`
+    /// and every super-role / backward propagation link of `super_role`.
+    fn rbox_role_subsumes_all_super_roles(
+        sub_role: RoleId,
+        super_role: RoleId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        if sub_role.is_none() || super_role.is_none() {
+            return false;
+        }
+        if sub_role == super_role {
+            return true;
+        }
+        let sub_supers = Self::saturation_indirect_super_roles(sub_role, calc_alg_context);
+        if !sub_supers
+            .iter()
+            .any(|l| !l.negated && l.target == super_role)
+        {
+            return false;
+        }
+        let sup_supers = Self::saturation_indirect_super_roles(super_role, calc_alg_context);
+        sup_supers.iter().all(|s| sub_supers.contains(s))
+    }
+
     // =======================================================================
     // Ancestor↔successor functional-merging extension (cpp 1202–1292).
     // =======================================================================
@@ -379,104 +406,120 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             }
                         }
                         if needs_link_or_card_bump {
-                            // If `anc_sat_node` already has an active linked
-                            // successor under `inv_creation_role` to `*indi_proc_sat_node`
-                            // at `succ_count >= anc_succ_count`, then either that link
-                            // came from `anc_sat_node`'s own label/ALL/functional rules
-                            // (which every copy-dependent inherits in `L(anc_sat_node)`)
-                            // or `anc_sat_node` already carries `has_predecessor_merged_extension_link`.
-                            // Skip adding a redundant extension link and avoid marking
-                            // copy-dependents insufficient for a no-op merge.
-                            let already_covered_by_own_link = calc_alg_context
-                                .process_context()
-                                .linked_role_successor_hash_has_active_linked_successor(
-                                    anc_linked_succ_hash,
-                                    inv_creation_role,
-                                    *indi_proc_sat_node,
-                                    None,
-                                    anc_succ_count,
-                                );
-                            let already_all_resolved = if already_covered_by_own_link {
-                                None
-                            } else {
-                                self.try_bump_already_all_resolved_extension_successor(
-                                    anc_sat_node,
-                                    inv_creation_role,
-                                    *indi_proc_sat_node,
-                                    anc_succ_count,
-                                    calc_alg_context,
-                                )
-                            };
-                            if already_all_resolved == Some(true) {
-                                anc_links_updated = true;
-                            }
-                            // KONCLUDE-PORT-NOTE[identity]: self-inclusive super-role list (see s02).
-                            let inv_creation_super_roles = Self::saturation_indirect_super_roles(
+                            // Exact RBox identity only (a48 MINOR-2: removed the
+                            // `687c4e8b2` `already_covered_by_own_link` shortcut
+                            // that skipped strict sub-role covers and hid OLDER-A).
+                            // When `inv_role ⊑* inv_creation_role` (and every
+                            // super-role of `inv_creation_role` is already a
+                            // super-role of `inv_role`), the active `(inv_role, x)`
+                            // edge at `anc_succ_count` already implies
+                            // `(inv_creation_role, x)` on `anc_sat_node` and on
+                            // every dependent without adding any new role obligation.
+                            let inv_role_implies_ext = Self::rbox_role_subsumes_all_super_roles(
+                                inv_role,
                                 inv_creation_role,
                                 calc_alg_context,
                             );
-                            for inv_creation_super_role_it in inv_creation_super_roles {
-                                let creation_super_role = inv_creation_super_role_it.target;
-                                if !inv_creation_super_role_it.negated {
-                                    if !already_covered_by_own_link
-                                        && already_all_resolved.is_none()
-                                    {
-                                        calc_alg_context
-                                            .process_context_mut()
-                                            .linked_role_successor_hash_add_extension_successor(
-                                                anc_linked_succ_hash,
-                                                creation_super_role,
-                                                *indi_proc_sat_node,
-                                                inv_creation_role,
-                                                anc_succ_count,
-                                            );
-                                        anc_links_updated = true;
-                                        let mut anc_node_ref = anc_sat_node;
-                                        self.add_new_linked_extension_processing_role(
-                                            creation_super_role,
-                                            &mut anc_node_ref,
-                                            true,
-                                            true,
-                                            calc_alg_context,
-                                        );
-                                    }
-                                } else if prev_forwarded_count == 0 {
-                                    let mut back_prop_link =
-                                        BackwardSaturationPropagationLink::new();
-                                    back_prop_link.init_backward_propagation_link(
-                                        anc_sat_node,
-                                        creation_super_role,
-                                    );
-                                    let back_prop_link = calc_alg_context
-                                        .process_context_mut()
-                                        .alloc_backward_sat_prop_link(back_prop_link);
-                                    self.install_backward_propagation_link(
-                                        anc_sat_node,
-                                        *indi_proc_sat_node,
-                                        creation_super_role,
-                                        back_prop_link,
-                                        true,
-                                        false,
-                                        calc_alg_context,
-                                    );
-                                } else {
-                                    self.record_predecessor_merge_recheck(
-                                        *indi_proc_sat_node,
-                                        creation_super_role,
-                                        anc_sat_node,
-                                        calc_alg_context,
-                                    );
-                                }
-                            }
-                            if already_all_resolved.is_none() {
+                            if inv_role_implies_ext {
+                                debug_assert!(
+                                    calc_alg_context
+                                        .process_context()
+                                        .linked_role_successor_hash_has_active_linked_successor(
+                                            anc_linked_succ_hash,
+                                            inv_creation_role,
+                                            *indi_proc_sat_node,
+                                            None,
+                                            anc_succ_count,
+                                        ),
+                                    "RBox identity inv_role ⊑* inv_creation_role requires active (inv_creation_role, succ) >= anc_succ_count"
+                                );
                                 self.register_multiple_cardinality_successor_link(
                                     anc_sat_node,
                                     *indi_proc_sat_node,
                                     anc_succ_count,
                                     calc_alg_context,
                                 );
-                            }
-                            if !already_covered_by_own_link {
+                            } else {
+                                let already_all_resolved = self
+                                    .try_bump_already_all_resolved_extension_successor(
+                                        anc_sat_node,
+                                        inv_creation_role,
+                                        *indi_proc_sat_node,
+                                        anc_succ_count,
+                                        calc_alg_context,
+                                    );
+                                if already_all_resolved == Some(true) {
+                                    anc_links_updated = true;
+                                }
+                                // KONCLUDE-PORT-NOTE[identity]: self-inclusive super-role list (see s02).
+                                let inv_creation_super_roles =
+                                    Self::saturation_indirect_super_roles(
+                                        inv_creation_role,
+                                        calc_alg_context,
+                                    );
+                                for inv_creation_super_role_it in inv_creation_super_roles {
+                                    let creation_super_role = inv_creation_super_role_it.target;
+                                    if !inv_creation_super_role_it.negated {
+                                        if already_all_resolved.is_none() {
+                                            calc_alg_context
+                                                .process_context_mut()
+                                                .linked_role_successor_hash_add_extension_successor(
+                                                    anc_linked_succ_hash,
+                                                    creation_super_role,
+                                                    *indi_proc_sat_node,
+                                                    inv_creation_role,
+                                                    anc_succ_count,
+                                                );
+                                            anc_links_updated = true;
+                                            let mut anc_node_ref = anc_sat_node;
+                                            self.add_new_linked_extension_processing_role(
+                                                creation_super_role,
+                                                &mut anc_node_ref,
+                                                true,
+                                                true,
+                                                calc_alg_context,
+                                            );
+                                        }
+                                    } else if prev_forwarded_count == 0 {
+                                        let mut back_prop_link =
+                                            BackwardSaturationPropagationLink::new();
+                                        back_prop_link.init_backward_propagation_link(
+                                            anc_sat_node,
+                                            creation_super_role,
+                                        );
+                                        let back_prop_link = calc_alg_context
+                                            .process_context_mut()
+                                            .alloc_backward_sat_prop_link(back_prop_link);
+                                        self.install_backward_propagation_link(
+                                            anc_sat_node,
+                                            *indi_proc_sat_node,
+                                            creation_super_role,
+                                            back_prop_link,
+                                            true,
+                                            false,
+                                            calc_alg_context,
+                                        );
+                                    } else {
+                                        self.record_predecessor_merge_recheck(
+                                            *indi_proc_sat_node,
+                                            creation_super_role,
+                                            anc_sat_node,
+                                            calc_alg_context,
+                                        );
+                                    }
+                                }
+                                if already_all_resolved.is_none() {
+                                    self.register_multiple_cardinality_successor_link(
+                                        anc_sat_node,
+                                        *indi_proc_sat_node,
+                                        anc_succ_count,
+                                        calc_alg_context,
+                                    );
+                                }
+                                // Unconditionally record the new strict role obligation
+                                // on `anc_sat_node` so the monotone post-fixpoint
+                                // verifier checks both `anc_sat_node` itself (OLDER-A)
+                                // and all its transitive copy/merge dependents (OLDER-1).
                                 self.record_predecessor_merged_extension_on_node(
                                     anc_sat_node,
                                     inv_role,
@@ -491,13 +534,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
             if anc_links_updated
-                && calc_alg_context
-                    .process_context()
-                    .sat_node(anc_sat_node)
-                    .direct_status_flags
-                    .get_flags()
-                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYRESTRICTED
-                    != 0
+                && (self.has_critical_atmost
+                    || calc_alg_context
+                        .process_context()
+                        .sat_node(anc_sat_node)
+                        .direct_status_flags
+                        .get_flags()
+                        & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYRESTRICTED
+                        != 0)
             {
                 self.mark_reopen_for_critical_recheck(calc_alg_context);
             }
@@ -568,6 +612,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if last_resolved.is_none() || last_resolved == succ_sat_node {
             return None;
         }
+        debug_assert!(
+            last_resolved.is_some() && last_resolved != succ_sat_node,
+            "try_bump_already_all_resolved invariant: ALL-extension resolved to distinct node"
+        );
         let card_raised = prev_req < anc_succ_count;
         if card_raised {
             calc_alg_context
