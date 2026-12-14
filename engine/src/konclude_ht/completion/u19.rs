@@ -895,6 +895,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         // B4a
                         // w' needs m role-successors.
                         let mut min_role_cardinality: Cint64 = 0;
+                        let mut counted_self = false;
                         let mut nominal_guard_rejected = false;
                         if w_pred_succ_hash.is_some() {
                             let mut succ_it = {
@@ -1069,6 +1070,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 } else {
                                     creator_protected
                                 };
+                                let is_self_loop = succ_indi == w_pred_node;
                                 let succ_qualifies = if is_nominal_succ && guard && !nn_protected {
                                     let linked = self.has_individuals_link(
                                         &mut w_node,
@@ -1083,7 +1085,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     }
                                     linked
                                 } else {
-                                    is_nominal_succ || deeper_than_pred
+                                    // A-blocking unravels `w` as a fresh copy of `w_pred_node`
+                                    // that keeps `w_pred_node`'s self-loops (the same self-loop
+                                    // unravelling B3 counts at line 682). Count a live self-loop
+                                    // `role(w', w')` at most once so `∃r.C` / `≥m r.C` satisfied
+                                    // via a reflexive/HasSelf edge does not block A-blocking.
+                                    is_nominal_succ
+                                        || deeper_than_pred
+                                        || (is_self_loop && !counted_self)
                                 };
                                 if succ_qualifies
                                     && (op_linker.is_empty()
@@ -1094,6 +1103,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             calc_alg_context,
                                         ))
                                 {
+                                    if is_self_loop {
+                                        counted_self = true;
+                                    }
                                     min_role_cardinality += 1;
                                 }
                             }

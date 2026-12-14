@@ -430,3 +430,56 @@ Ontology(<http://example.org/a38m1#minor1>
     assert!(ans.unsat.contains(":Z"));
     assert!(ans.subs.contains(&(":P".into(), ":K".into())));
 }
+
+#[test]
+fn a10_r1_f_a_0358_reflexive_unqualified_atmost_terminates() {
+    // Regression from a18/a10_r1/f_A_0358.ofn: unqualified `<=1 :r4.T` on the
+    // left of a GCI plus reflexive `:r1 <= :r4` and `ObjectHasSelf(:r2)` with
+    // `Functional(:r2)` + `exists :r2.:C6` relies on OPT B4a counting the
+    // blocker's live self-loop so A-blocking terminates.
+    let ofn = r#"
+Prefix(:=<http://example.org/a10#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a10/f_A_10359>
+  Declaration(Class(:C0)) Declaration(Class(:C1)) Declaration(Class(:C2))
+  Declaration(Class(:C3)) Declaration(Class(:C4)) Declaration(Class(:C5))
+  Declaration(Class(:C6)) Declaration(Class(:C7)) Declaration(Class(:C8))
+  Declaration(Class(:C9)) Declaration(Class(:C10))
+  Declaration(ObjectProperty(:r0)) Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2)) Declaration(ObjectProperty(:r3))
+  Declaration(ObjectProperty(:r4))
+  SubObjectPropertyOf(:r0 :r1)
+  SubObjectPropertyOf(:r0 :r2)
+  SubObjectPropertyOf(:r0 :r4)
+  SubObjectPropertyOf(:r1 :r2)
+  SubObjectPropertyOf(ObjectInverseOf(:r1) :r3)
+  SubObjectPropertyOf(:r1 :r4)
+  InverseFunctionalObjectProperty(:r1)
+  ReflexiveObjectProperty(:r1)
+  FunctionalObjectProperty(:r2)
+  ObjectPropertyDomain(:r2 :C8)
+  DisjointClasses(:C9 :C7)
+  DisjointClasses(:C1 :C10)
+  SubClassOf(:C0 ObjectIntersectionOf(:C3 ObjectSomeValuesFrom(:r2 :C6)))
+  SubClassOf(:C5 ObjectMaxCardinality(0 ObjectInverseOf(:r4) :C4))
+  SubClassOf(:C2 ObjectSomeValuesFrom(ObjectInverseOf(:r3) :C8))
+  SubClassOf(ObjectMaxCardinality(1 :r4) :C2)
+  SubClassOf(:C3 ObjectAllValuesFrom(:r4 :C0))
+  SubClassOf(:C1 ObjectUnionOf(ObjectAllValuesFrom(ObjectInverseOf(:r4) :C2) ObjectComplementOf(:C5)))
+  SubClassOf(:C3 ObjectHasSelf(:r3))
+  SubClassOf(:C7 ObjectIntersectionOf(:C5 ObjectHasSelf(:r1)))
+  SubClassOf(ObjectSomeValuesFrom(:r4 :C3) :C7)
+  SubClassOf(:C3 ObjectSomeValuesFrom(:r4 :C8))
+  SubClassOf(:C5 ObjectSomeValuesFrom(ObjectInverseOf(:r2) :C8))
+  SubClassOf(:C2 ObjectIntersectionOf(:C8 ObjectSomeValuesFrom(:r0 :C5)))
+  SubClassOf(:C1 ObjectAllValuesFrom(:r2 ObjectComplementOf(:C2)))
+  SubClassOf(:C0 ObjectHasSelf(:r2))
+  SubClassOf(:C9 ObjectMaxCardinality(1 :r1 :C6))
+  SubClassOf(ObjectHasSelf(:r0) :C10)
+  SubClassOf(:C5 ObjectUnionOf(ObjectAllValuesFrom(:r4 ObjectComplementOf(:C1)) :C9 ObjectComplementOf(ObjectHasSelf(:r4))))
+  SubClassOf(:C4 ObjectAllValuesFrom(:r2 :C4))
+)
+"#;
+    let ans = assert_modes_match("a10_f_a_0358", ofn);
+    assert!(ans.consistent);
+}
