@@ -809,7 +809,7 @@ pub(super) fn from_exported_model(
                                 })
                             {
                                 if lhs_iri == OWL_THING_IRI {
-                                    match c_args[1] {
+                                    match &c_args[1] {
                                         Node::Atom(r) => {
                                             func_obj_roles.insert(resolve_role_short(r));
                                         }
