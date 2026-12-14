@@ -1752,6 +1752,22 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_node(source_indi)
                     .propagated_direct_status_flags
                     .has_insufficient_flag();
+                #[cfg(debug_assertions)]
+                if source_insufficient {
+                    let mut insuff_flags = IndividualSaturationProcessNodeStatusFlags::default();
+                    insuff_flags.init_status_flags();
+                    insuff_flags.add_flags_code(
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    );
+                    debug_assert!(
+                        !self.requires_direct_adding_individual_status_flags_update(
+                            source_indi,
+                            &insuff_flags,
+                            calc_alg_context,
+                        ),
+                        "DP-4 source_insufficient skip requires dependent direct INSUFFICIENT already propagated"
+                    );
+                }
                 if !source_insufficient
                     && allowed_cardinality == 1
                     && !concept_has_operands
@@ -1795,26 +1811,24 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 if active_count <= 0 {
                                     ancestor_insufficient = false;
                                 } else {
+                                    // Uniform cleanliness check on BOTH `source_indi` and
+                                    // `functionally_restricted_successor_node` whether equal
+                                    // or distinct (a48 MINOR-1): neither may carry an ABox
+                                    // individual, nominal, data value, or value-singleton.
                                     let can_exempt_ancestor = {
                                         let pc = calc_alg_context.process_context();
-                                        let source_node = pc.sat_node(source_indi);
-                                        if source_indi == functionally_restricted_successor_node {
-                                            !source_node.is_abox_individual_representation_node()
-                                        } else {
-                                            let func_node =
-                                                pc.sat_node(functionally_restricted_successor_node);
-                                            !source_node.is_abox_individual_representation_node()
-                                                && !source_node.has_data_value_applied()
-                                                && !func_node.has_nominal_integrated()
-                                                && !func_node.has_data_value_applied()
-                                                && !func_node.is_abox_individual_representation_node()
+                                        let is_clean_for_exemption = |node: SatNodeId| {
+                                            let sn = pc.sat_node(node);
+                                            !sn.is_abox_individual_representation_node()
+                                                && !sn.has_nominal_integrated()
+                                                && !sn.has_data_value_applied()
                                                 && (self.value_singletons.is_empty()
-                                                    || (!self.singleton_carriers.contains(
-                                                        &functionally_restricted_successor_node,
-                                                    ) && !self
-                                                        .singleton_carriers
-                                                        .contains(&source_indi)))
-                                        }
+                                                    || !self.singleton_carriers.contains(&node))
+                                        };
+                                        is_clean_for_exemption(source_indi)
+                                            && is_clean_for_exemption(
+                                                functionally_restricted_successor_node,
+                                            )
                                     };
                                     let func_con_ext_data = if can_exempt_ancestor {
                                         calc_alg_context
@@ -1845,6 +1859,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                             ));
                                     if label_covered {
                                         let mut roles_covered = true;
+                                        let mut strict_ext_roles: Vec<RoleId> = Vec::new();
                                         for creation_role_it in
                                             functionally_restricted_successor_creation_role_linker
                                                 .iter()
@@ -1881,9 +1896,26 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                 roles_covered = false;
                                                 break;
                                             }
+                                            if !Self::rbox_role_subsumes_all_super_roles(
+                                                inverse_role,
+                                                inv_creation_role,
+                                                calc_alg_context,
+                                            ) {
+                                                strict_ext_roles.push(inv_creation_role);
+                                            }
                                         }
                                         if roles_covered {
                                             ancestor_insufficient = false;
+                                            for inv_creation_role in strict_ext_roles {
+                                                self.record_predecessor_merged_extension_on_node(
+                                                    source_indi,
+                                                    inverse_role,
+                                                    inv_creation_role,
+                                                    *indi_proc_sat_node,
+                                                    anc_succ_count,
+                                                    calc_alg_context,
+                                                );
+                                            }
                                             if source_indi != functionally_restricted_successor_node
                                             {
                                                 self.predecessor_merged_extension_dependents
