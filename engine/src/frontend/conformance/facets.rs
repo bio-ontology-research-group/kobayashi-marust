@@ -72,7 +72,7 @@ fn divisible(numerator: &str, denominator: &str) -> bool {
 // Membership is about values, so 6/3 and 2.0 can both bound xsd:integer.
 fn bound_value_member(base: &str, quoted: &str, datatype: &str) -> bool {
     let Some(kind) = base.strip_prefix(XSD) else { return true };
-    let text = quoted.trim_matches('"').trim_matches([' ', '\t', '\r', '\n']);
+    let text = quoted.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or("");
     if kind == "dateTimeStamp" {
         return super::lexical::check(quoted, base).is_ok();
     }
@@ -109,7 +109,7 @@ fn bound_value_member(base: &str, quoted: &str, datatype: &str) -> bool {
 // value: decimal 2.0 and rational 6/3 are nonnegative integers too.
 fn nonnegative_integer(quoted: &str, datatype: &str) -> bool {
     if ordered_space(datatype) != Some(OrderedSpace::Real) { return false; }
-    let text = quoted.trim_matches('"').trim_matches([' ', '\t', '\r', '\n']);
+    let text = quoted.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or("");
     let negative = text.starts_with('-');
     let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
     if datatype == format!("{OWL}rational") {
@@ -143,10 +143,7 @@ fn basic_language_range(quoted: &str, datatype: &str, language_tagged: bool) -> 
         text = value;
     } else {
         match datatype.strip_prefix(XSD) {
-            Some("string" | "normalizedString") => {}
-            Some("token" | "language" | "Name" | "NCName" | "NMTOKEN") => {
-                text = text.trim_matches([' ', '\t', '\r', '\n']);
-            }
+            Some("string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN") => {}
             _ => return false,
         }
     }
@@ -308,9 +305,10 @@ mod tests {
     fn language_ranges_use_basic_range_syntax_and_string_values() {
         let _test_env = crate::test_env::read();
         for value in [r#""*""#, r#""en-GB""#, r#""a-0""#, r#""en-a""#,
-            r#""en@"^^rdf:PlainLiteral"#, r#"" en "^^xsd:token"#, r#""en"^^xsd:language"#] {
+            r#""en@"^^rdf:PlainLiteral"#, r#""en"^^xsd:token"#, r#""en"^^xsd:language"#] {
             check_source(&format!("Ontology(DataPropertyRange(:p DatatypeRestriction(rdf:PlainLiteral rdf:langRange {value})))")).unwrap();
         }
+        assert!(check_source(r#"Ontology(DataPropertyRange(:p DatatypeRestriction(rdf:PlainLiteral rdf:langRange " en "^^xsd:token)))"#).is_err());
         for value in [r#""""#, r#""en-*""#, r#""*-GB""#, r#""en--GB""#, r#""123""#,
             r#""abcdefghi""#, r#"" en ""#, r#""en"@en"#, r#""en@"@en"#,
             r#""en@en"^^rdf:PlainLiteral"#, r#""1"^^xsd:integer"#, r#""en"^^xsd:anyURI"#] {

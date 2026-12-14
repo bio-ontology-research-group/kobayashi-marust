@@ -398,8 +398,9 @@ enum Val {
     Bool(bool),
     /// string with optional language tag
     Str(String, Option<String>),
-    /// `xsd:anyURI` value: the IRI denoted by the whitespace-collapsed lexical
-    /// form (XSD 1.1 `whiteSpace=collapse`; OWL 2 parses relative IRIs as-is).
+    /// `xsd:anyURI` value: the IRI denoted by the literal under the identity
+    /// lexical mapping of XSD 1.1 section 3.3.17.2 (OWL 2 parses relative IRIs
+    /// as-is without whitespace collapsing).
     Uri(String),
     /// `rdf:XMLLiteral` value: the lexical form, which RDF requires to be in
     /// exclusive canonical XML, so lexical identity is value identity.
@@ -824,21 +825,25 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
     let dt = rest.strip_prefix("^^")?.to_string();
     let builtin = builtin_datatype_key(&dt);
     let val = match builtin {
-        Some("boolean") => match lex.trim() {
+        Some("boolean") => match lex {
             "true" | "1" => Val::Bool(true),
             "false" | "0" => Val::Bool(false),
             _ => return Some((Val::Opaque(tok.to_string()), Some(dt))),
         },
         Some("string") => Val::Str(lex.to_string(), None),
         // `"s@t"^^rdf:PlainLiteral` is the string `s` with language tag `t`
-        // (`"s@"` has no tag); a form without `@` is ill-typed.
+        // (`"s@"` has no tag); a form without `@` or with an ill-formed tag is
+        // outside the lexical space and stays opaque.
         Some("rdf:PlainLiteral") => match lex.rfind('@') {
             Some(at) if at + 1 == lex.len() => Val::Str(lex[..at].to_string(), None),
-            Some(at) => Val::Str(lex[..at].to_string(), Some(lex[at + 1..].to_ascii_lowercase())),
-            None => Val::Opaque(tok.to_string()),
+            Some(at) if oxilangtag::LanguageTag::parse(&lex[at + 1..]).is_ok() => {
+                Val::Str(lex[..at].to_string(), Some(lex[at + 1..].to_ascii_lowercase()))
+            }
+            _ => Val::Opaque(tok.to_string()),
         },
-        Some("anyURI") => Val::Uri(lex.split([' ', '\t', '\n', '\r'])
-            .filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")),
+        // XSD 1.1 section 3.3.17.2: the lexical mapping of `xsd:anyURI` is the
+        // identity mapping (no XML whiteSpace pre-normalization in OWL 2).
+        Some("anyURI") => Val::Uri(lex.to_string()),
         // The lexical space of `rdf:XMLLiteral` is exclusive canonical XML
         // (RDF Concepts 5.1), so two literals denote one value iff their
         // lexical forms are equal. Conformance rejects a form it decides is
@@ -853,25 +858,17 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         Some("dateTime" | "dateTimeStamp") => super::datetime_value::parse(
             lex, builtin == Some("dateTimeStamp"),
         ).map(Val::DateTime).unwrap_or_else(|| Val::Opaque(tok.to_string())),
-        // XML Schema's derived string types apply whitespace replacement
-        // (`normalizedString`) or collapse (the others) before entering the
-        // value space, which is a subset of the `xsd:string` value space
-        // (OWL 2 datatype map, section 4.3): `"abc"^^xsd:token` is the
-        // string `"abc"`. The value is the normalized form when that form
-        // is in the type's value space (`derived_string_member`); an
-        // ill-typed or undecided form (non-ASCII names) stays opaque.
+        // OWL 2 section 5.7 checks derived-string lexical forms directly
+        // against their XSD 1.1 lexical spaces without XML whiteSpace
+        // pre-normalization: valid members denote the same string in
+        // `xsd:string`; malformed or undecided (non-ASCII name) forms stay opaque.
         Some(kind @ ("normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN")) => {
-            let normal = if kind == "normalizedString" {
-                xsd_whitespace_replace(lex)
-            } else {
-                xsd_whitespace_collapse(lex)
-            };
-            match derived_string_member(kind, &normal) {
-                Some(true) => Val::Str(normal, None),
+            match derived_string_member(kind, lex) {
+                Some(true) => Val::Str(lex.to_string(), None),
                 _ => {
-            let abs_dt = resolve_standard_iri(&dt);
-            Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
-        }
+                    let abs_dt = resolve_standard_iri(&dt);
+                    Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+                }
             }
         }
         Some("hexBinary") => parse_hex_binary(lex)
@@ -891,22 +888,19 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         // can distinguish two spellings that round to the same value. Parse
         // directly at the declared width and retain its exact identity bits.
         Some("float" | "double") => {
-            let text = lex.trim_matches([' ', '\t', '\r', '\n']);
-            let numeric = text.bytes().all(|byte| byte.is_ascii_digit()
-                || matches!(byte, b'+' | b'-' | b'.' | b'e' | b'E'));
-            if !numeric && !matches!(text, "INF" | "+INF" | "-INF" | "NaN") {
+            if !super::conformance::lexical::ieee_float(lex) {
                 Val::Opaque(tok.to_string())
             } else if builtin == Some("float") {
-                let value = match text {
+                let value = match lex {
                     "INF" | "+INF" => Some(f32::INFINITY), "-INF" => Some(f32::NEG_INFINITY),
-                    "NaN" => Some(f32::NAN), _ => text.parse::<f32>().ok(),
+                    "NaN" => Some(f32::NAN), _ => lex.parse::<f32>().ok(),
                 };
                 value.map(|value| Val::Float32(value.to_bits()))
                     .unwrap_or_else(|| Val::Opaque(tok.to_string()))
             } else {
-                let value = match text {
+                let value = match lex {
                     "INF" | "+INF" => Some(f64::INFINITY), "-INF" => Some(f64::NEG_INFINITY),
-                    "NaN" => Some(f64::NAN), _ => text.parse::<f64>().ok(),
+                    "NaN" => Some(f64::NAN), _ => lex.parse::<f64>().ok(),
                 };
                 value.map(|value| Val::Float64(value.to_bits()))
                     .unwrap_or_else(|| Val::Opaque(tok.to_string()))
@@ -915,14 +909,28 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         // owl:rational's lexical space is `numerator/denominator` (OWL 2
         // structural specification, section 4.1), e.g. "1/2", which is the
         // same value as "0.5"^^xsd:decimal (W3C test New-Feature-Rational-002).
-        Some("rational") => match parse_rational_fraction(lex.trim()) {
+        Some("rational") => match parse_rational_fraction(lex) {
             Some(r) => Val::Num(r),
             None => Val::Opaque(tok.to_string()),
         },
-        Some(kind) if named_dt_kind(kind).is_some_and(|d| d.part == Partition::Numeric) => {
-            match parse_decimal(lex.trim()) {
-                Some(r) => Val::Num(r),
-                None => Val::Opaque(tok.to_string()),
+        // owl:real has no lexical space (OWL 2 section 4.1).
+        Some("real") => Val::Opaque(tok.to_string()),
+        Some("decimal") => {
+            if super::conformance::lexical::decimal(lex) {
+                parse_decimal(lex)
+                    .map(Val::Num)
+                    .unwrap_or_else(|| Val::Opaque(tok.to_string()))
+            } else {
+                Val::Opaque(tok.to_string())
+            }
+        }
+        Some(kind) if named_dt_kind(kind).is_some_and(|d| d.part == Partition::Numeric && d.integral) => {
+            if super::conformance::lexical::integer(lex, kind) {
+                parse_decimal(lex)
+                    .map(Val::Num)
+                    .unwrap_or_else(|| Val::Opaque(tok.to_string()))
+            } else {
+                Val::Opaque(tok.to_string())
             }
         }
         _ => {
@@ -931,18 +939,6 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         }
     };
     Some((val, Some(dt)))
-}
-
-/// XSD `whiteSpace=replace`: every tab, line feed and carriage return
-/// becomes a space.
-fn xsd_whitespace_replace(lex: &str) -> String {
-    lex.chars().map(|c| if matches!(c, '\t' | '\n' | '\r') { ' ' } else { c }).collect()
-}
-
-/// XSD `whiteSpace=collapse`: replace, then drop leading and trailing spaces
-/// and fold every run of spaces into one.
-fn xsd_whitespace_collapse(lex: &str) -> String {
-    xsd_whitespace_replace(lex).split(' ').filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Is the string `value` in the value space of the derived string type
@@ -5853,12 +5849,12 @@ mod tests {
         let value = |text: &str| match classify_name(text) { Some(DtEntry::Value(_, v)) => v, _ => panic!("{text}") };
         let plain = value("__dt__val__\"abc\"");
         assert_eq!(val_eq(&plain, &value("__dt__val__\"abc\"^^xsd:token")), Some(true));
-        assert_eq!(val_eq(&plain, &value("__dt__val__\" abc \"^^xsd:token")), Some(true));
+        // Under OWL 2 section 5.7, out-of-lexical-space derived strings stay opaque.
+        assert!(matches!(value("__dt__val__\" abc \"^^xsd:token"), Val::Opaque(_)));
         assert_eq!(val_eq(&plain, &value("__dt__val__\"abc\"^^xsd:NCName")), Some(true));
         assert_eq!(val_eq(&plain, &value("__dt__val__\"abd\"^^xsd:token")), Some(false));
-        // `normalizedString` replaces but does not collapse whitespace.
-        assert_eq!(val_eq(&value("__dt__val__\"a  b\""), &value("__dt__val__\"a\tb\"^^xsd:normalizedString")), Some(false));
-        assert_eq!(val_eq(&value("__dt__val__\"a b\""), &value("__dt__val__\"a\tb\"^^xsd:normalizedString")), Some(true));
+        assert!(matches!(value("__dt__val__\"a\tb\"^^xsd:normalizedString"), Val::Opaque(_)));
+        assert_eq!(val_eq(&value("__dt__val__\"a  b\""), &value("__dt__val__\"a  b\"^^xsd:normalizedString")), Some(true));
         // An ill-typed name and a non-ASCII name stay opaque.
         assert!(matches!(value("__dt__val__\"1abc\"^^xsd:NCName"), Val::Opaque(_)));
         assert!(matches!(value("__dt__val__\"\u{e9}t\u{e9}\"^^xsd:Name"), Val::Opaque(_)));
@@ -6544,7 +6540,7 @@ mod tests {
         let _test_env = crate::test_env::read();
         let uri = |text: &str| format!("__dt__val__\"{text}\"^^xsd:anyURI");
         assert_eq!(bridge_tbox_atomic_family(&uri("http://x/a")), Some("anyURI"));
-        assert_eq!(bridge_exact_value_equal(&uri("http://x/a"), &uri(" http://x/a ")), Some(true), "whiteSpace=collapse");
+        assert_eq!(bridge_exact_value_equal(&uri("http://x/a"), &uri(" http://x/a ")), Some(false), "XSD 1.1 section 3.3.17.2 identity lexical mapping");
         assert_eq!(bridge_exact_value_equal(&uri("http://x/a"), &uri("http://x/b")), Some(false));
         assert_eq!(bridge_exact_value_equal(&uri("http://x/a"), "__dt__val__\"http://x/a\"^^xsd:string"), Some(false),
             "anyURI and string value spaces are disjoint");

@@ -12,7 +12,7 @@ pub(crate) mod datatypes;
 mod facets;
 mod pattern;
 pub(crate) mod entities;
-mod lexical;
+pub(crate) mod lexical;
 mod xml_literal;
 pub(crate) mod tolerate;
 
