@@ -1178,3 +1178,552 @@ fn round2_mutant_m6b_extended_modes_never_run_closed_enumerations_step_6b() {
         "step-6b closed_enumerations must not strip DifferentIndividuals on --lenient --different: {d}"
     );
 }
+
+/// Round-3 MINOR-1 (kills mutant M8 in `reasoner.rs` lines 1352 and 1369):
+/// direct `km ofn` (`KM_ROUTE=auto`) -> `km engine` must retain
+/// `__km_abox_probe_*` concepts under `KM_QUERIES`, `KM_QUERIES_FILE`, and
+/// `KM_QUERY_EXCLUDE_FILE`, detecting ABox inconsistency in every case.
+#[test]
+fn round3_mutant_m8_km_queries_and_queries_file_retain_abox_probes() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/m8>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) \
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubObjectPropertyOf(:p :r)\n\
+         InverseObjectProperties(:p :q)\n\
+         SubClassOf(:A ObjectSomeValuesFrom(:p :B))\n\
+         SubClassOf(:B ObjectAllValuesFrom(:q :C))\n\
+         DisjointClasses(:C :D)\n\
+         SubClassOf(:E :A)\n\
+         ClassAssertion(:A :a)\n\
+         ClassAssertion(:D :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n\
+         )\n"
+    );
+    let uid = format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    );
+    let ofn_path = std::env::temp_dir().join(format!("km-review-a40-m8-{uid}.ofn"));
+    let meta_path = std::env::temp_dir().join(format!("km-review-a40-m8-{uid}.meta.json"));
+    let qfile_path = std::env::temp_dir().join(format!("km-review-a40-m8-{uid}.qfile.txt"));
+    let excl_path = std::env::temp_dir().join(format!("km-review-a40-m8-{uid}.excl.txt"));
+    std::fs::write(&ofn_path, &src).expect("write m8 ofn");
+
+    let mut ofn_cmd = Command::new(km_bin());
+    for (k, _) in std::env::vars() {
+        if k.starts_with("KM_") && k != "KM_A40_TEST_BIN" {
+            ofn_cmd.env_remove(k);
+        }
+    }
+    let ofn_out = ofn_cmd
+        .env("KM_ROUTE", "auto")
+        .env("KM_THREADS", "1")
+        .arg("ofn")
+        .arg(&ofn_path)
+        .arg("--meta")
+        .arg(&meta_path)
+        .output()
+        .expect("run km ofn");
+    assert!(
+        ofn_out.status.success(),
+        "km ofn failed: {}",
+        String::from_utf8_lossy(&ofn_out.stderr)
+    );
+    let meta_json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&meta_path).expect("read meta")).expect("meta json");
+    let probes: Vec<String> = meta_json["asserted_classes"]
+        .as_array()
+        .expect("asserted_classes")
+        .iter()
+        .filter_map(|v| v.as_str())
+        .filter(|s| s.starts_with("__km_abox_probe_"))
+        .map(str::to_string)
+        .collect();
+    assert!(!probes.is_empty(), "expected inert-role probes in meta: {meta_json}");
+
+    std::fs::write(&qfile_path, "E\n").expect("write qfile");
+    std::fs::write(&excl_path, format!("{}\nA\nB\nC\nD\n", probes.join("\n")))
+        .expect("write excl");
+
+    let qfile_str = qfile_path.to_string_lossy().into_owned();
+    let excl_str = excl_path.to_string_lossy().into_owned();
+    let arms: &[(&str, &[(&str, &str)])] = &[
+        ("km_queries", &[("KM_QUERIES", "E")]),
+        ("km_queries_file", &[("KM_QUERIES_FILE", qfile_str.as_str())]),
+        (
+            "km_query_exclude_file",
+            &[("KM_QUERY_EXCLUDE_FILE", excl_str.as_str())],
+        ),
+    ];
+    for (label, extra) in arms {
+        let mut eng_cmd = Command::new(km_bin());
+        for (k, _) in std::env::vars() {
+            if k.starts_with("KM_") && k != "KM_A40_TEST_BIN" {
+                eng_cmd.env_remove(k);
+            }
+        }
+        eng_cmd
+            .env("KM_THREADS", "1")
+            .arg("engine")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in *extra {
+            eng_cmd.env(k, v);
+        }
+        let mut child = eng_cmd.spawn().expect("spawn km engine");
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(&ofn_out.stdout)
+            .expect("write clauses to km engine");
+        let out = child.wait_with_output().expect("wait km engine");
+        assert!(
+            out.status.success(),
+            "{label}: km engine failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: serde_json::Value =
+            serde_json::from_slice(&out.stdout).expect("valid km engine JSON");
+        let subs = v["subsumptions"].as_object().expect("subsumptions map");
+        let probe_unsat = probes.iter().any(|p| {
+            subs.get(p)
+                .and_then(|arr| arr.as_array())
+                .is_some_and(|arr| {
+                    arr.iter().any(|s| {
+                        matches!(
+                            s.as_str(),
+                            Some("owl:Nothing" | "Nothing" | "⊥" | "http://www.w3.org/2002/07/owl#Nothing")
+                        )
+                    })
+                })
+        });
+        assert!(
+            v["inconsistent"] == true || probe_unsat,
+            "{label}: km engine dropped or missed unsatisfiable probe {probes:?}: {v}"
+        );
+    }
+
+    let _ = std::fs::remove_file(&ofn_path);
+    let _ = std::fs::remove_file(&meta_path);
+    let _ = std::fs::remove_file(&qfile_path);
+    let _ = std::fs::remove_file(&excl_path);
+}
+
+/// Round-3 MINOR-2 (kills mutant M9 in `source_incremental.rs:1875-1879`):
+/// `km incremental-source` under `KM_SOURCE_SESSION=legacy` on a Horn+inverse
+/// inert-role ABox probe ontology must report `consistent: false` via
+/// `map_incremental_result` without leaking any internal probe name.
+#[test]
+fn round3_mutant_m9_legacy_incremental_session_detects_probe_clash() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let rev1 = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/m9>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) \
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubObjectPropertyOf(:p :r)\n\
+         InverseObjectProperties(:p :q)\n\
+         SubClassOf(:A ObjectSomeValuesFrom(:p :B))\n\
+         SubClassOf(:B ObjectAllValuesFrom(:q :C))\n\
+         DisjointClasses(:C :D)\n\
+         SubClassOf(:E :A)\n\
+         ClassAssertion(:A :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n\
+         )\n"
+    );
+    let rev2 = rev1.replace(
+        "ClassAssertion(:A :a)\n",
+        "ClassAssertion(:A :a)\nClassAssertion(:D :a)\n",
+    );
+    let script = format!(
+        "{}\n{}\n",
+        serde_json::json!({"op": "init", "functional_syntax": rev1}),
+        serde_json::json!({"op": "replace", "functional_syntax": rev2}),
+    );
+    let mut cmd = Command::new(km_bin());
+    for (k, _) in std::env::vars() {
+        if k.starts_with("KM_") && k != "KM_A40_TEST_BIN" {
+            cmd.env_remove(k);
+        }
+    }
+    let mut child = cmd
+        .env("KM_THREADS", "1")
+        .env("KM_SOURCE_SESSION", "legacy")
+        .args(["incremental-source", "--iris", "full"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn legacy km incremental-source");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(script.as_bytes())
+        .expect("write legacy script");
+    let out = child.wait_with_output().expect("wait legacy incremental-source");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "rc={:?} stderr={stderr}", out.status.code());
+    assert!(
+        !stdout.contains("__km_abox_probe_") && !stderr.contains("__km_abox_probe_"),
+        "probe name leaked in legacy incremental-source: stdout={stdout} stderr={stderr}"
+    );
+    let responses: Vec<serde_json::Value> = stdout
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid JSONL response"))
+        .collect();
+    assert_eq!(responses.len(), 2, "{responses:?}");
+    assert_eq!(responses[0]["status"], "ok", "{responses:?}");
+    assert_eq!(responses[0]["result"]["consistent"], true, "{responses:?}");
+    assert_eq!(responses[1]["status"], "ok", "{responses:?}");
+    assert_eq!(
+        responses[1]["result"]["consistent"], false,
+        "legacy incremental-source missed inert-role ABox probe clash: {responses:?}"
+    );
+}
+
+/// Round-3 BLOCKER-1, OLDER-1, and fast-path unsoundness on unproved model merges:
+/// 1. `Reflexive(inv r)` + `InverseFunctional(inv s)` + `Disjoint(D, E)` + `s(a, b), s(a, d)`:
+///    standalone `--values` must include `r(b, d)` and `r(d, b)` (7 values total).
+/// 2. Plain twin `Reflexive(r)` + `Functional(s)`: same exact 7 values.
+/// 3. `Functional(inv s)` + `Reflexive(inv r)` + `s(b, a), s(d, a)`: same exact 7 values.
+/// 4. Non-entailed `ObjectMaxCardinality(2 :s)` merge in `M_0`: standalone `--values` and
+///    `--realize --values` must NOT emit unentailed `q(b3, c)` or `p(b3, b3)` (5 values only).
+#[test]
+fn round3_blocker1_older1_and_unsound_max2_values() {
+    let blocker1 = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_blocker1>\n\
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:d))\n\
+         ReflexiveObjectProperty(ObjectInverseOf(:r))\n\
+         InverseFunctionalObjectProperty(ObjectInverseOf(:s))\n\
+         DisjointClasses(:D :E)\n\
+         ObjectPropertyAssertion(:s :a :b)\n\
+         ObjectPropertyAssertion(:s :a :d)\n\
+         )\n"
+    );
+    let older1 = blocker1
+        .replace(
+            "ReflexiveObjectProperty(ObjectInverseOf(:r))",
+            "ReflexiveObjectProperty(:r)",
+        )
+        .replace(
+            "InverseFunctionalObjectProperty(ObjectInverseOf(:s))",
+            "FunctionalObjectProperty(:s)",
+        );
+    let inv_func_merge = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_invfunc>\n\
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:d))\n\
+         ReflexiveObjectProperty(ObjectInverseOf(:r))\n\
+         FunctionalObjectProperty(ObjectInverseOf(:s))\n\
+         DisjointClasses(:D :E)\n\
+         ObjectPropertyAssertion(:s :b :a)\n\
+         ObjectPropertyAssertion(:s :d :a)\n\
+         )\n"
+    );
+
+    let ns = "http://example.org/a40reg#";
+    let expected_fwd: std::collections::BTreeSet<[String; 3]> = [
+        ("r", "a", "a"),
+        ("r", "b", "b"),
+        ("r", "b", "d"),
+        ("r", "d", "b"),
+        ("r", "d", "d"),
+        ("s", "a", "b"),
+        ("s", "a", "d"),
+    ]
+    .into_iter()
+    .map(|(r, x, y)| [format!("{ns}{r}"), format!("{ns}{x}"), format!("{ns}{y}")])
+    .collect();
+    let expected_rev: std::collections::BTreeSet<[String; 3]> = [
+        ("r", "a", "a"),
+        ("r", "b", "b"),
+        ("r", "b", "d"),
+        ("r", "d", "b"),
+        ("r", "d", "d"),
+        ("s", "b", "a"),
+        ("s", "d", "a"),
+    ]
+    .into_iter()
+    .map(|(r, x, y)| [format!("{ns}{r}"), format!("{ns}{x}"), format!("{ns}{y}")])
+    .collect();
+
+    for (label, src, expected) in [
+        ("blocker1_inv", &blocker1, &expected_fwd),
+        ("older1_plain", &older1, &expected_fwd),
+        ("inv_func_merge", &inv_func_merge, &expected_rev),
+    ] {
+        for args in [
+            &["--values", "--iris", "full"][..],
+            &["--realize", "--values", "--iris", "full"][..],
+            &["--values", "--different", "--iris", "full"][..],
+        ] {
+            let v = classify_json(src, args, &[]);
+            assert_eq!(v["consistent"], true, "{label} {args:?}: {v}");
+            let got: std::collections::BTreeSet<[String; 3]> = v["values"]
+                .as_array()
+                .expect("values array")
+                .iter()
+                .map(|row| {
+                    let a = row.as_array().unwrap();
+                    [
+                        a[0].as_str().unwrap().to_string(),
+                        a[1].as_str().unwrap().to_string(),
+                        a[2].as_str().unwrap().to_string(),
+                    ]
+                })
+                .collect();
+            assert_eq!(&got, expected, "{label} {args:?} values mismatch");
+            if args.contains(&"--different") {
+                assert_eq!(v["different"], serde_json::json!([]), "{label} {args:?}");
+            }
+        }
+    }
+
+    let max2 = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_max2>\n\
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b1)) \
+         Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:b3)) Declaration(NamedIndividual(:c))\n\
+         SubClassOf(owl:Thing ObjectMaxCardinality(2 :s))\n\
+         DisjointClasses(:D :E)\n\
+         ObjectPropertyAssertion(:s :a :b1)\n\
+         ObjectPropertyAssertion(:s :a :b2)\n\
+         ObjectPropertyAssertion(:s :a :b3)\n\
+         ObjectPropertyAssertion(:q :b1 :c)\n\
+         ObjectPropertyAssertion(:p :b1 :b1)\n\
+         )\n"
+    );
+    let expected_max2: std::collections::BTreeSet<[String; 3]> = [
+        ("s", "a", "b1"),
+        ("s", "a", "b2"),
+        ("s", "a", "b3"),
+        ("q", "b1", "c"),
+        ("p", "b1", "b1"),
+    ]
+    .into_iter()
+    .map(|(r, x, y)| [format!("{ns}{r}"), format!("{ns}{x}"), format!("{ns}{y}")])
+    .collect();
+    for args in [
+        &["--values", "--iris", "full"][..],
+        &["--realize", "--values", "--iris", "full"][..],
+    ] {
+        let v = classify_json(&max2, args, &[]);
+        assert_eq!(v["consistent"], true, "max2 {args:?}: {v}");
+        let got: std::collections::BTreeSet<[String; 3]> = v["values"]
+            .as_array()
+            .expect("values array")
+            .iter()
+            .map(|row| {
+                let a = row.as_array().unwrap();
+                [
+                    a[0].as_str().unwrap().to_string(),
+                    a[1].as_str().unwrap().to_string(),
+                    a[2].as_str().unwrap().to_string(),
+                ]
+            })
+            .collect();
+        assert_eq!(
+            got, expected_max2,
+            "max2 {args:?} emitted unsound non-entailed values from model merge"
+        );
+    }
+}
+
+/// Round-3 OLDER-2 and full `abox_rows.rs` audit regressions:
+/// 1. `A ⊓ B ⊑ ∃r.Self` + `Irreflexive(r)` + `A(a), B(b)`: `test_graph_merge` must derive `a ≠ b`.
+/// 2. `Reflexive(r)` + `A ⊓ B ⊑ ∀r.⊥` + `A(a), B(b)`: reflexive-only individuals must derive `a ≠ b`.
+/// 3. Memoization isolation (`special_ind`) on `DifferentIndividuals(:a_diff :w)` with `A ⊓ B ⊑ {w}`:
+///    must neither falsely emit `v ≠ z_ok` nor drop `v ≠ z_diff`.
+/// 4. `DisjointObjectProperties(:r ObjectInverseOf(:s))` proved directly in `model_plan` (`res_diff=0`).
+/// 5. `ObjectPropertyDomain/Range(ObjectInverseOf(:r) :C)` + `C ⊑ ∃s.Self`.
+#[test]
+fn round3_older2_and_abox_rows_audit_regressions() {
+    let ns = "http://example.org/a40reg#";
+    let pair = |x: &str, y: &str| {
+        let (a, b) = if x <= y { (x, y) } else { (y, x) };
+        [format!("{ns}{a}"), format!("{ns}{b}")]
+    };
+    let get_diffs = |v: &serde_json::Value| -> std::collections::BTreeSet<[String; 2]> {
+        v["different"]
+            .as_array()
+            .expect("different array")
+            .iter()
+            .map(|row| {
+                let a = row.as_array().unwrap();
+                let x = a[0].as_str().unwrap().to_string();
+                let y = a[1].as_str().unwrap().to_string();
+                if x <= y { [x, y] } else { [y, x] }
+            })
+            .collect()
+    };
+
+    // 1. Conjunctive ObjectHasSelf + IrreflexiveObjectProperty in --different
+    let conj_self = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_conj_self>\n\
+         Declaration(Class(:A)) Declaration(Class(:B))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:x))\n\
+         SubClassOf(ObjectIntersectionOf(:A :B) ObjectHasSelf(:r))\n\
+         IrreflexiveObjectProperty(:r)\n\
+         ClassAssertion(:A :a) ClassAssertion(:B :b)\n\
+         ObjectPropertyAssertion(:s :a :x)\n\
+         )\n"
+    );
+    for args in [
+        &["--different", "--iris", "full"][..],
+        &["--realize", "--values", "--different", "--iris", "full"][..],
+    ] {
+        let v = classify_json(&conj_self, args, &[]);
+        assert_eq!(get_diffs(&v), [pair("a", "b")].into_iter().collect(), "conj_self {args:?}");
+    }
+
+    // 2. Reflexive role + ∀r.⊥ on edgeless individuals
+    let refl_pure = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_refl_pure>\n\
+         Declaration(Class(:A)) Declaration(Class(:B))\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         ReflexiveObjectProperty(:r)\n\
+         SubClassOf(ObjectIntersectionOf(:A :B) ObjectAllValuesFrom(:r owl:Nothing))\n\
+         ClassAssertion(:A :a) ClassAssertion(:B :b)\n\
+         )\n"
+    );
+    for args in [
+        &["--different", "--iris", "full"][..],
+        &["--realize", "--values", "--different", "--iris", "full"][..],
+    ] {
+        let v = classify_json(&refl_pure, args, &[]);
+        assert_eq!(get_diffs(&v), [pair("a", "b")].into_iter().collect(), "refl_pure {args:?}");
+    }
+
+    // 3a. Memoization unsoundness guard (`a_diff` before `z_ok`)
+    let memo_unsound = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_memo_u>\n\
+         Declaration(Class(:A)) Declaration(Class(:B))\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a_diff)) Declaration(NamedIndividual(:z_ok)) \
+         Declaration(NamedIndividual(:v)) Declaration(NamedIndividual(:w)) Declaration(NamedIndividual(:k))\n\
+         SubClassOf(ObjectIntersectionOf(:A :B) ObjectOneOf(:w))\n\
+         ClassAssertion(:A :a_diff) ClassAssertion(:A :z_ok) ClassAssertion(:B :v)\n\
+         ObjectPropertyAssertion(:r :v :k)\n\
+         DifferentIndividuals(:a_diff :w)\n\
+         )\n"
+    );
+    let vu = classify_json(&memo_unsound, &["--different", "--iris", "full"], &[]);
+    assert_eq!(
+        get_diffs(&vu),
+        [pair("a_diff", "w"), pair("a_diff", "v")].into_iter().collect(),
+        "memo_unsound must not leak DIFFERENT(v, z_ok)"
+    );
+
+    // 3b. Memoization incompleteness guard (`a_ok` before `z_diff`)
+    let memo_incomp = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_memo_i>\n\
+         Declaration(Class(:A)) Declaration(Class(:B))\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a_ok)) Declaration(NamedIndividual(:z_diff)) \
+         Declaration(NamedIndividual(:v)) Declaration(NamedIndividual(:w)) Declaration(NamedIndividual(:k))\n\
+         SubClassOf(ObjectIntersectionOf(:A :B) ObjectOneOf(:w))\n\
+         ClassAssertion(:A :a_ok) ClassAssertion(:A :z_diff) ClassAssertion(:B :v)\n\
+         ObjectPropertyAssertion(:r :v :k)\n\
+         DifferentIndividuals(:z_diff :w)\n\
+         )\n"
+    );
+    let vi = classify_json(&memo_incomp, &["--different", "--iris", "full"], &[]);
+    assert_eq!(
+        get_diffs(&vi),
+        [pair("z_diff", "w"), pair("z_diff", "v")].into_iter().collect(),
+        "memo_incomp must not drop DIFFERENT(v, z_diff)"
+    );
+
+    // 4. OLDER-2: DisjointObjectProperties(:r ObjectInverseOf(:s)) proved in model_plan
+    let disj_inv = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r3_disj_inv>\n\
+         Declaration(Class(:D)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))\n\
+         DisjointObjectProperties(:r ObjectInverseOf(:s))\n\
+         DisjointClasses(:D :E)\n\
+         ObjectPropertyAssertion(:r :a :b)\n\
+         ObjectPropertyAssertion(:s :b :c)\n\
+         )\n"
+    );
+    let out_disj = run_km(&disj_inv, &["--different", "--iris", "full"], &[("KM_TIMING", "1")]);
+    assert!(out_disj.status.success());
+    let stderr_disj = String::from_utf8_lossy(&out_disj.stderr);
+    assert!(
+        stderr_disj.contains("proved_diff=1, res_val=0, res_diff=0"),
+        "DisjointObjectProperties(:r ObjectInverseOf(:s)) should prove diff directly in model_plan: {stderr_disj}"
+    );
+    let v_disj: serde_json::Value = serde_json::from_slice(&out_disj.stdout).unwrap();
+    assert_eq!(get_diffs(&v_disj), [pair("a", "c")].into_iter().collect());
+
+    // 5. OLDER-2: ObjectPropertyDomain / ObjectPropertyRange on ObjectInverseOf(:r)
+    for (label, ax, expected_self) in [
+        (
+            "dom_inv",
+            "ObjectPropertyDomain(ObjectInverseOf(:r) :C)",
+            "b",
+        ),
+        (
+            "ran_inv",
+            "ObjectPropertyRange(ObjectInverseOf(:r) :C)",
+            "a",
+        ),
+    ] {
+        let src = format!(
+            "{PFX}Ontology(<http://example.org/a40reg/r3_{label}>\n\
+             Declaration(Class(:C))\n\
+             Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+             Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+             {ax}\n\
+             SubClassOf(:C ObjectHasSelf(:s))\n\
+             ObjectPropertyAssertion(:r :a :b)\n\
+             )\n"
+        );
+        let v = classify_json(&src, &["--values", "--iris", "full"], &[]);
+        let got: std::collections::BTreeSet<[String; 3]> = v["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let a = row.as_array().unwrap();
+                [
+                    a[0].as_str().unwrap().to_string(),
+                    a[1].as_str().unwrap().to_string(),
+                    a[2].as_str().unwrap().to_string(),
+                ]
+            })
+            .collect();
+        let expected: std::collections::BTreeSet<[String; 3]> = [
+            [format!("{ns}r"), format!("{ns}a"), format!("{ns}b")],
+            [
+                format!("{ns}s"),
+                format!("{ns}{expected_self}"),
+                format!("{ns}{expected_self}"),
+            ],
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(got, expected, "{label} values mismatch");
+    }
+}

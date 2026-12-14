@@ -511,3 +511,87 @@ fn an_unknown_km_variable_disables_the_lower_bounds() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("no lower bound: KM_NO_PRUNE set"), "{stderr}");
 }
+
+/// Round-3 MINOR-3: `anytime_limits` directly covers inert-role ABox probe
+/// ontologies (consistent partial lower bounds + EL-subset probe clash
+/// detection) so it independently kills M2, M10, and M11 without relying on
+/// `review_a40_regressions`.
+#[test]
+fn inert_role_abox_probes_preserve_lower_bounds_and_detect_clashes() {
+    let n = 1_500usize;
+    let build = |inconsistent: bool| {
+        let mut s = String::from(
+            "Prefix(:=<http://example.org/anytime-inert#>)\n\
+             Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+             Ontology(<http://example.org/anytime-inert>\n\
+             Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:r))\n\
+             Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+             SubObjectPropertyOf(:p :r)\n",
+        );
+        for i in 0..n {
+            for c in ["A", "B", "C", "D", "X", "Y", "Z"] {
+                s.push_str(&format!("Declaration(Class(:{c}{i}))\n"));
+            }
+        }
+        for i in 0..n {
+            s.push_str(&format!(
+                "SubClassOf(:A{i} ObjectUnionOf(:B{i} :C{i}))\n\
+                 SubClassOf(:B{i} ObjectUnionOf(:X{i} :Y{i}))\n\
+                 SubClassOf(:C{i} ObjectUnionOf(:Y{i} :Z{i}))\n\
+                 SubClassOf(:X{i} :D{i})\nSubClassOf(:Y{i} :D{i})\nSubClassOf(:Z{i} :D{i})\n\
+                 SubClassOf(:D{i} ObjectSomeValuesFrom(:p :A{}))\n\
+                 SubClassOf(:D{i} ObjectAllValuesFrom(:p ObjectUnionOf(:B{} :C{})))\n\
+                 SubClassOf(ObjectIntersectionOf(:X{i} :Z{i}) owl:Nothing)\n",
+                (i * 17 + 5) % n,
+                (i + 1) % n,
+                (i + 3) % n,
+            ));
+        }
+        if inconsistent {
+            s.push_str("ClassAssertion(:X0 :a)\nClassAssertion(:Z0 :a)\n");
+        } else {
+            s.push_str("ClassAssertion(:A0 :a)\n");
+        }
+        s.push_str("ObjectPropertyAssertion(:r :a :b)\nDifferentIndividuals(:a :b)\n)\n");
+        s
+    };
+
+    let cons_path = write("inert-probe-cons.ofn", &build(false));
+    for stages in ["A", "AB", "ABCT"] {
+        let out = km(&["--lines", "--time-limit", "1.0"], &cons_path, &[("KM_ANYTIME_STAGES", stages)]);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "stages={stages} stderr={stderr}");
+        assert!(
+            !stdout.contains("__km_abox_probe_") && !stderr.contains("__km_abox_probe_"),
+            "probe leak under anytime stages={stages}"
+        );
+        let l = lines(&out);
+        assert!(
+            l.subs.len() >= 3 * n,
+            "anytime stages={stages} lost told lower bound on inert-role probe ontology (got {} < {}): {stderr}",
+            l.subs.len(),
+            3 * n
+        );
+        if l.mark.as_deref() == Some("COMPLETE") {
+            assert_eq!(l.consistent, "1", "stages={stages}: {stderr}");
+        } else {
+            assert_eq!(l.consistent, "?", "partial ABox answer must not claim consistency: {stderr}");
+        }
+    }
+
+    let incons_path = write("inert-probe-incons.ofn", &build(true));
+    for stages in ["AB", "ABCT"] {
+        let out = km(&["--lines", "--time-limit", "1.5"], &incons_path, &[("KM_ANYTIME_STAGES", stages)]);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "inconsistent stages={stages} stderr={stderr}");
+        assert!(
+            !stdout.contains("__km_abox_probe_") && !stderr.contains("__km_abox_probe_"),
+            "probe leak on inconsistent anytime stages={stages}"
+        );
+        let l = lines(&out);
+        assert_eq!(l.consistent, "0", "inconsistent inert-role probe ontology must return CONSISTENT 0 (stages={stages}): {stderr}");
+        assert_eq!(l.mark.as_deref(), Some("COMPLETE"), "EL probe clash must finish COMPLETE (stages={stages}): {stderr}");
+    }
+}
