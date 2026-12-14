@@ -804,3 +804,278 @@ Ontology(<http://example.org/a38r2#dt_pigeonhole>
     );
     assert_eq!(ht_nola, ans_pig);
 }
+
+#[test]
+fn a45_blocker1_and_older1_shared_atmost_and_data_witnesses() {
+    // a45 BLOCKER-1 (w02, w04, w05, w06, w11, w12) and OLDER-1 (w03, w08, w09).
+    let w02 = r#"
+Prefix(:=<http://example.org/a45w#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45w#w02_alcq_min6>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))
+  Declaration(Class(:D2)) Declaration(Class(:E)) Declaration(Class(:Q))
+  Declaration(Class(:X)) Declaration(Class(:Y)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:w))
+  DisjointClasses(:D :E)
+  SubClassOf(:D ObjectAllValuesFrom(:p :X))
+  SubClassOf(:D2 ObjectSomeValuesFrom(:p :Y))
+  SubClassOf(:A ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :D) ObjectSomeValuesFrom(:f :D2)))
+  SubClassOf(:B ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :E)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Q) ObjectSomeValuesFrom(:w :A) ObjectSomeValuesFrom(:w :B)))
+)
+"#;
+    let ans = assert_modes_match("a45_w02_alcq_min6", w02);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w03 = r#"
+Prefix(:=<http://example.org/a45w#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45w#w03_alcq_1succ_check_older>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))
+  Declaration(Class(:E)) Declaration(Class(:Q)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:w))
+  DisjointClasses(:D :E)
+  SubClassOf(:A ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :D)))
+  SubClassOf(:B ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :E)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Q) ObjectSomeValuesFrom(:w :A) ObjectSomeValuesFrom(:w :B)))
+)
+"#;
+    let ans = assert_modes_match("a45_w03_alcq_1succ", w03);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w04 = w02.replace(
+        "ObjectMaxCardinality(1 :f)",
+        "ObjectComplementOf(ObjectMinCardinality(2 :f))",
+    );
+    let ans = assert_modes_match("a45_w04_alcq_neg_ge2", &w04);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w05 = w02.replace("ObjectMaxCardinality(1 :f)", "ObjectExactCardinality(1 :f)");
+    let ans = assert_modes_match("a45_w05_alcq_exact1", &w05);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w06 = r#"
+Prefix(:=<http://example.org/a45w#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45w#w06_sat_class_missing_sub>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))
+  Declaration(Class(:D2)) Declaration(Class(:E)) Declaration(Class(:K))
+  Declaration(Class(:Q)) Declaration(Class(:W)) Declaration(Class(:X))
+  Declaration(Class(:Y)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:w))
+  DisjointClasses(:D :E)
+  SubClassOf(:D ObjectAllValuesFrom(:p :X))
+  SubClassOf(:D2 ObjectSomeValuesFrom(:p :Y))
+  SubClassOf(:A ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :D) ObjectSomeValuesFrom(:f :D2)))
+  SubClassOf(:B ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:f :E)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Q) ObjectSomeValuesFrom(:w :A) ObjectSomeValuesFrom(:w :B)))
+  SubClassOf(:W ObjectUnionOf(:Z :K))
+)
+"#;
+    let ans = assert_modes_match("a45_w06_sat_class_missing_sub", w06);
+    assert!(ans.unsat.contains(":Z"));
+    assert!(ans.subs.contains(&(":W".into(), ":K".into())));
+
+    let w08 = r#"
+Prefix(:=<http://example.org/a45w#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45w#w08_older_qual_min4>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))
+  Declaration(Class(:E)) Declaration(Class(:Q)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:w))
+  DisjointClasses(:D :E)
+  SubClassOf(:A ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f :Q) ObjectSomeValuesFrom(:f ObjectIntersectionOf(:Q :D))))
+  SubClassOf(:B ObjectIntersectionOf(:Q ObjectMaxCardinality(1 :f :Q) ObjectSomeValuesFrom(:f ObjectIntersectionOf(:Q :E))))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Q) ObjectSomeValuesFrom(:w :A) ObjectSomeValuesFrom(:w :B)))
+)
+"#;
+    let ans = assert_modes_match("a45_w08_older_qual_min4", w08);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w09 = r#"
+Prefix(:=<http://example.org/a45w#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a45w#w09_data_atmost1>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:Q)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:w)) Declaration(DataProperty(:dp))
+  SubClassOf(:A ObjectIntersectionOf(:Q DataMaxCardinality(1 :dp) DataHasValue(:dp "1"^^xsd:integer)))
+  SubClassOf(:B ObjectIntersectionOf(:Q DataMaxCardinality(1 :dp) DataHasValue(:dp "2"^^xsd:integer)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Q) ObjectSomeValuesFrom(:w :A) ObjectSomeValuesFrom(:w :B)))
+)
+"#;
+    let ans = assert_modes_match("a45_w09_data_atmost1", w09);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w11 = r#"
+Prefix(:=<http://example.org/a45f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45f#a45_f01_0807>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+  Declaration(Class(:D)) Declaration(Class(:D2)) Declaration(Class(:E))
+  Declaration(Class(:K)) Declaration(Class(:Q)) Declaration(Class(:X))
+  Declaration(Class(:Y)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))
+  Declaration(ObjectProperty(:w)) Declaration(ObjectProperty(:w1))
+  Declaration(ObjectProperty(:w2)) Declaration(ObjectProperty(:w3))
+  SubObjectPropertyOf(:w1 :w) SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:s1 :f) SubObjectPropertyOf(:s2 :f)
+  SubObjectPropertyOf(:w3 :w)
+  DisjointClasses(:D :E)
+  SubClassOf(:D ObjectAllValuesFrom(:p :X))
+  SubClassOf(:D2 ObjectSomeValuesFrom(:p :Y))
+  SubClassOf(:A ObjectIntersectionOf(ObjectComplementOf(ObjectMinCardinality(2 :f)) :Q ObjectSomeValuesFrom(:s1 :D) ObjectSomeValuesFrom(:s1 :D2)))
+  SubClassOf(:B ObjectIntersectionOf(ObjectComplementOf(ObjectMinCardinality(2 :f)) :Q ObjectSomeValuesFrom(:s2 :E)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(2 :w :Q) ObjectMinCardinality(2 :w :A) ObjectMinCardinality(1 :w :B)))
+  SubClassOf(:E ObjectAllValuesFrom(ObjectInverseOf(:w2) :K))
+)
+"#;
+    let ans = assert_modes_match("a45_w11_f01_0807_exact", w11);
+    assert!(ans.unsat.contains(":Z"));
+
+    let w12 = w11.replace("  SubClassOf(:E ObjectAllValuesFrom(ObjectInverseOf(:w2) :K))\n", "");
+    let ans = assert_modes_match("a45_w12_f01_0807_no_inv", &w12);
+    assert!(ans.unsat.contains(":Z"));
+}
+
+#[test]
+fn a45_blocker2_cyclic_func_chain_terminates_fast() {
+    // a45 BLOCKER-2: cyclic functional + inverse-functional chains previously
+    // blew up exponentially (>60s, 1.86 GiB) under copy-dependent extension-link
+    // propagation. Conservative marking finishes each well under 1s.
+    let b2_01 = r#"
+Prefix(:=<http://example.org/a45t#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45t#a45_t3_0645>
+  Declaration(Class(:C0)) Declaration(Class(:C1)) Declaration(Class(:C2))
+  Declaration(Class(:C3)) Declaration(Class(:C4)) Declaration(Class(:C5))
+  Declaration(Class(:C6)) Declaration(Class(:C7)) Declaration(Class(:C8))
+  Declaration(Class(:C9)) Declaration(Class(:C10))
+  Declaration(Class(:D1)) Declaration(Class(:D2)) Declaration(Class(:F))
+  Declaration(Class(:G)) Declaration(Class(:K))
+  Declaration(ObjectProperty(:f0)) Declaration(ObjectProperty(:f1))
+  Declaration(ObjectProperty(:g)) Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:q1)) Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  FunctionalObjectProperty(:f0) FunctionalObjectProperty(:f1) FunctionalObjectProperty(:g)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:r2 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q0 :f0) SubObjectPropertyOf(:q0 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q1 :f1) SubObjectPropertyOf(:q1 ObjectInverseOf(:g))
+  SubClassOf(:C0 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C1) ObjectSomeValuesFrom(:q0 :C2) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G) ObjectUnionOf(:D1 :D2) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C1 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C2) ObjectSomeValuesFrom(:q0 :C3)))
+  SubClassOf(:C2 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C3) ObjectSomeValuesFrom(:q0 :C4) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C3 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C4) ObjectSomeValuesFrom(:q0 :C5) ObjectUnionOf(:D1 :D2) ObjectMaxCardinality(2 :g)))
+  SubClassOf(:C4 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C5) ObjectSomeValuesFrom(:q0 :C6) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C5 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C6) ObjectSomeValuesFrom(:q0 :C7)))
+  SubClassOf(:C6 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C7) ObjectSomeValuesFrom(:q0 :C8) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G) ObjectUnionOf(:D1 :D2) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C7 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C8) ObjectSomeValuesFrom(:q0 :C9)))
+  SubClassOf(:C8 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C9) ObjectSomeValuesFrom(:q0 :C10) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C9 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C10) ObjectSomeValuesFrom(:q0 :C0) ObjectUnionOf(:D1 :D2) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C10 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C0) ObjectSomeValuesFrom(:q0 :C1) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:D1 ObjectMinCardinality(2 :r1 :C0))
+  SubClassOf(:D2 ObjectAllValuesFrom(:g :K))
+)
+"#;
+    let b2_04 = r#"
+Prefix(:=<http://example.org/a45b2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45b2#b2_04_scale13_no_or>
+  Declaration(Class(:C0)) Declaration(Class(:C1)) Declaration(Class(:C2))
+  Declaration(Class(:C3)) Declaration(Class(:C4)) Declaration(Class(:C5))
+  Declaration(Class(:C6)) Declaration(Class(:C7)) Declaration(Class(:C8))
+  Declaration(Class(:C9)) Declaration(Class(:C10)) Declaration(Class(:C11))
+  Declaration(Class(:C12)) Declaration(Class(:D1)) Declaration(Class(:D2))
+  Declaration(Class(:F)) Declaration(Class(:G)) Declaration(Class(:K))
+  Declaration(ObjectProperty(:f0)) Declaration(ObjectProperty(:f1))
+  Declaration(ObjectProperty(:g)) Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:q1)) Declaration(ObjectProperty(:r1))
+  FunctionalObjectProperty(:f0) FunctionalObjectProperty(:f1) FunctionalObjectProperty(:g)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:q0 :f0) SubObjectPropertyOf(:q0 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q1 :f1) SubObjectPropertyOf(:q1 ObjectInverseOf(:g))
+  SubClassOf(:C0 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C1) ObjectSomeValuesFrom(:q0 :C2) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C1 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C2) ObjectSomeValuesFrom(:q0 :C3)))
+  SubClassOf(:C2 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C3) ObjectSomeValuesFrom(:q0 :C4) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C3 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C4) ObjectSomeValuesFrom(:q0 :C5) ObjectMaxCardinality(2 :g)))
+  SubClassOf(:C4 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C5) ObjectSomeValuesFrom(:q0 :C6) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C5 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C6) ObjectSomeValuesFrom(:q0 :C7)))
+  SubClassOf(:C6 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C7) ObjectSomeValuesFrom(:q0 :C8) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C7 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C8) ObjectSomeValuesFrom(:q0 :C9)))
+  SubClassOf(:C8 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C9) ObjectSomeValuesFrom(:q0 :C10) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C9 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C10) ObjectSomeValuesFrom(:q0 :C11) ObjectMaxCardinality(2 :g)))
+  SubClassOf(:C10 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C11) ObjectSomeValuesFrom(:q0 :C12) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C11 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C12) ObjectSomeValuesFrom(:q0 :C0)))
+  SubClassOf(:C12 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C0) ObjectSomeValuesFrom(:q0 :C1) ObjectAllValuesFrom(:f1 :F) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+)
+"#;
+    let b2_09 = r#"
+Prefix(:=<http://example.org/a45b2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45b2#b2_09_scale13_only_atmost1g>
+  Declaration(Class(:C0)) Declaration(Class(:C1)) Declaration(Class(:C2))
+  Declaration(Class(:C3)) Declaration(Class(:C4)) Declaration(Class(:C5))
+  Declaration(Class(:C6)) Declaration(Class(:C7)) Declaration(Class(:C8))
+  Declaration(Class(:C9)) Declaration(Class(:C10)) Declaration(Class(:C11))
+  Declaration(Class(:C12)) Declaration(Class(:D1)) Declaration(Class(:D2))
+  Declaration(Class(:F)) Declaration(Class(:G)) Declaration(Class(:K))
+  Declaration(ObjectProperty(:f0)) Declaration(ObjectProperty(:f1))
+  Declaration(ObjectProperty(:g)) Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:q1)) Declaration(ObjectProperty(:r1))
+  FunctionalObjectProperty(:f0) FunctionalObjectProperty(:f1)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:q0 :f0) SubObjectPropertyOf(:q0 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q1 :f1) SubObjectPropertyOf(:q1 ObjectInverseOf(:g))
+  SubClassOf(:C0 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C1) ObjectSomeValuesFrom(:q0 :C2) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C1 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C2) ObjectSomeValuesFrom(:q0 :C3)))
+  SubClassOf(:C2 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C3) ObjectSomeValuesFrom(:q0 :C4) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C3 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C4) ObjectSomeValuesFrom(:q0 :C5) ObjectMaxCardinality(2 :g)))
+  SubClassOf(:C4 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C5) ObjectSomeValuesFrom(:q0 :C6) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C5 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C6) ObjectSomeValuesFrom(:q0 :C7)))
+  SubClassOf(:C6 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C7) ObjectSomeValuesFrom(:q0 :C8) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+  SubClassOf(:C7 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C8) ObjectSomeValuesFrom(:q0 :C9)))
+  SubClassOf(:C8 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C9) ObjectSomeValuesFrom(:q0 :C10) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C9 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C10) ObjectSomeValuesFrom(:q0 :C11) ObjectMaxCardinality(2 :g)))
+  SubClassOf(:C10 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C11) ObjectSomeValuesFrom(:q0 :C12) ObjectSomeValuesFrom(:q1 :G)))
+  SubClassOf(:C11 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C12) ObjectSomeValuesFrom(:q0 :C0)))
+  SubClassOf(:C12 ObjectIntersectionOf(ObjectMinCardinality(1 :r1 :C0) ObjectSomeValuesFrom(:q0 :C1) ObjectSomeValuesFrom(:q1 :G) ObjectMaxCardinality(1 :g)))
+)
+"#;
+    for (name, ofn) in [
+        ("a45_b2_01_t3_0645", b2_01),
+        ("a45_b2_04_scale13_no_or", b2_04),
+        ("a45_b2_09_scale13_only_atmost1g", b2_09),
+    ] {
+        let t0 = std::time::Instant::now();
+        let ans = assert_modes_match(name, ofn);
+        assert!(ans.consistent);
+        assert!(
+            t0.elapsed() < std::time::Duration::from_secs(10),
+            "{name} took {:?}, expected fast termination",
+            t0.elapsed()
+        );
+    }
+}
+
+#[test]
+fn a45_minor4_opt_b4b_parent_witness_requires_cardinality_one() {
+    // A single parent `v ∈ C` connected via inverse role `r` cannot discharge
+    // `≥2 r.C` on a blocked child `w` when `w'` itself lacks 2 `r.C`-children.
+    let ofn = r#"
+Prefix(:=<http://example.org/a45m4#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45m4#opt_b4b_card2>
+  Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  SubObjectPropertyOf(ObjectInverseOf(:s) :r)
+  SubClassOf(:Z ObjectIntersectionOf(:A :C ObjectSomeValuesFrom(:s :A)))
+  SubClassOf(:A ObjectIntersectionOf(:C ObjectMinCardinality(2 :r :C) ObjectMaxCardinality(1 :r :C)))
+)
+"#;
+    let ans = assert_modes_match("a45_minor4_b4b_card2", ofn);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":Z"));
+}

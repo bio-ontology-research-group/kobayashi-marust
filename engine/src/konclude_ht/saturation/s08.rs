@@ -5384,4 +5384,154 @@ mod tests {
         assert_eq!(last_successor, SatNodeId::NONE);
     }
 
+    #[test]
+    fn s08_label_merging_problematic_flags_shared_atmost_when_role_has_successors() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role_f = make_role(&mut ctx, 8501);
+        let atmost = {
+            let mut concept = Concept::new();
+            concept
+                .set_operator_code(CCATMOST)
+                .set_role(role_f)
+                .set_parameter(1)
+                .set_concept_tag(8503);
+            ctx.ontology_arenas_mut().alloc_concept(concept)
+        };
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let node_a = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let node_b = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let succ_e = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+
+        // Both candidates carry `<=1 f`; `node_b` already has an active `f`-successor.
+        insert_label(&mut ctx, node_a, atmost, false);
+        insert_label(&mut ctx, node_b, atmost, false);
+        let linked_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(node_b, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(
+                linked_hash,
+                role_f,
+                succ_e,
+                role_f,
+                1,
+            );
+
+        assert!(
+            algo.is_individual_node_label_merging_problematic(
+                &mut root,
+                node_a,
+                node_b,
+                Vec::new(),
+                &mut ctx,
+            ),
+            "shared <=1 f on both candidates must not bypass Check (2) when prob_testing_succ_node has f-successors"
+        );
+    }
+
+    #[test]
+    fn s08_extended_mergeable_propagates_distinctness_from_retired_to_surviving() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role = make_role(&mut ctx, 8601);
+        let a = atom(&mut ctx, 8603);
+        let b = atom(&mut ctx, 8605);
+        let c = atom(&mut ctx, 8607);
+
+        let mut root = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(1));
+        let n1 = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let n2 = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let n3 = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+        insert_label(&mut ctx, n1, a, false);
+        insert_label(&mut ctx, n2, b, false);
+        insert_label(&mut ctx, n3, c, false);
+
+        let s1 = make_succ_data(&mut ctx, n1, 1, role);
+        let s2 = make_succ_data(&mut ctx, n2, 1, role);
+        let s3 = make_succ_data(&mut ctx, n3, 1, role);
+        let tail = make_merging_list(&mut algo, &mut ctx, &[s2, s3]);
+
+        let mut remain = crate::fxhash::FxHashMap::default();
+        let mut distint_hash: crate::fxhash::FxHashMap<
+            SaturationSuccessorDataId,
+            Vec<SaturationSuccessorDataId>,
+        > = crate::fxhash::FxHashMap::default();
+        let mut distint_set = crate::fxhash::FxHashSet::default();
+        // Record `(s2, s3)` as distinct before merging retired `s2` into surviving `s1`.
+        distint_set.insert(SaturationTaskHandleAlgorithm::successor_data_pair(s2, s3));
+        distint_hash.entry(s2).or_default().push(s3);
+        distint_hash.entry(s3).or_default().push(s2);
+
+        let mut merged_id = SaturationSuccessorDataId::NONE;
+        let card = algo.get_successor_link_extended_mergeable_cardinality_count(
+            &mut root,
+            s1,
+            Some(&mut merged_id),
+            tail,
+            &mut remain,
+            role,
+            1,
+            &mut distint_hash,
+            &mut distint_set,
+            &mut ctx,
+        );
+        assert_eq!(card, 1);
+        assert_eq!(merged_id, s2);
+        assert_eq!(remain.get(&s2), Some(&0));
+        assert!(
+            distint_set.contains(&SaturationTaskHandleAlgorithm::successor_data_pair(s1, s3)),
+            "distinctness (s2, s3) on retired merge_succ_link_data must propagate onto surviving s1"
+        );
+    }
+
+    #[test]
+    fn s08_cardinality_mergeable_rejects_predecessor_merged_extension_node() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role = make_role(&mut ctx, 8701);
+        let a = atom(&mut ctx, 8703);
+        let n_sub = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(2));
+        let n_sup = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        insert_label(&mut ctx, n_sub, a, false);
+        insert_label(&mut ctx, n_sup, a, false);
+
+        let s_sub = make_succ_data(&mut ctx, n_sub, 1, role);
+        let s_sup = make_succ_data(&mut ctx, n_sup, 1, role);
+        assert!(algo.is_individual_successor_link_cardinality_mergeable(s_sub, s_sup, &mut ctx));
+
+        algo.mark_predecessor_merged_extension_on_node(n_sub, &mut ctx);
+        assert!(
+            !algo.is_individual_successor_link_cardinality_mergeable(s_sub, s_sup, &mut ctx),
+            "node carrying structural predecessor-merged extension link must not be cardinality-merged"
+        );
+    }
+
 }
