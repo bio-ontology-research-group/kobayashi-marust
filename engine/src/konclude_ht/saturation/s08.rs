@@ -5112,11 +5112,10 @@ mod tests {
         count: Cint64,
         creation_role: RoleId,
     ) -> SaturationSuccessorDataId {
-        let creation_role_linker = ctx.process_context_mut().intern_creation_role_link(
-            creation_role,
-            false,
-            super::super::satellites::CompactCreationRoleLinks::NONE,
-        );
+        let creation_role_linker = ctx.process_context_mut().creation_role_list_from(&[NegLink {
+            target: creation_role,
+            negated: false,
+        }]);
         let mut data = SaturationSuccessorData::new();
         data.set_successor_individual_node(node)
             .set_successor_count(count)
