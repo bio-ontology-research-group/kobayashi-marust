@@ -3392,10 +3392,16 @@ fn classify_with_evidence_inner(
         // answer with every axiom is one of the source.
         // An inconsistent rewrite says nothing; the second choice of atoms
         // (class atoms first) is then tried once.
+        // Skip all idle-rule shortcuts when HT certification or the certified
+        // rules route (`KM_RULES_ROUTE_FIRST`, `KM_RULES_LEAN_CERT`,
+        // `KM_RULES_INERT_CERT`, etc.) is requested so the rules worker and
+        // its certificates are not bypassed.
+        let skip_idle_rules = crate::tableau::ht_lean_certification_requested()
+            || rules_route_first_requested(|key| std::env::var_os(key));
         let mut tried: Option<String> = None;
         let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
-            if !schedule_is_automatic {
+            if !schedule_is_automatic || skip_idle_rules {
                 break;
             }
             let Some((rule_free, fresh_class)) =
@@ -3458,7 +3464,7 @@ fn classify_with_evidence_inner(
         // superclass or becomes unsatisfiable in `S'`).
         if schedule_is_automatic
             && !single_run_idle_attempted
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rules
             && crate::frontend::lenient::enabled()
             && crate::frontend::conformance::tolerate::full_repair()
             && source.contains("ObjectOneOf")
@@ -3550,7 +3556,7 @@ fn classify_with_evidence_inner(
         // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
         if schedule_is_automatic
             && !single_run_idle_attempted
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rules
         {
             if let Some((weak_src, strong0_src, fresh0_class)) =
                 crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
