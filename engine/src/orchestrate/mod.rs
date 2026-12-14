@@ -5997,11 +5997,51 @@ fn finite_cover_evidence(
 }
 
 fn map_engine_out_to_evidence(
+    out: EngineOut,
+    meta: &frontend_run::Meta,
+    retain_grouped_output: bool,
+    consistency_certified: bool,
+    timing: bool,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    map_engine_out_to_evidence_inner(
+        out,
+        meta,
+        retain_grouped_output,
+        consistency_certified,
+        timing,
+        true,
+    )
+}
+
+/// Partial lower-bound projection for `anytime::to_answer`: never claims
+/// `consistent: true` (the caller overwrites `consistent: None, complete: false`
+/// unless an inconsistency is proved), so the complete-worker probe coverage
+/// guard does not apply here while unsatisfiable probes still certify
+/// inconsistency and internal probe names remain stripped.
+pub(super) fn map_partial_engine_out_to_evidence(
+    out: EngineOut,
+    meta: &frontend_run::Meta,
+    retain_grouped_output: bool,
+    consistency_certified: bool,
+    timing: bool,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    map_engine_out_to_evidence_inner(
+        out,
+        meta,
+        retain_grouped_output,
+        consistency_certified,
+        timing,
+        false,
+    )
+}
+
+fn map_engine_out_to_evidence_inner(
     mut out: EngineOut,
     meta: &frontend_run::Meta,
     retain_grouped_output: bool,
     consistency_certified: bool,
     timing: bool,
+    require_probe_coverage: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
     // Publication coverage guard (docs/ROUTING.md, "Publication coverage
     // guard"): a worker answer that has no row for some declared class has
@@ -6029,18 +6069,20 @@ fn map_engine_out_to_evidence(
     // must emit a subject row for every probe when claiming consistency. If any
     // worker omitted a probe (e.g. treated it as internal), refuse to publish
     // rather than risk an unsound `consistent: true`.
-    if meta.profile.inert_role_abox_probe_candidate && !out.inconsistent {
-        if let Some(missing) = undeclared_coverage(&out, &meta.asserted_classes) {
-            if timing {
-                eprintln!(
-                    "KM_TIMING probe coverage guard fired: worker answer omits {} inert-role ABox probe(s)",
+    if require_probe_coverage {
+        if meta.profile.inert_role_abox_probe_candidate && !out.inconsistent {
+            if let Some(missing) = undeclared_coverage(&out, &meta.asserted_classes) {
+                if timing {
+                    eprintln!(
+                        "KM_TIMING probe coverage guard fired: worker answer omits {} inert-role ABox probe(s)",
+                        missing.len()
+                    );
+                }
+                return Err(OrchestrateError::OutOfFragment(format!(
+                    "inert-role ABox probe guard: the worker answer omits {} internal ABox consistency probe(s)",
                     missing.len()
-                );
+                )));
             }
-            return Err(OrchestrateError::OutOfFragment(format!(
-                "inert-role ABox probe guard: the worker answer omits {} internal ABox consistency probe(s)",
-                missing.len()
-            )));
         }
     }
     // Certified classification: the audit maps the checked rows with the
