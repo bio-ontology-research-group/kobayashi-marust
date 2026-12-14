@@ -384,22 +384,24 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             }
                         }
                         if needs_link_or_card_bump {
-                            // If `anc_sat_node` already has an active non-extension
-                            // link under `inv_creation_role` to `*indi_proc_sat_node`
-                            // at `succ_count >= anc_succ_count`, that link came from
-                            // `anc_sat_node`'s own label/assertions (which every
-                            // copy-dependent inherited in `L(anc_sat_node)`). Skip
-                            // adding a redundant extension link so `extension = false`
-                            // is preserved and copy-dependents remain sufficient.
-                            let already_covered_by_own_non_ext_link = self
-                                .has_active_non_extension_linked_successor(
+                            // If `anc_sat_node` already has an active linked
+                            // successor under `inv_creation_role` to `*indi_proc_sat_node`
+                            // at `succ_count >= anc_succ_count`, then either that link
+                            // came from `anc_sat_node`'s own label/ALL/functional rules
+                            // (which every copy-dependent inherits in `L(anc_sat_node)`)
+                            // or `anc_sat_node` already carries `has_predecessor_merged_extension_link`.
+                            // Skip adding a redundant extension link and avoid marking
+                            // copy-dependents insufficient for a no-op merge.
+                            let already_covered_by_own_link = calc_alg_context
+                                .process_context()
+                                .linked_role_successor_hash_has_active_linked_successor(
                                     anc_linked_succ_hash,
                                     inv_creation_role,
                                     *indi_proc_sat_node,
+                                    None,
                                     anc_succ_count,
-                                    calc_alg_context,
                                 );
-                            let already_all_resolved = if already_covered_by_own_non_ext_link {
+                            let already_all_resolved = if already_covered_by_own_link {
                                 None
                             } else {
                                 self.try_bump_already_all_resolved_extension_successor(
@@ -421,7 +423,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             for inv_creation_super_role_it in inv_creation_super_roles {
                                 let creation_super_role = inv_creation_super_role_it.target;
                                 if !inv_creation_super_role_it.negated {
-                                    if !already_covered_by_own_non_ext_link
+                                    if !already_covered_by_own_link
                                         && already_all_resolved.is_none()
                                     {
                                         calc_alg_context
@@ -479,7 +481,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     calc_alg_context,
                                 );
                             }
-                            if !already_covered_by_own_non_ext_link {
+                            if !already_covered_by_own_link {
                                 self.mark_predecessor_merged_extension_on_node(
                                     anc_sat_node,
                                     calc_alg_context,
@@ -607,39 +609,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             );
         }
         Some(card_raised)
-    }
-
-    fn has_active_non_extension_linked_successor(
-        &self,
-        linked_succ_hash: LinkedRoleSaturationSuccessorHashId,
-        role: RoleId,
-        succ_node: SatNodeId,
-        link_count: Cint64,
-        calc_alg_context: &CalculationAlgorithmContextBase,
-    ) -> bool {
-        if linked_succ_hash.is_none() || role.is_none() || succ_node.is_none() {
-            return false;
-        }
-        let pc = calc_alg_context.process_context();
-        let role_data = pc
-            .linked_role_sat_succ_hash(linked_succ_hash)
-            .get_linked_role_successor_data(role);
-        if role_data.is_none() {
-            return false;
-        }
-        let succ_key = pc.sat_node(succ_node).get_individual_id();
-        let Some(&succ_data) = pc
-            .linked_role_sat_succ_data(role_data)
-            .get_successor_node_data_map()
-            .get(&succ_key)
-        else {
-            return false;
-        };
-        if succ_data.is_none() {
-            return false;
-        }
-        let succ = pc.sat_succ_data(succ_data);
-        !succ.extension && succ.active_count >= 1 && succ.succ_count >= link_count
     }
 
     pub(super) fn has_predecessor_merged_extension_link(
