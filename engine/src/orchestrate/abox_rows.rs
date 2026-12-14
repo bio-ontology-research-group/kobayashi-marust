@@ -561,7 +561,28 @@ pub(super) fn from_exported_model(
     let mut neg_role_assertions: Vec<(String, usize, usize)> = Vec::new();
     let mut irrefl_roles: HashSet<String> = HashSet::new();
     let mut asym_roles: HashSet<String> = HashSet::new();
-    let mut disjoint_role_groups: Vec<Vec<String>> = Vec::new();
+    // `(r1, r2, opposite)`: if `opposite` is false, `r1(x, y) ∧ r2(x, y) → ⊥`;
+    // if `opposite` is true, `r1(x, y) ∧ r2(y, x) → ⊥`.
+    let mut disjoint_role_pairs: HashSet<(String, String, bool)> = HashSet::new();
+    fn insert_disjoint_role_pair(
+        pairs: &mut HashSet<(String, String, bool)>,
+        asym: &mut HashSet<String>,
+        r1: String,
+        inv1: bool,
+        r2: String,
+        inv2: bool,
+    ) {
+        let opposite = inv1 != inv2;
+        if r1 == r2 {
+            if opposite {
+                asym.insert(r1);
+            }
+        } else if r1 <= r2 {
+            pairs.insert((r1, r2, opposite));
+        } else {
+            pairs.insert((r2, r1, opposite));
+        }
+    }
     let mut func_obj_roles: HashSet<String> = HashSet::new();
     let mut inv_func_obj_roles: HashSet<String> = HashSet::new();
     let mut func_data_props: HashSet<String> = HashSet::new();
@@ -788,8 +809,16 @@ pub(super) fn from_exported_model(
                                 })
                             {
                                 if lhs_iri == OWL_THING_IRI {
-                                    if let Some(r) = c_args[1].as_atom() {
-                                        func_obj_roles.insert(resolve_role_short(r));
+                                    match c_args[1] {
+                                        Node::Atom(r) => {
+                                            func_obj_roles.insert(resolve_role_short(r));
+                                        }
+                                        Node::List("ObjectInverseOf", r_args) => {
+                                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                                                inv_func_obj_roles.insert(resolve_role_short(r));
+                                            }
+                                        }
+                                        _ => {}
                                     }
                                 }
                             }
@@ -935,13 +964,33 @@ pub(super) fn from_exported_model(
                 _ => {}
             },
             "DisjointObjectProperties" if plain.len() >= 2 => {
-                let grp: Vec<String> = plain
-                    .iter()
-                    .filter_map(|n| n.as_atom())
-                    .map(&resolve_role_short)
-                    .collect();
-                if grp.len() >= 2 {
-                    disjoint_role_groups.push(grp);
+                let mut grp: Vec<(String, bool)> = Vec::new();
+                for n in &plain {
+                    let entry = match n {
+                        Node::Atom(r) => Some((resolve_role_short(r), false)),
+                        Node::List("ObjectInverseOf", r_args) => r_args
+                            .first()
+                            .and_then(Node::as_atom)
+                            .map(|r| (resolve_role_short(r), true)),
+                        _ => None,
+                    };
+                    if let Some(pair) = entry {
+                        if !grp.contains(&pair) {
+                            grp.push(pair);
+                        }
+                    }
+                }
+                for i in 0..grp.len() {
+                    for j in (i + 1)..grp.len() {
+                        insert_disjoint_role_pair(
+                            &mut disjoint_role_pairs,
+                            &mut asym_roles,
+                            grp[i].0.clone(),
+                            grp[i].1,
+                            grp[j].0.clone(),
+                            grp[j].1,
+                        );
+                    }
                 }
             }
             "FunctionalObjectProperty" if !plain.is_empty() => {
@@ -1006,13 +1055,37 @@ pub(super) fn from_exported_model(
                 }
             }
             "ObjectPropertyDomain" if plain.len() == 2 => {
-                if let (Some(r), Some(c)) = (plain[0].as_atom(), plain[1].as_atom()) {
-                    obj_domains.push((resolve_role_short(r), resolve_class_iri(c)));
+                if let Some(c) = plain[1].as_atom() {
+                    let c_iri = resolve_class_iri(c);
+                    match plain[0] {
+                        Node::Atom(r) => {
+                            obj_domains.push((resolve_role_short(r), c_iri));
+                        }
+                        Node::List("ObjectInverseOf", r_args) => {
+                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                                // `domain(r⁻) = C` is identical to `range(r) = C`.
+                                obj_ranges.push((resolve_role_short(r), c_iri));
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
             "ObjectPropertyRange" if plain.len() == 2 => {
-                if let (Some(r), Some(c)) = (plain[0].as_atom(), plain[1].as_atom()) {
-                    obj_ranges.push((resolve_role_short(r), resolve_class_iri(c)));
+                if let Some(c) = plain[1].as_atom() {
+                    let c_iri = resolve_class_iri(c);
+                    match plain[0] {
+                        Node::Atom(r) => {
+                            obj_ranges.push((resolve_role_short(r), c_iri));
+                        }
+                        Node::List("ObjectInverseOf", r_args) => {
+                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                                // `range(r⁻) = C` is identical to `domain(r) = C`.
+                                obj_domains.push((resolve_role_short(r), c_iri));
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
             "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
@@ -2199,7 +2272,7 @@ pub(super) fn from_exported_model(
 
         // Multi-role body clauses: functionality / at-most-N / disjoint / asymmetric / chain
         if body_roles.len() >= 2 {
-            // Disjoint / asymmetric 2-role clash: `[r1(x, y), r2(x, y)] -> []` or `[r(x, y), r(y, x)] -> []`
+            // Disjoint / asymmetric 2-role clash: `[r1(x, y), r2(x, y)] -> []` or `[r1(x, y), r2(y, x)] -> []`
             if body_roles.len() == 2 && body.len() == 2 && head.is_empty() {
                 let (r1, s1, t1) = body_roles[0];
                 let (r2, s2, t2) = body_roles[1];
@@ -2208,10 +2281,24 @@ pub(super) fn from_exported_model(
                 let (x1, y1) = if inv1 { (t1, s1) } else { (s1, t1) };
                 let (x2, y2) = if inv2 { (t2, s2) } else { (s2, t2) };
                 if x1 == x2 && y1 == y2 {
-                    disjoint_role_groups.push(vec![rs1, rs2]);
+                    insert_disjoint_role_pair(
+                        &mut disjoint_role_pairs,
+                        &mut asym_roles,
+                        rs1,
+                        false,
+                        rs2,
+                        false,
+                    );
                     continue;
-                } else if x1 == y2 && y1 == x2 && rs1 == rs2 {
-                    asym_roles.insert(rs1);
+                } else if x1 == y2 && y1 == x2 {
+                    insert_disjoint_role_pair(
+                        &mut disjoint_role_pairs,
+                        &mut asym_roles,
+                        rs1,
+                        false,
+                        rs2,
+                        true,
+                    );
                     continue;
                 }
             }
@@ -3268,50 +3355,51 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        if !disjoint_role_groups.is_empty() {
+        if !disjoint_role_pairs.is_empty() {
             let mut edges_by_role: HashMap<&str, Vec<(usize, usize)>> = HashMap::new();
             for &(u, ref r, v) in &proved_edge_set {
                 if u < n_elems && v < n_elems {
                     edges_by_role.entry(r.as_str()).or_default().push((u, v));
                 }
             }
-            for grp in &disjoint_role_groups {
-                for i in 0..grp.len() {
-                    for j in (i + 1)..grp.len() {
-                        let e1 = edges_by_role
-                            .get(grp[i].as_str())
-                            .map(Vec::as_slice)
-                            .unwrap_or(&[]);
-                        let e2 = edges_by_role
-                            .get(grp[j].as_str())
-                            .map(Vec::as_slice)
-                            .unwrap_or(&[]);
-                        // Merging the two named ends that keep the edges
-                        // `p(u1, v1)` and `q(u2, v2)` apart would make them
-                        // one edge of two disjoint properties. A loop at `x`
-                        // with an edge from or to `y` keeps `x` and `y` apart.
-                        for &(u1, v1) in e1 {
-                            for &(u2, v2) in e2 {
-                                if u1 == u2 && v1 != v2 {
-                                    diff.insert(pair_key(v1, v2));
-                                }
-                                if v1 == v2 && u1 != u2 {
-                                    diff.insert(pair_key(u1, u2));
-                                }
-                                if u1 == v2 && v1 == u2 && u1 != v1 {
-                                    diff.insert(pair_key(u1, v1));
-                                }
-                                for ((x, loop_x), (a, b)) in [((u1, v1), (u2, v2)), ((u2, v2), (u1, v1))] {
-                                    if x != loop_x {
-                                        continue;
-                                    }
-                                    if a == x && b != x {
-                                        diff.insert(pair_key(x, b));
-                                    }
-                                    if b == x && a != x {
-                                        diff.insert(pair_key(x, a));
-                                    }
-                                }
+            for (r1, r2, opposite) in &disjoint_role_pairs {
+                let e1 = edges_by_role
+                    .get(r1.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let e2 = edges_by_role
+                    .get(r2.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                // Merging the two named ends that keep the edges `p(u1, v1)`
+                // and `q(u2, v2)` (or `q⁻(v2, u2)` when `opposite`) apart
+                // would make them one edge of two disjoint properties. A loop
+                // at `x` with an edge from or to `y` keeps `x` and `y` apart.
+                for &(u1, v1) in e1 {
+                    for &(u2_raw, v2_raw) in e2 {
+                        let (u2, v2) = if *opposite {
+                            (v2_raw, u2_raw)
+                        } else {
+                            (u2_raw, v2_raw)
+                        };
+                        if u1 == u2 && v1 != v2 {
+                            diff.insert(pair_key(v1, v2));
+                        }
+                        if v1 == v2 && u1 != u2 {
+                            diff.insert(pair_key(u1, u2));
+                        }
+                        if u1 == v2 && v1 == u2 && u1 != v1 {
+                            diff.insert(pair_key(u1, v1));
+                        }
+                        for ((x, loop_x), (a, b)) in [((u1, v1), (u2, v2)), ((u2, v2), (u1, v1))] {
+                            if x != loop_x {
+                                continue;
+                            }
+                            if a == x && b != x {
+                                diff.insert(pair_key(x, b));
+                            }
+                            if b == x && a != x {
+                                diff.insert(pair_key(x, a));
                             }
                         }
                     }
@@ -3897,16 +3985,13 @@ pub(super) fn from_exported_model(
                         return horn_clash!();
                     }
                 }
-                for grp in &disjoint_role_groups {
-                    for i in 0..grp.len() {
-                        for j in (i + 1)..grp.len() {
-                            for &(s, ref r, t) in &active_edges {
-                                if r == &grp[i]
-                                    && edge_exists(s, &grp[j], t, &full_e_set, &active_edges)
-                                {
-                                    return horn_clash!();
-                                }
-                            }
+                for (r1, r2, opposite) in &disjoint_role_pairs {
+                    for &(s, ref r, t) in &active_edges {
+                        let (es, et) = if *opposite { (t, s) } else { (s, t) };
+                        if (r == r1 && edge_exists(es, r2, et, &full_e_set, &active_edges))
+                            || (r == r2 && edge_exists(es, r1, et, &full_e_set, &active_edges))
+                        {
+                            return horn_clash!();
                         }
                     }
                 }
