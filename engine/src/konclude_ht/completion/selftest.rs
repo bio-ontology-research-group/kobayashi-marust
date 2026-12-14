@@ -29171,7 +29171,9 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
     let mut env = build_env();
     let mut source = env.root;
     // Leaf-only PRF_SATURATIONBLOCKINGCACHED (without successor-creation block):
-    // created successors must NOT inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED.
+    // unrestricted `∃`-successors (and sole-neighbor forward-only functional
+    // `∃`-successors) inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED, while
+    // reverse-functional `∃`-successors and `≥2` distinct successors do NOT.
     env.ctx
         .process_context_mut()
         .node_mut(source)
@@ -29182,8 +29184,17 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         r.set_role_tag(9101);
         env.ctx.ontology_arenas_mut().alloc_role(r)
     };
+    let role_rev_f = {
+        let mut r = Role::new();
+        r.set_role_tag(9102).set_inverse_functional(true);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
     let role_linker = [NegLink {
         target: role_r,
+        negated: false,
+    }];
+    let rev_f_linker = [NegLink {
+        target: role_rev_f,
         negated: false,
     }];
     let concept_linker = [NegLink {
@@ -29191,7 +29202,7 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         negated: false,
     }];
 
-    let succ_leaf = env.algo.create_successor_individual(
+    let succ_leaf_unrestricted = env.algo.create_successor_individual(
         &mut source,
         ConDescId::NONE,
         &role_linker,
@@ -29203,12 +29214,32 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         &mut env.ctx,
     );
     assert!(
-        !node_has_flags(
+        node_has_flags(
             &env,
-            succ_leaf,
+            succ_leaf_unrestricted,
             IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
         ),
-        "leaf-only PRF_SATURATIONBLOCKINGCACHED must not stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED"
+        "leaf-only PRF_SATURATIONBLOCKINGCACHED must stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED on unrestricted ∃-successors"
+    );
+
+    let succ_leaf_rev_f = env.algo.create_successor_individual(
+        &mut source,
+        ConDescId::NONE,
+        &rev_f_linker,
+        role_rev_f,
+        &concept_linker,
+        false,
+        TrackPointId::NONE,
+        SatNodeId::NONE,
+        &mut env.ctx,
+    );
+    assert!(
+        !node_has_flags(
+            &env,
+            succ_leaf_rev_f,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        ),
+        "leaf-only PRF_SATURATIONBLOCKINGCACHED must NOT stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED on reverse-functional ∃-successors"
     );
 
     let mut distinct_leaf = Vec::new();
