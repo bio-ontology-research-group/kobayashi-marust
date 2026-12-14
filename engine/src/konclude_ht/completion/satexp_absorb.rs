@@ -149,18 +149,38 @@ pub(crate) fn parent_is_live_sat_cached(parent_flags: Cint64) -> bool {
 /// 1. ontologies that never invoke unabsorbed-successor checks pay zero cost;
 /// 2. unrestricted roles (e.g. `part_of`, `has_part`) resolve in O(1) with zero
 ///    heap allocations and zero concept-label scans;
-/// 3. any forward or reverse functional super-role, or any at-most restriction
-///    on a forward super-role on `parent` or inverse super-role on `succ`,
-///    unblocks the successor eagerly.
+/// 3. forward-only unqualified functional roles (`Functional(S)` / `≤1 S.⊤`
+///    without any inverse-functional super-role or qualified/non-unit at-most)
+///    only unblock a freshly created `∃`-successor eagerly when `parent`
+///    already has `> 1` neighbors on that functional role (so `succ` could
+///    merge with an ancestor or sibling). When `succ` is the sole neighbor of
+///    `parent`, `apply_functional_rule` cannot fire any merge or clash without
+///    reading `succ`'s label, while later reusing `succ`
+///    (`try_extend_functional_successor_individual`) or merging two nodes
+///    (`merge_individual_node_into`, or `apply_atmost_rule` once `links.len() > 1`)
+///    abolishes `PRF_ANCESTORSATURATIONBLOCKINGCACHED`.
 #[derive(Clone, Debug)]
 struct RoleUnblockEntry {
     /// `role` or a forward super-role is functional (`≤1 S.⊤` on `parent`).
     forward_functional: bool,
+    /// A forward-functional constraint came from a negated super-role
+    /// (`role ⊑ S⁻`) whose inverse is not guaranteed to be installed as a
+    /// forward role bucket on `parent`; always unblock eagerly in that case.
+    forward_functional_untracked: bool,
     /// `role` or a forward super-role is inverse-functional, or an inverse
     /// super-role is functional (`≤1 S⁻.⊤` on `succ`).
     reverse_functional: bool,
+    /// Positive forward roles in `{role} ∪ forward_super_roles(role)` that are
+    /// functional or carry an unqualified `≤1 S.⊤` concept in the ontology.
+    /// Checked for `link_count > 1` on `parent` in `should_clear_for_some`.
+    forward_functional_roles: SmallVec<[RoleId; 2]>,
+    /// Roles in `{role} ∪ forward_super_roles(role)` that occur in at least one
+    /// non-functional (`n != 1` or qualified) at-most / negated at-least concept
+    /// anywhere in the ontology.
+    forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]>,
     /// Roles in `{role} ∪ forward_super_roles(role)` that occur in any at-most
-    /// or at-least concept anywhere in the ontology.
+    /// or at-least concept anywhere in the ontology (used by `apply_atleast_rule`
+    /// where `cardinality >= 2`).
     forward_all_atmost_roles: SmallVec<[RoleId; 2]>,
     /// Roles in `{inv(role)} ∪ inverse_super_roles(role)` that occur in any
     /// at-most or at-least concept anywhere in the ontology.
@@ -180,6 +200,8 @@ impl RoleAtmostUnblockIndex {
         let concept_count = onto.concept_count() as usize;
         let role_count = onto.role_count() as usize;
         let mut role_has_any_atmost = vec![false; role_count];
+        let mut role_has_non_functional_atmost = vec![false; role_count];
+        let mut role_has_functional_atmost = vec![false; role_count];
         for cid_raw in 0..onto.concept_count() {
             let cid = ConceptId::new(cid_raw);
             let c = onto.concept(cid);
@@ -188,38 +210,76 @@ impl RoleAtmostUnblockIndex {
                 let r = c.get_role();
                 if r.is_some() && r.index() < role_count {
                     role_has_any_atmost[r.index()] = true;
+                    let is_func = if code == CCATMOST {
+                        atmost_is_functional_rule(onto, cid, false)
+                    } else {
+                        atmost_is_functional_rule(onto, cid, true)
+                    };
+                    if is_func {
+                        role_has_functional_atmost[r.index()] = true;
+                    } else {
+                        role_has_non_functional_atmost[r.index()] = true;
+                    }
                 }
             }
         }
         let mut entries = Vec::with_capacity(role_count);
+        let push_role_unique = |vec: &mut SmallVec<[RoleId; 2]>, r: RoleId| {
+            if r.is_some() && r.index() < role_count && !vec.contains(&r) {
+                vec.push(r);
+            }
+        };
         for rid_raw in 0..onto.role_count() {
             let role = RoleId::new(rid_raw);
             let r_obj = onto.role(role);
             let mut forward_functional = r_obj.is_functional();
+            let mut forward_functional_untracked = false;
             let mut reverse_functional = r_obj.is_inverse_functional();
+            let mut forward_functional_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
+            let mut forward_non_functional_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
             let mut forward_all_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
             let mut reverse_atmost_roles: SmallVec<[RoleId; 2]> = SmallVec::new();
 
-            let mut push_forward = |r: RoleId| {
-                if r.is_some()
-                    && r.index() < role_count
-                    && role_has_any_atmost[r.index()]
-                    && !forward_all_atmost_roles.contains(&r)
-                {
-                    forward_all_atmost_roles.push(r);
-                }
-            };
-            let mut push_reverse = |r: RoleId| {
-                if r.is_some()
-                    && r.index() < role_count
-                    && role_has_any_atmost[r.index()]
-                    && !reverse_atmost_roles.contains(&r)
-                {
-                    reverse_atmost_roles.push(r);
+            let record_forward =
+                |r: RoleId,
+                 positive_installed: bool,
+                 all_atmost: &mut SmallVec<[RoleId; 2]>,
+                 non_func_atmost: &mut SmallVec<[RoleId; 2]>,
+                 func_roles: &mut SmallVec<[RoleId; 2]>,
+                 untracked: &mut bool| {
+                    if r.is_some() && r.index() < role_count {
+                        if role_has_any_atmost[r.index()] {
+                            push_role_unique(all_atmost, r);
+                        }
+                        if role_has_non_functional_atmost[r.index()] {
+                            push_role_unique(non_func_atmost, r);
+                        }
+                        if role_has_functional_atmost[r.index()] {
+                            if positive_installed {
+                                push_role_unique(func_roles, r);
+                            } else {
+                                *untracked = true;
+                            }
+                        }
+                    }
+                };
+            let record_reverse = |r: RoleId, rev_atmost: &mut SmallVec<[RoleId; 2]>| {
+                if r.is_some() && r.index() < role_count && role_has_any_atmost[r.index()] {
+                    push_role_unique(rev_atmost, r);
                 }
             };
 
-            push_forward(role);
+            if r_obj.is_functional() {
+                push_role_unique(&mut forward_functional_roles, role);
+            }
+            record_forward(
+                role,
+                true,
+                &mut forward_all_atmost_roles,
+                &mut forward_non_functional_atmost_roles,
+                &mut forward_functional_roles,
+                &mut forward_functional_untracked,
+            );
             let inv = r_obj.get_inverse_role();
             if inv.is_some() {
                 let inv_obj = onto.role(inv);
@@ -228,19 +288,28 @@ impl RoleAtmostUnblockIndex {
                 }
                 if inv_obj.is_inverse_functional() {
                     forward_functional = true;
+                    push_role_unique(&mut forward_functional_roles, role);
                 }
-                push_reverse(inv);
+                record_reverse(inv, &mut reverse_atmost_roles);
             }
             for sr in r_obj.get_indirect_super_role_list() {
                 if !sr.negated {
                     let sr_obj = onto.role(sr.target);
                     if sr_obj.is_functional() {
                         forward_functional = true;
+                        push_role_unique(&mut forward_functional_roles, sr.target);
                     }
                     if sr_obj.is_inverse_functional() {
                         reverse_functional = true;
                     }
-                    push_forward(sr.target);
+                    record_forward(
+                        sr.target,
+                        true,
+                        &mut forward_all_atmost_roles,
+                        &mut forward_non_functional_atmost_roles,
+                        &mut forward_functional_roles,
+                        &mut forward_functional_untracked,
+                    );
                     let sr_inv = sr_obj.get_inverse_role();
                     if sr_inv.is_some() {
                         let sr_inv_obj = onto.role(sr_inv);
@@ -249,39 +318,54 @@ impl RoleAtmostUnblockIndex {
                         }
                         if sr_inv_obj.is_inverse_functional() {
                             forward_functional = true;
+                            push_role_unique(&mut forward_functional_roles, sr.target);
                         }
-                        push_reverse(sr_inv);
+                        record_reverse(sr_inv, &mut reverse_atmost_roles);
                     }
                 } else {
                     // `role ⊑ sr.target⁻`: `sr.target` functional constrains
                     // `succ` (`reverse_functional`), while `sr.target`
                     // inverse-functional makes `sr.target⁻` functional on
                     // `parent` (`forward_functional`). Any named inverse of
-                    // `sr.target` is a forward super-role of `role`.
+                    // `sr.target` is a forward super-role of `role`, though it
+                    // need not be installed on `parent` unless also listed as
+                    // a positive super-role, so mark it untracked.
                     let sr_obj = onto.role(sr.target);
                     if sr_obj.is_functional() {
                         reverse_functional = true;
                     }
                     if sr_obj.is_inverse_functional() {
                         forward_functional = true;
+                        forward_functional_untracked = true;
                     }
-                    push_reverse(sr.target);
+                    record_reverse(sr.target, &mut reverse_atmost_roles);
                     let sr_inv = sr_obj.get_inverse_role();
                     if sr_inv.is_some() {
                         let sr_inv_obj = onto.role(sr_inv);
                         if sr_inv_obj.is_functional() {
                             forward_functional = true;
+                            forward_functional_untracked = true;
                         }
                         if sr_inv_obj.is_inverse_functional() {
                             reverse_functional = true;
                         }
-                        push_forward(sr_inv);
+                        record_forward(
+                            sr_inv,
+                            false,
+                            &mut forward_all_atmost_roles,
+                            &mut forward_non_functional_atmost_roles,
+                            &mut forward_functional_roles,
+                            &mut forward_functional_untracked,
+                        );
                     }
                 }
             }
             entries.push(RoleUnblockEntry {
                 forward_functional,
+                forward_functional_untracked,
                 reverse_functional,
+                forward_functional_roles,
+                forward_non_functional_atmost_roles,
                 forward_all_atmost_roles,
                 reverse_atmost_roles,
             });
@@ -310,7 +394,38 @@ impl RoleAtmostUnblockIndex {
                 .unwrap_or(false)
     }
 
-    fn should_clear_for_role(
+    pub(crate) fn should_clear_for_some(
+        &self,
+        pc: &ProcessContext,
+        onto: &OntologyArenas,
+        parent: NodeId,
+        succ: NodeId,
+        role: RoleId,
+    ) -> bool {
+        let Some(entry) = self.entries.get(role.index()) else {
+            return false;
+        };
+        if entry.reverse_functional || entry.forward_functional_untracked {
+            return true;
+        }
+        if node_has_multiple_role_successors(pc, parent, &entry.forward_functional_roles) {
+            return true;
+        }
+        if entry.forward_non_functional_atmost_roles.is_empty()
+            && entry.reverse_atmost_roles.is_empty()
+        {
+            return false;
+        }
+        label_has_atmost_for_roles(
+            pc,
+            onto,
+            parent,
+            &entry.forward_non_functional_atmost_roles,
+            true,
+        ) || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
+    }
+
+    pub(crate) fn should_clear_for_atleast(
         &self,
         pc: &ProcessContext,
         onto: &OntologyArenas,
@@ -327,40 +442,38 @@ impl RoleAtmostUnblockIndex {
         if entry.forward_all_atmost_roles.is_empty() && entry.reverse_atmost_roles.is_empty() {
             return false;
         }
-        label_has_atmost_for_roles(pc, onto, parent, &entry.forward_all_atmost_roles)
-            || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles)
-    }
-
-    pub(crate) fn should_clear_for_some(
-        &self,
-        pc: &ProcessContext,
-        onto: &OntologyArenas,
-        parent: NodeId,
-        succ: NodeId,
-        role: RoleId,
-    ) -> bool {
-        self.should_clear_for_role(pc, onto, parent, succ, role)
-    }
-
-    pub(crate) fn should_clear_for_atleast(
-        &self,
-        pc: &ProcessContext,
-        onto: &OntologyArenas,
-        parent: NodeId,
-        succ: NodeId,
-        role: RoleId,
-    ) -> bool {
-        self.should_clear_for_role(pc, onto, parent, succ, role)
+        label_has_atmost_for_roles(pc, onto, parent, &entry.forward_all_atmost_roles, false)
+            || label_has_atmost_for_roles(pc, onto, succ, &entry.reverse_atmost_roles, false)
     }
 }
 
+/// `true` when `node`'s role-successor hash holds `> 1` neighbors on any role
+/// in `roles` (so a freshly installed successor is NOT the sole neighbor and
+/// could trigger a functional merge with an ancestor or sibling).
+fn node_has_multiple_role_successors(pc: &ProcessContext, node: NodeId, roles: &[RoleId]) -> bool {
+    if node.is_none() || roles.is_empty() {
+        return false;
+    }
+    let rsh = pc.node(node).use_reapply_role_succ_hash;
+    if rsh.is_none() {
+        return false;
+    }
+    let hash = &pc.role_succ_hash(rsh).role_successor_data_hash;
+    roles
+        .iter()
+        .any(|r| hash.get(r).is_some_and(|d| d.link_count > 1))
+}
+
 /// `true` when `node`'s concept label holds an at-most restriction (`≤n S.C` or
-/// `¬≥n S.C`) on any role in `roles`.
+/// `¬≥n S.C`) on any role in `roles`. When `non_functional_only` is true,
+/// unqualified `≤1 S` (`atmost_is_functional_rule`) is skipped because it is
+/// handled by the sole-neighbor check and deferred merge unblocking.
 fn label_has_atmost_for_roles(
     pc: &ProcessContext,
     onto: &OntologyArenas,
     node: NodeId,
     roles: &[RoleId],
+    non_functional_only: bool,
 ) -> bool {
     if node.is_none() || roles.is_empty() {
         return false;
@@ -381,6 +494,7 @@ fn label_has_atmost_for_roles(
         let code = concept.get_operator_code();
         if ((code == CCATMOST && !des.is_negated()) || (code == CCATLEAST && des.is_negated()))
             && roles.contains(&concept.get_role())
+            && (!non_functional_only || !atmost_is_functional_rule(onto, cid, des.is_negated()))
         {
             return true;
         }
@@ -485,7 +599,11 @@ mod tests {
     use super::super::super::model::substrate::Id;
 
     #[test]
-    fn role_atmost_unblock_index_unblocks_forward_only_functional_roles_eagerly() {
+    fn role_atmost_unblock_index_defers_sole_forward_functional_and_unblocks_multi_or_reverse() {
+        use super::super::super::process::satellites::{
+            ReapplyRoleSuccessorData, ReapplyRoleSuccessorHash,
+        };
+
         let mut onto = OntologyArenas::new();
         let mut f_role = Role::new();
         f_role.set_functional(true);
@@ -498,24 +616,63 @@ mod tests {
         });
         let r1 = onto.alloc_role(r1_role);
 
+        let mut rev_f_role = Role::new();
+        rev_f_role.set_inverse_functional(true);
+        let rev_f = onto.alloc_role(rev_f_role);
+
         let unrestricted = onto.alloc_role(Role::new());
 
         let mut pc = ProcessContext::new();
         let parent = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
         let succ = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
+        let rsh = pc.alloc_role_succ_hash(ReapplyRoleSuccessorHash::new(0));
+        pc.node_mut(parent).use_reapply_role_succ_hash = rsh;
+        pc.role_succ_hash_mut(rsh)
+            .role_successor_data_hash
+            .insert(
+                f,
+                ReapplyRoleSuccessorData {
+                    link_count: 1,
+                    ..Default::default()
+                },
+            );
 
         let idx = RoleAtmostUnblockIndex::build(&onto);
         assert!(
-            idx.should_clear_for_some(&pc, &onto, parent, succ, f),
-            "forward-only functional role must unblock eagerly"
+            !idx.should_clear_for_some(&pc, &onto, parent, succ, f),
+            "sole forward-only functional successor defers unblock"
         );
         assert!(
-            idx.should_clear_for_some(&pc, &onto, parent, succ, r1),
-            "sub-role of forward-only functional role must unblock eagerly"
+            !idx.should_clear_for_some(&pc, &onto, parent, succ, r1),
+            "sole sub-role of forward-only functional role defers unblock"
+        );
+        assert!(
+            idx.should_clear_for_atleast(&pc, &onto, parent, succ, f),
+            "at-least (>=2) on forward-functional role still unblocks eagerly"
+        );
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, rev_f),
+            "inverse-functional role always unblocks eagerly"
         );
         assert!(
             !idx.should_clear_for_some(&pc, &onto, parent, succ, unrestricted),
             "unrestricted role without functional or at-most super-roles stays O(1) false"
+        );
+
+        // Once parent has > 1 neighbor on `f` (e.g. an ancestor + fresh succ),
+        // unblock eagerly.
+        pc.role_succ_hash_mut(rsh)
+            .role_successor_data_hash
+            .get_mut(&f)
+            .unwrap()
+            .link_count = 2;
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, f),
+            "multi-neighbor forward-functional role must unblock eagerly"
+        );
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, r1),
+            "multi-neighbor sub-role of forward-functional role must unblock eagerly"
         );
     }
 }
