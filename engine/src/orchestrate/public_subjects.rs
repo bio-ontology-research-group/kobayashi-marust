@@ -117,4 +117,17 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
         assert_eq!(resolve(&concepts,&[0],&["B".into()]),Some(vec![]));
         assert_eq!(concepts,vec!["A","helper","B"]);assert_eq!(queries,vec![0,1,2]);
     }
+    #[test] fn append_unique_preserves_order_and_keeps_inert_probes() {
+        let _test_env = crate::test_env::read();
+        let mut names = vec!["A".to_string(), "__km_abox_probe_0".to_string()];
+        append_unique(
+            &mut names,
+            &[
+                "__km_abox_probe_0".to_string(),
+                "__km_abox_probe_1".to_string(),
+                "__km_abox_probe_1".to_string(),
+            ],
+        );
+        assert_eq!(names, vec!["A", "__km_abox_probe_0", "__km_abox_probe_1"]);
+    }
 }

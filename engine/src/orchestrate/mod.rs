@@ -7766,6 +7766,62 @@ mod tests {
     }
 
     #[test]
+    fn inert_role_probe_coverage_guard_rejects_omitted_probes_without_leaking_name() {
+        let _test_env = crate::test_env::read();
+        let mut meta = super::frontend_run::Meta::default();
+        meta.iri_map.insert("A".into(), "http://example.org/#A".into());
+        meta.named = vec!["A".into()];
+        meta.declared = vec!["A".into()];
+        meta.asserted_classes = vec!["__km_abox_probe_0".into()];
+        meta.profile.inert_role_abox_probe_candidate = true;
+
+        for pair_form in [false, true] {
+            let mut out = super::EngineOut {
+                pair_form,
+                ..Default::default()
+            };
+            out.subsumptions.insert("A".into(), vec![]);
+            let err = super::map_engine_out_to_evidence(out, &meta, false, true, false)
+                .expect_err("complete publication must refuse worker output omitting ABox probes");
+            let msg = err.to_string();
+            assert!(
+                msg.contains("inert-role ABox probe guard"),
+                "unexpected error message (pair_form={pair_form}): {msg}"
+            );
+            assert!(
+                !msg.contains("__km_abox_probe_"),
+                "probe coverage guard must never leak internal probe names: {msg}"
+            );
+        }
+
+        // Partial anytime projection never claims consistency, so it allows
+        // omitted probes while still converting bottom-marked probes into
+        // inconsistency without leaking probe names.
+        let mut partial_ok = super::EngineOut {
+            pair_form: true,
+            ..Default::default()
+        };
+        partial_ok.subsumptions.insert("A".into(), vec![]);
+        let ev = super::map_partial_engine_out_to_evidence(partial_ok, &meta, false, true, false)
+            .expect("partial anytime projection must not trip the complete probe guard");
+        assert!(ev.classification.consistent);
+
+        let mut partial_incons = super::EngineOut {
+            pair_form: true,
+            ..Default::default()
+        };
+        partial_incons
+            .subsumptions
+            .insert("__km_abox_probe_0".into(), vec!["owl:Nothing".into()]);
+        let ev_inc =
+            super::map_partial_engine_out_to_evidence(partial_incons, &meta, false, true, false)
+                .expect("partial bottom probe must certify inconsistency");
+        assert!(!ev_inc.classification.consistent);
+        assert!(ev_inc.classification.subsumptions.is_empty());
+        assert!(ev_inc.classification.unsatisfiable.is_empty());
+    }
+
+    #[test]
     fn only_registered_rewrites_skip_revalidation_and_only_while_registered() {
         let _test_env = crate::test_env::write();
         let user = super::tmpfile::TempPath::new("-user.ofn");
