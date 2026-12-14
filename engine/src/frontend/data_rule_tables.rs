@@ -82,39 +82,76 @@ fn is_obj_prop_expr(node: &Node<'_>) -> bool {
     }
 }
 
-fn polarity(node: &Node<'_>) -> Pol {
+fn parse_data_one_of_literals(node: &Node<'_>) -> Option<Vec<String>> {
+    let Node::List("DataOneOf", raw) = node else { return None };
+    let args = strip_annotations(raw);
+    if args.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let (lit, used) = glue_literal(&args, i)?;
+        out.push(lit);
+        i += used;
+        if out.len() > 32 {
+            return None;
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+fn polarity(
+    node: &Node<'_>,
+    names: &Names,
+    relevant: &BTreeSet<String>,
+    extra_rows: &mut Vec<(String, String)>,
+) -> Pol {
     let Node::List(kind, raw) = node else { return Pol::Stable };
     let args = strip_annotations(raw);
     match *kind {
         "ObjectIntersectionOf" | "ObjectUnionOf" if !args.is_empty() => {
-            args.iter().fold(Pol::Stable, |p, n| join(p, polarity(n)))
+            args.iter().fold(Pol::Stable, |p, n| join(p, polarity(n, names, relevant, extra_rows)))
         }
-        "ObjectComplementOf" if args.len() == 1 => flip(polarity(args[0])),
+        "ObjectComplementOf" if args.len() == 1 => {
+            flip(polarity(args[0], names, relevant, extra_rows))
+        }
         "ObjectSomeValuesFrom" | "ObjectAllValuesFrom"
             if args.len() == 2 && is_obj_prop_expr(args[0]) =>
         {
-            polarity(args[1])
+            polarity(args[1], names, relevant, extra_rows)
         }
         "ObjectMinCardinality"
             if (args.len() == 2 || args.len() == 3)
                 && args[0].as_atom().is_some()
                 && is_obj_prop_expr(args[1]) =>
         {
-            args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable)
+            args.get(2)
+                .map(|n| polarity(n, names, relevant, extra_rows))
+                .unwrap_or(Pol::Stable)
         }
         "ObjectMaxCardinality"
             if (args.len() == 2 || args.len() == 3)
                 && args[0].as_atom().is_some()
                 && is_obj_prop_expr(args[1]) =>
         {
-            flip(args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable))
+            flip(
+                args.get(2)
+                    .map(|n| polarity(n, names, relevant, extra_rows))
+                    .unwrap_or(Pol::Stable),
+            )
         }
         "ObjectExactCardinality"
             if (args.len() == 2 || args.len() == 3)
                 && args[0].as_atom().is_some()
                 && is_obj_prop_expr(args[1]) =>
         {
-            if args.get(2).map(|n| polarity(n)).unwrap_or(Pol::Stable) == Pol::Stable {
+            if args
+                .get(2)
+                .map(|n| polarity(n, names, relevant, extra_rows))
+                .unwrap_or(Pol::Stable)
+                == Pol::Stable
+            {
                 Pol::Stable
             } else {
                 Pol::Mixed
@@ -129,22 +166,75 @@ fn polarity(node: &Node<'_>) -> Pol {
         "ObjectOneOf" if !args.is_empty() && args.iter().all(|n| n.as_atom().is_some()) => {
             Pol::Stable
         }
-        "DataSomeValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => Pol::Down,
-        "DataHasValue" if args.len() >= 2 && args[0].as_atom().is_some() => Pol::Down,
+        "DataSomeValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => {
+            let prop_iri = names.full(args[0].as_atom().unwrap());
+            if !relevant.contains(&prop_iri) {
+                Pol::Stable
+            } else if let Some(lits) = parse_data_one_of_literals(args[1]) {
+                for lit in lits {
+                    extra_rows.push((prop_iri.clone(), lit));
+                }
+                Pol::Stable
+            } else {
+                Pol::Down
+            }
+        }
+        "DataHasValue" if args.len() >= 2 && args[0].as_atom().is_some() => {
+            let prop_iri = names.full(args[0].as_atom().unwrap());
+            if !relevant.contains(&prop_iri) {
+                Pol::Stable
+            } else if let Some((lit, used)) = glue_literal(&args, 1) {
+                if 1 + used == args.len() {
+                    extra_rows.push((prop_iri, lit));
+                    Pol::Stable
+                } else {
+                    Pol::Mixed
+                }
+            } else {
+                Pol::Mixed
+            }
+        }
         "DataMinCardinality"
             if (args.len() == 2 || args.len() == 3)
                 && args[0].as_atom().is_some()
                 && args[1].as_atom().is_some() =>
         {
-            if args[0].as_atom() == Some("0") { Pol::Stable } else { Pol::Down }
+            if args[0].as_atom() == Some("0")
+                || !relevant.contains(&names.full(args[1].as_atom().unwrap()))
+            {
+                Pol::Stable
+            } else {
+                Pol::Down
+            }
         }
-        "DataAllValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => Pol::Up,
+        "DataAllValuesFrom" if args.len() == 2 && args[0].as_atom().is_some() => {
+            if !relevant.contains(&names.full(args[0].as_atom().unwrap())) {
+                Pol::Stable
+            } else {
+                Pol::Up
+            }
+        }
         "DataMaxCardinality"
             if (args.len() == 2 || args.len() == 3)
                 && args[0].as_atom().is_some()
                 && args[1].as_atom().is_some() =>
         {
-            Pol::Up
+            if !relevant.contains(&names.full(args[1].as_atom().unwrap())) {
+                Pol::Stable
+            } else {
+                Pol::Up
+            }
+        }
+        "DataExactCardinality"
+            if (args.len() == 2 || args.len() == 3)
+                && args[0].as_atom().is_some()
+                && args[1].as_atom().is_some() =>
+        {
+            if !relevant.contains(&names.full(args[1].as_atom().unwrap())) {
+                Pol::Stable
+            } else {
+                Pol::Mixed
+            }
         }
         _ => Pol::Mixed,
     }
@@ -264,8 +354,15 @@ fn is_equality_free_axiom(axiom: &Node<'_>) -> bool {
     }
 }
 
-/// Strict allow-list: whether removing unasserted data values keeps `axiom` true.
-fn preserved(axiom: &Node<'_>, names: &Names) -> bool {
+/// Strict allow-list: whether shrinking data properties in `relevant`
+/// (leaving unrelated data properties unchanged and retaining asserted pairs
+/// plus explicit `DataHasValue`/`DataOneOf` literal witnesses) keeps `axiom` true.
+fn preserved(
+    axiom: &Node<'_>,
+    names: &Names,
+    relevant: &BTreeSet<String>,
+    extra_rows: &mut Vec<(String, String)>,
+) -> bool {
     let Node::List(kind, raw) = axiom else { return false };
     let args = strip_annotations(raw);
     if matches!(
@@ -291,19 +388,39 @@ fn preserved(axiom: &Node<'_>, names: &Names) -> bool {
     if mentions_top_data_property(axiom, names) {
         return false;
     }
-    let all = |want: Pol| args.iter().all(|n| fits(polarity(n), want));
     match *kind {
         "SubClassOf" => {
-            args.len() == 2 && fits(polarity(args[0]), Pol::Down) && fits(polarity(args[1]), Pol::Up)
+            args.len() == 2
+                && fits(polarity(args[0], names, relevant, extra_rows), Pol::Down)
+                && fits(polarity(args[1], names, relevant, extra_rows), Pol::Up)
         }
-        "EquivalentClasses" => args.len() >= 2 && all(Pol::Stable),
-        "DisjointUnion" => args.len() >= 3 && all(Pol::Stable),
-        "DisjointClasses" => args.len() >= 2 && all(Pol::Down),
-        "ClassAssertion" => args.len() == 2 && fits(polarity(args[0]), Pol::Up),
+        "EquivalentClasses" => {
+            args.len() >= 2
+                && args
+                    .iter()
+                    .all(|n| fits(polarity(n, names, relevant, extra_rows), Pol::Stable))
+        }
+        "DisjointUnion" => {
+            args.len() >= 3
+                && args
+                    .iter()
+                    .all(|n| fits(polarity(n, names, relevant, extra_rows), Pol::Stable))
+        }
+        "DisjointClasses" => {
+            args.len() >= 2
+                && args
+                    .iter()
+                    .all(|n| fits(polarity(n, names, relevant, extra_rows), Pol::Down))
+        }
+        "ClassAssertion" => {
+            args.len() == 2 && fits(polarity(args[0], names, relevant, extra_rows), Pol::Up)
+        }
         "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" => {
-            args.len() == 2 && fits(polarity(args[1]), Pol::Up)
+            args.len() == 2 && fits(polarity(args[1], names, relevant, extra_rows), Pol::Up)
         }
-        "HasKey" => args.len() == 3 && fits(polarity(args[0]), Pol::Down),
+        "HasKey" => {
+            args.len() == 3 && fits(polarity(args[0], names, relevant, extra_rows), Pol::Down)
+        }
         "DLSafeRule" => {
             let has_body = args.iter().any(|p| matches!(p, Node::List("Body", _)));
             let has_head = args.iter().any(|p| matches!(p, Node::List("Head", _)));
@@ -311,7 +428,10 @@ fn preserved(axiom: &Node<'_>, names: &Names) -> bool {
                 && has_head
                 && args.iter().all(|part| match part {
                     Node::List("Body", atoms) => atoms.iter().all(|atom| match atom {
-                        Node::List("ClassAtom", a) => a.len() == 2 && fits(polarity(&a[0]), Pol::Down),
+                        Node::List("ClassAtom", a) => {
+                            a.len() == 2
+                                && fits(polarity(&a[0], names, relevant, extra_rows), Pol::Down)
+                        }
                         Node::List("ObjectPropertyAtom", a) => a.len() == 3,
                         Node::List("DataPropertyAtom", a) => a.len() >= 3,
                         Node::List("BuiltInAtom", a) => a.len() >= 2,
@@ -321,7 +441,10 @@ fn preserved(axiom: &Node<'_>, names: &Names) -> bool {
                         _ => false,
                     }),
                     Node::List("Head", atoms) => atoms.iter().all(|atom| match atom {
-                        Node::List("ClassAtom", a) => a.len() == 2 && fits(polarity(&a[0]), Pol::Up),
+                        Node::List("ClassAtom", a) => {
+                            a.len() == 2
+                                && fits(polarity(&a[0], names, relevant, extra_rows), Pol::Up)
+                        }
                         Node::List("ObjectPropertyAtom", a) => a.len() == 3,
                         Node::List("DataPropertyAtom", a) => a.len() >= 3,
                         Node::List("SameIndividualAtom" | "DifferentIndividualsAtom", a) => {
@@ -696,12 +819,74 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
     let mut rows: Vec<Row<'_>> = Vec::new();
     let mut by_property: HashMap<String, Vec<usize>> = HashMap::new();
     let mut supers: HashMap<String, Vec<String>> = HashMap::new();
+    let mut subs: HashMap<String, Vec<String>> = HashMap::new();
+    let mut rule_body_props: BTreeSet<String> = BTreeSet::new();
     let mut have: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut equality_free = true;
+    // Pass 1: collect the data-property hierarchy and the data properties that
+    // actually appear in DL-safe rule bodies so shrinking only affects their
+    // downward closure (unrelated data properties remain untouched).
     for axiom in &axioms {
         let Node::List(kind, raw) = axiom else { continue };
         if *kind == "Import" { return Err("imports".into()); }
-        if !preserved(axiom, &names) {
+        let args = strip_annotations(raw);
+        match *kind {
+            "SubDataPropertyOf" => {
+                let (Some(sub), Some(sup)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
+                    else { return Err("malformed SubDataPropertyOf".into()) };
+                let sub_iri = names.full(sub);
+                let sup_iri = names.full(sup);
+                supers.entry(sub_iri.clone()).or_default().push(sup_iri.clone());
+                subs.entry(sup_iri).or_default().push(sub_iri);
+            }
+            "EquivalentDataProperties" => {
+                let all: Option<Vec<String>> = args.iter().map(|n| n.as_atom().map(|t| names.full(t))).collect();
+                let all = all.ok_or("malformed EquivalentDataProperties")?;
+                for a in &all {
+                    for b in &all {
+                        if a != b {
+                            supers.entry(a.clone()).or_default().push(b.clone());
+                            subs.entry(b.clone()).or_default().push(a.clone());
+                        }
+                    }
+                }
+            }
+            "DLSafeRule" => {
+                for part in args {
+                    if let Node::List("Body", atoms) = part {
+                        for atom in atoms {
+                            if let Node::List("DataPropertyAtom", a) = atom {
+                                if let Some(prop) = a.first().and_then(Node::as_atom) {
+                                    rule_body_props.insert(names.full(prop));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut relevant_data_props: BTreeSet<String> = BTreeSet::new();
+    let mut todo: Vec<String> = rule_body_props.into_iter().collect();
+    while let Some(prop) = todo.pop() {
+        if relevant_data_props.insert(prop.clone()) {
+            if let Some(children) = subs.get(&prop) {
+                for child in children {
+                    if !relevant_data_props.contains(child) {
+                        todo.push(child.clone());
+                    }
+                }
+            }
+        }
+    }
+    if relevant_data_props.contains(TOP_DATA_PROPERTY) {
+        return Err("owl:topDataProperty occurs in a rule body".into());
+    }
+    let mut extra_rows: Vec<(String, String)> = Vec::new();
+    for axiom in &axioms {
+        let Node::List(kind, raw) = axiom else { continue };
+        if !preserved(axiom, &names, &relevant_data_props, &mut extra_rows) {
             let mut shown = String::new();
             render(axiom, &HashMap::new(), &mut shown);
             return Err(format!("an axiom can force an unasserted data value: {}", shown.chars().take(200).collect::<String>()));
@@ -724,16 +909,6 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
                 let (literal, used) = glue_literal(&args, 2).ok_or("malformed data assertion")?;
                 if args.len() != 2 + used { return Err("malformed data assertion".into()); }
                 raw_data_assertions.push((names.full(property), individual, literal));
-            }
-            "SubDataPropertyOf" => {
-                let (Some(sub), Some(sup)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
-                    else { return Err("malformed SubDataPropertyOf".into()) };
-                supers.entry(names.full(sub)).or_default().push(names.full(sup));
-            }
-            "EquivalentDataProperties" => {
-                let all: Option<Vec<String>> = args.iter().map(|n| n.as_atom().map(|t| names.full(t))).collect();
-                let all = all.ok_or("malformed EquivalentDataProperties")?;
-                for a in &all { for b in &all { if a != b { supers.entry(a.clone()).or_default().push(b.clone()); } } }
             }
             _ => {}
         }
@@ -770,6 +945,17 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
                 individual_iri: ind_iri,
                 literal,
                 asserted: true,
+            });
+        }
+    }
+    for (prop_iri, literal) in extra_rows {
+        if have.insert((prop_iri.clone(), String::new(), literal.clone())) {
+            by_property.entry(prop_iri).or_default().push(rows.len());
+            rows.push(Row {
+                individual: None,
+                individual_iri: String::new(),
+                literal,
+                asserted: false,
             });
         }
     }

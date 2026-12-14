@@ -404,6 +404,10 @@ enum Val {
     /// `rdf:XMLLiteral` value: the lexical form, which RDF requires to be in
     /// exclusive canonical XML, so lexical identity is value identity.
     Xml(String),
+    /// `xsd:hexBinary` value: decoded octet sequence (disjoint from base64Binary).
+    HexBinary(Vec<u8>),
+    /// `xsd:base64Binary` value: decoded octet sequence (disjoint from hexBinary).
+    Base64Binary(Vec<u8>),
     /// recognised datatype but value not represented exactly (e.g. enormous
     /// exponents) — comparable only for identity of the raw token
     Opaque(String),
@@ -420,7 +424,8 @@ enum Partition {
     Strings,
     Boolean,
     Uri,
-    Binary,
+    HexBinary,
+    Base64Binary,
     Time,
     Other,
 }
@@ -734,13 +739,18 @@ fn named_dt_kind(local: &str) -> Option<NamedDt> {
             str_level: None,
             finite_bool: false,
         },
-        "hexBinary" | "base64Binary" => NamedDt {
-            kind: if local == "hexBinary" {
-                "hexBinary"
-            } else {
-                "base64Binary"
-            },
-            part: Partition::Binary,
+        "hexBinary" => NamedDt {
+            kind: "hexBinary",
+            part: Partition::HexBinary,
+            min: None,
+            max: None,
+            integral: false,
+            str_level: None,
+            finite_bool: false,
+        },
+        "base64Binary" => NamedDt {
+            kind: "base64Binary",
+            part: Partition::Base64Binary,
             min: None,
             max: None,
             integral: false,
@@ -864,6 +874,18 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
         }
             }
         }
+        Some("hexBinary") => parse_hex_binary(lex)
+            .map(Val::HexBinary)
+            .unwrap_or_else(|| {
+                let abs_dt = resolve_standard_iri(&dt);
+                Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+            }),
+        Some("base64Binary") => parse_base64_binary(lex)
+            .map(Val::Base64Binary)
+            .unwrap_or_else(|| {
+                let abs_dt = resolve_standard_iri(&dt);
+                Val::Opaque(format!("\"{lex}\"^^<{abs_dt}>"))
+            }),
         // OWL uses IEEE binary32/binary64 value spaces.  Parsing a decimal
         // lexical form as an exact rational (or directly as f64 for xsd:float)
         // can distinguish two spellings that round to the same value. Parse
@@ -872,18 +894,18 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
             let text = lex.trim_matches([' ', '\t', '\r', '\n']);
             let numeric = text.bytes().all(|byte| byte.is_ascii_digit()
                 || matches!(byte, b'+' | b'-' | b'.' | b'e' | b'E'));
-            if !numeric && !matches!(text, "INF" | "-INF" | "NaN") {
+            if !numeric && !matches!(text, "INF" | "+INF" | "-INF" | "NaN") {
                 Val::Opaque(tok.to_string())
             } else if builtin == Some("float") {
                 let value = match text {
-                    "INF" => Some(f32::INFINITY), "-INF" => Some(f32::NEG_INFINITY),
+                    "INF" | "+INF" => Some(f32::INFINITY), "-INF" => Some(f32::NEG_INFINITY),
                     "NaN" => Some(f32::NAN), _ => text.parse::<f32>().ok(),
                 };
                 value.map(|value| Val::Float32(value.to_bits()))
                     .unwrap_or_else(|| Val::Opaque(tok.to_string()))
             } else {
                 let value = match text {
-                    "INF" => Some(f64::INFINITY), "-INF" => Some(f64::NEG_INFINITY),
+                    "INF" | "+INF" => Some(f64::INFINITY), "-INF" => Some(f64::NEG_INFINITY),
                     "NaN" => Some(f64::NAN), _ => text.parse::<f64>().ok(),
                 };
                 value.map(|value| Val::Float64(value.to_bits()))
@@ -995,7 +1017,7 @@ fn parse_decimal(s: &str) -> Option<Rat> {
         None => (mant, ""),
     };
     let neg = int_part.starts_with('-');
-    let int_digits = int_part.trim_start_matches(['+', '-']);
+    let int_digits = int_part.strip_prefix(['+', '-']).unwrap_or(int_part);
     if int_digits.is_empty() && frac_part.is_empty() {
         return None;
     }
@@ -1747,6 +1769,102 @@ pub(crate) fn xml_canonical_text(text: &str) -> Option<bool> {
     open.is_empty().then_some(verdict)
 }
 
+/// Decode an XSD 1.1 `hexBinary` lexical form (`([0-9a-fA-F]{2})*`) to octets.
+fn parse_hex_binary(lex: &str) -> Option<Vec<u8>> {
+    if lex.len() % 2 != 0 {
+        return None;
+    }
+    let hex_val = |b: u8| -> Option<u8> {
+        match b {
+            b'0'..=b'9' => Some(b - b'0'),
+            b'a'..=b'f' => Some(b - b'a' + 10),
+            b'A'..=b'F' => Some(b - b'A' + 10),
+            _ => None,
+        }
+    };
+    let mut out = Vec::with_capacity(lex.len() / 2);
+    for pair in lex.as_bytes().chunks_exact(2) {
+        let hi = hex_val(pair[0])?;
+        let lo = hex_val(pair[1])?;
+        out.push((hi << 4) | lo);
+    }
+    Some(out)
+}
+
+/// Decode an XSD 1.1 section 3.3.16 `base64Binary` lexical form to octets.
+/// Only single internal ASCII `#x20` spaces are permitted by the XSD 1.1
+/// `Base64Binary` grammar (no leading/trailing spaces, no runs of spaces, no
+/// tabs or newlines), and unused padding bits must be zero.
+fn parse_base64_binary(lex: &str) -> Option<Vec<u8>> {
+    if lex.is_empty() {
+        return Some(Vec::new());
+    }
+    if lex.starts_with(' ') || lex.ends_with(' ') || lex.contains("  ") {
+        return None;
+    }
+    let val = |b: u8| -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+    let mut raw = Vec::with_capacity(lex.len());
+    for b in lex.bytes() {
+        if b == b' ' {
+            continue;
+        }
+        if b == b'=' || val(b).is_some() {
+            raw.push(b);
+        } else {
+            return None;
+        }
+    }
+    if raw.len() % 4 != 0 {
+        return None;
+    }
+    let padding = raw.iter().rev().take_while(|&&b| b == b'=').count();
+    if padding > 2 {
+        return None;
+    }
+    let content = &raw[..raw.len() - padding];
+    if content.iter().any(|&b| val(b).is_none()) {
+        return None;
+    }
+    match padding {
+        0 => {}
+        1 => {
+            if val(*content.last()?)? & 3 != 0 {
+                return None;
+            }
+        }
+        2 => {
+            if val(*content.last()?)? & 15 != 0 {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    let mut out = Vec::with_capacity((raw.len() / 4) * 3);
+    for chunk in raw.chunks_exact(4) {
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        out.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' {
+            let c = val(chunk[2])?;
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3])?;
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Some(out)
+}
+
 /// `v = w`? `None` when not comparable.
 fn val_eq(v: &Val, w: &Val) -> Option<bool> {
     match (v, w) {
@@ -1758,6 +1876,8 @@ fn val_eq(v: &Val, w: &Val) -> Option<bool> {
         (Val::Str(a, la), Val::Str(b, lb)) => Some(a == b && la == lb),
         (Val::Uri(a), Val::Uri(b)) => Some(a == b),
         (Val::Xml(a), Val::Xml(b)) => Some(a == b),
+        (Val::HexBinary(a), Val::HexBinary(b)) => Some(a == b),
+        (Val::Base64Binary(a), Val::Base64Binary(b)) => Some(a == b),
         // cross-partition values are always distinct
         (Val::Num(_), Val::Bool(_) | Val::Str(..))
         | (Val::Bool(_), Val::Num(_) | Val::Str(..))
@@ -1780,6 +1900,8 @@ fn val_partition(v: &Val) -> Option<Partition> {
         Val::Str(..) => Some(Partition::Strings),
         Val::Uri(_) => Some(Partition::Uri),
         Val::Xml(_) => Some(Partition::Other),
+        Val::HexBinary(_) => Some(Partition::HexBinary),
+        Val::Base64Binary(_) => Some(Partition::Base64Binary),
         Val::Opaque(_) => None,
     }
 }
@@ -1883,7 +2005,15 @@ fn val_in_range(v: &Val, d: &DRange) -> Option<bool> {
         }
         DRange::Num(r) => match v {
             Val::Num(rv) => in_num_range(rv, r),
-            Val::Bool(_) | Val::Str(..) | Val::Uri(_) | Val::Xml(_) | Val::Float32(_) | Val::Float64(_) | Val::DateTime(_) => Some(false),
+            Val::Bool(_)
+            | Val::Str(..)
+            | Val::Uri(_)
+            | Val::Xml(_)
+            | Val::HexBinary(_)
+            | Val::Base64Binary(_)
+            | Val::Float32(_)
+            | Val::Float64(_)
+            | Val::DateTime(_) => Some(false),
             Val::Opaque(_) => None,
         },
         DRange::Named(nd) => match v {
@@ -1929,6 +2059,8 @@ fn val_in_range(v: &Val, d: &DRange) -> Option<bool> {
             Val::Bool(_) => Some(nd.part == Partition::Boolean),
             Val::Uri(_) => Some(nd.part == Partition::Uri),
             Val::Xml(_) => Some(nd.kind == "XMLLiteral"),
+            Val::HexBinary(_) => Some(nd.part == Partition::HexBinary),
+            Val::Base64Binary(_) => Some(nd.part == Partition::Base64Binary),
             Val::Str(s, lang) => {
                 if nd.part != Partition::Strings {
                     return Some(false);
@@ -2329,9 +2461,6 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
                     }
                     Some(false) // numeric named types always share values otherwise (0 or overlap)
                 }
-                // OWL 2 (section 4.5) gives xsd:hexBinary and
-                // xsd:base64Binary disjoint value spaces.
-                Partition::Binary => Some(a.kind != b.kind),
                 _ => Some(false),
             }
         }
@@ -3104,6 +3233,8 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             (Val::Float64(_), Some("double")) => Some("double"),
             (Val::Uri(_), Some("anyURI")) => Some("anyURI"),
             (Val::Xml(_), Some("XMLLiteral")) => Some("XMLLiteral"),
+            (Val::HexBinary(_), Some("hexBinary")) => Some("hexBinary"),
+            (Val::Base64Binary(_), Some("base64Binary")) => Some("base64Binary"),
             (Val::DateTime(_), Some("dateTimeStamp")) => Some("dateTime"),
             // Bounded/signed/unsigned integer-subtype literals whose lexical
             // form and value bounds pass `exact_swrl_integer` (mirrors the
@@ -4106,7 +4237,9 @@ impl ParsedBridgeValue {
                     | Val::Num(_)
                     | Val::DateTime(_)
                     | Val::Uri(_)
-                    | Val::Xml(_),
+                    | Val::Xml(_)
+                    | Val::HexBinary(_)
+                    | Val::Base64Binary(_),
                 _,
             ) | (Val::Str(_, Some(_)), None | Some("rdf:PlainLiteral"))
                 | (
@@ -4221,6 +4354,12 @@ pub(crate) fn exact_ieee_literal(literal: &str) -> bool {
 pub(crate) fn exact_datetime_literal(literal: &str) -> bool {
     matches!(parse_literal(literal), Some((Val::DateTime(_), _)))
 }
+pub(crate) fn exact_binary_literal(literal: &str) -> bool {
+    matches!(
+        parse_literal(literal),
+        Some((Val::HexBinary(_) | Val::Base64Binary(_), _))
+    )
+}
 
 pub(crate) fn bridge_exact_value_equal(left: &str, right: &str) -> Option<bool> {
     if !bridge_tbox_atomic_name(left) || !bridge_tbox_atomic_name(right) {
@@ -4235,8 +4374,29 @@ pub(crate) fn bridge_exact_value_equal(left: &str, right: &str) -> Option<bool> 
     // IEEE values compare by identity of the parsed binary32/binary64 datum
     // (OWL 2 section 4.2: +0 and -0 are distinct data values, NaN is one
     // value identical to itself); the two widths are disjoint value spaces.
-    if matches!(left_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..))
-        || matches!(right_value, Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_) | Val::Str(..)) {
+    if matches!(
+        left_value,
+        Val::Float32(_)
+            | Val::Float64(_)
+            | Val::Num(_)
+            | Val::DateTime(_)
+            | Val::Uri(_)
+            | Val::Xml(_)
+            | Val::HexBinary(_)
+            | Val::Base64Binary(_)
+            | Val::Str(..)
+    ) || matches!(
+        right_value,
+        Val::Float32(_)
+            | Val::Float64(_)
+            | Val::Num(_)
+            | Val::DateTime(_)
+            | Val::Uri(_)
+            | Val::Xml(_)
+            | Val::HexBinary(_)
+            | Val::Base64Binary(_)
+            | Val::Str(..)
+    ) {
         return val_eq(&left_value, &right_value);
     }
     exact_literal_value_equal(left, right)
@@ -4839,7 +4999,17 @@ pub(crate) fn bridge_value_identity_key(name: &str) -> Option<String> {
     let (value, datatype) = parse_literal(literal)?;
     let builtin = datatype.as_deref().and_then(builtin_datatype_key);
     let decided = match (&value, builtin) {
-        (Val::Float32(_) | Val::Float64(_) | Val::Num(_) | Val::DateTime(_) | Val::Uri(_) | Val::Xml(_), _) => true,
+        (
+            Val::Float32(_)
+                | Val::Float64(_)
+                | Val::Num(_)
+                | Val::DateTime(_)
+                | Val::Uri(_)
+                | Val::Xml(_)
+                | Val::HexBinary(_)
+                | Val::Base64Binary(_),
+            _,
+        ) => true,
         (Val::Bool(_), Some("boolean")) => true,
         (Val::Str(_, None), Some("string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN" | "rdf:PlainLiteral")) => true,
         (Val::Str(_, None), None) => datatype.is_none(),
