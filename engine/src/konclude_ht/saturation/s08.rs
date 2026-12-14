@@ -2634,6 +2634,36 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             merge_succ_link_data,
                             calc_alg_context,
                         ) {
+                            // Propagate every existing distinctness constraint on
+                            // `succ_link_data` onto `merge_succ_link_data`: any
+                            // witness slot previously attributed to `succ_link_data`
+                            // now lives in `merge_succ_link_data`, so no distinct
+                            // sibling `d` may later fold into `merge_succ_link_data`
+                            // as well (e.g. a card-2 successor split across `s1` and
+                            // `s3` cannot subsequently fold both `s1` and `s3` into
+                            // one card-1 superset `s2`).
+                            let distinct_successors = merge_distint_hash
+                                .get(&succ_link_data)
+                                .cloned()
+                                .unwrap_or_default();
+                            for dist_succ_data in distinct_successors {
+                                if dist_succ_data != merge_succ_link_data {
+                                    let pair = Self::successor_data_pair(
+                                        merge_succ_link_data,
+                                        dist_succ_data,
+                                    );
+                                    if merge_distint_set.insert(pair) {
+                                        merge_distint_hash
+                                            .entry(dist_succ_data)
+                                            .or_default()
+                                            .push(merge_succ_link_data);
+                                        merge_distint_hash
+                                            .entry(merge_succ_link_data)
+                                            .or_default()
+                                            .push(dist_succ_data);
+                                    }
+                                }
+                            }
                             return remaining_cardinality;
                         }
                         into_all_mergeable_checked = true;
@@ -2702,20 +2732,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                             .unwrap_or(default_mergeable_cardinality);
                                         if rem_mergeable_cardinality > 0
                                             && rem_mergeable_cardinality < succ_count
-                                            && !merge_distint_set.contains(
+                                            && (merge_distint_set.contains(
                                                 &Self::successor_data_pair(
                                                     rem_test_succ_link_data,
                                                     succ_link_data,
                                                 ),
-                                            )
-                                            && !self
+                                            ) || !self
                                                 .is_individual_successor_link_cardinality_mergeable(
                                                     succ_link_data,
-                                                    merge_succ_link_data,
+                                                    rem_test_succ_link_data,
                                                     calc_alg_context,
-                                                )
+                                                ))
                                         {
                                             into_all_mergeable = false;
+                                            break;
                                         }
                                     }
                                     rem_test_succ_data_linker_it = rem_next_linker;
@@ -2724,33 +2754,38 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             }
 
                             if !into_all_mergeable && succ_count > 1 {
-                                merge_distint_set.insert(merge_pair);
                                 let distinct_successors = merge_distint_hash
                                     .get(&succ_link_data)
                                     .cloned()
                                     .unwrap_or_default();
                                 for dist_succ_data in distinct_successors {
+                                    if dist_succ_data != merge_succ_link_data {
+                                        let pair = Self::successor_data_pair(
+                                            merge_succ_link_data,
+                                            dist_succ_data,
+                                        );
+                                        if merge_distint_set.insert(pair) {
+                                            merge_distint_hash
+                                                .entry(dist_succ_data)
+                                                .or_default()
+                                                .push(merge_succ_link_data);
+                                            merge_distint_hash
+                                                .entry(merge_succ_link_data)
+                                                .or_default()
+                                                .push(dist_succ_data);
+                                        }
+                                    }
+                                }
+                                if merge_distint_set.insert(merge_pair) {
                                     merge_distint_hash
-                                        .entry(dist_succ_data)
+                                        .entry(succ_link_data)
                                         .or_default()
                                         .push(merge_succ_link_data);
                                     merge_distint_hash
                                         .entry(merge_succ_link_data)
                                         .or_default()
-                                        .push(dist_succ_data);
-                                    merge_distint_set.insert(Self::successor_data_pair(
-                                        merge_succ_link_data,
-                                        dist_succ_data,
-                                    ));
+                                        .push(succ_link_data);
                                 }
-                                merge_distint_hash
-                                    .entry(succ_link_data)
-                                    .or_default()
-                                    .push(merge_succ_link_data);
-                                merge_distint_hash
-                                    .entry(merge_succ_link_data)
-                                    .or_default()
-                                    .push(succ_link_data);
                             }
 
                             let merging_cardinality =
@@ -2972,33 +3007,58 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         {
                             return true;
                         }
-                    } else if !negation && prop_test_imp_reap_des.is_some() {
-                        let prop_test_imp_con = calc_alg_context
-                            .process_context()
-                            .imp_reapply_con_sat_desc(prop_test_imp_reap_des)
-                            .get_implication_concept();
-                        let first_operand = calc_alg_context
-                            .ontology_arenas()
-                            .concept(prop_test_imp_con)
-                            .get_operand_list()
-                            .first()
-                            .map(|link| link.target);
-                        if let Some(first_operand) = first_operand {
-                            let first_operand_tag = calc_alg_context
-                                .ontology_arenas()
-                                .concept(first_operand)
-                                .get_concept_tag();
-                            let prop_test_contains = calc_alg_context
-                                .process_context()
-                                .reapply_con_sat_label_set(prop_test_con_set)
-                                .contains_concept_or_reaplly_queue(first_operand_tag);
-                            let merging_contains = calc_alg_context
-                                .process_context()
-                                .reapply_con_sat_label_set(merging_con_set)
-                                .contains_concept_or_reaplly_queue(first_operand_tag);
-                            if !prop_test_contains && !merging_contains {
-                                return true;
+                    } else if prop_test_imp_reap_des.is_some() {
+                        // Walk the entire pending implication-reapply chain on
+                        // `con_tag`, checking both polarities (`wanted_negation
+                        // = !trigger_link.negated`) and signed head presence so
+                        // negated triggers, chained implications, and opposite-
+                        // polarity heads cannot be missed when merging two
+                        // successor labels.
+                        let mut imp_reap_it = prop_test_imp_reap_des;
+                        while imp_reap_it.is_some() {
+                            let (prop_test_imp_con, trigger_idx, next_imp_reap) = {
+                                let imp_ref = calc_alg_context
+                                    .process_context()
+                                    .imp_reapply_con_sat_desc(imp_reap_it);
+                                (
+                                    imp_ref.get_implication_concept(),
+                                    imp_ref.get_next_trigger_index(),
+                                    imp_ref.get_next(),
+                                )
+                            };
+                            let (trigger_matches, first_operand) = {
+                                let ops = calc_alg_context
+                                    .ontology_arenas()
+                                    .concept(prop_test_imp_con)
+                                    .get_operand_list();
+                                let trigger_matches = match trigger_idx
+                                    .and_then(|idx| ops.get(idx))
+                                {
+                                    Some(trigger_link) => !trigger_link.negated == negation,
+                                    None => !negation,
+                                };
+                                (trigger_matches, ops.first().copied())
+                            };
+                            if trigger_matches {
+                                if let Some(first_op) = first_operand {
+                                    let prop_test_has_head =
+                                        Self::sat_label_set_contains_concept_get_negation(
+                                            prop_test_con_set,
+                                            first_op.target,
+                                            calc_alg_context,
+                                        ) == Some(first_op.negated);
+                                    let merging_has_head =
+                                        Self::sat_label_set_contains_concept_get_negation(
+                                            merging_con_set,
+                                            first_op.target,
+                                            calc_alg_context,
+                                        ) == Some(first_op.negated);
+                                    if !prop_test_has_head && !merging_has_head {
+                                        return true;
+                                    }
+                                }
                             }
+                            imp_reap_it = next_imp_reap;
                         }
                     }
                 } else {
