@@ -661,23 +661,77 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .push((origin_sat_node, inv_role, succ_node, req_count));
     }
 
-    /// Single linear post-fixpoint verification pass (zero new nodes, zero cycles):
-    /// for every recorded predecessor-merge extension `(origin, inv_role, succ, count)`,
-    /// check every direct copy-dependent `dep` of `origin`. If `dep` already holds
-    /// an active `(inv_role, succ)` link at `succ_count >= count` (e.g. because
-    /// saturation also applied the same merge directly to `dep`, as in `ore_ont_9724`),
-    /// `dep` stays sufficient; otherwise mark `dep` `INDSATFLAGINSUFFICIENT`
-    /// (which propagates to transitive copy-dependents and indirect ancestors).
+    /// Single linear coinductive post-fixpoint verification pass (zero new nodes,
+    /// bounded by `pair_cap`): for every recorded predecessor-merge extension
+    /// `(origin, inv_role, succ, count)`, verifies every copy/merge/ancestor
+    /// dependent `dep` of `origin`. `dep` is covered if it already holds an active
+    /// `(inv_role, succ)` link at `count >= req_count`, or an active clean
+    /// superset `(inv_role, cand)` with `L(succ) <= L(cand)` whose own recorded
+    /// predecessor-merge links (if any) are also coinductively covered by `cand`.
+    /// Any uncovered pair (and any parent pair relying on it) marks its dependent
+    /// `INDSATFLAGINSUFFICIENT`.
     pub(super) fn verify_predecessor_merged_extension_copy_dependents(
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
         if self.predecessor_merged_extension_records.is_empty() {
+            self.predecessor_merged_extension_dependents.clear();
             return;
         }
         let records = std::mem::take(&mut self.predecessor_merged_extension_records);
         let extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
+
+        let mut records_by_origin: crate::fxhash::FxHashMap<
+            SatNodeId,
+            Vec<(RoleId, SatNodeId, Cint64)>,
+        > = crate::fxhash::FxHashMap::default();
+        let mut origins_order: Vec<SatNodeId> = Vec::new();
         for (origin, inv_role, succ_node, req_count) in records {
+            let entry = records_by_origin.entry(origin).or_insert_with(|| {
+                origins_order.push(origin);
+                Vec::new()
+            });
+            entry.push((inv_role, succ_node, req_count));
+        }
+
+        let pair_cap = calc_alg_context
+            .process_context()
+            .sat_node_count()
+            .saturating_mul(8)
+            .max(8192);
+        let mut pair_idx: crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), usize> =
+            crate::fxhash::FxHashMap::default();
+        let mut pairs: Vec<(SatNodeId, SatNodeId)> = Vec::new();
+        let mut rev_deps: Vec<Vec<usize>> = Vec::new();
+        let mut failed: Vec<bool> = Vec::new();
+        let mut failed_queue: Vec<usize> = Vec::new();
+
+        let enqueue = |origin: SatNodeId,
+                       dep: SatNodeId,
+                       pair_idx: &mut crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), usize>,
+                       pairs: &mut Vec<(SatNodeId, SatNodeId)>,
+                       rev_deps: &mut Vec<Vec<usize>>,
+                       failed: &mut Vec<bool>|
+         -> Option<usize> {
+            if origin == dep || origin.is_none() || dep.is_none() {
+                return None;
+            }
+            if let Some(&idx) = pair_idx.get(&(origin, dep)) {
+                return Some(idx);
+            }
+            if pairs.len() >= pair_cap {
+                return None;
+            }
+            let idx = pairs.len();
+            pair_idx.insert((origin, dep), idx);
+            pairs.push((origin, dep));
+            rev_deps.push(Vec::new());
+            failed.push(false);
+            Some(idx)
+        };
+
+        let mut immediate_fail_deps: Vec<SatNodeId> = Vec::new();
+        for origin in origins_order {
             let mut deps: Vec<SatNodeId> = calc_alg_context
                 .process_context()
                 .sat_node(origin)
@@ -704,9 +758,50 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 if already_flagged {
                     continue;
                 }
-                let dep_linked = calc_alg_context
-                    .process_context_mut()
-                    .sat_node_ext_linked_role_successor_hash(dep, false);
+                if enqueue(
+                    origin,
+                    dep,
+                    &mut pair_idx,
+                    &mut pairs,
+                    &mut rev_deps,
+                    &mut failed,
+                )
+                .is_none()
+                {
+                    immediate_fail_deps.push(dep);
+                }
+            }
+        }
+
+        let trace = std::env::var_os("KM_SAT_PRED_TRACE").is_some();
+        let (mut st_exact, mut st_sup, mut st_chain, mut st_no_hash, mut st_no_role, mut st_no_cand, mut st_unclean) =
+            (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+
+        let mut head = 0usize;
+        while head < pairs.len() {
+            let (origin, dep) = pairs[head];
+            let already_flagged = {
+                let f = calc_alg_context
+                    .process_context()
+                    .sat_node(dep)
+                    .indirect_status_flags;
+                f.has_insufficient_flag() || f.has_clashed_flag()
+            };
+            if already_flagged {
+                head += 1;
+                continue;
+            }
+            let Some(recs) = records_by_origin.get(&origin) else {
+                head += 1;
+                continue;
+            };
+            let recs_snapshot = recs.clone();
+            let dep_linked = calc_alg_context
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(dep, false);
+
+            let mut pair_ok = true;
+            for (inv_role, succ_node, req_count) in recs_snapshot {
                 let mut covered = dep_linked.is_some()
                     && calc_alg_context
                         .process_context()
@@ -717,83 +812,156 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             None,
                             req_count,
                         );
-                // If `dep` replaced `succ_node` via its own ALL/functional extension
-                // `cand_node` (`L(succ_node) ⊆ L(cand_node)`) and independently
-                // holds an active `(inv_role, cand_node)` link at `count >= req_count`,
-                // `cand_node` already subsumes every constraint of `succ_node` under
-                // `inv_role` (when neither carries nominal/data/ABox/singleton state
-                // and `succ_node` carries no uncopied predecessor-merge link).
-                if !covered && dep_linked.is_some() {
-                    let succ_clean = {
-                        let sn = calc_alg_context.process_context().sat_node(succ_node);
-                        !sn.has_nominal_integrated()
-                            && !sn.has_data_value_applied()
-                            && !sn.is_abox_individual_representation_node()
-                    } && !self.has_predecessor_merged_extension_link(succ_node, calc_alg_context)
-                        && (self.value_singletons.is_empty()
-                            || !self.singleton_carriers.contains(&succ_node));
-                    if succ_clean {
-                        let role_data = calc_alg_context
-                            .process_context()
-                            .linked_role_sat_succ_hash(dep_linked)
-                            .get_linked_role_successor_data(inv_role);
-                        if role_data.is_some() {
-                            let cands: Vec<SatNodeId> = {
-                                let pc = calc_alg_context.process_context();
-                                pc.linked_role_sat_succ_data(role_data)
-                                    .get_successor_node_data_map()
-                                    .values()
-                                    .filter_map(|&sd_id| {
-                                        if sd_id.is_none() {
-                                            return None;
-                                        }
-                                        let sd = pc.sat_succ_data(sd_id);
-                                        if sd.active_count < 1
-                                            || sd.succ_count < req_count
-                                            || sd.value_nominal_connection
-                                            || sd.succ_indi_node.is_none()
-                                        {
-                                            return None;
-                                        }
-                                        let cn = pc.sat_node(sd.succ_indi_node);
-                                        if cn.has_nominal_integrated()
-                                            || cn.has_data_value_applied()
-                                            || cn.is_abox_individual_representation_node()
-                                        {
-                                            return None;
-                                        }
-                                        Some(sd.succ_indi_node)
-                                    })
-                                    .collect()
-                            };
-                            for cand in cands {
-                                if !self.value_singletons.is_empty()
-                                    && self.singleton_carriers.contains(&cand)
-                                {
-                                    continue;
-                                }
-                                if self.is_individual_node_label_merging_subset(
-                                    succ_node,
-                                    cand,
-                                    true,
-                                    calc_alg_context,
-                                ) {
-                                    covered = true;
-                                    break;
-                                }
+                if covered {
+                    st_exact += 1;
+                    continue;
+                }
+                if dep_linked.is_none() {
+                    st_no_hash += 1;
+                    pair_ok = false;
+                    break;
+                }
+                let succ_clean = {
+                    let sn = calc_alg_context.process_context().sat_node(succ_node);
+                    !sn.has_nominal_integrated()
+                        && !sn.has_data_value_applied()
+                        && !sn.is_abox_individual_representation_node()
+                } && (self.value_singletons.is_empty()
+                    || !self.singleton_carriers.contains(&succ_node));
+                if !succ_clean {
+                    st_unclean += 1;
+                    pair_ok = false;
+                    break;
+                }
+                let role_data = calc_alg_context
+                    .process_context()
+                    .linked_role_sat_succ_hash(dep_linked)
+                    .get_linked_role_successor_data(inv_role);
+                if role_data.is_none() {
+                    st_no_role += 1;
+                    pair_ok = false;
+                    break;
+                }
+                let cands: Vec<SatNodeId> = {
+                    let pc = calc_alg_context.process_context();
+                    pc.linked_role_sat_succ_data(role_data)
+                        .get_successor_node_data_map()
+                        .values()
+                        .filter_map(|&sd_id| {
+                            if sd_id.is_none() {
+                                return None;
                             }
-                        }
+                            let sd = pc.sat_succ_data(sd_id);
+                            if sd.active_count < 1
+                                || sd.succ_count < req_count
+                                || sd.value_nominal_connection
+                                || sd.succ_indi_node.is_none()
+                            {
+                                return None;
+                            }
+                            let cn = pc.sat_node(sd.succ_indi_node);
+                            if cn.has_nominal_integrated()
+                                || cn.has_data_value_applied()
+                                || cn.is_abox_individual_representation_node()
+                            {
+                                return None;
+                            }
+                            Some(sd.succ_indi_node)
+                        })
+                        .collect()
+                };
+                let succ_has_recs = records_by_origin.contains_key(&succ_node);
+                let mut matched_cand: Option<SatNodeId> = None;
+                for cand in cands {
+                    if !self.value_singletons.is_empty()
+                        && self.singleton_carriers.contains(&cand)
+                    {
+                        continue;
+                    }
+                    if self.is_individual_node_label_merging_subset(
+                        succ_node,
+                        cand,
+                        true,
+                        calc_alg_context,
+                    ) {
+                        matched_cand = Some(cand);
+                        break;
                     }
                 }
+                if let Some(cand) = matched_cand {
+                    if !succ_has_recs || cand == succ_node {
+                        st_sup += 1;
+                        covered = true;
+                    } else if let Some(child_idx) = enqueue(
+                        succ_node,
+                        cand,
+                        &mut pair_idx,
+                        &mut pairs,
+                        &mut rev_deps,
+                        &mut failed,
+                    ) {
+                        if !failed[child_idx] {
+                            rev_deps[child_idx].push(head);
+                            st_chain += 1;
+                            covered = true;
+                        }
+                    }
+                } else {
+                    st_no_cand += 1;
+                }
                 if !covered {
-                    self.update_direct_adding_individual_status_flags(
-                        dep,
-                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                        calc_alg_context,
-                    );
-                    self.set_insufficient_node_occured(calc_alg_context);
+                    pair_ok = false;
+                    break;
                 }
             }
+
+            if !pair_ok && !failed[head] {
+                failed[head] = true;
+                failed_queue.push(head);
+            }
+            head += 1;
+        }
+
+        let mut marked_deps = 0usize;
+        for dep in immediate_fail_deps {
+            self.update_direct_adding_individual_status_flags(
+                dep,
+                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                calc_alg_context,
+            );
+            self.set_insufficient_node_occured(calc_alg_context);
+            marked_deps += 1;
+        }
+        while let Some(f_idx) = failed_queue.pop() {
+            let (_, dep) = pairs[f_idx];
+            self.update_direct_adding_individual_status_flags(
+                dep,
+                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                calc_alg_context,
+            );
+            self.set_insufficient_node_occured(calc_alg_context);
+            marked_deps += 1;
+            let parents = std::mem::take(&mut rev_deps[f_idx]);
+            for parent_idx in parents {
+                if !failed[parent_idx] {
+                    failed[parent_idx] = true;
+                    failed_queue.push(parent_idx);
+                }
+            }
+        }
+        if trace {
+            eprintln!(
+                "SAT-PRED-VERIFY pairs={} marked={} exact={} sup={} chain={} no_hash={} no_role={} no_cand={} unclean={}",
+                pairs.len(),
+                marked_deps,
+                st_exact,
+                st_sup,
+                st_chain,
+                st_no_hash,
+                st_no_role,
+                st_no_cand,
+                st_unclean
+            );
         }
     }
 
