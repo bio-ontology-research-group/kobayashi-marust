@@ -36714,15 +36714,34 @@ mod tests {
             }],
             ..Default::default()
         };
+        // Incomparable labels `{B1, B}` and `{B2, B}` under `≤1 r.B` are
+        // conservatively deferred to the tableau (`conf_detailed_merging = false`,
+        // a45 BLOCKER-1 / OLDER-1); oracle classification still proves A SAT.
         let out = bridged_saturate(&tin).expect("in fragment");
         assert_eq!(
             out.sat_verdict[0],
-            Some(false),
-            "the two r-successors are label-mergeable — ≤1 r.B holds, A SAT-certain"
+            None,
+            "incomparable r-successors under ≤1 r.B defer conservatively to the tableau"
         );
-        // Oracle agreement.
         let r = bridged_classify(&tin).expect("classify");
         assert!(r.unsatisfiable.is_empty());
+
+        // When one successor's label is a subset of the other (`B2 ⊑ B1`),
+        // provably complete simple subset merging still settles A SAT-certain
+        // directly in saturation.
+        let mut tin_subset = tin;
+        tin_subset.clauses.push(HtClause {
+            body: vec![c(false, 3, 0)],
+            head: vec![c(false, 2, 0)],
+        });
+        let out_sub = bridged_saturate(&tin_subset).expect("in fragment");
+        assert_eq!(
+            out_sub.sat_verdict[0],
+            Some(false),
+            "subset-comparable r-successors (`B2 ⊑ B1`) still merge via simple subset merging"
+        );
+        let r_sub = bridged_classify(&tin_subset).expect("classify");
+        assert!(r_sub.unsatisfiable.is_empty());
     }
 
     /// The disjoint twin of the merging-discount case: `B1 ⊓ B2 ⊑ ⊥` makes
