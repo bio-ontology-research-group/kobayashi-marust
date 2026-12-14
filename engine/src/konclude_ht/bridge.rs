@@ -7281,25 +7281,30 @@ fn bridge_tinput_with_trigger_absorption(
             inverse_functional_roles.insert(r);
         }
     }
+    let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
     for &role in &functional_roles {
         b.ctx
             .ontology_arenas_mut()
             .role_mut(roles[role])
             .set_functional(true);
-        b.ctx
-            .ontology_arenas_mut()
-            .role_mut(inv_roles[role])
-            .set_inverse_functional(true);
+        if set_inv_func_flags {
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(inv_roles[role])
+                .set_inverse_functional(true);
+        }
     }
-    for &role in &inverse_functional_roles {
-        b.ctx
-            .ontology_arenas_mut()
-            .role_mut(roles[role])
-            .set_inverse_functional(true);
-        b.ctx
-            .ontology_arenas_mut()
-            .role_mut(inv_roles[role])
-            .set_functional(true);
+    if set_inv_func_flags {
+        for &role in &inverse_functional_roles {
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(roles[role])
+                .set_inverse_functional(true);
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(inv_roles[role])
+                .set_functional(true);
+        }
     }
     bridge_phase!("functional-scan");
 
@@ -33495,7 +33500,7 @@ mod tests {
     #[test]
     fn source_tbox_unqualified_atmost_and_atleast_drop_top_operand() {
         let _test_env = crate::test_env::read();
-        let env = bridge_ofn(
+        let mut env = bridge_ofn(
             "Prefix(:=<http://example.org/>)\n\
              Ontology(\n\
                Declaration(Class(:A))\n\
@@ -33505,6 +33510,49 @@ mod tests {
                SubClassOf(:B ObjectMinCardinality(2 :r))\n\
              )",
         );
+        // Supply normalized source axioms directly (like `source_absorber_*`)
+        // so the test exercises source-TBox construction independent of env.
+        let name_a = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("A"))
+            .cloned()
+            .unwrap();
+        let name_b = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("B"))
+            .cloned()
+            .unwrap();
+        let name_r = env
+            .tin
+            .roles
+            .iter()
+            .find(|r| r.ends_with("r"))
+            .cloned()
+            .unwrap();
+        env.tin.source_axioms = vec![
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_a),
+                right: SourceConcept::AtMost(
+                    1,
+                    SourceRole::Name(name_r.clone()),
+                    Box::new(SourceConcept::Top),
+                ),
+            },
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_b),
+                right: SourceConcept::AtLeast(
+                    2,
+                    SourceRole::Name(name_r),
+                    Box::new(SourceConcept::Top),
+                ),
+            },
+        ];
         let (_, ctx, _) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
         let arenas = ctx.ontology_arenas();
         let mut saw_atmost = false;

@@ -1455,24 +1455,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut operants_contained = true;
             let mut qualification_representitive_successor_indi = false;
 
-            let mut has_exact_creation_role = false;
-            let mut has_other_creation_role = false;
-            for link in creation_role_linker.iter() {
-                if !link.negated {
-                    if link.target == role {
-                        has_exact_creation_role = true;
-                    } else {
-                        has_other_creation_role = true;
-                        break;
-                    }
-                }
-            }
             // A qualification-representative successor can only be silently
-            // absorbed into another `role`-successor when its sole active
-            // creation role is `role` itself: a proper sub-role `w2 ⊑ w`
+            // absorbed into another `role`-successor when it carries no active
+            // creation role distinct from `role`: a proper sub-role `w2 ⊑ w`
             // carries additional inverse/domain/range/disjoint constraints
             // that another `w`-successor need not satisfy.
-            let only_exact_creation_role = has_exact_creation_role && !has_other_creation_role;
+            let only_exact_creation_role = !creation_role_linker
+                .iter()
+                .any(|link| !link.negated && link.target != role);
 
             if value_nominal_connection {
                 // Deferred[api]: VALUE-nominal branch needs getCorrectedNode over
@@ -1627,13 +1617,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .init_successor_link_data_linker(succ_role_data_id)
                         .set_next(*merging_succ_data_linker);
                     *merging_succ_data_linker = new_linker;
-                } else if found_cardinality == 0
-                    && !value_nominal_connection
-                    && last_successor_node.is_none()
-                {
+                } else if !value_nominal_connection && last_successor_node.is_none() {
                     *last_successor_node = succ_node;
                     *last_successor_creation_role_linker = creation_role_linker.to_vec();
                 }
+            } else if !value_nominal_connection && last_successor_node.is_none() {
+                *last_successor_node = succ_node;
+                *last_successor_creation_role_linker = creation_role_linker.to_vec();
             }
         }
         // W4-DEFER[api]: faithful C++ body —
