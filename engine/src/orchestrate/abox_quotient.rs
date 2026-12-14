@@ -611,6 +611,12 @@ impl Screen {
             }
             "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" => {
                 if let [arg] = args.as_slice() {
+                    if keyword == "FunctionalObjectProperty"
+                        && matches!(arg.first(), Some(Tok::Word("ObjectInverseOf")))
+                    {
+                        // `Functional(r⁻)` is `InverseFunctional(r)`.
+                        self.copy_unsafe = true;
+                    }
                     self.counted_roles.insert(role_name(expander, arg)?);
                 }
             }
@@ -687,7 +693,7 @@ impl Screen {
                     }
                     match word {
                         "DatatypeRestriction" | "DatatypeDefinition" => self.string_sensitive = true,
-                        "DataMaxCardinality" | "DataExactCardinality" => {
+                        "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
                             if let Some(tok) = tokens.get(index + 3) {
                                 let name = expander.entity(tok)?;
                                 self.cardinality_data.insert(name.clone());
@@ -2141,11 +2147,35 @@ mod tests {
         assert_eq!(classes(&base("SubClassOf(:A DataSomeValuesFrom(:f xsd:nonNegativeInteger))\n")), 20);
         // An inverse role breaks the copy construction.
         assert_eq!(classes(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n")), 20);
+        // `Functional(r⁻)` is `InverseFunctional(r)`, which also breaks the copy construction.
+        assert_eq!(classes(&base("FunctionalObjectProperty(ObjectInverseOf(:r))\n")), 20);
         // A TBox literal names one value.
         assert_eq!(classes(&base("SubClassOf(:B DataHasValue(:f \"3\"^^xsd:integer))\n")), 20);
         // Two asserted successors of a functional role may coincide.
         let two = "FunctionalObjectProperty(:r)\nObjectPropertyAssertion(:r :s :a1)\nObjectPropertyAssertion(:r :s :a2)\n";
         assert_eq!(classes(&base(two)), 20);
+    }
+
+    #[test]
+    fn data_min_cardinality_blocks_string_value_thinning() {
+        let _test_env = crate::test_env::write();
+        let text = format!(
+            "{HEAD}SubClassOf(DataMinCardinality(2 :p) owl:Nothing)\n\
+             DataPropertyAssertion(:p :a0 \"v0\"^^xsd:string)\n\
+             DataPropertyAssertion(:p :a0 \"w0\"^^xsd:string)\n\
+             {}\n{}\n)\n",
+            many("ClassAssertion(:A :a{i})", 20),
+            many("DataPropertyAssertion(:p :a{i} \"s{i}\"^^xsd:string)", 20)
+        );
+        let lines = quotient_lines(&text);
+        let a0_data: Vec<&String> = lines
+            .iter()
+            .filter(|l| l.starts_with("DataPropertyAssertion(<http://e/p> <http://e/a0> "))
+            .collect();
+        assert!(
+            a0_data.len() >= 2,
+            "DataMinCardinality must prevent thinning two distinct values on :a0 into one: {a0_data:?}"
+        );
     }
 
     #[test]
