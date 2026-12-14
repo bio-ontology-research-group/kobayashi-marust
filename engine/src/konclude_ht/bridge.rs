@@ -4381,17 +4381,6 @@ impl<'a> Builder<'a> {
         c.set_operand_count(0);
         self.ctx.ontology_arenas_mut().alloc_concept(c)
     }
-    fn is_top_filler(&self, filler: (ConceptId, bool)) -> bool {
-        let top = self.ctx.processing_data_box().ontology_top_concept();
-        filler == (top, false)
-            || (filler.1
-                && self
-                    .ctx
-                    .ontology_arenas()
-                    .concept(filler.0)
-                    .get_operator_code()
-                    == op::CCBOTTOM)
-    }
     /// Qualified `≤n R.C` — `CCATMOST` with parameter `n` and qualifier
     /// operand `C` (the at-most merge counts only `C`-successors).
     ///
@@ -4400,12 +4389,15 @@ impl<'a> Builder<'a> {
     /// links to, so a `CCATMOST` with parameter 0 never saw a predecessor
     /// reached over the inverse of `R`: `D ⊑ ∃s.⊤` with `⊤ ⊑ ≤0 s⁻.D` left
     /// `D` satisfiable. The universal propagates to predecessors.
+    ///
+    /// Note: class-expression `≤n R.⊤` intentionally keeps its `[CCTOP]`
+    /// operand (matching `satexp_absorb::atmost_is_functional_rule`'s comment)
+    /// so only ontology-level `FunctionalObjectProperty` /
+    /// `InverseFunctionalObjectProperty` enter `s06` functional merging, while
+    /// class-expression `≤1 R` stays on the conservative `CCT_ATMOST` path.
     fn atmost_q(&mut self, role: RoleId, n: Cint64, filler: (ConceptId, bool)) -> ConceptId {
         if n == 0 {
             return self.all(role, (filler.0, !filler.1));
-        }
-        if self.is_top_filler(filler) {
-            return self.atmost(role, n);
         }
         let tag = self.fresh_tag();
         let mut c = Concept::new();
@@ -4417,22 +4409,6 @@ impl<'a> Builder<'a> {
         c.set_operand_count(1);
         self.ctx.ontology_arenas_mut().alloc_concept(c)
     }
-    /// Unqualified `≥n R.⊤` (empty qualifier operand list so its negation
-    /// `¬≥2 R.⊤ ≡ ≤1 R.⊤` is recognized as unqualified functional everywhere).
-    fn atleast(&mut self, role: RoleId, n: Cint64) -> ConceptId {
-        if n == 1 {
-            let top = self.ctx.processing_data_box().ontology_top_concept();
-            return self.some(role, (top, false));
-        }
-        let tag = self.fresh_tag();
-        let mut c = Concept::new();
-        c.set_concept_tag(tag);
-        c.set_operator_code(op::CCATLEAST);
-        c.set_role(role);
-        c.set_parameter(n);
-        c.set_operand_count(0);
-        self.ctx.ontology_arenas_mut().alloc_concept(c)
-    }
     /// Qualified `≥n R.C` — `CCATLEAST` with parameter `n` and qualifier
     /// operand `C` (creates `n` pairwise-distinct `C`-successors).
     ///
@@ -4441,9 +4417,6 @@ impl<'a> Builder<'a> {
     fn atleast_q(&mut self, role: RoleId, n: Cint64, filler: (ConceptId, bool)) -> ConceptId {
         if n == 1 {
             return self.some(role, filler);
-        }
-        if self.is_top_filler(filler) {
-            return self.atleast(role, n);
         }
         let tag = self.fresh_tag();
         let mut c = Concept::new();
@@ -33507,7 +33480,7 @@ mod tests {
     }
 
     #[test]
-    fn source_tbox_unqualified_atmost_and_atleast_drop_top_operand() {
+    fn source_tbox_class_expression_atmost_and_atleast_keep_top_operand() {
         let _test_env = crate::test_env::read();
         let mut env = bridge_ofn(
             "Prefix(:=<http://example.org/>)\n\
@@ -33519,8 +33492,6 @@ mod tests {
                SubClassOf(:B ObjectMinCardinality(2 :r))\n\
              )",
         );
-        // Supply normalized source axioms directly (like `source_absorber_*`)
-        // so the test exercises source-TBox construction independent of env.
         let name_a = env
             .tin
             .concepts
@@ -33570,89 +33541,18 @@ mod tests {
             let c = arenas.concept(ConceptId::new(i as Cint64));
             if c.get_operator_code() == op::CCATMOST {
                 saw_atmost = true;
-                assert!(
-                    c.get_operand_list().is_empty(),
-                    "unqualified ObjectMaxCardinality(1 :r) must build empty operands, got {:?}",
-                    c.get_operand_list()
-                );
-            } else if c.get_operator_code() == op::CCATLEAST {
-                saw_atleast = true;
-                assert!(
-                    c.get_operand_list().is_empty(),
-                    "unqualified ObjectMinCardinality(2 :r) must build empty operands, got {:?}",
-                    c.get_operand_list()
-                );
-            }
-        }
-        assert!(saw_atmost && saw_atleast);
-    }
-
-    #[test]
-    fn source_tbox_not_bottom_filler_atmost_and_atleast_drop_operand() {
-        let _test_env = crate::test_env::read();
-        let mut env = bridge_ofn(
-            "Prefix(:=<http://example.org/>)\n\
-             Ontology(\n\
-               Declaration(Class(:A))\n\
-               Declaration(Class(:B))\n\
-               Declaration(ObjectProperty(:r))\n\
-               SubClassOf(:A ObjectMaxCardinality(1 :r))\n\
-               SubClassOf(:B ObjectMinCardinality(2 :r))\n\
-             )",
-        );
-        let name_a = env
-            .tin
-            .concepts
-            .iter()
-            .find(|c| c.ends_with("A"))
-            .cloned()
-            .unwrap();
-        let name_b = env
-            .tin
-            .concepts
-            .iter()
-            .find(|c| c.ends_with("B"))
-            .cloned()
-            .unwrap();
-        let name_r = env
-            .tin
-            .roles
-            .iter()
-            .find(|r| r.ends_with("r"))
-            .cloned()
-            .unwrap();
-        env.tin.source_axioms = vec![
-            crate::json_io::SourceAxiomMeta {
-                kind: crate::json_io::SourceAxiomKind::SubClass,
-                left: SourceConcept::Name(name_a),
-                right: SourceConcept::AtMost(
+                assert_eq!(
+                    c.get_operand_list().len(),
                     1,
-                    SourceRole::Name(name_r.clone()),
-                    Box::new(SourceConcept::Not(Box::new(SourceConcept::Bottom))),
-                ),
-            },
-            crate::json_io::SourceAxiomMeta {
-                kind: crate::json_io::SourceAxiomKind::SubClass,
-                left: SourceConcept::Name(name_b),
-                right: SourceConcept::AtLeast(
-                    2,
-                    SourceRole::Name(name_r),
-                    Box::new(SourceConcept::Not(Box::new(SourceConcept::Bottom))),
-                ),
-            },
-        ];
-        let (_, ctx, _) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
-        let arenas = ctx.ontology_arenas();
-        let mut saw_atmost = false;
-        let mut saw_atleast = false;
-        for i in 0..arenas.concept_count() {
-            let c = arenas.concept(ConceptId::new(i as Cint64));
-            if c.get_operator_code() == op::CCATMOST {
-                saw_atmost = true;
-                assert!(c.get_operand_list().is_empty());
+                    "class-expression ObjectMaxCardinality(1 :r) keeps its explicit top operand so it uses conservative CCT_ATMOST rather than s06 functional merging"
+                );
             } else if c.get_operator_code() == op::CCATLEAST {
                 saw_atleast = true;
-                assert!(c.get_operand_list().is_empty());
+                assert_eq!(
+                    c.get_operand_list().len(),
+                    1,
+                    "class-expression ObjectMinCardinality(2 :r) keeps its explicit top operand"
+                );
             }
         }
         assert!(saw_atmost && saw_atleast);
