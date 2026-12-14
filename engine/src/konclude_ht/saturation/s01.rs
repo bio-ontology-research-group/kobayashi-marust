@@ -310,6 +310,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.insufficient_value_count = 0;
             self.insufficient_nominal_count = 0;
             self.predecessor_merged_extension_records.clear();
+            self.predecessor_merged_extension_dependents.clear();
 
             self.cached_completion_graph_loaded = false; // 284
             self.representative_data_loaded = false; // 285

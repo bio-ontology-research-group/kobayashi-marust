@@ -299,6 +299,11 @@ pub struct SaturationTaskHandleAlgorithm {
         super::super::process::SatNodeId,
         Cint64,
     )>,
+    /// Additional dependents `(src -> [dep, ...])` created by `s06` functional
+    /// merging or `s08` ancestor exemption when `src` carries a predecessor-merge
+    /// extension link; checked in `verify_predecessor_merged_extension_copy_dependents`.
+    pub predecessor_merged_extension_dependents:
+        crate::fxhash::FxHashMap<super::super::process::SatNodeId, Vec<super::super::process::SatNodeId>>,
     /// Summary flags of critical concept classes observed during this pass, so
     /// post-reopen end-of-fixpoint re-verification skips untouched classes and
     /// nodes in O(1) without per-node allocation.
@@ -476,6 +481,7 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_deep_probes: Default::default(),
             track_critical_concepts: false,
             predecessor_merged_extension_records: Vec::new(),
+            predecessor_merged_extension_dependents: Default::default(),
             has_critical_atmost: false,
             has_critical_data_atmost: false,
             has_critical_zero_atmost: false,

@@ -676,8 +676,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return;
         }
         let records = std::mem::take(&mut self.predecessor_merged_extension_records);
+        let extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
         for (origin, inv_role, succ_node, req_count) in records {
-            let deps: Vec<SatNodeId> = calc_alg_context
+            let mut deps: Vec<SatNodeId> = calc_alg_context
                 .process_context()
                 .sat_node(origin)
                 .get_copy_depending_individual_node_linker()
@@ -685,6 +686,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .filter(|l| l.target.is_some() && l.target != origin)
                 .map(|l| l.target)
                 .collect();
+            if let Some(extra) = extra_deps.get(&origin) {
+                for &dep in extra {
+                    if dep.is_some() && dep != origin {
+                        deps.push(dep);
+                    }
+                }
+            }
             for dep in deps {
                 let already_flagged = {
                     let f = calc_alg_context
@@ -1305,10 +1313,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                 && !func_node.has_nominal_integrated()
                                                 && !func_node.has_data_value_applied()
                                                 && !func_node.is_abox_individual_representation_node()
-                                                && !self.has_predecessor_merged_extension_link(
-                                                    functionally_restricted_successor_node,
-                                                    calc_alg_context,
-                                                )
                                                 && (self.value_singletons.is_empty()
                                                     || (!self.singleton_carriers.contains(
                                                         &functionally_restricted_successor_node,
@@ -1385,6 +1389,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         }
                                         if roles_covered {
                                             ancestor_insufficient = false;
+                                            if source_indi != functionally_restricted_successor_node
+                                            {
+                                                self.predecessor_merged_extension_dependents
+                                                    .entry(functionally_restricted_successor_node)
+                                                    .or_default()
+                                                    .push(source_indi);
+                                            }
                                         }
                                     }
                                 }

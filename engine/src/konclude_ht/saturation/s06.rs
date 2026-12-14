@@ -864,7 +864,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let mut succ_count = 0;
                 let mut max_succ_cardinality = Cint64::MIN;
                 let mut has_ineligible_merge_node = false;
-                let mut any_has_pred_ext = false;
+                let mut merged_sources: Vec<SatNodeId> = Vec::new();
                 let mut last_linked_succ_it = last_linked_succ;
                 while last_linked_succ_it.is_some() {
                     let (
@@ -898,12 +898,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             {
                                 has_ineligible_merge_node = true;
                             }
-                            if self.has_predecessor_merged_extension_link(
-                                succ_indi_node,
-                                calc_alg_context,
-                            ) {
-                                any_has_pred_ext = true;
-                            }
+                            merged_sources.push(succ_indi_node);
                         }
                     }
                     last_linked_succ_it = next_link;
@@ -1050,16 +1045,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             .process_context()
                             .sat_indi_node_ext_resolve_data(resolve_data)
                             .get_processing_individual_node();
-                        // If any merged successor carried a structural predecessor-merge
-                        // extension link (not present in its concept label), `resolved_indi_node`
-                        // lacks that link; mark it insufficient so the tableau decides.
-                        if any_has_pred_ext {
-                            self.update_direct_adding_individual_status_flags(
-                                resolved_indi_node,
-                                super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                                calc_alg_context,
-                            );
-                            self.set_insufficient_node_occured(calc_alg_context);
+                        // Defer predecessor-merge extension verification to the
+                        // linear post-fixpoint pass (order-independent: catches
+                        // links added either before or after this s06 merge).
+                        for src in merged_sources {
+                            if src != resolved_indi_node {
+                                self.predecessor_merged_extension_dependents
+                                    .entry(src)
+                                    .or_default()
+                                    .push(resolved_indi_node);
+                            }
                         }
                         calc_alg_context
                             .process_context_mut()
