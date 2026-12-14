@@ -556,7 +556,7 @@ pub(super) fn from_exported_model(
     let mut disjoint_class_groups: Vec<Vec<String>> = Vec::new();
     let mut class_disjoint_inds: Vec<(String, String)> = Vec::new();
     let mut class_has_value: Vec<(String, String, bool, String)> = Vec::new();
-    let mut class_has_self: Vec<(String, String)> = Vec::new();
+    let mut class_has_self: Vec<(Vec<String>, String)> = Vec::new();
     let mut source_role_assertions: Vec<(usize, String, usize)> = Vec::new();
     let mut neg_role_assertions: Vec<(String, usize, usize)> = Vec::new();
     let mut irrefl_roles: HashSet<String> = HashSet::new();
@@ -763,7 +763,7 @@ pub(super) fn from_exported_model(
                     let mut selfs = Vec::new();
                     collect_has_value_rhs(plain[1], &mut hvs, &mut selfs);
                     for r_tok in selfs {
-                        class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
+                        class_has_self.push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
                     }
                     for (r_tok, inv, ind_tok) in hvs {
                         if let Some(pub_ind) = resolve_source_ind(ind_tok) {
@@ -847,7 +847,8 @@ pub(super) fn from_exported_model(
                             let mut selfs = Vec::new();
                             collect_has_value_rhs(plain[j], &mut hvs, &mut selfs);
                             for r_tok in selfs {
-                                class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
+                                class_has_self
+                                    .push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
                             }
                             for (r_tok, inv, ind_tok) in hvs {
                                 if let Some(pub_ind) = resolve_source_ind(ind_tok) {
@@ -1183,13 +1184,17 @@ pub(super) fn from_exported_model(
     for round in 0..8 {
         let mut round_edge_added = false;
         for u in 0..n_elems {
-            for (c_iri, r_short) in &class_has_self {
-                if entailed_elem_classes[u].contains(c_iri)
+            for (body, r_short) in &class_has_self {
+                if !body.is_empty()
+                    && body.iter().all(|c| entailed_elem_classes[u].contains(c))
                     && proved_edge_set.insert((u, r_short.clone(), u))
                 {
                     round_edge_added = true;
                 }
-                if elem_classes[u].contains(c_iri) && edge_set.insert((u, r_short.clone(), u)) {
+                if !body.is_empty()
+                    && body.iter().all(|c| elem_classes[u].contains(c))
+                    && edge_set.insert((u, r_short.clone(), u))
+                {
                     round_edge_added = true;
                 }
             }
@@ -2053,15 +2058,24 @@ pub(super) fn from_exported_model(
                             target: JTerm::Var { name: t },
                         } if s == t => {
                             let (rs, _) = canon_role(role);
-                            if b_concepts.is_empty() || b_concepts == [OWL_THING_IRI] {
+                            let mut body_clean: Vec<String> = b_concepts
+                                .into_iter()
+                                .filter(|c| c != OWL_THING_IRI)
+                                .collect();
+                            body_clean.sort();
+                            body_clean.dedup();
+                            if body_clean.is_empty()
+                                || body_clean
+                                    == [crate::frontend::sorts::OBJECT_SORT.to_string()]
+                            {
                                 for u in 0..n_elems {
-                                    edge_set.insert((u, rs.clone(), u));
-                                    proved_edge_set.insert((u, rs.clone(), u));
+                                    if !data_value_elem[u] {
+                                        edge_set.insert((u, rs.clone(), u));
+                                        proved_edge_set.insert((u, rs.clone(), u));
+                                    }
                                 }
                             } else {
-                                for bc in &b_concepts {
-                                    class_has_self.push((bc.clone(), rs.clone()));
-                                }
+                                class_has_self.push((body_clean, rs));
                             }
                             continue;
                         }
@@ -2326,39 +2340,78 @@ pub(super) fn from_exported_model(
             if norm_roles.iter().all(|(r, _, _)| r == first_r)
                 && !head.is_empty()
                 && head.iter().all(|a| matches!(a, JAtom::Eq { .. }))
+                && body
+                    .iter()
+                    .all(|a| matches!(a, JAtom::Role { .. } | JAtom::Concept { .. }))
             {
                 let shared_src = norm_roles.iter().all(|(_, s, _)| *s == norm_roles[0].1);
                 let shared_tgt = norm_roles.iter().all(|(_, _, t)| *t == norm_roles[0].2);
-                if shared_src || shared_tgt {
+                if shared_src ^ shared_tgt {
                     let center = if shared_src {
                         norm_roles[0].1
                     } else {
                         norm_roles[0].2
                     };
-                    let mut body_x = Vec::new();
-                    let mut body_y = Vec::new();
-                    for a in &body {
-                        if let JAtom::Concept { concept, term } = a {
-                            let cc = canon_concept(concept);
-                            if cc == OWL_THING_IRI {
-                                continue;
-                            }
-                            if term == center {
-                                body_x.push(cc);
-                            } else if !body_y.contains(&cc) {
-                                body_y.push(cc);
+                    let targets: Vec<&JTerm> = norm_roles
+                        .iter()
+                        .map(|(_, s, t)| if shared_src { *t } else { *s })
+                        .collect();
+                    let targets_distinct_vars = targets
+                        .iter()
+                        .all(|t| matches!(t, JTerm::Var { .. }) && *t != center)
+                        && (0..targets.len())
+                            .all(|i| ((i + 1)..targets.len()).all(|j| targets[i] != targets[j]));
+                    let head_eq_on_targets = head.iter().all(|a| match a {
+                        JAtom::Eq { left, right } => {
+                            left != right
+                                && targets.contains(&left)
+                                && targets.contains(&right)
+                        }
+                        _ => false,
+                    });
+                    if targets_distinct_vars && head_eq_on_targets {
+                        let mut body_x = Vec::new();
+                        let mut target_concepts: Vec<HashSet<String>> =
+                            vec![HashSet::new(); targets.len()];
+                        let mut body_ok = true;
+                        for a in &body {
+                            if let JAtom::Concept { concept, term } = a {
+                                let cc = canon_concept(concept);
+                                if cc == OWL_THING_IRI {
+                                    continue;
+                                }
+                                if term == center {
+                                    if !body_x.contains(&cc) {
+                                        body_x.push(cc);
+                                    }
+                                } else if let Some(pos) = targets.iter().position(|t| *t == term) {
+                                    target_concepts[pos].insert(cc);
+                                } else {
+                                    body_ok = false;
+                                    break;
+                                }
                             }
                         }
+                        if body_ok
+                            && target_concepts
+                                .iter()
+                                .skip(1)
+                                .all(|s| s == &target_concepts[0])
+                        {
+                            let mut body_y: Vec<String> =
+                                target_concepts[0].iter().cloned().collect();
+                            body_y.sort();
+                            let max_n = body_roles.len() - 1;
+                            qual_func_rules.push(QualFuncRule {
+                                role: first_r.clone(),
+                                inv: !shared_src,
+                                max_n,
+                                body_x,
+                                body_y,
+                            });
+                            continue;
+                        }
                     }
-                    let max_n = body_roles.len() - 1;
-                    qual_func_rules.push(QualFuncRule {
-                        role: first_r.clone(),
-                        inv: !shared_src,
-                        max_n,
-                        body_x,
-                        body_y,
-                    });
-                    continue;
                 }
             }
         }
@@ -2565,9 +2618,13 @@ pub(super) fn from_exported_model(
                         }
                     }
                 }
-                for (c_iri, r_short) in &class_has_self {
-                    if classes[u].contains(c_iri) && edges.insert((u, r_short.clone(), u)) {
-                        changed = true;
+                if !classes[u].contains(crate::frontend::sorts::DATA_SORT) {
+                    for (body, r_short) in &class_has_self {
+                        if body.iter().all(|b| classes[u].contains(b))
+                            && edges.insert((u, r_short.clone(), u))
+                        {
+                            changed = true;
+                        }
                     }
                 }
                 for &idx in &empty_body_hv_rules {
@@ -2609,6 +2666,9 @@ pub(super) fn from_exported_model(
                 let Some(indices) = role_rules_by_role.get(r) else {
                     continue;
                 };
+                if u == v && classes[u].contains(crate::frontend::sorts::DATA_SORT) {
+                    continue;
+                }
                 for &idx in indices {
                     let rr = &role_rules[idx];
                     if rr.self_only && u != v {
@@ -3756,7 +3816,13 @@ pub(super) fn from_exported_model(
                 adj_edges_h[e.2].push(e.clone());
             }
         }
-        let has_trans_or_chain_rbox = meta.rbox.iter().any(|row| row.len() >= 3);
+        let has_trans_or_chain_rbox = meta.rbox.iter().any(|row| {
+            matches!(
+                row.first().map(String::as_str),
+                Some("transitive" | "chain" | "chain-n")
+            ) || (row.first().map(String::as_str) == Some("fenced")
+                && row.get(1).map(String::as_str) == Some("role-chain"))
+        });
 
         // Full quotient-graph saturation for edge-bearing pairs `(u_init, v_init)`
         let test_graph_merge = |u_init: usize,
@@ -3917,6 +3983,7 @@ pub(super) fn from_exported_model(
                     for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
                         remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
                     }
+                    let pre_edges = remapped.clone();
                     if crate::engine::close_edges_under_rbox_rows(
                         &meta.rbox,
                         n_total_elems,
@@ -3925,6 +3992,16 @@ pub(super) fn from_exported_model(
                     .is_err()
                     {
                         return PairVerdict::Undecided;
+                    }
+                    if remapped.len() > pre_edges.len() {
+                        for e in &remapped {
+                            if !pre_edges.contains(e) {
+                                all_dirty_elems.insert(e.0);
+                                all_dirty_elems.insert(e.2);
+                                dirty_elems.insert(e.0);
+                                dirty_elems.insert(e.2);
+                            }
+                        }
                     }
                     full_e_set = Some(remapped);
                 }
@@ -4105,6 +4182,20 @@ pub(super) fn from_exported_model(
                                     if extra_edges.insert(edge.clone()) {
                                         active_edges.push(edge);
                                         all_dirty_elems.insert(rt);
+                                        changed = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !class_has_self.is_empty() {
+                        let z_cur = c_overrides.get(&z).unwrap_or(&base_c[z]);
+                        if !z_cur.contains(crate::frontend::sorts::DATA_SORT) {
+                            for (body, r_short) in &class_has_self {
+                                if body.iter().all(|b| z_cur.contains(b)) {
+                                    let edge = (z, r_short.clone(), z);
+                                    if extra_edges.insert(edge.clone()) {
+                                        active_edges.push(edge);
                                         changed = true;
                                     }
                                 }
@@ -4378,6 +4469,7 @@ pub(super) fn from_exported_model(
                     for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
                         remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
                     }
+                    let pre_edges = remapped.clone();
                     if crate::engine::close_edges_under_rbox_rows(
                         &meta.rbox,
                         n_total_elems,
@@ -4386,6 +4478,16 @@ pub(super) fn from_exported_model(
                     .is_err()
                     {
                         return PairVerdict::Undecided;
+                    }
+                    if remapped.len() > pre_edges.len() {
+                        for e in &remapped {
+                            if !pre_edges.contains(e) {
+                                all_dirty_elems.insert(e.0);
+                                all_dirty_elems.insert(e.2);
+                                dirty_elems.insert(e.0);
+                                dirty_elems.insert(e.2);
+                            }
+                        }
                     }
                     full_e_set = Some(remapped);
                 } else if !changed {
@@ -4398,10 +4500,10 @@ pub(super) fn from_exported_model(
             }
 
             if !horn_only {
-                let touches_blocked = raw.blocked.iter().any(|&(b, blk)| {
-                    (b < n_elems && all_dirty_elems.contains(&b))
-                        || (blk < n_elems && all_dirty_elems.contains(&blk))
-                });
+                let touches_blocked = raw
+                    .blocked
+                    .iter()
+                    .any(|&(b, blk)| all_dirty_elems.contains(&b) || all_dirty_elems.contains(&blk));
                 if has_unhandled_clause || touches_blocked {
                     return PairVerdict::Undecided;
                 }
@@ -4438,6 +4540,26 @@ pub(super) fn from_exported_model(
                         continue;
                     }
                     let z_set = c_overrides.get(&z).unwrap_or(&base_c[z]);
+                    for &idx in &empty_body_skolem {
+                        let grp = &skolem_vec[idx].1;
+                        let Some((ref r_short, inv)) = grp.role else {
+                            return PairVerdict::Undecided;
+                        };
+                        let witnessed = active_edges.iter().any(|(s, r, t)| {
+                            r == r_short
+                                && if inv { *t == z } else { *s == z }
+                                && grp.fillers.iter().all(|f| {
+                                    let target = if inv { *s } else { *t };
+                                    let t_set = c_overrides
+                                        .get(&target)
+                                        .unwrap_or(&base_c[target]);
+                                    t_set.contains(f)
+                                })
+                        });
+                        if !witnessed {
+                            return PairVerdict::Undecided;
+                        }
+                    }
                     for c in z_set {
                         if let Some(indices) = skolem_by_trigger.get(c) {
                             for &idx in indices {
@@ -4506,11 +4628,24 @@ pub(super) fn from_exported_model(
             PairVerdict::NotDifferent
         };
 
-        // Memoize pure-concept and graph pair evaluations by element signature
+        // Memoize pure-concept and graph pair evaluations by element signature.
+        // An element is marked `special_ind` whenever any individual-specific
+        // axiom, proved difference, blocked-node entry, or nominal mention in a
+        // rule body/head can distinguish it from another element with the same
+        // class/edge signature.
         let mut pure_sig_id: Vec<Option<usize>> = vec![None; n_elems];
         let mut sig_to_id: HashMap<(Vec<String>, Vec<String>, Vec<String>, Vec<String>), usize> =
             HashMap::new();
         let mut special_ind: Vec<bool> = vec![false; n_elems];
+        let mark_nom = |special: &mut [bool], c: &str| {
+            if let Some(pub_i) = c.strip_prefix("__nom__") {
+                if let Some(&u) = ind_to_elem.get(pub_i) {
+                    if u < special.len() {
+                        special[u] = true;
+                    }
+                }
+            }
+        };
         for &(_, ua, ub) in &neg_role_assertions {
             if ua < n_elems {
                 special_ind[ua] = true;
@@ -4523,6 +4658,9 @@ pub(super) fn from_exported_model(
             if hv.target_elem < n_elems {
                 special_ind[hv.target_elem] = true;
             }
+            for b in &hv.body {
+                mark_nom(&mut special_ind, b);
+            }
         }
         for cr in &concept_rules {
             if let Some(u_o) = cr.nom_merge {
@@ -4530,7 +4668,107 @@ pub(super) fn from_exported_model(
                     special_ind[u_o] = true;
                 }
             }
+            for b in &cr.body {
+                mark_nom(&mut special_ind, b);
+            }
+            for h in &cr.heads {
+                mark_nom(&mut special_ind, h);
+            }
         }
+        for rr in &role_rules {
+            for b in &rr.body_x {
+                mark_nom(&mut special_ind, b);
+            }
+            for b in &rr.body_y {
+                mark_nom(&mut special_ind, b);
+            }
+            match &rr.action {
+                RoleHeadAction::MergeXElem(u_o) | RoleHeadAction::MergeYElem(u_o) => {
+                    if *u_o < n_elems {
+                        special_ind[*u_o] = true;
+                    }
+                }
+                RoleHeadAction::AddX(c) | RoleHeadAction::AddY(c) => {
+                    mark_nom(&mut special_ind, c);
+                }
+                RoleHeadAction::Disj(ds) => {
+                    for (_, c) in ds {
+                        mark_nom(&mut special_ind, c);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for qf in &qual_func_rules {
+            for b in &qf.body_x {
+                mark_nom(&mut special_ind, b);
+            }
+            for b in &qf.body_y {
+                mark_nom(&mut special_ind, b);
+            }
+        }
+        for (_, grp) in &skolem_vec {
+            for b in &grp.body {
+                mark_nom(&mut special_ind, b);
+            }
+            for f in &grp.fillers {
+                mark_nom(&mut special_ind, f);
+            }
+        }
+        for (body, _) in &class_has_self {
+            for b in body {
+                mark_nom(&mut special_ind, b);
+            }
+        }
+        for card in &f_res.cardinalities {
+            mark_nom(&mut special_ind, &canon_concept(&card.marker));
+            mark_nom(&mut special_ind, &canon_concept(&card.filler));
+        }
+        for &(a, b) in &diff {
+            if a < n_elems {
+                special_ind[a] = true;
+            }
+            if b < n_elems {
+                special_ind[b] = true;
+            }
+        }
+        for &(a, b) in &func_data_conflict_pairs {
+            if a < n_elems {
+                special_ind[a] = true;
+            }
+            if b < n_elems {
+                special_ind[b] = true;
+            }
+        }
+        let mut blocked_elems: HashSet<usize> = HashSet::new();
+        for &(b, blk) in &raw.blocked {
+            blocked_elems.insert(b);
+            blocked_elems.insert(blk);
+            if b < n_elems {
+                special_ind[b] = true;
+            }
+            if blk < n_elems {
+                special_ind[blk] = true;
+            }
+        }
+        let refl_has_rules = refl_roles.iter().any(|r| {
+            role_rules_by_role.contains_key(r)
+                || irrefl_roles.contains(r)
+                || asym_roles.contains(r)
+                || disjoint_role_pairs
+                    .iter()
+                    .any(|(r1, r2, _)| r1 == r || r2 == r)
+                || func_obj_roles.contains(r)
+                || inv_func_obj_roles.contains(r)
+                || qual_func_rules.iter().any(|qf| &qf.role == r)
+        }) || f_res
+            .cardinalities
+            .iter()
+            .any(|c| refl_set.contains(canon_role(&c.role).0.as_str()));
+        let pure_concept_merge_safe = !refl_has_rules
+            && class_has_self.is_empty()
+            && singleton_concepts.is_empty()
+            && skolem_ineqs.is_empty();
         type GraphSigKey = (
             Option<usize>,
             Vec<String>,
@@ -4563,7 +4801,11 @@ pub(super) fn from_exported_model(
             h_c.sort();
             let mut n_c: Vec<String> = elem_neg_classes[u].iter().cloned().collect();
             n_c.sort();
-            if !has_non_refl_edge[u] && !restricted_data_elem[u] {
+            if pure_concept_merge_safe
+                && !special_ind[u]
+                && !has_non_refl_edge[u]
+                && !restricted_data_elem[u]
+            {
                 let key = (m_c.clone(), h_c.clone(), n_c.clone(), Vec::new());
                 let next_id = sig_to_id.len();
                 let id = *sig_to_id.entry(key).or_insert(next_id);
@@ -4581,9 +4823,10 @@ pub(super) fn from_exported_model(
                             is_out,
                             if other == u { usize::MAX } else { other },
                         ));
-                    } else if adj_edges_m[other]
-                        .iter()
-                        .all(|&(es, _, et)| (es == u || es == other) && (et == u || et == other))
+                    } else if !blocked_elems.contains(&other)
+                        && adj_edges_m[other]
+                            .iter()
+                            .all(|&(es, _, et)| (es == u || es == other) && (et == u || et == other))
                     {
                         let mut oc_m: Vec<String> = elem_classes[other].iter().cloned().collect();
                         oc_m.sort();
