@@ -464,10 +464,16 @@ pub(super) fn from_exported_model(
             for item in lbl.iter().chain(raw.contexts.get(u)) {
                 if let Some(rest) = item.strip_prefix("__nom__") {
                     if let Some(pub_ind) = resolve_meta_ind(rest) {
-                        if !elem_inds[u].contains(&pub_ind) {
-                            elem_inds[u].push(pub_ind.clone());
+                        if let Some(&prev) = ind_to_elem.get(&pub_ind) {
+                            if prev != u {
+                                return None;
+                            }
+                        } else {
+                            ind_to_elem.insert(pub_ind.clone(), u);
                         }
-                        ind_to_elem.entry(pub_ind).or_insert(u);
+                        if !elem_inds[u].contains(&pub_ind) {
+                            elem_inds[u].push(pub_ind);
+                        }
                     }
                 }
             }
@@ -1193,7 +1199,15 @@ pub(super) fn from_exported_model(
     // interchangeable with a fresh one: without nominals or the universal
     // role it can only be related to itself, so its loops on every role go to
     // the residual probes; with them, the exact probe run decides everything.
-    let fresh_inds: Vec<usize> = if values_requested && !bound_disabled {
+    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
+    if !reconstructed
+        && same_pairs
+            .iter()
+            .any(|(a, b)| ind_to_elem.get(a) != ind_to_elem.get(b))
+    {
+        return None;
+    }
+    let fresh_inds: Vec<usize> = if (values_requested && !bound_disabled) || !stand_ins.is_empty() {
         let mut mentioned: HashSet<String> = HashSet::new();
         fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
             match node {
@@ -1219,16 +1233,20 @@ pub(super) fn from_exported_model(
             Ok(())
         });
         // A mentioned individual missing from the model has no reliable
-        // edges at all: let the exact probes answer.
+        // edges or classes: let the exact probes answer.
         if stand_ins.iter().any(|p| mentioned.contains(p)) {
             return None;
         }
-        pub_individuals
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| !mentioned.contains(*p))
-            .map(|(i, _)| i)
-            .collect()
+        if values_requested && !bound_disabled {
+            pub_individuals
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !mentioned.contains(*p))
+                .map(|(i, _)| i)
+                .collect()
+        } else {
+            Vec::new()
+        }
     } else {
         Vec::new()
     };
@@ -1241,7 +1259,6 @@ pub(super) fn from_exported_model(
     } else {
         Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
     };
-    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
     let excursion_spec = if reconstructed && values_requested && !bound_disabled {
         Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
     } else {
@@ -1255,10 +1272,11 @@ pub(super) fn from_exported_model(
     // Fast path for `--values` without `--different`: when the ontology has no
     // `ObjectHasValue`, `ObjectOneOf`, or `ObjectHasSelf` constructs that could
     // derive new role edges between named individuals during clause saturation,
-    // and every named-individual edge in `edge_set` and every anonymous-excursion
+    // no model element merges individuals whose equality is unproved, and every
+    // named-individual edge in `edge_set` and every anonymous-excursion
     // candidate is already in `proved_edge_set`, `proved_edge_set` and
     // `edge_set` are already final on `0..n_elems`.
-    let has_elided_func_hazard = raw.abox_elided && {
+    let has_elided_func_hazard = reconstructed && {
         if crate::frontend::sexpr::has_any_keyword_call(
             text,
             &["ObjectMaxCardinality", "ObjectExactCardinality", "ObjectMinCardinality"],
@@ -1333,35 +1351,42 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        let mut plan = ModelAboxPlan::default();
-        if values_requested {
-            for (u, r, v) in &proved_edge_set {
-                if *u >= n_elems || *v >= n_elems {
-                    continue;
-                }
-                let Some(pub_r) = resolve_internal_role_pub(r) else {
-                    continue;
-                };
-                if u != v {
+        // If any exported model element merges individuals whose equality is
+        // not proved in `same_comp` (e.g., functional/inverse-functional merge
+        // without `--realize`, or a non-entailed disjunctive / max-cardinality
+        // choice), do not take the fast path: emitting `elem_inds[u] x
+        // elem_inds[v]` would be unsound on unproved merges, while skipping
+        // `a != b` on `u == v` without residual probes is incomplete. Fall
+        // through to Horn saturation + `has_non_horn_elem_merge` + residual
+        // probes instead.
+        let has_unproved_elem_merge = (0..n_elems).any(|u| {
+            elem_inds[u].len() > 1 && {
+                let c0 = same_comp.get(elem_inds[u][0].as_str());
+                elem_inds[u][1..]
+                    .iter()
+                    .any(|ind| same_comp.get(ind.as_str()) != c0)
+            }
+        });
+        if !has_unproved_elem_merge {
+            let mut plan = ModelAboxPlan::default();
+            if values_requested {
+                for (u, r, v) in &proved_edge_set {
+                    if *u >= n_elems || *v >= n_elems {
+                        continue;
+                    }
+                    let Some(pub_r) = resolve_internal_role_pub(r) else {
+                        continue;
+                    };
                     for a in &elem_inds[*u] {
                         for b in &elem_inds[*v] {
                             plan.proved_values
                                 .insert([pub_r.clone(), a.clone(), b.clone()]);
                         }
                     }
-                } else {
-                    for a in &elem_inds[*u] {
-                        for b in &elem_inds[*u] {
-                            if a == b || same_comp.get(a.as_str()) == same_comp.get(b.as_str()) {
-                                plan.proved_values
-                                    .insert([pub_r.clone(), a.clone(), b.clone()]);
-                            }
-                        }
-                    }
                 }
             }
+            return Some(plan);
         }
-        return Some(plan);
     }
 
     // Parse normalized DL-clauses of `text` to run Horn saturation on merged
@@ -2346,7 +2371,7 @@ pub(super) fn from_exported_model(
             .push(idx);
     }
 
-    let has_horn_merges = raw.abox_elided
+    let has_horn_merges = reconstructed
         && (!func_obj_roles.is_empty()
             || !inv_func_obj_roles.is_empty()
             || qual_func_rules.iter().any(|qf| qf.max_n == 1)
@@ -4929,10 +4954,13 @@ impl ExcursionSpec {
             walk(node, &mut spec, role_short);
             Ok(())
         });
+        if spec.anonymous_links || text.contains("topObjectProperty") {
+            return None;
+        }
         if !composite && spec.input.merging_roles.is_empty() && !fenced_chain {
             return Some(ExcursionSpec::default());
         }
-        if fenced_chain || spec.anonymous_links || text.contains("topObjectProperty") {
+        if fenced_chain {
             return None;
         }
         spec.global = spec.input.merge_into_named || !spec.input.nominal_roles.is_empty();
