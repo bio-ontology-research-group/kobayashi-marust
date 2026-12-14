@@ -763,6 +763,11 @@ impl RetainedCbReasoner {
             return Err(RetainedCbBoundary::OrderingRouterChanged);
         }
         // Likewise for the inequation pass on the ground route and cb_emelim.
+        // Whenever `cb_emelim` triggered at construction (or an addition
+        // introduces a new candidate pair), `add_clauses` returns
+        // `RetainedCbBoundary::OrderingRouterChanged`; incremental sessions
+        // (`engine/src/incremental.rs`) catch this boundary and fall back to a
+        // sound full rebuild rather than reusing the pre-elimination state.
         if self.ineqdrop
             || (std::env::var_os("KM_NOMINALS").is_some() && crate::ineqdrop::has_equation(additions))
             || self.cb_emelim
@@ -815,6 +820,13 @@ impl RetainedCbReasoner {
 }
 
 impl Reasoner {
+    /// Construct a CB reasoner over `input`.
+    ///
+    /// Note for direct Rust library callers passing hand-built `JClause`s:
+    /// `cb_emelim::prepare` treats concept names matching `Q_<digits>` as
+    /// internal frontend definers (valid OWL 2 DL IRIs always contain `:` and
+    /// never match). Set `KM_NO_CB_EMELIM=1` if raw `Q_<digits>` concept names
+    /// are intended to remain queryable.
     pub fn new(input: &[JClause]) -> Reasoner {
         // Counted roles with loops: run on the merge-role form `elimQ`
         // (`selfq`, lean/ContextCalculus/CBAlg/FrontSelfQ.lean); every other
