@@ -1404,6 +1404,7 @@ fn classify_cmd(rest: &[String]) {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
         }
+        orchestrate::request_full_repair();
         let realized = orchestrate::realize::classify_extended_with_abbrev(
             &cfg,
             Path::new(ontology),
