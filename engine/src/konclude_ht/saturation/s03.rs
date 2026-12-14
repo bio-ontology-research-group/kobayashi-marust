@@ -725,12 +725,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         target: *process_indi,
                                         negated: false,
                                     });
+                                self.inherit_predecessor_merged_extensions_from(
+                                    *process_indi,
+                                    disjunction_node,
+                                    calc_alg_context,
+                                );
                             }
-                            self.inherit_predecessor_merged_extensions_from(
-                                *process_indi,
-                                disjunction_node,
-                                calc_alg_context,
-                            );
                             let disjunction_label = calc_alg_context
                                 .process_context()
                                 .sat_node(disjunction_node)

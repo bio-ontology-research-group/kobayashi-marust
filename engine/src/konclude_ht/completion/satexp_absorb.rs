@@ -292,6 +292,14 @@ impl RoleAtmostUnblockIndex {
                 }
                 record_reverse(inv, &mut reverse_atmost_roles);
             }
+            let mut positive_super_roles: SmallVec<[RoleId; 4]> = SmallVec::new();
+            positive_super_roles.push(role);
+            for sr in r_obj.get_indirect_super_role_list() {
+                if !sr.negated && sr.target.is_some() && !positive_super_roles.contains(&sr.target)
+                {
+                    positive_super_roles.push(sr.target);
+                }
+            }
             for sr in r_obj.get_indirect_super_role_list() {
                 if !sr.negated {
                     let sr_obj = onto.role(sr.target);
@@ -326,32 +334,43 @@ impl RoleAtmostUnblockIndex {
                     // `role ⊑ sr.target⁻`: `sr.target` functional constrains
                     // `succ` (`reverse_functional`), while `sr.target`
                     // inverse-functional makes `sr.target⁻` functional on
-                    // `parent` (`forward_functional`). Any named inverse of
-                    // `sr.target` is a forward super-role of `role`, though it
-                    // need not be installed on `parent` unless also listed as
-                    // a positive super-role, so mark it untracked.
+                    // `parent` (`forward_functional`). When `sr.target`'s
+                    // inverse is also a positive super-role of `role`, every
+                    // `role`-edge installs that inverse on `parent`, so we
+                    // track it in `forward_functional_roles`; otherwise mark
+                    // it untracked.
                     let sr_obj = onto.role(sr.target);
+                    let sr_inv = sr_obj.get_inverse_role();
+                    let sr_inv_tracked =
+                        sr_inv.is_some() && positive_super_roles.contains(&sr_inv);
                     if sr_obj.is_functional() {
                         reverse_functional = true;
                     }
                     if sr_obj.is_inverse_functional() {
                         forward_functional = true;
-                        forward_functional_untracked = true;
+                        if sr_inv_tracked {
+                            push_role_unique(&mut forward_functional_roles, sr_inv);
+                        } else {
+                            forward_functional_untracked = true;
+                        }
                     }
                     record_reverse(sr.target, &mut reverse_atmost_roles);
-                    let sr_inv = sr_obj.get_inverse_role();
                     if sr_inv.is_some() {
                         let sr_inv_obj = onto.role(sr_inv);
                         if sr_inv_obj.is_functional() {
                             forward_functional = true;
-                            forward_functional_untracked = true;
+                            if sr_inv_tracked {
+                                push_role_unique(&mut forward_functional_roles, sr_inv);
+                            } else {
+                                forward_functional_untracked = true;
+                            }
                         }
                         if sr_inv_obj.is_inverse_functional() {
                             reverse_functional = true;
                         }
                         record_forward(
                             sr_inv,
-                            false,
+                            sr_inv_tracked,
                             &mut forward_all_atmost_roles,
                             &mut forward_non_functional_atmost_roles,
                             &mut forward_functional_roles,
@@ -673,6 +692,68 @@ mod tests {
         assert!(
             idx.should_clear_for_some(&pc, &onto, parent, succ, r1),
             "multi-neighbor sub-role of forward-functional role must unblock eagerly"
+        );
+    }
+
+    #[test]
+    fn role_atmost_unblock_index_tracks_paired_inverse_functional_super_role() {
+        use super::super::super::process::satellites::{
+            ReapplyRoleSuccessorData, ReapplyRoleSuccessorHash,
+        };
+
+        let mut onto = OntologyArenas::new();
+        let f = onto.alloc_role(Role::new());
+        let inv_f = onto.alloc_role(Role::new());
+        let g = onto.alloc_role(Role::new());
+        let inv_g = onto.alloc_role(Role::new());
+
+        onto.role_mut(f).set_functional(true).set_inverse_role(inv_f);
+        onto.role_mut(inv_f)
+            .set_inverse_functional(true)
+            .set_inverse_role(f);
+        onto.role_mut(g)
+            .set_inverse_functional(true)
+            .set_inverse_role(inv_g);
+        onto.role_mut(inv_g)
+            .set_functional(true)
+            .set_inverse_role(g);
+
+        // Bridge-style symmetric super-role list for `f ≡ g⁻`.
+        for (target, negated) in [(f, false), (inv_f, true), (inv_g, false), (g, true)] {
+            onto.role_mut(f)
+                .add_indirect_super_role_linker(NegLink { target, negated });
+        }
+
+        let mut pc = ProcessContext::new();
+        let parent = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
+        let succ = pc.alloc_node(IndividualProcessNode::new(Id::NONE));
+        let rsh = pc.alloc_role_succ_hash(ReapplyRoleSuccessorHash::new(0));
+        pc.node_mut(parent).use_reapply_role_succ_hash = rsh;
+        for r in [f, inv_g] {
+            pc.role_succ_hash_mut(rsh)
+                .role_successor_data_hash
+                .insert(
+                    r,
+                    ReapplyRoleSuccessorData {
+                        link_count: 1,
+                        ..Default::default()
+                    },
+                );
+        }
+
+        let idx = RoleAtmostUnblockIndex::build(&onto);
+        assert!(
+            !idx.should_clear_for_some(&pc, &onto, parent, succ, f),
+            "paired Functional(f)/InverseFunctional(g) with tracked inv_g defers sole successor"
+        );
+        pc.role_succ_hash_mut(rsh)
+            .role_successor_data_hash
+            .get_mut(&inv_g)
+            .unwrap()
+            .link_count = 2;
+        assert!(
+            idx.should_clear_for_some(&pc, &onto, parent, succ, f),
+            "second neighbor on tracked inv_g must unblock eagerly"
         );
     }
 }
