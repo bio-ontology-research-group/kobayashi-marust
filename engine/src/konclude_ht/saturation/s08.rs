@@ -627,7 +627,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if role_data.is_none() {
             return false;
         }
-        let succ_key = pc.sat_successor_key_for_node(succ_node);
+        let succ_key = pc.sat_node(succ_node).get_individual_id();
         let Some(&succ_data) = pc
             .linked_role_sat_succ_data(role_data)
             .get_successor_node_data_map()
