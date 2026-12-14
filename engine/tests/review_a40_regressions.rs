@@ -467,3 +467,99 @@ DifferentIndividuals(:a :b)
     let cls: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
     assert_eq!(cls["consistent"], false, "HasKey clash must be inconsistent: {cls}");
 }
+
+/// OLDER-4 companion check: extended modes inject missing declarations under
+/// `--lenient` without enabling class-taxonomy-only step-6b rewrites (such as
+/// `idle_data_properties` or `free_datatypes`), so `--data-properties` keeps
+/// every undeclared data property intact and preserves strict unknown-datatype
+/// refusal.
+#[test]
+fn older_4_extended_modes_declare_missing_without_step_6b_rewrites() {
+    let src = format!(
+        "{PFX}Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a40reg>
+SubDataPropertyOf(:dp1 :dp2)
+DataPropertyAssertion(:dp1 :a \"v\"^^xsd:string)
+)"
+    );
+    let cls = classify_json(&src, &["--lenient", "--data-properties"], &[]);
+    assert_eq!(cls["consistent"], true, "{cls}");
+    let subs = cls["subdataproperties"].as_array().expect("subdataproperties");
+    assert!(
+        subs.iter().any(|row| {
+            row == &serde_json::json!([":dp1", ":dp2"])
+                || row == &serde_json::json!(["http://example.org/a40reg#dp1", "http://example.org/a40reg#dp2"])
+        }),
+        "missing declarations must be repaired without stripping :dp1/:dp2: {cls}"
+    );
+}
+
+/// OLDER-2 inverse-expression variants: `ObjectInverseOf` on either side of
+/// `SubObjectPropertyOf`, `EquivalentObjectProperties`, or a `RoleChain` head
+/// propagates ground-role reachability through `__inv__*` proxies so
+/// `inert_role_abox_probes` declines and the clash is detected.
+#[test]
+fn older_2_inverse_and_equiv_role_chains_reject_inert_probes() {
+    let cases = [
+        // SubObjectPropertyOf(ObjectInverseOf(:r) ObjectInverseOf(:t))
+        format!(
+            "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(Class(:X)) Declaration(Class(:Y))
+Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:t))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+SubClassOf(:X ObjectComplementOf(:Y))
+SubObjectPropertyOf(ObjectInverseOf(:r) ObjectInverseOf(:t))
+SubClassOf(ObjectSomeValuesFrom(:t :B) :C)
+SubClassOf(ObjectIntersectionOf(:A :C) owl:Nothing)
+ClassAssertion(:A :a) ClassAssertion(:B :b)
+ObjectPropertyAssertion(:r :a :b)
+DifferentIndividuals(:a :b)
+)"
+        ),
+        // EquivalentObjectProperties(:r ObjectInverseOf(:t))
+        format!(
+            "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(Class(:X)) Declaration(Class(:Y))
+Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:t))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+SubClassOf(:X ObjectComplementOf(:Y))
+EquivalentObjectProperties(:r ObjectInverseOf(:t))
+SubClassOf(ObjectSomeValuesFrom(:t :A) :C)
+SubClassOf(ObjectIntersectionOf(:B :C) owl:Nothing)
+ClassAssertion(:A :a) ClassAssertion(:B :b)
+ObjectPropertyAssertion(:r :a :b)
+DifferentIndividuals(:a :b)
+)"
+        ),
+        // SubObjectPropertyOf(ObjectPropertyChain(:r :s) ObjectInverseOf(:t))
+        format!(
+            "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(Class(:X)) Declaration(Class(:Y))
+Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+SubClassOf(:X ObjectComplementOf(:Y))
+ReflexiveObjectProperty(:s)
+SubObjectPropertyOf(ObjectPropertyChain(:r :s) ObjectInverseOf(:t))
+SubClassOf(ObjectSomeValuesFrom(:t :A) :C)
+SubClassOf(ObjectIntersectionOf(:B :C) owl:Nothing)
+ClassAssertion(:A :a) ClassAssertion(:B :b)
+ObjectPropertyAssertion(:r :a :b)
+DifferentIndividuals(:a :b)
+)"
+        ),
+    ];
+    for src in &cases {
+        let out = run_km(src, &[], &[("KM_DEBUG_INERT_ABOX", "1")]);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("KM_DEBUG_INERT_ABOX decline=observable-ground-role"),
+            "expected observable-ground-role decline: {stderr}"
+        );
+        let cls: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
+        assert_eq!(cls["consistent"], false, "clash must be detected: {cls}");
+    }
+}
