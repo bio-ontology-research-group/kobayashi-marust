@@ -1096,3 +1096,46 @@ Ontology(<http://example.org/a45m4#opt_b4b_sym_eq2>
     assert!(ans_sym.consistent);
     assert!(!ans_sym.unsat.contains(":Z"));
 }
+
+#[test]
+fn pred_merged_copy_dep_rejects_split_witness_cover() {
+    // `B` gets two predecessor-merged links to the same `Y` (`q0⁻` via `f0`, `q1⁻` via `f1`).
+    // `E` is satisfiable on its own with two distinct successors `YP` (`q0⁻`) and `YnotP` (`q1⁻`),
+    // but `B ⊓ E` forces `Y` to be both `P` and `¬P`, so `Z` is unsatisfiable.
+    let ofn = r#"
+Prefix(:=<http://example.org/a38split#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38split#split_witness>
+  Declaration(Class(:B)) Declaration(Class(:E)) Declaration(Class(:P))
+  Declaration(Class(:S0)) Declaration(Class(:S1)) Declaration(Class(:Y))
+  Declaration(Class(:YP)) Declaration(Class(:YnotP)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f0)) Declaration(ObjectProperty(:f1))
+  Declaration(ObjectProperty(:p0)) Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:q1)) Declaration(ObjectProperty(:t))
+  FunctionalObjectProperty(:f0)
+  FunctionalObjectProperty(:f1)
+  SubObjectPropertyOf(:p0 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:p0 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q0 :f0)
+  SubObjectPropertyOf(:q1 :f1)
+  SubClassOf(:Y ObjectIntersectionOf(ObjectSomeValuesFrom(:q0 :S0) ObjectSomeValuesFrom(:q1 :S1)))
+  SubClassOf(:B ObjectSomeValuesFrom(:p0 :Y))
+  SubClassOf(:YP ObjectIntersectionOf(:Y :P))
+  SubClassOf(:YnotP ObjectIntersectionOf(:Y ObjectComplementOf(:P)))
+  SubClassOf(:E ObjectIntersectionOf(
+    ObjectAllValuesFrom(ObjectInverseOf(:q0) :P)
+    ObjectSomeValuesFrom(ObjectInverseOf(:q0) :YP)
+    ObjectAllValuesFrom(ObjectInverseOf(:q1) ObjectComplementOf(:P))
+    ObjectSomeValuesFrom(ObjectInverseOf(:q1) :YnotP)
+  ))
+  SubClassOf(:Z ObjectIntersectionOf(
+    ObjectSomeValuesFrom(:t :B)
+    ObjectAllValuesFrom(:t :E)
+  ))
+)
+"#;
+    let ans = assert_modes_match("pred_merged_split_witness", ofn);
+    assert!(ans.consistent);
+    assert!(!ans.unsat.contains(":E"), ":E must remain satisfiable");
+    assert!(ans.unsat.contains(":Z"), ":Z must be detected unsatisfiable");
+}
