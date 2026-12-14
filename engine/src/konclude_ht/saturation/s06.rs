@@ -635,6 +635,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     }
                 }
 
+                self.register_multiple_cardinality_successor_link(
+                    *indi_proc_sat_node,
+                    resolved_indi_node,
+                    required_succ_card,
+                    calc_alg_context,
+                );
+
                 let resolved_indirect_flags = calc_alg_context
                     .process_context()
                     .sat_node(resolved_indi_node)
@@ -1023,6 +1030,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             .set_last_resolved_individual_node(resolved_indi_node);
                         let mut backward_link_connected = false;
                         let mut connection_already_exist = false;
+                        let mut max_link_succ_count: Cint64 = 0;
                         for (_, linked_succ_data) in succ_data_map_entries.iter().copied() {
                             let (
                                 active_count,
@@ -1044,6 +1052,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             };
                             if active_count >= 1 && !value_nominal_connection {
                                 let link_succ_count = link_succ_count.max(1);
+                                max_link_succ_count = max_link_succ_count.max(link_succ_count);
                                 for creation_role_linker_it in creation_roles {
                                     if !creation_role_linker_it.negated {
                                         let creation_role = creation_role_linker_it.target;
@@ -1121,6 +1130,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 }
                             }
                         }
+
+                        self.register_multiple_cardinality_successor_link(
+                            *indi_proc_sat_node,
+                            resolved_indi_node,
+                            max_link_succ_count,
+                            calc_alg_context,
+                        );
 
                         let resolved_indirect_flags = calc_alg_context
                             .process_context()

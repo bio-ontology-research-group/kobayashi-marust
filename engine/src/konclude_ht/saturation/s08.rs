@@ -451,6 +451,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     );
                                 }
                             }
+                            if already_all_resolved.is_none() {
+                                self.register_multiple_cardinality_successor_link(
+                                    anc_sat_node,
+                                    *indi_proc_sat_node,
+                                    anc_succ_count,
+                                    calc_alg_context,
+                                );
+                            }
                             self.propagate_predecessor_merged_extension_to_dependents(
                                 anc_sat_node,
                                 inv_creation_role,
@@ -664,6 +672,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
         }
+        self.register_multiple_cardinality_successor_link(
+            target_sat_node,
+            succ_sat_node,
+            anc_succ_count,
+            calc_alg_context,
+        );
         if needs_queue {
             let mut node_ref = target_sat_node;
             self.add_successor_extension_to_processing_queue(&mut node_ref, calc_alg_context);
