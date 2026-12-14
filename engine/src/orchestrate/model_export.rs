@@ -967,6 +967,11 @@ fn apply_post_hooks(
             }
             need_rbox_close = true;
         } else if !sep.inert_probes.is_empty() || !sep.inert_extra_individuals.is_empty() {
+            if raw.contexts.is_empty() {
+                return Err(
+                    "inert-role ABox model export received an empty domain".to_string(),
+                );
+            }
             let mut ind_names = Vec::with_capacity(
                 sep.inert_probes.len() + sep.inert_extra_individuals.len(),
             );
@@ -995,7 +1000,11 @@ fn apply_post_hooks(
                             });
                             idx.get(&probe).copied()
                         })
-                        .unwrap_or(0);
+                        .ok_or_else(|| {
+                            format!(
+                                "inert-role ABox model export missing witness for probe {probe}"
+                            )
+                        })?;
                     probe_cache.insert(probe.clone(), found);
                     found
                 };

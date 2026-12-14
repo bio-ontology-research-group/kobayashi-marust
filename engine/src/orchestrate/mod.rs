@@ -540,8 +540,9 @@ fn cb_stack(
     engine_clauses: &std::path::Path,
     named: &HashSet<String>,
     engine_threads: race::ThreadBudget,
+    allow_plain_ofn_probe: bool,
 ) -> Result<EngineOut, OrchestrateError> {
-    if cfg.absorb_portfolio && cfg.absorb_on {
+    if allow_plain_ofn_probe && cfg.absorb_portfolio && cfg.absorb_on {
         if cfg.tab_race {
             return race::race_cb_vs_tableau(cfg, clauses_path, named, || {
                 race::race_absorbed_plain(cfg, ont, clauses_path, &engine_threads)
@@ -5473,7 +5474,9 @@ fn classify_after_source_rewrites(
             // and giant-file gates are scheduling hints for the concurrent
             // default race, not semantic prerequisites for this memory-first
             // route.
-            let sequential_elc = cfg.elc && std::env::var_os("KM_ELC_SEQUENTIAL").is_some();
+            let sequential_elc = cfg.elc
+                && !meta.profile.inert_role_abox_probe_candidate
+                && std::env::var_os("KM_ELC_SEQUENTIAL").is_some();
             let portfolio_on = sequential_elc
                 || use_elc_portfolio(
                     cfg.elc && elc_source_publication_safe(&meta.profile),
@@ -5558,7 +5561,12 @@ fn classify_after_source_rewrites(
                         out = handle_elc_result(cfg, res, clauses_path.path())?;
                     }
                 }
-            } else if cfg.elc && !meta.el_rbox_safe && !portfolio_on && cfg.elc_force {
+            } else if cfg.elc
+                && !meta.el_rbox_safe
+                && !portfolio_on
+                && cfg.elc_force
+                && !meta.profile.inert_role_abox_probe_candidate
+            {
                 // KM_ELC_FORCE: attempt elc on a non-EL-safe RBox; only a passing
                 // completeness certificate lets it answer, and a failing attempt can
                 // be arbitrarily expensive, so bound it by wall clock + RSS. Hitting
@@ -5668,6 +5676,11 @@ fn classify_after_source_rewrites(
                         })?
                     } else if cfg.ht_race {
                         // race the whole CB stack against the KM_HT hypertableau.
+                        // Inert-role ABox probes exist only in `clauses_path`
+                        // (re-running `ofn` via `run_ofn_plain` under the
+                        // frozen route would omit them), so disable the plain
+                        // re-parse probe for that path.
+                        let allow_plain_ofn_probe = !meta.profile.inert_role_abox_probe_candidate;
                         race::race_cb_vs_ht(
                             cfg,
                             clauses_path.path(),
@@ -5675,11 +5688,20 @@ fn classify_after_source_rewrites(
                             ht_mode,
                             |budget| {
                                 cb_input(&|path| {
-                                    cb_stack(cfg, ont, clauses_path.path(), path, &named_set, budget.clone())
+                                    cb_stack(
+                                        cfg,
+                                        ont,
+                                        clauses_path.path(),
+                                        path,
+                                        &named_set,
+                                        budget.clone(),
+                                        allow_plain_ofn_probe,
+                                    )
                                 })
                             },
                         )?
                     } else {
+                        let allow_plain_ofn_probe = !meta.profile.inert_role_abox_probe_candidate;
                         cb_input(&|path| {
                             cb_stack(
                                 cfg,
@@ -5688,6 +5710,7 @@ fn classify_after_source_rewrites(
                                 path,
                                 &named_set,
                                 race::ThreadBudget::ready(cfg.threads),
+                                allow_plain_ofn_probe,
                             )
                         })?
                     }
@@ -5944,6 +5967,27 @@ fn map_engine_out_to_evidence(
             }
             return Err(OrchestrateError::OutOfFragment(format!(
                 "coverage guard: the worker answer omits {} declared class(es) (first: {})",
+                missing.len(),
+                missing[0]
+            )));
+        }
+    }
+    // Inert-role ABox probe coverage guard (fail closed): every probe
+    // `__km_abox_probe_N` asserts `P_a ⊑ C` for at least one non-builtin named
+    // class `C`, so every complete worker (row-form CB/ELC or pair-form HT)
+    // must emit a subject row for every probe when claiming consistency. If any
+    // worker omitted a probe (e.g. treated it as internal), refuse to publish
+    // rather than risk an unsound `consistent: true`.
+    if meta.profile.inert_role_abox_probe_candidate && !out.inconsistent {
+        if let Some(missing) = undeclared_coverage(&out, &meta.asserted_classes) {
+            if timing {
+                eprintln!(
+                    "KM_TIMING probe coverage guard fired: worker answer omits {} inert-role ABox probe(s)",
+                    missing.len()
+                );
+            }
+            return Err(OrchestrateError::OutOfFragment(format!(
+                "inert-role ABox probe guard: the worker answer omits {} probe(s) (first: {})",
                 missing.len(),
                 missing[0]
             )));

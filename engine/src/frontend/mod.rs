@@ -2672,9 +2672,23 @@ fn ofn_to_clauses_representation_with(
         } else if profile.existential_witness_abox_candidate {
             exp.existential_assertions = raw_existential_assertions;
         } else if profile.inert_role_abox_probe_candidate {
+            let covered: HashSet<String> = raw_inert_probes
+                .iter()
+                .map(|(ind, _)| ind.clone())
+                .chain(raw_inert_extra_individuals.iter().cloned())
+                .collect();
+            let mut extra_inds = raw_inert_extra_individuals;
+            for raw in &export_all_individuals {
+                let ind = reg.short(raw);
+                if !covered.contains(&ind) {
+                    extra_inds.push(ind);
+                }
+            }
+            extra_inds.sort();
+            extra_inds.dedup();
             exp.inert_probes = raw_inert_probes;
             exp.inert_role_assertions = raw_inert_role_assertions;
-            exp.inert_extra_individuals = raw_inert_extra_individuals;
+            exp.inert_extra_individuals = extra_inds;
         }
         exp.projected_data_assertions = projected_data_assertions;
         Some(exp)

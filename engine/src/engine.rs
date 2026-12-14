@@ -4098,12 +4098,13 @@ pub struct PreparedOntology {
 }
 
 impl PreparedOntology {
-    /// The named query concepts of this ontology: every non-internal,
-    /// non-`Nothing` concept name.  Reads only the finalized signature, so the
-    /// query list no longer costs a throw-away engine construction.
+    /// The named query concepts of this ontology: every queryable
+    /// (non-internal, or inert-role ABox probe) non-`Nothing` concept name.
+    /// Reads only the finalized signature, so the query list no longer costs
+    /// a throw-away engine construction.
     pub fn named_queries(&self) -> Vec<Iri> {
         (0..self.sig.concept_names.len() as Iri)
-            .filter(|&i| !self.sig.is_internal(i) && !self.sig.is_nothing_concept(i))
+            .filter(|&i| self.sig.is_query_concept(i) && !self.sig.is_nothing_concept(i))
             .collect()
     }
 
@@ -4112,7 +4113,7 @@ impl PreparedOntology {
     /// every unsatisfiable output row.
     pub(crate) fn certification_queries(&self) -> Vec<Iri> {
         (0..self.sig.concept_names.len() as Iri)
-            .filter(|&i| !self.sig.is_internal(i) && self.sig.bottom != Some(i))
+            .filter(|&i| self.sig.is_query_concept(i) && self.sig.bottom != Some(i))
             .collect()
     }
 }
@@ -9788,10 +9789,11 @@ impl Engine {
 
     // ------------------------------ driver ---------------------------------
 
-    /// All named (non-internal, non-Nothing) concepts, i.e. the default query set.
+    /// All queryable (non-internal, or inert-role ABox probe; non-Nothing)
+    /// concepts, i.e. the default query set.
     pub fn named_queries(&self) -> Vec<Iri> {
         (0..self.sig.concept_names.len() as Iri)
-            .filter(|&i| !self.sig.is_internal(i) && !self.sig.is_nothing_concept(i))
+            .filter(|&i| self.sig.is_query_concept(i) && !self.sig.is_nothing_concept(i))
             .collect()
     }
 
@@ -10875,7 +10877,7 @@ impl Engine {
         // removes it from the query set. Report such real named classes even
         // though they have no root context of their own.
         for iri in 0..self.sig.concept_names.len() as Iri {
-            if self.sig.bottom == Some(iri) || self.sig.is_internal(iri) {
+            if self.sig.bottom == Some(iri) || !self.sig.is_query_concept(iri) {
                 continue;
             }
             if self.sig.is_nothing_concept(iri) {
