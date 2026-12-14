@@ -6059,7 +6059,7 @@ mod tests {
         ctx.process_context_mut()
             .sat_node_mut(yflag)
             .indirect_status_flags
-            .add_flags(IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT);
+            .flags |= IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT;
 
         for target in [split_dep, flagged_dep, ok_dep] {
             ctx.process_context_mut()
