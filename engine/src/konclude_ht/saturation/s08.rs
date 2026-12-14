@@ -797,21 +797,23 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
     }
 
-    /// Returns `Some((unique_cand, succ_count))` iff `dep_linked` has **exactly one**
-    /// active `role`-successor (with no value/nominal connection).
-    fn dep_unique_active_successor(
+    /// Returns `Some(vec)` of all active non-nominal `(succ_node, max_succ_count)`
+    /// entries under `role` in `dep_linked` (deduplicated and canonically sorted by
+    /// `SatNodeId::raw`), or `None` if ANY active entry is a value/nominal connection
+    /// or lacks a valid `succ_indi_node` (fail-closed).
+    fn dep_active_role_successors(
         dep_linked: LinkedRoleSaturationSuccessorHashId,
         role: RoleId,
         calc_alg_context: &CalculationAlgorithmContextBase,
-    ) -> Option<(SatNodeId, Cint64)> {
+    ) -> Option<Vec<(SatNodeId, Cint64)>> {
         let pc = calc_alg_context.process_context();
         let role_data = pc
             .linked_role_sat_succ_hash(dep_linked)
             .get_linked_role_successor_data(role);
         if role_data.is_none() {
-            return None;
+            return Some(Vec::new());
         }
-        let mut found: Option<(SatNodeId, Cint64)> = None;
+        let mut out: Vec<(SatNodeId, Cint64)> = Vec::new();
         for &sd_id in pc
             .linked_role_sat_succ_data(role_data)
             .get_successor_node_data_map()
@@ -827,68 +829,269 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if sd.value_nominal_connection || sd.succ_indi_node.is_none() {
                 return None;
             }
-            match found {
-                None => found = Some((sd.succ_indi_node, sd.succ_count.max(1))),
-                Some((prev, prev_cnt)) if prev == sd.succ_indi_node => {
-                    found = Some((prev, prev_cnt.max(sd.succ_count.max(1))));
-                }
-                Some(_) => return None,
+            let cnt = sd.succ_count.max(1);
+            if let Some((_, prev_cnt)) = out.iter_mut().find(|(n, _)| *n == sd.succ_indi_node) {
+                *prev_cnt = (*prev_cnt).max(cnt);
+            } else {
+                out.push((sd.succ_indi_node, cnt));
             }
         }
-        found
+        out.sort_unstable_by_key(|(n, _)| n.raw);
+        Some(out)
     }
 
-    /// Bounded coinductive post-fixpoint verifier (zero new nodes, bounded by
-    /// `pair_cap`): for every `origin` that received predecessor-merge extension
-    /// links `{(inv_role_i, inv_creation_role_i, succ_node, req_count_i)}` grouped
-    /// by `succ_node`, checks every copy/merge/ancestor dependent `dep` of `origin`.
+    /// True iff `node_a` and `node_b` carry at least one complementary signed concept
+    /// pair (`+C` in one, `-C` in the other) in their deterministic saturation label
+    /// sets, proving `L(node_a)^I ∩ L(node_b)^I = ∅` in every model `I`.
+    fn labels_have_complementary_concept(
+        node_a: SatNodeId,
+        node_b: SatNodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        if node_a == node_b || node_a.is_none() || node_b.is_none() {
+            return false;
+        }
+        let pc = calc_alg_context.process_context();
+        let set_a = pc.sat_node(node_a).reapply_con_sat_label_set;
+        let set_b = pc.sat_node(node_b).reapply_con_sat_label_set;
+        if set_a.is_none() || set_b.is_none() {
+            return false;
+        }
+        let (iter_set, lookup_set) = if pc.reapply_con_sat_label_set(set_a).get_concept_count()
+            <= pc.reapply_con_sat_label_set(set_b).get_concept_count()
+        {
+            (set_a, set_b)
+        } else {
+            (set_b, set_a)
+        };
+        let mut desc_it = pc
+            .reapply_con_sat_label_set(iter_set)
+            .get_concept_saturation_description_linker();
+        while desc_it.is_some() {
+            let desc = pc.con_sat_desc(desc_it);
+            let concept = desc.get_concept();
+            let neg = desc.get_negation();
+            if let Some(other_neg) = Self::sat_label_set_contains_concept_get_negation(
+                lookup_set,
+                concept,
+                calc_alg_context,
+            ) {
+                if other_neg != neg {
+                    return true;
+                }
+            }
+            desc_it = desc.get_next_concept_desciptor();
+        }
+        false
+    }
+
+    #[inline]
+    fn verify_shuffle_next(state: &mut u64) -> u64 {
+        *state = state.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+
+    fn verify_shuffle_slice<T>(slice: &mut [T], rng: &mut Option<u64>) {
+        if let Some(state) = rng.as_mut() {
+            let n = slice.len();
+            if n <= 1 {
+                return;
+            }
+            for i in (1..n).rev() {
+                let j = (Self::verify_shuffle_next(state) as usize) % (i + 1);
+                slice.swap(i, j);
+            }
+        }
+    }
+
+    /// Plain, monotone, order-independent post-fixpoint verifier (DP-3, zero new
+    /// nodes, zero graph/label mutations during fixpoint, bounded by `pair_cap`).
     ///
-    /// A group `(succ_node, role_reqs)` is provably covered on clean non-stale `dep`
-    /// iff either:
-    /// 1. **Exact target** (`cand == succ_node`): `succ_node` is non-clashed and
-    ///    non-insufficient, and for every `(inv_role, inv_creation_role, req_count)`
-    ///    `dep` holds an active non-nominal `(inv_creation_role, succ_node)` link at
-    ///    `succ_count >= max(req_count, dep_active_count(inv_role, succ_node))`; OR
-    /// 2. **Unique clean replacement** (`cand != succ_node`): both `succ_node` and
-    ///    `cand` are clean (non-nominal, non-data-value, non-ABox, non-singleton,
-    ///    non-clashed, non-insufficient), `L(succ_node) <= L(cand)`, for every
-    ///    `(inv_role, inv_creation_role, req_count)` the **same single** `cand` is
-    ///    `dep`'s **unique** active `inv_role`-successor with active
-    ///    `(inv_creation_role, cand)` at `succ_count >= max(req_count, trigger_count)`,
-    ///    and coinductively `(succ_node, cand)` satisfies the same check if
-    ///    `succ_node` itself carries recorded predecessor-merge links.
+    /// Computes the unique least fixpoint `(F*, M_direct*, M_indirect*)` over the
+    /// static pair universe `P` (covering every `(origin, dep)` with `dep ∈ Reach(origin)`
+    /// along the transitive closure of `copy_depending ∪ extra_deps`, including
+    /// `(origin, origin)` to catch `OLDER-A` role-splitting, plus coinductive
+    /// replacement pairs `(succ_node, cand)`).
     ///
-    /// Any uncovered pair (and any parent pair relying on it) marks its dependent
-    /// `INDSATFLAGINSUFFICIENT`.
+    /// Never skips any pair based on `indirect_status_flags` (eliminating `a48 BLOCKER-1`).
+    ///
+    /// A record group `(succ_node, role_reqs)` is provably covered on non-stale `dep`
+    /// iff `succ_node` is unflagged/unmarked and there exists a single witness `w`
+    /// (either exact `w == succ_node`, or clean replacement `w != succ_node` with clean
+    /// `succ_node`, `L(succ_node) <= L(w)`, active `(inv_role, w)` and `(inv_creation_role, w)`
+    /// at `>= max(req_count, trigger_cnt)` for all roles, and coinductively `(succ_node, w) ∉ F`)
+    /// AND every other active `inv_role`-successor `u != w` of `dep` is non-nominal and
+    /// either (a) already carries active `(inv_creation_role, u)` at `>= c_u` (and if
+    /// `L(succ_node) <= L(u)` with `succ_node ∈ dom(groups)`, clean and `(succ_node, u) ∉ F`),
+    /// or (b) is unflagged/unmarked and provably disjoint from `succ_node` via complementary
+    /// concepts in their saturation label sets (`L(u)^I ∩ L(succ_node)^I = ∅`).
+    ///
+    /// Any uncovered pair adds `dep` to `M_direct`, which closes monotonically under
+    /// `copy_depending ∪ extra_deps` (fixing `a48 MINOR-3`) and feeds `M_indirect`
+    /// (closed under `copy_depending ∪ extra_deps ∪ backward_sources`).
+    ///
+    /// Debug switch `KM_SAT_PRED_VERIFY_SHUFFLE=<u64>` randomizes all worklist and
+    /// iteration orders to verify order-independence empirically.
     pub(super) fn verify_predecessor_merged_extension_copy_dependents(
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if self.predecessor_merged_extension_records.is_empty() {
-            self.predecessor_merged_extension_dependents.clear();
+        if self.predecessor_merged_extension_records.is_empty()
+            && self.predecessor_merged_extension_dependents.is_empty()
+        {
             return;
         }
-        let records = std::mem::take(&mut self.predecessor_merged_extension_records);
-        let extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
+        let mut records = std::mem::take(&mut self.predecessor_merged_extension_records);
+        let raw_extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
 
-        // Deterministic grouping: origin -> [(succ_node, [(inv_role, inv_creation_role, req_count)])].
+        let mut shuffle_rng: Option<u64> = std::env::var("KM_SAT_PRED_VERIFY_SHUFFLE")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok());
+        let trace_level: u8 = std::env::var("KM_SAT_PRED_TRACE")
+            .ok()
+            .map(|v| v.parse::<u8>().unwrap_or(1))
+            .unwrap_or(0);
+
+        Self::verify_shuffle_slice(&mut records, &mut shuffle_rng);
+
+        // Build deduplicated extra dependent edges `(src -> [dep, ...])` from s06 / DP-4.
+        let mut extra_dep_edges: crate::fxhash::FxHashMap<SatNodeId, Vec<SatNodeId>> =
+            crate::fxhash::FxHashMap::default();
+        let mut extra_srcs: Vec<SatNodeId> = raw_extra_deps.keys().copied().collect();
+        extra_srcs.sort_unstable_by_key(|n| n.raw);
+        Self::verify_shuffle_slice(&mut extra_srcs, &mut shuffle_rng);
+        for src in &extra_srcs {
+            if src.is_none() {
+                continue;
+            }
+            if let Some(deps) = raw_extra_deps.get(src) {
+                let mut clean_deps: Vec<SatNodeId> = deps
+                    .iter()
+                    .copied()
+                    .filter(|&d| d.is_some() && d != *src)
+                    .collect();
+                clean_deps.sort_unstable_by_key(|n| n.raw);
+                clean_deps.dedup();
+                Self::verify_shuffle_slice(&mut clean_deps, &mut shuffle_rng);
+                if !clean_deps.is_empty() {
+                    extra_dep_edges.insert(*src, clean_deps);
+                }
+            }
+        }
+
+        // Order-independent check on extra_deps: if `src` gained concepts after an s06
+        // merge or DP-4 exemption such that `L(src) <= L(dep)` no longer holds, mark `dep`.
+        let mut initial_direct_marks: Vec<SatNodeId> = Vec::new();
+        for &src in &extra_srcs {
+            if let Some(deps) = extra_dep_edges.get(&src) {
+                for &dep in deps {
+                    if !self.is_individual_node_label_merging_subset(
+                        src,
+                        dep,
+                        true,
+                        calc_alg_context,
+                    ) {
+                        initial_direct_marks.push(dep);
+                    }
+                }
+            }
+        }
+
+        // Canonical order-independent grouping:
+        // origin -> [(succ_node, [(inv_role, inv_creation_role, max_req_count)])].
         let mut records_by_origin: crate::fxhash::FxHashMap<
             SatNodeId,
             Vec<(SatNodeId, Vec<(RoleId, RoleId, Cint64)>)>,
         > = crate::fxhash::FxHashMap::default();
-        let mut origins_order: Vec<SatNodeId> = Vec::new();
         for (origin, inv_role, inv_creation_role, succ_node, req_count) in records {
-            let groups = records_by_origin.entry(origin).or_insert_with(|| {
-                origins_order.push(origin);
-                Vec::new()
-            });
+            if origin.is_none()
+                || inv_role.is_none()
+                || inv_creation_role.is_none()
+                || succ_node.is_none()
+            {
+                continue;
+            }
+            let groups = records_by_origin.entry(origin).or_default();
             if let Some((_, reqs)) = groups.iter_mut().find(|(s, _)| *s == succ_node) {
-                reqs.push((inv_role, inv_creation_role, req_count));
+                if let Some((_, _, prev_cnt)) = reqs
+                    .iter_mut()
+                    .find(|(ir, icr, _)| *ir == inv_role && *icr == inv_creation_role)
+                {
+                    *prev_cnt = (*prev_cnt).max(req_count);
+                } else {
+                    reqs.push((inv_role, inv_creation_role, req_count));
+                }
             } else {
                 groups.push((succ_node, vec![(inv_role, inv_creation_role, req_count)]));
             }
         }
+        let mut origins_order: Vec<SatNodeId> = records_by_origin.keys().copied().collect();
+        origins_order.sort_unstable_by_key(|n| n.raw);
+        for groups in records_by_origin.values_mut() {
+            groups.sort_unstable_by_key(|(s, _)| s.raw);
+            for (_, reqs) in groups.iter_mut() {
+                reqs.sort_unstable_by_key(|(ir, icr, _)| (ir.raw, icr.raw));
+                Self::verify_shuffle_slice(reqs, &mut shuffle_rng);
+            }
+            Self::verify_shuffle_slice(groups, &mut shuffle_rng);
+        }
+        Self::verify_shuffle_slice(&mut origins_order, &mut shuffle_rng);
 
+        // Helper: collect direct dependent neighbors `copy_depending(u) ∪ extra_dep_edges[u]`.
+        let dep_neighbors = |u: SatNodeId,
+                             ctx: &CalculationAlgorithmContextBase,
+                             extra: &crate::fxhash::FxHashMap<SatNodeId, Vec<SatNodeId>>|
+         -> Vec<SatNodeId> {
+            let mut out: Vec<SatNodeId> = ctx
+                .process_context()
+                .sat_node(u)
+                .get_copy_depending_individual_node_linker()
+                .iter()
+                .filter(|l| l.target.is_some() && l.target != u)
+                .map(|l| l.target)
+                .collect();
+            if let Some(ex) = extra.get(&u) {
+                for &d in ex {
+                    if d.is_some() && d != u {
+                        out.push(d);
+                    }
+                }
+            }
+            out.sort_unstable_by_key(|n| n.raw);
+            out.dedup();
+            out
+        };
+
+        // Helper: full transitive dependent closure `Reach(origin)` including `origin`.
+        let compute_reach = |origin: SatNodeId,
+                             ctx: &CalculationAlgorithmContextBase,
+                             extra: &crate::fxhash::FxHashMap<SatNodeId, Vec<SatNodeId>>|
+         -> Vec<SatNodeId> {
+            let mut seen: crate::fxhash::FxHashSet<SatNodeId> =
+                crate::fxhash::FxHashSet::default();
+            let mut out: Vec<SatNodeId> = Vec::new();
+            if origin.is_some() {
+                seen.insert(origin);
+                out.push(origin);
+            }
+            let mut head = 0usize;
+            while head < out.len() {
+                let cur = out[head];
+                head += 1;
+                for nxt in dep_neighbors(cur, ctx, extra) {
+                    if seen.insert(nxt) {
+                        out.push(nxt);
+                    }
+                }
+            }
+            out.sort_unstable_by_key(|n| n.raw);
+            out
+        };
+
+        // Phase 1: build the static pair universe `P` (read-only, order-independent).
         let pair_cap = calc_alg_context
             .process_context()
             .sat_node_count()
@@ -897,78 +1100,477 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut pair_idx: crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), usize> =
             crate::fxhash::FxHashMap::default();
         let mut pairs: Vec<(SatNodeId, SatNodeId)> = Vec::new();
-        let mut rev_deps: Vec<Vec<usize>> = Vec::new();
-        let mut failed: Vec<bool> = Vec::new();
-        let mut failed_queue: Vec<usize> = Vec::new();
+        let mut cap_overflow = false;
 
-        let enqueue = |origin: SatNodeId,
-                       dep: SatNodeId,
-                       pair_idx: &mut crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), usize>,
-                       pairs: &mut Vec<(SatNodeId, SatNodeId)>,
-                       rev_deps: &mut Vec<Vec<usize>>,
-                       failed: &mut Vec<bool>|
-         -> Option<usize> {
-            if origin == dep || origin.is_none() || dep.is_none() {
-                return None;
+        let try_insert_pair = |origin: SatNodeId,
+                               dep: SatNodeId,
+                               pair_idx: &mut crate::fxhash::FxHashMap<
+            (SatNodeId, SatNodeId),
+            usize,
+        >,
+                               pairs: &mut Vec<(SatNodeId, SatNodeId)>,
+                               cap_overflow: &mut bool| {
+            if origin.is_none() || dep.is_none() {
+                return;
             }
-            if let Some(&idx) = pair_idx.get(&(origin, dep)) {
-                return Some(idx);
+            if pair_idx.contains_key(&(origin, dep)) {
+                return;
             }
             if pairs.len() >= pair_cap {
-                return None;
+                *cap_overflow = true;
+                return;
             }
             let idx = pairs.len();
             pair_idx.insert((origin, dep), idx);
             pairs.push((origin, dep));
-            rev_deps.push(Vec::new());
-            failed.push(false);
-            Some(idx)
         };
 
-        let mut immediate_fail_deps: Vec<SatNodeId> = Vec::new();
-        for origin in origins_order {
-            let mut deps: Vec<SatNodeId> = calc_alg_context
-                .process_context()
-                .sat_node(origin)
-                .get_copy_depending_individual_node_linker()
-                .iter()
-                .filter(|l| l.target.is_some() && l.target != origin)
-                .map(|l| l.target)
-                .collect();
-            if let Some(extra) = extra_deps.get(&origin) {
-                for &dep in extra {
-                    if dep.is_some() && dep != origin {
-                        deps.push(dep);
-                    }
+        for &origin in &origins_order {
+            let mut reach = compute_reach(origin, calc_alg_context, &extra_dep_edges);
+            Self::verify_shuffle_slice(&mut reach, &mut shuffle_rng);
+            for dep in reach {
+                try_insert_pair(origin, dep, &mut pair_idx, &mut pairs, &mut cap_overflow);
+                if cap_overflow {
+                    break;
                 }
             }
-            for dep in deps {
-                let already_flagged = {
-                    let f = calc_alg_context
-                        .process_context()
-                        .sat_node(dep)
-                        .indirect_status_flags;
-                    f.has_insufficient_flag() || f.has_clashed_flag()
-                };
-                if already_flagged {
-                    continue;
+            if cap_overflow {
+                break;
+            }
+        }
+
+        // Close `P` under static coinductive child pairs `(succ_node, cand)` where
+        // `succ_node ∈ dom(records_by_origin)` and `cand` is an active `inv_role`-successor
+        // of `dep` with `L(succ_node) <= L(cand)`.
+        let mut expand_head = 0usize;
+        while !cap_overflow && expand_head < pairs.len() {
+            let (origin, dep) = pairs[expand_head];
+            expand_head += 1;
+            let Some(groups) = records_by_origin.get(&origin) else {
+                continue;
+            };
+            let dep_linked = calc_alg_context
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(dep, false);
+            if dep_linked.is_none()
+                || Self::dep_has_uncollected_successor_links(dep, dep_linked, calc_alg_context)
+            {
+                continue;
+            }
+            // Snapshot group `(succ_node, inv_roles)` for read-only expansion.
+            let succ_roles: Vec<(SatNodeId, Vec<RoleId>)> = groups
+                .iter()
+                .filter(|(s, _)| records_by_origin.contains_key(s))
+                .map(|(s, reqs)| (*s, reqs.iter().map(|&(ir, _, _)| ir).collect()))
+                .collect();
+            for (succ_node, inv_roles) in succ_roles {
+                let mut seen_cands: crate::fxhash::FxHashSet<SatNodeId> =
+                    crate::fxhash::FxHashSet::default();
+                for inv_role in inv_roles {
+                    let Some(mut active_succs) =
+                        Self::dep_active_role_successors(dep_linked, inv_role, calc_alg_context)
+                    else {
+                        continue;
+                    };
+                    Self::verify_shuffle_slice(&mut active_succs, &mut shuffle_rng);
+                    for (cand, _) in active_succs {
+                        if cand != succ_node
+                            && seen_cands.insert(cand)
+                            && self.is_individual_node_label_merging_subset(
+                                succ_node,
+                                cand,
+                                true,
+                                calc_alg_context,
+                            )
+                        {
+                            try_insert_pair(
+                                succ_node,
+                                cand,
+                                &mut pair_idx,
+                                &mut pairs,
+                                &mut cap_overflow,
+                            );
+                            if cap_overflow {
+                                break;
+                            }
+                        }
+                    }
+                    if cap_overflow {
+                        break;
+                    }
                 }
-                if enqueue(
-                    origin,
-                    dep,
-                    &mut pair_idx,
-                    &mut pairs,
-                    &mut rev_deps,
-                    &mut failed,
-                )
-                .is_none()
-                {
-                    immediate_fail_deps.push(dep);
+                if cap_overflow {
+                    break;
                 }
             }
         }
 
-        let trace = std::env::var_os("KM_SAT_PRED_TRACE").is_some();
+        // Order-independent fail-closed overflow: if `|P*| > pair_cap`, mark every
+        // node in `initial_direct_marks ∪ ⋃_o Reach(o)` (closed under `E_dep`).
+        if cap_overflow {
+            let mut fail_nodes: crate::fxhash::FxHashSet<SatNodeId> =
+                crate::fxhash::FxHashSet::default();
+            let mut queue: Vec<SatNodeId> = Vec::new();
+            for n in initial_direct_marks {
+                if n.is_some() && fail_nodes.insert(n) {
+                    queue.push(n);
+                }
+            }
+            for &origin in &origins_order {
+                for n in compute_reach(origin, calc_alg_context, &extra_dep_edges) {
+                    if fail_nodes.insert(n) {
+                        queue.push(n);
+                    }
+                }
+            }
+            while let Some(u) = queue.pop() {
+                for v in dep_neighbors(u, calc_alg_context, &extra_dep_edges) {
+                    if fail_nodes.insert(v) {
+                        queue.push(v);
+                    }
+                }
+            }
+            let mut sorted_fail: Vec<SatNodeId> = fail_nodes.into_iter().collect();
+            sorted_fail.sort_unstable_by_key(|n| n.raw);
+            Self::verify_shuffle_slice(&mut sorted_fail, &mut shuffle_rng);
+            for dep in &sorted_fail {
+                self.update_direct_adding_individual_status_flags(
+                    *dep,
+                    IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    calc_alg_context,
+                );
+                self.set_insufficient_node_occured(calc_alg_context);
+            }
+            if trace_level > 0 {
+                eprintln!(
+                    "SAT-PRED-VERIFY overflow=true cap={} marked={}",
+                    pair_cap,
+                    sorted_fail.len()
+                );
+            }
+            return;
+        }
+
+        // Phase 2: plain monotone fixpoint over `(failed, m_direct, m_indirect)`.
+        // No saturation flags are mutated until the unique least fixpoint is reached.
+        let singletons_nonempty = !self.value_singletons.is_empty();
+        let node_already_indirect_flagged =
+            |node: SatNodeId, ctx: &CalculationAlgorithmContextBase| -> bool {
+                let f = ctx.process_context().sat_node(node).indirect_status_flags;
+                f.has_insufficient_flag() || f.has_clashed_flag()
+            };
+        let is_flagged_or_marked = |node: SatNodeId,
+                                    m_indirect: &crate::fxhash::FxHashSet<SatNodeId>,
+                                    ctx: &CalculationAlgorithmContextBase|
+         -> bool {
+            m_indirect.contains(&node) || node_already_indirect_flagged(node, ctx)
+        };
+        let is_clean_node = |node: SatNodeId,
+                             m_indirect: &crate::fxhash::FxHashSet<SatNodeId>,
+                             ctx: &CalculationAlgorithmContextBase,
+                             singleton_carriers: &crate::fxhash::FxHashSet<SatNodeId>|
+         -> bool {
+            let sn = ctx.process_context().sat_node(node);
+            !sn.has_nominal_integrated()
+                && !sn.has_data_value_applied()
+                && !sn.is_abox_individual_representation_node()
+                && !is_flagged_or_marked(node, m_indirect, ctx)
+                && (!singletons_nonempty || !singleton_carriers.contains(&node))
+        };
+
+        #[derive(Clone, Copy)]
+        enum FailReason {
+            NoHash,
+            Stale,
+            Unclean,
+            NonUniq,
+            NoCand,
+            Chain,
+        }
+
+        // Evaluate `pair_is_covered(origin, dep; m_indirect, failed)` — strictly
+        // antitone in `(m_indirect, failed)`. On `Ok((exact_inc, sup_inc, chain_inc))`,
+        // populates `watched_nodes` and `watched_pairs` with every cleanliness/child
+        // assumption relied on by the chosen witnesses.
+        let eval_pair = |algo: &mut Self,
+                         origin: SatNodeId,
+                         dep: SatNodeId,
+                         m_indirect: &crate::fxhash::FxHashSet<SatNodeId>,
+                         failed: &[bool],
+                         watched_nodes: &mut Vec<SatNodeId>,
+                         watched_pairs: &mut Vec<usize>,
+                         rng: &mut Option<u64>,
+                         ctx: &mut CalculationAlgorithmContextBase|
+         -> Result<(usize, usize, usize), FailReason> {
+            let Some(groups) = records_by_origin.get(&origin) else {
+                return Ok((0, 0, 0));
+            };
+            let dep_linked = ctx
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(dep, false);
+            if dep_linked.is_none() {
+                return Err(FailReason::NoHash);
+            }
+            if Self::dep_has_uncollected_successor_links(dep, dep_linked, ctx) {
+                return Err(FailReason::Stale);
+            }
+
+            let mut local_exact = 0usize;
+            let mut local_sup = 0usize;
+            let mut local_chain = 0usize;
+
+            // Check that every active `inv_role`-successor `u != chosen` of `dep` is
+            // either (a) already covered by `(inv_creation_role, u)` at `>= c_u`
+            // (plus coinductive cover if `L(succ_node) <= L(u)`), or (b) unflagged
+            // and provably disjoint from `succ_node`.
+            let check_competitors =
+                |algo: &mut Self,
+                 succ_node: SatNodeId,
+                 chosen: SatNodeId,
+                 role_reqs: &[(RoleId, RoleId, Cint64)],
+                 active_by_role: &[Vec<(SatNodeId, Cint64)>],
+                 w_nodes: &mut Vec<SatNodeId>,
+                 w_pairs: &mut Vec<usize>,
+                 ctx: &mut CalculationAlgorithmContextBase|
+                 -> bool {
+                    let succ_has_records = records_by_origin.contains_key(&succ_node);
+                    for (role_i, &(_, inv_creation_role, _)) in role_reqs.iter().enumerate() {
+                        for &(u, c_u) in &active_by_role[role_i] {
+                            if u == chosen {
+                                continue;
+                            }
+                            let covered = Self::dep_active_successor_count(
+                                dep_linked,
+                                inv_creation_role,
+                                u,
+                                ctx,
+                            )
+                            .is_some_and(|c| c >= c_u);
+                            if covered {
+                                if succ_has_records
+                                    && u != succ_node
+                                    && algo.is_individual_node_label_merging_subset(
+                                        succ_node, u, true, ctx,
+                                    )
+                                {
+                                    if !is_clean_node(u, m_indirect, ctx, &algo.singleton_carriers)
+                                    {
+                                        return false;
+                                    }
+                                    w_nodes.push(u);
+                                    let Some(&c_idx) = pair_idx.get(&(succ_node, u)) else {
+                                        return false;
+                                    };
+                                    if failed[c_idx] {
+                                        return false;
+                                    }
+                                    w_pairs.push(c_idx);
+                                }
+                                continue;
+                            }
+                            if !is_flagged_or_marked(u, m_indirect, ctx)
+                                && Self::labels_have_complementary_concept(u, succ_node, ctx)
+                            {
+                                w_nodes.push(u);
+                                continue;
+                            }
+                            return false;
+                        }
+                    }
+                    true
+                };
+
+            for (succ_node, role_reqs) in groups {
+                let succ_node = *succ_node;
+                if is_flagged_or_marked(succ_node, m_indirect, ctx) {
+                    return Err(FailReason::Unclean);
+                }
+                watched_nodes.push(succ_node);
+
+                // Collect active non-nominal successors for every trigger role in the group.
+                let mut active_by_role: Vec<Vec<(SatNodeId, Cint64)>> =
+                    Vec::with_capacity(role_reqs.len());
+                for &(inv_role, _, _) in role_reqs {
+                    let Some(succs) = Self::dep_active_role_successors(dep_linked, inv_role, ctx)
+                    else {
+                        return Err(FailReason::Unclean);
+                    };
+                    active_by_role.push(succs);
+                }
+
+                // Path 1: exact witness `w = succ_node`.
+                let exact_roles_ok =
+                    role_reqs
+                        .iter()
+                        .all(|&(inv_role, inv_creation_role, req_count)| {
+                            let trigger_cnt =
+                                Self::dep_active_successor_count(dep_linked, inv_role, succ_node, ctx)
+                                    .unwrap_or(0);
+                            let eff_req = req_count.max(trigger_cnt);
+                            Self::dep_active_successor_count(
+                                dep_linked,
+                                inv_creation_role,
+                                succ_node,
+                                ctx,
+                            )
+                            .is_some_and(|c| c >= eff_req)
+                        });
+                if exact_roles_ok {
+                    let mut p1_nodes = Vec::new();
+                    let mut p1_pairs = Vec::new();
+                    if check_competitors(
+                        algo,
+                        succ_node,
+                        succ_node,
+                        role_reqs,
+                        &active_by_role,
+                        &mut p1_nodes,
+                        &mut p1_pairs,
+                        ctx,
+                    ) {
+                        watched_nodes.extend(p1_nodes);
+                        watched_pairs.extend(p1_pairs);
+                        local_exact += 1;
+                        continue;
+                    }
+                }
+
+                // Path 2: single clean replacement witness `w != succ_node`.
+                if !is_clean_node(succ_node, m_indirect, ctx, &algo.singleton_carriers) {
+                    return Err(FailReason::Unclean);
+                }
+                let mut candidates: Vec<SatNodeId> = active_by_role[0]
+                    .iter()
+                    .map(|&(c, _)| c)
+                    .filter(|&c| c != succ_node)
+                    .collect();
+                Self::verify_shuffle_slice(&mut candidates, rng);
+                let mut found_replacement = false;
+                let mut saw_unclean = false;
+                let mut saw_chain_fail = false;
+                let mut saw_competitor_fail = false;
+                for cand in candidates {
+                    if !is_clean_node(cand, m_indirect, ctx, &algo.singleton_carriers) {
+                        saw_unclean = true;
+                        continue;
+                    }
+                    let all_roles_ok =
+                        role_reqs
+                            .iter()
+                            .all(|&(inv_role, inv_creation_role, req_count)| {
+                                let Some(trigger_cnt) = Self::dep_active_successor_count(
+                                    dep_linked, inv_role, cand, ctx,
+                                ) else {
+                                    return false;
+                                };
+                                let eff_req = req_count.max(trigger_cnt);
+                                Self::dep_active_successor_count(
+                                    dep_linked,
+                                    inv_creation_role,
+                                    cand,
+                                    ctx,
+                                )
+                                .is_some_and(|c| c >= eff_req)
+                            });
+                    if !all_roles_ok {
+                        continue;
+                    }
+                    if !algo.is_individual_node_label_merging_subset(succ_node, cand, true, ctx) {
+                        continue;
+                    }
+                    let mut p2_nodes = vec![cand];
+                    let mut p2_pairs = Vec::new();
+                    let is_chained = records_by_origin.contains_key(&succ_node);
+                    if is_chained {
+                        let Some(&child_idx) = pair_idx.get(&(succ_node, cand)) else {
+                            saw_chain_fail = true;
+                            continue;
+                        };
+                        if failed[child_idx] {
+                            saw_chain_fail = true;
+                            continue;
+                        }
+                        p2_pairs.push(child_idx);
+                    }
+                    if !check_competitors(
+                        algo,
+                        succ_node,
+                        cand,
+                        role_reqs,
+                        &active_by_role,
+                        &mut p2_nodes,
+                        &mut p2_pairs,
+                        ctx,
+                    ) {
+                        saw_competitor_fail = true;
+                        continue;
+                    }
+                    watched_nodes.extend(p2_nodes);
+                    watched_pairs.extend(p2_pairs);
+                    if is_chained {
+                        local_chain += 1;
+                    } else {
+                        local_sup += 1;
+                    }
+                    found_replacement = true;
+                    break;
+                }
+                if !found_replacement {
+                    if saw_competitor_fail {
+                        return Err(FailReason::NonUniq);
+                    } else if saw_chain_fail {
+                        return Err(FailReason::Chain);
+                    } else if saw_unclean && active_by_role[0].len() <= 1 {
+                        return Err(FailReason::Unclean);
+                    } else if active_by_role[0].len() > 1 {
+                        return Err(FailReason::NonUniq);
+                    } else {
+                        return Err(FailReason::NoCand);
+                    }
+                }
+            }
+            Ok((local_exact, local_sup, local_chain))
+        };
+
+        let mut failed: Vec<bool> = vec![false; pairs.len()];
+        let mut m_direct: crate::fxhash::FxHashSet<SatNodeId> =
+            crate::fxhash::FxHashSet::default();
+        let mut m_indirect: crate::fxhash::FxHashSet<SatNodeId> =
+            crate::fxhash::FxHashSet::default();
+        let mut direct_queue: Vec<SatNodeId> = Vec::new();
+        let mut indirect_queue: Vec<SatNodeId> = Vec::new();
+        let mut pair_waiters_on_node: crate::fxhash::FxHashMap<SatNodeId, Vec<usize>> =
+            crate::fxhash::FxHashMap::default();
+        let mut pair_waiters_on_pair: Vec<Vec<usize>> = vec![Vec::new(); pairs.len()];
+
+        let mut pair_worklist: Vec<usize> = (0..pairs.len()).collect();
+        Self::verify_shuffle_slice(&mut pair_worklist, &mut shuffle_rng);
+        let mut in_worklist: Vec<bool> = vec![true; pairs.len()];
+
+        let enqueue_direct = |n: SatNodeId,
+                              m_direct: &mut crate::fxhash::FxHashSet<SatNodeId>,
+                              direct_queue: &mut Vec<SatNodeId>,
+                              m_indirect: &mut crate::fxhash::FxHashSet<SatNodeId>,
+                              indirect_queue: &mut Vec<SatNodeId>| {
+            if n.is_some() && m_direct.insert(n) {
+                direct_queue.push(n);
+                if m_indirect.insert(n) {
+                    indirect_queue.push(n);
+                }
+            }
+        };
+
+        Self::verify_shuffle_slice(&mut initial_direct_marks, &mut shuffle_rng);
+        for n in initial_direct_marks {
+            enqueue_direct(
+                n,
+                &mut m_direct,
+                &mut direct_queue,
+                &mut m_indirect,
+                &mut indirect_queue,
+            );
+        }
+
         let (
             mut st_exact,
             mut st_sup,
@@ -980,234 +1582,273 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             mut st_unclean,
         ) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
 
-        let is_clean_node = |node: SatNodeId,
-                             ctx: &CalculationAlgorithmContextBase,
-                             singletons_nonempty: bool,
-                             singleton_carriers: &crate::fxhash::FxHashSet<SatNodeId>|
-         -> bool {
-            let sn = ctx.process_context().sat_node(node);
-            !sn.has_nominal_integrated()
-                && !sn.has_data_value_applied()
-                && !sn.is_abox_individual_representation_node()
-                && !sn.indirect_status_flags.has_insufficient_flag()
-                && !sn.indirect_status_flags.has_clashed_flag()
-                && (!singletons_nonempty || !singleton_carriers.contains(&node))
-        };
+        let mut watched_nodes: Vec<SatNodeId> = Vec::new();
+        let mut watched_pairs: Vec<usize> = Vec::new();
 
-        let mut head = 0usize;
-        while head < pairs.len() {
-            let (origin, dep) = pairs[head];
-            let already_flagged = {
-                let f = calc_alg_context
+        while !direct_queue.is_empty()
+            || !indirect_queue.is_empty()
+            || !pair_worklist.is_empty()
+        {
+            // Rule 2: close `m_direct` under `copy_depending ∪ extra_dep_edges`.
+            while let Some(u) = direct_queue.pop() {
+                let mut nbrs = dep_neighbors(u, calc_alg_context, &extra_dep_edges);
+                Self::verify_shuffle_slice(&mut nbrs, &mut shuffle_rng);
+                for v in nbrs {
+                    enqueue_direct(
+                        v,
+                        &mut m_direct,
+                        &mut direct_queue,
+                        &mut m_indirect,
+                        &mut indirect_queue,
+                    );
+                }
+            }
+
+            // Rule 3: close `m_indirect` under `copy_depending ∪ extra_dep_edges ∪ backward_sources`,
+            // and wake any pairs watching newly marked indirect nodes.
+            while let Some(u) = indirect_queue.pop() {
+                if let Some(mut waiters) = pair_waiters_on_node.remove(&u) {
+                    Self::verify_shuffle_slice(&mut waiters, &mut shuffle_rng);
+                    for p_idx in waiters {
+                        if !failed[p_idx] && !in_worklist[p_idx] {
+                            in_worklist[p_idx] = true;
+                            pair_worklist.push(p_idx);
+                        }
+                    }
+                }
+                let mut ind_nbrs = dep_neighbors(u, calc_alg_context, &extra_dep_edges);
+                if !calc_alg_context
                     .process_context()
-                    .sat_node(dep)
-                    .indirect_status_flags;
-                f.has_insufficient_flag() || f.has_clashed_flag()
-            };
-            if already_flagged {
-                if !rev_deps[head].is_empty() && !failed[head] {
-                    failed[head] = true;
-                    failed_queue.push(head);
+                    .sat_node(u)
+                    .is_abox_individual_representation_node()
+                {
+                    ind_nbrs.extend(
+                        calc_alg_context
+                            .process_context()
+                            .sat_node_role_backward_source_individuals(u),
+                    );
                 }
-                head += 1;
-                continue;
-            }
-            let Some(groups) = records_by_origin.get(&origin) else {
-                head += 1;
-                continue;
-            };
-            let groups_snapshot = groups.clone();
-            let dep_linked = calc_alg_context
-                .process_context_mut()
-                .sat_node_ext_linked_role_successor_hash(dep, false);
-            if dep_linked.is_none() {
-                st_no_hash += 1;
-                if !failed[head] {
-                    failed[head] = true;
-                    failed_queue.push(head);
+                ind_nbrs.sort_unstable_by_key(|n| n.raw);
+                ind_nbrs.dedup();
+                Self::verify_shuffle_slice(&mut ind_nbrs, &mut shuffle_rng);
+                for v in ind_nbrs {
+                    if v.is_some() && m_indirect.insert(v) {
+                        indirect_queue.push(v);
+                    }
                 }
-                head += 1;
-                continue;
-            }
-            if Self::dep_has_uncollected_successor_links(dep, dep_linked, calc_alg_context) {
-                st_stale += 1;
-                if !failed[head] {
-                    failed[head] = true;
-                    failed_queue.push(head);
-                }
-                head += 1;
-                continue;
             }
 
-            let singletons_nonempty = !self.value_singletons.is_empty();
-            let mut pair_ok = true;
-            for (succ_node, role_reqs) in groups_snapshot {
-                let succ_flagged = {
-                    let f = calc_alg_context
-                        .process_context()
-                        .sat_node(succ_node)
-                        .indirect_status_flags;
-                    f.has_insufficient_flag() || f.has_clashed_flag()
-                };
-                if succ_flagged {
-                    st_unclean += 1;
-                    pair_ok = false;
-                    break;
-                }
-
-                // Path 1: exact same target `succ_node` on `dep` for every recorded role.
-                let exact_ok = role_reqs.iter().all(|&(inv_role, inv_creation_role, req_count)| {
-                    let trigger_cnt = Self::dep_active_successor_count(
-                        dep_linked,
-                        inv_role,
-                        succ_node,
-                        calc_alg_context,
-                    )
-                    .unwrap_or(0);
-                    let eff_req = req_count.max(trigger_cnt);
-                    Self::dep_active_successor_count(
-                        dep_linked,
-                        inv_creation_role,
-                        succ_node,
-                        calc_alg_context,
-                    )
-                    .is_some_and(|c| c >= eff_req)
-                });
-                if exact_ok {
-                    st_exact += 1;
+            // Rule 1: evaluate next pending pair in `pair_worklist`.
+            if let Some(idx) = pair_worklist.pop() {
+                in_worklist[idx] = false;
+                if failed[idx] {
                     continue;
                 }
-
-                // Path 2: single clean unique replacement `cand != succ_node`.
-                if !is_clean_node(
-                    succ_node,
+                let (origin, dep) = pairs[idx];
+                watched_nodes.clear();
+                watched_pairs.clear();
+                match eval_pair(
+                    self,
+                    origin,
+                    dep,
+                    &m_indirect,
+                    &failed,
+                    &mut watched_nodes,
+                    &mut watched_pairs,
+                    &mut shuffle_rng,
                     calc_alg_context,
-                    singletons_nonempty,
-                    &self.singleton_carriers,
                 ) {
-                    st_unclean += 1;
-                    pair_ok = false;
-                    break;
-                }
-                let first_inv_role = role_reqs[0].0;
-                let Some((cand, _)) = Self::dep_unique_active_successor(
-                    dep_linked,
-                    first_inv_role,
-                    calc_alg_context,
-                ) else {
-                    st_nonuniq += 1;
-                    pair_ok = false;
-                    break;
-                };
-                if cand == succ_node {
-                    // Exact path already failed (missing creation role or count).
-                    st_no_cand += 1;
-                    pair_ok = false;
-                    break;
-                }
-                if !is_clean_node(
-                    cand,
-                    calc_alg_context,
-                    singletons_nonempty,
-                    &self.singleton_carriers,
-                ) {
-                    st_unclean += 1;
-                    pair_ok = false;
-                    break;
-                }
-                let all_roles_ok =
-                    role_reqs.iter().all(|&(inv_role, inv_creation_role, req_count)| {
-                        let Some((uniq, trigger_cnt)) = Self::dep_unique_active_successor(
-                            dep_linked,
-                            inv_role,
-                            calc_alg_context,
-                        ) else {
-                            return false;
-                        };
-                        if uniq != cand {
-                            return false;
+                    Ok((ex, su, ch)) => {
+                        st_exact += ex;
+                        st_sup += su;
+                        st_chain += ch;
+                        watched_nodes.sort_unstable_by_key(|n| n.raw);
+                        watched_nodes.dedup();
+                        for &wn in &watched_nodes {
+                            pair_waiters_on_node.entry(wn).or_default().push(idx);
                         }
-                        let eff_req = req_count.max(trigger_cnt);
-                        Self::dep_active_successor_count(
-                            dep_linked,
-                            inv_creation_role,
-                            cand,
+                        watched_pairs.sort_unstable();
+                        watched_pairs.dedup();
+                        for &wp in &watched_pairs {
+                            pair_waiters_on_pair[wp].push(idx);
+                        }
+                    }
+                    Err(reason) => {
+                        match reason {
+                            FailReason::NoHash => st_no_hash += 1,
+                            FailReason::Stale => st_stale += 1,
+                            FailReason::Unclean => st_unclean += 1,
+                            FailReason::NonUniq => st_nonuniq += 1,
+                            FailReason::NoCand => st_no_cand += 1,
+                            FailReason::Chain => st_chain += 1,
+                        }
+                        if trace_level >= 2 {
+                            let reason_s = match reason {
+                                FailReason::NoHash => "no_hash",
+                                FailReason::Stale => "stale",
+                                FailReason::Unclean => "unclean",
+                                FailReason::NonUniq => "nonuniq",
+                                FailReason::NoCand => "no_cand",
+                                FailReason::Chain => "chain",
+                            };
+                            eprintln!(
+                                "SAT-PRED-FAIL origin={:?} dep={:?} reason={}",
+                                origin, dep, reason_s
+                            );
+                        }
+                        failed[idx] = true;
+                        enqueue_direct(
+                            dep,
+                            &mut m_direct,
+                            &mut direct_queue,
+                            &mut m_indirect,
+                            &mut indirect_queue,
+                        );
+                        let mut parents = std::mem::take(&mut pair_waiters_on_pair[idx]);
+                        Self::verify_shuffle_slice(&mut parents, &mut shuffle_rng);
+                        for p_idx in parents {
+                            if !failed[p_idx] && !in_worklist[p_idx] {
+                                in_worklist[p_idx] = true;
+                                pair_worklist.push(p_idx);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Debug-build exact least-fixpoint verification: proves no missed wakeups.
+        #[cfg(debug_assertions)]
+        {
+            let mut tmp_nodes = Vec::new();
+            let mut tmp_pairs = Vec::new();
+            let mut no_rng = None;
+            for (idx, &(origin, dep)) in pairs.iter().enumerate() {
+                if !failed[idx] {
+                    tmp_nodes.clear();
+                    tmp_pairs.clear();
+                    debug_assert!(
+                        eval_pair(
+                            self,
+                            origin,
+                            dep,
+                            &m_indirect,
+                            &failed,
+                            &mut tmp_nodes,
+                            &mut tmp_pairs,
+                            &mut no_rng,
                             calc_alg_context,
                         )
-                        .is_some_and(|c| c >= eff_req)
-                    });
-                if !all_roles_ok {
-                    st_nonuniq += 1;
-                    pair_ok = false;
-                    break;
+                        .is_ok(),
+                        "DP-3 fixpoint invariant violated: unfailed pair ({:?}, {:?}) is not covered",
+                        origin,
+                        dep
+                    );
                 }
-                if !self.is_individual_node_label_merging_subset(
-                    succ_node,
-                    cand,
-                    true,
-                    calc_alg_context,
-                ) {
-                    st_no_cand += 1;
-                    pair_ok = false;
-                    break;
+            }
+            for &u in &m_direct {
+                for v in dep_neighbors(u, calc_alg_context, &extra_dep_edges) {
+                    debug_assert!(
+                        m_direct.contains(&v),
+                        "DP-3 Rule 2 invariant violated: {:?} -> {:?} missing from m_direct",
+                        u,
+                        v
+                    );
                 }
-                if !records_by_origin.contains_key(&succ_node) {
-                    st_sup += 1;
-                } else if let Some(child_idx) = enqueue(
-                    succ_node,
-                    cand,
-                    &mut pair_idx,
-                    &mut pairs,
-                    &mut rev_deps,
-                    &mut failed,
-                ) {
-                    if failed[child_idx] {
-                        pair_ok = false;
-                        break;
+            }
+            for &u in &m_indirect {
+                for v in dep_neighbors(u, calc_alg_context, &extra_dep_edges) {
+                    debug_assert!(
+                        m_indirect.contains(&v),
+                        "DP-3 Rule 3 dep invariant violated: {:?} -> {:?} missing from m_indirect",
+                        u,
+                        v
+                    );
+                }
+                if !calc_alg_context
+                    .process_context()
+                    .sat_node(u)
+                    .is_abox_individual_representation_node()
+                {
+                    for s in calc_alg_context
+                        .process_context()
+                        .sat_node_role_backward_source_individuals(u)
+                    {
+                        if s.is_some() {
+                            debug_assert!(
+                                m_indirect.contains(&s),
+                                "DP-3 Rule 3 backward invariant violated: {:?} <- {:?} missing from m_indirect",
+                                u,
+                                s
+                            );
+                        }
                     }
-                    rev_deps[child_idx].push(head);
-                    st_chain += 1;
-                } else {
-                    pair_ok = false;
-                    break;
                 }
             }
-
-            if !pair_ok && !failed[head] {
-                failed[head] = true;
-                failed_queue.push(head);
-            }
-            head += 1;
         }
 
-        let mut marked_deps = 0usize;
-        for dep in immediate_fail_deps {
+        // Apply `M_direct` (and any `M_indirect` reachable only via `extra_deps`) monotonically.
+        let mut direct_list: Vec<SatNodeId> = m_direct.iter().copied().collect();
+        direct_list.sort_unstable_by_key(|n| n.raw);
+        Self::verify_shuffle_slice(&mut direct_list, &mut shuffle_rng);
+        let marked_deps = direct_list.len();
+        for dep in &direct_list {
             self.update_direct_adding_individual_status_flags(
-                dep,
+                *dep,
                 IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
                 calc_alg_context,
             );
             self.set_insufficient_node_occured(calc_alg_context);
-            marked_deps += 1;
         }
-        while let Some(f_idx) = failed_queue.pop() {
-            let (_, dep) = pairs[f_idx];
-            self.update_direct_adding_individual_status_flags(
-                dep,
-                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                calc_alg_context,
-            );
-            self.set_insufficient_node_occured(calc_alg_context);
-            marked_deps += 1;
-            let parents = std::mem::take(&mut rev_deps[f_idx]);
-            for parent_idx in parents {
-                if !failed[parent_idx] {
-                    failed[parent_idx] = true;
-                    failed_queue.push(parent_idx);
-                }
+        let mut indirect_list: Vec<SatNodeId> = m_indirect
+            .iter()
+            .copied()
+            .filter(|n| !m_direct.contains(n))
+            .collect();
+        indirect_list.sort_unstable_by_key(|n| n.raw);
+        Self::verify_shuffle_slice(&mut indirect_list, &mut shuffle_rng);
+        if !indirect_list.is_empty() {
+            let mut insuff_flags = IndividualSaturationProcessNodeStatusFlags::default();
+            insuff_flags.init_status_flags();
+            insuff_flags
+                .add_flags_code(IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT);
+            for n in &indirect_list {
+                self.update_indirect_adding_individual_status_flags(
+                    *n,
+                    &insuff_flags,
+                    calc_alg_context,
+                );
+                self.set_insufficient_node_occured(calc_alg_context);
             }
         }
-        if trace {
+
+        #[cfg(debug_assertions)]
+        {
+            for &d in &direct_list {
+                debug_assert!(
+                    calc_alg_context
+                        .process_context()
+                        .sat_node(d)
+                        .propagated_direct_status_flags
+                        .has_insufficient_flag(),
+                    "DP-3 post-apply invariant: m_direct node {:?} must carry propagated direct INSUFFICIENT",
+                    d
+                );
+            }
+            for &n in &indirect_list {
+                debug_assert!(
+                    calc_alg_context
+                        .process_context()
+                        .sat_node(n)
+                        .indirect_status_flags
+                        .has_insufficient_flag(),
+                    "DP-3 post-apply invariant: m_indirect node {:?} must carry indirect INSUFFICIENT",
+                    n
+                );
+            }
+        }
+
+        if trace_level > 0 {
             eprintln!(
                 "SAT-PRED-VERIFY pairs={} marked={} exact={} sup={} chain={} no_hash={} stale={} nonuniq={} no_cand={} unclean={}",
                 pairs.len(),
@@ -5461,6 +6102,19 @@ mod tests {
             .sat_node_mut(succ)
             .set_individual_id(4);
 
+        // `origin` itself holds its own active `(inv_role, succ, 1)` link.
+        let origin_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(origin, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(
+                origin_hash,
+                inv_role,
+                succ,
+                inv_role,
+                1,
+            );
+
         // `covered_dep` independently obtained the active `(inv_role, succ, 1)` link.
         let covered_hash = ctx
             .process_context_mut()
@@ -6148,6 +6802,15 @@ mod tests {
                     target,
                     negated: true,
                 });
+        }
+
+        // `origin` holds its own active trigger and creation links to `y`.
+        let h_origin = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(origin, true);
+        for r in [inv_f0, inv_f1, inv_q0, inv_q1] {
+            ctx.process_context_mut()
+                .linked_role_successor_hash_add_extension_successor(h_origin, r, y, r, 1);
         }
 
         // `split_dep` matches `inv_q0` to `yp` and `inv_q1` to `ynotp` (two distinct
