@@ -2918,6 +2918,7 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_DATA_ABOX_PROJECT"))
             .chain(std::iter::once("KM_EL_ABOX_CHECK"))
             .chain(std::iter::once("KM_NO_SEPARABLE_ABOX_ELISION"))
+            .chain(std::iter::once("KM_NO_INERT_ROLE_ABOX_PROBES"))
             .chain(std::iter::once("KM_DISJOINT_UNION_ABOX_CONSISTENT"))
             .chain(std::iter::once("KM_DISJOINT_UNION_ABOX_DECLINED"))
             .chain(std::iter::once("KM_DATA_ASSERTION_AS_CLASS"))

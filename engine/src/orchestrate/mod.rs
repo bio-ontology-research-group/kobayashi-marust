@@ -3429,6 +3429,7 @@ fn classify_with_evidence_inner(
             let counters = PublicationCounters::capture();
             let attempt = {
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                 classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
             };
             if export_was_active {
@@ -3505,6 +3506,7 @@ fn classify_with_evidence_inner(
                 let counters = PublicationCounters::capture();
                 let attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
                 };
@@ -3583,6 +3585,7 @@ fn classify_with_evidence_inner(
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     if weak_closed_removed {
                         std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     }
@@ -3649,6 +3652,7 @@ fn classify_with_evidence_inner(
                             let strong_attempt = {
                                 let _probe_environment =
                                     crate::routing::EnvironmentGuard::capture();
+                                std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                                 if strong_closed_removed {
                                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                                 }

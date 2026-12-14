@@ -922,45 +922,217 @@ fn existential_witness_abox_projection(
     Some(fillers)
 }
 
-/// Replace a positive, equality-free ABox by one fresh conjunction probe per
-/// individual when its role graph is semantically unread by the terminology.
+/// Replace a positive, equality-free, inert-role ABox by one fresh internal
+/// satisfiability probe per individual (`__km_abox_probe_N`) when the ground
+/// role graph is semantically unread by the terminology and unconstrained by
+/// the RBox.
 ///
-/// For each individual `a` with asserted named types `C1..Cn`, the projection
-/// adds a fresh internal class `Pa` and axioms `Pa ⊑ Ci`. A complete TBox
-/// classification proves the original ABox consistent exactly when every `Pa`
-/// is satisfiable. Positive role assertions and explicit inequalities can be
-/// interpreted independently because the structural checks below reject every
-/// concept/RBox constructor that could read an asserted edge, impose a negative
-/// role constraint, or generate equality. The added probe names are a
-/// conservative extension and never enter public output.
+/// # Exact Precondition
+///
+/// Let `O = (T, R, A)` be the parsed OWL 2 DL ontology (after `builtin_aliases`,
+/// `datatype_defs`, `has_key`, `universal_role`, `bottom_role`, and vacuous
+/// `top_role` elision). `inert_role_abox_probes` admits `O` if and only if ALL
+/// of the following clauses hold:
+///
+/// 1. **Automatic, non-rewritten invocation**: `requested == Route::Auto`,
+///    neither `KM_NO_SEPARABLE_ABOX_ELISION` nor `KM_NO_INERT_ROLE_ABOX_PROBES`
+///    is set (the latter is set inside every `idle_rules` probe, making a40's
+///    `HasKey -> idle_rules -> idle_object_properties -> inert_role_abox_probes`
+///    pipeline impossible by construction), no universal-role hub was
+///    synthesized, HT Lean certification is not active, and `O` is not already
+///    handled by `positive_abox_tbox_separable` or `positive_el_abox_materializable`.
+/// 2. **No dropped axioms, imports, rules, keys, datatypes, or data properties**:
+///    `ontology.dropped_source_axioms().is_empty()`, `imports == 0`,
+///    `rule_axioms == 0`, `unsupported_rule_axioms == 0`, `HasKey == 0`,
+///    `ontology.rules()` and `ontology.datatype_rules()` are empty,
+///    `declared_data_properties == 0`, `distinct_data_properties == 0`,
+///    `datatype_constructors == 0`, `!expressivity.datatype`,
+///    `data_assertions_as_class == 0`, and `!expressivity.grounding`.
+///    This excludes every DL-safe rule, every `HasKey` (both raw and lowered to
+///    `DLSafeRule`), every datatype restriction/definition, and every data
+///    property / data assertion / `FunctionalDataProperty` axiom.
+/// 3. **Whitelisted top-level axiom kinds**: every top-level axiom in
+///    `source.axiom_types` is either non-logical (`Declaration`, `Annotation*`),
+///    a TBox axiom (`SubClassOf`, `EquivalentClasses`, `DisjointClasses`,
+///    `DisjointUnion`), a positive RBox axiom (`SubObjectPropertyOf`,
+///    `EquivalentObjectProperties`, `InverseObjectProperties`,
+///    `TransitiveObjectProperty`, `SymmetricObjectProperty`,
+///    `ReflexiveObjectProperty`), or an admitted ABox axiom (`ClassAssertion`,
+///    `ObjectPropertyAssertion`, `DifferentIndividuals`; `NegativeObjectPropertyAssertion`
+///    reaches the ABox AST check only to log its specific decline reason and is
+///    unconditionally rejected there and by count). Every domain, range,
+///    functional, inverse-functional, asymmetric, irreflexive, disjoint-role,
+///    data-property, key, rule, `SameIndividual`, or unknown axiom is rejected.
+/// 4. **No nominals, self, cardinalities, or top/bottom properties**:
+///    `nominals == 0`, `object_nominal_concepts == 0`, `top_nominal_covers == 0`,
+///    `has_values == 0`, `has_self == 0`, `min/max/exact_cardinalities == 0`,
+///    `!expressivity.cardinality`, `!expressivity.qualified_cardinality`,
+///    `!expressivity.functionality`, `functional_role_axioms == 0`,
+///    `inverse_functional_role_axioms == 0`, `domain_axioms == 0`,
+///    `range_axioms == 0`, `bottom_role_occurrences == 0`, and either
+///    `!expressivity.universal_role` or `universal_role_elided` (every
+///    occurrence of `owl:topObjectProperty` was a vacuous super-property and
+///    has been removed). No TBox, RBox, or ABox role resolves to a built-in
+///    top/bottom property.
+/// 5. **TBox concept whitelist**: every TBox axiom mentions only `Name`
+///    (non-`__dt__`, non-`__km_abox_probe_`), `Top`, `Bottom`, `Not`, `And`,
+///    `Or`, and `Exists`/`Forall` over named or inverted non-builtin object
+///    roles. Every role `r` occurring inside `Exists`/`Forall` (ignoring
+///    polarity and inversion) is recorded in `read_roles`.
+/// 6. **ABox shape and exact source coverage**: `abox_axioms > 0`,
+///    `class_assertions > 0`, `ObjectPropertyAssertion > 0`, and every parsed
+///    ABox axiom is one of:
+///    - `ConceptAssertion(Name(C), a)` (non-builtin named class `C`; `owl:Thing`
+///      and `owl:Nothing` parse as `Top`/`Bottom` and are rejected),
+///    - `RoleAssertion(r, a, b)` (non-builtin object role `r`; `ObjectInverseOf`
+///      assertions were already flipped by `parse.rs` to `RoleAssertion(r, b, a)`),
+///    - `DifferentIndividuals(a, b)` with `a != b`.
+///    `SameIndividual`, `NegativeRoleAssertion`, and complex `ConceptAssertion`
+///    are rejected. Parsed + deduplicated counts must match the source profile
+///    counts exactly, and `memberships` and `active_roles` must be non-empty.
+/// 7. **Positive RBox and sound touch-closure**: every RBox axiom is one of
+///    `RoleInclusion`, `RoleChain`, `InverseRoles`, `TransitiveRole`,
+///    `SymmetricRole`, `ReflexiveRole` over non-builtin object roles. Let
+///    `touched_roles` be the least superset of `active_roles` closed under:
+///    - `RoleInclusion(sub, sup)`: `sub in touched => sup in touched`,
+///    - `InverseRoles(l, r)`: `l in touched || r in touched => l, r in touched`
+///      (this also tracks `__inv__r` proxies synthesized by `parse.rs` for
+///      `ObjectInverseOf` inside inclusions and chains),
+///    - `RoleChain(parts, head)`: `parts.iter().any(|p| p in touched) => head in touched`
+///      (any single touched body role can compose with body roles already
+///      populated in component models by `ReflexiveObjectProperty`, TBox
+///      existentials, or negated universals; fixes a40 OLDER-2).
+///    Then `touched_roles` must contain no built-in property and must be
+///    disjoint from `read_roles`.
+/// 8. **Punning and probe freshness**: `IriRegistry` escapes every user IRI
+///    starting with `__` to `km_src_...`, so `__km_abox_probe_N` never aliases
+///    any user class, role, or individual. Under OWL 2 Direct Semantics, class,
+///    object-property, and individual interpretations of a punned IRI are
+///    independent, and `read_roles`, `touched_roles`, and `memberships` keep
+///    them in separate maps.
+///
+/// # Soundness and Completeness Argument
+///
+/// Let `O' = (T union { P_a <= C | a in dom(C), C in C(a) }, R, empty)` where
+/// `P_a = __km_abox_probe_i` is fresh for each individual `a` with asserted
+/// named classes `C(a) != empty`.
+///
+/// - `(=>)` Any model `I |= O` extends to `I' |= O'` by setting
+///   `P_a^{I'} = { a^I } != empty` (for anonymous individuals, using the
+///   witness assignment of `I`). Hence if `O` is consistent, `O'` is consistent
+///   and every `P_a` is satisfiable in `O'`; and every public subsumption
+///   `O' |= A <= B` holds in `I`, so `O |= A <= B`.
+/// - `(<=)` Suppose `O'` is consistent and every `P_a` is satisfiable in `O'`.
+///   Let `I_0 |= O'` be any model of `O'` (e.g. a countermodel witnessing
+///   `O' |/= A <= B`). For each `a in dom(C)`, choose a model `I_a |= O'` and
+///   witness `w_a in P_a^{I_a}` (so `w_a in C^{I_a}` for all `C in C(a)`). For
+///   each remaining individual `a`, take a fresh copy `I_a` of `I_0` and any
+///   `w_a in Delta^{I_a}` (non-empty). Form the disjoint union
+///   `U = I_0 uplus biguplus_a I_a` with `a^U = w_a`. Because `O` has no
+///   nominals, no universal role, no rules/keys, and no data properties, every
+///   TBox and RBox axiom evaluates locally per connected component, so
+///   `U |= T` and `U |= R`; moreover distinct individuals lie in disjoint
+///   components, so `U |= DifferentIndividuals`.
+///   Now obtain `J` from `U` by keeping `Delta^J = Delta^U` and all class
+///   interpretations `A^J = A^U`, adding `E_0 = {(a^U, b^U) | r(a,b) in A}`
+///   to `r`, and taking the least fixpoint closure under the positive RBox `R`.
+///   By induction on the fixpoint steps: for every role `q notin touched_roles`,
+///   no base assertion targets `q`, and every RBox rule with head `q`
+///   (`RoleInclusion`, `InverseRoles`, `RoleChain`, `SymmetricRole`,
+///   `TransitiveRole`, `ReflexiveRole`) reads only roles outside `touched_roles`
+///   (for `RoleChain`, if any body role were in `touched_roles`, closure would
+///   put `q in touched_roles`), whose extensions equal those in `U`; since
+///   `U |= R`, no new edge is ever added to `q`. Therefore `q^J = q^U` for
+///   every `q notin touched_roles`.
+///   Because `touched_roles intersect read_roles = empty`, every role occurring
+///   in `T` has identical extension in `J` and `U`, so `C^J = C^U` for every
+///   TBox concept `C`, giving `J |= T`. By construction `J |= R` (all RBox
+///   axioms are positive) and `J |= A` (class assertions hold at `w_a`,
+///   positive role assertions are in `E_0`, and distinct individuals remain
+///   distinct). Since `I_0` embeds into `J` with unchanged class extensions,
+///   `J` witnesses both consistency of `O` and `O |/= A <= B`.
+///
+/// Every engine arm that can publish a result for `O'` classifies all `P_a`
+/// probes and the orchestrator enforces a fail-closed probe coverage guard.
 fn inert_role_abox_probes(
     ontology: &syntax::Ontology,
     profile: &profile::OntologyProfile,
+    reg: &IriRegistry,
     universal_role_elided: bool,
-) -> Option<Vec<(String, Vec<String>)>> {
+) -> Option<Vec<(String, String, Vec<String>)>> {
     use syntax::{Axiom, Concept, Role};
 
     let debug = std::env::var_os("KM_DEBUG_INERT_ABOX").is_some();
 
+    // Positive-separable and positive-EL ABoxes already have a direct probe-free
+    // theorem (`Route::Elc`). Keep the two certificates mutually exclusive.
+    if profile.positive_abox_tbox_separable || profile.positive_el_abox_materializable {
+        if debug {
+            eprintln!("KM_DEBUG_INERT_ABOX decline=positive-separable");
+        }
+        return None;
+    }
+
     let source = &profile.source;
     let source_count = |name: &str| source.axiom_types.get(name).copied().unwrap_or(0);
+    let axiom_kind_allowed = |kind: &str| {
+        matches!(
+            kind,
+            "Declaration"
+                | "Annotation"
+                | "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "SubClassOf"
+                | "EquivalentClasses"
+                | "DisjointClasses"
+                | "DisjointUnion"
+                | "SubObjectPropertyOf"
+                | "EquivalentObjectProperties"
+                | "InverseObjectProperties"
+                | "TransitiveObjectProperty"
+                | "SymmetricObjectProperty"
+                | "ReflexiveObjectProperty"
+                | "ClassAssertion"
+                | "ObjectPropertyAssertion"
+                | "DifferentIndividuals"
+                // Rejected unconditionally in the AST check below (and by count
+                // after it), preserving the `decline=abox axiom=NegativeRoleAssertion`
+                // diagnostic.
+                | "NegativeObjectPropertyAssertion"
+        )
+    };
     if source.abox_axioms == 0
         || source.class_assertions == 0
         || source.role_assertions == 0
+        || !ontology.dropped_source_axioms().is_empty()
+        || !source.axiom_types.keys().all(|k| axiom_kind_allowed(k))
         || source.imports != 0
         || source.rule_axioms != 0
         || source.unsupported_rule_axioms != 0
+        || source_count("HasKey") != 0
+        || ontology.rules().next().is_some()
+        || ontology.datatype_rules().next().is_some()
+        || source.declared_data_properties != 0
         || source.distinct_data_properties != 0
         || source.datatype_constructors != 0
+        || ontology.data_assertions_as_class() != 0
+        || source.nominals != 0
+        || source.object_nominal_concepts != 0
+        || source.top_nominal_covers != 0
         || source.has_values != 0
         || source.has_self != 0
         || source.min_cardinalities != 0
         || source.max_cardinalities != 0
         || source.exact_cardinalities != 0
+        || profile.expressivity.cardinality
+        || profile.expressivity.qualified_cardinality
+        || profile.expressivity.functionality
         || source.functional_role_axioms != 0
         || source.inverse_functional_role_axioms != 0
         // A domain or range is precisely a reader of an asserted ground role
-        // edge.  These source constructs are retained as RBox side data rather
+        // edge. These source constructs are retained as RBox side data rather
         // than syntax::Axiom values, so reject them explicitly here.
         || source.domain_axioms != 0
         || source.range_axioms != 0
@@ -969,9 +1141,8 @@ fn inert_role_abox_probes(
         || profile.expressivity.datatype
         || profile.expressivity.grounding
         // Parsed DifferentIndividuals is expanded pairwise, so parsed and
-        // source axiom counts need not agree.  Prove source coverage by
-        // constructor instead: these are exactly the three variants accepted
-        // by the parsed inspection below.
+        // source axiom counts need not agree. Prove source coverage by
+        // constructor instead: these are exactly the variants inspected below.
         || source.abox_axioms
             != source
                 .class_assertions
@@ -984,25 +1155,37 @@ fn inert_role_abox_probes(
         return None;
     }
 
+    let is_builtin_role = |role: &str| iri::is_builtin_property_iri(&reg.full_iri(role));
+
     // Record every object-role label whose extension a concept can inspect.
-    // Number restrictions, self, nominals, and the universal role were already
-    // rejected above; the recursive walk is otherwise polarity-independent so
-    // Boolean nesting cannot hide a reader.
-    fn collect_read_roles(concept: &Concept, roles: &mut HashSet<String>) -> bool {
+    // Number restrictions, self, nominals, datatypes, and the universal role
+    // were already rejected above; the recursive walk is polarity-independent
+    // so Boolean nesting cannot hide a reader.
+    fn collect_read_roles(
+        concept: &Concept,
+        roles: &mut HashSet<String>,
+        is_builtin_role: &impl Fn(&str) -> bool,
+    ) -> bool {
         match concept {
-            Concept::Name(_) | Concept::Top | Concept::Bottom => true,
-            Concept::Nominal(_) => false,
-            Concept::Not(inner) => collect_read_roles(inner, roles),
-            Concept::And(parts) | Concept::Or(parts) => {
-                parts.iter().all(|part| collect_read_roles(part, roles))
+            Concept::Name(name) => {
+                !name.starts_with("__dt__") && !crate::calc::is_abox_probe_concept(name)
             }
+            Concept::Top | Concept::Bottom => true,
+            Concept::Nominal(_) => false,
+            Concept::Not(inner) => collect_read_roles(inner, roles, is_builtin_role),
+            Concept::And(parts) | Concept::Or(parts) => parts
+                .iter()
+                .all(|part| collect_read_roles(part, roles, is_builtin_role)),
             Concept::Exists(role, filler) | Concept::Forall(role, filler) => {
                 let role = match role {
                     Role::Name(role) | Role::Inverse(role) => role,
                     Role::Universal => return false,
                 };
+                if is_builtin_role(role) {
+                    return false;
+                }
                 roles.insert(role.clone());
-                collect_read_roles(filler, roles)
+                collect_read_roles(filler, roles, is_builtin_role)
             }
             Concept::AtLeast(..) | Concept::AtMost(..) | Concept::HasSelf(..) => false,
         }
@@ -1011,13 +1194,11 @@ fn inert_role_abox_probes(
     let mut read_roles = HashSet::new();
     for axiom in ontology.tbox() {
         let safe = match axiom {
-            Axiom::SubClassOf(left, right) => {
-                collect_read_roles(left, &mut read_roles)
-                    && collect_read_roles(right, &mut read_roles)
-            }
-            Axiom::EquivalentClasses(left, right) | Axiom::DisjointClasses(left, right) => {
-                collect_read_roles(left, &mut read_roles)
-                    && collect_read_roles(right, &mut read_roles)
+            Axiom::SubClassOf(left, right)
+            | Axiom::EquivalentClasses(left, right)
+            | Axiom::DisjointClasses(left, right) => {
+                collect_read_roles(left, &mut read_roles, &is_builtin_role)
+                    && collect_read_roles(right, &mut read_roles, &is_builtin_role)
             }
             _ => unreachable!("Ontology::tbox returned a non-TBox axiom"),
         };
@@ -1028,20 +1209,44 @@ fn inert_role_abox_probes(
             return None;
         }
     }
+
     let mut memberships: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut active_roles = HashSet::new();
+    let mut touched_roles = HashSet::new();
+    let mut parsed_class_assertions = 0u64;
+    let mut parsed_role_assertions = 0u64;
     for axiom in ontology.abox() {
         match axiom {
             Axiom::ConceptAssertion(Concept::Name(class), individual) => {
+                if class.starts_with("__dt__") || crate::calc::is_abox_probe_concept(class) {
+                    if debug {
+                        eprintln!("KM_DEBUG_INERT_ABOX decline=abox axiom={axiom:?}");
+                    }
+                    return None;
+                }
                 memberships
                     .entry(individual.clone())
                     .or_default()
                     .insert(class.clone());
+                parsed_class_assertions += 1;
             }
             Axiom::RoleAssertion(role, ..) => {
-                active_roles.insert(role.clone());
+                if is_builtin_role(role) {
+                    if debug {
+                        eprintln!("KM_DEBUG_INERT_ABOX decline=builtin-object-property role={role}");
+                    }
+                    return None;
+                }
+                touched_roles.insert(role.clone());
+                parsed_role_assertions += 1;
             }
-            Axiom::DifferentIndividuals(..) => {}
+            Axiom::DifferentIndividuals(left, right) => {
+                if left == right {
+                    if debug {
+                        eprintln!("KM_DEBUG_INERT_ABOX decline=abox axiom={axiom:?}");
+                    }
+                    return None;
+                }
+            }
             Axiom::ConceptAssertion(..)
             | Axiom::NegativeRoleAssertion(..)
             | Axiom::SameIndividual(..) => {
@@ -1053,23 +1258,42 @@ fn inert_role_abox_probes(
             _ => unreachable!("Ontology::abox returned a non-ABox axiom"),
         }
     }
-    if memberships.is_empty() {
+    if memberships.is_empty()
+        || touched_roles.is_empty()
+        || source_count("NegativeObjectPropertyAssertion") != 0
+        || source_count("DataPropertyAssertion") != 0
+        || source_count("NegativeDataPropertyAssertion") != 0
+        || parsed_class_assertions.saturating_add(ontology.duplicate_abox_axioms("ClassAssertion"))
+            != source.class_assertions
+        || parsed_role_assertions
+            .saturating_add(ontology.duplicate_abox_axioms("ObjectPropertyAssertion"))
+            != source_count("ObjectPropertyAssertion")
+    {
         if debug {
-            eprintln!("KM_DEBUG_INERT_ABOX decline=no-memberships");
+            eprintln!("KM_DEBUG_INERT_ABOX decline=abox-coverage");
         }
         return None;
     }
 
     let rbox: Vec<&Axiom> = ontology.rbox().collect();
     for axiom in &rbox {
-        if matches!(
-            *axiom,
+        let rbox_ok = match *axiom {
+            Axiom::RoleInclusion(sub, sup) => !is_builtin_role(sub) && !is_builtin_role(sup),
+            Axiom::RoleChain(parts, head) => {
+                !is_builtin_role(head) && parts.iter().all(|part| !is_builtin_role(part))
+            }
+            Axiom::InverseRoles(left, right) => !is_builtin_role(left) && !is_builtin_role(right),
+            Axiom::TransitiveRole(role)
+            | Axiom::SymmetricRole(role)
+            | Axiom::ReflexiveRole(role) => !is_builtin_role(role),
             Axiom::AsymmetricRole(_)
-                | Axiom::IrreflexiveRole(_)
-                | Axiom::FunctionalRole(_)
-                | Axiom::InverseFunctionalRole(_)
-                | Axiom::DisjointRoles(..)
-        ) {
+            | Axiom::IrreflexiveRole(_)
+            | Axiom::FunctionalRole(_)
+            | Axiom::InverseFunctionalRole(_)
+            | Axiom::DisjointRoles(..) => false,
+            _ => unreachable!("Ontology::rbox returned a non-RBox axiom"),
+        };
+        if !rbox_ok {
             if debug {
                 eprintln!("KM_DEBUG_INERT_ABOX decline=rbox axiom={axiom:?}");
             }
@@ -1077,30 +1301,40 @@ fn inert_role_abox_probes(
         }
     }
 
-    // Close the asserted labels under every positive RBox operation that can
-    // make a ground edge visible under another label.  Ignoring endpoint
-    // orientation for inverse/symmetric roles is conservative: it can decline
-    // a safe projection but cannot admit an observable edge.  A chain head is
-    // activated only when every body label can be active; this is still an
-    // over-approximation because it ignores whether matching endpoints exist.
+    // Close `touched_roles` under every positive RBox operation that can
+    // propagate a ground edge to another role label:
+    // - `RoleInclusion(sub, sup)`: edge in `sub` implies edge in `sup`.
+    // - `InverseRoles(l, r)`: edge in either implies reversed edge in the other
+    //   (also handles `__inv__r` proxies from `ObjectInverseOf`).
+    // - `RoleChain(parts, head)`: ANY touched body role can compose with body
+    //   roles already populated in component models (by `ReflexiveObjectProperty`,
+    //   TBox existentials, negated universals, etc.) to produce a new `head`
+    //   edge; therefore `parts.iter().any(|r| touched_roles.contains(r))` marks
+    //   `head` touched (fixing a40 OLDER-2).
+    // - `TransitiveRole`, `SymmetricRole`, `ReflexiveRole` never write to a
+    //   different role label (and reflexivity already holds in every component
+    //   model `I_i`), so they preserve `q^J = q^U` for all `q notin touched_roles`.
     loop {
         let mut changed = false;
         for axiom in &rbox {
             match *axiom {
-                Axiom::RoleInclusion(sub, sup) if active_roles.contains(sub) => {
-                    changed |= active_roles.insert(sup.clone());
+                Axiom::RoleInclusion(sub, sup) if touched_roles.contains(sub) => {
+                    changed |= touched_roles.insert(sup.clone());
                 }
                 Axiom::RoleChain(parts, head)
-                    if parts.iter().all(|role| active_roles.contains(role)) =>
+                    if parts.iter().any(|role| touched_roles.contains(role)) =>
                 {
-                    changed |= active_roles.insert(head.clone());
+                    changed |= touched_roles.insert(head.clone());
                 }
                 Axiom::InverseRoles(left, right)
-                    if active_roles.contains(left) || active_roles.contains(right) =>
+                    if touched_roles.contains(left) || touched_roles.contains(right) =>
                 {
-                    changed |= active_roles.insert(left.clone());
-                    changed |= active_roles.insert(right.clone());
+                    changed |= touched_roles.insert(left.clone());
+                    changed |= touched_roles.insert(right.clone());
                 }
+                Axiom::TransitiveRole(_)
+                | Axiom::SymmetricRole(_)
+                | Axiom::ReflexiveRole(_) => {}
                 _ => {}
             }
         }
@@ -1109,21 +1343,14 @@ fn inert_role_abox_probes(
         }
     }
 
-    if active_roles.iter().any(|r| {
-        matches!(
-            r.as_str(),
-            "owl:bottomObjectProperty"
-                | "http://www.w3.org/2002/07/owl#bottomObjectProperty"
-                | "<http://www.w3.org/2002/07/owl#bottomObjectProperty>"
-        )
-    }) {
+    if touched_roles.iter().any(|r| is_builtin_role(r)) {
         if debug {
-            eprintln!("KM_DEBUG_INERT_ABOX decline=bottom-object-property");
+            eprintln!("KM_DEBUG_INERT_ABOX decline=builtin-object-property");
         }
         return None;
     }
 
-    let mut observable: Vec<String> = active_roles.intersection(&read_roles).cloned().collect();
+    let mut observable: Vec<String> = touched_roles.intersection(&read_roles).cloned().collect();
     observable.sort();
     if !observable.is_empty() {
         if debug {
@@ -1142,8 +1369,9 @@ fn inert_role_abox_probes(
         memberships
             .into_iter()
             .enumerate()
-            .map(|(index, (_individual, classes))| {
+            .map(|(index, (individual, classes))| {
                 (
+                    individual,
                     format!("__km_abox_probe_{index}"),
                     classes.into_iter().collect(),
                 )
@@ -1429,14 +1657,22 @@ fn ofn_to_clauses_representation_with(
                 started.elapsed().as_secs_f64(), pass_cache::stats().closure_hits);
         }
     }
-    let inert_role_probes =
-        inert_role_abox_probes(&ontology, &profile, elide_top_role).unwrap_or_default();
+    let inert_role_probes = if requested == crate::routing::Route::Auto
+        && std::env::var_os("KM_NO_SEPARABLE_ABOX_ELISION").is_none()
+        && std::env::var_os("KM_NO_INERT_ROLE_ABOX_PROBES").is_none()
+        && universal_source.hub_individual.is_none()
+        && !crate::tableau::ht_lean_certification_requested()
+    {
+        inert_role_abox_probes(&ontology, &profile, &reg, elide_top_role).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     profile.inert_role_abox_probe_candidate = !inert_role_probes.is_empty();
     let inert_role_asserted: BTreeSet<String> = inert_role_probes
         .iter()
-        .map(|(probe, _)| probe.clone())
+        .map(|(_, probe, _)| probe.clone())
         .collect();
-    for (probe, classes) in &inert_role_probes {
+    for (_, probe, classes) in &inert_role_probes {
         for class in classes {
             ontology.add(syntax::Axiom::SubClassOf(
                 syntax::Concept::Name(probe.clone()),
@@ -1663,12 +1899,15 @@ fn ofn_to_clauses_representation_with(
                 }
             }
         } else if profile.inert_role_abox_probe_candidate {
-            let mut memberships: BTreeSet<String> = BTreeSet::new();
-            let mut all_inert_inds: BTreeSet<String> = BTreeSet::new();
+            let mut probed_inds: BTreeSet<String> = BTreeSet::new();
+            for (ind, probe, _) in &inert_role_probes {
+                raw_inert_probes.push((ind.clone(), probe.clone()));
+                probed_inds.insert(ind.clone());
+            }
+            let mut all_inert_inds: BTreeSet<String> = probed_inds.clone();
             for axiom in ontology.abox() {
                 match axiom {
                     syntax::Axiom::ConceptAssertion(syntax::Concept::Name(_), ind) => {
-                        memberships.insert(ind.clone());
                         all_inert_inds.insert(ind.clone());
                     }
                     syntax::Axiom::RoleAssertion(role, s, t) => {
@@ -1683,11 +1922,8 @@ fn ofn_to_clauses_representation_with(
                     _ => {}
                 }
             }
-            for (index, ind) in memberships.iter().enumerate() {
-                raw_inert_probes.push((ind.clone(), format!("__km_abox_probe_{index}")));
-            }
             for ind in all_inert_inds {
-                if !memberships.contains(&ind) {
+                if !probed_inds.contains(&ind) {
                     raw_inert_extra_individuals.push(ind);
                 }
             }
@@ -2897,6 +3133,105 @@ mod separable_abox_elision_tests {
             let result = with_ofn_to_clauses_requested_route(source, Route::Auto, |result| result)
                 .expect("supported source");
             assert!(!result.profile.inert_role_abox_probe_candidate, "{source}");
+        }
+    }
+
+    #[test]
+    fn inert_role_abox_precondition_clauses_accept_and_reject_precisely() {
+        let _test_env = crate::test_env::write();
+        let _environment_lock = lock_environment();
+        let nonpos = "SubClassOf(<urn:X> ObjectComplementOf(<urn:Y>))";
+        // Legitimate admissions: unread super-property above a TBox-read sub-property,
+        // transitive/symmetric/reflexive unread roles, punned IRIs, inverse assertion.
+        for accepted in [
+            format!(
+                "Ontology({nonpos} SubObjectPropertyOf(<urn:p> <urn:r>) \
+                 SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:p> <urn:B>)) \
+                 TransitiveObjectProperty(<urn:r>) SymmetricObjectProperty(<urn:r>) \
+                 ReflexiveObjectProperty(<urn:r>) \
+                 ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>) \
+                 DifferentIndividuals(<urn:a> <urn:b>))"
+            ),
+            format!(
+                "Ontology({nonpos} SubObjectPropertyOf(<urn:p> <urn:r>) \
+                 SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:p> <urn:B>)) \
+                 ClassAssertion(<urn:A> <urn:A>) ObjectPropertyAssertion(ObjectInverseOf(<urn:r>) <urn:A> <urn:r>) \
+                 DifferentIndividuals(<urn:A> <urn:r>))"
+            ),
+        ] {
+            let result = with_ofn_to_clauses_requested_route(&accepted, Route::Auto, |r| r)
+                .expect("accepted inert-role source");
+            assert!(result.profile.inert_role_abox_probe_candidate, "{accepted}");
+        }
+        // Forced non-Auto route and KM_NO_INERT_ROLE_ABOX_PROBES must never admit.
+        let base_ok = format!(
+            "Ontology({nonpos} SubObjectPropertyOf(<urn:p> <urn:r>) \
+             SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:p> <urn:B>)) \
+             ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>) \
+             DifferentIndividuals(<urn:a> <urn:b>))"
+        );
+        let manual = with_ofn_to_clauses_requested_route(&base_ok, Route::CbPlain1, |r| r)
+            .expect("manual route");
+        assert!(!manual.profile.inert_role_abox_probe_candidate);
+        {
+            let _guard = crate::test_env::EnvVar::set("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+            let disabled = with_ofn_to_clauses_requested_route(&base_ok, Route::Auto, |r| r)
+                .expect("disabled inert probe");
+            assert!(!disabled.profile.inert_role_abox_probe_candidate);
+        }
+        // Rejections: every clause of the precondition must fail closed.
+        for rejected in [
+            // Positive-separable ABox (handled directly by Route::Elc)
+            "Ontology(SubClassOf(<urn:A> <urn:B>) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))".to_string(),
+            // Role chain with reflexive second body role (OLDER-2)
+            format!(
+                "Ontology({nonpos} ReflexiveObjectProperty(<urn:s>) \
+                 SubObjectPropertyOf(ObjectPropertyChain(<urn:r> <urn:s>) <urn:t>) \
+                 SubClassOf(ObjectSomeValuesFrom(<urn:t> <urn:B>) <urn:C>) \
+                 ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"
+            ),
+            // Role chain with TBox-existential second body role (OLDER-2)
+            format!(
+                "Ontology({nonpos} SubClassOf(owl:Thing ObjectSomeValuesFrom(<urn:s> <urn:B>)) \
+                 SubObjectPropertyOf(ObjectPropertyChain(<urn:r> <urn:s>) <urn:t>) \
+                 SubClassOf(ObjectSomeValuesFrom(<urn:t> <urn:B>) <urn:C>) \
+                 ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"
+            ),
+            // Inverse inside subproperty reaching a read role
+            format!(
+                "Ontology({nonpos} SubObjectPropertyOf(ObjectInverseOf(<urn:r>) <urn:t>) \
+                 SubClassOf(ObjectSomeValuesFrom(<urn:t> <urn:B>) <urn:C>) \
+                 ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"
+            ),
+            // Inverse inside chain reaching a read role
+            format!(
+                "Ontology({nonpos} SubObjectPropertyOf(ObjectPropertyChain(<urn:s> ObjectInverseOf(<urn:r>)) <urn:t>) \
+                 SubClassOf(ObjectSomeValuesFrom(<urn:t> <urn:B>) <urn:C>) \
+                 ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"
+            ),
+            // Asymmetric / Irreflexive / InverseFunctional / Cardinality / HasSelf / HasKey / Rule
+            format!("Ontology({nonpos} AsymmetricObjectProperty(<urn:r>) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} IrreflexiveObjectProperty(<urn:r>) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} InverseFunctionalObjectProperty(<urn:r>) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} SubClassOf(<urn:A> ObjectMaxCardinality(1 <urn:p>)) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} SubClassOf(<urn:A> ObjectMinCardinality(2 <urn:p>)) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} SubClassOf(<urn:A> ObjectHasSelf(<urn:p>)) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} HasKey(<urn:A> (<urn:r>) ()) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} DLSafeRule(Body(ClassAtom(<urn:A> Variable(<urn:x>))) Head(ClassAtom(<urn:B> Variable(<urn:x>)))) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            // Nominals / ObjectHasValue / top & bottom property
+            format!("Ontology({nonpos} SubClassOf(<urn:A> ObjectHasValue(<urn:p> <urn:a>)) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} SubObjectPropertyOf(owl:topObjectProperty <urn:p>) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} SubObjectPropertyOf(<urn:r> owl:bottomObjectProperty) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            // Negative assertion, data assertion + functional data property, complex class assertion
+            format!("Ontology({nonpos} ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>) NegativeObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} FunctionalDataProperty(<urn:dp>) DataPropertyAssertion(<urn:dp> <urn:a> \"1\"^^xsd:integer) ClassAssertion(<urn:A> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            format!("Ontology({nonpos} ClassAssertion(ObjectComplementOf(<urn:A>) <urn:a>) ClassAssertion(<urn:B> <urn:a>) ObjectPropertyAssertion(<urn:r> <urn:a> <urn:b>))"),
+            // Zero role assertions (DifferentIndividuals alone)
+            format!("Ontology({nonpos} ClassAssertion(<urn:A> <urn:a>) DifferentIndividuals(<urn:a> <urn:b>))"),
+        ] {
+            let result = with_ofn_to_clauses_requested_route(&rejected, Route::Auto, |r| r)
+                .expect("rejected inert-role source");
+            assert!(!result.profile.inert_role_abox_probe_candidate, "{rejected}");
         }
     }
 
