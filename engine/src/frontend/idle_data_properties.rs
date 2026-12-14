@@ -106,7 +106,31 @@ fn has_existence_only_candidate(text: &str) -> bool {
 
 /// The source without the axioms of idle data properties, or `None`.
 pub fn encode(text: &str) -> Option<String> {
-    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataProperty") {
+    encode_impl(text, false)
+}
+
+/// Like [`encode`], and also removes top-level positive
+/// `SubClassOf(LHS DataAllValuesFrom(p R))` and
+/// `SubClassOf(LHS DataMaxCardinality(n p [R]))` (`n >= 0`) axioms when `p`
+/// (and every sub-property of `p`) is otherwise idle. Setting `p^J = ∅`
+/// makes every such restriction equal to `Δ^J`, so the subclass axiom holds
+/// vacuously while preserving `N_I(O)` and `N_C(O)` via added declarations.
+pub fn encode_vacuous(text: &str) -> Option<String> {
+    encode_impl(text, true)
+}
+
+fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String> {
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() {
+        return None;
+    }
+    if include_vacuous_restrictions {
+        if !text.contains("DataProperty")
+            && !text.contains("DataAllValuesFrom")
+            && !text.contains("DataMaxCardinality")
+        {
+            return None;
+        }
+    } else if !text.contains("DataProperty") {
         return None;
     }
     let mut parser = Parser::new(text);
@@ -255,6 +279,55 @@ pub fn encode(text: &str) -> Option<String> {
                                     members,
                                     individuals: Vec::new(),
                                     classes: Vec::new(),
+                                });
+                                continue;
+                            }
+                        }
+                    }
+                    "SubClassOf" if include_vacuous_restrictions && args.len() == 2 => {
+                        let vacuous_prop = match args[1] {
+                            Node::List("DataAllValuesFrom", inner) if inner.len() == 2 => inner[0]
+                                .as_atom()
+                                .and_then(|t| names.full(t))
+                                .map(|p| (p, Some(&inner[1]))),
+                            Node::List("DataMaxCardinality", inner)
+                                if (inner.len() == 2 || inner.len() == 3)
+                                    && inner[0]
+                                        .as_atom()
+                                        .and_then(|s| s.parse::<u64>().ok())
+                                        .is_some() =>
+                            {
+                                inner[1]
+                                    .as_atom()
+                                    .and_then(|t| names.full(t))
+                                    .map(|p| (p, inner.get(2)))
+                            }
+                            _ => None,
+                        };
+                        if let Some((p, range_node)) = vacuous_prop {
+                            let mut inds = Vec::new();
+                            let mut classes = Vec::new();
+                            if super::idle_object_properties::collect_class_expr_entities(
+                                args[0],
+                                &names,
+                                &mut inds,
+                                &mut classes,
+                                &mut killed,
+                            ) {
+                                let mut lhs_used = Vec::new();
+                                atoms(args[0], &mut lhs_used);
+                                killed.extend(lhs_used.into_iter().filter_map(|t| names.full(t)));
+                                if let Some(rn) = range_node {
+                                    let mut rhs_used = Vec::new();
+                                    atoms(rn, &mut rhs_used);
+                                    killed.extend(rhs_used.into_iter().filter_map(|t| names.full(t)));
+                                }
+                                axioms.push(IdleAxiom {
+                                    start,
+                                    kind: *kind,
+                                    members: vec![p],
+                                    individuals: inds,
+                                    classes,
                                 });
                                 continue;
                             }

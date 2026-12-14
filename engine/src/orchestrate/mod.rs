@@ -3327,6 +3327,13 @@ fn classify_with_evidence_inner(
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
             && !crate::tableau::ht_lean_certification_requested()
         {
+            if let Some(rewritten_src) =
+                crate::frontend::idle_data_properties::encode_vacuous(&source)
+            {
+                source = rewritten_src;
+                source_rewritten = true;
+                timing_mark("idle data properties removed");
+            }
             if let Some((rewritten_src, fresh_classes)) =
                 crate::frontend::idle_data_properties::existence_only_tracked(&source)
             {
