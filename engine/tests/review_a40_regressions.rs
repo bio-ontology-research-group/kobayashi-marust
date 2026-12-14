@@ -256,3 +256,214 @@ DifferentIndividuals(:a :b)
     let cls = classify_json(&src, &[], &[]);
     assert_eq!(cls["consistent"], false, "r(a,b) & exists s.B(b) => exists t.B(a) => C(a) clashes with A(a): {cls}");
 }
+
+/// OLDER-1 directly exercised through a legitimate `inert_role_abox_probes`
+/// input (`:p <= :r`, non-EL `InverseObjectProperties(:p :q)`, ground `:r(:a,:b)`)
+/// on in-process CB, forked CB, `--realize`, `--values`, and `--different`.
+#[test]
+fn older_1_inert_probe_nonel_rbox_cb_inproc_forked_and_extended_modes() {
+    let src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(Class(:E)) Declaration(Class(:F))
+Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+InverseObjectProperties(:p :q)
+SubObjectPropertyOf(:p :r)
+SubClassOf(:A :B)
+SubClassOf(:B ObjectSomeValuesFrom(:p :E))
+SubClassOf(ObjectSomeValuesFrom(:q :E) :F)
+DisjointClasses(:A :C)
+ClassAssertion(:A :a)
+ClassAssertion(:C :a)
+ObjectPropertyAssertion(:r :a :b)
+DifferentIndividuals(:a :b)
+)"
+    );
+    let inproc_out = run_km(&src, &[], &[("KM_DEBUG_INERT_ABOX", "1"), ("KM_TIMING", "1")]);
+    assert!(inproc_out.status.success(), "{}", String::from_utf8_lossy(&inproc_out.stderr));
+    let stderr = String::from_utf8_lossy(&inproc_out.stderr);
+    assert!(
+        stderr.contains("KM_DEBUG_INERT_ABOX accept probes="),
+        "expected legitimate inert_role_abox_probes admission: {stderr}"
+    );
+    let cls: serde_json::Value = serde_json::from_slice(&inproc_out.stdout).expect("valid JSON");
+    assert_eq!(cls["consistent"], false, "in-process CB must detect probe clash: {cls}");
+
+    let forked = classify_json(
+        &src,
+        &[],
+        &[("KM_NO_INPROC_ENGINE", "1"), ("KM_TAB_BIN", "/bin/false")],
+    );
+    assert_eq!(forked["consistent"], false, "forked CB must detect probe clash: {forked}");
+
+    let rel = classify_json(&src, &["--realize"], &[]);
+    assert_eq!(rel["consistent"], false, "--realize must detect probe clash: {rel}");
+
+    let vals = classify_json(&src, &["--values"], &[]);
+    assert_eq!(vals["consistent"], false, "--values must detect probe clash: {vals}");
+
+    let diff = classify_json(&src, &["--different"], &[]);
+    assert_eq!(diff["consistent"], false, "--different must detect probe clash: {diff}");
+}
+
+/// OLDER-1 / BLOCKER-1c: consistent legitimate `inert_role_abox_probes` input
+/// on a non-EL RBox must export a checked CB model without falling back to element 0.
+#[test]
+fn older_1_inert_probe_nonel_rbox_export_model_checked_cb() {
+    let src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(Class(:E)) Declaration(Class(:F))
+Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+InverseObjectProperties(:p :q)
+SubObjectPropertyOf(:p :r)
+SubClassOf(:A :B)
+SubClassOf(:B ObjectSomeValuesFrom(:p :E))
+SubClassOf(ObjectSomeValuesFrom(:q :E) :F)
+DisjointClasses(:A :C)
+ClassAssertion(:A :a)
+ClassAssertion(:C :b)
+ObjectPropertyAssertion(:r :a :b)
+DifferentIndividuals(:a :b)
+)"
+    );
+    let model_path = std::env::temp_dir().join(format!(
+        "km-review-a41-model-{}-{}.jsonl",
+        std::process::id(),
+        NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mp = model_path.to_string_lossy().into_owned();
+    let out = run_km(
+        &src,
+        &["--export-model", &mp],
+        &[("KM_DEBUG_INERT_ABOX", "1"), ("KM_TIMING", "1")],
+    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("KM_DEBUG_INERT_ABOX accept probes="),
+        "expected legitimate inert_role_abox_probes admission: {stderr}"
+    );
+    let cls: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
+    assert_eq!(cls["consistent"], true);
+    let header = std::fs::read_to_string(&model_path)
+        .expect("exported model file")
+        .lines()
+        .next()
+        .unwrap_or("")
+        .to_string();
+    let _ = std::fs::remove_file(&model_path);
+    assert!(
+        !header.contains("cb-horn export failed the model check"),
+        "CB model export failed model check: {header}"
+    );
+    assert!(
+        header.contains("\"checked\":true"),
+        "exported model must be checked against the source: {header}"
+    );
+}
+
+/// OLDER-4: lenient `HasKey` with missing declarations must succeed in
+/// `--realize`, `--realize --values`, `--values`, and `--different` just as it
+/// does in plain `classify --lenient`.
+#[test]
+fn older_4_lenient_haskey_missing_declarations_works_in_extended_modes() {
+    let src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg>
+HasKey(:A (:r) ())
+ClassAssertion(:A :a)
+ClassAssertion(:A :b)
+ObjectPropertyAssertion(:r :a :c)
+ObjectPropertyAssertion(:r :b :c)
+DifferentIndividuals(:a :b)
+)"
+    );
+    for args in [
+        &["--lenient"][..],
+        &["--lenient", "--realize"][..],
+        &["--lenient", "--realize", "--values"][..],
+        &["--lenient", "--values"][..],
+        &["--lenient", "--different"][..],
+    ] {
+        let cls = classify_json(&src, args, &[]);
+        assert_eq!(
+            cls["consistent"], false,
+            "HasKey lenient clash must return consistent=false for {args:?}: {cls}"
+        );
+    }
+}
+
+/// MINOR-1: certified rules route requests (`KM_RULES_ROUTE_FIRST=1`) must skip
+/// `idle_object_properties` and `existence_only` as well as `idle_rules`.
+#[test]
+fn minor_1_certified_rules_route_skips_idle_property_rewrites() {
+    let src = format!(
+        "{PFX}Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+Declaration(ObjectProperty(:r))
+Declaration(DataProperty(:dp))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+SubClassOf(:A DataSomeValuesFrom(:dp rdfs:Literal))
+ClassAssertion(:A :a)
+ObjectPropertyAssertion(:r :a :b)
+DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)"
+    );
+    let out = run_km(
+        &src,
+        &[],
+        &[("KM_RULES_ROUTE_FIRST", "1"), ("KM_TIMING", "1")],
+    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains("idle object properties removed"),
+        "KM_RULES_ROUTE_FIRST=1 must skip idle_object_properties: {stderr}"
+    );
+    assert!(
+        !stderr.contains("existence-only data properties rewritten"),
+        "KM_RULES_ROUTE_FIRST=1 must skip existence_only: {stderr}"
+    );
+    let cls: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
+    assert_eq!(cls["consistent"], true);
+}
+
+/// BLOCKER-1b defense in depth: even when an ontology with `HasKey` carries a
+/// non-idle-removable super-property `:p <= :r`, `idle_rules` probes set
+/// `KM_NO_INERT_ROLE_ABOX_PROBES=1` so the `HasKey -> idle_rules -> inert_role_abox_probes`
+/// pipeline is impossible by construction.
+#[test]
+fn blocker_1b_idle_rules_never_triggers_inert_role_abox_probes() {
+    let src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:E)) Declaration(Class(:F))
+Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q))
+Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:k))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+InverseObjectProperties(:p :q)
+SubObjectPropertyOf(:p :r)
+SubClassOf(:A :B)
+SubClassOf(:B ObjectSomeValuesFrom(:p :E))
+SubClassOf(ObjectSomeValuesFrom(:q :E) :F)
+HasKey(:A (:k) ())
+ClassAssertion(:A :a)
+ClassAssertion(:A :b)
+ObjectPropertyAssertion(:r :a :b)
+ObjectPropertyAssertion(:k :a :c)
+ObjectPropertyAssertion(:k :b :c)
+DifferentIndividuals(:a :b)
+)"
+    );
+    let out = run_km(&src, &[], &[("KM_DEBUG_INERT_ABOX", "1"), ("KM_TIMING", "1")]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains("KM_DEBUG_INERT_ABOX accept"),
+        "idle_rules rewrite of HasKey must never trigger inert_role_abox_probes: {stderr}"
+    );
+    let cls: serde_json::Value = serde_json::from_slice(&out.stdout).expect("valid JSON");
+    assert_eq!(cls["consistent"], false, "HasKey clash must be inconsistent: {cls}");
+}

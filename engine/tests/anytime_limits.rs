@@ -354,16 +354,26 @@ fn disjunctive_ontology(n: usize) -> String {
 
 #[test]
 fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
-    let path = write("disjunctive.ofn", &disjunctive_ontology(8_000));
-    let t0 = Instant::now();
-    let full_out = km(&["--lines"], &path, &[]);
-    let full_s = t0.elapsed().as_secs_f64();
-    assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
-    let full = lines(&full_out);
-    if full_s < 8.0 {
-        eprintln!("full run {full_s:.1} s: too fast here to stop the tableau in its verification phase");
-        return;
-    }
+    // Scale the fixture automatically on faster CPUs so the test never passes
+    // by silently skipping, and fail loudly if even the largest size is too
+    // fast to interrupt the verification phase.
+    let mut n = 8_000usize;
+    let (path, full_s, full) = loop {
+        let path = write(&format!("disjunctive-{n}.ofn"), &disjunctive_ontology(n));
+        let t0 = Instant::now();
+        let full_out = km(&["--lines"], &path, &[]);
+        let full_s = t0.elapsed().as_secs_f64();
+        assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
+        if full_s >= 8.0 {
+            break (path, full_s, lines(&full_out));
+        }
+        assert!(
+            n < 64_000,
+            "disjunctive_ontology({n}) finished in {full_s:.2} s (< 8.0 s): \
+             fixture is too fast to interrupt tableau verification; raise the scale cap rather than skipping"
+        );
+        n *= 2;
+    };
     // The tableau publishes its rows after saturation and periodically during
     // verification; try mid-to-late fractions before reporting no harvested row.
     let mut last = String::new();

@@ -59,16 +59,22 @@ Ontology(
 
 #[test]
 fn inert_role_abox_probe_restores_absorbed_tbox_schedule() {
+    // `:p` is read by the TBox and `:p ⊑ :r`, so `idle_object_properties`
+    // cannot remove `:r` (they share an undirected property component). Yet
+    // `:r` is an unread super-property, so ground `:r(:a, :b)` edges are
+    // strictly inert and legitimately admitted by `inert_role_abox_probes`.
     let (result, stderr) = classify(
         r#"Prefix(:=<http://example.org/>)
 Ontology(
  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
  Declaration(Class(:D)) Declaration(Class(:E))
- Declaration(ObjectProperty(:r))
+ Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:r))
  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+ SubObjectPropertyOf(:p :r)
  SubClassOf(:A :B)
  SubClassOf(ObjectIntersectionOf(:B :C) owl:Nothing)
  SubClassOf(:D ObjectComplementOf(:E))
+ SubClassOf(:D ObjectSomeValuesFrom(:p :E))
  ClassAssertion(:A :a)
  ObjectPropertyAssertion(:r :a :b)
  DifferentIndividuals(:a :b)
@@ -93,10 +99,12 @@ fn inert_role_abox_probe_detects_joint_class_clash() {
 Ontology(
  Declaration(Class(:A)) Declaration(Class(:B))
  Declaration(Class(:D)) Declaration(Class(:E))
- Declaration(ObjectProperty(:r))
+ Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:r))
  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+ SubObjectPropertyOf(:p :r)
  SubClassOf(ObjectIntersectionOf(:A :B) owl:Nothing)
  SubClassOf(:D ObjectComplementOf(:E))
+ SubClassOf(:D ObjectSomeValuesFrom(:p :E))
  ClassAssertion(:A :a) ClassAssertion(:B :a)
  ObjectPropertyAssertion(:r :a :b)
  DifferentIndividuals(:a :b)
