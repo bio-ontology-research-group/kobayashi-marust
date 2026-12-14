@@ -1263,7 +1263,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
                     );
 
-                if flags & SatF::INDSATFLAGCARDINALITYPROPLEMATIC == 0 {
+                if flags & SatF::INDSATFLAGCARDINALITYPROPLEMATIC == 0
+                    && !calc_alg_context
+                        .process_context()
+                        .node(succ_indi)
+                        .sat_succ_creation_block_disallowed
+                {
                     // KM-BRIDGE read-off: this — not the establish above — is what
                     // the ∃/≥ absorption (cpp 14390 / 16138, u08) actually reads.
                     // An establish WITHOUT this flag installs a leaf-only block:

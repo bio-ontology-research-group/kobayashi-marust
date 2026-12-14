@@ -462,6 +462,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return false;
         }
 
+        let mut indi_proc_node = indi_proc_node;
+
         // if (needsIndividualNodeExpansionBlockingTest(conProcDes,indiProcNode,calcAlgContext)) {
         if self.needs_individual_node_expansion_blocking_test(
             con_proc_des,
@@ -474,6 +476,147 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 calc_alg_context,
             ) {
                 return false;
+            }
+            // OLDER-B fix: `detect_individual_node_blocked_status` (u19.rs)
+            // skips OPT-blocker search when a node holds both
+            // `PRF_SATURATIONBLOCKINGCACHED` and
+            // `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`, assuming its
+            // generating concepts will be absorbed without creating tree
+            // successors. When a generating non-VALUE concept is NOT absorbable
+            // (e.g. symmetric/inverse edge to ancestor + cardinality/functional
+            // constraint), executing it spawns tree successors while bypassing
+            // OPT-blocking on every generation (infinite tree / OOM).
+            // Downgrade the node to leaf-only saturation caching before running
+            // `is_individual_node_expansion_blocked` so OPT-blocking runs and
+            // any previously absorbed generating concepts on the node are
+            // reapplied (keeping it a sound OPT-blocker for descendants).
+            if self.conf_sat_exp_cached_succ_absorp
+                && calc_alg_context
+                    .process_context()
+                    .node(indi_proc_node)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                    )
+            {
+                let (con_des, con_neg, concept, op_code, parameter, role) = {
+                    let pc = calc_alg_context.process_context();
+                    let cd = pc.con_proc_desc(con_proc_des).get_concept_descriptor();
+                    let d = pc.con_desc(cd);
+                    let c = d.get_concept();
+                    let onto_c = calc_alg_context.ontology_arenas().concept(c);
+                    (
+                        cd,
+                        d.is_negated(),
+                        c,
+                        onto_c.get_operator_code(),
+                        onto_c.get_parameter(),
+                        onto_c.get_role(),
+                    )
+                };
+                let (is_generating, some_negate) = if !con_neg {
+                    match op_code {
+                        op::CCSOME | op::CCAQSOME => (true, false),
+                        op::CCATLEAST => (parameter >= 1, false),
+                        _ => (false, false),
+                    }
+                } else {
+                    match op_code {
+                        op::CCALL => (true, true),
+                        op::CCATMOST => (parameter + 1 >= 1, false),
+                        _ => (false, false),
+                    }
+                };
+                if is_generating {
+                    if self.conf_saturation_caching_testing_during_blocking_tests
+                        && calc_alg_context
+                            .process_context()
+                            .node(indi_proc_node)
+                            .has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDRETESTDUETOMODIFICATION
+                                    | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                            )
+                    {
+                        indi_proc_node =
+                            self.get_localized_individual(indi_proc_node, false, calc_alg_context);
+                        self.detect_individual_node_saturation_cached(
+                            indi_proc_node,
+                            calc_alg_context,
+                        );
+                    }
+                    let has_both_sat_flags = {
+                        let n = calc_alg_context.process_context().node(indi_proc_node);
+                        n.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                        ) && n.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                        )
+                    };
+                    if has_both_sat_flags {
+                        let is_value_shortcut = {
+                            let onto = calc_alg_context.ontology_arenas();
+                            let ops = onto.concept(concept).get_operand_list();
+                            super::satexp_absorb::some_is_value_shortcut(onto, ops, some_negate)
+                        };
+                        if !is_value_shortcut {
+                            let can_fail = self.role_can_fail_sat_cache_absorption(
+                                calc_alg_context.ontology_arenas(),
+                                role,
+                            );
+                            let absorbable = if !can_fail {
+                                #[cfg(debug_assertions)]
+                                {
+                                    let mut dbg_ref = indi_proc_node;
+                                    debug_assert!(
+                                        self.is_generating_concept_satisfiable_cached_absorpable(
+                                            &mut dbg_ref,
+                                            con_des,
+                                            calc_alg_context,
+                                        ),
+                                        "role_can_fail_sat_cache_absorption returned false but concept {:?} on role {:?} was not absorbable",
+                                        concept,
+                                        role
+                                    );
+                                }
+                                true
+                            } else {
+                                let mut indi_ref = indi_proc_node;
+                                self.is_generating_concept_satisfiable_cached_absorpable(
+                                    &mut indi_ref,
+                                    con_des,
+                                    calc_alg_context,
+                                )
+                            };
+                            if !absorbable {
+                                indi_proc_node = self.get_localized_individual(
+                                    indi_proc_node,
+                                    false,
+                                    calc_alg_context,
+                                );
+                                {
+                                    let n = calc_alg_context
+                                        .process_context_mut()
+                                        .node_mut(indi_proc_node);
+                                    n.sat_succ_creation_block_disallowed = true;
+                                    n.clear_processing_restriction_flags(
+                                        IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                                    );
+                                    n.add_processing_restriction_flags(
+                                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
+                                    );
+                                }
+                                self.reactivate_indirect_saturation_cached_successors(
+                                    indi_proc_node,
+                                    false,
+                                    calc_alg_context,
+                                );
+                                self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                                    indi_proc_node,
+                                    calc_alg_context,
+                                );
+                            }
+                        }
+                    }
+                }
             }
             // if (isIndividualNodeExpansionBlocked(indiProcNode,calcAlgContext)) return false;
             if self.is_individual_node_expansion_blocked(indi_proc_node, calc_alg_context) {

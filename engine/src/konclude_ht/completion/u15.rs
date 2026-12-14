@@ -1014,7 +1014,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // propagate PRFINVALIDBLOCKINGORCACHING, PRFSATURATIONBLOCKINGCACHEDINVALIDATED,
         // and no_sat_cache_blocking, and clear any blocking/caching flags that are no
         // longer admissible on the surviving node.
-        let (indi_has_invalid_blocking, indi_has_sat_invalidated, indi_no_sat_cache_blocking, indi_has_nom_conn) = {
+        let (
+            indi_has_invalid_blocking,
+            indi_has_sat_invalidated,
+            indi_no_sat_cache_blocking,
+            indi_sat_succ_block_disallowed,
+            indi_has_nom_conn,
+        ) = {
             let n = calc_alg_context.process_context().node(individual);
             (
                 n.has_partial_processing_restriction_flags(
@@ -1024,6 +1030,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
                 ),
                 n.no_sat_cache_blocking,
+                n.sat_succ_creation_block_disallowed,
                 n.is_nominal_individual_node()
                     || n.has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION
@@ -1053,6 +1060,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .node_mut(merge_into_individual_node)
                 .no_sat_cache_blocking = true;
         }
+        if indi_sat_succ_block_disallowed {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .sat_succ_creation_block_disallowed = true;
+        }
         if indi_has_nom_conn {
             self.propagate_individual_node_nominal_connection_status_to_ancestors(
                 merge_into_individual_node,
@@ -1064,8 +1077,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             target_invalid_or_nominal,
             target_no_sat_cache,
             target_sat_invalidated,
+            target_sat_succ_block_disallowed,
             target_was_sat_cached,
             target_was_sat_block_cached,
+            target_was_sat_succ_creation_blocked,
             target_was_sig_self_blocked,
             target_was_sig_blocked,
             target_was_reuse_blocked,
@@ -1084,6 +1099,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 target.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
                 ),
+                target.sat_succ_creation_block_disallowed,
                 target.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_SATISFIABLECACHED
                         | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED,
@@ -1092,6 +1108,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
                         | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
                         | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                ),
+                target.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
                 ),
                 target.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED,
@@ -1211,6 +1230,28 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
                         | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
                         | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                );
+            self.reactivate_indirect_saturation_cached_successors(
+                merge_into_individual_node,
+                false,
+                calc_alg_context,
+            );
+            self.reapply_satisfiable_cached_absorbed_generating_concepts(
+                merge_into_individual_node,
+                calc_alg_context,
+            );
+        } else if target_sat_succ_block_disallowed && target_was_sat_succ_creation_blocked {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .clear_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                );
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED,
                 );
             self.reactivate_indirect_saturation_cached_successors(
                 merge_into_individual_node,

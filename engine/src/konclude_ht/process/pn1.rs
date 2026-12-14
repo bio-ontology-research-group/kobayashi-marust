@@ -273,6 +273,7 @@ impl IndividualProcessNode {
         self.last_merged_into_individual_node = prev.last_merged_into_individual_node;
         self.nn_atmost_states = prev.nn_atmost_states.clone();
         self.no_sat_cache_blocking = prev.no_sat_cache_blocking;
+        self.sat_succ_creation_block_disallowed = prev.sat_succ_creation_block_disallowed;
         self
     }
 
@@ -317,6 +318,7 @@ impl IndividualProcessNode {
         self.last_merged_into_individual_node = prev.last_merged_into_individual_node;
         self.nn_atmost_states = prev.nn_atmost_states.clone();
         self.no_sat_cache_blocking = prev.no_sat_cache_blocking;
+        self.sat_succ_creation_block_disallowed = prev.sat_succ_creation_block_disallowed;
 
         if adobt_concept_labels {
             self.prev_reapply_con_label_set = prev.use_reapply_con_label_set;

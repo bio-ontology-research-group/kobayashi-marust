@@ -413,6 +413,24 @@ impl RoleAtmostUnblockIndex {
                 .unwrap_or(false)
     }
 
+    /// Returns `true` if `is_generating_concept_satisfiable_cached_absorpable`
+    /// can possibly return `false` for a generating concept on `role`.
+    ///
+    /// Exact invariant (verified by `debug_assert!` in `u03.rs`): every `return false`
+    /// inside `is_generating_concept_satisfiable_cached_absorpable` requires either an
+    /// inverse-functional negated super-role (`entry.forward_functional`), a functional
+    /// forward/inverse-negated super-role (`entry.forward_functional`), or an at-most /
+    /// at-least concept in the ontology on a forward/inverse-negated super-role
+    /// (`!entry.forward_all_atmost_roles.is_empty()`). Fails closed (`true`) if `role`
+    /// is out of range.
+    #[inline]
+    pub(crate) fn role_can_fail_sat_cache_absorption(&self, role: RoleId) -> bool {
+        match self.entries.get(role.index()) {
+            Some(entry) => entry.forward_functional || !entry.forward_all_atmost_roles.is_empty(),
+            None => true,
+        }
+    }
+
     pub(crate) fn should_clear_for_some(
         &self,
         pc: &ProcessContext,
