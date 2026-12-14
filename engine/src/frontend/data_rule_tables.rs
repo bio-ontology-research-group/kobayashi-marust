@@ -1272,7 +1272,6 @@ mod tests {
     fn a_source_that_can_force_an_unasserted_value_is_left_alone() {
         for extra in [
             "SubClassOf(:P DataSomeValuesFrom(:age xsd:integer))",
-            "SubClassOf(:P DataHasValue(:age \"3\"^^xsd:integer))",
             "EquivalentClasses(:P DataMinCardinality(1 :age))",
             "SubClassOf(DataAllValuesFrom(:age xsd:integer) :P)",
             "ClassAssertion(DataExactCardinality(1 :age) :a)",
@@ -1287,6 +1286,39 @@ mod tests {
         ] {
             assert!(rewritten(&format!("{extra} DataPropertyAssertion(:age :a \"20\"^^xsd:integer) {RULE}")).is_some(), "{extra}");
         }
+    }
+
+    #[test]
+    fn data_has_value_data_one_of_and_unrelated_properties_are_soundly_rewritten() {
+        // Bounded DataHasValue below the threshold (3 > 17 is false) adds no open rule.
+        let low = rewritten(&format!(
+            "SubClassOf(:P DataHasValue(:age \"3\"^^xsd:integer)) \
+             DataPropertyAssertion(:age :a \"20\"^^xsd:integer) {RULE}"
+        )).unwrap();
+        assert!(low.contains("DLSafeRule(Body(ClassAtom(:P :a)) Head(ClassAtom(:Adult :a)))"), "{low}");
+        assert!(!low.contains("DataPropertyAtom(:age"), "{low}");
+
+        // Bounded DataHasValue above the threshold (20 > 17) retains a non-asserted
+        // DataPropertyAtom guard for arbitrary subjects of :P.
+        let high = rewritten(&format!(
+            "SubClassOf(:P DataHasValue(:age \"20\"^^xsd:integer)) {RULE}"
+        )).unwrap();
+        assert!(high.contains("DataPropertyAtom(:age Variable(:x) \"20\"^^xsd:integer)"), "{high}");
+        assert!(!high.contains("BuiltInAtom"), "{high}");
+
+        // Bounded DataOneOf materializes only the values satisfying the built-in.
+        let one_of = rewritten(&format!(
+            "SubClassOf(:P DataSomeValuesFrom(:age DataOneOf(\"5\"^^xsd:integer \"18\"^^xsd:integer))) {RULE}"
+        )).unwrap();
+        assert!(one_of.contains("DataPropertyAtom(:age Variable(:x) \"18\"^^xsd:integer)"), "{one_of}");
+        assert!(!one_of.contains("DataPropertyAtom(:age Variable(:x) \"5\""), "{one_of}");
+
+        // An unbounded DataSomeValuesFrom on an unrelated data property does not block rewriting.
+        let unrelated = rewritten(&format!(
+            "SubClassOf(:Q DataSomeValuesFrom(:other xsd:integer)) \
+             DataPropertyAssertion(:age :a \"20\"^^xsd:integer) {RULE}"
+        )).unwrap();
+        assert!(unrelated.contains("DLSafeRule(Body(ClassAtom(:P :a)) Head(ClassAtom(:Adult :a)))"), "{unrelated}");
     }
 
     #[test]

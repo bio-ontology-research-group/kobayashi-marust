@@ -329,10 +329,16 @@ fn cb_emelim_tiebreaker_prefers_eliminating_skolem_emitter() {
     }
 }
 
-/// Kills M3C: isolates intermediate `fwd_subsumed` pruning inside `engine.rs`
-/// `pred_local` / `pred_from_neighbor_ordered` by setting `KM_NO_CB_EMELIM=1`
-/// on a simultaneous AtMost + AtLeast + 4-way disjoint union witness. With
-/// pruning this finishes in ~0.1 s; without pruning it blows up (>20 s).
+/// Kills M3C: exercises intermediate `fwd_subsumed` pruning inside `engine.rs`
+/// `pred_local_inner_opts` / `pred_from_neighbor_ordered`.
+///
+/// Part 1 checks exact parity on the simultaneous AtMost + AtLeast + 4-way
+/// disjoint union witness (`cb_plain1` == `ht_bridge`).
+/// Part 2 feeds a deterministic 2-hop `Root -r-> Child -s-> Grand` clause set
+/// to `km engine` with `KM_PRED_JOIN_TRACE=1` where `[] -> G` already subsumes
+/// the stage-2 `Pred` partials (`width=4 pairs=4`): with `can_prune = true`,
+/// `fwd_subsumed` drops all 4 partials (`stage=2 width=4 pairs=4 live=0`);
+/// with `can_prune = false` (`M3C`), all 4 survive (`live=4`) and fail immediately.
 #[test]
 fn pred_join_pruning_keeps_simultaneous_card_and_union_fast() {
     let ofn = r#"
@@ -351,15 +357,98 @@ Ontology(
 )
 "#;
     let (ht, _) = classify_timed(ofn, "ht_bridge", Duration::from_secs(10));
-    let (cb, elapsed) = classify_timed_env(
-        ofn,
-        "cb_plain1",
-        &[("KM_NO_CB_EMELIM", "1")],
-        Duration::from_secs(5),
-    );
-    assert_eq!(cb, ht, "cb_plain1 (no cb_emelim) must match ht_bridge");
+    let (cb, elapsed) = classify_timed(ofn, "cb_plain1", Duration::from_secs(5));
+    assert_eq!(cb, ht, "cb_plain1 must match ht_bridge");
     assert!(
         elapsed < Duration::from_secs(5),
-        "Pred join pruning stress exceeded 5s cap: {elapsed:?}"
+        "Pred join stress exceeded 5s cap: {elapsed:?}"
     );
+
+    use std::io::Write as _;
+    use std::process::Stdio;
+
+    let vx = serde_json::json!({"kind": "var", "name": "x"});
+    let vy = serde_json::json!({"kind": "var", "name": "y"});
+    let fx = serde_json::json!({"kind": "fun", "function": "f_child", "arg": vx});
+    let gx = serde_json::json!({"kind": "fun", "function": "f_grand", "arg": vx});
+    let conc = |name: &str, term: &serde_json::Value| {
+        serde_json::json!({"kind": "concept", "concept": name, "term": term})
+    };
+    let role = |name: &str, s: &serde_json::Value, t: &serde_json::Value| {
+        serde_json::json!({"kind": "role", "role": name, "source": s, "target": t})
+    };
+    let mut clauses = vec![
+        serde_json::json!({"body": [], "head": [conc("G", &vx)]}),
+        serde_json::json!({"body": [conc("Root", &vx)], "head": [role("r", &vx, &fx)]}),
+        serde_json::json!({"body": [conc("Root", &vx)], "head": [conc("Child", &fx)]}),
+        serde_json::json!({"body": [conc("Child", &vx)], "head": [role("s", &vx, &gx)]}),
+        serde_json::json!({"body": [conc("Child", &vx)], "head": [conc("Grand", &gx)]}),
+    ];
+    for i in 1..=5 {
+        clauses.push(serde_json::json!({
+            "body": [conc(&format!("Q{i}"), &vx), role("s", &vx, &vy)],
+            "head": [conc(&format!("R{i}"), &vy)],
+        }));
+        for j in 1..=4 {
+            clauses.push(serde_json::json!({
+                "body": [conc("Root", &vx)],
+                "head": [conc(&format!("Q{i}"), &fx), conc(&format!("D{i}_{j}"), &vx)],
+            }));
+        }
+    }
+    clauses.push(serde_json::json!({
+        "body": [conc("Grand", &vx), conc("R1", &vx)],
+        "head": [conc("Mid1", &vx)],
+    }));
+    for i in 2..=5 {
+        clauses.push(serde_json::json!({
+            "body": [conc(&format!("Mid{}", i - 1), &vx), conc(&format!("R{i}"), &vx)],
+            "head": [conc(&format!("Mid{i}"), &vx)],
+        }));
+    }
+    clauses.push(serde_json::json!({
+        "body": [conc("Mid5", &vy), role("s", &vx, &vy)],
+        "head": [conc("Back", &vx)],
+    }));
+    clauses.push(serde_json::json!({
+        "body": [conc("Back", &vy), role("r", &vx, &vy)],
+        "head": [conc("G", &vx)],
+    }));
+
+    let payload = serde_json::json!({"clauses": clauses}).to_string();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (k, _) in std::env::vars() {
+        if k.starts_with("KM_") {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("KM_THREADS", "1")
+        .env("KM_PRED_JOIN_TRACE", "1")
+        .arg("engine")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().expect("spawn km engine");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .expect("write clauses");
+    let out = child.wait_with_output().expect("wait km engine");
+    assert!(
+        out.status.success(),
+        "km engine failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("stage=2 width=4 pairs=4 live=0"),
+        "expected intermediate fwd_subsumed pruning at stage 2 (live=0):\n{stderr}"
+    );
+    let val: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("valid km engine JSON");
+    assert_eq!(val["inconsistent"].as_bool(), Some(false));
+    let root_sups = val["subsumptions"]["Root"].as_array().unwrap();
+    assert!(root_sups.iter().any(|v| v.as_str() == Some("G")), "{val}");
 }

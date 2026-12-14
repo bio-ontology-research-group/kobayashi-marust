@@ -6371,13 +6371,13 @@ mod tests {
             assert_eq!(bridge_exact_atomic_subsumed(&decimal, "__dt__positiveInteger"), Some(value > 0));
             assert_eq!(bridge_exact_atomic_disjoint(&decimal, "__dt__string"), Some(true));
         }
-        for spelling in ["+001.000", "1.", " 1.0 "] {
+        for spelling in ["+001.000", "1.", "01.0"] {
             let decimal = format!("__dt__val__\"{spelling}\"^^<http://www.w3.org/2001/XMLSchema#decimal>");
             assert_eq!(bridge_exact_value_equal(&decimal, "__dt__val__\"1\"^^xsd:integer"), Some(true));
         }
         assert_eq!(bridge_exact_value_equal("__dt__val__\"-.0\"^^xsd:decimal",
             "__dt__val__\"0\"^^xsd:integer"), Some(true));
-        for spelling in ["1.5", "-0.25", "1E0", "NaN", "INF", ".", "--1", "1.0.0",
+        for spelling in ["1.5", "-0.25", "1E0", "NaN", "INF", ".", "--1", "1.0.0", " 1.0 ",
             "170141183460469231731687303715884105728"] {
             let decimal = format!("__dt__val__\"{spelling}\"^^xsd:decimal");
             assert!(!bridge_exact_atomic_name(&decimal), "unsupported or invalid decimal admitted: {spelling}");
@@ -6425,15 +6425,17 @@ mod tests {
         let _test_env = crate::test_env::read();
         let double = |text: &str| format!("__dt__val__\"{text}\"^^xsd:double");
         for name in ["__dt__anyURI", "__dt__double", "__dt__Literal", &double("1.0E-17"), &double("NaN"),
+            &double("+INF"),
             "__dt__c__DatatypeRestriction(xsd:double xsd:minInclusive \"0.0\"^^xsd:double xsd:maxInclusive \"1.0\"^^xsd:double)"] {
             assert!(bridge_tbox_atomic_name(name), "{name}");
             assert!(!bridge_exact_atomic_name(name), "narrow map unchanged for {name}");
         }
-        for name in ["__dt__val__\"+INF\"^^xsd:double", "__dt__PlainLiteral",
+        for name in ["__dt__val__\"+Infinity\"^^xsd:double", "__dt__val__\" 1.0 \"^^xsd:double", "__dt__PlainLiteral",
             "__dt__c__DatatypeRestriction(xsd:double xsd:minInclusive \"0\"^^xsd:integer)",
             "__dt__c__DatatypeRestriction(xsd:double xsd:pattern \"1.*\")"] {
             assert!(!bridge_tbox_atomic_name(name), "{name}");
         }
+        assert_eq!(bridge_exact_value_equal(&double("+INF"), &double("INF")), Some(true));
         assert_eq!(bridge_exact_atomic_disjoint("__dt__anyURI", "__dt__string"), Some(true));
         assert_eq!(bridge_exact_atomic_subsumed("__dt__anyURI", "__dt__Literal"), Some(true));
         assert_eq!(bridge_exact_atomic_disjoint("__dt__double", "__dt__float"), Some(true));

@@ -55,7 +55,9 @@ fn run_km(
 }
 
 fn classify_json(ofn: &str, route: &str, extra_args: &[&str]) -> serde_json::Value {
-    let (code, stdout, stderr) = run_km(ofn, route, extra_args, Duration::from_secs(20));
+    let mut args = vec!["--iris", "full"];
+    args.extend_from_slice(extra_args);
+    let (code, stdout, stderr) = run_km(ofn, route, &args, Duration::from_secs(20));
     assert_eq!(
         code,
         Some(0),
@@ -234,27 +236,28 @@ Prefix(:=<http://ex.r2/rel#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Ontology(<http://ex.r2/rel>
   Declaration(Class(:A)) Declaration(Class(:B))
-  Declaration(DataProperty(:p1)) Declaration(DataProperty(:p2))
-  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+  Declaration(DataProperty(:p1)) Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:d))
   HasKey(:A () (:p1))
   ClassAssertion(:A :a) ClassAssertion(:A :b) ClassAssertion(:B :b)
   DataPropertyAssertion(:p1 :a "1"^^xsd:integer)
   DataPropertyAssertion(:p1 :b "01"^^xsd:integer)
-  DataPropertyAssertion(:p2 :b "ok"^^xsd:string)
+  ObjectPropertyAssertion(:r :b :d)
   DifferentIndividuals(:b :c)
 )
 "#;
     let (code, stdout, stderr) = run_km(
         realize_ofn,
         "auto",
-        &["--lines", "--realize", "--values", "--different"],
+        &["--lines", "--iris", "full", "--realize", "--values", "--different"],
         Duration::from_secs(20),
     );
     assert_eq!(code, Some(0), "realize failed: {stderr}");
     assert!(stdout.contains("CONSISTENT 1"), "{stdout}");
     assert!(stdout.contains("SAME\thttp://ex.r2/rel#a\thttp://ex.r2/rel#b"), "{stdout}");
     assert!(stdout.contains("TYPE\thttp://ex.r2/rel#a\thttp://ex.r2/rel#B"), "{stdout}");
-    assert!(stdout.contains("VALUE\thttp://ex.r2/rel#a\thttp://ex.r2/rel#p2"), "{stdout}");
+    assert!(stdout.contains("VALUE\thttp://ex.r2/rel#r\thttp://ex.r2/rel#a\thttp://ex.r2/rel#d"), "{stdout}");
     assert!(stdout.contains("DIFFERENT\thttp://ex.r2/rel#a\thttp://ex.r2/rel#c"), "{stdout}");
 }
 
@@ -309,7 +312,12 @@ Ontology(<http://ex.r2/o1>
             "strict mode must refuse {lit} with rc=2, got {code:?}; err={err}"
         );
         // Lenient mode drops only the offending axiom and preserves A ⊑ B.
-        let (lcode, lout, lerr) = run_km(&ofn, "auto", &["--lenient"], Duration::from_secs(15));
+        let (lcode, lout, lerr) = run_km(
+            &ofn,
+            "auto",
+            &["--iris", "full", "--lenient"],
+            Duration::from_secs(15),
+        );
         assert_eq!(
             lcode,
             Some(0),
