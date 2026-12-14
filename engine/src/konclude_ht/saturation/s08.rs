@@ -3329,7 +3329,7 @@ mod tests {
                 role,
                 node,
                 node,
-                vec![NegLink {
+                &[NegLink {
                     target: creation_role,
                     negated: false,
                 }],

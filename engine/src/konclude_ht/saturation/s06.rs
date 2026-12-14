@@ -3182,6 +3182,7 @@ mod tests {
         let pred1 = make_node(&mut ctx, 9207);
         let pred2 = make_node(&mut ctx, 9209);
 
+        let hub_id = hub;
         let add_anc_link =
             |ctx: &mut CalculationAlgorithmContextBase, anc: SatNodeId, count: Cint64| {
                 let anc_hash = ctx
@@ -3189,7 +3190,7 @@ mod tests {
                     .sat_node_ext_linked_role_successor_hash(anc, true);
                 ctx.process_context_mut()
                     .linked_role_successor_hash_add_extension_successor(
-                        anc_hash, inv_role, hub, inv_role, count,
+                        anc_hash, inv_role, hub_id, inv_role, count,
                     );
                 anc_hash
             };
