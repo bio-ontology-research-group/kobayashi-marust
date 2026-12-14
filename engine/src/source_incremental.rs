@@ -1872,6 +1872,11 @@ fn map_incremental_result(
     let mut asserted_unsat = false;
     for (subject, supers) in result.subsumptions {
         if is_internal(&subject) {
+            if asserted.contains(subject.as_str())
+                && supers.iter().any(|superclass| is_bottom(superclass))
+            {
+                asserted_unsat = true;
+            }
             continue;
         }
         for superclass in supers {
@@ -1924,7 +1929,8 @@ fn update_mapped_incremental_result(
         || !old.unresolved.is_empty() || !new.unresolved.is_empty()
         || before.iri_map != after.iri_map || before.named != after.named
         || before.asserted_classes != after.asserted_classes
-        || before.abox_inconsistent != after.abox_inconsistent {
+        || before.abox_inconsistent != after.abox_inconsistent
+        || after.profile.inert_role_abox_probe_candidate {
         return false;
     }
     let mapped = |name: &str| after.iri_map.get(name).cloned().unwrap_or_else(|| name.to_owned());

@@ -4129,6 +4129,7 @@ fn classify_after_source_rewrites(
                             std::env::set_var("KM_ABOX_QUOTIENT_ACTIVE", "1");
                             crate::routing::Route::HtBridge.apply_environment();
                             std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
+                            std::env::remove_var("KM_PUBLIC_SUBJECT_IRIS_FILE");
                             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", no_subjects.path());
                             let bridge_cfg = initial_cfg.refresh_from_env();
                             let attempt = classify_with_evidence_mode(&bridge_cfg, data_free.path(), false);
@@ -4324,13 +4325,16 @@ fn classify_after_source_rewrites(
                         .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
                 })
                 .transpose()?;
-            let names = public_subjects::select_restricted(
+            let mut names = public_subjects::select_restricted(
                 &meta.named,
                 &meta.iri_map,
                 &private,
                 wanted.as_ref(),
             )
             .map_err(OrchestrateError::OutOfFragment)?;
+            if meta.profile.inert_role_abox_probe_candidate {
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+            }
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4349,10 +4353,15 @@ fn classify_after_source_rewrites(
         } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
             // Retained-session subject restriction: the complete revision is
             // classified; only the bridge's subject probes are restricted.
+            // Keep inert-role ABox consistency probes in the subject list so
+            // ABox consistency is still checked whenever the fast path applies.
             let wanted: std::collections::BTreeSet<String> =
                 serde_json::from_slice(&std::fs::read(path)?)
                     .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-            let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            let mut names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            if meta.profile.inert_role_abox_probe_candidate {
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+            }
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4361,6 +4370,25 @@ fn classify_after_source_rewrites(
             )?;
             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
             (Some(file), None)
+        } else if meta.profile.inert_role_abox_probe_candidate {
+            // Direct caller-provided `KM_BRIDGE_PUBLIC_SUBJECT_FILE`: retain
+            // every internal inert-role ABox probe alongside the caller's
+            // subject list so ABox consistency cannot be skipped.
+            if let Some(path) = std::env::var_os("KM_BRIDGE_PUBLIC_SUBJECT_FILE") {
+                let mut names: Vec<String> = serde_json::from_slice(&std::fs::read(path)?)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+                let file = tmpfile::TempPath::new("-public-subjects.json");
+                std::fs::write(
+                    file.path(),
+                    serde_json::to_vec(&names)
+                        .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+                )?;
+                std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+                (Some(file), None)
+            } else {
+                (None, None)
+            }
         } else {
             (None, None)
         };
@@ -6010,9 +6038,8 @@ fn map_engine_out_to_evidence(
                 );
             }
             return Err(OrchestrateError::OutOfFragment(format!(
-                "inert-role ABox probe guard: the worker answer omits {} probe(s) (first: {})",
-                missing.len(),
-                missing[0]
+                "inert-role ABox probe guard: the worker answer omits {} internal ABox consistency probe(s)",
+                missing.len()
             )));
         }
     }

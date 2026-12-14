@@ -939,8 +939,9 @@ fn existential_witness_abox_projection(
 ///    is set (the latter is set inside every `idle_rules` probe, making a40's
 ///    `HasKey -> idle_rules -> idle_object_properties -> inert_role_abox_probes`
 ///    pipeline impossible by construction), no universal-role hub was
-///    synthesized, HT Lean certification is not active, and `O` is not already
-///    handled by `positive_abox_tbox_separable` or `positive_el_abox_materializable`.
+///    synthesized, no Lean certification mode (HT, CB, CBAlg, EL-front, or
+///    `KM_LEAN_CHECKERS`) is active, and `O` is not already handled by
+///    `positive_abox_tbox_separable` or `positive_el_abox_materializable`.
 /// 2. **No dropped axioms, imports, rules, keys, datatypes, or data properties**:
 ///    `ontology.dropped_source_axioms().is_empty()`, `imports == 0`,
 ///    `rule_axioms == 0`, `unsupported_rule_axioms == 0`, `HasKey == 0`,
@@ -1662,6 +1663,11 @@ fn ofn_to_clauses_representation_with(
         && std::env::var_os("KM_NO_INERT_ROLE_ABOX_PROBES").is_none()
         && universal_source.hub_individual.is_none()
         && !crate::tableau::ht_lean_certification_requested()
+        && !cbalg_source::enabled()
+        && !el_front::enabled()
+        && std::env::var_os("KM_CB_LEAN_REQUIRED").is_none()
+        && std::env::var_os("KM_CB_CERT_BUNDLE").is_none()
+        && !crate::lean_checkers::active()
     {
         inert_role_abox_probes(&ontology, &profile, &reg, elide_top_role).unwrap_or_default()
     } else {
