@@ -528,18 +528,24 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if all_con_succ_ext_data.is_none() {
             return None;
         }
-        let last_resolved = calc_alg_context
-            .process_context()
-            .sat_successor_all_concept_ext_data(all_con_succ_ext_data)
-            .get_last_resolved_individual_node();
+        let (last_resolved, prev_req) = {
+            let ext = calc_alg_context
+                .process_context()
+                .sat_successor_all_concept_ext_data(all_con_succ_ext_data);
+            (
+                ext.get_last_resolved_individual_node(),
+                ext.get_required_successor_cardinality(),
+            )
+        };
         if last_resolved.is_none() || last_resolved == succ_sat_node {
             return None;
         }
-        let card_raised = calc_alg_context
-            .process_context_mut()
-            .sat_successor_all_concept_ext_data_mut(all_con_succ_ext_data)
-            .add_required_successor_cardinality(anc_succ_count);
+        let card_raised = prev_req < anc_succ_count;
         if card_raised {
+            calc_alg_context
+                .process_context_mut()
+                .sat_successor_all_concept_ext_data_mut(all_con_succ_ext_data)
+                .add_required_successor_cardinality(anc_succ_count);
             if !calc_alg_context
                 .process_context()
                 .sat_successor_all_concept_ext_data(all_con_succ_ext_data)
