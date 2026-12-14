@@ -29571,6 +29571,12 @@ fn a36_expansion_hit_checks_tight_functional_roles_against_target_node() {
     );
 
     // Install the deterministic expansion carrying `extra` and `tight_functional_roles = [func_role]`.
+    let (con_sig, con_count) = {
+        let pc = env.ctx.process_context();
+        let ls = pc.node(node).use_reapply_con_label_set;
+        let ls_ref = pc.label_set(ls);
+        (ls_ref.get_concept_signature_value(), ls_ref.get_concept_count())
+    };
     let mut handler_state = env
         .ctx
         .take_used_saturation_node_expansion_cache_handler()
@@ -29587,8 +29593,8 @@ fn a36_expansion_hit_checks_tight_functional_roles_against_target_node() {
         .set_requires_nondeterministic_expansion(false)
         .set_tight_at_most_restriction(false)
         .set_tight_functional_roles(smallvec::smallvec![func_role])
-        .set_concept_set_signature(0)
-        .set_total_concept_count(1);
+        .set_concept_set_signature(con_sig)
+        .set_total_concept_count(con_count);
     assert!(handler_state
         .cache_context
         .install_sat_expansion_expand_write_data(
