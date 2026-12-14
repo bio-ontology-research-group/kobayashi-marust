@@ -939,6 +939,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        let shuffle_seed: Option<u64> = std::env::var("KM_SAT_PRED_VERIFY_SHUFFLE")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok());
+        self.verify_predecessor_merged_extension_copy_dependents_with_shuffle(
+            shuffle_seed,
+            calc_alg_context,
+        );
+    }
+
+    pub(super) fn verify_predecessor_merged_extension_copy_dependents_with_shuffle(
+        &mut self,
+        shuffle_seed: Option<u64>,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
         if self.predecessor_merged_extension_records.is_empty()
             && self.predecessor_merged_extension_dependents.is_empty()
         {
@@ -947,9 +961,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut records = std::mem::take(&mut self.predecessor_merged_extension_records);
         let raw_extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
 
-        let mut shuffle_rng: Option<u64> = std::env::var("KM_SAT_PRED_VERIFY_SHUFFLE")
-            .ok()
-            .and_then(|v| v.parse::<u64>().ok());
+        let mut shuffle_rng: Option<u64> = shuffle_seed;
         let trace_level: u8 = std::env::var("KM_SAT_PRED_TRACE")
             .ok()
             .map(|v| v.parse::<u8>().unwrap_or(1))
@@ -6866,6 +6878,729 @@ mod tests {
                 .has_insufficient_flag(),
             "single clean unique witness covering all trigger and creation roles stays sufficient"
         );
+    }
+
+    #[test]
+    fn s08_dp2_rbox_identity_skip_vs_strict_subrole_upgrade() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role_f = make_role(&mut ctx, 8901);
+        let inv_f = make_role(&mut ctx, 8903);
+        let role_c = make_role(&mut ctx, 8905);
+        let inv_c = make_role(&mut ctx, 8907);
+        let role_s = make_role(&mut ctx, 8909);
+
+        ctx.ontology_arenas_mut().role_mut(role_f).set_inverse_role(inv_f);
+        ctx.ontology_arenas_mut().role_mut(inv_f).set_inverse_role(role_f);
+        ctx.ontology_arenas_mut().role_mut(role_c).set_inverse_role(inv_c);
+        ctx.ontology_arenas_mut().role_mut(inv_c).set_inverse_role(role_c);
+        // c ⊑ f, s ⊑ inv_c
+        ctx.ontology_arenas_mut()
+            .role_mut(role_c)
+            .add_indirect_super_role_linker(NegLink { target: role_f, negated: false });
+        ctx.ontology_arenas_mut()
+            .role_mut(inv_c)
+            .add_indirect_super_role_linker(NegLink { target: inv_f, negated: false });
+        ctx.ontology_arenas_mut()
+            .role_mut(role_s)
+            .add_indirect_super_role_linker(NegLink { target: inv_c, negated: false });
+        ctx.ontology_arenas_mut()
+            .role_mut(role_s)
+            .add_indirect_super_role_linker(NegLink { target: inv_f, negated: false });
+
+        let mut indi = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9001));
+        let succ = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9002));
+        let anc = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9003));
+        for (n, id) in [(indi, 9001), (succ, 9002), (anc, 9003)] {
+            ctx.process_context_mut()
+                .sat_node_mut(n)
+                .init_individual_saturation_process_node(id, Id::NONE, Id::NONE);
+        }
+        ctx.process_context_mut()
+            .sat_node_reapply_concept_saturation_label_set(anc, true);
+
+        // `anc` already holds active `(inv_f, indi)` AND a sub-role `(role_s, indi)`
+        // that populates `(inv_c, indi)` with creation role `role_s` (a48 MINOR-2 shape).
+        let h_anc = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(anc, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_anc, inv_f, indi, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_anc, role_s, indi, role_s, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_anc, inv_c, indi, role_s, 1);
+
+        // Case 1: exact RBox identity `creation_role == role_f` -> no strict role upgrade,
+        // so DP-2 skips recording (and debug_assert confirms `(inv_f, indi)` is covered).
+        algo.create_ancestor_successor_merging_extension(
+            &mut indi,
+            role_f,
+            succ,
+            anc,
+            &[NegLink { target: role_f, negated: false }],
+            &mut ctx,
+        );
+        assert!(
+            algo.predecessor_merged_extension_records.is_empty(),
+            "exact RBox identity (inv_role == inv_creation_role) must not emit redundant DP-3 record"
+        );
+
+        // Case 2: strict role upgrade `creation_role == role_c` (`inv_c` not implied by `inv_f`).
+        // Even though `anc` already has `(inv_c, indi)` via sub-role `role_s`, DP-2 MUST still
+        // record `(anc, inv_f, inv_c, indi, 1)` so DP-3 verifies all copy-dependents of `anc`.
+        algo.create_ancestor_successor_merging_extension(
+            &mut indi,
+            role_f,
+            succ,
+            anc,
+            &[NegLink { target: role_c, negated: false }],
+            &mut ctx,
+        );
+        assert!(
+            algo.predecessor_merged_extension_records
+                .iter()
+                .any(|&(a, r, cr, s, cnt)| a == anc && r == inv_f && cr == inv_c && s == indi && cnt >= 1),
+            "strict role upgrade must always record in DP-3 even when anc already has a link via sub-role"
+        );
+    }
+
+    #[test]
+    fn s08_dp3_does_not_skip_already_indirectly_flagged_intermediate_dep() {
+        // a48 BLOCKER-1 regression: `mid` already carries non-dependent indirect
+        // `INDSATFLAGINSUFFICIENT` (e.g. from an open disjunction), while clean `leaf`
+        // is a copy-dependent of `mid`. DP-3 must NOT skip `mid`; it must mark both
+        // `mid` and `leaf` with dependent direct `INDSATFLAGINSUFFICIENT`.
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9101);
+        let inv_c = make_role(&mut ctx, 9103);
+
+        let origin = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9110));
+        let mid = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9111));
+        let leaf = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9112));
+        let x = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9113));
+        for (n, id) in [(origin, 9110), (mid, 9111), (leaf, 9112), (x, 9113)] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+        }
+
+        // `origin -> mid -> leaf` along copy_depending.
+        ctx.process_context_mut()
+            .sat_node_mut(origin)
+            .add_copy_depending_individual_node_linker(NegLink { target: mid, negated: true });
+        ctx.process_context_mut()
+            .sat_node_mut(mid)
+            .add_copy_depending_individual_node_linker(NegLink { target: leaf, negated: true });
+
+        // `origin` itself covers `(inv_f, x)` and `(inv_c, x)`; `mid` and `leaf` only have `(inv_f, x)`.
+        for (node, has_inv_c) in [(origin, true), (mid, false), (leaf, false)] {
+            let h = ctx
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(node, true);
+            ctx.process_context_mut()
+                .linked_role_successor_hash_add_extension_successor(h, inv_f, x, inv_f, 1);
+            if has_inv_c {
+                ctx.process_context_mut()
+                    .linked_role_successor_hash_add_extension_successor(h, inv_c, x, inv_c, 1);
+            }
+        }
+
+        // Pre-flag `mid` with non-dependent indirect INSUFFICIENT (open disjunction).
+        ctx.process_context_mut()
+            .sat_node_mut(mid)
+            .indirect_status_flags
+            .flags |= IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT;
+
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, x, 1, &mut ctx);
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+
+        assert!(
+            ctx.process_context()
+                .sat_node(mid)
+                .propagated_direct_status_flags
+                .has_insufficient_flag(),
+            "mid must receive propagated direct INSUFFICIENT despite pre-existing indirect flag"
+        );
+        assert!(
+            ctx.process_context()
+                .sat_node(leaf)
+                .direct_status_flags
+                .has_insufficient_flag(),
+            "leaf behind indirectly-flagged mid must be marked direct INSUFFICIENT"
+        );
+        assert!(
+            !ctx.process_context()
+                .sat_node(origin)
+                .direct_status_flags
+                .has_insufficient_flag(),
+            "origin itself is covered and stays sufficient"
+        );
+    }
+
+    #[test]
+    fn s08_dp3_transitive_extra_deps_multi_hop_and_label_subset() {
+        // a48 MINOR-3 regression:
+        // (A) 2-hop transitive `extra_deps` chain `origin -> mid -> leaf` where `mid` covers
+        //     the recorded extension but `leaf` misses it -> `leaf` must be marked INSUFFICIENT.
+        // (B) When `records` is empty, `extra_deps` still verifies `L(src) <= L(dep)`.
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9201);
+        let inv_c = make_role(&mut ctx, 9203);
+        let a = atom(&mut ctx, 9205);
+
+        let origin = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9210));
+        let mid = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9211));
+        let leaf = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9212));
+        let x = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9213));
+        for (n, id) in [(origin, 9210), (mid, 9211), (leaf, 9212), (x, 9213)] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+            insert_label(&mut ctx, n, a, false);
+        }
+
+        for (node, has_inv_c) in [(origin, true), (mid, true), (leaf, false)] {
+            let h = ctx
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(node, true);
+            ctx.process_context_mut()
+                .linked_role_successor_hash_add_extension_successor(h, inv_f, x, inv_f, 1);
+            if has_inv_c {
+                ctx.process_context_mut()
+                    .linked_role_successor_hash_add_extension_successor(h, inv_c, x, inv_c, 1);
+            }
+        }
+
+        algo.predecessor_merged_extension_dependents
+            .entry(origin)
+            .or_default()
+            .push(mid);
+        algo.predecessor_merged_extension_dependents
+            .entry(mid)
+            .or_default()
+            .push(leaf);
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, x, 1, &mut ctx);
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+
+        assert!(
+            !ctx.process_context().sat_node(mid).direct_status_flags.has_insufficient_flag(),
+            "mid covers the recorded link and label"
+        );
+        assert!(
+            ctx.process_context().sat_node(leaf).direct_status_flags.has_insufficient_flag(),
+            "2-hop extra_deps leaf missing the link must be marked INSUFFICIENT"
+        );
+
+        // Part B: empty `records`, non-empty `extra_deps` with missing label on `dep2`.
+        let src2 = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9220));
+        let dep2 = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9221));
+        ctx.process_context_mut().sat_node_mut(src2).set_individual_id(9220);
+        ctx.process_context_mut().sat_node_mut(dep2).set_individual_id(9221);
+        insert_label(&mut ctx, src2, a, false);
+        ctx.process_context_mut()
+            .sat_node_reapply_concept_saturation_label_set(dep2, true);
+        algo.predecessor_merged_extension_dependents
+            .entry(src2)
+            .or_default()
+            .push(dep2);
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+        assert!(
+            ctx.process_context().sat_node(dep2).direct_status_flags.has_insufficient_flag(),
+            "extra_deps with L(src) !<= L(dep) must mark dep INSUFFICIENT even when records is empty"
+        );
+    }
+
+    #[test]
+    fn s08_dp3_origin_self_check_catches_role_splitting() {
+        // a48 OLDER-A regression: `origin` has active `(inv_f, x)` and `(inv_c, x_k)`
+        // (from `∀inv_c.K` splitting `inv_c` onto a separate successor `x_k`), while
+        // lacking `(inv_c, x)` on `x` itself. Checking `(origin, origin)` catches it.
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9301);
+        let inv_c = make_role(&mut ctx, 9303);
+        let x_cls = atom(&mut ctx, 9305);
+        let k_cls = atom(&mut ctx, 9307);
+
+        let origin = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9310));
+        let x = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9311));
+        let x_k = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9312));
+        for (n, id) in [(origin, 9310), (x, 9311), (x_k, 9312)] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+        }
+        insert_label(&mut ctx, x, x_cls, false);
+        insert_label(&mut ctx, x_k, x_cls, false);
+        insert_label(&mut ctx, x_k, k_cls, false);
+
+        let h_origin = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(origin, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_origin, inv_f, x, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_origin, inv_c, x_k, inv_c, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_origin, inv_f, x_k, inv_c, 1);
+
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, x, 1, &mut ctx);
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+
+        assert!(
+            ctx.process_context()
+                .sat_node(origin)
+                .direct_status_flags
+                .has_insufficient_flag(),
+            "OLDER-A role-splitting on origin (inv_f->x without inv_c->x) must mark origin INSUFFICIENT"
+        );
+    }
+
+    #[test]
+    fn s08_dp3_universal_competitor_cover_disjoint_vs_uncovered() {
+        // a48 MINOR-4 regression: universal competitor cover accepts multiple `inv_f`
+        // successors when every competitor `u != w` is either already covered by `inv_c`
+        // or provably disjoint from `succ_node` via complementary concepts, and rejects
+        // an uncovered non-disjoint competitor.
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9401);
+        let inv_c = make_role(&mut ctx, 9403);
+        let cls_a = atom(&mut ctx, 9405);
+        let cls_b = atom(&mut ctx, 9407);
+
+        let origin = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9410));
+        let dep_disj = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9411));
+        let dep_cov = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9412));
+        let dep_bad = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9413));
+        let y = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9414));
+        let u_disj = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9415));
+        let u_cov = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9416));
+        let u_bad = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(9417));
+        for (n, id) in [
+            (origin, 9410),
+            (dep_disj, 9411),
+            (dep_cov, 9412),
+            (dep_bad, 9413),
+            (y, 9414),
+            (u_disj, 9415),
+            (u_cov, 9416),
+            (u_bad, 9417),
+        ] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+        }
+        insert_label(&mut ctx, y, cls_a, false);
+        insert_label(&mut ctx, u_disj, cls_a, true); // ¬A disjoint from y (+A)
+        insert_label(&mut ctx, u_cov, cls_b, false);
+        insert_label(&mut ctx, u_bad, cls_b, false); // compatible with y (+A)
+
+        for dep in [dep_disj, dep_cov, dep_bad] {
+            ctx.process_context_mut()
+                .sat_node_mut(origin)
+                .add_copy_depending_individual_node_linker(NegLink { target: dep, negated: true });
+        }
+
+        // `origin` has exact `(inv_f, y)` + `(inv_c, y)`.
+        let h_o = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(origin, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_o, inv_f, y, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_o, inv_c, y, inv_c, 1);
+
+        // `dep_disj` has `(inv_f, y) + (inv_c, y)` AND disjoint competitor `(inv_f, u_disj)`.
+        let h_d = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(dep_disj, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_d, inv_f, y, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_d, inv_c, y, inv_c, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_d, inv_f, u_disj, inv_f, 1);
+
+        // `dep_cov` has `(inv_f, y) + (inv_c, y)` AND covered competitor `(inv_f, u_cov) + (inv_c, u_cov)`.
+        let h_c = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(dep_cov, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_c, inv_f, y, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_c, inv_c, y, inv_c, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_c, inv_f, u_cov, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_c, inv_c, u_cov, inv_c, 1);
+
+        // `dep_bad` has `(inv_f, y) + (inv_c, y)` AND non-disjoint uncovered competitor `(inv_f, u_bad)`.
+        let h_b = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(dep_bad, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_b, inv_f, y, inv_f, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_b, inv_c, y, inv_c, 1);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(h_b, inv_f, u_bad, inv_f, 1);
+
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, y, 1, &mut ctx);
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+
+        assert!(
+            !ctx.process_context().sat_node(dep_disj).direct_status_flags.has_insufficient_flag(),
+            "provably disjoint competitor must not force false insufficiency"
+        );
+        assert!(
+            !ctx.process_context().sat_node(dep_cov).direct_status_flags.has_insufficient_flag(),
+            "covered competitor carrying inv_c must not force false insufficiency"
+        );
+        assert!(
+            ctx.process_context().sat_node(dep_bad).direct_status_flags.has_insufficient_flag(),
+            "non-disjoint uncovered competitor must mark dep INSUFFICIENT"
+        );
+    }
+
+    #[test]
+    fn s08_dp3_order_independence_under_shuffle_seeds() {
+        // Build a nontrivial multi-hop graph combining copy_depending, extra_deps,
+        // a coinductive replacement pair `(y, y_rep)` where `y` itself has records,
+        // and a failing descendant propagating backward via `backward_sources`.
+        // Run DP-3 under deterministic + 5 shuffled worklist orders and assert
+        // bit-identical `(direct_insuff, indirect_insuff)` outcomes on every node.
+        let _test_env = crate::test_env::read();
+        let run_seed = |seed: Option<u64>| -> Vec<(bool, bool)> {
+            let mut algo = SaturationTaskHandleAlgorithm::new();
+            let mut ctx = CalculationAlgorithmContextBase::new();
+
+            let r1 = make_role(&mut ctx, 9501);
+            let c1 = make_role(&mut ctx, 9503);
+            let r2 = make_role(&mut ctx, 9505);
+            let c2 = make_role(&mut ctx, 9507);
+            let p_back = make_role(&mut ctx, 9509);
+            let a = atom(&mut ctx, 9511);
+
+            let o1 = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9520));
+            let dep_chain = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9521));
+            let dep_ok = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9522));
+            let y = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9523));
+            let y_rep = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9524));
+            let z = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9525));
+            let parent_of_chain = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9526));
+            let nodes = [o1, dep_chain, dep_ok, y, y_rep, z, parent_of_chain];
+            for (idx, &n) in nodes.iter().enumerate() {
+                ctx.process_context_mut().sat_node_mut(n).set_individual_id(9520 + idx as Cint64);
+                insert_label(&mut ctx, n, a, false);
+            }
+
+            // `o1` has `(r1, c1, y)` covered on `o1`.
+            let h_o1 = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(o1, true);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_o1, r1, y, r1, 1);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_o1, c1, y, c1, 1);
+
+            // `y` itself has `(r2, c2, z)` covered on `y`.
+            let h_y = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(y, true);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_y, r2, z, r2, 1);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_y, c2, z, c2, 1);
+
+            // `dep_chain` uses replacement `y_rep` for `y`, but `y_rep` misses `c2 -> z`!
+            // Coinductively `(y, y_rep)` fails -> `y_rep` marked -> `(o1, dep_chain)` fails ->
+            // `dep_chain` marked -> `parent_of_chain` receives indirect flag via backward link.
+            let h_dc = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(dep_chain, true);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_dc, r1, y_rep, r1, 1);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_dc, c1, y_rep, c1, 1);
+            let h_yr = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(y_rep, true);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_yr, r2, z, r2, 1);
+
+            // `dep_ok` directly references exact `y` -> remains sufficient.
+            let h_ok = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(dep_ok, true);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_ok, r1, y, r1, 1);
+            ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h_ok, c1, y, c1, 1);
+
+            ctx.process_context_mut()
+                .sat_node_mut(o1)
+                .add_copy_depending_individual_node_linker(NegLink { target: dep_chain, negated: true });
+            algo.predecessor_merged_extension_dependents.entry(o1).or_default().push(dep_ok);
+
+            let mut back_link = BackwardSaturationPropagationLink::new();
+            back_link.init_backward_propagation_link(parent_of_chain, p_back);
+            let back_link_id = ctx.process_context_mut().alloc_backward_sat_prop_link(back_link);
+            algo.install_backward_propagation_link(
+                parent_of_chain,
+                dep_chain,
+                p_back,
+                back_link_id,
+                false,
+                false,
+                &mut ctx,
+            );
+
+            algo.record_predecessor_merged_extension_on_node(o1, r1, c1, y, 1, &mut ctx);
+            algo.record_predecessor_merged_extension_on_node(y, r2, c2, z, 1, &mut ctx);
+            algo.verify_predecessor_merged_extension_copy_dependents_with_shuffle(seed, &mut ctx);
+
+            nodes
+                .iter()
+                .map(|&n| {
+                    let sn = ctx.process_context().sat_node(n);
+                    (
+                        sn.direct_status_flags.has_insufficient_flag(),
+                        sn.indirect_status_flags.has_insufficient_flag(),
+                    )
+                })
+                .collect()
+        };
+
+        let baseline = run_seed(None);
+        // Sanity-check exact expected fixpoint:
+        // o1=ok, dep_chain=direct+indirect, dep_ok=ok, y=ok, y_rep=direct+indirect, z=ok, parent_of_chain=indirect.
+        assert_eq!(
+            baseline,
+            vec![
+                (false, false),
+                (true, true),
+                (false, false),
+                (false, false),
+                (true, true),
+                (false, false),
+                (false, true),
+            ]
+        );
+        for seed in [1u64, 7, 42, 9999, 0xDEAD_BEEF] {
+            assert_eq!(
+                run_seed(Some(seed)),
+                baseline,
+                "DP-3 result must be identical under shuffle seed {seed}"
+            );
+        }
+    }
+
+    #[test]
+    fn s08_dp4_uniform_cleanliness_guards_and_strict_role_recording() {
+        // a48 MINOR-1 regression: DP-4 must enforce all 4 cleanliness checks
+        // (!is_abox, !has_nominal_integrated, !has_data_value_applied, !singleton)
+        // uniformly on BOTH `source_indi` and `fsucc` (whether equal or distinct),
+        // must record strict role obligations when exempting, and must not skip on
+        // non-dependent indirect INSUFFICIENT.
+        let _test_env = crate::test_env::read();
+
+        enum Case {
+            CleanSameNodeStrictRole,
+            SameNodeNominal,
+            SameNodeDataValue,
+            DistinctNodeSingleton,
+            IndirectlyFlaggedSourceUncleanFsucc,
+        }
+
+        for case in [
+            Case::CleanSameNodeStrictRole,
+            Case::SameNodeNominal,
+            Case::SameNodeDataValue,
+            Case::DistinctNodeSingleton,
+            Case::IndirectlyFlaggedSourceUncleanFsucc,
+        ] {
+            let mut algo = SaturationTaskHandleAlgorithm::new();
+            let mut ctx = CalculationAlgorithmContextBase::new();
+
+            let role_f = make_role(&mut ctx, 9601);
+            let inv_f = make_role(&mut ctx, 9603);
+            let role_c = make_role(&mut ctx, 9605);
+            let inv_c = make_role(&mut ctx, 9607);
+            ctx.ontology_arenas_mut().role_mut(role_f).set_inverse_role(inv_f);
+            ctx.ontology_arenas_mut().role_mut(inv_f).set_inverse_role(role_f);
+            ctx.ontology_arenas_mut().role_mut(role_c).set_inverse_role(inv_c);
+            ctx.ontology_arenas_mut().role_mut(inv_c).set_inverse_role(role_c);
+            ctx.ontology_arenas_mut()
+                .role_mut(role_c)
+                .add_indirect_super_role_linker(NegLink { target: role_f, negated: false });
+            ctx.ontology_arenas_mut()
+                .role_mut(inv_c)
+                .add_indirect_super_role_linker(NegLink { target: inv_f, negated: false });
+
+            let atmost_f = {
+                let mut c = Concept::new();
+                c.set_operator_code(CCATMOST)
+                    .set_role(role_f)
+                    .set_parameter(1)
+                    .set_concept_tag(9609);
+                ctx.ontology_arenas_mut().alloc_concept(c)
+            };
+            let con_des = {
+                let mut d = ConceptSaturationDescriptor::new();
+                d.init_concept_saturation_descriptor(atmost_f, false);
+                ctx.process_context_mut().alloc_con_sat_desc(d)
+            };
+            let a = atom(&mut ctx, 9611);
+
+            let mut indi = ctx
+                .process_context_mut()
+                .alloc_sat_node(IndividualSaturationProcessNode::new(9620));
+            let source = ctx
+                .process_context_mut()
+                .alloc_sat_node(IndividualSaturationProcessNode::new(9621));
+            let fsucc = match case {
+                Case::DistinctNodeSingleton | Case::IndirectlyFlaggedSourceUncleanFsucc => ctx
+                    .process_context_mut()
+                    .alloc_sat_node(IndividualSaturationProcessNode::new(9622)),
+                _ => source,
+            };
+            ctx.process_context_mut().sat_node_mut(indi).set_individual_id(9620);
+            ctx.process_context_mut().sat_node_mut(source).set_individual_id(9621);
+            if fsucc != source {
+                ctx.process_context_mut().sat_node_mut(fsucc).set_individual_id(9622);
+            }
+            insert_label(&mut ctx, source, a, false);
+            if fsucc != source {
+                insert_label(&mut ctx, fsucc, a, false);
+            }
+
+            // `source` has active `(inv_f, indi)` AND `(inv_c, indi)`, and backward link on `indi` for `role_f`.
+            let h_src = ctx
+                .process_context_mut()
+                .sat_node_ext_linked_role_successor_hash(source, true);
+            ctx.process_context_mut()
+                .linked_role_successor_hash_add_extension_successor(h_src, inv_f, indi, inv_f, 1);
+            ctx.process_context_mut()
+                .linked_role_successor_hash_add_extension_successor(h_src, inv_c, indi, inv_c, 1);
+
+            let mut back_link = BackwardSaturationPropagationLink::new();
+            back_link.init_backward_propagation_link(source, role_f);
+            let back_link_id = ctx.process_context_mut().alloc_backward_sat_prop_link(back_link);
+            algo.install_backward_propagation_link(
+                source,
+                indi,
+                role_f,
+                back_link_id,
+                false,
+                false,
+                &mut ctx,
+            );
+
+            match case {
+                Case::CleanSameNodeStrictRole => {}
+                Case::SameNodeNominal => {
+                    ctx.process_context_mut()
+                        .sat_node_mut(source)
+                        .set_integrated_nominal(super::super::super::model::IndividualId::new(1));
+                }
+                Case::SameNodeDataValue => {
+                    ctx.process_context_mut()
+                        .sat_node_mut(source)
+                        .set_data_value_applied(true);
+                }
+                Case::DistinctNodeSingleton => {
+                    algo.value_singletons.insert(a);
+                    algo.singleton_carriers.insert(fsucc);
+                }
+                Case::IndirectlyFlaggedSourceUncleanFsucc => {
+                    ctx.process_context_mut()
+                        .sat_node_mut(source)
+                        .indirect_status_flags
+                        .flags |= IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT;
+                    ctx.process_context_mut()
+                        .sat_node_mut(fsucc)
+                        .set_data_value_applied(true);
+                }
+            }
+
+            let restricted = algo.mark_atmost_restricted_ancestors_as_insufficient(
+                con_des,
+                fsucc,
+                &[NegLink { target: role_c, negated: false }],
+                &mut indi,
+                &mut ctx,
+            );
+            match case {
+                Case::CleanSameNodeStrictRole => {
+                    assert!(!restricted, "clean same-node source with covered inv_c may be exempt");
+                    assert!(
+                        !ctx.process_context().sat_node(source).direct_status_flags.has_insufficient_flag()
+                    );
+                    assert!(
+                        algo.predecessor_merged_extension_records
+                            .iter()
+                            .any(|&(s, r, cr, i, cnt)| s == source && r == inv_f && cr == inv_c && i == indi && cnt >= 1),
+                        "DP-4 exemption with strict role upgrade must record obligation for DP-3"
+                    );
+                }
+                Case::SameNodeNominal
+                | Case::SameNodeDataValue
+                | Case::DistinctNodeSingleton => {
+                    assert!(restricted, "unclean source or fsucc must NOT be exempt in DP-4");
+                    assert!(
+                        ctx.process_context()
+                            .sat_node(source)
+                            .direct_status_flags
+                            .has_insufficient_flag()
+                    );
+                }
+                Case::IndirectlyFlaggedSourceUncleanFsucc => {
+                    assert!(restricted);
+                    assert!(
+                        ctx.process_context()
+                            .sat_node(source)
+                            .propagated_direct_status_flags
+                            .has_insufficient_flag(),
+                        "indirectly flagged source must still promote to dependent direct INSUFFICIENT"
+                    );
+                }
+            }
+        }
     }
 
 }

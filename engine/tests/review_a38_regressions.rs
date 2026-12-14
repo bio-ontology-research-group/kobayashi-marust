@@ -1139,3 +1139,194 @@ Ontology(<http://example.org/a38split#split_witness>
     assert!(!ans.unsat.contains(":E"), ":E must remain satisfiable");
     assert!(ans.unsat.contains(":Z"), ":Z must be detected unsatisfiable");
 }
+
+#[test]
+fn a48_blocker1_dp3_already_flagged_witnesses() {
+    // a48 BLOCKER-1: DP-3 must never skip an intermediate dependent node already
+    // carrying non-dependent indirect INSUFFICIENT (e.g. open disjunction),
+    // because skipping leaves clean downstream copy-dependents unmarked.
+    let unsat_ofn = r#"
+Prefix(:=<http://example.org/a48b1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48b1#b1_z1_d1_u_abox_neg>
+  Declaration(Class(:AA_Tag)) Declaration(Class(:ZZ_D1)) Declaration(Class(:ZZ_D2))
+  Declaration(Class(:B)) Declaration(Class(:X)) Declaration(Class(:Y))
+  Declaration(Class(:K)) Declaration(Class(:Win)) Declaration(Class(:Z_Target))
+  Declaration(Class(:Z_Helper)) Declaration(Class(:ZWin))
+  Declaration(Class(:Q_zt_0)) Declaration(Class(:T_zt_0))
+  Declaration(Class(:Q_dj_0)) Declaration(Class(:T_dj_0))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:c)) Declaration(ObjectProperty(:inv_c))
+  Declaration(ObjectProperty(:p0)) Declaration(ObjectProperty(:p1))
+  Declaration(ObjectProperty(:q_zt_0)) Declaration(ObjectProperty(:q_dj_0))
+  Declaration(NamedIndividual(:ind0)) Declaration(NamedIndividual(:ind1))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r ObjectInverseOf(:f))
+  SubObjectPropertyOf(:c :f)
+  InverseObjectProperties(:c :inv_c)
+  SubClassOf(:B ObjectSomeValuesFrom(:r :X))
+  SubClassOf(:X ObjectSomeValuesFrom(:c :Y))
+  SubClassOf(:Z_Helper ObjectIntersectionOf(ObjectSomeValuesFrom(:p0 :B) ObjectAllValuesFrom(:p0 :AA_Tag)))
+  SubClassOf(:ZZ_D1 ObjectAllValuesFrom(:inv_c :K))
+  SubClassOf(:K ObjectAllValuesFrom(ObjectInverseOf(:r) :Win))
+  SubClassOf(:Win ObjectAllValuesFrom(ObjectInverseOf(:p1) :ZWin))
+  NegativeObjectPropertyAssertion(:p0 :ind0 :ind1)
+  SubClassOf(:Z_Target ObjectIntersectionOf(ObjectSomeValuesFrom(:q_zt_0 :Q_zt_0) ObjectAllValuesFrom(:q_zt_0 :T_zt_0)))
+  SubClassOf(ObjectIntersectionOf(:Q_zt_0 :T_zt_0) ObjectAllValuesFrom(ObjectInverseOf(:q_zt_0) ObjectIntersectionOf(ObjectSomeValuesFrom(:p1 :B) ObjectAllValuesFrom(:p1 :AA_Tag) ObjectAllValuesFrom(:p1 :ZZ_D1))))
+  SubClassOf(:AA_Tag ObjectIntersectionOf(ObjectSomeValuesFrom(:q_dj_0 :Q_dj_0) ObjectAllValuesFrom(:q_dj_0 :T_dj_0)))
+  SubClassOf(ObjectIntersectionOf(:Q_dj_0 :T_dj_0) ObjectAllValuesFrom(ObjectInverseOf(:q_dj_0) ObjectUnionOf(:ZZ_D1 :ZZ_D2)))
+  DisjointClasses(:Z_Target :ZWin)
+)
+"#;
+    let ans_u = assert_modes_match("a48_b1_unsat", unsat_ofn);
+    assert!(ans_u.consistent);
+    assert!(ans_u.unsat.contains(":Z_Target"), ":Z_Target must be unsatisfiable");
+
+    let subs_ofn = unsat_ofn.replace("  DisjointClasses(:Z_Target :ZWin)\n", "");
+    let ans_s = assert_modes_match("a48_b1_subs", &subs_ofn);
+    assert!(ans_s.consistent);
+    assert!(ans_s.subs.contains(&(":Z_Target".into(), ":ZWin".into())));
+
+    let pure_tbox_ofn = r#"
+Prefix(:=<http://example.org/a48b1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48b1#b1_z1_d2_u_none>
+  Declaration(Class(:AA_Tag)) Declaration(Class(:ZZ_D1)) Declaration(Class(:ZZ_D2))
+  Declaration(Class(:B)) Declaration(Class(:X)) Declaration(Class(:Y))
+  Declaration(Class(:K)) Declaration(Class(:Win)) Declaration(Class(:Z_Target))
+  Declaration(Class(:Z_Helper)) Declaration(Class(:ZWin))
+  Declaration(Class(:Q_zt_0)) Declaration(Class(:T_zt_0))
+  Declaration(Class(:Q_dj_0)) Declaration(Class(:Q_dj_1))
+  Declaration(Class(:T_dj_0)) Declaration(Class(:T_dj_1))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:c)) Declaration(ObjectProperty(:inv_c))
+  Declaration(ObjectProperty(:p0)) Declaration(ObjectProperty(:p1))
+  Declaration(ObjectProperty(:q_zt_0)) Declaration(ObjectProperty(:q_dj_0))
+  Declaration(ObjectProperty(:q_dj_1))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r ObjectInverseOf(:f))
+  SubObjectPropertyOf(:c :f)
+  InverseObjectProperties(:c :inv_c)
+  SubClassOf(:B ObjectSomeValuesFrom(:r :X))
+  SubClassOf(:X ObjectSomeValuesFrom(:c :Y))
+  SubClassOf(:Z_Helper ObjectIntersectionOf(ObjectSomeValuesFrom(:p0 :B) ObjectAllValuesFrom(:p0 :AA_Tag)))
+  SubClassOf(:ZZ_D1 ObjectAllValuesFrom(:inv_c :K))
+  SubClassOf(:K ObjectAllValuesFrom(ObjectInverseOf(:r) :Win))
+  SubClassOf(:Win ObjectAllValuesFrom(ObjectInverseOf(:p1) :ZWin))
+  SubClassOf(:Z_Target ObjectIntersectionOf(ObjectSomeValuesFrom(:q_zt_0 :Q_zt_0) ObjectAllValuesFrom(:q_zt_0 :T_zt_0)))
+  SubClassOf(ObjectIntersectionOf(:Q_zt_0 :T_zt_0) ObjectAllValuesFrom(ObjectInverseOf(:q_zt_0) ObjectIntersectionOf(ObjectSomeValuesFrom(:p1 :B) ObjectAllValuesFrom(:p1 :AA_Tag) ObjectAllValuesFrom(:p1 :ZZ_D1))))
+  SubClassOf(:AA_Tag ObjectIntersectionOf(ObjectSomeValuesFrom(:q_dj_0 :Q_dj_0) ObjectAllValuesFrom(:q_dj_0 :T_dj_0)))
+  SubClassOf(ObjectIntersectionOf(:Q_dj_0 :T_dj_0) ObjectIntersectionOf(ObjectSomeValuesFrom(:q_dj_1 :Q_dj_1) ObjectAllValuesFrom(:q_dj_1 :T_dj_1)))
+  SubClassOf(ObjectIntersectionOf(:Q_dj_1 :T_dj_1) ObjectAllValuesFrom(ObjectInverseOf(:q_dj_1) ObjectAllValuesFrom(ObjectInverseOf(:q_dj_0) ObjectUnionOf(:ZZ_D1 :ZZ_D2))))
+  DisjointClasses(:Z_Target :ZWin)
+)
+"#;
+    let ans_p = assert_modes_match("a48_b1_pure_tbox", pure_tbox_ofn);
+    assert!(ans_p.consistent);
+    assert!(ans_p.unsat.contains(":Z_Target"));
+
+    // Verify worklist-order independence and multi-threaded parity.
+    let f = TempOfn::new("a48_b1_shuffle", pure_tbox_ofn);
+    let (shuf, _) = run_classify(
+        f.path(),
+        &[("KM_HT_FIRST_S", "30"), ("KM_SAT_PRED_VERIFY_SHUFFLE", "42")],
+    );
+    assert_eq!(shuf, ans_p);
+    let (t4, _) = run_classify(f.path(), &[("KM_THREADS", "4")]);
+    assert_eq!(t4, ans_p);
+}
+
+#[test]
+fn a48_older_a_horn_subrole_all_on_b() {
+    // a48 OLDER-A: Horn-ALCHIF predecessor-merge + ∀inv_c.K splits inv_c onto a
+    // distinct successor of B while leaving (r, X) without (inv_c, X). DP-3's
+    // origin self-check marks B insufficient so tableau derives B ⊑ Win.
+    let ofn = r#"
+Prefix(:=<http://example.org/a48s#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48s#older_a_horn_subrole_all_on_B>
+  Declaration(Class(:B)) Declaration(Class(:K)) Declaration(Class(:P))
+  Declaration(Class(:Win)) Declaration(Class(:X)) Declaration(Class(:Y))
+  Declaration(ObjectProperty(:c)) Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:inv_c)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r ObjectInverseOf(:f))
+  SubObjectPropertyOf(:c :f)
+  InverseObjectProperties(:c :inv_c)
+  SubObjectPropertyOf(:s :inv_c)
+  SubClassOf(:B ObjectIntersectionOf(ObjectSomeValuesFrom(:s :X) ObjectSomeValuesFrom(:r :X) ObjectAllValuesFrom(:inv_c :K)))
+  SubClassOf(:X ObjectSomeValuesFrom(:c :Y))
+  SubClassOf(:Y ObjectAllValuesFrom(:s :P))
+  SubClassOf(:K ObjectAllValuesFrom(ObjectInverseOf(:r) :Win))
+)
+"#;
+    let ans = assert_modes_match("a48_older_a_k1_02", ofn);
+    assert!(ans.consistent);
+    assert!(
+        ans.subs.contains(&(":B".into(), ":Win".into())),
+        ":B must entail :Win"
+    );
+}
+
+#[test]
+fn a48_older_b_unabsorbable_generating_downgrades_sat_cache_and_blocks() {
+    // a48 OLDER-B (`a48_f07_0099`): Symmetric(r) + ≥2 r.A + ≤3 r.C on saturation-cached
+    // nodes previously bypassed OPT-blocking (`skip_blocker_search = true`) while failing
+    // absorption, causing unbounded tree growth / OOM.
+    let f07_0099 = r#"
+Prefix(:=<http://example.org/a48f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48f#a48_f07_0099>
+  Declaration(Class(:A)) Declaration(Class(:A2)) Declaration(Class(:B))
+  Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:K))
+  Declaration(Class(:Start))
+  Declaration(ObjectProperty(:f)) Declaration(ObjectProperty(:inv_r))
+  Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t))
+  SymmetricObjectProperty(:r)
+  TransitiveObjectProperty(:t)
+  SubObjectPropertyOf(:r :t)
+  SubClassOf(:A2 ObjectIntersectionOf(:A ObjectExactCardinality(2 :r :B)))
+  SubClassOf(:Start ObjectIntersectionOf(:C ObjectSomeValuesFrom(:r :B)))
+  SubClassOf(:A ObjectIntersectionOf(:C ObjectComplementOf(ObjectMaxCardinality(1 :r :A)) ObjectMaxCardinality(3 :r :C)))
+  SubClassOf(:B ObjectIntersectionOf(:C ObjectExactCardinality(2 :r :B) ObjectHasSelf(:r) ObjectSomeValuesFrom(:p :A2)))
+)
+"#;
+    let t0 = std::time::Instant::now();
+    let ans = assert_modes_match("a48_older_b_f07_0099", f07_0099);
+    assert!(ans.consistent);
+    assert!(
+        t0.elapsed() < std::time::Duration::from_secs(10),
+        "a48_f07_0099 took {:?}, expected fast OPT-blocked termination",
+        t0.elapsed()
+    );
+    let f = TempOfn::new("a48_older_b_no_absorb", f07_0099);
+    let (no_abs, _) = run_classify(
+        f.path(),
+        &[("KM_HT_FIRST_S", "30"), ("KM_HT_NO_SAT_CACHED_ABSORPTION", "1")],
+    );
+    assert_eq!(no_abs, ans);
+
+    // Soundness check: when `:A` ALSO has an absorbable existential `∃q.BadSucc`
+    // forcing `:Bad` back onto `:A`, downgrading `:A` must reapply `∃q.BadSucc` so
+    // `:A` is detected unsatisfiable rather than OPT-blocking with a dropped witness.
+    let f07_with_absorbed_clash = r#"
+Prefix(:=<http://example.org/a48f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a48f#a48_f07_reapply_soundness>
+  Declaration(Class(:A)) Declaration(Class(:Bad)) Declaration(Class(:BadSucc))
+  Declaration(Class(:C)) Declaration(Class(:Start))
+  Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:r))
+  SymmetricObjectProperty(:r)
+  DisjointClasses(:A :Bad)
+  SubClassOf(:Start ObjectIntersectionOf(:C ObjectSomeValuesFrom(:r :A)))
+  SubClassOf(:A ObjectIntersectionOf(:C ObjectSomeValuesFrom(:q :BadSucc) ObjectMinCardinality(2 :r :A) ObjectMaxCardinality(3 :r :C)))
+  SubClassOf(:BadSucc ObjectAllValuesFrom(ObjectInverseOf(:q) :Bad))
+)
+"#;
+    let ans_sound = assert_modes_match("a48_older_b_reapply_soundness", f07_with_absorbed_clash);
+    assert!(ans_sound.consistent);
+    assert!(ans_sound.unsat.contains(":A"));
+    assert!(ans_sound.unsat.contains(":Start"));
+}
