@@ -707,7 +707,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let dep_linked = calc_alg_context
                     .process_context_mut()
                     .sat_node_ext_linked_role_successor_hash(dep, false);
-                let covered = dep_linked.is_some()
+                let mut covered = dep_linked.is_some()
                     && calc_alg_context
                         .process_context()
                         .linked_role_successor_hash_has_active_linked_successor(
@@ -717,6 +717,74 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             None,
                             req_count,
                         );
+                // If `dep` replaced `succ_node` via its own ALL/functional extension
+                // `cand_node` (`L(succ_node) ⊆ L(cand_node)`) and independently
+                // holds an active `(inv_role, cand_node)` link at `count >= req_count`,
+                // `cand_node` already subsumes every constraint of `succ_node` under
+                // `inv_role` (when neither carries nominal/data/ABox/singleton state
+                // and `succ_node` carries no uncopied predecessor-merge link).
+                if !covered && dep_linked.is_some() {
+                    let succ_clean = {
+                        let sn = calc_alg_context.process_context().sat_node(succ_node);
+                        !sn.has_nominal_integrated()
+                            && !sn.has_data_value_applied()
+                            && !sn.is_abox_individual_representation_node()
+                    } && !self.has_predecessor_merged_extension_link(succ_node, calc_alg_context)
+                        && (self.value_singletons.is_empty()
+                            || !self.singleton_carriers.contains(&succ_node));
+                    if succ_clean {
+                        let role_data = calc_alg_context
+                            .process_context()
+                            .linked_role_sat_succ_hash(dep_linked)
+                            .get_linked_role_successor_data(inv_role);
+                        if role_data.is_some() {
+                            let cands: Vec<SatNodeId> = {
+                                let pc = calc_alg_context.process_context();
+                                pc.linked_role_sat_succ_data(role_data)
+                                    .get_successor_node_data_map()
+                                    .values()
+                                    .filter_map(|&sd_id| {
+                                        if sd_id.is_none() {
+                                            return None;
+                                        }
+                                        let sd = pc.sat_succ_data(sd_id);
+                                        if sd.active_count < 1
+                                            || sd.succ_count < req_count
+                                            || sd.value_nominal_connection
+                                            || sd.succ_indi_node.is_none()
+                                        {
+                                            return None;
+                                        }
+                                        let cn = pc.sat_node(sd.succ_indi_node);
+                                        if cn.has_nominal_integrated()
+                                            || cn.has_data_value_applied()
+                                            || cn.is_abox_individual_representation_node()
+                                        {
+                                            return None;
+                                        }
+                                        Some(sd.succ_indi_node)
+                                    })
+                                    .collect()
+                            };
+                            for cand in cands {
+                                if !self.value_singletons.is_empty()
+                                    && self.singleton_carriers.contains(&cand)
+                                {
+                                    continue;
+                                }
+                                if self.is_individual_node_label_merging_subset(
+                                    succ_node,
+                                    cand,
+                                    true,
+                                    calc_alg_context,
+                                ) {
+                                    covered = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
                 if !covered {
                     self.update_direct_adding_individual_status_flags(
                         dep,
