@@ -3317,6 +3317,13 @@ fn classify_with_evidence_inner(
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
+        // Skip idle property/data rewrites and idle-rule shortcuts when HT
+        // certification or the certified rules route (`KM_RULES_ROUTE_FIRST`,
+        // `KM_RULES_LEAN_CERT`, `KM_RULES_INERT_CERT`, etc.) is requested so
+        // the rules worker and any certificate checker see the exact source
+        // axioms unchanged.
+        let skip_idle_rewrites = crate::tableau::ht_lean_certification_requested()
+            || rules_route_first_requested(|key| std::env::var_os(key));
         // Unconstrained `rdfs:Literal`-only data properties (`existence_only`)
         // and positive-only object properties (`idle_object_properties`) run
         // in memory before `idle_rules`, removing inert data/object roles
@@ -3326,7 +3333,7 @@ fn classify_with_evidence_inner(
         let mut source_rewritten = false;
         if schedule_is_automatic
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rewrites
         {
             if let Some((rewritten_src, fresh_classes)) =
                 crate::frontend::idle_data_properties::existence_only_tracked(&source)
@@ -3397,8 +3404,7 @@ fn classify_with_evidence_inner(
         // rules route (`KM_RULES_ROUTE_FIRST`, `KM_RULES_LEAN_CERT`,
         // `KM_RULES_INERT_CERT`, etc.) is requested so the rules worker and
         // its certificates are not bypassed.
-        let skip_idle_rules = crate::tableau::ht_lean_certification_requested()
-            || rules_route_first_requested(|key| std::env::var_os(key));
+        let skip_idle_rules = skip_idle_rewrites;
         let mut tried: Option<String> = None;
         let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
