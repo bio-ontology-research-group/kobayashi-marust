@@ -4881,6 +4881,18 @@ mod tests {
         let resolved_succ = ctx
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(4));
+        ctx.process_context_mut()
+            .sat_node_mut(origin)
+            .set_individual_id(1);
+        ctx.process_context_mut()
+            .sat_node_mut(dependent)
+            .set_individual_id(2);
+        ctx.process_context_mut()
+            .sat_node_mut(raw_succ)
+            .set_individual_id(3);
+        ctx.process_context_mut()
+            .sat_node_mut(resolved_succ)
+            .set_individual_id(4);
         insert_label(&mut ctx, resolved_succ, filler, false);
 
         ctx.process_context_mut()
