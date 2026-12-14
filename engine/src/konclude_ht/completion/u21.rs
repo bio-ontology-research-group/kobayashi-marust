@@ -1346,13 +1346,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         if cached {
                             still_saturation_cached = true;
                             if expansion.is_some() {
-                                let (dependent_nominal_set, has_tight_at_most_restriction) = {
+                                let (
+                                    dependent_nominal_set,
+                                    has_tight_at_most_restriction,
+                                    tight_functional_roles,
+                                ) = {
                                     let expansion_ref = handler_state
                                         .cache_context
                                         .associated_concept_expansion(expansion);
                                     (
                                         expansion_ref.dependent_nominal_set,
                                         expansion_ref.get_has_tight_at_most_restriction(),
+                                        expansion_ref.tight_functional_roles.clone(),
                                     )
                                 };
                                 let sat_node = {
@@ -1379,17 +1384,70 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGNOMINALCONNECTION
                                     != 0;
                                 // An `expansion.is_some()` hit is a completion-verified
-                                // `AssociatedConceptExpansion` whose own
-                                // `has_tight_at_most_restriction` already tests every local
-                                // at-most and functional role on the completed node
-                                // (`sat_node_exp_handler.rs`). Do NOT OR in the saturation
-                                // node's indirect `INDSATFLAGCARDINALITYPROPLEMATIC`, which
-                                // propagates up from unrelated descendants and disables
-                                // successor-creation caching across large OBO hierarchies
-                                // (`xpo`, `ecto`, `hp`). The unexpanded fast path below
-                                // (`expansion.is_none()`) continues to check
-                                // `INDSATFLAGCARDINALITYPROPLEMATIC`.
-                                let succ_creation_disallowed = has_tight_at_most_restriction;
+                                // `AssociatedConceptExpansion`:
+                                // 1. Explicit `CCATMOST` / `¬CCATLEAST` tightness
+                                //    (`has_tight_at_most_restriction`) unconditionally
+                                //    disallows successor-creation caching.
+                                // 2. Unqualified `FunctionalObjectProperty(f)` tightness
+                                //    (`tight_functional_roles`) can only conflict with
+                                //    `individual_node`'s external neighbourhood if
+                                //    `individual_node` is a root/nominal node or already
+                                //    carries an `f`-edge (or an incoming `inv(f)`-edge
+                                //    from its ancestor). A tree node with zero `f`-edges
+                                //    realizes all its `f`-successors strictly inside the
+                                //    verified expansion subtree, and any later added
+                                //    `f`-edge triggers `reapply_absorbed_generating_after_new_outgoing_link`
+                                //    and `propagate_individual_node_modified` to re-enter
+                                //    this check.
+                                let func_tight_for_node = if has_tight_at_most_restriction
+                                    || tight_functional_roles.is_empty()
+                                {
+                                    false
+                                } else {
+                                    let mut indi_copy = individual_node;
+                                    let ancestor =
+                                        calc_alg_context.get_ancestor_individual(&mut indi_copy);
+                                    let is_nominal_or_root = ancestor.is_none()
+                                        || calc_alg_context
+                                            .process_context()
+                                            .node(individual_node)
+                                            .is_nominal_individual_node();
+                                    if is_nominal_or_root {
+                                        true
+                                    } else {
+                                        let node_id = calc_alg_context
+                                            .process_context()
+                                            .node(individual_node)
+                                            .individual_node_id();
+                                        let node_rsh = calc_alg_context
+                                            .process_context()
+                                            .node(individual_node)
+                                            .use_reapply_role_succ_hash;
+                                        tight_functional_roles.iter().any(|&f| {
+                                            let has_outgoing_f = node_rsh.is_some()
+                                                && calc_alg_context
+                                                    .process_context()
+                                                    .role_succ_hash(node_rsh)
+                                                    .get_role_successor_count(f)
+                                                    >= 1;
+                                            if has_outgoing_f {
+                                                return true;
+                                            }
+                                            let inv_f = calc_alg_context
+                                                .ontology_arenas()
+                                                .role(f)
+                                                .get_inverse_role();
+                                            inv_f.is_some()
+                                                && calc_alg_context
+                                                    .process_context_mut()
+                                                    .node_has_role_successor_to_individual_id(
+                                                        ancestor, inv_f, node_id, true,
+                                                    )
+                                        })
+                                    }
+                                };
+                                let succ_creation_disallowed =
+                                    has_tight_at_most_restriction || func_tight_for_node;
                                 if (dependent_nominal_set.is_some() || sat_has_nominal_conn)
                                     && !self.conf_saturation_caching_with_nominals
                                 {

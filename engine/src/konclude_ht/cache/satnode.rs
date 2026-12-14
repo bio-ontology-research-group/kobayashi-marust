@@ -28,8 +28,10 @@
 #![allow(dead_code)]
 
 use crate::fxhash::FxHashMap as HashMap;
+use smallvec::SmallVec;
 
 use super::super::model::substrate::{Cint64, Id, INVALID};
+use super::super::model::RoleId;
 use super::super::process::context::ProcessContext;
 use super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags;
 use super::super::process::SatNodeId;
@@ -307,7 +309,14 @@ pub struct AssociatedConceptExpansion {
     /// `CSaturationNodeAssociatedDependentNominalSet* mDependentNominalSet`.
     pub dependent_nominal_set: DependentNominalSetId,
     /// `bool mHasTightCardinalityRestriction`.
+    /// Tracks explicit tight `CCATMOST`/`¬CCATLEAST` restrictions on the
+    /// completed node at cache-write time.
     pub has_tight_cardinality_restriction: bool,
+    /// Functional roles (`Role::is_functional()`) with `link_count >= 1` on the
+    /// completed node at cache-write time. Checked against the target node at
+    /// cache-hit time so an unrelated tree node without an existing edge on
+    /// these roles keeps `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`.
+    pub tight_functional_roles: SmallVec<[RoleId; 2]>,
     /// `cint64 mConceptSetSignature`.
     pub concept_set_signature: Cint64,
     /// `cint64 mTotalConceptCount`.
@@ -330,6 +339,7 @@ impl Default for AssociatedConceptExpansion {
             concept_expansion_count: 0,
             dependent_nominal_set: Id::NONE,
             has_tight_cardinality_restriction: false,
+            tight_functional_roles: SmallVec::new(),
             concept_set_signature: INVALID,
             total_concept_count: 0,
             context: INVALID,
@@ -357,6 +367,7 @@ impl AssociatedConceptExpansion {
     pub fn init_concept_expansion(&mut self) -> &mut Self {
         self.concept_expansion_linker.clear();
         self.has_tight_cardinality_restriction = false;
+        self.tight_functional_roles.clear();
         self.concept_expansion_count = 0;
         self.dependent_nominal_set = Id::NONE;
         self.concept_set_signature = 0;
@@ -452,6 +463,18 @@ impl AssociatedConceptExpansion {
         tight_at_most_restrictions: bool,
     ) -> &mut Self {
         self.has_tight_cardinality_restriction = tight_at_most_restrictions;
+        self
+    }
+
+    pub fn get_tight_functional_roles(&self) -> &[RoleId] {
+        &self.tight_functional_roles
+    }
+
+    pub fn set_tight_functional_roles(
+        &mut self,
+        tight_functional_roles: SmallVec<[RoleId; 2]>,
+    ) -> &mut Self {
+        self.tight_functional_roles = tight_functional_roles;
         self
     }
 
@@ -573,6 +596,8 @@ pub struct SaturationNodeAssociatedExpansionCacheExpansionWriteData {
     pub saturation_node: SatNodeId,
     /// `bool mTightAtMostRestriction`.
     pub tight_at_most_restriction: bool,
+    /// Functional roles with `link_count >= 1` on the completed node.
+    pub tight_functional_roles: SmallVec<[RoleId; 2]>,
     /// `bool mDeterministicExpansion`.
     pub deterministic_expansion: bool,
     /// `bool mRequiresNondeterministicExpansion`.
@@ -597,6 +622,7 @@ impl Default for SaturationNodeAssociatedExpansionCacheExpansionWriteData {
             },
             saturation_node: Id::NONE,
             tight_at_most_restriction: false,
+            tight_functional_roles: SmallVec::new(),
             deterministic_expansion: false,
             requires_nondeterministic_expansion: false,
             concept_set_signature: INVALID,
@@ -625,6 +651,7 @@ impl SaturationNodeAssociatedExpansionCacheExpansionWriteData {
         self.expansion_concept_linker = con_linker;
         self.dependent_nominal_set = Id::NONE;
         self.tight_at_most_restriction = false;
+        self.tight_functional_roles.clear();
         self.deterministic_expansion = true;
         self.requires_nondeterministic_expansion = false;
         self.concept_set_signature = 0;
@@ -661,6 +688,18 @@ impl SaturationNodeAssociatedExpansionCacheExpansionWriteData {
     /// Port of `setTightAtMostRestriction`.
     pub fn set_tight_at_most_restriction(&mut self, tight_at_most_restriction: bool) -> &mut Self {
         self.tight_at_most_restriction = tight_at_most_restriction;
+        self
+    }
+
+    pub fn get_tight_functional_roles(&self) -> &[RoleId] {
+        &self.tight_functional_roles
+    }
+
+    pub fn set_tight_functional_roles(
+        &mut self,
+        tight_functional_roles: SmallVec<[RoleId; 2]>,
+    ) -> &mut Self {
+        self.tight_functional_roles = tight_functional_roles;
         self
     }
 

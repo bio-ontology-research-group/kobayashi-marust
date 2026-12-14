@@ -582,6 +582,7 @@ impl CacheContext {
         );
         self.associated_concept_expansion_mut(concept_expansion)
             .set_has_tight_cardinality_restriction(snaecewd.has_tight_at_most_restriction())
+            .set_tight_functional_roles(snaecewd.tight_functional_roles.clone())
             .set_concept_set_signature(snaecewd.get_concept_set_signature())
             .set_total_concept_count(snaecewd.get_total_concept_count());
         self
@@ -634,6 +635,7 @@ impl CacheContext {
             );
             self.associated_concept_expansion_mut(new_det_expansion)
                 .set_has_tight_cardinality_restriction(snaecewd.has_tight_at_most_restriction())
+                .set_tight_functional_roles(snaecewd.tight_functional_roles.clone())
                 .set_concept_set_signature(snaecewd.get_concept_set_signature())
                 .set_total_concept_count(snaecewd.get_total_concept_count());
         }
