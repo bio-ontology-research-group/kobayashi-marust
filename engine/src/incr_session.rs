@@ -926,6 +926,7 @@ struct SessionMode {
     lenient: bool,
     unknown_datatypes_free: bool,
     full_repair: bool,
+    declare_missing: bool,
     keep_annotations: bool,
     drop_builtin_rules: bool,
     route: Option<String>,
@@ -937,6 +938,7 @@ impl SessionMode {
             lenient: crate::frontend::lenient::enabled(),
             unknown_datatypes_free: crate::frontend::conformance::unknown_datatypes_free(),
             full_repair: crate::frontend::conformance::tolerate::full_repair(),
+            declare_missing: crate::frontend::conformance::tolerate::declare_missing(),
             keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
             drop_builtin_rules: std::env::var_os(
                 crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV,

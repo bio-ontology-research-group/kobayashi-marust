@@ -1794,6 +1794,19 @@ pub fn request_full_repair() {
     std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
 }
 
+/// Ask tolerant mode to inject missing `Declaration(...)` axioms (which
+/// exclude no model) without enabling the class-taxonomy-only step-6b
+/// rewrites (`idle_data_properties`, `closed_enumerations`, `free_datatypes`,
+/// `drop_top_object_property_tautologies`). Used by extended `classify` modes
+/// (`--realize`, `--properties`, `--top`, `--data-properties`, `--values`,
+/// `--different`).
+pub fn request_missing_declarations() {
+    std::env::set_var(
+        crate::frontend::conformance::tolerate::DECLARE_MISSING_ENV,
+        "1",
+    );
+}
+
 /// Sets the flag for skipping optional lenient step-6b rewrites and removes it
 /// on drop.
 struct LenientOptRewritesSkipped;

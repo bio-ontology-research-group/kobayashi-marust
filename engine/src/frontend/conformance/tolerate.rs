@@ -62,7 +62,9 @@ pub(crate) fn repair_rejected(text: &str, notes: &mut Vec<String>, known: Option
         // session it stays the error it was.
         if let Some(declaration) = missing_declaration(&message) {
             let Some(close) = super::super::lenient::ontology_close_offset(&current) else { break };
-            if !(full_repair() || punned.iter().any(|name| declaration.ends_with(&format!("(<{name}>))"))))
+            if !(full_repair()
+                || declare_missing()
+                || punned.iter().any(|name| declaration.ends_with(&format!("(<{name}>))"))))
                 || !declared.insert(declaration.clone())
             {
                 break;
@@ -114,6 +116,17 @@ pub(crate) const FULL_REPAIR_ENV: &str = "KM_LENIENT_FULL_REPAIR";
 
 pub(crate) fn full_repair() -> bool {
     std::env::var_os(FULL_REPAIR_ENV).is_some()
+}
+
+/// Set by extended `classify` modes (`--realize`, `--properties`, `--top`,
+/// `--data-properties`, `--values`, `--different`): declare names the source
+/// used without a `Declaration(...)` axiom (which excludes no model), without
+/// enabling the class-taxonomy-only step-6b rewrites (`idle_data_properties`,
+/// `closed_enumerations`, `free_datatypes`, `drop_top_object_property_tautologies`).
+pub(crate) const DECLARE_MISSING_ENV: &str = "KM_LENIENT_DECLARE_MISSING";
+
+pub(crate) fn declare_missing() -> bool {
+    std::env::var_os(DECLARE_MISSING_ENV).is_some()
 }
 
 /// Set for the second attempt of a tolerant run whose rules no route could
