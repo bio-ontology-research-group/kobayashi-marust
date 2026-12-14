@@ -8941,7 +8941,7 @@ mod tests {
 
         let h = ctx.process_context_mut().sat_node_ext_linked_role_successor_hash(owner, true);
         let sd_x = ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h, inv_c, x, inv_c, 1);
-        let sd_xp = ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h, inv_c, xp, s, 1);
+        let sd_xp = ctx.process_context_mut().linked_role_successor_hash_add_extension_successor(h, inv_c, xp, inv_c, 1);
 
         let l2 = algo.create_individual_saturation_successor_link_data_linker(&mut ctx);
         ctx.process_context_mut().indi_sat_succ_link_data_linker_mut(l2).init_successor_link_data_linker(sd_xp);
