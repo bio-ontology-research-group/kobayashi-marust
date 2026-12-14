@@ -628,7 +628,7 @@ fn round2_blocker1_incremental_source_and_subject_restriction_preserve_probes() 
             }
         }
         cmd.env("KM_THREADS", "1")
-            .arg("incremental-source")
+            .args(["incremental-source", "--iris", "full"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

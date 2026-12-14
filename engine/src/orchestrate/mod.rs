@@ -7781,8 +7781,9 @@ mod tests {
                 ..Default::default()
             };
             out.subsumptions.insert("A".into(), vec![]);
-            let err = super::map_engine_out_to_evidence(out, &meta, false, true, false)
-                .expect_err("complete publication must refuse worker output omitting ABox probes");
+            let Err(err) = super::map_engine_out_to_evidence(out, &meta, false, true, false) else {
+                panic!("complete publication must refuse worker output omitting ABox probes (pair_form={pair_form})");
+            };
             let msg = err.to_string();
             assert!(
                 msg.contains("inert-role ABox probe guard"),
