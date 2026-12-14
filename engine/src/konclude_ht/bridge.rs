@@ -33469,7 +33469,65 @@ mod tests {
              )",
         );
         let (_, ctx, bridged) = fresh_bridge_env(&env.tin);
-        assert!(ctx.ontology_arenas().role(bridged.roles[0]).is_functional());
+        let r = bridged.roles[0];
+        let inv_r = ctx.ontology_arenas().role(r).get_inverse_role();
+        assert!(ctx.ontology_arenas().role(r).is_functional());
+        assert!(ctx.ontology_arenas().role(inv_r).is_inverse_functional());
+    }
+
+    #[test]
+    fn production_rbox_marks_inverse_functional_role_and_functional_inverse() {
+        let _test_env = crate::test_env::read();
+        let env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(ObjectProperty(:r))\n\
+               InverseFunctionalObjectProperty(:r)\n\
+             )",
+        );
+        let (_, ctx, bridged) = fresh_bridge_env(&env.tin);
+        let r = bridged.roles[0];
+        let inv_r = ctx.ontology_arenas().role(r).get_inverse_role();
+        assert!(ctx.ontology_arenas().role(r).is_inverse_functional());
+        assert!(ctx.ontology_arenas().role(inv_r).is_functional());
+    }
+
+    #[test]
+    fn source_tbox_unqualified_atmost_and_atleast_drop_top_operand() {
+        let _test_env = crate::test_env::read();
+        let env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:B))\n\
+               Declaration(ObjectProperty(:r))\n\
+               SubClassOf(:A ObjectMaxCardinality(1 :r))\n\
+               SubClassOf(:B ObjectMinCardinality(2 :r))\n\
+             )",
+        );
+        let (_, ctx, _) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        let arenas = ctx.ontology_arenas();
+        let mut saw_atmost = false;
+        let mut saw_atleast = false;
+        for i in 0..arenas.concept_count() {
+            let c = arenas.concept(ConceptId::new(i as Cint64));
+            if c.get_operator_code() == op::CCATMOST {
+                saw_atmost = true;
+                assert!(
+                    c.get_operand_list().is_empty(),
+                    "unqualified ObjectMaxCardinality(1 :r) must build empty operands, got {:?}",
+                    c.get_operand_list()
+                );
+            } else if c.get_operator_code() == op::CCATLEAST {
+                saw_atleast = true;
+                assert!(
+                    c.get_operand_list().is_empty(),
+                    "unqualified ObjectMinCardinality(2 :r) must build empty operands, got {:?}",
+                    c.get_operand_list()
+                );
+            }
+        }
+        assert!(saw_atmost && saw_atleast);
     }
 
     /// Konclude's `triggerImpHash` guard: a concept that triggers an

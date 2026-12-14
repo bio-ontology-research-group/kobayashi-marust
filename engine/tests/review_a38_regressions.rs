@@ -1,0 +1,432 @@
+//! Regression suite for a38 saturation completeness, bridge at-most,
+//! inverse-only cardinality role handoff, and inverse-functional / super-role
+//! hardening:
+//! - OLDER-1: copy-dependent saturation nodes inheriting predecessor-merge
+//!   extension links (`min_a37_f1_0269` + non-self-loop copy sibling).
+//! - OLDER-2: `ObjectMaxCardinality(1 :f)` / `¬≥2 f.⊤` top-filler normalization,
+//!   sub-role `qualification_representitive_successor_indi` guard (`≤1` and `≤2`),
+//!   `≤0` ancestor criticality, and representative `last_successor_node` guard.
+//! - OLDER-3: source-axiom role interning for inverse-only cardinality roles
+//!   (`a37_f6_0013` no longer defers out of `ht_bridge`).
+//! - MINOR-1: `InverseFunctionalObjectProperty` combined with `FunctionalObjectProperty`
+//!   and completion leaf-only saturation caching.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct TempOfn(PathBuf);
+
+impl TempOfn {
+    fn new(stem: &str, body: &str) -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "km_review_a38_{}_{}_{}.ofn",
+            std::process::id(),
+            id,
+            stem
+        ));
+        std::fs::write(&path, body).unwrap();
+        Self(path)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempOfn {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn clean_km() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("KM_") {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("KM_THREADS", "1");
+    cmd
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ClassifyAns {
+    consistent: bool,
+    unsat: BTreeSet<String>,
+    subs: BTreeSet<(String, String)>,
+}
+
+fn run_classify(file: &Path, extra_env: &[(&str, &str)]) -> (ClassifyAns, String) {
+    let mut cmd = clean_km();
+    for &(k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let out = cmd
+        .args(["classify", "--lenient"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "km classify {:?} {:?} failed (rc={:?}):\nstdout={}\nstderr={}",
+        extra_env,
+        file,
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let v: serde_json::Value =
+        serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("bad json ({e}):\n{stdout}"));
+    let consistent = v["consistent"].as_bool().unwrap();
+    let unsat = v["unsatisfiable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap().to_string())
+        .collect();
+    let subs = v["subsumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| {
+            let a = pair.as_array().unwrap();
+            (
+                a[0].as_str().unwrap().to_string(),
+                a[1].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    (
+        ClassifyAns {
+            consistent,
+            unsat,
+            subs,
+        },
+        stderr,
+    )
+}
+
+fn assert_modes_match(stem: &str, ofn: &str) -> ClassifyAns {
+    let f = TempOfn::new(stem, ofn);
+    let (auto, _) = run_classify(f.path(), &[]);
+    let (ht, _) = run_classify(f.path(), &[("KM_HT_FIRST_S", "30")]);
+    let (nosat, _) = run_classify(
+        f.path(),
+        &[("KM_HT_FIRST_S", "30"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert_eq!(auto, nosat, "{stem}: auto != nosat");
+    assert_eq!(ht, nosat, "{stem}: ht_bridge != nosat");
+    auto
+}
+
+#[test]
+fn older1_min_a37_f1_0269_hub_entails_s1() {
+    let ofn = r#"
+Prefix(:=<http://example.org/a38o1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o1#min_a37_f1_0269>
+  Declaration(Class(:Bad))
+  Declaration(Class(:Hub))
+  Declaration(Class(:S0))
+  Declaration(Class(:S1))
+  Declaration(Class(:S2))
+  Declaration(ObjectProperty(:f0))
+  Declaration(ObjectProperty(:f1))
+  Declaration(ObjectProperty(:g))
+  Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:q1))
+  Declaration(ObjectProperty(:q2))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:v))
+  FunctionalObjectProperty(:f0)
+  FunctionalObjectProperty(:f1)
+  FunctionalObjectProperty(:g)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:q0 :f0)
+  SubObjectPropertyOf(:q0 ObjectInverseOf(:f1))
+  SubObjectPropertyOf(:q1 :f1)
+  SubObjectPropertyOf(:q1 ObjectInverseOf(:g))
+  SubObjectPropertyOf(:q2 :f0)
+  SubObjectPropertyOf(:q2 ObjectInverseOf(:g))
+  SubClassOf(:Hub ObjectSomeValuesFrom(:r1 :Hub))
+  SubClassOf(:Hub ObjectSomeValuesFrom(:q0 :S0))
+  SubClassOf(:Hub ObjectSomeValuesFrom(:q1 :S1))
+  SubClassOf(:S0 ObjectSomeValuesFrom(:v :S2))
+  SubClassOf(:S2 ObjectAllValuesFrom(ObjectInverseOf(:v) ObjectAllValuesFrom(ObjectInverseOf(:q0) ObjectSomeValuesFrom(:q2 :Bad))))
+)
+"#;
+    let ans = assert_modes_match("older1_min_a37_f1_0269", ofn);
+    assert!(ans.consistent);
+    assert!(ans.unsat.is_empty());
+    assert!(ans.subs.contains(&(":Hub".into(), ":S1".into())));
+    assert!(ans.subs.contains(&(":Hub".into(), ":S0".into())));
+    assert!(ans.subs.contains(&(":Hub".into(), ":Bad".into())));
+}
+
+#[test]
+fn older1_non_self_loop_copy_dependent_extension() {
+    // 8-axiom non-self-loop witness where B is saturated before Z creates
+    // copy(B) + E: without propagating B's predecessor-merge link q0⁻ (⊑ g)
+    // to copy(B) + E, ∀g.¬Y sees zero g-successors and misses Z ⊑ ⊥.
+    let ofn = r#"
+Prefix(:=<http://example.org/a38o1c#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o1c#copy_8ax>
+  Declaration(Class(:B))
+  Declaration(Class(:E))
+  Declaration(Class(:S0))
+  Declaration(Class(:Y))
+  Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f0))
+  Declaration(ObjectProperty(:g))
+  Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:q0))
+  Declaration(ObjectProperty(:r1))
+  FunctionalObjectProperty(:f0)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f0))
+  SubObjectPropertyOf(:q0 :f0)
+  SubObjectPropertyOf(:q0 ObjectInverseOf(:g))
+  SubClassOf(:Y ObjectSomeValuesFrom(:q0 :S0))
+  SubClassOf(:B ObjectSomeValuesFrom(:r1 :Y))
+  SubClassOf(:E ObjectAllValuesFrom(:g ObjectComplementOf(:Y)))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectSomeValuesFrom(:p :B) ObjectAllValuesFrom(:p :E)))
+)
+"#;
+    let ans = assert_modes_match("older1_copy_8ax", ofn);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":Z"));
+    assert!(ans.subs.contains(&(":B".into(), ":S0".into())));
+}
+
+#[test]
+fn older2_min_c1_12_local_atmost1_and_negated_atleast2() {
+    let ofn_atmost = r#"
+Prefix(:=<http://example.org/a38o2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o2#min_c1_12>
+  Declaration(Class(:Base))
+  Declaration(Class(:D1))
+  Declaration(Class(:D2))
+  Declaration(Class(:E))
+  Declaration(Class(:K1))
+  Declaration(Class(:NotK1))
+  Declaration(Class(:Z_Test))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w))
+  Declaration(ObjectProperty(:w1))
+  Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:r1 :f)
+  SubObjectPropertyOf(:r2 :f)
+  SubObjectPropertyOf(:w1 :w)
+  SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  SubClassOf(:E ObjectIntersectionOf(ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:r1 :K1)))
+  SubClassOf(:Z_Test ObjectIntersectionOf(:NotK1 ObjectMaxCardinality(1 :w :Base) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E)))
+  SubClassOf(:Z_Test ObjectUnionOf(ObjectIntersectionOf(:D1 ObjectSomeValuesFrom(:w2 :Base)) ObjectIntersectionOf(:D2 ObjectSomeValuesFrom(:w2 :Base))))
+)
+"#;
+    let ans = assert_modes_match("older2_min_c1_12", ofn_atmost);
+    assert!(ans.consistent);
+    assert!(ans.subs.contains(&(":Z_Test".into(), ":K1".into())));
+
+    // Same logic written with ¬(≥2 f.⊤) instead of ≤1 f.⊤.
+    let ofn_neg_atleast = ofn_atmost.replace(
+        "ObjectMaxCardinality(1 :f)",
+        "ObjectComplementOf(ObjectMinCardinality(2 :f owl:Thing))",
+    );
+    let ans2 = assert_modes_match("older2_neg_atleast2", &ofn_neg_atleast);
+    assert!(ans2.consistent);
+    assert!(ans2.subs.contains(&(":Z_Test".into(), ":K1".into())));
+}
+
+#[test]
+fn older2_subrole_representative_atmost1_and_atmost2() {
+    // Qualified ≤1 w.Base with sub-role w2 ⊑ w pointing to the representative
+    // node Base (no functional property at all, only ∀r2.K1).
+    let ofn1 = r#"
+Prefix(:=<http://example.org/a38o2s1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o2s1#sib1>
+  Declaration(Class(:Base))
+  Declaration(Class(:E))
+  Declaration(Class(:K1))
+  Declaration(Class(:Z))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w))
+  Declaration(ObjectProperty(:w1))
+  Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:w1 :w)
+  SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  SubClassOf(:E ObjectAllValuesFrom(:r2 :K1))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectMaxCardinality(1 :w :Base) ObjectSomeValuesFrom(:w1 :Base) ObjectAllValuesFrom(:w1 :E) ObjectSomeValuesFrom(:w2 :Base)))
+)
+"#;
+    let ans1 = assert_modes_match("older2_subrole_rep_1", ofn1);
+    assert!(ans1.subs.contains(&(":Z".into(), ":K1".into())));
+
+    // Qualified ≤2 w.Base (3 successors, two disjoint E1/E2 plus sub-role w2 to Base).
+    let ofn2 = r#"
+Prefix(:=<http://example.org/a38o2s2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o2s2#sib2>
+  Declaration(Class(:Base))
+  Declaration(Class(:E1))
+  Declaration(Class(:E2))
+  Declaration(Class(:K1))
+  Declaration(Class(:Z))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:w))
+  Declaration(ObjectProperty(:w1a))
+  Declaration(ObjectProperty(:w1b))
+  Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:w1a :w)
+  SubObjectPropertyOf(:w1b :w)
+  SubObjectPropertyOf(:w2 :w)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:r2))
+  DisjointClasses(:E1 :E2)
+  SubClassOf(:E1 ObjectAllValuesFrom(:r2 :K1))
+  SubClassOf(:E2 ObjectAllValuesFrom(:r2 :K1))
+  SubClassOf(:Z ObjectIntersectionOf(
+    ObjectMaxCardinality(2 :w :Base)
+    ObjectSomeValuesFrom(:w1a :Base) ObjectAllValuesFrom(:w1a :E1)
+    ObjectSomeValuesFrom(:w1b :Base) ObjectAllValuesFrom(:w1b :E2)
+    ObjectSomeValuesFrom(:w2 :Base)
+  ))
+)
+"#;
+    let ans2 = assert_modes_match("older2_subrole_rep_2", ofn2);
+    assert!(ans2.subs.contains(&(":Z".into(), ":K1".into())));
+}
+
+#[test]
+fn older2_atmost1_representative_does_not_clobber_last_successor() {
+    // E has ≤1 f.⊤, ∃r1.K1 (r1 ⊑ f), AND ∃f.⊤ (the representative of ⊤ via f).
+    // Under Z ⊑ ∃w2.E with w2 ⊑ f⁻, Z must merge with K1 (not be exempted via ⊤).
+    let ofn = r#"
+Prefix(:=<http://example.org/a38o2rep#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38o2rep#rep_last>
+  Declaration(Class(:E))
+  Declaration(Class(:K1))
+  Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:w2))
+  SubObjectPropertyOf(:r1 :f)
+  SubObjectPropertyOf(:w2 ObjectInverseOf(:f))
+  SubClassOf(:E ObjectIntersectionOf(ObjectMaxCardinality(1 :f) ObjectSomeValuesFrom(:r1 :K1) ObjectSomeValuesFrom(:f owl:Thing)))
+  SubClassOf(:Z ObjectSomeValuesFrom(:w2 :E))
+)
+"#;
+    let ans = assert_modes_match("older2_rep_last_succ", ofn);
+    assert!(ans.consistent);
+    assert!(ans.subs.contains(&(":Z".into(), ":K1".into())));
+}
+
+#[test]
+fn older3_inverse_only_cardinality_role_classifies_in_ht_bridge() {
+    // Exact a37_f6_0013 ontology: `:g` appears solely inside
+    // `ObjectMinCardinality(2 ObjectInverseOf(:g) :C5)`.
+    let ofn = r#"
+Prefix(:=<http://example.org/a37f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a37f#a37_f6_0013>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:g))
+  Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:r1 ObjectInverseOf(:f))
+  SubObjectPropertyOf(:r2 ObjectInverseOf(:f))
+  DifferentIndividuals(:a0 :a1)
+  DisjointClasses(:C2 :C3)
+  DisjointClasses(:C0 :C3)
+  DisjointClasses(:C0 :C2)
+  ClassAssertion(ObjectComplementOf(:C5) :a0)
+  ClassAssertion(ObjectComplementOf(:C2) :a1)
+  ObjectPropertyAssertion(:f :a0 :a1)
+  SubClassOf(:C2 ObjectMaxCardinality(2 :p :C2))
+  SubClassOf(:C5 ObjectSomeValuesFrom(ObjectInverseOf(:r1) ObjectIntersectionOf(ObjectOneOf(:a0) :C3)))
+  SubClassOf(:C3 ObjectHasValue(:f :a1))
+  SubClassOf(:C5 ObjectMaxCardinality(1 :p :C5))
+  SubClassOf(:C5 ObjectSomeValuesFrom(ObjectInverseOf(:r1) :C3))
+  SubClassOf(:C3 ObjectSomeValuesFrom(:r1 ObjectIntersectionOf(ObjectOneOf(:a0) ObjectComplementOf(:C3))))
+  SubClassOf(:C4 ObjectMaxCardinality(2 ObjectInverseOf(:f) :C1))
+  SubClassOf(:C2 ObjectUnionOf(:C1 :C0))
+  SubClassOf(:C3 ObjectSomeValuesFrom(ObjectInverseOf(:p) ObjectIntersectionOf(ObjectOneOf(:a1) :C1)))
+  SubClassOf(:C5 ObjectMinCardinality(2 ObjectInverseOf(:g) :C5))
+  SubClassOf(:C3 ObjectMaxCardinality(1 ObjectInverseOf(:p)))
+  SubClassOf(:C3 ObjectMaxCardinality(1 :f :C4))
+)
+"#;
+    let f = TempOfn::new("older3_a37_f6_0013", ofn);
+    let (auto, _) = run_classify(f.path(), &[]);
+    let (ht, stderr) = run_classify(f.path(), &[("KM_HT_FIRST_S", "30"), ("KM_HT_STATS", "1")]);
+    let (nosat, _) = run_classify(
+        f.path(),
+        &[("KM_HT_FIRST_S", "30"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(
+        !stderr.contains("unsupported=1"),
+        "ht_bridge must not defer on inverse-only cardinality role: {stderr}"
+    );
+    assert_eq!(auto, nosat);
+    assert_eq!(ht, nosat);
+    assert!(auto.consistent);
+}
+
+#[test]
+fn minor1_inverse_functional_with_leaf_cache_and_functional_super() {
+    let ofn = r#"
+Prefix(:=<http://example.org/a38m1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a38m1#minor1>
+  Declaration(Class(:A1))
+  Declaration(Class(:A2))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:D))
+  Declaration(Class(:K))
+  Declaration(Class(:P))
+  Declaration(Class(:Q))
+  Declaration(Class(:Z))
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:w))
+  InverseFunctionalObjectProperty(:r)
+  FunctionalObjectProperty(:f)
+  SubObjectPropertyOf(:w ObjectInverseOf(:f))
+  SubClassOf(:Q ObjectSomeValuesFrom(:p :P))
+  SubClassOf(:P ObjectIntersectionOf(ObjectSomeValuesFrom(:r :C) ObjectSomeValuesFrom(:f :D)))
+  SubClassOf(:C ObjectUnionOf(
+    ObjectIntersectionOf(:A1 ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectIntersectionOf(:K ObjectAllValuesFrom(:f :B))))
+    ObjectIntersectionOf(:A2 ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectIntersectionOf(:K ObjectAllValuesFrom(:f :B))))
+  ))
+  SubClassOf(:Z ObjectIntersectionOf(ObjectSomeValuesFrom(:w :P) ObjectComplementOf(:B)))
+)
+"#;
+    let ans = assert_modes_match("minor1_invfunc_leaf", ofn);
+    assert!(ans.consistent);
+    assert!(ans.unsat.contains(":Z"));
+    assert!(ans.subs.contains(&(":P".into(), ":K".into())));
+}
