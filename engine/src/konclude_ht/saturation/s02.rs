@@ -2234,6 +2234,11 @@ impl SaturationTaskHandleAlgorithm {
                 }
             }
         }
+        self.inherit_predecessor_merged_extensions_from(
+            indi_proc_sat_node,
+            copy_from_indi_proc_sat_node,
+            calc_alg_context,
+        );
     }
 
     /// Port of `getCorrectedNode` (.cpp 6461–6470).
