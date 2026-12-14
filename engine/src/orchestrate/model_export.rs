@@ -1001,9 +1001,8 @@ fn apply_post_hooks(
                             idx.get(&probe).copied()
                         })
                         .ok_or_else(|| {
-                            format!(
-                                "inert-role ABox model export missing witness for probe {probe}"
-                            )
+                            "inert-role ABox model export missing witness for an internal ABox consistency probe"
+                                .to_string()
                         })?;
                     probe_cache.insert(probe.clone(), found);
                     found
@@ -2269,7 +2268,10 @@ fn try_bridge_raw_model(
         return Err("ht-bridge model export declines SWRL rules".to_string());
     }
     let has_cards = !ht_input.cardinalities.is_empty();
-    let named_set: HashSet<String> = ht_meta.named.iter().cloned().collect();
+    let mut named_set: HashSet<String> = ht_meta.named.iter().cloned().collect();
+    if ht_meta.profile.inert_role_abox_probe_candidate {
+        named_set.extend(ht_meta.asserted_classes.iter().cloned());
+    }
     let bridge_clauses = super::race::native_nominal_bridge_clauses(
         &ht_input.clauses,
         &ht_input.nominal_abox,
@@ -2614,8 +2616,12 @@ fn write_model<W: Write>(
         classes.sort();
         classes.dedup();
         let context = &raw.contexts[i];
+        let anonymized_context;
         let context_str = if source.contains(context.as_str()) {
             iri_ref!(context)
+        } else if crate::calc::is_abox_probe_concept(context.as_str()) {
+            anonymized_context = format!("__ctx_{i}");
+            anonymized_context.as_str()
         } else {
             context.as_str()
         };
@@ -2785,8 +2791,12 @@ fn write_model<W: Write>(
             classes.sort();
             classes.dedup();
             let context = &raw.contexts[i];
+            let anonymized_context;
             let context_str = if source.contains(context.as_str()) {
                 iri_ref!(context)
+            } else if crate::calc::is_abox_probe_concept(context.as_str()) {
+                anonymized_context = format!("__ctx_{i}");
+                anonymized_context.as_str()
             } else {
                 context.as_str()
             };
