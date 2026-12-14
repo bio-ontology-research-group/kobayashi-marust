@@ -875,31 +875,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
 
                 if needs_restriction_test {
-                    // B4b: a single parent `v` witnesses at most one `role`-successor
-                    // of `w`, so it satisfies `≥m role.C` on its own only when `m == 1`
-                    // (a45 MINOR-4; prevents prematurely clearing `≥m` for `m >= 2`).
-                    let mut restriction_holds = false;
-                    if cardinality == 1
-                        && self.has_individuals_link(
-                            &mut w_node,
-                            &mut v_node,
-                            role,
-                            false,
-                            calc_alg_context,
-                        )
-                        && self.contains_individual_node_concepts_label_negated(
-                            v_con_set,
-                            &op_linker,
-                            negate_ops,
-                            calc_alg_context,
-                        )
-                    {
-                        restriction_holds = true;
-                    }
+                    // B4b + B4a: a single parent `v` connected via `role` and
+                    // satisfying the qualification witnesses at most 1 of `w`'s
+                    // `≥m role.C` successors (a45 MINOR-4). When `m <= 1`, `v`
+                    // discharges the restriction directly; when `m > 1`, `v`
+                    // seeds `min_role_cardinality = 1` (and `v` is excluded from
+                    // B4a below so a nominal parent is never double-counted),
+                    // preserving both soundness for `m >= 2` and termination on
+                    // symmetric/inverse `≥2` cycles.
+                    let parent_witnesses_one = self.has_individuals_link(
+                        &mut w_node,
+                        &mut v_node,
+                        role,
+                        false,
+                        calc_alg_context,
+                    ) && self.contains_individual_node_concepts_label_negated(
+                        v_con_set,
+                        &op_linker,
+                        negate_ops,
+                        calc_alg_context,
+                    );
+                    let restriction_holds = parent_witnesses_one && cardinality <= 1;
                     if !restriction_holds {
                         // B4a
-                        // w' needs m role-successors.
-                        let mut min_role_cardinality: Cint64 = 0;
+                        // w' needs m role-successors (counting `v` once if `parent_witnesses_one`).
+                        let mut min_role_cardinality: Cint64 = Cint64::from(parent_witnesses_one);
                         let mut counted_self = false;
                         let mut nominal_guard_rejected = false;
                         if w_pred_succ_hash.is_some() {
@@ -919,6 +919,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     succ_link,
                                     calc_alg_context,
                                 );
+                                if parent_witnesses_one && succ_indi == v_node {
+                                    continue;
+                                }
                                 // Konclude removes the link to a node that
                                 // merged away and keeps or creates one link
                                 // to its merge target instead

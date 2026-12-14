@@ -1078,4 +1078,21 @@ Ontology(<http://example.org/a45m4#opt_b4b_card2>
     let ans = assert_modes_match("a45_minor4_b4b_card2", ofn);
     assert!(ans.consistent);
     assert!(ans.unsat.contains(":Z"));
+
+    // Symmetric role + `=2` must still terminate via OPT blocking (parent `v`
+    // contributes 1 + blocker `w'`'s child contributes 1 = 2).
+    let sym_eq2 = r#"
+Prefix(:=<http://example.org/a45m4#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a45m4#opt_b4b_sym_eq2>
+  Declaration(Class(:A)) Declaration(Class(:Z))
+  Declaration(ObjectProperty(:p))
+  SymmetricObjectProperty(:p)
+  SubClassOf(:A ObjectExactCardinality(2 :p :A))
+  SubClassOf(:Z ObjectSomeValuesFrom(:p :A))
+)
+"#;
+    let ans_sym = assert_modes_match("a45_minor4_sym_eq2", sym_eq2);
+    assert!(ans_sym.consistent);
+    assert!(!ans_sym.unsat.contains(":Z"));
 }
