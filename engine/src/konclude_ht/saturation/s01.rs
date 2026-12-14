@@ -309,6 +309,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.insufficient_eqcand_count = 0;
             self.insufficient_value_count = 0;
             self.insufficient_nominal_count = 0;
+            self.predecessor_merged_extension_records.clear();
 
             self.cached_completion_graph_loaded = false; // 284
             self.representative_data_loaded = false; // 285
@@ -1439,6 +1440,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
+        self.verify_predecessor_merged_extension_copy_dependents(calc_alg_context);
         let mut completed_individual_count: Cint64 = 0; // 762
         if calc_alg_context
             .processing_data_box()

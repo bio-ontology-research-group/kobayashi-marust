@@ -288,6 +288,17 @@ pub struct SaturationTaskHandleAlgorithm {
     /// may reopen after `check_critical_concepts_for_node` and late copies may
     /// inherit already-tested critical concepts.
     pub track_critical_concepts: bool,
+    /// Records `(origin_anc, inv_creation_role, succ_node, req_count)` for
+    /// genuinely new predecessor-merge extension links installed on `origin_anc`.
+    /// Verified in a single linear post-fixpoint pass so copy-dependents that
+    /// independently acquired the same active link stay sufficient while any
+    /// copy-dependent missing it is conservatively marked insufficient.
+    pub predecessor_merged_extension_records: Vec<(
+        super::super::process::SatNodeId,
+        super::super::model::RoleId,
+        super::super::process::SatNodeId,
+        Cint64,
+    )>,
     /// Summary flags of critical concept classes observed during this pass, so
     /// post-reopen end-of-fixpoint re-verification skips untouched classes and
     /// nodes in O(1) without per-node allocation.
@@ -464,6 +475,7 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_probe_nodes: Default::default(),
             or_lookahead_deep_probes: Default::default(),
             track_critical_concepts: false,
+            predecessor_merged_extension_records: Vec::new(),
             has_critical_atmost: false,
             has_critical_data_atmost: false,
             has_critical_zero_atmost: false,

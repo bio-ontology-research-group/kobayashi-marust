@@ -330,11 +330,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         target: anc_sat_node,
                         negated: false,
                     });
-                self.mark_insufficient_if_source_has_predecessor_merged_extension(
-                    anc_sat_node,
-                    succ_sat_node,
-                    calc_alg_context,
-                );
                 self.preprocess_resolved_individual_node(anc_sat_node, calc_alg_context);
             }
 
@@ -482,8 +477,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 );
                             }
                             if !already_covered_by_own_link {
-                                self.mark_predecessor_merged_extension_on_node(
+                                self.record_predecessor_merged_extension_on_node(
                                     anc_sat_node,
+                                    inv_creation_role,
+                                    *indi_proc_sat_node,
+                                    anc_succ_count,
                                     calc_alg_context,
                                 );
                             }
@@ -632,78 +630,94 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     }
 
     /// Record that `origin_sat_node` received a genuinely new predecessor-merge
-    /// extension link (not already present as a non-extension link from its own
-    /// label/assertions) and conservatively mark every copy-dependent node
-    /// `INDSATFLAGINSUFFICIENT`.
+    /// extension link `(inv_role, succ_node, req_count)` not already present in
+    /// its own `linked_role_successor_hash`.
     ///
-    /// A copy-dependent `D` (`D ⊑ origin_sat_node`) inherits `origin_sat_node`'s
-    /// concept label but not its structural predecessor-merge extension edges.
-    /// Marking `D` `INDSATFLAGINSUFFICIENT` (which `update_direct_adding_individual_status_flags`
-    /// propagates to transitive copy-dependents and indirect ancestors in O(|V| + |E_copy|))
-    /// preserves completeness while avoiding cyclic extension/backward-link replay
-    /// and copy-node blow-up (a45 BLOCKER-2).
-    pub(super) fn mark_predecessor_merged_extension_on_node(
+    /// Sets `has_predecessor_merged_extension_link` immediately so merge/exemption
+    /// rules treat `origin_sat_node` conservatively during saturation, and queues
+    /// `(origin_sat_node, inv_role, succ_node, req_count)` for the single linear
+    /// post-fixpoint copy-dependent check in `verify_predecessor_merged_extension_copy_dependents`.
+    pub(super) fn record_predecessor_merged_extension_on_node(
         &mut self,
         origin_sat_node: SatNodeId,
+        inv_role: RoleId,
+        succ_node: SatNodeId,
+        req_count: Cint64,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if origin_sat_node.is_none() {
+        if origin_sat_node.is_none() || inv_role.is_none() || succ_node.is_none() {
             return;
         }
         let origin_linked = calc_alg_context
             .process_context_mut()
             .sat_node_ext_linked_role_successor_hash(origin_sat_node, true);
         if origin_linked.is_some() {
-            let already = {
-                let h = calc_alg_context
-                    .process_context_mut()
-                    .linked_role_sat_succ_hash_mut(origin_linked);
-                let prev = h.has_predecessor_merged_extension_link;
-                h.has_predecessor_merged_extension_link = true;
-                prev
-            };
-            let _ = already;
+            calc_alg_context
+                .process_context_mut()
+                .linked_role_sat_succ_hash_mut(origin_linked)
+                .has_predecessor_merged_extension_link = true;
         }
-        let deps: Vec<SatNodeId> = calc_alg_context
-            .process_context()
-            .sat_node(origin_sat_node)
-            .get_copy_depending_individual_node_linker()
-            .iter()
-            .filter(|l| l.target.is_some())
-            .map(|l| l.target)
-            .collect();
-        for dep in deps {
-            self.update_direct_adding_individual_status_flags(
-                dep,
-                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                calc_alg_context,
-            );
-            self.set_insufficient_node_occured(calc_alg_context);
-        }
+        self.predecessor_merged_extension_records
+            .push((origin_sat_node, inv_role, succ_node, req_count));
     }
 
-    /// Conservatively mark `target_sat_node` `INDSATFLAGINSUFFICIENT` when it
-    /// becomes copy-dependent on a `source_sat_node` that carries a genuinely new
-    /// predecessor-merge extension link.
-    pub(super) fn mark_insufficient_if_source_has_predecessor_merged_extension(
+    /// Single linear post-fixpoint verification pass (zero new nodes, zero cycles):
+    /// for every recorded predecessor-merge extension `(origin, inv_role, succ, count)`,
+    /// check every direct copy-dependent `dep` of `origin`. If `dep` already holds
+    /// an active `(inv_role, succ)` link at `succ_count >= count` (e.g. because
+    /// saturation also applied the same merge directly to `dep`, as in `ore_ont_9724`),
+    /// `dep` stays sufficient; otherwise mark `dep` `INDSATFLAGINSUFFICIENT`
+    /// (which propagates to transitive copy-dependents and indirect ancestors).
+    pub(super) fn verify_predecessor_merged_extension_copy_dependents(
         &mut self,
-        target_sat_node: SatNodeId,
-        source_sat_node: SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if target_sat_node.is_none()
-            || source_sat_node.is_none()
-            || target_sat_node == source_sat_node
-        {
+        if self.predecessor_merged_extension_records.is_empty() {
             return;
         }
-        if self.has_predecessor_merged_extension_link(source_sat_node, calc_alg_context) {
-            self.update_direct_adding_individual_status_flags(
-                target_sat_node,
-                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                calc_alg_context,
-            );
-            self.set_insufficient_node_occured(calc_alg_context);
+        let records = std::mem::take(&mut self.predecessor_merged_extension_records);
+        for (origin, inv_role, succ_node, req_count) in records {
+            let deps: Vec<SatNodeId> = calc_alg_context
+                .process_context()
+                .sat_node(origin)
+                .get_copy_depending_individual_node_linker()
+                .iter()
+                .filter(|l| l.target.is_some() && l.target != origin)
+                .map(|l| l.target)
+                .collect();
+            for dep in deps {
+                let already_flagged = {
+                    let f = calc_alg_context
+                        .process_context()
+                        .sat_node(dep)
+                        .indirect_status_flags;
+                    f.has_insufficient_flag() || f.has_clashed_flag()
+                };
+                if already_flagged {
+                    continue;
+                }
+                let dep_linked = calc_alg_context
+                    .process_context_mut()
+                    .sat_node_ext_linked_role_successor_hash(dep, false);
+                let covered = dep_linked.is_some()
+                    && calc_alg_context
+                        .process_context()
+                        .linked_role_successor_hash_has_active_linked_successor(
+                            dep_linked,
+                            inv_role,
+                            succ_node,
+                            None,
+                            req_count,
+                        );
+                if !covered {
+                    self.update_direct_adding_individual_status_flags(
+                        dep,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                    self.set_insufficient_node_occured(calc_alg_context);
+                }
+            }
         }
     }
 
@@ -4875,37 +4889,69 @@ mod tests {
         let mut algo = SaturationTaskHandleAlgorithm::new();
         let mut ctx = CalculationAlgorithmContextBase::new();
 
+        let inv_role = make_role(&mut ctx, 391);
         let origin = ctx
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(1));
-        let existing_dep = ctx
+        let missing_dep = ctx
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(2));
-        let future_dep = ctx
+        let covered_dep = ctx
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(3));
+        let succ = ctx
+            .process_context_mut()
+            .alloc_sat_node(IndividualSaturationProcessNode::new(4));
         ctx.process_context_mut()
             .sat_node_mut(origin)
             .set_individual_id(1)
             .add_copy_depending_individual_node_linker(NegLink {
-                target: existing_dep,
+                target: missing_dep,
+                negated: true,
+            })
+            .add_copy_depending_individual_node_linker(NegLink {
+                target: covered_dep,
                 negated: true,
             });
         ctx.process_context_mut()
-            .sat_node_mut(existing_dep)
+            .sat_node_mut(missing_dep)
             .set_individual_id(2);
         ctx.process_context_mut()
-            .sat_node_mut(future_dep)
+            .sat_node_mut(covered_dep)
             .set_individual_id(3);
+        ctx.process_context_mut()
+            .sat_node_mut(succ)
+            .set_individual_id(4);
 
-        algo.mark_predecessor_merged_extension_on_node(origin, &mut ctx);
+        // `covered_dep` independently obtained the active `(inv_role, succ, 1)` link.
+        let covered_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(covered_dep, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(
+                covered_hash,
+                inv_role,
+                succ,
+                inv_role,
+                1,
+            );
+
+        algo.record_predecessor_merged_extension_on_node(origin, inv_role, succ, 1, &mut ctx);
         assert!(algo.has_predecessor_merged_extension_link(origin, &ctx));
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
         assert!(
             ctx.process_context()
-                .sat_node(existing_dep)
+                .sat_node(missing_dep)
                 .direct_status_flags
                 .has_insufficient_flag(),
-            "existing copy-dependent must be marked INSUFFICIENT"
+            "copy-dependent missing the predecessor-merged link must be marked INSUFFICIENT"
+        );
+        assert!(
+            !ctx.process_context()
+                .sat_node(covered_dep)
+                .direct_status_flags
+                .has_insufficient_flag(),
+            "copy-dependent already holding active (inv_role, succ, 1) stays sufficient"
         );
         assert!(
             !ctx.process_context()
@@ -4913,17 +4959,6 @@ mod tests {
                 .direct_status_flags
                 .has_insufficient_flag(),
             "origin itself keeps its own extension link and stays sufficient"
-        );
-
-        algo.mark_insufficient_if_source_has_predecessor_merged_extension(
-            future_dep, origin, &mut ctx,
-        );
-        assert!(
-            ctx.process_context()
-                .sat_node(future_dep)
-                .direct_status_flags
-                .has_insufficient_flag(),
-            "future copy-dependent must be marked INSUFFICIENT"
         );
     }
 
@@ -5496,7 +5531,7 @@ mod tests {
         let s_sup = make_succ_data(&mut ctx, n_sup, 1, role);
         assert!(algo.is_individual_successor_link_cardinality_mergeable(s_sub, s_sup, &mut ctx));
 
-        algo.mark_predecessor_merged_extension_on_node(n_sub, &mut ctx);
+        algo.record_predecessor_merged_extension_on_node(n_sub, role, n_sup, 1, &mut ctx);
         assert!(
             !algo.is_individual_successor_link_cardinality_mergeable(s_sub, s_sup, &mut ctx),
             "node carrying structural predecessor-merged extension link must not be cardinality-merged"

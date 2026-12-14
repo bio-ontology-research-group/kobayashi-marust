@@ -2201,11 +2201,6 @@ impl SaturationTaskHandleAlgorithm {
                 }
             }
         }
-        self.mark_insufficient_if_source_has_predecessor_merged_extension(
-            indi_proc_sat_node,
-            copy_from_indi_proc_sat_node,
-            calc_alg_context,
-        );
         // KM-BRIDGE: if `copy_from` already popped a value singleton before
         // being copied, that singleton is copied into `indi_proc_sat_node`'s
         // label without being re-queued for `s03`. Track the copy as a carrier
