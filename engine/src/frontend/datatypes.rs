@@ -3104,6 +3104,17 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             (Val::Float64(_), Some("double")) => Some("double"),
             (Val::Uri(_), Some("anyURI")) => Some("anyURI"),
             (Val::Xml(_), Some("XMLLiteral")) => Some("XMLLiteral"),
+            (Val::DateTime(_), Some("dateTimeStamp")) => Some("dateTime"),
+            // Bounded/signed/unsigned integer-subtype literals whose lexical
+            // form and value bounds pass `exact_swrl_integer` (mirrors the
+            // integer branch in `bridge_exact_atomic_family`).
+            (
+                Val::Num(value),
+                Some(
+                    "long" | "short" | "byte" | "nonPositiveInteger" | "negativeInteger"
+                        | "unsignedLong" | "unsignedInt" | "unsignedShort" | "unsignedByte",
+                ),
+            ) if value.is_integer() && exact_swrl_integer(literal).is_some() => Some("integer"),
             // Language-tagged literals (`"s"@lang` and `"s@lang"^^rdf:PlainLiteral`)
             // lie in `rdf:PlainLiteral` outside `xsd:string`; untagged
             // `"s@"^^rdf:PlainLiteral` denotes the `xsd:string` value `s`.
@@ -3160,6 +3171,27 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
         DRange::Named(datatype) if datatype.kind == "anyURI" => Some("anyURI"),
         DRange::Named(datatype) if datatype.kind == "XMLLiteral" => Some("XMLLiteral"),
         DRange::Named(datatype) if datatype.kind == "double" => Some("double"),
+        // Binary datatypes (OWL 2 §4.5): infinite value spaces, pairwise
+        // disjoint from each other and from every other datatype family.
+        // Their literals stay outside the exact map (fail closed).
+        DRange::Named(datatype) if datatype.kind == "hexBinary" => Some("hexBinary"),
+        DRange::Named(datatype) if datatype.kind == "base64Binary" => Some("base64Binary"),
+        // `xsd:dateTimeStamp` ⊂ `xsd:dateTime` (OWL 2 §4.7): both infinite with
+        // an infinite untimezoned difference and decided literal membership.
+        DRange::Named(datatype) if datatype.kind == "dateTimeStamp" => Some("dateTime"),
+        // XSD derived string chain below `xsd:string`: `language ⊂ NCName ⊂
+        // Name ⊂ NMTOKEN ⊂ token ⊂ normalizedString ⊂ string`, where every
+        // step difference is infinite and pairwise subsumption is decided.
+        // (`rdf:PlainLiteral` remains outside this map as tested; non-ASCII
+        // literal membership stays undecided and fails closed in
+        // `tbox_extension_evidence_exact`.)
+        DRange::Named(datatype)
+            if datatype.part == Partition::Strings
+                && datatype.kind != "PlainLiteral"
+                && string_chain_rank(datatype.kind).is_some() =>
+        {
+            Some("string")
+        }
         // Every bounded/unbounded numeric-tower datatype of the map (`real`,
         // `rational`, `long`, `short`, `unsignedInt`, `negativeInteger`, ...):
         // decided by `bridge_decimal_cells_realizable`.
@@ -3187,7 +3219,8 @@ pub(crate) fn bridge_exact_complement_operand(name: &str) -> Option<String> {
         }
     }
     matches!(bridge_tbox_atomic_family(&operand),
-        Some("decimal" | "float" | "double" | "string" | "boolean" | "dateTime" | "XMLLiteral"))
+        Some("decimal" | "float" | "double" | "string" | "boolean" | "dateTime" | "XMLLiteral"
+            | "hexBinary" | "base64Binary"))
         .then_some(operand)
 }
 
@@ -4076,7 +4109,18 @@ impl ParsedBridgeValue {
                     | Val::Xml(_),
                 _,
             ) | (Val::Str(_, Some(_)), None | Some("rdf:PlainLiteral"))
-                | (Val::Str(_, None), Some("rdf:PlainLiteral"))
+                | (
+                    Val::Str(_, None),
+                    Some(
+                        "rdf:PlainLiteral"
+                            | "normalizedString"
+                            | "token"
+                            | "language"
+                            | "Name"
+                            | "NCName"
+                            | "NMTOKEN",
+                    ),
+                )
         );
         let exact_ok = match (&value, builtin) {
             (Val::Bool(_), Some("boolean")) => true,
@@ -6762,5 +6806,6 @@ mod decimal_cell_cover_tests {
 pub(crate) mod numeric_cells;
 pub(crate) mod time;
 pub(crate) mod extent;
+pub(crate) mod simplify;
 pub(crate) mod vocabulary;
 pub(crate) mod strlang;
