@@ -58,6 +58,7 @@ impl<'a> RawRbox<'a> {
                 | "SymmetricObjectProperty"
                 | "ReflexiveObjectProperty"
                 | "IrreflexiveObjectProperty"
+                | "FunctionalObjectProperty"
                 | "InverseFunctionalObjectProperty"
                 | "AsymmetricObjectProperty"
                 | "DisjointObjectProperties"
@@ -352,21 +353,24 @@ pub fn rbox_node(reg: &mut IriRegistry, node: &Node, out: &mut Vec<RboxRecord>) 
                 }
             }
             "SymmetricObjectProperty" => {
-                let r = plain_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
+                // `Symmetric(r⁻)` is identical to `Symmetric(r)`.
+                let r = base_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
                 out.push(RboxRecord::Fenced("symmetric-role".to_string(), r));
             }
             "ReflexiveObjectProperty" => {
                 // Reflexive roles are EL++ and handled natively by the EL
                 // completion (self-edge seeding), so this record is EL-safe (see
                 // `el_rbox_safe`). The frontend still emits the `[] -> R(x,x)`
-                // fact that carries the semantics.
-                let r = plain_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
+                // fact that carries the semantics. `Reflexive(r⁻)` is identical
+                // to `Reflexive(r)`.
+                let r = base_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
                 out.push(RboxRecord::Fenced("reflexivity".to_string(), r));
             }
             "IrreflexiveObjectProperty" => {
                 // Irreflexivity is the negative constraint `R(x,x) -> ⊥`, which EL
                 // completion cannot express; keep it fenced to the CB engine.
-                let r = plain_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
+                // `Irreflexive(r⁻)` is identical to `Irreflexive(r)`.
+                let r = base_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
                 out.push(RboxRecord::Fenced("irreflexivity".to_string(), r));
             }
             "FunctionalObjectProperty" => {
@@ -378,8 +382,13 @@ pub fn rbox_node(reg: &mut IriRegistry, node: &Node, out: &mut Vec<RboxRecord>) 
                 }
             }
             "InverseFunctionalObjectProperty" => {
-                let r = plain_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
-                out.push(RboxRecord::Fenced("inverse-functional".to_string(), r));
+                // `InverseFunctional(r⁻)` is `Functional(r)`, which is
+                // in-fragment for SHQ and not fenced; only a named role is
+                // inverse-functional.
+                if args[0].head() != Some("ObjectInverseOf") {
+                    let r = plain_role(reg, args[0]).unwrap_or_else(|| format!("{:?}", args[0]));
+                    out.push(RboxRecord::Fenced("inverse-functional".to_string(), r));
+                }
             }
             "AsymmetricObjectProperty" | "DisjointObjectProperties" => {
                 out.push(RboxRecord::Fenced(
@@ -500,5 +509,60 @@ mod tests {
             registry_bytes(&retained_registry),
             registry_bytes(&legacy_registry)
         );
+    }
+
+    #[test]
+    fn inverse_role_characteristics_normalize_to_base_role_records() {
+        let _test_env = crate::test_env::read();
+        let inv_text = "Ontology(\
+            TransitiveObjectProperty(ObjectInverseOf(<http://ex.org#t>)) \
+            SymmetricObjectProperty(ObjectInverseOf(<http://ex.org#s>)) \
+            ReflexiveObjectProperty(ObjectInverseOf(<http://ex.org#r>)) \
+            IrreflexiveObjectProperty(ObjectInverseOf(<http://ex.org#ir>)) \
+            FunctionalObjectProperty(ObjectInverseOf(<http://ex.org#ifn>)) \
+            InverseFunctionalObjectProperty(ObjectInverseOf(<http://ex.org#fn>)))";
+        let plain_text = "Ontology(\
+            TransitiveObjectProperty(<http://ex.org#t>) \
+            SymmetricObjectProperty(<http://ex.org#s>) \
+            ReflexiveObjectProperty(<http://ex.org#r>) \
+            IrreflexiveObjectProperty(<http://ex.org#ir>) \
+            InverseFunctionalObjectProperty(<http://ex.org#ifn>) \
+            FunctionalObjectProperty(<http://ex.org#fn>))";
+
+        let collect_retained = |text: &str| {
+            let mut reg = IriRegistry::new();
+            let mut raw = RawRbox::default();
+            parse::parse_axioms_observed(&mut reg, text, |node| raw.observe(node)).unwrap();
+            raw.resolve(&mut reg)
+                .into_iter()
+                .map(|r| to_row(&r))
+                .collect::<Vec<_>>()
+        };
+        let collect_direct = |text: &str| {
+            let mut reg = IriRegistry::new();
+            parse::parse_axioms(&mut reg, text).unwrap();
+            let mut recs = Vec::new();
+            parse::for_each_ontology_child(text, |node| {
+                rbox_node(&mut reg, node, &mut recs);
+                Ok(())
+            })
+            .unwrap();
+            recs.into_iter().map(|r| to_row(&r)).collect::<Vec<_>>()
+        };
+
+        let inv_retained = collect_retained(inv_text);
+        let inv_direct = collect_direct(inv_text);
+        let plain_retained = collect_retained(plain_text);
+        assert_eq!(inv_retained, inv_direct);
+        assert_eq!(inv_retained, plain_retained);
+        assert!(inv_retained.contains(&vec!["fenced".into(), "reflexivity".into(), "r".into()]));
+        assert!(inv_retained.contains(&vec!["fenced".into(), "symmetric-role".into(), "s".into()]));
+        assert!(inv_retained.contains(&vec!["fenced".into(), "irreflexivity".into(), "ir".into()]));
+        assert!(inv_retained.contains(&vec![
+            "fenced".into(),
+            "inverse-functional".into(),
+            "ifn".into()
+        ]));
+        assert!(!inv_retained.iter().any(|row| row.iter().any(|s| s.contains("ObjectInverseOf"))));
     }
 }

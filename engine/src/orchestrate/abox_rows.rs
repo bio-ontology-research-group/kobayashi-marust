@@ -906,16 +906,28 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
-            "IrreflexiveObjectProperty" if !plain.is_empty() => {
-                if let Some(r) = plain[0].as_atom() {
+            "IrreflexiveObjectProperty" if !plain.is_empty() => match plain[0] {
+                Node::Atom(r) => {
                     irrefl_roles.insert(resolve_role_short(r));
                 }
-            }
-            "AsymmetricObjectProperty" if !plain.is_empty() => {
-                if let Some(r) = plain[0].as_atom() {
+                Node::List("ObjectInverseOf", r_args) => {
+                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                        irrefl_roles.insert(resolve_role_short(r));
+                    }
+                }
+                _ => {}
+            },
+            "AsymmetricObjectProperty" if !plain.is_empty() => match plain[0] {
+                Node::Atom(r) => {
                     asym_roles.insert(resolve_role_short(r));
                 }
-            }
+                Node::List("ObjectInverseOf", r_args) => {
+                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                        asym_roles.insert(resolve_role_short(r));
+                    }
+                }
+                _ => {}
+            },
             "DisjointObjectProperties" if plain.len() >= 2 => {
                 let grp: Vec<String> = plain
                     .iter()
@@ -4850,8 +4862,9 @@ impl ExcursionSpec {
                 }
                 "ObjectHasSelf" if !plain.is_empty() => {
                     if let Some(r) = signed(plain[0], role_short) {
-                        input.self_roles.insert(r.clone());
-                        input.named_roles.insert(r);
+                        let base = r.strip_prefix("__inv__").unwrap_or(&r).to_string();
+                        input.self_roles.insert(base.clone());
+                        input.named_roles.insert(base);
                     }
                 }
                 "ObjectOneOf" => {
@@ -4873,8 +4886,9 @@ impl ExcursionSpec {
                 }
                 "ReflexiveObjectProperty" if !plain.is_empty() => {
                     if let Some(r) = signed(plain[0], role_short) {
-                        input.self_roles.insert(r.clone());
-                        input.named_roles.insert(r);
+                        let base = r.strip_prefix("__inv__").unwrap_or(&r).to_string();
+                        input.self_roles.insert(base.clone());
+                        input.named_roles.insert(base);
                     }
                 }
                 "ClassAssertion" => {
