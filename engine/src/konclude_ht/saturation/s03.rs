@@ -725,7 +725,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         target: *process_indi,
                                         negated: false,
                                     });
-                                self.inherit_predecessor_merged_extensions_from(
+                                self.mark_insufficient_if_source_has_predecessor_merged_extension(
                                     *process_indi,
                                     disjunction_node,
                                     calc_alg_context,

@@ -1248,10 +1248,13 @@ pub struct LinkedRoleSaturationSuccessorHash {
     pub last_examined_con_des: ConceptSaturationDescriptorId,
     /// `mLastExaminedRoleAssLinker` (`CSaturationSuccessorRoleAssertionLinker*`, opaque).
     pub last_examined_role_ass_linker: Cint64,
-    /// Predecessor-merge extension successors `(inv_creation_role, succ_node, min_count)`
-    /// installed via `create_ancestor_successor_merging_extension`, tracked so
-    /// copy-dependent nodes inherit them on copy and on later updates.
-    pub predecessor_merged_extension_links: Vec<(RoleId, SatNodeId, Cint64)>,
+    /// True once `create_ancestor_successor_merging_extension` has installed a
+    /// genuinely new predecessor-merge extension link on this node (not already
+    /// covered by a non-extension link from this node's own label/assertions).
+    /// Copy-dependent nodes do not receive those structural extension links, so
+    /// any existing or future copy-dependent of a flagged node is conservatively
+    /// marked `INDSATFLAGINSUFFICIENT` (monotone O(|V| + |E_copy|)).
+    pub has_predecessor_merged_extension_link: bool,
 }
 
 impl Default for LinkedRoleSaturationSuccessorHash {
@@ -1260,7 +1263,7 @@ impl Default for LinkedRoleSaturationSuccessorHash {
             role_succ_data_hash: SaturationRoleIdMap::default(),
             last_examined_con_des: ConceptSaturationDescriptorId::NONE,
             last_examined_role_ass_linker: INVALID,
-            predecessor_merged_extension_links: Vec::new(),
+            has_predecessor_merged_extension_link: false,
         }
     }
 }
@@ -1275,7 +1278,7 @@ impl LinkedRoleSaturationSuccessorHash {
         self.role_succ_data_hash.clear();
         self.last_examined_con_des = ConceptSaturationDescriptorId::NONE;
         self.last_examined_role_ass_linker = INVALID;
-        self.predecessor_merged_extension_links.clear();
+        self.has_predecessor_merged_extension_link = false;
         self
     }
     /// Port of `copyRoleSuccessorHash` (copy-construct the per-test state).
@@ -1286,42 +1289,8 @@ impl LinkedRoleSaturationSuccessorHash {
         self.role_succ_data_hash = copy.role_succ_data_hash.clone();
         self.last_examined_con_des = copy.last_examined_con_des;
         self.last_examined_role_ass_linker = copy.last_examined_role_ass_linker;
-        self.predecessor_merged_extension_links = copy.predecessor_merged_extension_links.clone();
+        self.has_predecessor_merged_extension_link = copy.has_predecessor_merged_extension_link;
         self
-    }
-    /// Record `(inv_creation_role, succ_node, count)` monotonically. Returns
-    /// `(previous_count, changed)` where `changed` is `true` iff the pair was
-    /// newly inserted or its count increased.
-    pub fn record_predecessor_merged_extension_link_prev(
-        &mut self,
-        inv_creation_role: RoleId,
-        succ_node: SatNodeId,
-        count: Cint64,
-    ) -> (Cint64, bool) {
-        for entry in &mut self.predecessor_merged_extension_links {
-            if entry.0 == inv_creation_role && entry.1 == succ_node {
-                let prev = entry.2;
-                if prev < count {
-                    entry.2 = count;
-                    return (prev, true);
-                }
-                return (prev, false);
-            }
-        }
-        self.predecessor_merged_extension_links
-            .push((inv_creation_role, succ_node, count));
-        (0, true)
-    }
-    /// Record `(inv_creation_role, succ_node, count)` monotonically. Returns `true`
-    /// iff the pair was newly inserted or its count increased.
-    pub fn record_predecessor_merged_extension_link(
-        &mut self,
-        inv_creation_role: RoleId,
-        succ_node: SatNodeId,
-        count: Cint64,
-    ) -> bool {
-        self.record_predecessor_merged_extension_link_prev(inv_creation_role, succ_node, count)
-            .1
     }
     /// Port of `getLinkedRoleSuccessorHash` (`return &mRoleSuccDataHash`).
     pub fn get_linked_role_successor_hash(

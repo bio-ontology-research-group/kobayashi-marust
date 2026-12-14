@@ -2201,7 +2201,7 @@ impl SaturationTaskHandleAlgorithm {
                 }
             }
         }
-        self.inherit_predecessor_merged_extensions_from(
+        self.mark_insufficient_if_source_has_predecessor_merged_extension(
             indi_proc_sat_node,
             copy_from_indi_proc_sat_node,
             calc_alg_context,
