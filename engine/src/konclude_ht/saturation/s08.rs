@@ -587,6 +587,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         target_sat_node: SatNodeId,
         inv_creation_role: RoleId,
         pos_super_roles: &[RoleId],
+        neg_super_roles: &[RoleId],
         succ_sat_node: SatNodeId,
         anc_succ_count: Cint64,
         force_queue_extension: bool,
@@ -605,10 +606,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if linked_succ_hash.is_none() {
             return false;
         }
-        let changed = calc_alg_context
+        let (prev_count, changed) = calc_alg_context
             .process_context_mut()
             .linked_role_sat_succ_hash_mut(linked_succ_hash)
-            .record_predecessor_merged_extension_link(
+            .record_predecessor_merged_extension_link_prev(
                 inv_creation_role,
                 succ_sat_node,
                 anc_succ_count,
@@ -672,6 +673,38 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
         }
+        // Mirror `create_ancestor_successor_merging_extension` for negated
+        // super-roles so copy-dependents also have direct backward-propagation
+        // links on `succ_sat_node` (guarded by `prev_count == 0` against
+        // duplicate link installation).
+        for &creation_super_role in neg_super_roles {
+            if prev_count == 0 {
+                let mut back_prop_link = BackwardSaturationPropagationLink::new();
+                back_prop_link.init_backward_propagation_link(
+                    target_sat_node,
+                    creation_super_role,
+                );
+                let back_prop_link = calc_alg_context
+                    .process_context_mut()
+                    .alloc_backward_sat_prop_link(back_prop_link);
+                self.install_backward_propagation_link(
+                    target_sat_node,
+                    succ_sat_node,
+                    creation_super_role,
+                    back_prop_link,
+                    true,
+                    false,
+                    calc_alg_context,
+                );
+            } else {
+                self.record_predecessor_merge_recheck(
+                    succ_sat_node,
+                    creation_super_role,
+                    target_sat_node,
+                    calc_alg_context,
+                );
+            }
+        }
         self.register_multiple_cardinality_successor_link(
             target_sat_node,
             succ_sat_node,
@@ -733,12 +766,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         {
             return;
         }
-        let pos_super_roles: Vec<RoleId> =
-            Self::saturation_indirect_super_roles(inv_creation_role, calc_alg_context)
-                .into_iter()
-                .filter(|link| !link.negated)
-                .map(|link| link.target)
-                .collect();
+        let mut pos_super_roles: Vec<RoleId> = Vec::new();
+        let mut neg_super_roles: Vec<RoleId> = Vec::new();
+        for link in Self::saturation_indirect_super_roles(inv_creation_role, calc_alg_context) {
+            if !link.negated {
+                pos_super_roles.push(link.target);
+            } else {
+                neg_super_roles.push(link.target);
+            }
+        }
         let mut visited: crate::fxhash::FxHashSet<SatNodeId> =
             crate::fxhash::FxHashSet::default();
         visited.insert(origin_sat_node);
@@ -757,6 +793,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 dep_node,
                 inv_creation_role,
                 &pos_super_roles,
+                &neg_super_roles,
                 succ_sat_node,
                 anc_succ_count,
                 false,
@@ -805,16 +842,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return;
         }
         for (inv_creation_role, succ_sat_node, anc_succ_count) in links {
-            let pos_super_roles: Vec<RoleId> =
-                Self::saturation_indirect_super_roles(inv_creation_role, calc_alg_context)
-                    .into_iter()
-                    .filter(|link| !link.negated)
-                    .map(|link| link.target)
-                    .collect();
+            let mut pos_super_roles: Vec<RoleId> = Vec::new();
+            let mut neg_super_roles: Vec<RoleId> = Vec::new();
+            for link in Self::saturation_indirect_super_roles(inv_creation_role, calc_alg_context) {
+                if !link.negated {
+                    pos_super_roles.push(link.target);
+                } else {
+                    neg_super_roles.push(link.target);
+                }
+            }
             if self.install_predecessor_merged_extension_on_node(
                 target_sat_node,
                 inv_creation_role,
                 &pos_super_roles,
+                &neg_super_roles,
                 succ_sat_node,
                 anc_succ_count,
                 true,
@@ -1771,9 +1812,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     *last_successor_node = succ_node;
                     *last_successor_creation_role_linker = creation_role_linker.to_vec();
                 }
-            } else if !value_nominal_connection && last_successor_node.is_none() {
-                *last_successor_node = succ_node;
-                *last_successor_creation_role_linker = creation_role_linker.to_vec();
             }
         }
         // W4-DEFER[api]: faithful C++ body —

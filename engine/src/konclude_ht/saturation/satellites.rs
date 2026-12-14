@@ -1289,6 +1289,29 @@ impl LinkedRoleSaturationSuccessorHash {
         self.predecessor_merged_extension_links = copy.predecessor_merged_extension_links.clone();
         self
     }
+    /// Record `(inv_creation_role, succ_node, count)` monotonically. Returns
+    /// `(previous_count, changed)` where `changed` is `true` iff the pair was
+    /// newly inserted or its count increased.
+    pub fn record_predecessor_merged_extension_link_prev(
+        &mut self,
+        inv_creation_role: RoleId,
+        succ_node: SatNodeId,
+        count: Cint64,
+    ) -> (Cint64, bool) {
+        for entry in &mut self.predecessor_merged_extension_links {
+            if entry.0 == inv_creation_role && entry.1 == succ_node {
+                let prev = entry.2;
+                if prev < count {
+                    entry.2 = count;
+                    return (prev, true);
+                }
+                return (prev, false);
+            }
+        }
+        self.predecessor_merged_extension_links
+            .push((inv_creation_role, succ_node, count));
+        (0, true)
+    }
     /// Record `(inv_creation_role, succ_node, count)` monotonically. Returns `true`
     /// iff the pair was newly inserted or its count increased.
     pub fn record_predecessor_merged_extension_link(
@@ -1297,18 +1320,8 @@ impl LinkedRoleSaturationSuccessorHash {
         succ_node: SatNodeId,
         count: Cint64,
     ) -> bool {
-        for entry in &mut self.predecessor_merged_extension_links {
-            if entry.0 == inv_creation_role && entry.1 == succ_node {
-                if entry.2 < count {
-                    entry.2 = count;
-                    return true;
-                }
-                return false;
-            }
-        }
-        self.predecessor_merged_extension_links
-            .push((inv_creation_role, succ_node, count));
-        true
+        self.record_predecessor_merged_extension_link_prev(inv_creation_role, succ_node, count)
+            .1
     }
     /// Port of `getLinkedRoleSuccessorHash` (`return &mRoleSuccDataHash`).
     pub fn get_linked_role_successor_hash(

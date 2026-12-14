@@ -4381,6 +4381,17 @@ impl<'a> Builder<'a> {
         c.set_operand_count(0);
         self.ctx.ontology_arenas_mut().alloc_concept(c)
     }
+    fn is_top_filler(&self, filler: (ConceptId, bool)) -> bool {
+        let top = self.ctx.processing_data_box().ontology_top_concept();
+        filler == (top, false)
+            || (filler.1
+                && self
+                    .ctx
+                    .ontology_arenas()
+                    .concept(filler.0)
+                    .get_operator_code()
+                    == op::CCBOTTOM)
+    }
     /// Qualified `≤n R.C` — `CCATMOST` with parameter `n` and qualifier
     /// operand `C` (the at-most merge counts only `C`-successors).
     ///
@@ -4393,8 +4404,7 @@ impl<'a> Builder<'a> {
         if n == 0 {
             return self.all(role, (filler.0, !filler.1));
         }
-        let top = self.ctx.processing_data_box().ontology_top_concept();
-        if filler == (top, false) {
+        if self.is_top_filler(filler) {
             return self.atmost(role, n);
         }
         let tag = self.fresh_tag();
@@ -4432,8 +4442,7 @@ impl<'a> Builder<'a> {
         if n == 1 {
             return self.some(role, filler);
         }
-        let top = self.ctx.processing_data_box().ontology_top_concept();
-        if filler == (top, false) {
+        if self.is_top_filler(filler) {
             return self.atleast(role, n);
         }
         let tag = self.fresh_tag();
