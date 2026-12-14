@@ -233,7 +233,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // `CIndividualSaturationProcessNode* ancSatNode`
         anc_sat_node: SatNodeId,
         // `CXNegLinker<CRole*>* creationRoleLinker` — satellite-owned linker.
-        creation_role_linker: Vec<NegLink<RoleId>>,
+        creation_role_linker: &[NegLink<RoleId>],
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         if calc_alg_context
@@ -334,7 +334,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
 
             let mut anc_links_updated = false;
-            for creation_role_linker_it in creation_role_linker {
+            for creation_role_linker_it in creation_role_linker.iter().copied() {
                 if !creation_role_linker_it.negated {
                     let creation_role = creation_role_linker_it.target;
                     let (already_merged, prev_forwarded_count) = {
@@ -422,6 +422,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         back_prop_link,
                                         true,
                                         false,
+                                        calc_alg_context,
+                                    );
+                                } else {
+                                    self.record_predecessor_merge_recheck(
+                                        *indi_proc_sat_node,
+                                        creation_super_role,
+                                        anc_sat_node,
                                         calc_alg_context,
                                     );
                                 }
@@ -3040,7 +3047,7 @@ mod tests {
             role,
             succ,
             anc,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false
             }],
@@ -3085,7 +3092,7 @@ mod tests {
             role,
             succ,
             anc,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false
             }],
@@ -3168,7 +3175,7 @@ mod tests {
             role,
             succ,
             anc,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false,
             }],
@@ -3193,7 +3200,7 @@ mod tests {
             role,
             succ,
             anc,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false,
             }],
@@ -3214,7 +3221,7 @@ mod tests {
             role,
             succ,
             anc,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false,
             }],
@@ -3291,7 +3298,7 @@ mod tests {
             role,
             node,
             node,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false,
             }],
@@ -3339,7 +3346,7 @@ mod tests {
             role,
             node,
             node,
-            vec![NegLink {
+            &[NegLink {
                 target: creation_role,
                 negated: false,
             }],

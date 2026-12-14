@@ -609,11 +609,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             true,
                             calc_alg_context,
                         );
-                    } else if required_succ_card > last_succ_card {
-                        // A successor link's cardinality rose (e.g. 1 -> 2):
+                    } else if required_succ_card > last_succ_card.max(1) {
+                        // A successor link's cardinality rose above the initial
+                        // existential baseline of 1 (e.g. 0/1 -> 2, 2 -> 3):
                         // re-queue predecessor functional merging on the
                         // already-installed backward link so the ancestor's
                         // inverse-creation extension links get the raised count.
+                        // `last_succ_card == 0 && required_succ_card == 1` is the
+                        // first observation of an already-installed existential
+                        // link (whose ancestor link already carries count >= 1),
+                        // so skipping it avoids spurious predecessor re-walks.
                         let dest_back_prop_hash = calc_alg_context
                             .process_context_mut()
                             .sat_node_role_backward_propagation_hash(resolved_indi_node, false);
@@ -623,6 +628,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 dest_back_prop_hash,
                                 super_role,
                                 true,
+                                Some(*indi_proc_sat_node),
                                 calc_alg_context,
                             );
                         }
@@ -1389,14 +1395,31 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let _linked_succ_hash = calc_alg_context
             .process_context_mut()
             .sat_node_ext_linked_role_successor_hash(*indi_proc_sat_node, false);
-        let _functional_ext = calc_alg_context
+        let functional_ext = calc_alg_context
             .process_context_mut()
             .sat_node_functional_concepts_extension_data(*indi_proc_sat_node, true);
         if succ_data.is_some() {
-            let mut active_successors: Vec<(
-                SatNodeId,
-                Vec<super::super::model::NegLink<RoleId>>,
-            )> = Vec::new();
+            let succ_epoch = calc_alg_context
+                .process_context()
+                .linked_role_sat_succ_data(succ_data)
+                .active_successor_epoch;
+            if let Some(cursor) = calc_alg_context
+                .process_context()
+                .sat_indi_node_functional_concept_ext_data(functional_ext)
+                .predecessor_merge_cursors
+                .get(&role)
+            {
+                if cursor.processed_succ_epoch == succ_epoch
+                    && cursor.processed_link_head.is_some()
+                    && cursor.processed_link_head == back_prop_link_linker
+                    && cursor.pending_recheck_preds.is_empty()
+                {
+                    return false;
+                }
+            }
+
+            let mut active_successors: Vec<(SatNodeId, super::satellites::CompactCreationRoleLinks)> =
+                Vec::new();
             let mut linked_succ_it = calc_alg_context
                 .process_context()
                 .linked_role_sat_succ_data(succ_data)
@@ -1413,32 +1436,98 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let succ_indi_node = linked_succ_ref.succ_indi_node;
                     let creation_roles = calc_alg_context
                         .process_context()
-                        .creation_roles(linked_succ_ref.creation_role_linker)
-                        .to_vec();
+                        .creation_roles(linked_succ_ref.creation_role_linker);
                     active_successors.push((succ_indi_node, creation_roles));
                 }
                 linked_succ_it = next;
             }
-            for (succ_indi_node, creation_role_linker) in active_successors {
-                let mut back_prop_link_linker_it = back_prop_link_linker;
-                while back_prop_link_linker_it.is_some() {
-                    let back_prop_ref = calc_alg_context
-                        .process_context()
-                        .backward_sat_prop_link(back_prop_link_linker_it);
-                    let pred_anc_indi_node = back_prop_ref.get_source_individual();
-                    let next = back_prop_ref.get_next();
-                    // Forward creation-role inverse links even when
-                    // `succ_indi_node == pred_anc_indi_node` (label self-copy
-                    // is skipped inside `create_ancestor_successor_merging_extension`).
-                    updated |= self.create_ancestor_successor_merging_extension(
-                        indi_proc_sat_node,
-                        role,
-                        succ_indi_node,
-                        pred_anc_indi_node,
-                        creation_role_linker.clone(),
-                        calc_alg_context,
-                    );
-                    back_prop_link_linker_it = next;
+            if active_successors.is_empty() {
+                return false;
+            }
+
+            // Advance the cursor before invoking `create_ancestor_successor_merging_extension`
+            // so any backward links prepended or rechecks queued during the merge
+            // remain visible to the next pass.
+            let (incremental, prev_head, mut recheck_preds) = {
+                let ext = calc_alg_context
+                    .process_context_mut()
+                    .sat_indi_node_functional_concept_ext_data_mut(functional_ext);
+                let cursor = ext.predecessor_merge_cursors.entry(role).or_default();
+                let incremental = cursor.processed_succ_epoch == succ_epoch
+                    && cursor.processed_link_head.is_some();
+                let prev_head = cursor.processed_link_head;
+                let recheck_preds = std::mem::take(&mut cursor.pending_recheck_preds);
+                cursor.processed_link_head = back_prop_link_linker;
+                cursor.processed_succ_epoch = succ_epoch;
+                (incremental, prev_head, recheck_preds)
+            };
+
+            if incremental {
+                if recheck_preds.len() > 1 {
+                    recheck_preds.sort_unstable_by_key(|n| n.raw);
+                    recheck_preds.dedup();
+                }
+                for (succ_indi_node, creation_role_linker) in &active_successors {
+                    let mut back_prop_link_linker_it = back_prop_link_linker;
+                    while back_prop_link_linker_it.is_some()
+                        && back_prop_link_linker_it != prev_head
+                    {
+                        let (pred_anc_indi_node, next) = {
+                            let back_prop_ref = calc_alg_context
+                                .process_context()
+                                .backward_sat_prop_link(back_prop_link_linker_it);
+                            (
+                                back_prop_ref.get_source_individual(),
+                                back_prop_ref.get_next(),
+                            )
+                        };
+                        // Forward creation-role inverse links even when
+                        // `succ_indi_node == pred_anc_indi_node` (label self-copy
+                        // is skipped inside `create_ancestor_successor_merging_extension`).
+                        updated |= self.create_ancestor_successor_merging_extension(
+                            indi_proc_sat_node,
+                            role,
+                            *succ_indi_node,
+                            pred_anc_indi_node,
+                            creation_role_linker,
+                            calc_alg_context,
+                        );
+                        back_prop_link_linker_it = next;
+                    }
+                    for &pred_anc_indi_node in &recheck_preds {
+                        updated |= self.create_ancestor_successor_merging_extension(
+                            indi_proc_sat_node,
+                            role,
+                            *succ_indi_node,
+                            pred_anc_indi_node,
+                            creation_role_linker,
+                            calc_alg_context,
+                        );
+                    }
+                }
+            } else {
+                for (succ_indi_node, creation_role_linker) in &active_successors {
+                    let mut back_prop_link_linker_it = back_prop_link_linker;
+                    while back_prop_link_linker_it.is_some() {
+                        let (pred_anc_indi_node, next) = {
+                            let back_prop_ref = calc_alg_context
+                                .process_context()
+                                .backward_sat_prop_link(back_prop_link_linker_it);
+                            (
+                                back_prop_ref.get_source_individual(),
+                                back_prop_ref.get_next(),
+                            )
+                        };
+                        updated |= self.create_ancestor_successor_merging_extension(
+                            indi_proc_sat_node,
+                            role,
+                            *succ_indi_node,
+                            pred_anc_indi_node,
+                            creation_role_linker,
+                            calc_alg_context,
+                        );
+                        back_prop_link_linker_it = next;
+                    }
                 }
             }
         }
@@ -1562,9 +1651,48 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             resolved_indi_back_prop_hash,
             role,
             queue_functional_processing,
+            (!link_installed).then_some(source_indi_proc_sat_node),
             calc_alg_context,
         );
         link_installed
+    }
+
+    pub(super) fn record_predecessor_merge_recheck(
+        &mut self,
+        dest_indi_proc_sat_node: SatNodeId,
+        role: RoleId,
+        pred: SatNodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        let succ_ext_data = calc_alg_context
+            .process_context_mut()
+            .sat_node_ext_successor_extension_data(dest_indi_proc_sat_node, false);
+        if succ_ext_data.is_none() {
+            return;
+        }
+        let functional_ext = calc_alg_context
+            .process_context_mut()
+            .sat_successor_extension_functional_concepts_extension_data(succ_ext_data, false);
+        if functional_ext.is_none() {
+            return;
+        }
+        let has_active_cursor = calc_alg_context
+            .process_context()
+            .sat_indi_node_functional_concept_ext_data(functional_ext)
+            .predecessor_merge_cursors
+            .get(&role)
+            .is_some_and(|c| c.processed_succ_epoch != 0);
+        if has_active_cursor {
+            let cursor = calc_alg_context
+                .process_context_mut()
+                .sat_indi_node_functional_concept_ext_data_mut(functional_ext)
+                .predecessor_merge_cursors
+                .get_mut(&role)
+                .expect("predecessor merge cursor checked present");
+            if cursor.pending_recheck_preds.last() != Some(&pred) {
+                cursor.pending_recheck_preds.push(pred);
+            }
+        }
     }
 
     fn queue_predecessor_merging_if_required(
@@ -1573,8 +1701,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         resolved_indi_back_prop_hash: RoleBackwardSaturationPropagationHashId,
         role: RoleId,
         queue_functional_processing: bool,
+        recheck_pred: Option<SatNodeId>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if let Some(pred) = recheck_pred {
+            self.record_predecessor_merge_recheck(
+                dest_indi_proc_sat_node,
+                role,
+                pred,
+                calc_alg_context,
+            );
+        }
         if !calc_alg_context
             .process_context()
             .role_backward_sat_prop_hash(resolved_indi_back_prop_hash)
@@ -3006,5 +3143,183 @@ mod tests {
             .process_context()
             .sat_node(resolved_node)
             .has_non_inverse_connected_individual_node_linker());
+    }
+
+    #[test]
+    fn s06_predecessor_merge_cursor_is_incremental_and_handles_recheck_and_new_successor() {
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let r = role(&mut ctx, 9101);
+        let inv_role = role(&mut ctx, 9103);
+        let creation_role_a = role(&mut ctx, 9105);
+        let inv_creation_role_a = role(&mut ctx, 9107);
+        let creation_role_b = role(&mut ctx, 9109);
+        let inv_creation_role_b = role(&mut ctx, 9111);
+        ctx.ontology_arenas_mut()
+            .role_mut(r)
+            .set_inverse_role(inv_role);
+        ctx.ontology_arenas_mut()
+            .role_mut(creation_role_a)
+            .set_inverse_role(inv_creation_role_a);
+        ctx.ontology_arenas_mut()
+            .role_mut(creation_role_b)
+            .set_inverse_role(inv_creation_role_b);
+
+        let make_node = |ctx: &mut CalculationAlgorithmContextBase, id: Cint64| {
+            let n = ctx
+                .process_context_mut()
+                .alloc_sat_node(IndividualSaturationProcessNode::new(id));
+            ctx.process_context_mut()
+                .sat_node_mut(n)
+                .init_individual_saturation_process_node(id, Id::NONE, Id::NONE);
+            n
+        };
+        let mut hub = make_node(&mut ctx, 9201);
+        let succ1 = make_node(&mut ctx, 9203);
+        let succ2 = make_node(&mut ctx, 9205);
+        let pred1 = make_node(&mut ctx, 9207);
+        let pred2 = make_node(&mut ctx, 9209);
+
+        let add_anc_link =
+            |ctx: &mut CalculationAlgorithmContextBase, anc: SatNodeId, count: Cint64| {
+                let anc_hash = ctx
+                    .process_context_mut()
+                    .sat_node_ext_linked_role_successor_hash(anc, true);
+                ctx.process_context_mut()
+                    .linked_role_successor_hash_add_extension_successor(
+                        anc_hash, inv_role, hub, inv_role, count,
+                    );
+                anc_hash
+            };
+
+        let pred1_hash = add_anc_link(&mut ctx, pred1, 1);
+        let pred2_hash = add_anc_link(&mut ctx, pred2, 1);
+
+        // Install succ1 on hub under `r`.
+        let hub_succ_hash = ctx
+            .process_context_mut()
+            .sat_node_ext_linked_role_successor_hash(hub, true);
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(
+                hub_succ_hash,
+                r,
+                succ1,
+                creation_role_a,
+                1,
+            );
+        let succ_data = ctx
+            .process_context()
+            .linked_role_sat_succ_hash(hub_succ_hash)
+            .get_linked_role_successor_data(r);
+
+        // Install pred1 -> hub backward link.
+        let mut bl1 = BackwardSaturationPropagationLink::new();
+        bl1.init_backward_propagation_link(pred1, r);
+        let bl1 = ctx.process_context_mut().alloc_backward_sat_prop_link(bl1);
+        algo.install_backward_propagation_link(pred1, hub, r, bl1, false, false, &mut ctx);
+
+        let back_hash = ctx
+            .process_context_mut()
+            .sat_node_role_backward_propagation_hash(hub, false);
+        let head1 = ctx
+            .process_context()
+            .role_backward_sat_prop_hash(back_hash)
+            .role_back_prop_data_hash
+            .get(&r)
+            .unwrap()
+            .link_linker;
+
+        // First pass: full walk merges pred1 with succ1 at count 1.
+        assert!(algo.update_predecessor_role_functional_concepts_extensions_for_succ_data(
+            &mut hub, r, succ_data, head1, &mut ctx
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                pred1_hash,
+                inv_creation_role_a,
+                hub,
+                Some(inv_creation_role_a),
+                1,
+            ));
+
+        // Immediate repeat with unchanged head/epoch is an O(1) no-op.
+        assert!(!algo.update_predecessor_role_functional_concepts_extensions_for_succ_data(
+            &mut hub, r, succ_data, head1, &mut ctx
+        ));
+
+        // Prepend pred2 -> hub: incremental pass merges pred2 without rewalking pred1.
+        let mut bl2 = BackwardSaturationPropagationLink::new();
+        bl2.init_backward_propagation_link(pred2, r);
+        let bl2 = ctx.process_context_mut().alloc_backward_sat_prop_link(bl2);
+        algo.install_backward_propagation_link(pred2, hub, r, bl2, false, false, &mut ctx);
+        let head2 = ctx
+            .process_context()
+            .role_backward_sat_prop_hash(back_hash)
+            .role_back_prop_data_hash
+            .get(&r)
+            .unwrap()
+            .link_linker;
+        assert!(algo.update_predecessor_role_functional_concepts_extensions_for_succ_data(
+            &mut hub, r, succ_data, head2, &mut ctx
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                pred2_hash,
+                inv_creation_role_a,
+                hub,
+                Some(inv_creation_role_a),
+                1,
+            ));
+
+        // Raise pred1's cardinality 1 -> 2 and record recheck: incremental pass updates pred1.
+        add_anc_link(&mut ctx, pred1, 2);
+        algo.record_predecessor_merge_recheck(hub, r, pred1, &mut ctx);
+        assert!(algo.update_predecessor_role_functional_concepts_extensions_for_succ_data(
+            &mut hub, r, succ_data, head2, &mut ctx
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                pred1_hash,
+                inv_creation_role_a,
+                hub,
+                Some(inv_creation_role_a),
+                2,
+            ));
+
+        // Add succ2 with creation_role_b: epoch bump triggers full re-walk covering pred1 and pred2.
+        ctx.process_context_mut()
+            .linked_role_successor_hash_add_extension_successor(
+                hub_succ_hash,
+                r,
+                succ2,
+                creation_role_b,
+                1,
+            );
+        assert!(algo.update_predecessor_role_functional_concepts_extensions_for_succ_data(
+            &mut hub, r, succ_data, head2, &mut ctx
+        ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                pred1_hash,
+                inv_creation_role_b,
+                hub,
+                Some(inv_creation_role_b),
+                2,
+            ));
+        assert!(ctx
+            .process_context()
+            .linked_role_successor_hash_has_active_linked_successor(
+                pred2_hash,
+                inv_creation_role_b,
+                hub,
+                Some(inv_creation_role_b),
+                1,
+            ));
     }
 }

@@ -1076,6 +1076,10 @@ pub struct LinkedRoleSaturationSuccessorData {
     pub role_functional_concepts_queuing_required: bool,
     /// `mRoleALLConceptsQueuingRequired`.
     pub role_all_concepts_queuing_required: bool,
+    /// Monotonic epoch bumped whenever a new active successor or active
+    /// creation-role is added to this bucket (0 is reserved for "unprocessed").
+    /// Fits in the 4-byte alignment padding after the four `bool` flags.
+    pub active_successor_epoch: u32,
 }
 
 impl Default for LinkedRoleSaturationSuccessorData {
@@ -1089,6 +1093,7 @@ impl Default for LinkedRoleSaturationSuccessorData {
             role_functional_concepts_processing_queued: false,
             role_functional_concepts_queuing_required: false,
             role_all_concepts_queuing_required: false,
+            active_successor_epoch: 1,
         }
     }
 }
@@ -1125,7 +1130,17 @@ impl LinkedRoleSaturationSuccessorData {
         last_link: SaturationSuccessorDataId,
     ) -> &mut Self {
         self.last_link = last_link;
+        self.bump_active_successor_epoch();
         self
+    }
+    /// Advance `active_successor_epoch` (skipping `0`, which marks an
+    /// unprocessed predecessor-merge cursor).
+    #[inline]
+    pub fn bump_active_successor_epoch(&mut self) {
+        self.active_successor_epoch = self.active_successor_epoch.wrapping_add(1);
+        if self.active_successor_epoch == 0 {
+            self.active_successor_epoch = 1;
+        }
     }
     /// Port of `getSucessorExtensionData` (`return mExtensionData`).
     pub fn get_sucessor_extension_data(&self) -> SaturationSuccessorExtensionDataId {
@@ -3332,6 +3347,28 @@ impl SaturationLinkedSuccessorRoleFunctionalConceptsExtensionHash {
 // CSaturationIndividualNodeFUNCTIONALConceptsExtensionData
 // ===========================================================================
 
+/// Incremental cursor for `update_predecessor_role_functional_concepts_extensions_for_succ_data`.
+///
+/// Tracks the backward-propagation chain head and `LinkedRoleSaturationSuccessorData::active_successor_epoch`
+/// already merged for one `(node, role)` pair, plus any already-linked predecessors whose
+/// incoming cardinality rose or whose duplicate head link requested a recheck.
+#[derive(Clone, Debug)]
+pub struct PredecessorMergeCursor {
+    pub processed_link_head: BackwardSaturationPropagationLinkId,
+    pub processed_succ_epoch: u32,
+    pub pending_recheck_preds: Vec<SatNodeId>,
+}
+
+impl Default for PredecessorMergeCursor {
+    fn default() -> Self {
+        Self {
+            processed_link_head: BackwardSaturationPropagationLinkId::NONE,
+            processed_succ_epoch: 0,
+            pending_recheck_preds: Vec::new(),
+        }
+    }
+}
+
 /// Port of `CSaturationIndividualNodeFUNCTIONALConceptsExtensionData`.
 ///
 /// W489 ports the successor-facing role-extension data surface used by SAT-6.
@@ -3382,6 +3419,8 @@ pub struct SaturationIndividualNodeFunctionalConceptsExtensionData {
     /// `mQualifiedFunctionalAtmostConceptProcessSet` (`CPROCESSSET<CConceptSaturationDescriptor*>*`).
     pub qualified_functional_atmost_concept_process_set:
         crate::fxhash::FxHashSet<ConceptSaturationDescriptorId>,
+    /// Per-role incremental cursor for predecessor functional merging.
+    pub predecessor_merge_cursors: crate::fxhash::FxHashMap<RoleId, PredecessorMergeCursor>,
 }
 
 impl Default for SaturationIndividualNodeFunctionalConceptsExtensionData {
@@ -3405,6 +3444,7 @@ impl Default for SaturationIndividualNodeFunctionalConceptsExtensionData {
             forwarding_pred_merged_hash: HashMap::default(),
             forwarding_pred_merged_count: HashMap::default(),
             qualified_functional_atmost_concept_process_set: Default::default(),
+            predecessor_merge_cursors: Default::default(),
         }
     }
 }
@@ -3438,6 +3478,7 @@ impl SaturationIndividualNodeFunctionalConceptsExtensionData {
         self.forwarding_pred_merged_hash.clear();
         self.forwarding_pred_merged_count.clear();
         self.qualified_functional_atmost_concept_process_set.clear();
+        self.predecessor_merge_cursors.clear();
         self
     }
 

@@ -7970,6 +7970,7 @@ impl ProcessContext {
             self.linked_role_successor_data_for_individual_id(role_succ_data, succ_key, true);
         let creation_role_already_exists =
             self.saturation_successor_data_has_active_creation_role(succ_data, creation_role);
+        let prev_succ_node = self.sat_succ_data(succ_data).succ_indi_node;
         if !creation_role_already_exists {
             self.sat_succ_data_mut(succ_data).active_count += 1;
         }
@@ -7997,8 +7998,11 @@ impl ProcessContext {
             0
         };
         self.sat_succ_data_mut(succ_data).succ_count += link_count_diff;
-        self.linked_role_sat_succ_data_mut(role_succ_data)
-            .succ_count += link_count_diff;
+        let role_succ_ref = self.linked_role_sat_succ_data_mut(role_succ_data);
+        role_succ_ref.succ_count += link_count_diff;
+        if !creation_role_already_exists || prev_succ_node != succ_node {
+            role_succ_ref.bump_active_successor_epoch();
+        }
         succ_data
     }
 
@@ -8021,6 +8025,10 @@ impl ProcessContext {
             self.linked_role_successor_data_for_individual_id(role_succ_data, succ_key, true);
         let creation_role_already_exists =
             self.saturation_successor_data_has_active_creation_role(succ_data, creation_role);
+        let (was_nominal, prev_succ_node) = {
+            let succ_ref = self.sat_succ_data(succ_data);
+            (succ_ref.value_nominal_connection, succ_ref.succ_indi_node)
+        };
         if !creation_role_already_exists {
             self.sat_succ_data_mut(succ_data).active_count += 1;
         }
@@ -8049,8 +8057,11 @@ impl ProcessContext {
             0
         };
         self.sat_succ_data_mut(succ_data).succ_count += link_count_diff;
-        self.linked_role_sat_succ_data_mut(role_succ_data)
-            .succ_count += link_count_diff;
+        let role_succ_ref = self.linked_role_sat_succ_data_mut(role_succ_data);
+        role_succ_ref.succ_count += link_count_diff;
+        if !creation_role_already_exists || was_nominal || prev_succ_node != succ_node {
+            role_succ_ref.bump_active_successor_epoch();
+        }
         succ_data
     }
 
