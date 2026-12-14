@@ -1191,6 +1191,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             out
         };
 
+        // Pure read-only caches over the frozen post-fixpoint saturation graph
+        // (zero semantic impact; avoids O(pairs * deg) rescans on large ontologies
+        // such as `ore_ont_9724`). Every cached predicate is cross-checked against
+        // fresh uncached evaluation in `#[cfg(debug_assertions)]`.
+        let mut stale_cache: crate::fxhash::FxHashMap<SatNodeId, bool> =
+            crate::fxhash::FxHashMap::default();
+        let mut active_succs_cache: crate::fxhash::FxHashMap<
+            (LinkedRoleSaturationSuccessorHashId, RoleId),
+            Option<smallvec::SmallVec<[(SatNodeId, Cint64); 4]>>,
+        > = crate::fxhash::FxHashMap::default();
+        let mut subset_cache: crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), bool> =
+            crate::fxhash::FxHashMap::default();
+
         // Phase 1: build the static pair universe `P` (read-only, order-independent).
         let pair_cap = calc_alg_context
             .process_context()
@@ -1253,7 +1266,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .process_context_mut()
                 .sat_node_ext_linked_role_successor_hash(dep, false);
             if dep_linked.is_none()
-                || Self::dep_has_uncollected_successor_links(dep, dep_linked, calc_alg_context)
+                || *stale_cache
+                    .entry(dep)
+                    .or_insert_with(|| {
+                        Self::dep_has_uncollected_successor_links(dep, dep_linked, calc_alg_context)
+                    })
             {
                 continue;
             }
@@ -1267,9 +1284,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let mut seen_cands: crate::fxhash::FxHashSet<SatNodeId> =
                     crate::fxhash::FxHashSet::default();
                 for (inv_role, inv_creation_role) in role_pairs {
-                    let Some(mut active_succs) =
-                        Self::dep_active_role_successors(dep_linked, inv_role, calc_alg_context)
-                    else {
+                    let cached_succs = active_succs_cache
+                        .entry((dep_linked, inv_role))
+                        .or_insert_with(|| {
+                            Self::dep_active_role_successors(dep_linked, inv_role, calc_alg_context)
+                        });
+                    let Some(mut active_succs) = cached_succs.clone() else {
                         continue;
                     };
                     Self::verify_shuffle_slice(&mut active_succs, &mut shuffle_rng);
@@ -1283,22 +1303,30 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             )
                             .is_some()
                             && seen_cands.insert(cand)
-                            && self.is_individual_node_label_merging_subset(
-                                succ_node,
-                                cand,
-                                true,
-                                calc_alg_context,
-                            )
                         {
-                            try_insert_pair(
-                                succ_node,
-                                cand,
-                                &mut pair_idx,
-                                &mut pairs,
-                                &mut cap_overflow,
-                            );
-                            if cap_overflow {
-                                break;
+                            let is_sub = if let Some(&v) = subset_cache.get(&(succ_node, cand)) {
+                                v
+                            } else {
+                                let v = self.is_individual_node_label_merging_subset(
+                                    succ_node,
+                                    cand,
+                                    true,
+                                    calc_alg_context,
+                                );
+                                subset_cache.insert((succ_node, cand), v);
+                                v
+                            };
+                            if is_sub {
+                                try_insert_pair(
+                                    succ_node,
+                                    cand,
+                                    &mut pair_idx,
+                                    &mut pairs,
+                                    &mut cap_overflow,
+                                );
+                                if cap_overflow {
+                                    break;
+                                }
                             }
                         }
                     }
@@ -1399,15 +1427,25 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // antitone in `(m_indirect, failed)`. On `Ok((exact_inc, sup_inc, chain_inc))`,
         // populates `watched_nodes` and `watched_pairs` with every cleanliness/child
         // assumption relied on by the chosen witnesses.
-        let eval_pair = |algo: &mut Self,
-                         origin: SatNodeId,
-                         dep: SatNodeId,
-                         m_indirect: &crate::fxhash::FxHashSet<SatNodeId>,
-                         failed: &[bool],
-                         watched_nodes: &mut Vec<SatNodeId>,
-                         watched_pairs: &mut Vec<usize>,
-                         rng: &mut Option<u64>,
-                         ctx: &mut CalculationAlgorithmContextBase|
+        let mut diag_detail_budget: usize = if trace_level >= 3 { 8 } else { 0 };
+        let mut eval_pair = |algo: &mut Self,
+                             origin: SatNodeId,
+                             dep: SatNodeId,
+                             m_indirect: &crate::fxhash::FxHashSet<SatNodeId>,
+                             failed: &[bool],
+                             watched_nodes: &mut Vec<SatNodeId>,
+                             watched_pairs: &mut Vec<usize>,
+                             rng: &mut Option<u64>,
+                             stale_cache: &mut crate::fxhash::FxHashMap<SatNodeId, bool>,
+                             active_succs_cache: &mut crate::fxhash::FxHashMap<
+                                 (LinkedRoleSaturationSuccessorHashId, RoleId),
+                                 Option<smallvec::SmallVec<[(SatNodeId, Cint64); 4]>>,
+                             >,
+                             subset_cache: &mut crate::fxhash::FxHashMap<
+                                 (SatNodeId, SatNodeId),
+                                 bool,
+                             >,
+                             ctx: &mut CalculationAlgorithmContextBase|
          -> Result<(usize, usize, usize), FailReason> {
             let Some(groups) = records_by_origin.get(&origin) else {
                 return Ok((0, 0, 0));
@@ -1418,7 +1456,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if dep_linked.is_none() {
                 return Err(FailReason::NoHash);
             }
-            if Self::dep_has_uncollected_successor_links(dep, dep_linked, ctx) {
+            if *stale_cache
+                .entry(dep)
+                .or_insert_with(|| Self::dep_has_uncollected_successor_links(dep, dep_linked, ctx))
+            {
                 return Err(FailReason::Stale);
             }
 
@@ -1441,7 +1482,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             //       `c'` on `(u, role, v)` has `inv(c')` either subsumed by `inv_role` or already
             //       active on `dep` for `u` at `>= c_u` (so `u`'s own functional merges add zero
             //       new concepts or role assertions to `dep`, and `u` never gains `creation_role`).
-            let check_competitors =
+            let mut check_competitors =
                 |algo: &mut Self,
                  succ_node: SatNodeId,
                  chosen: SatNodeId,
@@ -1449,6 +1490,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                  active_by_role: &[smallvec::SmallVec<[(SatNodeId, Cint64); 4]>],
                  w_nodes: &mut Vec<SatNodeId>,
                  w_pairs: &mut Vec<usize>,
+                 stale_cache: &mut crate::fxhash::FxHashMap<SatNodeId, bool>,
+                 subset_cache: &mut crate::fxhash::FxHashMap<(SatNodeId, SatNodeId), bool>,
                  ctx: &mut CalculationAlgorithmContextBase|
                  -> bool {
                     let succ_has_records = records_by_origin.contains_key(&succ_node);
@@ -1465,24 +1508,36 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             )
                             .is_some_and(|c| c >= c_u);
                             if covered {
-                                if succ_has_records
-                                    && u != succ_node
-                                    && algo.is_individual_node_label_merging_subset(
-                                        succ_node, u, true, ctx,
-                                    )
-                                {
-                                    if !is_clean_node(u, m_indirect, ctx, &algo.singleton_carriers)
+                                if succ_has_records && u != succ_node {
+                                    let is_sub = if let Some(&v) =
+                                        subset_cache.get(&(succ_node, u))
                                     {
-                                        return false;
-                                    }
-                                    w_nodes.push(u);
-                                    let Some(&c_idx) = pair_idx.get(&(succ_node, u)) else {
-                                        return false;
+                                        v
+                                    } else {
+                                        let v = algo.is_individual_node_label_merging_subset(
+                                            succ_node, u, true, ctx,
+                                        );
+                                        subset_cache.insert((succ_node, u), v);
+                                        v
                                     };
-                                    if failed[c_idx] {
-                                        return false;
+                                    if is_sub {
+                                        if !is_clean_node(
+                                            u,
+                                            m_indirect,
+                                            ctx,
+                                            &algo.singleton_carriers,
+                                        ) {
+                                            return false;
+                                        }
+                                        w_nodes.push(u);
+                                        let Some(&c_idx) = pair_idx.get(&(succ_node, u)) else {
+                                            return false;
+                                        };
+                                        if failed[c_idx] {
+                                            return false;
+                                        }
+                                        w_pairs.push(c_idx);
                                     }
-                                    w_pairs.push(c_idx);
                                 }
                                 continue;
                             }
@@ -1497,118 +1552,140 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             if u != succ_node {
                                 if !is_clean_node(u, m_indirect, ctx, &algo.singleton_carriers) {
                                     c_fail_tag = "u_unclean";
-                                } else if algo.is_individual_node_label_merging_subset(
-                                    succ_node, u, true, ctx,
-                                ) {
-                                    c_fail_tag = "succ_le_u";
                                 } else {
-                                    let role = algo.get_inverse_role(inv_role, ctx);
-                                    let creation_role =
-                                        algo.get_inverse_role(inv_creation_role, ctx);
-                                    let u_linked = ctx
-                                        .process_context_mut()
-                                        .sat_node_ext_linked_role_successor_hash(u, false);
-                                    if role.is_none() || creation_role.is_none() {
-                                        c_fail_tag = "no_inv_role";
-                                    } else if Self::dep_has_uncollected_successor_links(
-                                        u, u_linked, ctx,
-                                    ) {
-                                        c_fail_tag = "u_stale";
-                                    } else if Self::sat_node_has_self_edge_for_role(
-                                        u,
-                                        creation_role,
-                                        ctx,
-                                    ) || Self::sat_node_has_self_edge_for_role(u, role, ctx)
+                                    let succ_le_u = if let Some(&v) =
+                                        subset_cache.get(&(succ_node, u))
                                     {
-                                        c_fail_tag = "u_self";
+                                        v
                                     } else {
-                                        let indep_ok = if u_linked.is_none() {
-                                            true
+                                        let v = algo.is_individual_node_label_merging_subset(
+                                            succ_node, u, true, ctx,
+                                        );
+                                        subset_cache.insert((succ_node, u), v);
+                                        v
+                                    };
+                                    if succ_le_u {
+                                        c_fail_tag = "succ_le_u";
+                                    } else {
+                                        let role = algo.get_inverse_role(inv_role, ctx);
+                                        let creation_role =
+                                            algo.get_inverse_role(inv_creation_role, ctx);
+                                        let u_linked = ctx
+                                            .process_context_mut()
+                                            .sat_node_ext_linked_role_successor_hash(u, false);
+                                        if role.is_none() || creation_role.is_none() {
+                                            c_fail_tag = "no_inv_role";
+                                        } else if *stale_cache.entry(u).or_insert_with(|| {
+                                            Self::dep_has_uncollected_successor_links(
+                                                u, u_linked, ctx,
+                                            )
+                                        }) {
+                                            c_fail_tag = "u_stale";
+                                        } else if Self::sat_node_has_self_edge_for_role(
+                                            u,
+                                            creation_role,
+                                            ctx,
+                                        ) || Self::sat_node_has_self_edge_for_role(u, role, ctx)
+                                        {
+                                            c_fail_tag = "u_self";
                                         } else {
-                                            let no_creation_succ =
-                                                Self::dep_active_role_successors(
-                                                    u_linked,
-                                                    creation_role,
-                                                    ctx,
-                                                )
-                                                .is_some_and(|sv| sv.is_empty());
-                                            if !no_creation_succ {
-                                                c_fail_tag = "u_has_c_succ";
-                                                false
-                                            } else if let Some(u_role_succs) =
-                                                Self::dep_active_role_successors_with_creation_roles(
-                                                    u_linked, role, ctx,
-                                                )
-                                            {
-                                                let mut all_v_ok = true;
-                                                for (v, crs) in u_role_succs {
-                                                    if !is_clean_node(
-                                                        v,
-                                                        m_indirect,
+                                            let indep_ok = if u_linked.is_none() {
+                                                true
+                                            } else {
+                                                let no_creation_succ =
+                                                    Self::dep_active_role_successors(
+                                                        u_linked,
+                                                        creation_role,
                                                         ctx,
-                                                        &algo.singleton_carriers,
-                                                    ) {
-                                                        c_fail_tag = "v_unclean";
-                                                        all_v_ok = false;
-                                                        break;
-                                                    }
-                                                    if !algo
-                                                        .is_individual_node_label_merging_subset(
-                                                            v, dep, true, ctx,
-                                                        )
-                                                    {
-                                                        c_fail_tag = "v_not_le_dep";
-                                                        all_v_ok = false;
-                                                        break;
-                                                    }
-                                                    if records_by_origin.contains_key(&v)
-                                                        && v != dep
-                                                    {
-                                                        let Some(&c_idx) = pair_idx.get(&(v, dep))
-                                                        else {
-                                                            c_fail_tag = "v_dep_not_in_P";
-                                                            all_v_ok = false;
-                                                            break;
-                                                        };
-                                                        if failed[c_idx] {
-                                                            c_fail_tag = "v_dep_failed";
+                                                    )
+                                                    .is_some_and(|sv| sv.is_empty());
+                                                if !no_creation_succ {
+                                                    c_fail_tag = "u_has_c_succ";
+                                                    false
+                                                } else if let Some(u_role_succs) =
+                                                    Self::dep_active_role_successors_with_creation_roles(
+                                                        u_linked, role, ctx,
+                                                    )
+                                                {
+                                                    let mut all_v_ok = true;
+                                                    for (v, crs) in u_role_succs {
+                                                        if !is_clean_node(
+                                                            v,
+                                                            m_indirect,
+                                                            ctx,
+                                                            &algo.singleton_carriers,
+                                                        ) {
+                                                            c_fail_tag = "v_unclean";
                                                             all_v_ok = false;
                                                             break;
                                                         }
-                                                        w_pairs.push(c_idx);
+                                                        let v_le_dep = if let Some(&val) =
+                                                            subset_cache.get(&(v, dep))
+                                                        {
+                                                            val
+                                                        } else {
+                                                            let val = algo
+                                                                .is_individual_node_label_merging_subset(
+                                                                    v, dep, true, ctx,
+                                                                );
+                                                            subset_cache.insert((v, dep), val);
+                                                            val
+                                                        };
+                                                        if !v_le_dep {
+                                                            c_fail_tag = "v_not_le_dep";
+                                                            all_v_ok = false;
+                                                            break;
+                                                        }
+                                                        if records_by_origin.contains_key(&v)
+                                                            && v != dep
+                                                        {
+                                                            let Some(&c_idx) =
+                                                                pair_idx.get(&(v, dep))
+                                                            else {
+                                                                c_fail_tag = "v_dep_not_in_P";
+                                                                all_v_ok = false;
+                                                                break;
+                                                            };
+                                                            if failed[c_idx] {
+                                                                c_fail_tag = "v_dep_failed";
+                                                                all_v_ok = false;
+                                                                break;
+                                                            }
+                                                            w_pairs.push(c_idx);
+                                                        }
+                                                        let crs_ok = crs.iter().all(|&c_prime| {
+                                                            let inv_c_prime = algo
+                                                                .get_inverse_role(c_prime, ctx);
+                                                            inv_c_prime.is_some()
+                                                                && (Self::rbox_role_subsumes_all_super_roles(
+                                                                    inv_role,
+                                                                    inv_c_prime,
+                                                                    ctx,
+                                                                ) || Self::dep_active_successor_count(
+                                                                    dep_linked,
+                                                                    inv_c_prime,
+                                                                    u,
+                                                                    ctx,
+                                                                )
+                                                                .is_some_and(|c| c >= c_u))
+                                                        });
+                                                        if !crs_ok {
+                                                            c_fail_tag = "v_cr_uncovered";
+                                                            all_v_ok = false;
+                                                            break;
+                                                        }
+                                                        w_nodes.push(v);
                                                     }
-                                                    let crs_ok = crs.iter().all(|&c_prime| {
-                                                        let inv_c_prime = algo
-                                                            .get_inverse_role(c_prime, ctx);
-                                                        inv_c_prime.is_some()
-                                                            && (Self::rbox_role_subsumes_all_super_roles(
-                                                                inv_role,
-                                                                inv_c_prime,
-                                                                ctx,
-                                                            ) || Self::dep_active_successor_count(
-                                                                dep_linked,
-                                                                inv_c_prime,
-                                                                u,
-                                                                ctx,
-                                                            )
-                                                            .is_some_and(|c| c >= c_u))
-                                                    });
-                                                    if !crs_ok {
-                                                        c_fail_tag = "v_cr_uncovered";
-                                                        all_v_ok = false;
-                                                        break;
-                                                    }
-                                                    w_nodes.push(v);
+                                                    all_v_ok
+                                                } else {
+                                                    c_fail_tag = "u_role_succs_none";
+                                                    false
                                                 }
-                                                all_v_ok
-                                            } else {
-                                                c_fail_tag = "u_role_succs_none";
-                                                false
+                                            };
+                                            if indep_ok {
+                                                w_nodes.push(u);
+                                                continue;
                                             }
-                                        };
-                                        if indep_ok {
-                                            w_nodes.push(u);
-                                            continue;
                                         }
                                     }
                                 }
@@ -1623,6 +1700,77 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     "SAT-PRED-COMP-FAIL origin={:?} dep={:?} succ={:?} chosen={:?} u={:?} inv_r={} inv_cr={} why={}",
                                     origin, dep, succ_node, chosen, u, ir_tag, icr_tag, c_fail_tag
                                 );
+                                if diag_detail_budget > 0 {
+                                    diag_detail_budget -= 1;
+                                    let cr_fwd = algo.get_inverse_role(inv_creation_role, ctx);
+                                    let pc = ctx.process_context();
+                                    let u_id = pc.sat_node(u).get_individual_id();
+                                    let raw_icr_active = pc
+                                        .linked_role_sat_succ_hash(dep_linked)
+                                        .get_linked_role_successor_data(inv_creation_role)
+                                        .is_some()
+                                        .then(|| {
+                                            let rd = pc
+                                                .linked_role_sat_succ_hash(dep_linked)
+                                                .get_linked_role_successor_data(inv_creation_role);
+                                            pc.linked_role_sat_succ_data(rd)
+                                                .get_successor_node_data_map()
+                                                .get(&u_id)
+                                                .copied()
+                                                .filter(|d| d.is_some())
+                                                .map(|d| pc.sat_succ_data(d).active_count)
+                                        })
+                                        .flatten();
+                                    let dep_in_u_back = pc
+                                        .sat_node_role_backward_source_individuals(u)
+                                        .contains(&dep);
+                                    let origin_has_icr_u = {
+                                        let ol = ctx
+                                            .process_context_mut()
+                                            .sat_node_ext_linked_role_successor_hash(origin, false);
+                                        ol.is_some()
+                                            && Self::dep_active_successor_count(
+                                                ol,
+                                                inv_creation_role,
+                                                u,
+                                                ctx,
+                                            )
+                                            .is_some()
+                                    };
+                                    let u_cr_succs = {
+                                        let ul = ctx
+                                            .process_context_mut()
+                                            .sat_node_ext_linked_role_successor_hash(u, false);
+                                        if ul.is_some() && cr_fwd.is_some() {
+                                            Self::dep_active_role_successors(ul, cr_fwd, ctx)
+                                        } else {
+                                            None
+                                        }
+                                    };
+                                    let mut icr_ops: Vec<Cint64> = Vec::new();
+                                    let onto = ctx.ontology_arenas();
+                                    for cid_raw in 0..onto.concept_count() {
+                                        let c = onto.concept(ConceptId::new(cid_raw));
+                                        if c.get_role() == inv_creation_role {
+                                            let op = c.get_operator_code();
+                                            if !icr_ops.contains(&op) {
+                                                icr_ops.push(op);
+                                            }
+                                        }
+                                    }
+                                    eprintln!(
+                                        "SAT-PRED-DETAIL origin={:?} dep={:?} u={:?} inv_cr={} raw_dep_icr_u={:?} origin_has_icr_u={} dep_in_u_back={} u_cr_succs={:?} icr_ops={:?}",
+                                        origin,
+                                        dep,
+                                        u,
+                                        icr_tag,
+                                        raw_icr_active,
+                                        origin_has_icr_u,
+                                        dep_in_u_back,
+                                        u_cr_succs,
+                                        icr_ops
+                                    );
+                                }
                             }
                             return false;
                         }
@@ -1642,8 +1790,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     [smallvec::SmallVec<[(SatNodeId, Cint64); 4]>; 4],
                 > = smallvec::SmallVec::with_capacity(role_reqs.len());
                 for &(inv_role, _, _) in role_reqs {
-                    let Some(succs) = Self::dep_active_role_successors(dep_linked, inv_role, ctx)
-                    else {
+                    let cached_succs = active_succs_cache
+                        .entry((dep_linked, inv_role))
+                        .or_insert_with(|| {
+                            Self::dep_active_role_successors(dep_linked, inv_role, ctx)
+                        });
+                    let Some(succs) = cached_succs.clone() else {
                         return Err(FailReason::Unclean);
                     };
                     active_by_role.push(succs);
@@ -1677,6 +1829,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         &active_by_role,
                         &mut p1_nodes,
                         &mut p1_pairs,
+                        stale_cache,
+                        subset_cache,
                         ctx,
                     ) {
                         watched_nodes.extend(p1_nodes);
@@ -1726,7 +1880,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     if !all_roles_ok {
                         continue;
                     }
-                    if !algo.is_individual_node_label_merging_subset(succ_node, cand, true, ctx) {
+                    let is_sub = if let Some(&v) = subset_cache.get(&(succ_node, cand)) {
+                        v
+                    } else {
+                        let v = algo.is_individual_node_label_merging_subset(
+                            succ_node, cand, true, ctx,
+                        );
+                        subset_cache.insert((succ_node, cand), v);
+                        v
+                    };
+                    if !is_sub {
                         continue;
                     }
                     let mut p2_nodes = vec![cand];
@@ -1751,6 +1914,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         &active_by_role,
                         &mut p2_nodes,
                         &mut p2_pairs,
+                        stale_cache,
+                        subset_cache,
                         ctx,
                     ) {
                         saw_competitor_fail = true;
@@ -1907,6 +2072,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     &mut watched_nodes,
                     &mut watched_pairs,
                     &mut shuffle_rng,
+                    &mut stale_cache,
+                    &mut active_succs_cache,
+                    &mut subset_cache,
                     calc_alg_context,
                 ) {
                     Ok((ex, su, ch)) => {
@@ -1968,12 +2136,45 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
         }
 
-        // Debug-build exact least-fixpoint verification: proves no missed wakeups.
+        // Debug-build exact least-fixpoint verification: proves no missed wakeups
+        // and verifies every pure read-only cache entry against fresh uncached queries.
         #[cfg(debug_assertions)]
         {
+            for (&node, &cached_stale) in &stale_cache {
+                let linked = calc_alg_context
+                    .process_context_mut()
+                    .sat_node_ext_linked_role_successor_hash(node, false);
+                debug_assert_eq!(
+                    cached_stale,
+                    Self::dep_has_uncollected_successor_links(node, linked, calc_alg_context),
+                    "DP-3 stale_cache mismatch on {:?}",
+                    node
+                );
+            }
+            for (&(linked, role), cached_succs) in &active_succs_cache {
+                debug_assert_eq!(
+                    *cached_succs,
+                    Self::dep_active_role_successors(linked, role, calc_alg_context),
+                    "DP-3 active_succs_cache mismatch on ({:?}, {:?})",
+                    linked,
+                    role
+                );
+            }
+            for (&(a, b), &cached_sub) in &subset_cache {
+                debug_assert_eq!(
+                    cached_sub,
+                    self.is_individual_node_label_merging_subset(a, b, true, calc_alg_context),
+                    "DP-3 subset_cache mismatch on ({:?}, {:?})",
+                    a,
+                    b
+                );
+            }
             let mut tmp_nodes = Vec::new();
             let mut tmp_pairs = Vec::new();
             let mut no_rng = None;
+            let mut fresh_stale = crate::fxhash::FxHashMap::default();
+            let mut fresh_succs = crate::fxhash::FxHashMap::default();
+            let mut fresh_sub = crate::fxhash::FxHashMap::default();
             for (idx, &(origin, dep)) in pairs.iter().enumerate() {
                 if !failed[idx] {
                     tmp_nodes.clear();
@@ -1988,6 +2189,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             &mut tmp_nodes,
                             &mut tmp_pairs,
                             &mut no_rng,
+                            &mut fresh_stale,
+                            &mut fresh_succs,
+                            &mut fresh_sub,
                             calc_alg_context,
                         )
                         .is_ok(),
