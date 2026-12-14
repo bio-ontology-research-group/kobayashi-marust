@@ -162,7 +162,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         algo.conf_force_many_concept_saturation = 0; // 161 (false)
         algo.wrote_functional_succ_pred_merging_debug_string = false; // 162
 
-        algo.conf_detailed_merging_test_for_atmost_critical_testing = true; // 164
+        // Disabled: extended at-most mergeability is an unproven heuristic
+        // (a45 BLOCKER-1 / OLDER-1); keep only provably complete simple subset
+        // merging and mark incomparable at-most merges insufficient.
+        algo.conf_detailed_merging_test_for_atmost_critical_testing = false; // 164
         algo.conf_simple_merging_test_for_atmost_critical_testing = true; // 165
 
         algo.conf_delayed_merging_critical_atmost_concepts = true; // 167

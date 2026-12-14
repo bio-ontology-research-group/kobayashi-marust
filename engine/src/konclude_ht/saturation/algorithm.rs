@@ -293,6 +293,7 @@ pub struct SaturationTaskHandleAlgorithm {
     /// nodes in O(1) without per-node allocation.
     pub has_critical_atmost: bool,
     pub has_critical_data_atmost: bool,
+    pub has_critical_zero_atmost: bool,
     pub has_critical_forall: bool,
     pub has_critical_data_forall: bool,
     pub has_critical_eqcand: bool,
@@ -465,6 +466,7 @@ impl SaturationTaskHandleAlgorithm {
             track_critical_concepts: false,
             has_critical_atmost: false,
             has_critical_data_atmost: false,
+            has_critical_zero_atmost: false,
             has_critical_forall: false,
             has_critical_data_forall: false,
             has_critical_eqcand: false,

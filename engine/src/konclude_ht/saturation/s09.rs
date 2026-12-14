@@ -1663,6 +1663,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
 
             if check_atmost
                 && !self.has_critical_data_atmost
+                && !self.has_critical_zero_atmost
                 && !has_nominal_integrated
                 && !self_connected
             {
@@ -2317,14 +2318,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             match concept_type {
                 CCT_ATMOST => {
                     self.has_critical_atmost = true;
-                    let concept = calc_alg_context
-                        .process_context()
-                        .con_sat_desc(con_des)
-                        .get_concept();
-                    let role = calc_alg_context
-                        .ontology_arenas()
-                        .concept(concept)
-                        .get_role();
+                    let (concept, neg) = {
+                        let d = calc_alg_context.process_context().con_sat_desc(con_des);
+                        (d.get_concept(), d.get_negation())
+                    };
+                    let (role, allowed) = {
+                        let c = calc_alg_context.ontology_arenas().concept(concept);
+                        (c.get_role(), c.get_parameter() - Cint64::from(neg))
+                    };
+                    if allowed <= 0 {
+                        self.has_critical_zero_atmost = true;
+                    }
                     if role.is_some() {
                         if calc_alg_context.ontology_arenas().role(role).is_data_role() {
                             self.has_critical_data_atmost = true;
@@ -2824,6 +2828,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if allowed_cardinality == 0 {
             *ancestor_possibly_critical_flag = true;
         }
+        if role.is_some()
+            && Self::sat_node_has_self_edge_for_role(*indi_proc_sat_node, role, calc_alg_context)
+        {
+            return true;
+        }
 
         let mut found_cardinality: Cint64 = 0;
         // if (!indiProcSatNode->hasSubstituteIndividualNode()) {
@@ -2884,6 +2893,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             &mut min_cardinality,
                             calc_alg_context,
                         );
+
+                        if allowed_cardinality == 0 && found_cardinality > 0 {
+                            if merging_succ_data_linker.is_some() {
+                                self.release_individual_saturation_successor_link_data_linker(
+                                    merging_succ_data_linker,
+                                    calc_alg_context,
+                                );
+                            }
+                            return true;
+                        }
 
                         let mut mergeable_cardinality: Cint64 = 0;
                         if found_cardinality >= allowed_cardinality && found_cardinality > 1 {

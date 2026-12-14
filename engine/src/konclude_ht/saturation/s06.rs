@@ -863,9 +863,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 //       linkedSuccHash, succDataMap, role, ctx);
                 let mut succ_count = 0;
                 let mut max_succ_cardinality = Cint64::MIN;
+                let mut has_ineligible_merge_node = false;
+                let mut any_has_pred_ext = false;
                 let mut last_linked_succ_it = last_linked_succ;
                 while last_linked_succ_it.is_some() {
-                    let (active_count, value_nominal_connection, successor_count, next_link) = {
+                    let (
+                        active_count,
+                        value_nominal_connection,
+                        successor_count,
+                        succ_indi_node,
+                        next_link,
+                    ) = {
                         let linked_succ_data = calc_alg_context
                             .process_context()
                             .sat_succ_data(last_linked_succ_it);
@@ -873,16 +881,34 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             linked_succ_data.active_count,
                             linked_succ_data.value_nominal_connection,
                             linked_succ_data.succ_count,
+                            linked_succ_data.succ_indi_node,
                             linked_succ_data.next_link,
                         )
                     };
                     if active_count >= 1 && !value_nominal_connection {
                         succ_count += 1;
                         max_succ_cardinality = max_succ_cardinality.max(successor_count);
+                        if succ_indi_node.is_some() {
+                            let sn = calc_alg_context.process_context().sat_node(succ_indi_node);
+                            if sn.has_nominal_integrated()
+                                || sn.has_data_value_applied()
+                                || sn.is_abox_individual_representation_node()
+                                || (!self.value_singletons.is_empty()
+                                    && self.singleton_carriers.contains(&succ_indi_node))
+                            {
+                                has_ineligible_merge_node = true;
+                            }
+                            if self.has_predecessor_merged_extension_link(
+                                succ_indi_node,
+                                calc_alg_context,
+                            ) {
+                                any_has_pred_ext = true;
+                            }
+                        }
                     }
                     last_linked_succ_it = next_link;
                 }
-                if succ_count > 1 && max_succ_cardinality <= 1 {
+                if succ_count > 1 && max_succ_cardinality <= 1 && !has_ineligible_merge_node {
                     let mut merging_succ_data_linker =
                         super::satellites::IndividualSaturationSuccessorLinkDataLinkerId::NONE;
                     let mut max_label_resolve_indi_linked_succ_data =
@@ -1024,6 +1050,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             .process_context()
                             .sat_indi_node_ext_resolve_data(resolve_data)
                             .get_processing_individual_node();
+                        // If any merged successor carried a structural predecessor-merge
+                        // extension link (not present in its concept label), `resolved_indi_node`
+                        // lacks that link; mark it insufficient so the tableau decides.
+                        if any_has_pred_ext {
+                            self.update_direct_adding_individual_status_flags(
+                                resolved_indi_node,
+                                super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                                calc_alg_context,
+                            );
+                            self.set_insufficient_node_occured(calc_alg_context);
+                        }
                         calc_alg_context
                             .process_context_mut()
                             .sat_successor_functional_concept_ext_data_mut(role_func_con_ext_data)

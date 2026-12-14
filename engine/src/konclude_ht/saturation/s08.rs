@@ -1309,29 +1309,58 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 if active_count <= 0 {
                                     ancestor_insufficient = false;
                                 } else {
-                                    let func_con_ext_data = calc_alg_context
-                                        .process_context_mut()
-                                        .sat_node_functional_concepts_extension_data(
-                                            functionally_restricted_successor_node,
-                                            false,
-                                        );
-                                    let label_covered = source_indi
-                                        == functionally_restricted_successor_node
-                                        || (func_con_ext_data.is_some()
-                                            && calc_alg_context
-                                                .process_context()
-                                                .sat_indi_node_functional_concept_ext_data(
-                                                    func_con_ext_data,
+                                    let can_exempt_ancestor = {
+                                        let pc = calc_alg_context.process_context();
+                                        let source_node = pc.sat_node(source_indi);
+                                        if source_indi == functionally_restricted_successor_node {
+                                            !source_node.is_abox_individual_representation_node()
+                                        } else {
+                                            let func_node =
+                                                pc.sat_node(functionally_restricted_successor_node);
+                                            !source_node.is_abox_individual_representation_node()
+                                                && !source_node.has_data_value_applied()
+                                                && !func_node.has_nominal_integrated()
+                                                && !func_node.has_data_value_applied()
+                                                && !func_node.is_abox_individual_representation_node()
+                                                && !self.has_predecessor_merged_extension_link(
+                                                    functionally_restricted_successor_node,
+                                                    calc_alg_context,
                                                 )
-                                                .has_individual_node_forwarding_predecessor_merged_node(
-                                                    source_indi,
-                                                ))
-                                        || self.is_individual_node_label_merging_subset(
-                                            functionally_restricted_successor_node,
-                                            source_indi,
-                                            true,
-                                            calc_alg_context,
-                                        );
+                                                && (self.value_singletons.is_empty()
+                                                    || (!self.singleton_carriers.contains(
+                                                        &functionally_restricted_successor_node,
+                                                    ) && !self
+                                                        .singleton_carriers
+                                                        .contains(&source_indi)))
+                                        }
+                                    };
+                                    let func_con_ext_data = if can_exempt_ancestor {
+                                        calc_alg_context
+                                            .process_context_mut()
+                                            .sat_node_functional_concepts_extension_data(
+                                                functionally_restricted_successor_node,
+                                                false,
+                                            )
+                                    } else {
+                                        Id::NONE
+                                    };
+                                    let label_covered = can_exempt_ancestor
+                                        && (source_indi == functionally_restricted_successor_node
+                                            || (func_con_ext_data.is_some()
+                                                && calc_alg_context
+                                                    .process_context()
+                                                    .sat_indi_node_functional_concept_ext_data(
+                                                        func_con_ext_data,
+                                                    )
+                                                    .has_individual_node_forwarding_predecessor_merged_node(
+                                                        source_indi,
+                                                    ))
+                                            || self.is_individual_node_label_merging_subset(
+                                                functionally_restricted_successor_node,
+                                                source_indi,
+                                                true,
+                                                calc_alg_context,
+                                            ));
                                     if label_covered {
                                         let mut roles_covered = true;
                                         for creation_role_it in
@@ -1512,15 +1541,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut operants_contained = true;
             let mut qualification_representitive_successor_indi = false;
 
-            // A qualification-representative successor can only be silently
-            // absorbed into another `role`-successor when it carries no active
-            // creation role distinct from `role`: a proper sub-role `w2 ⊑ w`
-            // carries additional inverse/domain/range/disjoint constraints
-            // that another `w`-successor need not satisfy.
-            let only_exact_creation_role = !creation_role_linker
-                .iter()
-                .any(|link| !link.negated && link.target != role);
-
             if value_nominal_connection {
                 // Deferred[api]: VALUE-nominal branch needs getCorrectedNode over
                 // mDetCachedCGIndiVector and the completion-layer
@@ -1533,6 +1553,26 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     operants_contained = false;
                 }
             } else {
+                // A qualification-representative successor can only be silently
+                // absorbed into other `role`-successors (or realized by fresh
+                // copies up to `allowed_cardinality`) when the qualification has
+                // at most one operand, the successor carries no active creation
+                // role distinct from `role`, and it carries no nominal, data
+                // value, ABox identity, value singleton, or structural
+                // predecessor-merge extension link.
+                let rep_eligible = operands.len() <= 1
+                    && !creation_role_linker
+                        .iter()
+                        .any(|link| !link.negated && link.target != role)
+                    && {
+                        let sn = calc_alg_context.process_context().sat_node(succ_node);
+                        !sn.has_nominal_integrated()
+                            && !sn.has_data_value_applied()
+                            && !sn.is_abox_individual_representation_node()
+                    }
+                    && !self.has_predecessor_merged_extension_link(succ_node, calc_alg_context)
+                    && (self.value_singletons.is_empty()
+                        || !self.singleton_carriers.contains(&succ_node));
                 let succ_con_set = calc_alg_context
                     .process_context_mut()
                     .sat_node_reapply_concept_saturation_label_set(succ_node, false);
@@ -1555,7 +1595,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 if succ_con_set.is_some() {
                     if !operands.is_empty() {
                         for op_linker in operands.iter() {
-                            if only_exact_creation_role && concept_sat_item.is_some() {
+                            if rep_eligible && concept_sat_item.is_some() {
                                 let concept_sat_item_ref = calc_alg_context
                                     .process_context()
                                     .extended_con_ref_linking_data(concept_sat_item);
@@ -1592,7 +1632,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             }
                         }
                     } else {
-                        if only_exact_creation_role && concept_sat_item.is_some() {
+                        if rep_eligible && concept_sat_item.is_some() {
                             let concept_sat_item_ref = calc_alg_context
                                 .process_context()
                                 .extended_con_ref_linking_data(concept_sat_item);
@@ -2347,6 +2387,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 return false;
             }
         }
+        if self.has_predecessor_merged_extension_link(subset_indi_succ_node, calc_alg_context)
+            || self.has_predecessor_merged_extension_link(super_indi_succ_node, calc_alg_context)
+        {
+            return false;
+        }
+        if !self.value_singletons.is_empty()
+            && (self.singleton_carriers.contains(&subset_indi_succ_node)
+                || self.singleton_carriers.contains(&super_indi_succ_node))
+        {
+            return false;
+        }
         if !self.is_successor_creation_role_merging_subset(
             &subset_creation_roles,
             &super_creation_roles,
@@ -2442,6 +2493,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 return false;
             }
         }
+        if self.has_predecessor_merged_extension_link(indi_succ_node1, calc_alg_context)
+            || self.has_predecessor_merged_extension_link(indi_succ_node2, calc_alg_context)
+        {
+            return false;
+        }
+        if !self.value_singletons.is_empty()
+            && (self.singleton_carriers.contains(&indi_succ_node1)
+                || self.singleton_carriers.contains(&indi_succ_node2))
+        {
+            return false;
+        }
         if !self.is_successor_creation_role_merging_subset(
             &creation_roles1,
             &creation_roles2,
@@ -2522,8 +2584,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .sat_succ_data(succ_link_data)
             .get_successor_count();
         let mut remaining_cardinality = succ_count;
-        let mut into_all_mergeable = false;
-        let mut into_all_mergeable_checked = false;
 
         let mut merging_succ_data_linker_it = merging_succ_data_linker;
         while merging_succ_data_linker_it.is_some() {
@@ -2542,52 +2602,48 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .get(&merge_succ_link_data)
                     .copied()
                     .unwrap_or(default_mergeable_cardinality);
-                if mergeable_cardinality >= succ_count {
-                    if !merge_distint_set.contains(&Self::successor_data_pair(
+                if mergeable_cardinality >= succ_count
+                    && !merge_distint_set.contains(&Self::successor_data_pair(
                         merge_succ_link_data,
                         succ_link_data,
-                    )) {
-                        if self.is_individual_successor_link_cardinality_mergeable(
-                            succ_link_data,
-                            merge_succ_link_data,
-                            calc_alg_context,
-                        ) {
-                            // Propagate every existing distinctness constraint on
-                            // `succ_link_data` onto `merge_succ_link_data`: any
-                            // witness slot previously attributed to `succ_link_data`
-                            // now lives in `merge_succ_link_data`, so no distinct
-                            // sibling `d` may later fold into `merge_succ_link_data`
-                            // as well (e.g. a card-2 successor split across `s1` and
-                            // `s3` cannot subsequently fold both `s1` and `s3` into
-                            // one card-1 superset `s2`).
-                            let distinct_successors = merge_distint_hash
-                                .get(&succ_link_data)
-                                .cloned()
-                                .unwrap_or_default();
-                            for dist_succ_data in distinct_successors {
-                                if dist_succ_data != merge_succ_link_data {
-                                    let pair = Self::successor_data_pair(
-                                        merge_succ_link_data,
-                                        dist_succ_data,
-                                    );
-                                    if merge_distint_set.insert(pair) {
-                                        merge_distint_hash
-                                            .entry(dist_succ_data)
-                                            .or_default()
-                                            .push(merge_succ_link_data);
-                                        merge_distint_hash
-                                            .entry(merge_succ_link_data)
-                                            .or_default()
-                                            .push(dist_succ_data);
-                                    }
-                                }
+                    ))
+                    && self.is_individual_successor_link_cardinality_mergeable(
+                        succ_link_data,
+                        merge_succ_link_data,
+                        calc_alg_context,
+                    )
+                {
+                    // Propagate every existing distinctness constraint on
+                    // `succ_link_data` onto `merge_succ_link_data`: any
+                    // witness slot previously attributed to `succ_link_data`
+                    // now lives in `merge_succ_link_data`, so no distinct
+                    // sibling `d` may later fold into `merge_succ_link_data`
+                    // as well (e.g. a card-2 successor split across `s1` and
+                    // `s3` cannot subsequently fold both `s1` and `s3` into
+                    // one card-1 superset `s2`).
+                    let distinct_successors = merge_distint_hash
+                        .get(&succ_link_data)
+                        .cloned()
+                        .unwrap_or_default();
+                    for dist_succ_data in distinct_successors {
+                        if dist_succ_data != merge_succ_link_data {
+                            let pair = Self::successor_data_pair(
+                                merge_succ_link_data,
+                                dist_succ_data,
+                            );
+                            if merge_distint_set.insert(pair) {
+                                merge_distint_hash
+                                    .entry(dist_succ_data)
+                                    .or_default()
+                                    .push(merge_succ_link_data);
+                                merge_distint_hash
+                                    .entry(merge_succ_link_data)
+                                    .or_default()
+                                    .push(dist_succ_data);
                             }
-                            return remaining_cardinality;
                         }
-                        into_all_mergeable_checked = true;
-                    } else {
-                        into_all_mergeable_checked = true;
                     }
+                    return remaining_cardinality;
                 }
             }
             merging_succ_data_linker_it = next_linker;
@@ -2617,104 +2673,58 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 if mergeable_cardinality > 0 && mergeable_cardinality < succ_count {
                     let merge_pair =
                         Self::successor_data_pair(merge_succ_link_data, succ_link_data);
-                    if !merge_distint_set.contains(&merge_pair) {
-                        if into_all_mergeable
-                            || self.is_individual_successor_link_cardinality_mergeable(
-                                succ_link_data,
-                                merge_succ_link_data,
-                                calc_alg_context,
-                            )
-                        {
-                            if !into_all_mergeable_checked {
-                                into_all_mergeable = true;
-                                let mut rem_test_succ_data_linker_it = next_linker;
-                                while rem_test_succ_data_linker_it.is_some() {
-                                    let (rem_test_succ_link_data, rem_next_linker) = {
-                                        let linker = calc_alg_context
-                                            .process_context()
-                                            .indi_sat_succ_link_data_linker(
-                                                rem_test_succ_data_linker_it,
-                                            );
-                                        (linker.get_data(), linker.get_next())
-                                    };
-                                    if rem_test_succ_link_data != succ_link_data
-                                        && rem_test_succ_link_data != merge_succ_link_data
-                                    {
-                                        let default_mergeable_cardinality = calc_alg_context
-                                            .process_context()
-                                            .sat_succ_data(rem_test_succ_link_data)
-                                            .get_successor_count();
-                                        let rem_mergeable_cardinality = remain_mergeable_card_hash
-                                            .get(&rem_test_succ_link_data)
-                                            .copied()
-                                            .unwrap_or(default_mergeable_cardinality);
-                                        if rem_mergeable_cardinality > 0
-                                            && rem_mergeable_cardinality < succ_count
-                                            && (merge_distint_set.contains(
-                                                &Self::successor_data_pair(
-                                                    rem_test_succ_link_data,
-                                                    succ_link_data,
-                                                ),
-                                            ) || !self
-                                                .is_individual_successor_link_cardinality_mergeable(
-                                                    succ_link_data,
-                                                    rem_test_succ_link_data,
-                                                    calc_alg_context,
-                                                ))
-                                        {
-                                            into_all_mergeable = false;
-                                            break;
-                                        }
-                                    }
-                                    rem_test_succ_data_linker_it = rem_next_linker;
-                                }
-                                into_all_mergeable_checked = true;
-                            }
-
-                            if !into_all_mergeable && succ_count > 1 {
-                                let distinct_successors = merge_distint_hash
-                                    .get(&succ_link_data)
-                                    .cloned()
-                                    .unwrap_or_default();
-                                for dist_succ_data in distinct_successors {
-                                    if dist_succ_data != merge_succ_link_data {
-                                        let pair = Self::successor_data_pair(
-                                            merge_succ_link_data,
-                                            dist_succ_data,
-                                        );
-                                        if merge_distint_set.insert(pair) {
-                                            merge_distint_hash
-                                                .entry(dist_succ_data)
-                                                .or_default()
-                                                .push(merge_succ_link_data);
-                                            merge_distint_hash
-                                                .entry(merge_succ_link_data)
-                                                .or_default()
-                                                .push(dist_succ_data);
-                                        }
+                    if !merge_distint_set.contains(&merge_pair)
+                        && self.is_individual_successor_link_cardinality_mergeable(
+                            succ_link_data,
+                            merge_succ_link_data,
+                            calc_alg_context,
+                        )
+                    {
+                        // Always record pairwise distinctness across the buckets
+                        // receiving distinct witnesses of `succ_link_data` (and
+                        // propagate existing constraints from `succ_link_data`
+                        // onto `merge_succ_link_data`). Deleting the speculative
+                        // `into_all_mergeable` lookahead preserves a provable
+                        // bucket-disjointness invariant across subsequent merges.
+                        if succ_count > 1 {
+                            let distinct_successors = merge_distint_hash
+                                .get(&succ_link_data)
+                                .cloned()
+                                .unwrap_or_default();
+                            for dist_succ_data in distinct_successors {
+                                if dist_succ_data != merge_succ_link_data {
+                                    let pair = Self::successor_data_pair(
+                                        merge_succ_link_data,
+                                        dist_succ_data,
+                                    );
+                                    if merge_distint_set.insert(pair) {
+                                        merge_distint_hash
+                                            .entry(dist_succ_data)
+                                            .or_default()
+                                            .push(merge_succ_link_data);
+                                        merge_distint_hash
+                                            .entry(merge_succ_link_data)
+                                            .or_default()
+                                            .push(dist_succ_data);
                                     }
                                 }
-                                if merge_distint_set.insert(merge_pair) {
-                                    merge_distint_hash
-                                        .entry(succ_link_data)
-                                        .or_default()
-                                        .push(merge_succ_link_data);
-                                    merge_distint_hash
-                                        .entry(merge_succ_link_data)
-                                        .or_default()
-                                        .push(succ_link_data);
-                                }
                             }
-
-                            let merging_cardinality =
-                                remaining_cardinality.min(mergeable_cardinality);
-                            remaining_cardinality -= merging_cardinality;
-                            merged_cardinality += merging_cardinality;
-                        } else {
-                            into_all_mergeable_checked = true;
+                            if merge_distint_set.insert(merge_pair) {
+                                merge_distint_hash
+                                    .entry(succ_link_data)
+                                    .or_default()
+                                    .push(merge_succ_link_data);
+                                merge_distint_hash
+                                    .entry(merge_succ_link_data)
+                                    .or_default()
+                                    .push(succ_link_data);
+                            }
                         }
-                    } else {
-                        into_all_mergeable_checked = true;
+
+                        let merging_cardinality =
+                            remaining_cardinality.min(mergeable_cardinality);
+                        remaining_cardinality -= merging_cardinality;
+                        merged_cardinality += merging_cardinality;
                     }
                 }
             }
@@ -2924,6 +2934,52 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             != negation
                         {
                             return true;
+                        }
+                        // Defense-in-depth (a45 BLOCKER-1 / OLDER-1): even when
+                        // both merge candidates carry the same `≤n r.C` / `¬≥n r.C`,
+                        // merging combines their distinct `r`-successors and can
+                        // exceed `n`, so never skip Check (2) when the tested
+                        // successor already has `r`-successors.
+                        let (op_code, con_role) = {
+                            let concept_ref = calc_alg_context.ontology_arenas().concept(concept);
+                            (concept_ref.get_operator_code(), concept_ref.get_role())
+                        };
+                        if ((!negation && op_code == CCATMOST)
+                            || (negation && op_code == CCATLEAST))
+                            && con_role.is_some()
+                        {
+                            let mut prob_node = prob_testing_succ_node;
+                            self.collect_linked_successor_nodes(
+                                &mut prob_node,
+                                calc_alg_context,
+                                INVALID,
+                            );
+                            let prop_test_linked_succ_hash = calc_alg_context
+                                .process_context_mut()
+                                .sat_node_ext_linked_role_successor_hash(
+                                    prob_testing_succ_node,
+                                    false,
+                                );
+                            if prop_test_linked_succ_hash.is_some() {
+                                let role_succ_data = calc_alg_context
+                                    .process_context()
+                                    .linked_role_sat_succ_hash(prop_test_linked_succ_hash)
+                                    .role_succ_data_hash
+                                    .get(&con_role)
+                                    .copied();
+                                if let Some(role_succ_data) =
+                                    role_succ_data.filter(|d| d.is_some())
+                                {
+                                    if calc_alg_context
+                                        .process_context()
+                                        .linked_role_sat_succ_data(role_succ_data)
+                                        .succ_count
+                                        > 0
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
                         }
                     } else if prop_test_imp_reap_des.is_some() {
                         // Walk the entire pending implication-reapply chain on
@@ -3228,23 +3284,28 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 )
             {
                 remain_mergeable_card_hash.insert(merge_succ_link_data, 0);
+                // `merge_succ_link_data` is retired (remaining = 0) and its
+                // witnesses move onto the surviving `succ_link_data`, so
+                // distinctness constraints on `merge_succ_link_data` must be
+                // propagated onto `succ_link_data` (a45 MINOR-1).
                 let distinct_successors = merge_distint_hash
-                    .get(&succ_link_data)
+                    .get(&merge_succ_link_data)
                     .cloned()
                     .unwrap_or_default();
                 for dist_succ_data in distinct_successors {
-                    merge_distint_hash
-                        .entry(dist_succ_data)
-                        .or_default()
-                        .push(merge_succ_link_data);
-                    merge_distint_hash
-                        .entry(merge_succ_link_data)
-                        .or_default()
-                        .push(dist_succ_data);
-                    merge_distint_set.insert(Self::successor_data_pair(
-                        merge_succ_link_data,
-                        dist_succ_data,
-                    ));
+                    if dist_succ_data != succ_link_data {
+                        let pair = Self::successor_data_pair(succ_link_data, dist_succ_data);
+                        if merge_distint_set.insert(pair) {
+                            merge_distint_hash
+                                .entry(dist_succ_data)
+                                .or_default()
+                                .push(succ_link_data);
+                            merge_distint_hash
+                                .entry(succ_link_data)
+                                .or_default()
+                                .push(dist_succ_data);
+                        }
+                    }
                 }
                 if let Some(out_merged_succ_link_data) = merged_succ_link_data.as_deref_mut() {
                     *out_merged_succ_link_data = merge_succ_link_data;

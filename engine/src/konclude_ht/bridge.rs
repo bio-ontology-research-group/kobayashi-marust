@@ -13790,7 +13790,11 @@ fn configure_production_saturation(
     algo.conf_nominal_processing = true; // cfg 497 (inert: nominal-free fragment)
                                          // ctor defaults (cpp 152–168):
     algo.conf_copy_node_from_top_individual_for_many_concepts = true;
-    algo.conf_detailed_merging_test_for_atmost_critical_testing = true;
+    // Extended at-most mergeability guesses that two incomparable successor
+    // labels can merge without saturating their union, which is incomplete
+    // (a45 BLOCKER-1 / OLDER-1 / MINOR-1). Keep only provably complete simple
+    // subset merging and defer incomparable at-most merges to the tableau.
+    algo.conf_detailed_merging_test_for_atmost_critical_testing = false;
     algo.conf_simple_merging_test_for_atmost_critical_testing = true;
     algo.conf_delayed_merging_critical_atmost_concepts = true;
     algo.conf_delayed_merging_critical_atmost_concepts_cardinality_size = 100;
