@@ -4681,31 +4681,39 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .node(*process_indi)
                 .processing_restriction_flags(),
         ) {
+            let is_functional_rule = super::satexp_absorb::atmost_is_functional_rule(
+                calc_alg_context.ontology_arenas(),
+                concept,
+                negate,
+            );
             let anc_depth = calc_alg_context
                 .process_context()
                 .node(*process_indi)
                 .individual_ancestor_depth();
             let links = self.ht_role_successor_links(*process_indi, role, calc_alg_context);
-            for &(_, succ_indi) in &links {
-                let needs_unblock = {
-                    let s = calc_alg_context.process_context().node(succ_indi);
-                    s.individual_ancestor_depth() > anc_depth
-                        && s.has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
-                        )
-                        && !s.has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-                        )
-                };
-                if needs_unblock {
-                    let loc = self.get_localized_individual(succ_indi, false, calc_alg_context);
-                    calc_alg_context
-                        .process_context_mut()
-                        .node_mut(loc)
-                        .add_processing_restriction_flags(
-                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
-                        );
-                    self.add_individual_to_processing_queue(loc, calc_alg_context);
+            if !is_functional_rule || links.len() > 1 {
+                for &(_, succ_indi) in &links {
+                    let needs_unblock = {
+                        let s = calc_alg_context.process_context().node(succ_indi);
+                        s.individual_ancestor_depth() > anc_depth
+                            && s.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                            )
+                            && !s.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                            )
+                    };
+                    if needs_unblock {
+                        let loc =
+                            self.get_localized_individual(succ_indi, false, calc_alg_context);
+                        calc_alg_context
+                            .process_context_mut()
+                            .node_mut(loc)
+                            .add_processing_restriction_flags(
+                                IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                            );
+                        self.add_individual_to_processing_queue(loc, calc_alg_context);
+                    }
                 }
             }
         }

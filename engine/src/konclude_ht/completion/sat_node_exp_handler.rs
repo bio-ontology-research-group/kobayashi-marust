@@ -8,6 +8,8 @@
 
 #![allow(dead_code)]
 
+use smallvec::SmallVec;
+
 use super::super::cache::context::CacheContext;
 use super::super::cache::satnode::{
     AssociatedConceptExpansionId, AssociatedConceptLinkerId, DependentNominalSetId,
@@ -586,8 +588,16 @@ impl SaturationNodeExpansionCacheHandler {
         }
 
         self.prepare_cache_messages(calc_alg_context);
-        let has_tight_at_most_restriction =
-            Self::has_tight_at_most_restriction(individual_process_node, con_des, calc_alg_context);
+        let has_explicit_tight_at_most = Self::has_explicit_tight_at_most_restriction(
+            individual_process_node,
+            con_des,
+            calc_alg_context,
+        );
+        let tight_functional_roles = Self::collect_tight_functional_roles(
+            individual_process_node,
+            con_des,
+            calc_alg_context,
+        );
         let nom_dep_set = Self::create_dependent_nominal_set_for_node(
             individual_process_node,
             calc_alg_context,
@@ -611,7 +621,8 @@ impl SaturationNodeExpansionCacheHandler {
             write_data.init_expansion_write_data(sat_indi_node, non_det_concept_linker);
             write_data
                 .set_deterministic_expansion(false)
-                .set_tight_at_most_restriction(has_tight_at_most_restriction)
+                .set_tight_at_most_restriction(has_explicit_tight_at_most)
+                .set_tight_functional_roles(tight_functional_roles.clone())
                 .set_concept_set_signature(con_set_signature)
                 .set_total_concept_count(total_concept_count)
                 .set_dependent_nominal_set(nom_dep_set);
@@ -664,7 +675,8 @@ impl SaturationNodeExpansionCacheHandler {
                 if last_possibly_nondeterministic_con_des.is_none() {
                     write_data
                         .set_requires_nondeterministic_expansion(false)
-                        .set_tight_at_most_restriction(has_tight_at_most_restriction)
+                        .set_tight_at_most_restriction(has_explicit_tight_at_most)
+                        .set_tight_functional_roles(tight_functional_roles)
                         .set_concept_set_signature(con_set_signature)
                         .set_total_concept_count(total_concept_count)
                         .set_dependent_nominal_set(nom_dep_set);
@@ -778,16 +790,35 @@ impl SaturationNodeExpansionCacheHandler {
         con_des: ConDescId,
         calc_alg_context: &CalculationAlgorithmContextBase,
     ) -> bool {
+        Self::has_explicit_tight_at_most_restriction(
+            individual_process_node,
+            con_des,
+            calc_alg_context,
+        ) || !Self::collect_tight_functional_roles(
+            individual_process_node,
+            con_des,
+            calc_alg_context,
+        )
+        .is_empty()
+    }
+
+    pub(super) fn has_explicit_tight_at_most_restriction(
+        individual_process_node: NodeId,
+        con_des: ConDescId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
         let process_context = calc_alg_context.process_context();
+        let arenas = calc_alg_context.ontology_arenas();
         let mut con_des_it = con_des;
         while con_des_it.is_some() {
             let descriptor = process_context.con_desc(con_des_it);
-            let concept = calc_alg_context
-                .ontology_arenas()
-                .concept(descriptor.get_concept());
+            let cid = descriptor.get_concept();
+            let concept = arenas.concept(cid);
             let negation = descriptor.is_negated();
             let con_code = concept.get_operator_code();
-            if (negation && con_code == CCATLEAST) || (!negation && con_code == CCATMOST) {
+            if ((negation && con_code == CCATLEAST) || (!negation && con_code == CCATMOST))
+                && !super::satexp_absorb::atmost_is_functional_rule(arenas, cid, negation)
+            {
                 let role = concept.get_role();
                 let parameter = concept.get_parameter();
                 // `¬≥n R.C` is `≤(n-1) R.C`. Konclude C++ wrote `parameter + negation`,
@@ -807,25 +838,61 @@ impl SaturationNodeExpansionCacheHandler {
             }
             con_des_it = descriptor.get_next_concept_descriptor();
         }
-        // Also check functional role flags directly on the node's own outgoing
-        // role links (`role.is_functional()` with `link_count >= 1`) so an
-        // unmaterialized `FunctionalObjectProperty` cannot miss tight-atmost
-        // detection at expansion-cache write time without tainting ancestors.
+        false
+    }
+
+    /// Collect functional roles (`role.is_functional()` or unqualified `≤1 R.⊤`
+    /// in `con_des`) with `link_count >= 1` on the completed node so hit-time
+    /// caching (`u21.rs`) can check whether the target node has an existing edge
+    /// on any of those roles instead of disabling successor-creation caching
+    /// unconditionally.
+    pub(super) fn collect_tight_functional_roles(
+        individual_process_node: NodeId,
+        con_des: ConDescId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> SmallVec<[RoleId; 2]> {
+        let mut roles: SmallVec<[RoleId; 2]> = SmallVec::new();
+        let process_context = calc_alg_context.process_context();
+        let arenas = calc_alg_context.ontology_arenas();
         let role_succ_hash = process_context
             .node(individual_process_node)
             .use_reapply_role_succ_hash;
         if role_succ_hash.is_some() {
-            let arenas = calc_alg_context.ontology_arenas();
             for (&role, data) in &process_context
                 .role_succ_hash(role_succ_hash)
                 .role_successor_data_hash
             {
                 if data.link_count >= 1 && arenas.role(role).is_functional() {
-                    return true;
+                    roles.push(role);
                 }
             }
+            let mut con_des_it = con_des;
+            while con_des_it.is_some() {
+                let descriptor = process_context.con_desc(con_des_it);
+                let cid = descriptor.get_concept();
+                let concept = arenas.concept(cid);
+                let negation = descriptor.is_negated();
+                let con_code = concept.get_operator_code();
+                if ((negation && con_code == CCATLEAST) || (!negation && con_code == CCATMOST))
+                    && super::satexp_absorb::atmost_is_functional_rule(arenas, cid, negation)
+                {
+                    let role = concept.get_role();
+                    if role.is_some()
+                        && !roles.contains(&role)
+                        && Self::role_successor_count(
+                            individual_process_node,
+                            role,
+                            calc_alg_context,
+                        ) >= 1
+                    {
+                        roles.push(role);
+                    }
+                }
+                con_des_it = descriptor.get_next_concept_descriptor();
+            }
         }
-        false
+        roles.sort_unstable_by_key(|r: &RoleId| r.raw);
+        roles
     }
 
     fn role_successor_count(

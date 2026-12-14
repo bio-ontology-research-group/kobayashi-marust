@@ -1832,6 +1832,66 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             None,
             calc_alg_context,
         );
+        // A live leaf-only `PRF_SATURATIONBLOCKINGCACHED` parent (`parent` itself
+        // verified satisfiable via saturation or a completed expansion, lacking
+        // `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED` only because of a
+        // cardinality-problematic role) still proves `succ_indi`'s subtree
+        // satisfiable whenever `anc_role` is neither a VALUE nominal shortcut
+        // nor subject to any cardinality interaction across `(parent, succ_indi)`
+        // (checked now that both `parent`'s role links and `succ_indi`'s filler
+        // concepts are installed). Any later reuse, merge, at-most restriction,
+        // nominal connection, or parent cache loss abolishes/clears this flag.
+        if !calc_alg_context.has_pending_signal()
+            && !super::satexp_absorb::some_is_value_shortcut(
+                calc_alg_context.ontology_arenas(),
+                concept_linker,
+                negate,
+            )
+        {
+            let cur_parent_flags = calc_alg_context
+                .process_context()
+                .node(*indi)
+                .processing_restriction_flags();
+            let leaf_only_parent = (cur_parent_flags
+                & IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+                != 0)
+                && (cur_parent_flags & IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+                    == 0)
+                && (cur_parent_flags
+                    & IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+                    == 0);
+            if leaf_only_parent {
+                let succ_eligible = {
+                    let s = calc_alg_context.process_context().node(succ_indi);
+                    !s.is_nominal_individual_node()
+                        && !s.no_sat_cache_blocking
+                        && !s.has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                                | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
+                                | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHEDABOLISHED,
+                        )
+                        && (self.conf_saturation_caching_with_nominals
+                            || !s.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+                            ))
+                };
+                if succ_eligible
+                    && !self.should_clear_unabsorbed_ancestor_sat_block_for_some(
+                        calc_alg_context,
+                        *indi,
+                        succ_indi,
+                        anc_role,
+                    )
+                {
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(succ_indi)
+                        .add_processing_restriction_flags(
+                            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+                        );
+                }
+            }
+        }
         if self.conf_caching_blocking_from_saturation {
             self.try_establish_saturation_caching(
                 indi,

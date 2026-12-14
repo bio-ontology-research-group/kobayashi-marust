@@ -29171,7 +29171,9 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
     let mut env = build_env();
     let mut source = env.root;
     // Leaf-only PRF_SATURATIONBLOCKINGCACHED (without successor-creation block):
-    // created successors must NOT inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED.
+    // unrestricted `∃`-successors (and sole-neighbor forward-only functional
+    // `∃`-successors) inherit PRF_ANCESTORSATURATIONBLOCKINGCACHED, while
+    // reverse-functional `∃`-successors and `≥2` distinct successors do NOT.
     env.ctx
         .process_context_mut()
         .node_mut(source)
@@ -29182,8 +29184,17 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         r.set_role_tag(9101);
         env.ctx.ontology_arenas_mut().alloc_role(r)
     };
+    let role_rev_f = {
+        let mut r = Role::new();
+        r.set_role_tag(9102).set_inverse_functional(true);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
     let role_linker = [NegLink {
         target: role_r,
+        negated: false,
+    }];
+    let rev_f_linker = [NegLink {
+        target: role_rev_f,
         negated: false,
     }];
     let concept_linker = [NegLink {
@@ -29191,7 +29202,7 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         negated: false,
     }];
 
-    let succ_leaf = env.algo.create_successor_individual(
+    let succ_leaf_unrestricted = env.algo.create_successor_individual(
         &mut source,
         ConDescId::NONE,
         &role_linker,
@@ -29203,12 +29214,32 @@ fn a27_u35_leaf_only_saturation_cache_does_not_stamp_ancestor_block() {
         &mut env.ctx,
     );
     assert!(
-        !node_has_flags(
+        node_has_flags(
             &env,
-            succ_leaf,
+            succ_leaf_unrestricted,
             IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
         ),
-        "leaf-only PRF_SATURATIONBLOCKINGCACHED must not stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED"
+        "leaf-only PRF_SATURATIONBLOCKINGCACHED must stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED on unrestricted ∃-successors"
+    );
+
+    let succ_leaf_rev_f = env.algo.create_successor_individual(
+        &mut source,
+        ConDescId::NONE,
+        &rev_f_linker,
+        role_rev_f,
+        &concept_linker,
+        false,
+        TrackPointId::NONE,
+        SatNodeId::NONE,
+        &mut env.ctx,
+    );
+    assert!(
+        !node_has_flags(
+            &env,
+            succ_leaf_rev_f,
+            IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED,
+        ),
+        "leaf-only PRF_SATURATIONBLOCKINGCACHED must NOT stamp PRF_ANCESTORSATURATIONBLOCKINGCACHED on reverse-functional ∃-successors"
     );
 
     let mut distinct_leaf = Vec::new();
@@ -29479,5 +29510,142 @@ fn a27_satexp_has_tight_at_most_detects_functional_role_link() {
             &env.ctx,
         ),
         "outgoing edge on functional role must mark tight at-most even without CCATMOST in label"
+    );
+}
+
+#[test]
+fn a36_expansion_hit_checks_tight_functional_roles_against_target_node() {
+    let _test_env = crate::test_env::read();
+    use super::super::model::op;
+    use super::super::model::role::Role;
+
+    let (mut env, node, sat_node) = saturation_blocked_node_with(true, true);
+    let root = env.root;
+    // Give `node` a tree ancestor (`root`) and attach a fresh non-functional role
+    // edge `root --has_part--> node` plus a functional role `f`.
+    let has_part = {
+        let mut r = Role::new();
+        r.set_role_tag(9501);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    let func_role = {
+        let mut r = Role::new();
+        r.set_role_tag(9502).set_functional(true);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .set_individual_ancestor_depth(1);
+    let anc_edge = env.algo.ht_install_role_successor_edge(
+        root,
+        node,
+        has_part,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
+    env.ctx
+        .process_context_mut()
+        .node_mut(node)
+        .ancestor_link = anc_edge;
+
+    // Add one extra concept `extra` so `node` misses the unexpanded fast path
+    // and resolves through the deterministic `AssociatedConceptExpansion` with
+    // `tight_functional_roles = [func_role]` and `has_tight_cardinality_restriction = false`.
+    let extra = {
+        let mut c = Concept::new();
+        c.set_concept_tag(9510);
+        c.set_operator_code(op::CCATOM);
+        env.ctx.ontology_arenas_mut().alloc_concept(c)
+    };
+    let dep = deterministic_track_point(&mut env);
+    env.algo.add_concept_to_individual_skip_and_processing(
+        extra,
+        false,
+        node,
+        dep,
+        false,
+        true,
+        false,
+        &mut env.ctx,
+    );
+
+    // Install the deterministic expansion carrying `extra` and `tight_functional_roles = [func_role]`.
+    let (con_sig, con_count) = {
+        let pc = env.ctx.process_context();
+        let ls = pc.node(node).use_reapply_con_label_set;
+        let ls_ref = pc.label_set(ls);
+        (ls_ref.get_concept_signature_value(), ls_ref.get_concept_count())
+    };
+    let mut handler_state = env
+        .ctx
+        .take_used_saturation_node_expansion_cache_handler()
+        .expect("handler installed");
+    let cache = handler_state.handler.sat_cache_writer.cache;
+    let extra_linker = make_associated_concept_linker(
+        &mut handler_state.cache_context,
+        CacheValue::new_value(9510, extra.raw, CacheValueIdentifier::CacheValTagAndConcept),
+    );
+    let mut write_data = SaturationNodeAssociatedExpansionCacheExpansionWriteData::new();
+    write_data
+        .init_expansion_write_data(sat_node, vec![extra_linker])
+        .set_deterministic_expansion(true)
+        .set_requires_nondeterministic_expansion(false)
+        .set_tight_at_most_restriction(false)
+        .set_tight_functional_roles(smallvec::smallvec![func_role])
+        .set_concept_set_signature(con_sig)
+        .set_total_concept_count(con_count);
+    assert!(handler_state
+        .cache_context
+        .install_sat_expansion_expand_write_data(
+            cache,
+            &[write_data],
+            env.ctx.process_context_mut(),
+            INVALID,
+        ));
+    env.ctx
+        .restore_used_saturation_node_expansion_cache_handler(handler_state);
+
+    let mut modified = node;
+    env.algo
+        .propagate_individual_node_modified(&mut modified, &mut env.ctx);
+
+    // Case 1: tree node `node` has NO `func_role` edge -> expansion hit MUST
+    // restore `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`.
+    assert!(env
+        .algo
+        .detect_individual_node_saturation_cached(node, &mut env.ctx));
+    assert!(
+        node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        ),
+        "tree node with zero edges on tight functional role must keep successor-creation caching"
+    );
+
+    // Case 2: install outgoing `node --func_role--> root` and retest ->
+    // `func_tight_for_node` MUST now be true and clear
+    // `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`.
+    let _ = env.algo.ht_install_role_successor_edge(
+        node,
+        root,
+        func_role,
+        TrackPointId::NONE,
+        &mut env.ctx,
+    );
+    let mut modified = node;
+    env.algo
+        .propagate_individual_node_modified(&mut modified, &mut env.ctx);
+    assert!(env
+        .algo
+        .detect_individual_node_saturation_cached(node, &mut env.ctx));
+    assert!(
+        !node_has_flags(
+            &env,
+            node,
+            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+        ),
+        "tree node with existing edge on tight functional role must clear successor-creation caching"
     );
 }
