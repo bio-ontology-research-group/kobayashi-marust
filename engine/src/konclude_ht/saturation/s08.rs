@@ -3991,7 +3991,8 @@ mod tests {
         assert_eq!(found, 0);
         assert_eq!(min_cardinality, 0);
         assert_eq!(merging, IndividualSaturationSuccessorLinkDataLinkerId::NONE);
-        assert_eq!(last_successor, succ_node);
+        // MINOR-2: skipped irrelevant successors must not populate `last_successor_node`.
+        assert_eq!(last_successor, SatNodeId::NONE);
     }
 
     #[test]
