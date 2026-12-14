@@ -109,12 +109,16 @@ pub fn encode(text: &str) -> Option<String> {
     encode_impl(text, false)
 }
 
-/// Like [`encode`], and also removes top-level positive
-/// `SubClassOf(LHS DataAllValuesFrom(p R))` and
-/// `SubClassOf(LHS DataMaxCardinality(n p [R]))` (`n >= 0`) axioms when `p`
-/// (and every sub-property of `p`) is otherwise idle. Setting `p^J = ∅`
-/// makes every such restriction equal to `Δ^J`, so the subclass axiom holds
-/// vacuously while preserving `N_I(O)` and `N_C(O)` via added declarations.
+/// Removes top-level positive `SubClassOf(LHS DataAllValuesFrom(p R))` and
+/// `SubClassOf(LHS DataMaxCardinality(n p [R]))` (`n >= 0`) axioms, along
+/// with any other idle axioms on `p` and its sub/equivalent properties, when
+/// `p` (and every sub-property of `p`) is otherwise idle. Setting `p^J = ∅`
+/// for those properties (leaving all other properties' interpretations
+/// unchanged) makes every removed axiom hold vacuously while preserving
+/// `N_I(O)` and `N_C(O)` via added declarations. Properties that appear only
+/// in `DataPropertyRange`/`Domain`/`FunctionalDataProperty` without a vacuous
+/// `DataAllValuesFrom`/`DataMaxCardinality` are left untouched so strict
+/// routing and definer numbering remain unchanged on pure-range fixtures.
 pub fn encode_vacuous(text: &str) -> Option<String> {
     encode_impl(text, true)
 }
@@ -124,10 +128,7 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
         return None;
     }
     if include_vacuous_restrictions {
-        if !text.contains("DataProperty")
-            && !text.contains("DataAllValuesFrom")
-            && !text.contains("DataMaxCardinality")
-        {
+        if !text.contains("DataAllValuesFrom") && !text.contains("DataMaxCardinality") {
             return None;
         }
     } else if !text.contains("DataProperty") {
@@ -364,14 +365,61 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
         }
         if !changed { break; }
     }
+    let mut vacuous_props: FxHashSet<&str> = FxHashSet::default();
+    if include_vacuous_restrictions {
+        for ax in &axioms {
+            if ax.kind == "SubClassOf" && ax.members.len() == 1 && !killed.contains(&ax.members[0])
+            {
+                vacuous_props.insert(ax.members[0].as_str());
+            }
+        }
+        if vacuous_props.is_empty() {
+            return None;
+        }
+        // Close downward under `SubDataPropertyOf` and `EquivalentDataProperties`:
+        // since `killed` is closed upward, every added property is also idle, so
+        // setting `v^J = ∅` for all `v ∈ vacuous_props` satisfies every kept and
+        // removed axiom without disturbing any non-vacuous property.
+        loop {
+            let mut changed = false;
+            for ax in &axioms {
+                match ax.kind {
+                    "SubDataPropertyOf" if ax.members.len() == 2 => {
+                        if vacuous_props.contains(ax.members[1].as_str())
+                            && !killed.contains(&ax.members[0])
+                            && vacuous_props.insert(ax.members[0].as_str())
+                        {
+                            changed = true;
+                        }
+                    }
+                    "EquivalentDataProperties" => {
+                        if ax.members.iter().any(|m| vacuous_props.contains(m.as_str())) {
+                            for m in &ax.members {
+                                if !killed.contains(m) && vacuous_props.insert(m.as_str()) {
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+    let is_target = |m: &str| {
+        !killed.contains(m) && (!include_vacuous_restrictions || vacuous_props.contains(m))
+    };
     let mut spans: BTreeMap<usize, usize> = BTreeMap::new();
     let mut keep_individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut keep_classes: BTreeMap<String, String> = BTreeMap::new();
     for ax in &axioms {
         let removable = match ax.kind {
-            "DisjointDataProperties" => ax.members.iter().any(|m| !killed.contains(m)),
-            "SubDataPropertyOf" => !killed.contains(&ax.members[0]),
-            _ => ax.members.iter().all(|m| !killed.contains(m)),
+            "DisjointDataProperties" => ax.members.iter().any(|m| is_target(m)),
+            "SubDataPropertyOf" => is_target(&ax.members[0]),
+            _ => ax.members.iter().all(|m| is_target(m)),
         };
         if !removable { continue; }
         let mut depth = 0usize;

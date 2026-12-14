@@ -378,7 +378,7 @@ Ontology(
   Declaration(Class(:BadOrient))
   SubClassOf(:OkOrient DataSomeValuesFrom(:pSize xsd:unsignedLong))
   SubClassOf(:OkOrient DataSomeValuesFrom(:pOrient DataOneOf("-90"^^xsd:int "0"^^xsd:int "180"^^xsd:int "90"^^xsd:int)))
-  SubClassOf(:BadOrient DataHasValue(:pOrient "45"^^xsd:int))
+  SubClassOf(:BadOrient DataSomeValuesFrom(:pOrient xsd:string))
 )
 "#;
     let ht_o = classify_strict_ok(ofn_orient, "ht_bridge");
@@ -388,6 +388,26 @@ Ontology(
     assert_eq!(
         ht_o.2,
         ["BadOrient"].into_iter().map(String::from).collect::<BTreeSet<_>>()
+    );
+
+    // Out-of-enumeration literal against global DataPropertyRange: solved cleanly on auto & CB.
+    let ofn_orient_lit = r#"
+Prefix(:=<http://example.org/orientlit#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+  Declaration(DataProperty(:pOrient))
+  DataPropertyRange(:pOrient DataOneOf("-90"^^xsd:int "0"^^xsd:int "180"^^xsd:int "90"^^xsd:int))
+  Declaration(Class(:BadLit))
+  SubClassOf(:BadLit DataHasValue(:pOrient "45"^^xsd:int))
+)
+"#;
+    let auto_l = classify_strict_ok(ofn_orient_lit, "auto");
+    let cb_l = classify_strict_ok(ofn_orient_lit, "cb_plain1");
+    assert_eq!(auto_l, cb_l);
+    assert!(auto_l.0);
+    assert_eq!(
+        auto_l.2,
+        ["BadLit"].into_iter().map(String::from).collect::<BTreeSet<_>>()
     );
 }
 
