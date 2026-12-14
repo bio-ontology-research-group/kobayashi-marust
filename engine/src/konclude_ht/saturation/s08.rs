@@ -1455,9 +1455,26 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut operants_contained = true;
             let mut qualification_representitive_successor_indi = false;
 
+            let mut has_exact_creation_role = false;
+            let mut has_other_creation_role = false;
+            for link in &creation_role_linker {
+                if !link.negated {
+                    if link.target == role {
+                        has_exact_creation_role = true;
+                    } else {
+                        has_other_creation_role = true;
+                        break;
+                    }
+                }
+            }
+            // A qualification-representative successor can only be silently
+            // absorbed into another `role`-successor when its sole active
+            // creation role is `role` itself: a proper sub-role `w2 ⊑ w`
+            // carries additional inverse/domain/range/disjoint constraints
+            // that another `w`-successor need not satisfy.
+            let only_exact_creation_role = has_exact_creation_role && !has_other_creation_role;
+
             if value_nominal_connection {
-                *last_successor_node = SatNodeId::NONE;
-                last_successor_creation_role_linker.clear();
                 // Deferred[api]: VALUE-nominal branch needs getCorrectedNode over
                 // mDetCachedCGIndiVector and the completion-layer
                 // CReapplyConceptLabelSet::containsConcept. Until that sibling
@@ -1469,9 +1486,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     operants_contained = false;
                 }
             } else {
-                *last_successor_node = succ_node;
-                *last_successor_creation_role_linker = creation_role_linker.to_vec();
-
                 let succ_con_set = calc_alg_context
                     .process_context_mut()
                     .sat_node_reapply_concept_saturation_label_set(succ_node, false);
@@ -1494,7 +1508,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 if succ_con_set.is_some() {
                     if !operands.is_empty() {
                         for op_linker in operands.iter() {
-                            if concept_sat_item.is_some() {
+                            if only_exact_creation_role && concept_sat_item.is_some() {
                                 let concept_sat_item_ref = calc_alg_context
                                     .process_context()
                                     .extended_con_ref_linking_data(concept_sat_item);
@@ -1531,7 +1545,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             }
                         }
                     } else {
-                        if concept_sat_item.is_some() {
+                        if only_exact_creation_role && concept_sat_item.is_some() {
                             let concept_sat_item_ref = calc_alg_context
                                 .process_context()
                                 .extended_con_ref_linking_data(concept_sat_item);
@@ -1597,6 +1611,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
 
                 if !qualification_representitive_successor_indi {
+                    if value_nominal_connection {
+                        *last_successor_node = SatNodeId::NONE;
+                        last_successor_creation_role_linker.clear();
+                    } else {
+                        *last_successor_node = succ_node;
+                        *last_successor_creation_role_linker = creation_role_linker.to_vec();
+                    }
                     found_cardinality += succ_cardinality;
                     let new_linker = self
                         .create_individual_saturation_successor_link_data_linker(calc_alg_context);
@@ -1606,6 +1627,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .init_successor_link_data_linker(succ_role_data_id)
                         .set_next(*merging_succ_data_linker);
                     *merging_succ_data_linker = new_linker;
+                } else if found_cardinality == 0
+                    && !value_nominal_connection
+                    && last_successor_node.is_none()
+                {
+                    *last_successor_node = succ_node;
+                    *last_successor_creation_role_linker = creation_role_linker.to_vec();
                 }
             }
         }
@@ -2880,12 +2907,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 if (pred_con_negation && pred_con_op_code == CCATLEAST)
                                     || (!pred_con_negation && pred_con_op_code == CCATMOST)
                                 {
-                                    // C++: `predOpCon = predConcept = predConcept->getOperandList()->getData();`
-                                    // — the chained assignment REASSIGNS predConcept to the first
-                                    // operand (ported faithfully: for a QUALIFIED at-most the
-                                    // operand's role is a concept-role mismatch, so the re-count
-                                    // below effectively fires for unqualified at-mosts only).
-                                    let mut pred_concept = pred_concept_orig;
+                                    let pred_concept = pred_concept_orig;
                                     let mut pred_op_con = ConceptId::NONE;
                                     if let Some(first_op) = calc_alg_context
                                         .ontology_arenas()
@@ -2894,7 +2916,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                         .first()
                                     {
                                         pred_op_con = first_op.target;
-                                        pred_concept = first_op.target;
                                     }
                                     if pred_op_con.is_none() || pred_op_con == concept {
                                         let (pred_role, pred_parameter, pred_operands) = {

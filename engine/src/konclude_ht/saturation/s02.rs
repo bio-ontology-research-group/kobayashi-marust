@@ -1869,7 +1869,7 @@ impl SaturationTaskHandleAlgorithm {
                                 .process_context_mut()
                                 .critical_predecessor_role_cardinality_hash_data(
                                     critical_pred_role_card_hash,
-                                    role,
+                                    super_role,
                                     false,
                                 )
                                 .is_some();

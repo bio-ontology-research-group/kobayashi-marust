@@ -1644,6 +1644,33 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
+            let critical_pred_role_card_hash = calc_alg_context
+                .process_context_mut()
+                .sat_node_ext_critical_predecessor_role_cardinality_hash(
+                    dest_indi_proc_sat_node,
+                    false,
+                );
+            if critical_pred_role_card_hash.is_some()
+                && calc_alg_context
+                    .process_context_mut()
+                    .critical_predecessor_role_cardinality_hash_data(
+                        critical_pred_role_card_hash,
+                        role,
+                        false,
+                    )
+                    .is_some()
+            {
+                if self.reopen_node_watermark.is_some() {
+                    self.mark_reopen_for_critical_recheck(calc_alg_context);
+                } else {
+                    self.update_direct_adding_individual_status_flags(
+                        source_indi_proc_sat_node,
+                        super::super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                    self.set_insufficient_node_occured(calc_alg_context);
+                }
+            }
         }
 
         self.queue_predecessor_merging_if_required(

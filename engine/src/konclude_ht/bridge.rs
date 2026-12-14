@@ -4393,6 +4393,10 @@ impl<'a> Builder<'a> {
         if n == 0 {
             return self.all(role, (filler.0, !filler.1));
         }
+        let top = self.ctx.processing_data_box().ontology_top_concept();
+        if filler == (top, false) {
+            return self.atmost(role, n);
+        }
         let tag = self.fresh_tag();
         let mut c = Concept::new();
         c.set_concept_tag(tag);
@@ -4403,6 +4407,22 @@ impl<'a> Builder<'a> {
         c.set_operand_count(1);
         self.ctx.ontology_arenas_mut().alloc_concept(c)
     }
+    /// Unqualified `≥n R.⊤` (empty qualifier operand list so its negation
+    /// `¬≥2 R.⊤ ≡ ≤1 R.⊤` is recognized as unqualified functional everywhere).
+    fn atleast(&mut self, role: RoleId, n: Cint64) -> ConceptId {
+        if n == 1 {
+            let top = self.ctx.processing_data_box().ontology_top_concept();
+            return self.some(role, (top, false));
+        }
+        let tag = self.fresh_tag();
+        let mut c = Concept::new();
+        c.set_concept_tag(tag);
+        c.set_operator_code(op::CCATLEAST);
+        c.set_role(role);
+        c.set_parameter(n);
+        c.set_operand_count(0);
+        self.ctx.ontology_arenas_mut().alloc_concept(c)
+    }
     /// Qualified `≥n R.C` — `CCATLEAST` with parameter `n` and qualifier
     /// operand `C` (creates `n` pairwise-distinct `C`-successors).
     ///
@@ -4411,6 +4431,10 @@ impl<'a> Builder<'a> {
     fn atleast_q(&mut self, role: RoleId, n: Cint64, filler: (ConceptId, bool)) -> ConceptId {
         if n == 1 {
             return self.some(role, filler);
+        }
+        let top = self.ctx.processing_data_box().ontology_top_concept();
+        if filler == (top, false) {
+            return self.atleast(role, n);
         }
         let tag = self.fresh_tag();
         let mut c = Concept::new();
