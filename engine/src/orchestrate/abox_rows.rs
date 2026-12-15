@@ -515,6 +515,22 @@ pub(super) fn from_exported_model(
     }
 
     let n_elems = labels.len();
+    #[cfg(debug_assertions)]
+    {
+        let model_len = if reconstructed {
+            0
+        } else if use_base {
+            raw.base_labels.len()
+        } else {
+            raw.labels.len()
+        };
+        for &(b, blk) in active_blocked {
+            debug_assert!(
+                b < model_len && blk < model_len,
+                "active_blocked entry ({b}, {blk}) out of bounds for model_len={model_len} (use_base={use_base}, reconstructed={reconstructed})"
+            );
+        }
+    }
     let mut elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
     let mut entailed_elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
     for u in 0..n_elems {
@@ -1273,6 +1289,8 @@ pub(super) fn from_exported_model(
     } else {
         &["ObjectHasValue", "ObjectHasSelf"]
     };
+    #[cfg(debug_assertions)]
+    let mut debug_fast_values_plan: Option<ModelAboxPlan> = None;
     if !different_requested
         && !has_elided_func_hazard
         && !has_nontaut_builtin_obj_prop
@@ -1359,7 +1377,16 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
+            #[cfg(not(debug_assertions))]
             return Some(plan);
+            #[cfg(debug_assertions)]
+            {
+                if n_elems <= 512 {
+                    debug_fast_values_plan = Some(plan);
+                } else {
+                    return Some(plan);
+                }
+            }
         }
     }
 
@@ -2929,6 +2956,10 @@ pub(super) fn from_exported_model(
         if std::env::var_os("KM_TIMING").is_some() {
             eprintln!("KM_TIMING abox_rows: Horn saturation hit its guard bound; plan declined");
         }
+        #[cfg(debug_assertions)]
+        if let Some(fast_plan) = debug_fast_values_plan {
+            return Some(fast_plan);
+        }
         return None;
     }
     if unrepresented_named_merge.get() {
@@ -2989,6 +3020,7 @@ pub(super) fn from_exported_model(
                         .any(|ind| same_comp.get(ind.as_str()) != c0)
                 }
             });
+        let mut unmerged_plan_ok = true;
         if has_non_horn_elem_merge {
             let raw_elided = super::model_export::RawModel {
                 route: raw.route,
@@ -3020,6 +3052,8 @@ pub(super) fn from_exported_model(
                 meta,
             ) {
                 plan.proved_values = unmerged_plan.proved_values;
+            } else {
+                unmerged_plan_ok = false;
             }
         } else {
             for (u, r, v) in &proved_edge_set {
@@ -3344,6 +3378,22 @@ pub(super) fn from_exported_model(
                 inds_used.iter().take(5).map(|&b| individuals[b].as_str()).collect::<Vec<_>>()
             );
         }
+        #[cfg(debug_assertions)]
+        if let Some(fast_plan) = debug_fast_values_plan {
+            if unmerged_plan_ok {
+                debug_assert_eq!(
+                    fast_plan.proved_values, plan.proved_values,
+                    "fast --values plan proved_values disagreed with plain Horn saturation"
+                );
+                debug_assert!(
+                    plan.residual_value_targets.is_empty(),
+                    "fast --values plan skipped non-empty residual_value_targets from plain path: {:?}",
+                    plan.residual_value_targets
+                );
+            }
+            return Some(fast_plan);
+        }
+        let _ = unmerged_plan_ok;
     }
 
     // An element of the exported model that holds several individuals whose
@@ -5222,6 +5272,79 @@ pub(super) fn from_exported_model(
             if !saturated {
                 return PairVerdict::Undecided;
             }
+            #[cfg(debug_assertions)]
+            if n_total_elems <= 256 {
+                // Cross-check 3: incremental RBox closure (`use_delta_trans`,
+                // `comp_rbox_rows`, `comp_adj_bit_pairs`, `one_step_rbox_rows`,
+                // `AddRole` dedup) vs plain full RBox closure on quotient graph.
+                let mut plain_edges: HashSet<(usize, String, usize)> = HashSet::new();
+                for &(s, ref r, t) in base_e.iter().chain(extra_edges.iter()) {
+                    plain_edges.insert((find(&mut uf, s), r.clone(), find(&mut uf, t)));
+                }
+                let before_plain = plain_edges.len();
+                if crate::engine::close_edges_under_rbox_rows(&meta.rbox, 0, &mut plain_edges)
+                    .is_ok()
+                {
+                    debug_assert_eq!(
+                        plain_edges.len(),
+                        before_plain,
+                        "incremental RBox closure in test_graph_merge missed edges (use_delta_trans={use_delta_trans}, horn_only={horn_only})"
+                    );
+                }
+                // Cross-check 4: `class_members` exact union-find partition invariant.
+                for orig in 0..n_total_elems {
+                    let r = find(&mut uf, orig);
+                    if r != orig {
+                        let mems = class_members.get(&r);
+                        debug_assert!(
+                            mems.is_some_and(|v| v.contains(&orig) && v.contains(&r)),
+                            "class_members missing merged element {orig} under root {r}"
+                        );
+                    }
+                }
+                for (&r, mems) in &class_members {
+                    for &m in mems {
+                        debug_assert_eq!(
+                            find(&mut uf, m),
+                            r,
+                            "class_members[{r}] contains element {m} with different root"
+                        );
+                    }
+                }
+                // Cross-check 5: `qual_filler_roles` / `dirty_qual_predecessors` 2-hop invariant.
+                if !qual_filler_roles.is_empty() {
+                    for (&z, z_set) in &c_overrides {
+                        let rz = find(&mut uf, z);
+                        for added in z_set {
+                            if base_c[z].contains(added) {
+                                continue;
+                            }
+                            if let Some(role_specs) = qual_filler_roles.get(added) {
+                                for &(ref q_role, q_inv) in role_specs {
+                                    for &(s, ref r, t) in base_e.iter().chain(extra_edges.iter()) {
+                                        if r != q_role {
+                                            continue;
+                                        }
+                                        let rs = find(&mut uf, s);
+                                        let rt = find(&mut uf, t);
+                                        let owner = if q_inv {
+                                            (rs == rz).then_some(rt)
+                                        } else {
+                                            (rt == rz).then_some(rs)
+                                        };
+                                        if let Some(nb) = owner {
+                                            debug_assert!(
+                                                all_dirty_elems.contains(&nb),
+                                                "qual_filler_roles missed 2-hop owner {nb} of filler {rz} ({added}) via ({q_role}, inv={q_inv})"
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if !horn_only {
                 let touches_blocked = active_blocked
@@ -5679,6 +5802,8 @@ pub(super) fn from_exported_model(
         let mut graph_merge_calls: usize = 0;
         let mut graph_merge_residual: usize = 0;
         let mut res_diff_src_elems: HashSet<usize> = HashSet::new();
+        #[cfg(debug_assertions)]
+        let mut debug_memo_checks: usize = 0;
         for i in 0..ind_elems.len() {
             let u = ind_elems[i];
             for &v in &ind_elems[(i + 1)..] {
@@ -5706,6 +5831,21 @@ pub(super) fn from_exported_model(
                     (Some(su), Some(sv)) => {
                         let sk = (su.min(sv), su.max(sv));
                         if let Some(&cached) = pure_memo.get(&sk) {
+                            #[cfg(debug_assertions)]
+                            if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                debug_memo_checks += 1;
+                                let plain_mv = test_pure_concept_merge(u, v, false);
+                                let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                    PairVerdict::NotDifferent
+                                } else {
+                                    test_pure_concept_merge(u, v, true)
+                                };
+                                debug_assert_eq!(
+                                    (plain_mv, plain_hv),
+                                    cached,
+                                    "pure_memo mismatch for ({u}, {v})"
+                                );
+                            }
                             cached
                         } else {
                             let mv = test_pure_concept_merge(u, v, false);
@@ -5726,6 +5866,21 @@ pub(super) fn from_exported_model(
                             if let (Some(gu), Some(gv)) = (graph_sig_id[u], graph_sig_id[v]) {
                                 let gk = (gu.min(gv), gu.max(gv));
                                 if let Some(&cached) = graph_memo.get(&gk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "graph_memo mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
                                     ran_graph_merge = true;
@@ -5744,6 +5899,21 @@ pub(super) fn from_exported_model(
                             {
                                 let mk = (u, pure_sig_id[v].unwrap(), diff_sig_id[v], u < v);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "mixed_memo (v pure) mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
                                     ran_graph_merge = true;
@@ -5762,6 +5932,21 @@ pub(super) fn from_exported_model(
                             {
                                 let mk = (v, pure_sig_id[u].unwrap(), diff_sig_id[u], v < u);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "mixed_memo (u pure) mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
                                     ran_graph_merge = true;
@@ -6855,6 +7040,35 @@ fn bare_unconstrained_individuals(
     });
     if eval_ok.is_err() {
         return HashSet::new();
+    }
+    #[cfg(debug_assertions)]
+    {
+        for (i, s_a) in unique_sets.iter().enumerate().take(16) {
+            let mut single_ok = true;
+            let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+                if !single_ok {
+                    return Ok(());
+                }
+                let Node::List(h, raw_args) = node else {
+                    return Ok(());
+                };
+                if !matches!(*h, "SubClassOf" | "EquivalentClasses" | "DisjointClasses") {
+                    return Ok(());
+                }
+                let args: Vec<&Node> = raw_args
+                    .iter()
+                    .filter(|n| !matches!(n, Node::List("Annotation", _)))
+                    .collect();
+                if !eval_tbox_axiom_at_bare(h, &args, s_a, expand) {
+                    single_ok = false;
+                }
+                Ok(())
+            });
+            debug_assert_eq!(
+                holds[i], single_ok,
+                "single-pass bare_unconstrained_individuals disagreed with per-set evaluation"
+            );
+        }
     }
     let mut out = HashSet::new();
     for (p, idx) in cand_idx {
