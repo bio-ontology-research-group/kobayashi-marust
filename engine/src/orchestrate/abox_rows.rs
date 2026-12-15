@@ -9564,43 +9564,76 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
         }
 
         // A53_M03 (MINOR-02): `use_delta_trans` unary closure (`one_step_rbox_rows`) lifting
-        // newly derived transitive edge `(a, t, c)` to non-transitive super-role `(a, sup, c)`.
-        // Merging `(1, 2)` gives `a` class `E` (`∃t.B ⊑ E`), which requires a physical
-        // `(0, sup, 3)` edge in `active_edges` to witness `E ⊑ ∃sup.C` and prove `NotDifferent`.
+        // newly derived transitive edge `(b2_{k+1}, t, c_k)` to super-role `(b2_{k+1}, sup, c_k)`
+        // in the same saturation step. Without the immediate unary closure in `use_delta_trans`,
+        // `RoleHeadAction::AddRole` delays `sup` by 1 iteration per level, turning a 12-level
+        // cascade from 25 iterations (<= 32, `NotDifferent`) into 36 iterations (> 32, `Undecided`).
         {
-            let ofn = format!(
-                "{pfx}Ontology(<http://ex.org/r5_m03>\n\
-                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
-                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n\
-                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
-                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
-                 TransitiveObjectProperty(:t)\n\
-                 SubObjectPropertyOf(:t :sup)\n\
-                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
-                 SubClassOf(:E ObjectSomeValuesFrom(:sup :C))\n\
-                 ObjectPropertyAssertion(:t :a :b)\n\
-                 ObjectPropertyAssertion(:t :b2 :c)\n\
-                 ClassAssertion(:B :b2)\n\
-                 ClassAssertion(:C :c)\n)"
-            );
+            const LEVELS: usize = 12;
+            let mut body = String::new();
+            body.push_str("Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n");
+            body.push_str("TransitiveObjectProperty(:t)\nSubObjectPropertyOf(:t :sup)\n");
+            for k in 0..=LEVELS {
+                body.push_str(&format!(
+                    "Declaration(NamedIndividual(:b{k})) Declaration(NamedIndividual(:b2_{k}))\n"
+                ));
+            }
+            for k in 0..LEVELS {
+                body.push_str(&format!(
+                    "Declaration(Class(:A{k})) Declaration(Class(:C{k})) Declaration(NamedIndividual(:c{k}))\n\
+                     SubClassOf(ObjectIntersectionOf(:A{k} ObjectSomeValuesFrom(:sup :C{k})) ObjectOneOf(:b{next}))\n\
+                     ObjectPropertyAssertion(:t :b2_{next} :b{k})\n\
+                     ObjectPropertyAssertion(:t :b2_{k} :c{k})\n\
+                     ClassAssertion(:A{k} :b2_{next})\n\
+                     ClassAssertion(:C{k} :c{k})\n",
+                    next = k + 1
+                ));
+            }
+            let ofn = format!("{pfx}Ontology(<http://ex.org/r5_m03>\n{body})");
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
                 .iri_map
                 .iter()
                 .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
                 .unwrap_or_else(|| "http://ex.org/t".into());
+            let sup_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/sup").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/sup".into());
             let mut raw = empty_raw_ht();
-            raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into()],
-                vec!["__nom__http://ex.org/b".into()],
-                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B".into()],
-                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
-            ];
-            raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
+            let mut inds: Vec<String> = Vec::with_capacity(3 * LEVELS + 2);
+            for k in 0..=LEVELS {
+                inds.push(format!(":b{k}"));
+                raw.labels.push(vec![format!("__nom__http://ex.org/b{k}")]);
+            }
+            for k in 0..=LEVELS {
+                inds.push(format!(":b2_{k}"));
+                let mut lbl = vec![format!("__nom__http://ex.org/b2_{k}")];
+                if k >= 1 {
+                    lbl.push(format!("http://ex.org/A{}", k - 1));
+                }
+                raw.labels.push(lbl);
+            }
+            for k in 0..LEVELS {
+                inds.push(format!(":c{k}"));
+                raw.labels.push(vec![
+                    format!("__nom__http://ex.org/c{k}"),
+                    format!("http://ex.org/C{k}"),
+                ]);
+            }
+            let b2_off = LEVELS + 1;
+            let c_off = 2 * (LEVELS + 1);
+            for k in 0..LEVELS {
+                raw.edges.push((b2_off + k + 1, t_short.clone(), k));
+                raw.edges.push((b2_off + k + 1, sup_short.clone(), k));
+                raw.edges.push((b2_off + k, t_short.clone(), c_off + k));
+                raw.edges.push((b2_off + k, sup_short.clone(), c_off + k));
+            }
             let plan = from_exported_model(
                 &ofn,
                 &[":t".into(), ":sup".into()],
-                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                &inds,
                 false,
                 true,
                 &consistent_cls(),
@@ -9610,8 +9643,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             )
             .expect("r5_m03 plan");
             assert!(
-                !plan.residual_different_pairs.contains(&(1, 2)),
-                "A53_M03: use_delta_trans must close (a, t, c) under SubObjectPropertyOf(t, sup) to witness E ⊑ ∃sup.C: {plan:?}"
+                !plan.residual_different_pairs.contains(&(0, b2_off)),
+                "A53_M03: use_delta_trans unary closure must saturate 12-level cascade within 32 steps: {plan:?}"
             );
         }
 
