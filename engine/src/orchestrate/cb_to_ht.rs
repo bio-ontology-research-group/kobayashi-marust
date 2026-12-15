@@ -3214,14 +3214,14 @@ pub fn convert_symbolic_cardinality(
 /// source/definer DAG, rather than the fast worker's `card_defs` vector.
 /// This verifies payload preservation only; bridge admission and certified
 /// publication must independently check datatype and execution semantics.
-fn symbolic_source_names(hooks: &crate::frontend::normalise::GroundHooks) -> (
+fn source_axiom_names(source_axioms: &[crate::json_io::SourceAxiomMeta]) -> (
     std::collections::BTreeSet<String>, std::collections::BTreeSet<String>,
 ) {
     use crate::frontend::syntax::{Concept as C, Role as R};
     let mut concepts = std::collections::BTreeSet::new();
     let mut roles = std::collections::BTreeSet::new();
     let mut pending = Vec::new();
-    for axiom in &hooks.source_axioms {
+    for axiom in source_axioms {
         pending.extend([&axiom.left, &axiom.right]);
     }
     while let Some(concept) = pending.pop() {
@@ -3238,6 +3238,13 @@ fn symbolic_source_names(hooks: &crate::frontend::normalise::GroundHooks) -> (
         };
         if let Some(R::Name(name) | R::Inverse(name)) = role { roles.insert(name.clone()); }
     }
+    (concepts, roles)
+}
+
+fn symbolic_source_names(hooks: &crate::frontend::normalise::GroundHooks) -> (
+    std::collections::BTreeSet<String>, std::collections::BTreeSet<String>,
+) {
+    let (mut concepts, mut roles) = source_axiom_names(&hooks.source_axioms);
     for definition in &hooks.definers {
         concepts.insert(definition.marker.clone());
         concepts.extend(definition.operands.iter().cloned());
@@ -4897,6 +4904,25 @@ fn convert_with_rule_abox(
                     })
             })
         });
+    // Source-mode TBox axioms can mention a role or concept that only appeared
+    // under a synthetic `__inv__` marker in the clausifier output (e.g. a role
+    // used solely inside `ObjectMinCardinality(n ObjectInverseOf(:g) ...)`).
+    // Intern any missing source-axiom symbols at the end without shifting any
+    // existing concept/role index, matching `convert_symbolic_source`.
+    if !source_axioms.is_empty() {
+        let (source_concepts, source_roles) = source_axiom_names(source_axioms);
+        let mut queried: std::collections::HashSet<usize> = queries.iter().copied().collect();
+        for concept in source_concepts {
+            let idx = ids.cid(&concept);
+            if named.contains(&concept) && queried.insert(idx) {
+                queries.push(idx);
+            }
+        }
+        for role in source_roles {
+            ids.rid(&role);
+        }
+    }
+
     TInput {
         anytime_input: None,
         anytime_faithful: false,

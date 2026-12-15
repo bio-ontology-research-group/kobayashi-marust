@@ -1248,6 +1248,13 @@ pub struct LinkedRoleSaturationSuccessorHash {
     pub last_examined_con_des: ConceptSaturationDescriptorId,
     /// `mLastExaminedRoleAssLinker` (`CSaturationSuccessorRoleAssertionLinker*`, opaque).
     pub last_examined_role_ass_linker: Cint64,
+    /// True once `create_ancestor_successor_merging_extension` has installed a
+    /// genuinely new predecessor-merge extension link on this node (not already
+    /// covered by a non-extension link from this node's own label/assertions).
+    /// Copy-dependent nodes do not receive those structural extension links, so
+    /// any existing or future copy-dependent of a flagged node is conservatively
+    /// marked `INDSATFLAGINSUFFICIENT` (monotone O(|V| + |E_copy|)).
+    pub has_predecessor_merged_extension_link: bool,
 }
 
 impl Default for LinkedRoleSaturationSuccessorHash {
@@ -1256,6 +1263,7 @@ impl Default for LinkedRoleSaturationSuccessorHash {
             role_succ_data_hash: SaturationRoleIdMap::default(),
             last_examined_con_des: ConceptSaturationDescriptorId::NONE,
             last_examined_role_ass_linker: INVALID,
+            has_predecessor_merged_extension_link: false,
         }
     }
 }
@@ -1270,6 +1278,7 @@ impl LinkedRoleSaturationSuccessorHash {
         self.role_succ_data_hash.clear();
         self.last_examined_con_des = ConceptSaturationDescriptorId::NONE;
         self.last_examined_role_ass_linker = INVALID;
+        self.has_predecessor_merged_extension_link = false;
         self
     }
     /// Port of `copyRoleSuccessorHash` (copy-construct the per-test state).
@@ -1280,6 +1289,7 @@ impl LinkedRoleSaturationSuccessorHash {
         self.role_succ_data_hash = copy.role_succ_data_hash.clone();
         self.last_examined_con_des = copy.last_examined_con_des;
         self.last_examined_role_ass_linker = copy.last_examined_role_ass_linker;
+        self.has_predecessor_merged_extension_link = copy.has_predecessor_merged_extension_link;
         self
     }
     /// Port of `getLinkedRoleSuccessorHash` (`return &mRoleSuccDataHash`).

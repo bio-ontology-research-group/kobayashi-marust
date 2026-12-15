@@ -1687,45 +1687,12 @@ impl SaturationTaskHandleAlgorithm {
             );
         }
 
-        if cardinality > 1 {
-            if calc_alg_context
-                .process_context()
-                .sat_node(exist_indi_node)
-                .has_nominal_integrated()
-            {
-                if super::sat_clash_trace_enabled() {
-                    let indi = calc_alg_context
-                        .process_context()
-                        .sat_node(*process_indi)
-                        .get_individual_id();
-                    eprintln!(
-                        "SAT-CLASH s02-nominal-card node={:?} indi={} exist_node={:?}",
-                        process_indi, indi, exist_indi_node
-                    );
-                }
-                self.update_direct_adding_individual_status_flags(
-                    *process_indi,
-                    IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
-                    calc_alg_context,
-                ); // 7022
-            } else {
-                calc_alg_context
-                    .process_context_mut()
-                    .sat_node_mut(exist_indi_node)
-                    .add_multiple_cardinality_ancestor_nodes_linker(*process_indi);
-                // 7024–7026
-                // KM-BRIDGE: a value singleton on a successor counted twice
-                // forces a merge saturation cannot make (s03).
-                if self.singleton_carriers.contains(&exist_indi_node) {
-                    self.update_direct_adding_individual_status_flags(
-                        *process_indi,
-                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
-                        calc_alg_context,
-                    );
-                    self.set_insufficient_node_occured(calc_alg_context);
-                }
-            }
-        }
+        self.register_multiple_cardinality_successor_link(
+            *process_indi,
+            exist_indi_node,
+            cardinality,
+            calc_alg_context,
+        );
 
         let exist_indi_initialized = calc_alg_context
             .process_context()
@@ -1869,7 +1836,7 @@ impl SaturationTaskHandleAlgorithm {
                                 .process_context_mut()
                                 .critical_predecessor_role_cardinality_hash_data(
                                     critical_pred_role_card_hash,
-                                    role,
+                                    super_role,
                                     false,
                                 )
                                 .is_some();
@@ -2232,6 +2199,82 @@ impl SaturationTaskHandleAlgorithm {
                         .role_sat_proc_linker(role_linker_it)
                         .get_next();
                 }
+            }
+        }
+        // KM-BRIDGE: if `copy_from` already popped a value singleton before
+        // being copied, that singleton is copied into `indi_proc_sat_node`'s
+        // label without being re-queued for `s03`. Track the copy as a carrier
+        // and flag both carriers insufficient so saturation never treats two
+        // nodes carrying the same singleton as distinct elements.
+        if !self.value_singletons.is_empty()
+            && self.singleton_carriers.contains(&copy_from_indi_proc_sat_node)
+        {
+            self.singleton_carriers.insert(indi_proc_sat_node);
+            for target in [copy_from_indi_proc_sat_node, indi_proc_sat_node] {
+                self.update_direct_adding_individual_status_flags(
+                    target,
+                    IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    calc_alg_context,
+                );
+                self.set_insufficient_node_occured(calc_alg_context);
+            }
+        }
+    }
+
+    /// Record a `cardinality > 1` successor edge `ancestor -> successor` so a
+    /// nominal or value singleton on `successor` (present now or derived later,
+    /// including on ALL/functional/predecessor-merge extension nodes) clashes or
+    /// marks `ancestor` insufficient instead of treating one singleton as
+    /// multiple distinct successors.
+    pub(super) fn register_multiple_cardinality_successor_link(
+        &mut self,
+        ancestor: SatNodeId,
+        successor: SatNodeId,
+        cardinality: Cint64,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if cardinality <= 1 || ancestor.is_none() || successor.is_none() {
+            return;
+        }
+        if calc_alg_context
+            .process_context()
+            .sat_node(successor)
+            .has_nominal_integrated()
+        {
+            if super::sat_clash_trace_enabled() {
+                let indi = calc_alg_context
+                    .process_context()
+                    .sat_node(ancestor)
+                    .get_individual_id();
+                eprintln!(
+                    "SAT-CLASH s02-nominal-card node={:?} indi={} exist_node={:?}",
+                    ancestor, indi, successor
+                );
+            }
+            self.update_direct_adding_individual_status_flags(
+                ancestor,
+                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
+                calc_alg_context,
+            );
+        } else {
+            let already_linked = calc_alg_context
+                .process_context()
+                .sat_node(successor)
+                .get_multiple_cardinality_ancestor_nodes_linker()
+                .contains(&ancestor);
+            if !already_linked {
+                calc_alg_context
+                    .process_context_mut()
+                    .sat_node_mut(successor)
+                    .add_multiple_cardinality_ancestor_nodes_linker(ancestor);
+            }
+            if self.singleton_carriers.contains(&successor) {
+                self.update_direct_adding_individual_status_flags(
+                    ancestor,
+                    IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    calc_alg_context,
+                );
+                self.set_insufficient_node_occured(calc_alg_context);
             }
         }
     }

@@ -162,7 +162,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         algo.conf_force_many_concept_saturation = 0; // 161 (false)
         algo.wrote_functional_succ_pred_merging_debug_string = false; // 162
 
-        algo.conf_detailed_merging_test_for_atmost_critical_testing = true; // 164
+        // Disabled: extended at-most mergeability is an unproven heuristic
+        // (a45 BLOCKER-1 / OLDER-1); keep only provably complete simple subset
+        // merging and mark incomparable at-most merges insufficient.
+        algo.conf_detailed_merging_test_for_atmost_critical_testing = false; // 164
         algo.conf_simple_merging_test_for_atmost_critical_testing = true; // 165
 
         algo.conf_delayed_merging_critical_atmost_concepts = true; // 167
@@ -306,6 +309,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.insufficient_eqcand_count = 0;
             self.insufficient_value_count = 0;
             self.insufficient_nominal_count = 0;
+            self.predecessor_merged_extension_records.clear();
+            self.predecessor_merged_extension_dependents.clear();
+            self.predecessor_merged_extension_dep_verified_src_count.clear();
+            self.resolved_copy_base_snapshot.clear();
 
             self.cached_completion_graph_loaded = false; // 284
             self.representative_data_loaded = false; // 285
@@ -1217,7 +1224,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if self.critical_recheck_needed && in_budget!() {
                 self.critical_recheck_needed = false;
                 self.recheck_critical_concepts_after_reopen(calc_alg_context);
-                if self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
+                if self.critical_recheck_needed
+                    || self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
                     || !self.or_lookahead_pending.is_empty()
                 {
                     continue 'fixpoint;
@@ -1436,6 +1444,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
+        self.verify_predecessor_merged_extension_copy_dependents(calc_alg_context);
         let mut completed_individual_count: Cint64 = 0; // 762
         if calc_alg_context
             .processing_data_box()

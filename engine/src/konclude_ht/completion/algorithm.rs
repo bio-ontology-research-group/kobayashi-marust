@@ -1980,6 +1980,16 @@ impl CompletionTaskHandleAlgorithm {
             .has_any_atmost_on_role(role)
     }
 
+    #[inline]
+    pub(crate) fn role_can_fail_sat_cache_absorption(
+        &mut self,
+        onto: &super::super::model::ontology::OntologyArenas,
+        role: super::super::model::RoleId,
+    ) -> bool {
+        self.ensure_role_atmost_unblock_index(onto)
+            .role_can_fail_sat_cache_absorption(role)
+    }
+
     pub(crate) fn should_clear_unabsorbed_ancestor_sat_block_for_some(
         &mut self,
         calc_alg_context: &super::context::CalculationAlgorithmContextBase,

@@ -767,12 +767,44 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // itself (C++ 2346 -> 2022). Calling the raw node initializer first
         // duplicates the copy setup and its dependent-link registration.
         if copy_indi_proc_sat_node.is_some() {
+            let copy_base = *copy_indi_proc_sat_node;
             self.initialize_individual_node_by_coping(
                 resolved_node,
-                *copy_indi_proc_sat_node,
+                copy_base,
                 false,
                 calc_alg_context,
             );
+            let copy_base_label_set = calc_alg_context
+                .process_context()
+                .sat_node(copy_base)
+                .reapply_con_sat_label_set;
+            if copy_base_label_set.is_some() {
+                let copy_base_count = calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(copy_base_label_set)
+                    .get_concept_count();
+                #[cfg(debug_assertions)]
+                {
+                    let resolved_ls = calc_alg_context
+                        .process_context()
+                        .sat_node(resolved_node)
+                        .reapply_con_sat_label_set;
+                    debug_assert!(
+                        resolved_ls.is_some(),
+                        "resolved_copy_base_snapshot: copied node missing label set"
+                    );
+                    debug_assert_eq!(
+                        calc_alg_context
+                            .process_context()
+                            .reapply_con_sat_label_set(resolved_ls)
+                            .get_concept_count(),
+                        copy_base_count,
+                        "resolved_copy_base_snapshot: label count mismatch right after copy"
+                    );
+                }
+                self.resolved_copy_base_snapshot
+                    .insert(resolved_node, (copy_base, copy_base_count));
+            }
         } else {
             // KM extension (refutation nodes): a root node, as a class node
             // gets in `initialize_initializing_concepts`.

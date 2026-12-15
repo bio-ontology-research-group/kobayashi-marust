@@ -29649,3 +29649,98 @@ fn a36_expansion_hit_checks_tight_functional_roles_against_target_node() {
         "tree node with existing edge on tight functional role must clear successor-creation caching"
     );
 }
+
+#[test]
+fn ht_install_role_successor_edge_populates_super_role_buckets() {
+    let _test_env = crate::test_env::read();
+    use super::super::model::role::Role;
+
+    let mut env = build_env();
+    let mut make_role = |tag: Cint64| {
+        let mut r = Role::new();
+        r.set_role_tag(tag);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    let sub = make_role(9201);
+    let inv_sub = make_role(9202);
+    let sup = make_role(9203);
+    let inv_sup = make_role(9204);
+    let inv_target = make_role(9205);
+    {
+        let arenas = env.ctx.ontology_arenas_mut();
+        arenas.role_mut(sub).set_inverse_role(inv_sub);
+        arenas.role_mut(inv_sub).set_inverse_role(sub);
+        arenas.role_mut(sup).set_inverse_role(inv_sup);
+        arenas.role_mut(inv_sup).set_inverse_role(sup);
+        arenas
+            .role_mut(sub)
+            .add_indirect_super_role_linker(NegLink {
+                target: sub,
+                negated: false,
+            })
+            .add_indirect_super_role_linker(NegLink {
+                target: inv_sub,
+                negated: true,
+            })
+            .add_indirect_super_role_linker(NegLink {
+                target: sup,
+                negated: false,
+            })
+            .add_indirect_super_role_linker(NegLink {
+                target: inv_sup,
+                negated: true,
+            })
+            .add_indirect_super_role_linker(NegLink {
+                target: inv_target,
+                negated: true,
+            });
+    }
+    let parent = env.root;
+    let child = test_node_at_depth(&mut env, 9206, 1);
+    register_test_node(&mut env, child);
+    let _ = env
+        .algo
+        .ht_install_role_successor_edge(parent, child, sub, TrackPointId::NONE, &mut env.ctx);
+
+    let parent_rsh = env.ctx.process_context().node(parent).use_reapply_role_succ_hash;
+    let child_rsh = env.ctx.process_context().node(child).use_reapply_role_succ_hash;
+    assert!(parent_rsh.is_some() && child_rsh.is_some());
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .role_succ_hash(parent_rsh)
+            .get_role_successor_count(sub),
+        1
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .role_succ_hash(parent_rsh)
+            .get_role_successor_count(sup),
+        1,
+        "forward super-role bucket must be populated in use_reapply_role_succ_hash"
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .role_succ_hash(child_rsh)
+            .get_role_successor_count(inv_sub),
+        1
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .role_succ_hash(child_rsh)
+            .get_role_successor_count(inv_sup),
+        1,
+        "inverted super-role bucket must be populated on destination"
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .role_succ_hash(child_rsh)
+            .get_role_successor_count(inv_target),
+        1,
+        "arbitrary inverted super-role bucket must be populated on destination"
+    );
+}
