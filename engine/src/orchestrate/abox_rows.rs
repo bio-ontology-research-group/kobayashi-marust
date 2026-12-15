@@ -461,7 +461,12 @@ pub(super) fn from_exported_model(
         };
         elem_inds = vec![Vec::new(); labels.len()];
         for (u, lbl) in labels.iter().enumerate() {
-            for item in lbl.iter().chain(raw.contexts.get(u)) {
+            // `raw.contexts` is indexed by `raw.labels`, not `raw.base_labels`;
+            // reading `raw.contexts[u]` when `use_base == true` injects another
+            // element's context onto `u` and creates spurious duplicate nominals
+            // (BLOCKER-1: ore_ont_6934).
+            let ctx_item = (!use_base).then(|| raw.contexts.get(u)).flatten();
+            for item in lbl.iter().chain(ctx_item) {
                 if let Some(rest) = item.strip_prefix("__nom__") {
                     if let Some(pub_ind) = resolve_meta_ind(rest) {
                         if let Some(&prev) = ind_to_elem.get(&pub_ind) {
@@ -1297,174 +1302,8 @@ pub(super) fn from_exported_model(
     }
     let fresh_inds: Vec<usize> = if (values_requested && !bound_disabled) || !stand_ins.is_empty() {
         let mut mentioned: HashSet<String> = HashSet::new();
-        // Walk ONLY OWL 2 DL individual positions (failing closed on unknown
-        // heads or parse errors). Under OWL 2 DL punning, an IRI declared as
-        // both `Class` and `NamedIndividual` whose only logical occurrences are
-        // in class/property/annotation positions (e.g. `SubClassOf(:C :D)`) is
-        // unconstrained as an individual; counting class positions as individual
-        // mentions falsely aborted `from_exported_model` on `stand_ins` (MRO,
-        // ons) and dropped bare punned individuals from `fresh_inds`.
-        fn record_atom(
-            node: &Node<'_>,
-            resolve_ind: &dyn Fn(&str) -> Option<String>,
-            out: &mut HashSet<String>,
-        ) {
-            if let Some(tok) = node.as_atom() {
-                if let Some(p) = resolve_ind(tok) {
-                    out.insert(p);
-                }
-            } else {
-                record_all_atoms(node, resolve_ind, out);
-            }
-        }
-        fn record_all_atoms(
-            node: &Node<'_>,
-            resolve_ind: &dyn Fn(&str) -> Option<String>,
-            out: &mut HashSet<String>,
-        ) {
-            match node {
-                Node::Atom(tok) => {
-                    if let Some(p) = resolve_ind(tok) {
-                        out.insert(p);
-                    }
-                }
-                Node::List("Annotation", _) => {}
-                Node::List(_, args) => {
-                    for a in args {
-                        record_all_atoms(a, resolve_ind, out);
-                    }
-                }
-            }
-        }
-        fn walk_class_expr(
-            node: &Node<'_>,
-            resolve_ind: &dyn Fn(&str) -> Option<String>,
-            out: &mut HashSet<String>,
-        ) {
-            let Node::List(head, args) = node else {
-                return;
-            };
-            let plain: Vec<&Node<'_>> = args
-                .iter()
-                .filter(|a| a.head() != Some("Annotation"))
-                .collect();
-            match *head {
-                "ObjectOneOf" => {
-                    for a in plain {
-                        record_atom(a, resolve_ind, out);
-                    }
-                }
-                "ObjectHasValue" if plain.len() == 2 => {
-                    record_atom(plain[1], resolve_ind, out);
-                }
-                "ObjectIntersectionOf" | "ObjectUnionOf" => {
-                    for a in plain {
-                        walk_class_expr(a, resolve_ind, out);
-                    }
-                }
-                "ObjectComplementOf" if plain.len() == 1 => {
-                    walk_class_expr(plain[0], resolve_ind, out);
-                }
-                "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" if plain.len() == 2 => {
-                    walk_class_expr(plain[1], resolve_ind, out);
-                }
-                "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality"
-                    if plain.len() == 2 || plain.len() == 3 =>
-                {
-                    if let Some(filler) = plain.get(2) {
-                        walk_class_expr(filler, resolve_ind, out);
-                    }
-                }
-                "ObjectHasSelf"
-                | "DataSomeValuesFrom"
-                | "DataAllValuesFrom"
-                | "DataHasValue"
-                | "DataMinCardinality"
-                | "DataMaxCardinality"
-                | "DataExactCardinality" => {}
-                _ => record_all_atoms(node, resolve_ind, out),
-            }
-        }
-        fn collect_individual_mentions(
-            node: &Node<'_>,
-            resolve_ind: &dyn Fn(&str) -> Option<String>,
-            out: &mut HashSet<String>,
-        ) {
-            let Node::List(head, args) = node else {
-                return;
-            };
-            if matches!(
-                *head,
-                "Declaration"
-                    | "AnnotationAssertion"
-                    | "Annotation"
-                    | "Import"
-                    | "SubAnnotationPropertyOf"
-                    | "AnnotationPropertyDomain"
-                    | "AnnotationPropertyRange"
-                    | "SubObjectPropertyOf"
-                    | "EquivalentObjectProperties"
-                    | "DisjointObjectProperties"
-                    | "InverseObjectProperties"
-                    | "FunctionalObjectProperty"
-                    | "InverseFunctionalObjectProperty"
-                    | "ReflexiveObjectProperty"
-                    | "IrreflexiveObjectProperty"
-                    | "SymmetricObjectProperty"
-                    | "AsymmetricObjectProperty"
-                    | "TransitiveObjectProperty"
-                    | "SubDataPropertyOf"
-                    | "EquivalentDataProperties"
-                    | "DisjointDataProperties"
-                    | "DataPropertyRange"
-                    | "FunctionalDataProperty"
-                    | "DatatypeDefinition"
-            ) {
-                return;
-            }
-            let plain: Vec<&Node<'_>> = args
-                .iter()
-                .filter(|a| a.head() != Some("Annotation"))
-                .collect();
-            match *head {
-                "ClassAssertion" if plain.len() == 2 => {
-                    walk_class_expr(plain[0], resolve_ind, out);
-                    record_atom(plain[1], resolve_ind, out);
-                }
-                "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion"
-                    if plain.len() == 3 =>
-                {
-                    record_atom(plain[1], resolve_ind, out);
-                    record_atom(plain[2], resolve_ind, out);
-                }
-                "DataPropertyAssertion" | "NegativeDataPropertyAssertion"
-                    if plain.len() >= 3 =>
-                {
-                    record_atom(plain[1], resolve_ind, out);
-                }
-                "SameIndividual" | "DifferentIndividuals" => {
-                    for a in plain {
-                        record_atom(a, resolve_ind, out);
-                    }
-                }
-                "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
-                    for a in plain {
-                        walk_class_expr(a, resolve_ind, out);
-                    }
-                }
-                "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain"
-                    if plain.len() == 2 =>
-                {
-                    walk_class_expr(plain[1], resolve_ind, out);
-                }
-                "HasKey" if !plain.is_empty() => {
-                    walk_class_expr(plain[0], resolve_ind, out);
-                }
-                _ => record_all_atoms(node, resolve_ind, out),
-            }
-        }
         if crate::frontend::parse::for_each_ontology_child(text, |node| {
-            collect_individual_mentions(node, &resolve_source_ind, &mut mentioned);
+            collect_individual_mentions_in_node(node, &resolve_source_ind, &mut mentioned);
             Ok(())
         })
         .is_err()
@@ -1477,12 +1316,27 @@ pub(super) fn from_exported_model(
             return None;
         }
         if values_requested && !bound_disabled {
-            pub_individuals
+            // Only unmaterialized individuals (in a reconstructed model or in
+            // `stand_ins`) lack TBox facts from `raw.labels`; an unmentioned
+            // punned individual that `raw.labels` already materialized satisfies
+            // every TBox axiom in `edge_set` (MIAPA). And when every TBox axiom
+            // holds at a fresh empty bare element, unmentioned individuals can
+            // have no entailed VALUE rows at all (OCCO, FNS-H), while tautology
+            // axioms (`A ⊔ ¬A ⊑ ∃r.{a}`, `⊤ ⊑ ∃r.Self`, `⊤ ⊑ {a, b}`,
+            // `ReflexiveObjectProperty`) still keep `fresh_inds` (OLDER-3).
+            let cands: Vec<usize> = pub_individuals
                 .iter()
                 .enumerate()
-                .filter(|(_, p)| !mentioned.contains(*p))
+                .filter(|(_, p)| {
+                    (reconstructed || stand_ins.contains(*p)) && !mentioned.contains(*p)
+                })
                 .map(|(i, _)| i)
-                .collect()
+                .collect();
+            if !cands.is_empty() && empty_bare_element_is_model_safe(text, &expand_tok) {
+                Vec::new()
+            } else {
+                cands
+            }
         } else {
             Vec::new()
         }
@@ -5904,45 +5758,381 @@ impl ExcursionBound {
 }
 
 
+/// Walk ONLY OWL 2 DL individual positions in a top-level ontology child
+/// (failing closed by recording all atoms on unknown heads). Under OWL 2 DL
+/// punning, an IRI declared as both `Class` and `NamedIndividual` whose only
+/// logical occurrences are in class/property/annotation positions (e.g.
+/// `SubClassOf(:C :D)`) is unconstrained as an individual.
+fn collect_individual_mentions_in_node(
+    node: &Node<'_>,
+    resolve_ind: &dyn Fn(&str) -> Option<String>,
+    out: &mut HashSet<String>,
+) {
+    fn record_atom(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        if let Some(tok) = node.as_atom() {
+            if let Some(p) = resolve_ind(tok) {
+                out.insert(p);
+            }
+        } else {
+            record_all_atoms(node, resolve_ind, out);
+        }
+    }
+    fn record_all_atoms(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        match node {
+            Node::Atom(tok) => {
+                if let Some(p) = resolve_ind(tok) {
+                    out.insert(p);
+                }
+            }
+            Node::List("Annotation", _) => {}
+            Node::List(_, args) => {
+                for a in args {
+                    record_all_atoms(a, resolve_ind, out);
+                }
+            }
+        }
+    }
+    fn walk_class_expr(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        let Node::List(head, args) = node else {
+            return;
+        };
+        let plain: Vec<&Node<'_>> = args
+            .iter()
+            .filter(|a| a.head() != Some("Annotation"))
+            .collect();
+        match *head {
+            "ObjectOneOf" => {
+                for a in plain {
+                    record_atom(a, resolve_ind, out);
+                }
+            }
+            "ObjectHasValue" if plain.len() == 2 => {
+                record_atom(plain[1], resolve_ind, out);
+            }
+            "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                for a in plain {
+                    walk_class_expr(a, resolve_ind, out);
+                }
+            }
+            "ObjectComplementOf" if plain.len() == 1 => {
+                walk_class_expr(plain[0], resolve_ind, out);
+            }
+            "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" if plain.len() == 2 => {
+                walk_class_expr(plain[1], resolve_ind, out);
+            }
+            "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality"
+                if plain.len() == 2 || plain.len() == 3 =>
+            {
+                if let Some(filler) = plain.get(2) {
+                    walk_class_expr(filler, resolve_ind, out);
+                }
+            }
+            "ObjectHasSelf"
+            | "DataSomeValuesFrom"
+            | "DataAllValuesFrom"
+            | "DataHasValue"
+            | "DataMinCardinality"
+            | "DataMaxCardinality"
+            | "DataExactCardinality" => {}
+            _ => record_all_atoms(node, resolve_ind, out),
+        }
+    }
+
+    let Node::List(head, args) = node else {
+        return;
+    };
+    if matches!(
+        *head,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "Annotation"
+            | "Import"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "DisjointObjectProperties"
+            | "InverseObjectProperties"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "ReflexiveObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "TransitiveObjectProperty"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition"
+    ) {
+        return;
+    }
+    let plain: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|a| a.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "ClassAssertion" if plain.len() == 2 => {
+            walk_class_expr(plain[0], resolve_ind, out);
+            record_atom(plain[1], resolve_ind, out);
+        }
+        "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" if plain.len() == 3 => {
+            record_atom(plain[1], resolve_ind, out);
+            record_atom(plain[2], resolve_ind, out);
+        }
+        "DataPropertyAssertion" | "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
+            record_atom(plain[1], resolve_ind, out);
+        }
+        "SameIndividual" | "DifferentIndividuals" => {
+            for a in plain {
+                record_atom(a, resolve_ind, out);
+            }
+        }
+        "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
+            for a in plain {
+                walk_class_expr(a, resolve_ind, out);
+            }
+        }
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain"
+            if plain.len() == 2 =>
+        {
+            walk_class_expr(plain[1], resolve_ind, out);
+        }
+        "HasKey" if !plain.is_empty() => {
+            walk_class_expr(plain[0], resolve_ind, out);
+        }
+        _ => record_all_atoms(node, resolve_ind, out),
+    }
+}
+
+/// Axiom kinds that hold vacuously at a fresh bare element (which has no edges
+/// and no assertions about it) whatever their arguments.
+fn is_bare_edge_only_axiom(head: &str) -> bool {
+    matches!(
+        head,
+        "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "DisjointObjectProperties"
+            | "InverseObjectProperties"
+            | "ObjectPropertyDomain"
+            | "ObjectPropertyRange"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "TransitiveObjectProperty"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyDomain"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition"
+            | "ClassAssertion"
+            | "ObjectPropertyAssertion"
+            | "DataPropertyAssertion"
+            | "NegativeObjectPropertyAssertion"
+            | "NegativeDataPropertyAssertion"
+            | "SameIndividual"
+            | "DifferentIndividuals"
+    )
+}
+
+fn eval_class_expr_at_bare(
+    n: &Node,
+    s_a: &BTreeSet<String>,
+    expand: &dyn Fn(&str) -> String,
+) -> Option<bool> {
+    match n {
+        Node::Atom(t) => {
+            let iri = expand(t);
+            if iri == crate::frontend::iri::OWL_THING_IRI {
+                Some(true)
+            } else if iri == crate::frontend::iri::OWL_NOTHING_IRI {
+                Some(false)
+            } else {
+                Some(s_a.contains(&iri))
+            }
+        }
+        Node::List(h, args) => {
+            let args: Vec<&Node> = args
+                .iter()
+                .filter(|a| !matches!(a, Node::List("Annotation", _)))
+                .collect();
+            let num = |i: usize| {
+                args.get(i)
+                    .and_then(|a| a.as_atom())
+                    .and_then(|a| a.parse::<u64>().ok())
+            };
+            match *h {
+                "ObjectIntersectionOf" => {
+                    let mut all = true;
+                    for a in &args {
+                        all &= eval_class_expr_at_bare(a, s_a, expand)?;
+                    }
+                    Some(all)
+                }
+                "ObjectUnionOf" => {
+                    let mut any = false;
+                    for a in &args {
+                        any |= eval_class_expr_at_bare(a, s_a, expand)?;
+                    }
+                    Some(any)
+                }
+                "ObjectComplementOf" if args.len() == 1 => {
+                    eval_class_expr_at_bare(args[0], s_a, expand).map(|b| !b)
+                }
+                "ObjectSomeValuesFrom"
+                | "DataSomeValuesFrom"
+                | "ObjectHasValue"
+                | "DataHasValue"
+                | "ObjectHasSelf"
+                | "ObjectOneOf" => Some(false),
+                "ObjectAllValuesFrom"
+                | "DataAllValuesFrom"
+                | "ObjectMaxCardinality"
+                | "DataMaxCardinality" => Some(true),
+                "ObjectMinCardinality"
+                | "DataMinCardinality"
+                | "ObjectExactCardinality"
+                | "DataExactCardinality" => num(0).map(|n| n == 0),
+                _ => None,
+            }
+        }
+    }
+}
+
+fn eval_tbox_axiom_at_bare(
+    head: &str,
+    args: &[&Node],
+    s_a: &BTreeSet<String>,
+    expand: &dyn Fn(&str) -> String,
+) -> bool {
+    let vals = || -> Option<Vec<bool>> {
+        args.iter()
+            .map(|a| eval_class_expr_at_bare(a, s_a, expand))
+            .collect()
+    };
+    match head {
+        "SubClassOf" => match vals() {
+            Some(v) if v.len() == 2 => !v[0] || v[1],
+            _ => false,
+        },
+        "EquivalentClasses" => match vals() {
+            Some(v) => v.windows(2).all(|w| w[0] == w[1]),
+            None => false,
+        },
+        "DisjointClasses" => match vals() {
+            Some(v) => v.iter().filter(|b| **b).count() <= 1,
+            None => false,
+        },
+        _ => true,
+    }
+}
+
+/// Whether every logical axiom in `text` holds at a fresh bare element with no
+/// atomic classes (`S = ∅`), no outgoing/incoming object edges, and no data
+/// values. When true, any individual occurring in no individual position can be
+/// re-pointed to such a fresh element in every model of `O`, so it can have no
+/// entailed VALUE rows.
+fn empty_bare_element_is_model_safe(text: &str, expand: &dyn Fn(&str) -> String) -> bool {
+    let empty: BTreeSet<String> = BTreeSet::new();
+    let mut ok = true;
+    let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if !ok {
+            return Ok(());
+        }
+        if axiom_has_nontaut_builtin_prop(node, expand, true) {
+            ok = false;
+            return Ok(());
+        }
+        let Node::List(head, raw_args) = node else {
+            return Ok(());
+        };
+        match *head {
+            "Declaration"
+            | "AnnotationAssertion"
+            | "Import"
+            | "Annotation"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange" => {}
+            "ReflexiveObjectProperty" | "HasKey" | "DLSafeRule" | "DisjointUnion" => {
+                ok = false;
+            }
+            "SubClassOf" | "EquivalentClasses" | "DisjointClasses" => {
+                let args: Vec<&Node> = raw_args
+                    .iter()
+                    .filter(|n| !matches!(n, Node::List("Annotation", _)))
+                    .collect();
+                if !eval_tbox_axiom_at_bare(head, &args, &empty, expand) {
+                    ok = false;
+                }
+            }
+            _ if is_bare_edge_only_axiom(head) => {}
+            _ => {
+                ok = false;
+            }
+        }
+        Ok(())
+    });
+    parsed.is_ok() && ok
+}
+
 /// Public names of the individuals that occur only in declarations,
 /// annotations and `ClassAssertion(A, a)` with a named `A`, and at which every
 /// logical axiom holds for a bare element: atomic classes exactly the asserted
 /// `A`s, no successors, no data values. Empty when the source uses the
-/// universal role, reflexive roles, or a construct `holds_at_bare` does not
-/// evaluate.
+/// universal role, reflexive roles, or a construct `eval_class_expr_at_bare`
+/// does not evaluate.
 fn bare_unconstrained_individuals(
     text: &str,
     ind_of: &dyn Fn(&str) -> Option<String>,
     expand: &dyn Fn(&str) -> String,
 ) -> HashSet<String> {
-    fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
-        match node {
-            Node::Atom(a) => out.push(a),
-            Node::List(_, args) => {
-                for a in args {
-                    atoms(a, out);
-                }
-            }
-        }
-    }
     let logical = |n: &Node| !matches!(n, Node::List("Annotation", _));
     let mut asserted: HashMap<String, BTreeSet<String>> = HashMap::new();
     let mut constrained: HashSet<String> = HashSet::new();
-    let mut tbox: Vec<String> = Vec::new();
     let mut ok = true;
     let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if !ok {
+            return Ok(());
+        }
         if axiom_has_nontaut_builtin_prop(node, expand, true) {
             ok = false;
             return Ok(());
         }
-        let Some(head) = node.head() else { return Ok(()) };
+        let Some(head) = node.head() else {
+            return Ok(());
+        };
         let args: Vec<&Node> = match node {
             Node::List(_, a) => a.iter().filter(|n| logical(n)).collect(),
             _ => Vec::new(),
         };
         match head {
-            "Declaration" | "AnnotationAssertion" | "Import" | "Annotation" | "SubAnnotationPropertyOf"
-            | "AnnotationPropertyDomain" | "AnnotationPropertyRange" => return Ok(()),
+            "Declaration"
+            | "AnnotationAssertion"
+            | "Import"
+            | "Annotation"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange" => return Ok(()),
             "ClassAssertion" if args.len() == 2 => {
                 if let (Some(c), Some(i)) = (args[0].as_atom(), args[1].as_atom()) {
                     if let Some(p) = ind_of(i) {
@@ -5957,39 +6147,16 @@ fn bare_unconstrained_individuals(
             }
             _ => {}
         }
-        let mut toks = Vec::new();
-        for a in &args {
-            atoms(a, &mut toks);
+        if !is_bare_edge_only_axiom(head)
+            && !matches!(head, "SubClassOf" | "EquivalentClasses" | "DisjointClasses")
+        {
+            ok = false;
+            return Ok(());
         }
-        for t in toks {
-            if let Some(p) = ind_of(t) {
-                constrained.insert(p);
-            }
-        }
-        tbox.push(head.to_string());
+        collect_individual_mentions_in_node(node, ind_of, &mut constrained);
         Ok(())
     });
     if parsed.is_err() || !ok {
-        return HashSet::new();
-    }
-    // Axiom kinds that hold at a bare element whatever their arguments:
-    // property axioms (it has no edges) and assertions about other individuals.
-    let edge_only = |h: &str| {
-        matches!(
-            h,
-            "SubObjectPropertyOf" | "EquivalentObjectProperties" | "DisjointObjectProperties"
-                | "InverseObjectProperties" | "ObjectPropertyDomain" | "ObjectPropertyRange"
-                | "FunctionalObjectProperty" | "InverseFunctionalObjectProperty"
-                | "SymmetricObjectProperty" | "AsymmetricObjectProperty"
-                | "IrreflexiveObjectProperty" | "TransitiveObjectProperty"
-                | "SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"
-                | "DataPropertyDomain" | "DataPropertyRange" | "FunctionalDataProperty"
-                | "DatatypeDefinition" | "ClassAssertion" | "ObjectPropertyAssertion"
-                | "DataPropertyAssertion" | "NegativeObjectPropertyAssertion"
-                | "NegativeDataPropertyAssertion" | "SameIndividual" | "DifferentIndividuals"
-        )
-    };
-    if tbox.iter().any(|h| !edge_only(h) && !matches!(h.as_str(), "SubClassOf" | "EquivalentClasses" | "DisjointClasses")) {
         return HashSet::new();
     }
     let candidates: Vec<(String, BTreeSet<String>)> = asserted
@@ -5999,91 +6166,56 @@ fn bare_unconstrained_individuals(
     if candidates.is_empty() {
         return HashSet::new();
     }
-    let mut verdict: HashMap<BTreeSet<String>, bool> = HashMap::new();
-    let mut out = HashSet::new();
+    // Evaluate all distinct asserted class sets `S_a` in a single pass over
+    // `text` rather than re-parsing multi-megabyte ontologies per class set.
+    let mut set_to_idx: HashMap<BTreeSet<String>, usize> = HashMap::new();
+    let mut unique_sets: Vec<BTreeSet<String>> = Vec::new();
+    let mut cand_idx: Vec<(String, usize)> = Vec::with_capacity(candidates.len());
     for (p, s_a) in candidates {
-        let holds = *verdict.entry(s_a.clone()).or_insert_with(|| holds_at_bare(text, &s_a, expand));
-        if holds {
+        let idx = if let Some(&existing) = set_to_idx.get(&s_a) {
+            existing
+        } else {
+            let next = unique_sets.len();
+            unique_sets.push(s_a.clone());
+            set_to_idx.insert(s_a, next);
+            next
+        };
+        cand_idx.push((p, idx));
+    }
+    let mut holds: Vec<bool> = vec![true; unique_sets.len()];
+    let mut remaining = holds.len();
+    let eval_ok = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if remaining == 0 {
+            return Ok(());
+        }
+        let Node::List(h, raw_args) = node else {
+            return Ok(());
+        };
+        if !matches!(*h, "SubClassOf" | "EquivalentClasses" | "DisjointClasses") {
+            return Ok(());
+        }
+        let args: Vec<&Node> = raw_args
+            .iter()
+            .filter(|n| !matches!(n, Node::List("Annotation", _)))
+            .collect();
+        for (i, s_a) in unique_sets.iter().enumerate() {
+            if holds[i] && !eval_tbox_axiom_at_bare(h, &args, s_a, expand) {
+                holds[i] = false;
+                remaining -= 1;
+            }
+        }
+        Ok(())
+    });
+    if eval_ok.is_err() {
+        return HashSet::new();
+    }
+    let mut out = HashSet::new();
+    for (p, idx) in cand_idx {
+        if holds[idx] {
             out.insert(p);
         }
     }
     out
-}
-
-/// Whether every `SubClassOf`, `EquivalentClasses` and `DisjointClasses`
-/// axiom of `text` holds at a bare element with atomic classes `s_a` (full
-/// IRIs). `false` when some class expression cannot be evaluated.
-fn holds_at_bare(text: &str, s_a: &BTreeSet<String>, expand: &dyn Fn(&str) -> String) -> bool {
-    fn eval(n: &Node, s_a: &BTreeSet<String>, expand: &dyn Fn(&str) -> String) -> Option<bool> {
-        match n {
-            Node::Atom(t) => {
-                let iri = expand(t);
-                if iri == crate::frontend::iri::OWL_THING_IRI {
-                    Some(true)
-                } else if iri == crate::frontend::iri::OWL_NOTHING_IRI {
-                    Some(false)
-                } else {
-                    Some(s_a.contains(&iri))
-                }
-            }
-            Node::List(h, args) => {
-                let args: Vec<&Node> = args.iter().filter(|a| !matches!(a, Node::List("Annotation", _))).collect();
-                let num = |i: usize| args.get(i).and_then(|a| a.as_atom()).and_then(|a| a.parse::<u64>().ok());
-                match *h {
-                    "ObjectIntersectionOf" => {
-                        let mut all = true;
-                        for a in &args {
-                            all &= eval(a, s_a, expand)?;
-                        }
-                        Some(all)
-                    }
-                    "ObjectUnionOf" => {
-                        let mut any = false;
-                        for a in &args {
-                            any |= eval(a, s_a, expand)?;
-                        }
-                        Some(any)
-                    }
-                    "ObjectComplementOf" if args.len() == 1 => eval(args[0], s_a, expand).map(|b| !b),
-                    "ObjectSomeValuesFrom" | "DataSomeValuesFrom" | "ObjectHasValue" | "DataHasValue"
-                    | "ObjectHasSelf" | "ObjectOneOf" => Some(false),
-                    "ObjectAllValuesFrom" | "DataAllValuesFrom" | "ObjectMaxCardinality"
-                    | "DataMaxCardinality" => Some(true),
-                    "ObjectMinCardinality" | "DataMinCardinality" | "ObjectExactCardinality"
-                    | "DataExactCardinality" => num(0).map(|n| n == 0),
-                    _ => None,
-                }
-            }
-        }
-    }
-    let mut ok = true;
-    let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
-        if !ok {
-            return Ok(());
-        }
-        let (h, args) = match node {
-            Node::List(h, a) => (*h, a.iter().filter(|n| !matches!(n, Node::List("Annotation", _))).collect::<Vec<_>>()),
-            _ => return Ok(()),
-        };
-        let vals = || -> Option<Vec<bool>> { args.iter().map(|a| eval(a, s_a, expand)).collect() };
-        ok = match h {
-            "SubClassOf" => match vals() {
-                Some(v) if v.len() == 2 => !v[0] || v[1],
-                _ => false,
-            },
-            "EquivalentClasses" => match vals() {
-                Some(v) => v.windows(2).all(|w| w[0] == w[1]),
-                None => false,
-            },
-            "DisjointClasses" => match vals() {
-                Some(v) => v.iter().filter(|b| **b).count() <= 1,
-                None => false,
-            },
-            _ => true,
-        };
-        Ok(())
-    });
-    parsed.is_ok() && ok
 }
 
 #[cfg(test)]
