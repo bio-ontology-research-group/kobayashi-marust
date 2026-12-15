@@ -286,13 +286,27 @@ fn literal_equal(left: &str, right: &str) -> Option<bool> {
     val_eq(&lv, &rv)
 }
 
+/// Deterministic preference key when collapsing value-equal literals inside
+/// `DataOneOf`: prefer bridge-admitted spellings (e.g. `"en"^^xsd:string` over
+/// `"en"^^xsd:language`) so forced `ht_bridge` admission is invariant under
+/// literal permutation, breaking ties by shorter then lexicographically smaller
+/// spelling.
+fn one_of_literal_rank(lit: &str) -> (u8, usize, &str) {
+    let admitted = super::bridge_tbox_atomic_family(&format!("__dt__val__{lit}")).is_some();
+    (if admitted { 0 } else { 1 }, lit.len(), lit)
+}
+
 fn simplify_one_of(lits: Vec<String>) -> SimpRange {
     let mut kept: Vec<String> = Vec::with_capacity(lits.len());
     for lit in lits {
-        let dup = kept
-            .iter()
-            .any(|existing| literal_equal(existing, &lit) == Some(true));
-        if !dup {
+        if let Some(slot) = kept
+            .iter_mut()
+            .find(|existing| literal_equal(existing, &lit) == Some(true))
+        {
+            if one_of_literal_rank(&lit) < one_of_literal_rank(slot) {
+                *slot = lit;
+            }
+        } else {
             kept.push(lit);
         }
     }

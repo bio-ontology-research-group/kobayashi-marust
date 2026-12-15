@@ -446,9 +446,42 @@ Ontology(
     let (code, _, err, _) = run_km(ofn_pat, "ht_bridge", &[], &[], Duration::from_secs(15));
     assert_eq!(code, Some(3), "pattern facet must fail closed on ht_bridge: {err}");
 
-    // Strict idle data properties: an IDLE data property carrying an unsupported
-    // pattern inside positive `DataAllValuesFrom` is vacuously satisfied by p^J = ∅,
-    // allowing strict `auto` to solve the ontology cleanly.
+    // MINOR-01: `DataOneOf` deduplication must be invariant under literal order
+    // so forced `ht_bridge` admits both `("en"^^xsd:string "en"^^xsd:language)`
+    // and `("en"^^xsd:language "en"^^xsd:string)`.
+    for pair in [
+        r#""en"^^xsd:string "en"^^xsd:language"#,
+        r#""en"^^xsd:language "en"^^xsd:string"#,
+    ] {
+        let ofn_order = format!(
+            r#"
+Prefix(:=<http://example.org/m01#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+  Declaration(DataProperty(:p))
+  Declaration(Class(:A))
+  FunctionalDataProperty(:p)
+  SubClassOf(:A DataSomeValuesFrom(:p DataOneOf({pair})))
+  SubClassOf(:A DataHasValue(:p "fr"^^xsd:string))
+)
+"#
+        );
+        for route in ["auto", "ht_bridge"] {
+            let ans = classify_strict_ok(&ofn_order, route);
+            assert!(ans.0, "pair={pair} route={route}");
+            assert!(
+                ans.2.contains("A"),
+                "A must be unsatisfiable for pair={pair} route={route}"
+            );
+        }
+    }
+}
+
+/// Kills M4A: verifies that `idle_data_properties::encode_vacuous` removes a
+/// vacuous `SubClassOf(:A DataAllValuesFrom(:p pattern))` axiom on an idle
+/// data property end-to-end on the `auto` schedule.
+#[test]
+fn idle_vacuous_data_all_values_from_pattern_runs_on_auto() {
     let ofn_idle_pat = r#"
 Prefix(:=<http://example.org/idle#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
@@ -460,8 +493,52 @@ Ontology(
   SubClassOf(:A DataAllValuesFrom(:p DatatypeRestriction(xsd:string xsd:pattern "[0-9]{4}")))
 )
 "#;
-    let ans_idle = classify_strict_ok(ofn_idle_pat, "auto");
-    assert!(ans_idle.0);
-    assert!(ans_idle.1.contains(&("A".to_string(), "B".to_string())));
-    assert!(ans_idle.2.is_empty());
+    let (code, val, stderr, _) = run_km(
+        ofn_idle_pat,
+        "auto",
+        &[],
+        &[("KM_TIMING", "1")],
+        Duration::from_secs(15),
+    );
+    assert_eq!(code, Some(0), "auto failed on vacuous idle pattern: {stderr}");
+    assert!(
+        stderr.contains("idle data properties removed"),
+        "auto must invoke encode_vacuous on vacuous idle property: {stderr}"
+    );
+    let ans_auto = normalise(&val.expect("valid json"));
+    assert!(ans_auto.0);
+    assert!(ans_auto.1.contains(&("A".to_string(), "B".to_string())));
+    assert!(ans_auto.2.is_empty());
+}
+
+/// Kills M2D: an active data property with two incomparable overlapping global
+/// ranges (`integer[0, 10]` and `integer[5, 15]`) MUST decline (`rc=3`) on
+/// forced `ht_bridge` via the multi-range soundness gate, while `auto` solves
+/// it cleanly.
+#[test]
+fn incomparable_overlapping_multi_range_declines_on_ht_bridge() {
+    let ofn_incomp_multi = r#"
+Prefix(:=<http://example.org/m2d#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+  Declaration(DataProperty(:p))
+  Declaration(Class(:A))
+  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "10"^^xsd:integer))
+  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "5"^^xsd:integer xsd:maxInclusive "15"^^xsd:integer))
+  SubClassOf(:A DataHasValue(:p "7"^^xsd:integer))
+)
+"#;
+    let (code, _, err, _) = run_km(ofn_incomp_multi, "ht_bridge", &[], &[], Duration::from_secs(15));
+    assert_eq!(
+        code,
+        Some(3),
+        "incomparable multi-range on one data role must fail closed on ht_bridge: {err}"
+    );
+    assert!(
+        err.contains("one data role has multiple atomic ranges"),
+        "unexpected ht_bridge defer reason: {err}"
+    );
+    let ans_multi = classify_strict_ok(ofn_incomp_multi, "auto");
+    assert!(ans_multi.0);
+    assert!(ans_multi.2.is_empty());
 }

@@ -136,6 +136,10 @@ pub fn finite_data_rule_plan(
 pub(super) fn exact_rule_literal(literal: &str) -> bool {
     if super::datatypes::exact_ieee_literal(literal) { return true; }
     if super::datatypes::exact_datetime_literal(literal) { return true; }
+    if super::datatypes::exact_binary_literal(literal) { return true; }
+    if super::datatypes::bridge_value_identity_key(&format!("__dt__val__{literal}")).is_some() {
+        return true;
+    }
     super::datatypes::exact_literal_value_equal(literal, literal) == Some(true)
         || super::datatypes::swrl_numeric_relation(
             "http://www.w3.org/2003/11/swrlb#equal", &[literal, literal],

@@ -38,6 +38,13 @@
 //!    frontend pass where `"Q_8" > "Q_10"` eliminated `Q_8` instead of `Q_10`).
 //! 7. Skipped in Lean-certified, proof-trace, live-state, and model-export
 //!    modes, and whenever `KM_NO_CB_EMELIM` is set.
+//!
+//! Library-API caveat: `is_pure_q_definer` identifies internal definers by the
+//! naming pattern `Q_<digits>`. Valid OWL 2 DL class IRIs always contain a URI
+//! scheme (`:`) and can never match this pattern, but a direct Rust library
+//! caller hand-crafting raw `JClause`s with concept names such as `"Q_10"`
+//! should set `KM_NO_CB_EMELIM=1` if those symbols must remain queryable in
+//! `Reasoner::new`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -52,6 +59,12 @@ fn disabled_by_env() -> bool {
         || std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some()
 }
 
+/// Matches internal frontend definers `Q_<digits>`.
+///
+/// Note for direct Rust library callers: valid OWL 2 DL IRIs always contain `:`
+/// and never match this predicate, whereas synthetic raw `JClause` symbols
+/// named `Q_<digits>` are treated as internal definers eligible for elimination
+/// unless `KM_NO_CB_EMELIM=1` is set.
 fn is_pure_q_definer(name: &str) -> bool {
     name.starts_with("Q_")
         && name.len() > 2
