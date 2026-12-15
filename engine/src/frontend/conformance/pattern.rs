@@ -1,5 +1,4 @@
 //! Validate the XSD regex dialect without compiling arbitrarily large counts.
-use super::facets::XSD;
 
 fn quantity_order(lower: &str, upper: &str) -> bool {
     let lower = lower.trim_start_matches('0');
@@ -68,12 +67,6 @@ pub(super) fn check(quoted: &str, datatype: &str) -> Result<(), String> {
     }
     if datatype == "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" {
         value.pop(); // Empty language suffix: this value is an ordinary string.
-    } else if let Some(kind) = datatype.strip_prefix(XSD) {
-        if kind == "normalizedString" {
-            value = value.replace(['\t', '\r', '\n'], " ");
-        } else if matches!(kind, "token" | "language" | "Name" | "NCName" | "NMTOKEN") {
-            value = value.split([' ', '\t', '\r', '\n']).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
-        }
     }
     let syntax = syntax_pattern(&value)?;
     oxixml_regex::Regex::xsd(&syntax).map(|_| ()).map_err(|error| {

@@ -9,7 +9,6 @@ pub(super) struct DateTimeValue {
 }
 
 pub(super) fn parse(text: &str, require_timezone: bool) -> Option<DateTimeValue> {
-    let text = text.trim_matches([' ', '\t', '\r', '\n']);
     if !text.is_ascii() { return None; }
     let (date, time) = text.split_once('T')?;
     let mut fields = date.rsplitn(3, '-');

@@ -1996,7 +1996,24 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                                         .get_or_insert_with(|| DatatypeRelationIndex::for_input(tin))
                                         .separated(a, b)
                                 });
-                        if !separated {
+                        // Two comparable atomic ranges on one role (`old ⊆ datatype`
+                        // or `datatype ⊆ old`, with the exact inclusion clause present)
+                        // intersect to the narrower atomic range already in the map.
+                        let comparable = concept_index
+                            .get(old)
+                            .copied()
+                            .zip(concept_index.get(datatype).copied())
+                            .is_some_and(|(a, b)| {
+                                let rels = lazy_relations
+                                    .get_or_insert_with(|| DatatypeRelationIndex::for_input(tin));
+                                (crate::frontend::datatypes::bridge_exact_atomic_subsumed(old, datatype)
+                                    == Some(true)
+                                    && rels.includes(a, b))
+                                    || (crate::frontend::datatypes::bridge_exact_atomic_subsumed(datatype, old)
+                                        == Some(true)
+                                        && rels.includes(b, a))
+                            });
+                        if !separated && !comparable {
                             defer!("one data role has multiple atomic ranges");
                         }
                     }
@@ -2457,7 +2474,15 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             ([HAtom::Role { r, s, t }], [])
                 if datatype_roles.contains(r)
                     && s != t
-                    && role_ranges.get(r).is_some_and(|ranges| ranges.len() >= 2)
+                    && role_ranges.get(r).is_some_and(|ranges| {
+                        ranges.iter().enumerate().any(|(i, &left)| {
+                            ranges[i + 1..].iter().any(|&right| {
+                                crate::frontend::datatypes::bridge_exact_atomic_disjoint(
+                                    left, right,
+                                ) == Some(true)
+                            })
+                        })
+                    })
         );
         if !functional && !domain && !inclusion && !disjoint_data && !empty_range {
             note_bridge_defer(format!(
@@ -3560,8 +3585,65 @@ fn tbox_extension_evidence_exact(
                     || (oth.family == op_fam
                         && matches!(oth.family, "decimal" | "float" | "double"))
             };
-            if !decided && !overlapping_intervals
-                && !complement_overlap(left_p, right_p) && !complement_overlap(right_p, left_p) {
+            // A non-body-sensitive finite enumeration (`DataOneOf`) carries an
+            // exact value cover `F → v_1 ∨ … ∨ v_k` verified above. Admit the
+            // partial overlap with `other` only when every member literal `v_i`
+            // in that cover has its exact inclusion or disjointness clause
+            // against `other`.
+            let finite_overlap = |fin_id: usize,
+                                  fin_p: &dt::ParsedBridgeAtomic,
+                                  oth_id: usize,
+                                  oth_p: &dt::ParsedBridgeAtomic| {
+                if fin_p.family != "finite"
+                    || tin.concepts[oth_id].starts_with("__dt__val__")
+                    || sensitive.contains(tin.concepts[fin_id].as_str())
+                {
+                    return false;
+                }
+                let Some(cover_ids) = tin.clauses.iter().find_map(|clause| {
+                    let ([HAtom::Concept { neg: false, c, t }], head) =
+                        (clause.body.as_slice(), clause.head.as_slice())
+                    else {
+                        return None;
+                    };
+                    if *c != fin_id {
+                        return None;
+                    }
+                    let ids: Option<Vec<usize>> = head
+                        .iter()
+                        .map(|atom| match atom {
+                            HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
+                            _ => None,
+                        })
+                        .collect();
+                    let ids = ids?;
+                    let names: Option<Vec<&str>> = ids
+                        .iter()
+                        .map(|&id| tin.concepts.get(id).map(String::as_str))
+                        .collect();
+                    names
+                        .is_some_and(|names| {
+                            dt::bridge_tbox_finite_cover(&tin.concepts[fin_id], &names)
+                        })
+                        .then_some(ids)
+                }) else {
+                    return false;
+                };
+                cover_ids.iter().all(|&val_id| {
+                    let Some(val_p) = parsed.get(&val_id) else {
+                        return false;
+                    };
+                    (val_p.subsumed(oth_p) == Some(true) && included(val_id, oth_id))
+                        || (val_p.disjoint(oth_p) == Some(true) && separated(val_id, oth_id))
+                })
+            };
+            if !decided
+                && !overlapping_intervals
+                && !complement_overlap(left_p, right_p)
+                && !complement_overlap(right_p, left_p)
+                && !finite_overlap(member, left_p, other, right_p)
+                && !finite_overlap(other, right_p, member, left_p)
+            {
                 defer!("an extension datatype pair has no exact decided relation");
             }
         }
@@ -27474,8 +27556,8 @@ mod tests {
                Ontology(
                  Declaration(Class(:A))
                  Declaration(DataProperty(:p))
-                 DataPropertyRange(:p xsd:hexBinary)
-                 SubClassOf(:A DataMinCardinality(1 :p xsd:hexBinary)))"#,
+                 DataPropertyRange(:p DatatypeRestriction(xsd:string xsd:pattern "[0-9]+"))
+                 SubClassOf(:A DataMinCardinality(1 :p DatatypeRestriction(xsd:string xsd:pattern "[0-9]+"))))"#,
         );
         assert!(
             !exact_atomic_datatype_bridge_fragment(&unsupported_range.tin, true),

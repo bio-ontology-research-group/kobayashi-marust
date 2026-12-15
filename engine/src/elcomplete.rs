@@ -7649,6 +7649,17 @@ fn cert_round(
     let empty_m: Vec<u32> = Vec::new();
     let empty_e: Vec<(u32, u32)> = Vec::new();
 
+    // OWL 2 Direct Semantics §2.2 requires a non-empty interpretation domain.
+    // When every concept node carries ⊥, `nodes` is empty and every residual
+    // clause would hold vacuously over an empty domain: never accept that as
+    // a valid model certificate.
+    if nodes.is_empty() {
+        if debug {
+            eprintln!("KM_ELC_CERT fail: canonical domain is empty");
+        }
+        return false;
+    }
+
     // Pins denote elements of the canonical model, whose domain contains only
     // alive concept nodes. A dead witness cannot interpret a source Skolem
     // function. Decline instead of evaluating over a bottom-containing
@@ -8134,6 +8145,12 @@ fn cert_round(
 /// model. `true` iff all are satisfied. Work is bounded by a fixed budget of
 /// candidate extensions; exhausting it fails conservatively.
 fn check_certificate(rcs: &[RClause], nfs: &Nfs, st: &State, debug: bool) -> bool {
+    if !has_live_domain_node(&nfs.concept_names, st) {
+        if debug {
+            eprintln!("KM_ELC_CERT fail: canonical structure has no live domain element");
+        }
+        return false;
+    }
     let mut budget: u64 = 200_000_000;
     cert_round(
         rcs,
@@ -8202,6 +8219,21 @@ fn repair_pass_dead_nodes(st: &State) -> Vec<bool> {
         }
     }
     dead
+}
+
+/// OWL 2 Direct Semantics §2.2 requires a non-empty interpretation domain.
+/// A structure in which every concept node either carries `⊥` directly or
+/// reaches a `⊥` node via a role edge has no valid domain element and cannot
+/// certify consistency or completeness.
+fn has_live_domain_node(concept_names: &HashSet<u32>, st: &State) -> bool {
+    let any_bottom = st.sub_super.iter().any(|labels| labels.contains(&BOTTOM));
+    if !any_bottom {
+        return concept_names.iter().any(|&c| c != BOTTOM);
+    }
+    let dead = repair_pass_dead_nodes(st);
+    concept_names
+        .iter()
+        .any(|&c| c != BOTTOM && dead.get(c as usize).is_some_and(|&d| !d))
 }
 
 /// Union-find representative with path halving.
@@ -11517,6 +11549,15 @@ fn repair_certify(
                 }
             }
             if clean {
+                if !has_live_domain_node(&repair_domain, &st) {
+                    if debug {
+                        eprintln!(
+                            "KM_ELC_CERT repair pass {pass_label}: all domain nodes died; \
+                             rejecting empty-domain model"
+                        );
+                    }
+                    return PassOut::Fail;
+                }
                 if adds == 0 {
                     return PassOut::Pristine;
                 }
@@ -11566,7 +11607,7 @@ fn repair_certify(
             None,
             None,
         );
-        if clean {
+        if clean && has_live_domain_node(&repair_concept_names, base) {
             if debug {
                 eprintln!("KM_ELC_CERT repair: base model already complete");
             }
@@ -12049,7 +12090,20 @@ fn repair_certify(
     let mut pass_dead: Vec<Vec<bool>> = Vec::new();
     loop {
         while pass_dead.len() < pass_states.len() {
-            pass_dead.push(repair_pass_dead_nodes(&pass_states[pass_dead.len()].0));
+            let dead = repair_pass_dead_nodes(&pass_states[pass_dead.len()].0);
+            let has_live = repair_concept_names
+                .iter()
+                .any(|&c| c != BOTTOM && dead.get(c as usize).is_some_and(|&d| !d));
+            if !has_live {
+                if debug {
+                    eprintln!(
+                        "KM_ELC_CERT repair: pass {} has no live domain element; declining",
+                        pass_dead.len()
+                    );
+                }
+                return CertOutcome::Fail;
+            }
+            pass_dead.push(dead);
         }
         let mut unsat_subjects: Vec<u32> = Vec::new();
         let mut undet: Vec<(u32, u32)> = Vec::new();
@@ -16842,6 +16896,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn repair_declines_inconsistent_tbox_when_every_named_class_is_base_unsat() {
+        let _test_env = crate::test_env::write();
+        // Regression for OLDER-03: ⊤ → A ∨ B with A ⊑ ⊥ and B ⊑ ⊥ and NO
+        // base-satisfiable named classes. Previously repair killed TOP on round
+        // 1, leaving `nodes` empty on round 2 so every residual clause held
+        // vacuously over an empty domain and `repair_certify` returned Pass
+        // with `inconsistent: false`.
+        let cs = clauses(&format!(
+            "[{},{},{}]",
+            cl(&[], &[c("A", "x"), c("B", "x")]),
+            cl(&[c("A", "x")], &[]),
+            cl(&[c("B", "x")], &[]),
+        ));
+        assert!(
+            classify_inner(cs.clone(), CertMode::Repair, false).is_none(),
+            "empty-domain repair pass must not certify an inconsistent pure TBox"
+        );
+        assert!(
+            classify_inner(cs, CertMode::Check, false).is_none(),
+            "check mode must also decline an inconsistent pure TBox"
+        );
     }
 
     #[test]
