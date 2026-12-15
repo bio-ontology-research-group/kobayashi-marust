@@ -2957,7 +2957,7 @@ pub(super) fn from_exported_model(
             eprintln!("KM_TIMING abox_rows: Horn saturation hit its guard bound; plan declined");
         }
         #[cfg(debug_assertions)]
-        if let Some(fast_plan) = debug_fast_values_plan {
+        if let Some(fast_plan) = debug_fast_values_plan.take() {
             return Some(fast_plan);
         }
         return None;
@@ -3226,7 +3226,9 @@ pub(super) fn from_exported_model(
                 }) {
                     return None;
                 }
-                let strip_inv = |r: &str| -> &str { r.strip_prefix("__inv__").unwrap_or(r) };
+                fn strip_inv(r: &str) -> &str {
+                    r.strip_prefix("__inv__").unwrap_or(r)
+                }
                 let mut comp_closure_roles: HashSet<String> = HashSet::new();
                 for row in &meta.rbox {
                     match row.first().map(String::as_str) {
@@ -3379,7 +3381,7 @@ pub(super) fn from_exported_model(
             );
         }
         #[cfg(debug_assertions)]
-        if let Some(fast_plan) = debug_fast_values_plan {
+        if let Some(fast_plan) = debug_fast_values_plan.take() {
             if unmerged_plan_ok {
                 debug_assert_eq!(
                     fast_plan.proved_values, plan.proved_values,
