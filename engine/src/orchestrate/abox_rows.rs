@@ -1235,7 +1235,9 @@ pub(super) fn from_exported_model(
                 let blockers: HashSet<usize> = raw.blocked.iter().map(|&(_, blk)| blk).collect();
                 edge_set
                     .iter()
-                    .any(|&(u, _, v)| blockers.contains(&u) && v < n_elems)
+                    .any(|&(u, _, v)| {
+                        blockers.contains(&u) && v < n_elems && !elem_inds[v].is_empty()
+                    })
             }));
     let fast_val_kws: &[&str] = if reconstructed || blocked_nom_comp_hazard {
         &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"]
@@ -1250,9 +1252,13 @@ pub(super) fn from_exported_model(
     if !different_requested
         && !has_elided_func_hazard
         && !crate::frontend::sexpr::has_any_keyword_call(text, fast_val_kws)
-        && edge_set
-            .iter()
-            .all(|e| e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e))
+        && edge_set.iter().all(|e| {
+            e.0 >= n_elems
+                || e.2 >= n_elems
+                || elem_inds[e.0].is_empty()
+                || elem_inds[e.2].is_empty()
+                || proved_edge_set.contains(e)
+        })
         && excursion_ok
         && fresh_inds.is_empty()
     {
@@ -1300,6 +1306,8 @@ pub(super) fn from_exported_model(
             .any(|&(u, _, v)| {
                 u < n_elems
                     && v < n_elems
+                    && !elem_inds[u].is_empty()
+                    && !elem_inds[v].is_empty()
                     && (unproved_merged_elem(u) || unproved_merged_elem(v))
             });
         if !has_unproved_edge_merge {
