@@ -3717,13 +3717,13 @@ pub(super) fn from_exported_model(
         //   joinability check so merging `(keep, drop_el)` triggers composite
         //   closure ONLY when an incoming `r1`-edge meets an outgoing `r2`-edge
         //   across the merged pair for some adjacent composite pair `(r1, r2)`.
-        let base_role_of = |r: &str| -> (&str, bool) {
+        fn base_role_of(r: &str) -> (&str, bool) {
             if let Some(b) = r.strip_prefix("__inv__") {
                 (b, true)
             } else {
                 (r, false)
             }
-        };
+        }
         let mut one_step_rbox_rows: Vec<Vec<String>> = Vec::new();
         let mut comp_body_roles: HashSet<String> = HashSet::new();
         let mut comp_relevant_roles: HashSet<String> = HashSet::new();
