@@ -384,12 +384,33 @@ fn build_raw_model_from_bridge(
     // index past the element list. Such a raw model is not a structure at all:
     // decline the export instead of panicking.
     let n = bm.contexts.len();
-    if bm.labels.len() != n || bm.edges.iter().any(|(f, _, t)| *f >= n || *t >= n) {
+    #[cfg(debug_assertions)]
+    {
+        for &(e, b) in &bm.blocked {
+            debug_assert!(
+                e < n && b < n,
+                "bridge export blocked pair ({e}, {b}) out of bounds for labels.len()={n}"
+            );
+        }
+    }
+    if bm.labels.len() != n
+        || bm.edges.iter().any(|(f, _, t)| *f >= n || *t >= n)
+        || bm.blocked.iter().any(|(e, b)| *e >= n || *b >= n)
+    {
         return Err(format!(
-            "bridge export model has an edge outside its {n} elements (harvested components disagree)"
+            "bridge export model has an edge or blocked pair outside its {n} elements (harvested components disagree)"
         ));
     }
     let nb = bm.base_labels.len();
+    #[cfg(debug_assertions)]
+    {
+        for &(e, b) in &bm.base_blocked {
+            debug_assert!(
+                e < nb && b < nb,
+                "bridge export base_blocked pair ({e}, {b}) out of bounds for base_labels.len()={nb}"
+            );
+        }
+    }
     if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb)
         || bm.base_blocked.iter().any(|(e, b)| *e >= nb || *b >= nb)
     {

@@ -515,21 +515,18 @@ pub(super) fn from_exported_model(
     }
 
     let n_elems = labels.len();
-    #[cfg(debug_assertions)]
+    let model_len = if reconstructed {
+        0
+    } else if use_base {
+        raw.base_labels.len()
+    } else {
+        raw.labels.len()
+    };
+    if active_blocked
+        .iter()
+        .any(|&(b, blk)| b >= model_len || blk >= model_len)
     {
-        let model_len = if reconstructed {
-            0
-        } else if use_base {
-            raw.base_labels.len()
-        } else {
-            raw.labels.len()
-        };
-        for &(b, blk) in active_blocked {
-            debug_assert!(
-                b < model_len && blk < model_len,
-                "active_blocked entry ({b}, {blk}) out of bounds for model_len={model_len} (use_base={use_base}, reconstructed={reconstructed})"
-            );
-        }
+        return None;
     }
     let mut elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
     let mut entailed_elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
@@ -1262,11 +1259,25 @@ pub(super) fn from_exported_model(
         }
     };
     let has_fenced_rbox = meta.rbox.iter().any(|row| {
-        row.first().map(String::as_str) == Some("fenced")
-            && !matches!(
-                row.get(1).map(String::as_str),
-                Some("reflexivity" | "reflexive" | "symmetric-role")
-            )
+        if row.first().map(String::as_str) != Some("fenced") {
+            return false;
+        }
+        match row.get(1).map(String::as_str) {
+            Some(
+                "reflexivity"
+                | "reflexive"
+                | "symmetric-role"
+                | "irreflexivity"
+                | "complex-domain"
+                | "complex-range"
+                | "inverse-functional"
+                | "role-constraint",
+            ) => false,
+            Some("inverse-role") => !row
+                .get(2)
+                .is_some_and(|d| d.starts_with("domain of ") || d.starts_with("range of ")),
+            _ => true,
+        }
     });
     // Exact `--values` fast path (`!different_requested`):
     // - When `reconstructed`: requires no `ObjectHasValue`/`ObjectOneOf`/`ObjectHasSelf`,
@@ -8706,7 +8717,9 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             );
         }
 
-        // A49_M09: `touches_blocked` must catch a blocked Skolem element (`b >= n_elems`).
+        // Out-of-bounds `active_blocked` entry (`b >= model_len`) must fail closed
+        // (`return None`), and an in-bounds blocked anonymous node merged via a
+        // functional role must route `(a, b)` to `residual_different_pairs`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/m09>\n\
@@ -8732,11 +8745,54 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 &empty_realization(),
                 &raw,
                 &meta,
-            )
-            .expect("plan should be built");
+            );
             assert!(
-                plan.residual_different_pairs.contains(&(0, 1)),
-                "M09: pair touching blocked Skolem element >= n_elems must go to residual probes: {plan:?}"
+                plan.is_none(),
+                "OOB active_blocked entry >= model_len must fail closed (return None): {plan:?}"
+            );
+
+            // In-bounds blocked anonymous node `2` (`model_len = 3`) linked to `a`
+            // via a functional role `:r` with `b` also linked to `a` forces `b` to
+            // merge with blocked node `2` under `test_graph_merge`, so `(a, b)`
+            // must go to residual probes.
+            let ofn_in = format!(
+                "{pfx}Ontology(<http://ex.org/m09_in>\n\
+                 Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:c))\n\
+                 FunctionalObjectProperty(:r)\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta_in = meta_from_ofn(&ofn_in);
+            let r_s = meta_in
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw_in = empty_raw_ht();
+            raw_in.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+                vec!["__nom__http://ex.org/c".to_string()],
+                vec!["http://ex.org/C".to_string()],
+            ];
+            raw_in.edges = vec![(0, r_s.clone(), 1), (2, r_s, 3)];
+            raw_in.blocked = vec![(3, 3)];
+            let plan_in = from_exported_model(
+                &ofn_in,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_in,
+                &meta_in,
+            )
+            .expect("in-bounds blocked plan should be built");
+            assert!(
+                plan_in.residual_different_pairs.contains(&(0, 2)),
+                "Merging a (0) and c (2) forces functional merge with blocked node 3 -> residual: {plan_in:?}"
             );
         }
 
@@ -9593,7 +9649,9 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                  TransitiveObjectProperty(:t)\n\
                  SubObjectPropertyOf(:t :sup)\n\
                  InverseObjectProperties(:t :tinv)\n\
-                 ClassAssertion(:B1 :z0)\n)"
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+                 ClassAssertion(:B1 :z0)\n\
+                 ClassAssertion(:B1 :b0)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let short_of = |iri: &str| {
