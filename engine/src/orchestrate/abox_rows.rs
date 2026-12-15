@@ -2974,6 +2974,7 @@ pub(super) fn from_exported_model(
                 extra_values: raw.extra_values.clone(),
                 base_labels: Vec::new(),
                 base_edges: Vec::new(),
+                base_blocked: Vec::new(),
                 abox_elided: true,
             };
             if let Some(unmerged_plan) = from_exported_model(
@@ -8100,6 +8101,7 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             extra_values: Vec::new(),
             base_labels: Vec::new(),
             base_edges: Vec::new(),
+            base_blocked: Vec::new(),
             abox_elided: false,
         }
     }

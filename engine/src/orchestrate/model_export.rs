@@ -55,10 +55,12 @@ pub(crate) struct RawModel {
     /// Projected data-property assertions `(owner_iri, prop_iri, literal)` from
     /// `data_abox_projection` or `value_projection`.
     pub extra_values: Vec<(String, String, String)>,
-    /// Consistency-only labels and edges (`base_comp` on `ht-bridge`, before
-    /// adjoining per-class witness roots).
+    /// Consistency-only labels, edges, and blocked pairs (`base_comp` on
+    /// `ht-bridge`, snapshotted before adjoining per-class witness roots and
+    /// before unreachable-node pruning).
     pub base_labels: Vec<Vec<String>>,
     pub base_edges: Vec<(usize, String, usize)>,
+    pub base_blocked: Vec<(usize, usize)>,
     /// True when the solver elided or quotiented the ABox during TBox
     /// classification and `apply_post_hooks` / `flat_nf1` attached individuals
     /// to shared TBox or universal elements.
@@ -308,6 +310,7 @@ fn build_raw_model_from_el(
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: false,
     }))
 }
@@ -338,6 +341,7 @@ fn build_raw_model_from_cb(m: crate::engine::CbExportModel) -> Option<RawModel> 
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: false,
     })
 }
@@ -386,9 +390,11 @@ fn build_raw_model_from_bridge(
         ));
     }
     let nb = bm.base_labels.len();
-    if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb) {
+    if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb)
+        || bm.base_blocked.iter().any(|(e, b)| *e >= nb || *b >= nb)
+    {
         return Err(format!(
-            "bridge export base model has an edge outside its {nb} elements"
+            "bridge export base model has an edge or blocked pair outside its {nb} elements"
         ));
     }
     let mut edge_set: HashSet<(usize, String, usize)> = bm.edges.into_iter().collect();
@@ -442,6 +448,7 @@ fn build_raw_model_from_bridge(
         extra_values: Vec::new(),
         base_labels: bm.base_labels,
         base_edges,
+        base_blocked: bm.base_blocked,
         abox_elided: false,
     }))
 }
@@ -736,6 +743,7 @@ fn build_raw_model_from_flat_nf1(
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: !state.individuals.is_empty(),
     };
     Ok((raw, meta))
@@ -2414,6 +2422,7 @@ fn write_model<W: Write>(
     let n_base = raw.base_labels.len();
     if raw.labels.len() != n_elems || raw.edges.iter().any(|(f, _, t)| *f >= n_elems || *t >= n_elems)
         || raw.base_edges.iter().any(|(f, _, t)| *f >= n_base || *t >= n_base)
+        || raw.base_blocked.iter().any(|(e, b)| *e >= n_base || *b >= n_base)
         || raw.blocked.iter().any(|(e, b)| *e >= n_elems || *b >= n_elems)
         || raw.witnesses.values().any(|e| *e >= n_elems)
         || raw.extra_witnesses.iter().any(|(_, e)| *e >= n_elems)
