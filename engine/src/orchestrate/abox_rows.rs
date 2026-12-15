@@ -2519,10 +2519,12 @@ pub(super) fn from_exported_model(
             .push(idx);
     }
     let mut skolem_by_trigger: HashMap<String, Vec<usize>> = HashMap::new();
-    let mut empty_body_skolem: Vec<usize> = Vec::new();
     for (idx, (_, grp)) in skolem_vec.iter().enumerate() {
         if grp.body.is_empty() {
-            empty_body_skolem.push(idx);
+            // `ofn_to_clauses_for_classifier` emits every Skolem clause with a
+            // definer/guard/nominal body; fail closed via `has_unhandled_clause`
+            // if a future frontend ever emits an unguarded Skolem clause.
+            has_unhandled_clause = true;
         } else {
             skolem_by_trigger
                 .entry(grp.body[0].clone())
@@ -3801,7 +3803,7 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
-            if !empty_body_hv_rules.is_empty() || !empty_body_skolem.is_empty() {
+            if !empty_body_hv_rules.is_empty() {
                 return PairVerdict::Undecided;
             }
             if !horn_only {
@@ -3843,13 +3845,217 @@ pub(super) fn from_exported_model(
                 adj_edges_h[e.2].push(e.clone());
             }
         }
-        let has_trans_or_chain_rbox = meta.rbox.iter().any(|row| {
-            matches!(
-                row.first().map(String::as_str),
-                Some("transitive" | "chain" | "chain-n")
-            ) || (row.first().map(String::as_str) == Some("fenced")
-                && row.get(1).map(String::as_str) == Some("role-chain"))
-        });
+        // Concept -> `(role_short, inv)` pairs where gaining that concept on `z`
+        // can make `z` match a qualified at-most cardinality filler on a
+        // neighbour connected to `z` by `(role_short, inv)` (OLDER-2).
+        let mut qual_filler_roles: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+        for qf in &qual_func_rules {
+            for b in &qf.body_y {
+                let entry = qual_filler_roles.entry(b.clone()).or_default();
+                let pair = (qf.role.clone(), qf.inv);
+                if !entry.contains(&pair) {
+                    entry.push(pair);
+                }
+            }
+        }
+        for card in &f_res.cardinalities {
+            if !card.min {
+                let (r_short, inv) = canon_role(&card.role);
+                let f_c = canon_concept(&card.filler);
+                if f_c != OWL_THING_IRI {
+                    let entry = qual_filler_roles.entry(f_c).or_default();
+                    let pair = (r_short, inv);
+                    if !entry.contains(&pair) {
+                        entry.push(pair);
+                    }
+                }
+            }
+        }
+
+        // Precompute incremental RBox closure tables for `test_graph_merge`:
+        // - `one_step_rbox_rows`: unary rules (`subrole`/`inverse`/`symmetric`)
+        //   used to close newly added `extra_edges` in `O(|new_extra|)`.
+        // - `comp_rbox_rows`: composite rules (`transitive`/`chain`/`chain-n`)
+        //   plus upward-closed unary rules on `comp_relevant_roles`.
+        // - `comp_adj_bit_pairs` + `in_bits_*`/`out_bits_*`: exact directional
+        //   joinability check so merging `(keep, drop_el)` triggers composite
+        //   closure ONLY when an incoming `r1`-edge meets an outgoing `r2`-edge
+        //   across the merged pair for some adjacent composite pair `(r1, r2)`.
+        let base_role_of = |r: &str| -> (&str, bool) {
+            if let Some(b) = r.strip_prefix("__inv__") {
+                (b, true)
+            } else {
+                (r, false)
+            }
+        };
+        let mut one_step_rbox_rows: Vec<Vec<String>> = Vec::new();
+        let mut comp_body_roles: HashSet<String> = HashSet::new();
+        let mut comp_relevant_roles: HashSet<String> = HashSet::new();
+        let mut comp_adj_dir_pairs: Vec<((String, bool), (String, bool))> = Vec::new();
+        for row in &meta.rbox {
+            match row.first().map(String::as_str) {
+                Some("subrole" | "sub-role") if row.len() >= 3 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("inverse") if row.len() >= 3 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("symmetric-role") if row.len() >= 2 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("fenced") if row.len() >= 3 && row[1] == "symmetric-role" => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("transitive") if row.len() >= 2 => {
+                    let (b, inv) = base_role_of(&row[1]);
+                    comp_body_roles.insert(b.to_string());
+                    comp_relevant_roles.insert(b.to_string());
+                    comp_adj_dir_pairs.push(((b.to_string(), inv), (b.to_string(), inv)));
+                }
+                Some("chain") if row.len() >= 4 => {
+                    let (b1, inv1) = base_role_of(&row[1]);
+                    let (b2, inv2) = base_role_of(&row[2]);
+                    let (bs, _) = base_role_of(&row[3]);
+                    comp_body_roles.insert(b1.to_string());
+                    comp_body_roles.insert(b2.to_string());
+                    comp_relevant_roles.insert(b1.to_string());
+                    comp_relevant_roles.insert(b2.to_string());
+                    comp_relevant_roles.insert(bs.to_string());
+                    comp_adj_dir_pairs.push(((b1.to_string(), inv1), (b2.to_string(), inv2)));
+                }
+                Some("chain-n") if row.len() >= 4 => {
+                    let (bs, _) = base_role_of(&row[1]);
+                    comp_relevant_roles.insert(bs.to_string());
+                    let steps = &row[2..];
+                    for step in steps {
+                        let (b, _) = base_role_of(step);
+                        comp_body_roles.insert(b.to_string());
+                        comp_relevant_roles.insert(b.to_string());
+                    }
+                    for w in steps.windows(2) {
+                        let (b1, inv1) = base_role_of(&w[0]);
+                        let (b2, inv2) = base_role_of(&w[1]);
+                        comp_adj_dir_pairs
+                            .push(((b1.to_string(), inv1), (b2.to_string(), inv2)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        loop {
+            let before = comp_relevant_roles.len();
+            for row in &one_step_rbox_rows {
+                match row.first().map(String::as_str) {
+                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                        let (bsub, _) = base_role_of(&row[1]);
+                        let (bsup, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(bsub) {
+                            comp_relevant_roles.insert(bsup.to_string());
+                        }
+                    }
+                    Some("inverse") if row.len() >= 3 => {
+                        let (b1, _) = base_role_of(&row[1]);
+                        let (b2, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b1) || comp_relevant_roles.contains(b2) {
+                            comp_relevant_roles.insert(b1.to_string());
+                            comp_relevant_roles.insert(b2.to_string());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if comp_relevant_roles.len() == before {
+                break;
+            }
+        }
+        let mut comp_rbox_rows: Vec<Vec<String>> = Vec::new();
+        if !comp_adj_dir_pairs.is_empty() {
+            for row in &meta.rbox {
+                match row.first().map(String::as_str) {
+                    Some("transitive") if row.len() >= 2 => comp_rbox_rows.push(row.clone()),
+                    Some("chain" | "chain-n") if row.len() >= 4 => {
+                        comp_rbox_rows.push(row.clone())
+                    }
+                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                        let (bsub, _) = base_role_of(&row[1]);
+                        if comp_relevant_roles.contains(bsub) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("inverse") if row.len() >= 3 => {
+                        let (b1, _) = base_role_of(&row[1]);
+                        let (b2, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b1) || comp_relevant_roles.contains(b2) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("symmetric-role") if row.len() >= 2 => {
+                        let (b, _) = base_role_of(&row[1]);
+                        if comp_relevant_roles.contains(b) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("fenced") if row.len() >= 3 && row[1] == "symmetric-role" => {
+                        let (b, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut comp_dir_bit: HashMap<(String, bool), u64> = HashMap::new();
+        let mut comp_dir_overflow = false;
+        let mut comp_adj_bit_pairs: Vec<(u64, u64)> = Vec::new();
+        for (d1, d2) in &comp_adj_dir_pairs {
+            let mut get_bit = |d: &(String, bool)| -> Option<u64> {
+                if let Some(&b) = comp_dir_bit.get(d) {
+                    return Some(b);
+                }
+                let next = comp_dir_bit.len();
+                if next >= 64 {
+                    comp_dir_overflow = true;
+                    return None;
+                }
+                let bit = 1u64 << next;
+                comp_dir_bit.insert(d.clone(), bit);
+                Some(bit)
+            };
+            if let (Some(b1), Some(b2)) = (get_bit(d1), get_bit(d2)) {
+                if !comp_adj_bit_pairs.contains(&(b1, b2)) {
+                    comp_adj_bit_pairs.push((b1, b2));
+                }
+            }
+        }
+        let build_comp_index = |edges: &HashSet<(usize, String, usize)>| {
+            let mut comp_edges: Vec<(usize, String, usize)> = Vec::new();
+            let mut in_bits: Vec<u64> = vec![0; n_total_elems];
+            let mut out_bits: Vec<u64> = vec![0; n_total_elems];
+            let mut has_comp: Vec<bool> = vec![false; n_total_elems];
+            if !comp_rbox_rows.is_empty() {
+                for &(u, ref r, v) in edges {
+                    if comp_relevant_roles.contains(r.as_str()) {
+                        comp_edges.push((u, r.clone(), v));
+                        has_comp[u] = true;
+                        has_comp[v] = true;
+                    }
+                    if !comp_dir_overflow {
+                        if let Some(&b) = comp_dir_bit.get(&(r.clone(), false)) {
+                            out_bits[u] |= b;
+                            in_bits[v] |= b;
+                        }
+                        if let Some(&b) = comp_dir_bit.get(&(r.clone(), true)) {
+                            out_bits[v] |= b;
+                            in_bits[u] |= b;
+                        }
+                    }
+                }
+            }
+            (comp_edges, in_bits, out_bits, has_comp)
+        };
+        let (comp_base_m, in_bits_m, out_bits_m, has_comp_m) = build_comp_index(&edge_set);
+        let (comp_base_h, in_bits_h, out_bits_h, has_comp_h) = build_comp_index(&proved_edge_set);
 
         // Full quotient-graph saturation for edge-bearing pairs `(u_init, v_init)`
         let test_graph_merge = |u_init: usize,
@@ -3880,32 +4086,112 @@ pub(super) fn from_exported_model(
             } else {
                 &adj_edges_m
             };
+            let base_comp_edges = if horn_only {
+                &comp_base_h
+            } else {
+                &comp_base_m
+            };
+            let base_in = if horn_only { &in_bits_h } else { &in_bits_m };
+            let base_out = if horn_only { &out_bits_h } else { &out_bits_m };
+            let base_has_comp = if horn_only { &has_comp_h } else { &has_comp_m };
 
             // Copy-on-write element concept sets: only modified elements are cloned
             let mut c_overrides: HashMap<usize, HashSet<String>> = HashMap::new();
             let mut dirty_elems: HashSet<usize> = HashSet::new();
             let mut all_dirty_elems: HashSet<usize> = HashSet::new();
-            let mut base_nbrs_dirtied: HashSet<usize> = HashSet::new();
-            let dirty_neighbors_of = |el: usize,
-                                      uf: &mut [usize],
-                                      all_dirty: &mut HashSet<usize>,
-                                      seen: &mut HashSet<usize>| {
-                if seen.insert(el) {
-                    for &(s, _, t) in &base_adj[el] {
-                        all_dirty.insert(s);
-                        all_dirty.insert(t);
-                        all_dirty.insert(find(uf, s));
-                        all_dirty.insert(find(uf, t));
+            let dirty_qual_predecessors = |el: usize,
+                                           added_concept: &str,
+                                           uf: &mut [usize],
+                                           class_members: &HashMap<usize, Vec<usize>>,
+                                           extra_edges: &HashSet<(usize, String, usize)>,
+                                           all_dirty: &mut HashSet<usize>| {
+                let Some(role_specs) = qual_filler_roles.get(added_concept) else {
+                    return;
+                };
+                let root = find(uf, el);
+                let single = [root];
+                let members: &[usize] = class_members
+                    .get(&root)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&single);
+                for &(ref q_role, q_inv) in role_specs {
+                    for &m in members {
+                        for &(s, ref r, t) in &base_adj[m] {
+                            if r != q_role {
+                                continue;
+                            }
+                            let rs = find(uf, s);
+                            let rt = find(uf, t);
+                            let owner = if q_inv {
+                                if rs == root { Some(rt) } else { None }
+                            } else if rt == root {
+                                Some(rs)
+                            } else {
+                                None
+                            };
+                            if let Some(nb) = owner {
+                                all_dirty.insert(nb);
+                                if let Some(nb_members) = class_members.get(&nb) {
+                                    for &nm in nb_members {
+                                        all_dirty.insert(nm);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    for &(s, ref r, t) in extra_edges {
+                        if r != q_role {
+                            continue;
+                        }
+                        let rs = find(uf, s);
+                        let rt = find(uf, t);
+                        let owner = if q_inv {
+                            if rs == root { Some(rt) } else { None }
+                        } else if rt == root {
+                            Some(rs)
+                        } else {
+                            None
+                        };
+                        if let Some(nb) = owner {
+                            all_dirty.insert(nb);
+                            if let Some(nb_members) = class_members.get(&nb) {
+                                for &nm in nb_members {
+                                    all_dirty.insert(nm);
+                                }
+                            }
+                        }
                     }
                 }
             };
             let mut extra_edges: HashSet<(usize, String, usize)> = HashSet::new();
-            let mut full_e_set: Option<HashSet<(usize, String, usize)>> = None;
+            let mut cur_in: HashMap<usize, u64> = HashMap::new();
+            let mut cur_out: HashMap<usize, u64> = HashMap::new();
+            let record_edge_bits = |u: usize,
+                                    r: &str,
+                                    v: usize,
+                                    cur_in: &mut HashMap<usize, u64>,
+                                    cur_out: &mut HashMap<usize, u64>| {
+                if comp_rbox_rows.is_empty() || comp_dir_overflow {
+                    return;
+                }
+                if let Some(&b) = comp_dir_bit.get(&(r.to_string(), false)) {
+                    let e_out = cur_out.entry(u).or_insert_with(|| base_out[u]);
+                    *e_out |= b;
+                    let e_in = cur_in.entry(v).or_insert_with(|| base_in[v]);
+                    *e_in |= b;
+                }
+                if let Some(&b) = comp_dir_bit.get(&(r.to_string(), true)) {
+                    let e_out = cur_out.entry(v).or_insert_with(|| base_out[v]);
+                    *e_out |= b;
+                    let e_in = cur_in.entry(u).or_insert_with(|| base_in[u]);
+                    *e_in |= b;
+                }
+            };
 
             let mut merge_queue: Vec<(usize, usize)> = vec![(u_init, v_init)];
             // Members of each union-find class with more than one element.
             let mut class_members: HashMap<usize, Vec<usize>> = HashMap::new();
-            let mut elem_has_non_refl: Vec<bool> = has_non_refl_edge.clone();
+            let mut pending_comp_close = false;
             // Roots whose class contains an individual of `restricted_data_elem`.
             let mut restricted_roots: HashSet<usize> = HashSet::new();
             let mut merged_restricted_data = false;
@@ -3916,8 +4202,8 @@ pub(super) fn from_exported_model(
             // is now `Undecided` and goes to the exact residual probe.
             let mut saturated = false;
             for _step in 0..GRAPH_MERGE_MAX_STEPS {
-                let mut any_merged = false;
-                let mut need_rbox_reclose = false;
+                let mut need_comp_close = pending_comp_close;
+                pending_comp_close = false;
                 while let Some((a, b)) = merge_queue.pop() {
                     let ra = find(&mut uf, a);
                     let rb = find(&mut uf, b);
@@ -3949,6 +4235,8 @@ pub(super) fn from_exported_model(
                     for &(s, _, t) in base_adj[keep].iter().chain(base_adj[drop_el].iter()) {
                         all_dirty_elems.insert(s);
                         all_dirty_elems.insert(t);
+                        all_dirty_elems.insert(find(&mut uf, s));
+                        all_dirty_elems.insert(find(&mut uf, t));
                     }
                     if proved_apart {
                         return if horn_only {
@@ -3957,33 +4245,40 @@ pub(super) fn from_exported_model(
                             PairVerdict::Undecided
                         };
                     }
-                    let nr_k = elem_has_non_refl[keep];
-                    let nr_d = elem_has_non_refl[drop_el];
-                    if nr_k && nr_d {
-                        need_rbox_reclose = true;
-                    } else if nr_k && !nr_d {
-                        if base_adj[drop_el]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(keep, r.clone(), keep)))
-                        {
-                            need_rbox_reclose = true;
+                    if !comp_rbox_rows.is_empty() {
+                        if comp_dir_overflow {
+                            if base_has_comp[keep]
+                                || base_has_comp[drop_el]
+                                || !extra_edges.is_empty()
+                            {
+                                need_comp_close = true;
+                            }
+                        } else {
+                            let in_k = cur_in.get(&keep).copied().unwrap_or(base_in[keep]);
+                            let out_k = cur_out.get(&keep).copied().unwrap_or(base_out[keep]);
+                            let in_d = cur_in.remove(&drop_el).unwrap_or(base_in[drop_el]);
+                            let out_d = cur_out.remove(&drop_el).unwrap_or(base_out[drop_el]);
+                            if !need_comp_close
+                                && ((in_k != 0 && out_d != 0) || (in_d != 0 && out_k != 0))
+                            {
+                                for &(b1, b2) in &comp_adj_bit_pairs {
+                                    if ((in_k & b1) != 0 && (out_d & b2) != 0)
+                                        || ((in_d & b1) != 0 && (out_k & b2) != 0)
+                                    {
+                                        need_comp_close = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            let merged_in = in_k | in_d;
+                            let merged_out = out_k | out_d;
+                            if merged_in != base_in[keep] {
+                                cur_in.insert(keep, merged_in);
+                            }
+                            if merged_out != base_out[keep] {
+                                cur_out.insert(keep, merged_out);
+                            }
                         }
-                    } else if !nr_k && nr_d {
-                        if base_adj[keep]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(drop_el, r.clone(), drop_el)))
-                        {
-                            need_rbox_reclose = true;
-                        }
-                        elem_has_non_refl[keep] = true;
-                    } else if base_adj[drop_el]
-                        .iter()
-                        .any(|(_, r, _)| !base_e.contains(&(keep, r.clone(), keep)))
-                        && base_adj[keep]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(drop_el, r.clone(), drop_el)))
-                    {
-                        need_rbox_reclose = true;
                     }
                     let restricted = |x: usize, roots: &HashSet<usize>| {
                         (x < n_elems && restricted_data_elem[x]) || roots.contains(&x)
@@ -4003,44 +4298,37 @@ pub(super) fn from_exported_model(
                     dirty_elems.insert(keep);
                     all_dirty_elems.insert(keep);
                     all_dirty_elems.insert(drop_el);
-                    dirty_neighbors_of(
-                        drop_el,
-                        &mut uf,
-                        &mut all_dirty_elems,
-                        &mut base_nbrs_dirtied,
-                    );
-                    dirty_neighbors_of(
-                        keep,
-                        &mut uf,
-                        &mut all_dirty_elems,
-                        &mut base_nbrs_dirtied,
-                    );
-                    any_merged = true;
                 }
 
-                // Collect active edges touching dirty elements (or full e_set if RBox chain/new edges require it)
-                if (need_rbox_reclose && has_trans_or_chain_rbox)
-                    || (any_merged && full_e_set.is_some())
-                {
-                    let mut remapped: HashSet<(usize, String, usize)> =
-                        HashSet::with_capacity(base_e.len() + extra_edges.len());
-                    let src_iter = full_e_set.as_ref().unwrap_or(base_e);
-                    for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
-                        remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
+                // Close ONLY the composite-relevant role subgraph when a merge
+                // or newly derived `extra_edges` can join a transitive/chain path.
+                if need_comp_close && !comp_rbox_rows.is_empty() {
+                    let mut remapped_comp: HashSet<(usize, String, usize)> =
+                        HashSet::with_capacity(base_comp_edges.len() + extra_edges.len());
+                    for (s, r, t) in base_comp_edges {
+                        remapped_comp.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
                     }
-                    let pre_edges = remapped.clone();
+                    for (s, r, t) in &extra_edges {
+                        if comp_relevant_roles.contains(r.as_str()) {
+                            remapped_comp.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
+                        }
+                    }
+                    let pre_comp = remapped_comp.clone();
                     if crate::engine::close_edges_under_rbox_rows(
-                        &meta.rbox,
-                        n_total_elems,
-                        &mut remapped,
+                        &comp_rbox_rows,
+                        0,
+                        &mut remapped_comp,
                     )
                     .is_err()
                     {
                         return PairVerdict::Undecided;
                     }
-                    if remapped.len() > pre_edges.len() {
-                        for e in &remapped {
-                            if !pre_edges.contains(e) {
+                    if remapped_comp.len() > pre_comp.len() {
+                        for e in remapped_comp {
+                            if !pre_comp.contains(&e) {
+                                if extra_edges.insert(e.clone()) {
+                                    record_edge_bits(e.0, &e.1, e.2, &mut cur_in, &mut cur_out);
+                                }
                                 all_dirty_elems.insert(e.0);
                                 all_dirty_elems.insert(e.2);
                                 dirty_elems.insert(e.0);
@@ -4048,51 +4336,39 @@ pub(super) fn from_exported_model(
                             }
                         }
                     }
-                    full_e_set = Some(remapped);
                 }
 
                 let mut active_edges: Vec<(usize, String, usize)> = Vec::new();
-                if let Some(ref fe) = full_e_set {
-                    for &(s, ref r, t) in fe {
-                        if all_dirty_elems.contains(&s) || all_dirty_elems.contains(&t) {
-                            active_edges.push((s, r.clone(), t));
-                        }
-                    }
-                } else {
-                    let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
-                    for &d in &all_dirty_elems {
-                        for &(s, ref r, t) in &base_adj[d] {
-                            let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
-                            if seen_e.insert(edge.clone()) {
-                                active_edges.push(edge);
-                            }
-                        }
-                    }
-                    for (s, r, t) in &extra_edges {
-                        let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
+                for &d in &all_dirty_elems {
+                    for &(s, ref r, t) in &base_adj[d] {
+                        let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
                         if seen_e.insert(edge.clone()) {
                             active_edges.push(edge);
                         }
                     }
                 }
-
-                let edge_exists = |s: usize, r: &str, t: usize,
-                                   fe: &Option<HashSet<(usize, String, usize)>>,
-                                   ae: &[(usize, String, usize)]|
-                 -> bool {
-                    if let Some(ref set) = fe {
-                        set.contains(&(s, r.to_string(), t))
-                    } else {
-                        ae.iter().any(|(es, er, et)| *es == s && er == r && *et == t)
-                            || base_e.contains(&(s, r.to_string(), t))
+                for (s, r, t) in &extra_edges {
+                    let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                    if seen_e.insert(edge.clone()) {
+                        active_edges.push(edge);
                     }
+                }
+
+                let edge_exists = |s: usize,
+                                   r: &str,
+                                   t: usize,
+                                   se: &HashSet<(usize, String, usize)>|
+                 -> bool {
+                    let key = (s, r.to_string(), t);
+                    se.contains(&key) || base_e.contains(&key)
                 };
 
                 // Check negative role assertions, irreflexive/asymmetric/disjoint roles
                 for &(ref r, ua, ub) in &neg_role_assertions {
                     let rua = find(&mut uf, ua);
                     let rub = find(&mut uf, ub);
-                    if edge_exists(rua, r, rub, &full_e_set, &active_edges) {
+                    if edge_exists(rua, r, rub, &seen_e) {
                         return horn_clash!();
                     }
                 }
@@ -4100,18 +4376,15 @@ pub(super) fn from_exported_model(
                     if s == t && (irrefl_roles.contains(r) || asym_roles.contains(r)) {
                         return horn_clash!();
                     }
-                    if s != t
-                        && asym_roles.contains(r)
-                        && edge_exists(t, r, s, &full_e_set, &active_edges)
-                    {
+                    if s != t && asym_roles.contains(r) && edge_exists(t, r, s, &seen_e) {
                         return horn_clash!();
                     }
                 }
                 for (r1, r2, opposite) in &disjoint_role_pairs {
                     for &(s, ref r, t) in &active_edges {
                         let (es, et) = if *opposite { (t, s) } else { (s, t) };
-                        if (r == r1 && edge_exists(es, r2, et, &full_e_set, &active_edges))
-                            || (r == r2 && edge_exists(es, r1, et, &full_e_set, &active_edges))
+                        if (r == r1 && edge_exists(es, r2, et, &seen_e))
+                            || (r == r2 && edge_exists(es, r1, et, &seen_e))
                         {
                             return horn_clash!();
                         }
@@ -4119,6 +4392,7 @@ pub(super) fn from_exported_model(
                 }
 
                 let mut changed = false;
+                let mut step_new_extra: Vec<(usize, String, usize)> = Vec::new();
                 let dirty_snap: Vec<usize> = dirty_elems
                     .drain()
                     .map(|z| find(&mut uf, z))
@@ -4130,14 +4404,17 @@ pub(super) fn from_exported_model(
                     let z_set = c_overrides
                         .entry(z)
                         .or_insert_with(|| base_c[z].clone());
-                    let mut z_gained_concept = false;
+                    let mut z_added_concepts: Vec<String> = Vec::new();
+                    let track_qual = !qual_filler_roles.is_empty();
                     let mut st: Vec<String> = z_set.iter().cloned().collect();
                     while let Some(c) = st.pop() {
                         if let Some(sups) = subs_map.get(&c) {
                             for sup in sups {
                                 if z_set.insert(sup.clone()) {
                                     st.push(sup.clone());
-                                    z_gained_concept = true;
+                                    if track_qual && qual_filler_roles.contains_key(sup) {
+                                        z_added_concepts.push(sup.clone());
+                                    }
                                     changed = true;
                                 }
                             }
@@ -4173,7 +4450,9 @@ pub(super) fn from_exported_model(
                                         }
                                         if z_set.insert(h.clone()) {
                                             st.push(h.clone());
-                                            z_gained_concept = true;
+                                            if track_qual && qual_filler_roles.contains_key(h) {
+                                                z_added_concepts.push(h.clone());
+                                            }
                                             changed = true;
                                         }
                                     } else if !horn_only
@@ -4188,17 +4467,17 @@ pub(super) fn from_exported_model(
                     if let Some(v_dt) = check_dt_val_clash(z_set, horn_only) {
                         return v_dt;
                     }
-                    if z_gained_concept {
-                        // A newly derived concept on `z` can make `z` match a
-                        // qualified cardinality filler (`<=n r.C`) on a graph
-                        // neighbour `nb` (OLDER-2); mark `z`'s neighbours dirty
-                        // so `nb` and all of `nb`'s edges are checked on the
-                        // next iteration.
-                        dirty_neighbors_of(
+                    for added in &z_added_concepts {
+                        // A newly derived qualified-cardinality filler concept on
+                        // `z` can trigger `<=n r.C` on a neighbour connected to
+                        // `z` by `(r, inv)` (OLDER-2); mark only matching owners.
+                        dirty_qual_predecessors(
                             z,
+                            added,
                             &mut uf,
+                            &class_members,
+                            &extra_edges,
                             &mut all_dirty_elems,
-                            &mut base_nbrs_dirtied,
                         );
                     }
                     for orig in 0..n_elems {
@@ -4242,6 +4521,7 @@ pub(super) fn from_exported_model(
                                     };
                                     if extra_edges.insert(edge.clone()) {
                                         active_edges.push(edge.clone());
+                                        step_new_extra.push(edge.clone());
                                         all_dirty_elems.insert(edge.0);
                                         all_dirty_elems.insert(edge.2);
                                         changed = true;
@@ -4257,7 +4537,8 @@ pub(super) fn from_exported_model(
                                 if body.iter().all(|b| z_cur.contains(b)) {
                                     let edge = (z, r_short.clone(), z);
                                     if extra_edges.insert(edge.clone()) {
-                                        active_edges.push(edge);
+                                        active_edges.push(edge.clone());
+                                        step_new_extra.push(edge);
                                         changed = true;
                                     }
                                 }
@@ -4323,16 +4604,16 @@ pub(super) fn from_exported_model(
                                 if u_set.insert(d.clone()) {
                                     dirty_elems.insert(u);
                                     all_dirty_elems.insert(u);
-                                    // Mark `u`'s graph neighbours dirty so
-                                    // 2-hop qualified cardinalities (`<=n r.C`)
-                                    // on neighbours of `u` see the new concept
-                                    // and all of their incident edges (OLDER-2).
-                                    dirty_neighbors_of(
-                                        u,
-                                        &mut uf,
-                                        &mut all_dirty_elems,
-                                        &mut base_nbrs_dirtied,
-                                    );
+                                    if !qual_filler_roles.is_empty() {
+                                        dirty_qual_predecessors(
+                                            u,
+                                            d,
+                                            &mut uf,
+                                            &class_members,
+                                            &extra_edges,
+                                            &mut all_dirty_elems,
+                                        );
+                                    }
                                     changed = true;
                                 }
                             }
@@ -4352,12 +4633,16 @@ pub(super) fn from_exported_model(
                                 if v_set.insert(d.clone()) {
                                     dirty_elems.insert(v);
                                     all_dirty_elems.insert(v);
-                                    dirty_neighbors_of(
-                                        v,
-                                        &mut uf,
-                                        &mut all_dirty_elems,
-                                        &mut base_nbrs_dirtied,
-                                    );
+                                    if !qual_filler_roles.is_empty() {
+                                        dirty_qual_predecessors(
+                                            v,
+                                            d,
+                                            &mut uf,
+                                            &class_members,
+                                            &extra_edges,
+                                            &mut all_dirty_elems,
+                                        );
+                                    }
                                     changed = true;
                                 }
                             }
@@ -4368,6 +4653,7 @@ pub(super) fn from_exported_model(
                                     (u, s.clone(), v)
                                 };
                                 if extra_edges.insert(edge.clone()) {
+                                    step_new_extra.push(edge.clone());
                                     all_dirty_elems.insert(edge.0);
                                     all_dirty_elems.insert(edge.2);
                                     changed = true;
@@ -4539,41 +4825,43 @@ pub(super) fn from_exported_model(
                     }
                 }
 
-                if !merge_queue.is_empty() {
-                    continue;
-                }
-                if changed && (!extra_edges.is_empty() || full_e_set.is_some()) {
-                    let mut remapped: HashSet<(usize, String, usize)> =
-                        HashSet::with_capacity(base_e.len() + extra_edges.len());
-                    let src_iter = full_e_set.as_ref().unwrap_or(base_e);
-                    for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
-                        remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
-                    }
-                    let pre_edges = remapped.clone();
-                    if crate::engine::close_edges_under_rbox_rows(
-                        &meta.rbox,
-                        n_total_elems,
-                        &mut remapped,
-                    )
-                    .is_err()
+                if !step_new_extra.is_empty() {
+                    let mut closed_new: HashSet<(usize, String, usize)> = step_new_extra
+                        .drain(..)
+                        .map(|(s, r, t)| (find(&mut uf, s), r, find(&mut uf, t)))
+                        .collect();
+                    if !one_step_rbox_rows.is_empty()
+                        && crate::engine::close_edges_under_rbox_rows(
+                            &one_step_rbox_rows,
+                            0,
+                            &mut closed_new,
+                        )
+                        .is_err()
                     {
                         return PairVerdict::Undecided;
                     }
-                    if remapped.len() > pre_edges.len() {
-                        for e in &remapped {
-                            if !pre_edges.contains(e) {
-                                all_dirty_elems.insert(e.0);
-                                all_dirty_elems.insert(e.2);
-                                dirty_elems.insert(e.0);
-                                dirty_elems.insert(e.2);
-                            }
+                    for e in closed_new {
+                        let norm = (find(&mut uf, e.0), e.1, find(&mut uf, e.2));
+                        record_edge_bits(norm.0, &norm.1, norm.2, &mut cur_in, &mut cur_out);
+                        if !comp_rbox_rows.is_empty()
+                            && comp_body_roles.contains(norm.1.as_str())
+                        {
+                            pending_comp_close = true;
+                        }
+                        if extra_edges.insert(norm.clone()) {
+                            all_dirty_elems.insert(norm.0);
+                            all_dirty_elems.insert(norm.2);
+                            dirty_elems.insert(norm.0);
+                            dirty_elems.insert(norm.2);
+                            changed = true;
                         }
                     }
-                    full_e_set = Some(remapped);
-                } else if !changed {
-                    saturated = true;
-                    break;
                 }
+                if !merge_queue.is_empty() || pending_comp_close || changed {
+                    continue;
+                }
+                saturated = true;
+                break;
             }
             if !saturated {
                 return PairVerdict::Undecided;
@@ -4588,27 +4876,19 @@ pub(super) fn from_exported_model(
                     return PairVerdict::Undecided;
                 }
                 let mut active_edges: Vec<(usize, String, usize)> = Vec::new();
-                if let Some(ref fe) = full_e_set {
-                    for &(s, ref r, t) in fe {
-                        if all_dirty_elems.contains(&s) || all_dirty_elems.contains(&t) {
-                            active_edges.push((s, r.clone(), t));
-                        }
-                    }
-                } else {
-                    let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
-                    for &d in &all_dirty_elems {
-                        for &(s, ref r, t) in &base_adj[d] {
-                            let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
-                            if seen_e.insert(edge.clone()) {
-                                active_edges.push(edge);
-                            }
-                        }
-                    }
-                    for (s, r, t) in &extra_edges {
-                        let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
+                for &d in &all_dirty_elems {
+                    for &(s, ref r, t) in &base_adj[d] {
+                        let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
                         if seen_e.insert(edge.clone()) {
                             active_edges.push(edge);
                         }
+                    }
+                }
+                for (s, r, t) in &extra_edges {
+                    let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                    if seen_e.insert(edge.clone()) {
+                        active_edges.push(edge);
                     }
                 }
 
@@ -4620,26 +4900,6 @@ pub(super) fn from_exported_model(
                         continue;
                     }
                     let z_set = c_overrides.get(&z).unwrap_or(&base_c[z]);
-                    for &idx in &empty_body_skolem {
-                        let grp = &skolem_vec[idx].1;
-                        let Some((ref r_short, inv)) = grp.role else {
-                            return PairVerdict::Undecided;
-                        };
-                        let witnessed = active_edges.iter().any(|(s, r, t)| {
-                            r == r_short
-                                && if inv { *t == z } else { *s == z }
-                                && grp.fillers.iter().all(|f| {
-                                    let target = if inv { *s } else { *t };
-                                    let t_set = c_overrides
-                                        .get(&target)
-                                        .unwrap_or(&base_c[target]);
-                                    t_set.contains(f)
-                                })
-                        });
-                        if !witnessed {
-                            return PairVerdict::Undecided;
-                        }
-                    }
                     for c in z_set {
                         if let Some(indices) = skolem_by_trigger.get(c) {
                             for &idx in indices {
