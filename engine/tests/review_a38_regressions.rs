@@ -1399,3 +1399,74 @@ Ontology(<http://example.org/a48s#k1_09_subrole_deact_atmost1_clash>
     assert!(ans_k109.consistent);
     assert!(ans_k109.unsat.contains(":B"), "k1_09 :B must be unsatisfiable");
 }
+
+#[test]
+fn a51_minor3_pending_sat_retest_downgrades_before_blocking_search() {
+    // a51 MINOR-3 / Laser 9 (`l9_01` and `l9_02`): a node without
+    // `PRF_SATURATIONBLOCKINGCACHED` but with `sat_blocking_data` and
+    // `PRF_SATURATIONBLOCKINGCACHEDRETESTDUETOMODIFICATION` pops a priority-5
+    // `>=2 :aa_r` before `u19.rs:1718`. Closing the `u03.rs:493` pre-guard
+    // ensures downgrade before `u19.rs:1718` can stamp both sat-cache flags.
+    let l9_01 = r#"
+Prefix(:=<http://ex.org/a51l9#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a51l9#l9_01>
+  Declaration(Class(:A1)) Declaration(Class(:A2)) Declaration(Class(:A3))
+  Declaration(Class(:AA_Seed1)) Declaration(Class(:AA_Seed2)) Declaration(Class(:AA_Seed3))
+  Declaration(Class(:B)) Declaration(Class(:X)) Declaration(Class(:Taut)) Declaration(Class(:ZZ_Query))
+  Declaration(ObjectProperty(:aa_r)) Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:zz_f)) Declaration(ObjectProperty(:zz_c))
+  SymmetricObjectProperty(:aa_r)
+  DisjointClasses(:A1 :A2 :A3 :ZZ_Query)
+  SubClassOf(:A1 ObjectMinCardinality(2 :aa_r :A2))
+  SubClassOf(:A2 ObjectMinCardinality(2 :aa_r :A3))
+  SubClassOf(:A3 ObjectMinCardinality(2 :aa_r :A1))
+  SubClassOf(:A1 ObjectMaxCardinality(4 :aa_r owl:Thing))
+  SubClassOf(:A2 ObjectMaxCardinality(4 :aa_r owl:Thing))
+  SubClassOf(:A3 ObjectMaxCardinality(4 :aa_r owl:Thing))
+  SubClassOf(:AA_Seed1 ObjectSomeValuesFrom(:p :A1))
+  SubClassOf(:AA_Seed2 ObjectSomeValuesFrom(:p :A2))
+  SubClassOf(:AA_Seed3 ObjectSomeValuesFrom(:p :A3))
+  SubClassOf(:ZZ_Query ObjectSomeValuesFrom(:aa_r :A1))
+  FunctionalObjectProperty(:zz_f)
+  SubObjectPropertyOf(:zz_c :zz_f)
+  SubClassOf(:X ObjectSomeValuesFrom(:zz_c :B))
+  SubClassOf(:B ObjectSomeValuesFrom(ObjectInverseOf(:zz_f) :X))
+  SubClassOf(:A1 :B)
+  SubClassOf(:A2 :B)
+  SubClassOf(:A3 :B)
+  SubClassOf(:A1 ObjectAllValuesFrom(ObjectInverseOf(:zz_c) :Taut))
+  SubClassOf(:A2 ObjectAllValuesFrom(ObjectInverseOf(:zz_c) :Taut))
+  SubClassOf(:A3 ObjectAllValuesFrom(ObjectInverseOf(:zz_c) :Taut))
+)
+"#;
+    let ans1 = assert_modes_match("a51_l9_01", l9_01);
+    assert!(ans1.consistent);
+    assert!(ans1.unsat.is_empty(), "l9_01 classes must all be satisfiable");
+
+    let l9_02 = r#"
+Prefix(:=<http://ex.org/a51l9#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a51l9#l9_02>
+  Declaration(Class(:A1)) Declaration(Class(:AA_Seed1))
+  Declaration(Class(:B)) Declaration(Class(:X)) Declaration(Class(:Taut)) Declaration(Class(:ZZ_Query))
+  Declaration(ObjectProperty(:aa_r)) Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:zz_f)) Declaration(ObjectProperty(:zz_c))
+  SymmetricObjectProperty(:aa_r)
+  DisjointClasses(:A1 :ZZ_Query)
+  SubClassOf(:A1 ObjectMinCardinality(2 :aa_r :A1))
+  SubClassOf(:A1 ObjectMaxCardinality(4 :aa_r owl:Thing))
+  SubClassOf(:AA_Seed1 ObjectSomeValuesFrom(:p :A1))
+  SubClassOf(:ZZ_Query ObjectSomeValuesFrom(:aa_r :A1))
+  FunctionalObjectProperty(:zz_f)
+  SubObjectPropertyOf(:zz_c :zz_f)
+  SubClassOf(:X ObjectSomeValuesFrom(:zz_c :B))
+  SubClassOf(:B ObjectSomeValuesFrom(ObjectInverseOf(:zz_f) :X))
+  SubClassOf(:A1 :B)
+  SubClassOf(:A1 ObjectAllValuesFrom(ObjectInverseOf(:zz_c) :Taut))
+)
+"#;
+    let ans2 = assert_modes_match("a51_l9_02", l9_02);
+    assert!(ans2.consistent);
+    assert!(ans2.unsat.is_empty(), "l9_02 classes must all be satisfiable");
+}

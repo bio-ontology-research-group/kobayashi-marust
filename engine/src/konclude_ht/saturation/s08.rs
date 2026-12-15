@@ -9058,4 +9058,160 @@ mod tests {
         assert_eq!(after, 0, "predecessor-merged owner must return 0 mergeable cardinality");
     }
 
+    #[test]
+    fn s08_dp3_extra_dep_verified_certificate_exact_skip_and_incremental_growth() {
+        // a51 BLOCKER-1 regression: verify exact O(1) skip (`kind == 0`), incremental
+        // prefix scan (`kind == 1`) on matching/missing/opposite-polarity/ignored-CCAND
+        // additions, uncertified fallback (`kind == 2`), and end-to-end DP-3 marking.
+        let _test_env = crate::test_env::read();
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let a = atom(&mut ctx, 9951);
+        let b = atom(&mut ctx, 9953);
+        let c = atom(&mut ctx, 9955);
+        let d = atom(&mut ctx, 9957);
+        let and_c = {
+            let mut con = Concept::new();
+            con.set_operator_code(CCAND).set_concept_tag(9959);
+            ctx.ontology_arenas_mut().alloc_concept(con)
+        };
+
+        let src = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9960));
+        let dep = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9961));
+        ctx.process_context_mut().sat_node_mut(src).set_individual_id(9960);
+        ctx.process_context_mut().sat_node_mut(dep).set_individual_id(9961);
+        insert_label(&mut ctx, src, a, false);
+        insert_label(&mut ctx, dep, a, false);
+        insert_label(&mut ctx, dep, b, false);
+        insert_label(&mut ctx, dep, d, false);
+
+        // Register verified certificate at `src = {a}`, `dep = {a, b, d}`.
+        algo.record_predecessor_merged_extension_dep_verified(src, dep, &mut ctx);
+        let cert = algo
+            .predecessor_merged_extension_dep_verified_src_count
+            .get(&(src, dep))
+            .copied();
+        assert!(cert.is_some());
+
+        // 1. Unchanged `src`: exact O(1) skip (`kind == 0`).
+        let (ok0, kind0) = algo.is_extra_dep_label_subset_with_verified(src, dep, cert, &mut ctx);
+        assert!(ok0 && kind0 == 0, "unchanged src must take O(1) exact skip");
+
+        // 2. Uncertified edge: falls back to full scan (`kind == 2`).
+        let (ok_uncert, kind_uncert) =
+            algo.is_extra_dep_label_subset_with_verified(src, dep, None, &mut ctx);
+        assert!(ok_uncert && kind_uncert == 2, "uncertified edge must run full scan");
+
+        // 3. `src` grows with `b` (already in `dep`): incremental prefix scan (`kind == 1`, true).
+        insert_label(&mut ctx, src, b, false);
+        let (ok1, kind1) = algo.is_extra_dep_label_subset_with_verified(src, dep, cert, &mut ctx);
+        assert!(ok1 && kind1 == 1, "growth with concept present in dep must pass via prefix scan");
+
+        // 4. `src` grows with ignored positive `CCAND` while `src_count (3) <= dep_count (3)`: still true.
+        insert_label(&mut ctx, src, and_c, false);
+        let (ok_and, kind_and) =
+            algo.is_extra_dep_label_subset_with_verified(src, dep, cert, &mut ctx);
+        assert!(ok_and && kind_and == 1, "ignored positive CCAND with count <= dep_count must pass");
+
+        // 5. `src` grows with opposite-polarity `!d` (while `dep` has `+d`, bump `dep` count with `c`).
+        insert_label(&mut ctx, dep, c, false);
+        let src_opp = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9962));
+        ctx.process_context_mut().sat_node_mut(src_opp).set_individual_id(9962);
+        insert_label(&mut ctx, src_opp, a, false);
+        algo.record_predecessor_merged_extension_dep_verified(src_opp, dep, &mut ctx);
+        let cert_opp = algo
+            .predecessor_merged_extension_dep_verified_src_count
+            .get(&(src_opp, dep))
+            .copied();
+        insert_label(&mut ctx, src_opp, d, true);
+        let (ok_opp, kind_opp) =
+            algo.is_extra_dep_label_subset_with_verified(src_opp, dep, cert_opp, &mut ctx);
+        assert!(
+            !ok_opp && kind_opp == 1,
+            "opposite-polarity growth must fail via incremental prefix scan"
+        );
+
+        // 6. End-to-end DP-3 marks `dep_miss` when certified `src_miss` later gains `c`,
+        //    while sparing `dep_ok` whose certified `src_ok` stayed unchanged.
+        let src_ok = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9963));
+        let dep_ok = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9964));
+        let src_miss = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9965));
+        let dep_miss = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9966));
+        for (n, id) in [(src_ok, 9963), (dep_ok, 9964), (src_miss, 9965), (dep_miss, 9966)] {
+            ctx.process_context_mut().sat_node_mut(n).set_individual_id(id);
+            insert_label(&mut ctx, n, a, false);
+        }
+        algo.predecessor_merged_extension_dependents
+            .entry(src_ok)
+            .or_default()
+            .push(dep_ok);
+        algo.record_predecessor_merged_extension_dep_verified(src_ok, dep_ok, &mut ctx);
+        algo.predecessor_merged_extension_dependents
+            .entry(src_miss)
+            .or_default()
+            .push(dep_miss);
+        algo.record_predecessor_merged_extension_dep_verified(src_miss, dep_miss, &mut ctx);
+        // `src_miss` grows AFTER merge certification; `dep_miss` does not receive `c`.
+        insert_label(&mut ctx, src_miss, c, false);
+
+        algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
+        assert!(
+            !ctx.process_context().sat_node(dep_ok).direct_status_flags.has_insufficient_flag(),
+            "unchanged certified extra_dep edge must not mark dep_ok"
+        );
+        assert!(
+            ctx.process_context().sat_node(dep_miss).direct_status_flags.has_insufficient_flag(),
+            "post-merge growth on certified src_miss must mark dep_miss INSUFFICIENT"
+        );
+    }
+
+    #[test]
+    fn s08_dp2_and_dp4_flag_flip_marks_reopen_for_critical_recheck() {
+        // a51 MINOR-2 regression: flipping `has_predecessor_merged_extension_link`
+        // from `false` to `true` via `record_predecessor_merged_extension_on_node`
+        // must arm `critical_recheck_needed` when `has_critical_atmost` or
+        // `INDSATFLAGCARDINALITYRESTRICTED` holds, even when no new hash links are written.
+        let mut algo = SaturationTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let inv_f = make_role(&mut ctx, 9971);
+        let inv_c = make_role(&mut ctx, 9973);
+        let origin = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9975));
+        let x = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9976));
+        ctx.process_context_mut().sat_node_mut(origin).set_individual_id(9975);
+        ctx.process_context_mut().sat_node_mut(x).set_individual_id(9976);
+
+        algo.has_critical_atmost = true;
+        assert!(!algo.critical_recheck_needed);
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, x, 1, &mut ctx);
+        assert!(
+            algo.critical_recheck_needed,
+            "false -> true flip of has_predecessor_merged_extension_link must arm critical_recheck_needed"
+        );
+
+        // Subsequent call on the same node (flag already true) does not re-arm it.
+        algo.critical_recheck_needed = false;
+        algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, x, 2, &mut ctx);
+        assert!(
+            !algo.critical_recheck_needed,
+            "already-true has_predecessor_merged_extension_link must not spuriously re-arm critical_recheck_needed"
+        );
+
+        // Node-level `INDSATFLAGCARDINALITYRESTRICTED` alone also arms reopen on flip.
+        let origin2 = ctx.process_context_mut().alloc_sat_node(IndividualSaturationProcessNode::new(9977));
+        ctx.process_context_mut().sat_node_mut(origin2).set_individual_id(9977);
+        ctx.process_context_mut()
+            .sat_node_mut(origin2)
+            .direct_status_flags
+            .add_flags_code(IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYRESTRICTED);
+        algo.has_critical_atmost = false;
+        algo.critical_recheck_needed = false;
+        algo.record_predecessor_merged_extension_on_node(origin2, inv_f, inv_c, x, 1, &mut ctx);
+        assert!(
+            algo.critical_recheck_needed,
+            "INDSATFLAGCARDINALITYRESTRICTED origin must arm critical_recheck_needed on flag flip"
+        );
+    }
+
 }
