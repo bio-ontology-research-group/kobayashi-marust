@@ -383,7 +383,22 @@ pub(super) fn from_exported_model(
     let _ = crate::engine::close_edges_under_rbox_rows(&meta.rbox, 1, &mut one_refl);
     let refl_roles: Vec<String> = one_refl.into_iter().map(|(_, r, _)| r).collect();
 
-    let use_base = raw.route == "ht-bridge" && !raw.base_labels.is_empty();
+    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
+    let use_base = !reconstructed && raw.route == "ht-bridge" && !raw.base_labels.is_empty();
+    // Blocked-node pairs in the exact element-index coordinate space of `labels`
+    // and `edge_set`:
+    // - `reconstructed`: freshly built `0..n_same_components` has no TBox
+    //   blocked nodes; indexing `raw.blocked` here would mix index spaces.
+    // - `use_base`: pre-prune `raw.base_labels` / `raw.base_edges` coordinates
+    //   (`raw.base_blocked`, snapshotted alongside `base_labels` in `bridge.rs`).
+    // - otherwise: post-prune `raw.labels` / `raw.edges` coordinates (`raw.blocked`).
+    let active_blocked: &[(usize, usize)] = if reconstructed {
+        &[]
+    } else if use_base {
+        &raw.base_blocked
+    } else {
+        &raw.blocked
+    };
     let mut labels: Vec<Vec<String>>;
     let mut edge_set: HashSet<(usize, String, usize)>;
     let mut elem_inds: Vec<Vec<String>>;
@@ -391,7 +406,7 @@ pub(super) fn from_exported_model(
     // Individuals the exported model does not contain (stand-in elements).
     let mut stand_ins: HashSet<String> = HashSet::new();
 
-    if raw.abox_elided || raw.route == "el-canonical" {
+    if reconstructed {
         let mut init_same: Vec<(String, String)> = Vec::new();
         for [a, b] in &realization.same {
             init_same.push((a.clone(), b.clone()));
@@ -635,7 +650,13 @@ pub(super) fn from_exported_model(
         }
     }
     let mut data_restricted_props: HashSet<String> = HashSet::new();
-    let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+    let mut has_nontaut_builtin_obj_prop = false;
+    if crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if !has_nontaut_builtin_obj_prop
+            && axiom_has_nontaut_builtin_prop(node, &expand_tok, false)
+        {
+            has_nontaut_builtin_obj_prop = true;
+        }
         if !matches!(node.head(), Some("DataPropertyAssertion" | "NegativeDataPropertyAssertion" | "Declaration")) {
             collect_data_restricted(node, &|t: &str| expand_tok(t), &mut data_restricted_props);
         }
@@ -1026,7 +1047,11 @@ pub(super) fn from_exported_model(
             _ => {}
         }
         Ok(())
-    });
+    })
+    .is_err()
+    {
+        return None;
+    }
 
     let mut proved_edge_set: HashSet<(usize, String, usize)> = source_role_assertions
         .iter()
@@ -1090,7 +1115,6 @@ pub(super) fn from_exported_model(
     // interchangeable with a fresh one: without nominals or the universal
     // role it can only be related to itself, so its loops on every role go to
     // the residual probes; with them, the exact probe run decides everything.
-    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
     if !reconstructed
         && same_pairs
             .iter()
@@ -1221,43 +1245,50 @@ pub(super) fn from_exported_model(
             collision
         }
     };
-    let has_chain_rbox_fast = meta
-        .rbox
-        .iter()
-        .any(|row| matches!(row.first().map(String::as_str), Some("chain" | "chain-n")));
-    let has_trans_rbox_fast = meta
-        .rbox
-        .iter()
-        .any(|row| matches!(row.first().map(String::as_str), Some("transitive")));
-    let blocked_nom_comp_hazard = !raw.blocked.is_empty()
-        && (has_chain_rbox_fast
-            || (has_trans_rbox_fast && {
-                let blockers: HashSet<usize> = raw.blocked.iter().map(|&(_, blk)| blk).collect();
-                edge_set
-                    .iter()
-                    .any(|&(u, _, v)| {
-                        blockers.contains(&u) && v < n_elems && !elem_inds[v].is_empty()
-                    })
-            }));
-    let fast_val_kws: &[&str] = if reconstructed || blocked_nom_comp_hazard {
+    let has_fenced_rbox = meta.rbox.iter().any(|row| {
+        row.first().map(String::as_str) == Some("fenced")
+            && !matches!(
+                row.get(1).map(String::as_str),
+                Some("reflexivity" | "reflexive" | "symmetric-role")
+            )
+    });
+    // Exact `--values` fast path (`!different_requested`):
+    // - When `reconstructed`: requires no `ObjectHasValue`/`ObjectOneOf`/`ObjectHasSelf`,
+    //   no elided-functionality hazard, `excursion_ok`, `fresh_inds.is_empty()`, and
+    //   every edge in `edge_set` already in `proved_edge_set`.
+    // - When `!reconstructed` (genuine exported model `M`): requires
+    //   `active_blocked.is_empty()` (no unravelling of any kind — `M` itself is a
+    //   complete finite RBox-closed model of `O`), no non-tautological builtin object
+    //   property, no fenced role-chain, no `ObjectHasValue`/`ObjectHasSelf`,
+    //   `fresh_inds.is_empty()`, every named-to-named edge in `edge_set` already in
+    //   `proved_edge_set`, and no unproved element merge touching any named edge.
+    //   Soundness: emitted rows come solely from `proved_edge_set` over proved
+    //   `same_comp` classes. Completeness: any entailed `r(a, b)` must hold in the
+    //   finite model `M`, hence lies in `edge_set` and therefore in `proved_edge_set`.
+    //   Whenever `active_blocked` is non-empty on `!reconstructed`, we decline the
+    //   fast path and fall through to `saturate_horn_in_place` + exact blocked-
+    //   component unravelling isolation below (a53 BLOCKER-01 & BLOCKER-02).
+    let fast_val_kws: &[&str] = if reconstructed {
         &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"]
     } else {
-        // On a genuine exported model (`!reconstructed`) without a blocked
-        // composite-role path to a named individual, `ObjectOneOf` cannot
-        // introduce a named role edge missing from `edge_set`, and any
-        // unproved element merge is rejected by `has_unproved_elem_merge`
-        // below (FNS-H).
         &["ObjectHasValue", "ObjectHasSelf"]
     };
     if !different_requested
         && !has_elided_func_hazard
+        && !has_nontaut_builtin_obj_prop
+        && !has_fenced_rbox
+        && (reconstructed || active_blocked.is_empty())
         && !crate::frontend::sexpr::has_any_keyword_call(text, fast_val_kws)
         && edge_set.iter().all(|e| {
-            e.0 >= n_elems
-                || e.2 >= n_elems
-                || elem_inds[e.0].is_empty()
-                || elem_inds[e.2].is_empty()
-                || proved_edge_set.contains(e)
+            if reconstructed {
+                e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e)
+            } else {
+                e.0 >= n_elems
+                    || e.2 >= n_elems
+                    || elem_inds[e.0].is_empty()
+                    || elem_inds[e.2].is_empty()
+                    || proved_edge_set.contains(e)
+            }
         })
         && excursion_ok
         && fresh_inds.is_empty()
@@ -3129,6 +3160,148 @@ pub(super) fn from_exported_model(
                 }
             }
         }
+        // On a genuine exported model (`!reconstructed`), handle non-tautological
+        // builtin properties, fenced chains, and unravelling of `active_blocked`:
+        // 1. Non-tautological `owl:topObjectProperty`/`owl:bottomObjectProperty`
+        //    or fenced role-chains decline the plan (exact probes answer).
+        // 2. If any `(b, blk) ∈ active_blocked` is out-of-bounds, represents an
+        //    external blocker outside `base_comp` (`b == blk`), or involves a
+        //    named element directly, decline the plan.
+        // 3. Otherwise (every blocked node and blocker is an internal anonymous
+        //    element), any named-to-named pair `(a, r, c)` in the unravelled
+        //    model `U(M)` that is absent from `edge_set` must arise from a
+        //    composite RBox derivation (`transitive`/`chain`/`chain-n`), which
+        //    projects to an undirected walk in `G_comp` (all edges of
+        //    `comp_closure_roles`, closed both ways under `subrole`/`inverse`,
+        //    plus undirected `{b, blk}` blocking edges) connecting `a`, `c`, and
+        //    at least one blocked node. Queue every unproved `(a, r, c)` with
+        //    `r ∈ comp_closure_roles` inside every blocked connected component
+        //    of `G_comp` for exact residual probes (covers arbitrary hop depth
+        //    and both incoming/outgoing directions).
+        if !reconstructed && !bound_disabled {
+            if has_nontaut_builtin_obj_prop || has_fenced_rbox {
+                return None;
+            }
+            if !active_blocked.is_empty() {
+                if active_blocked.iter().any(|&(b, blk)| {
+                    b >= n_elems
+                        || blk >= n_elems
+                        || b == blk
+                        || !elem_inds[b].is_empty()
+                        || !elem_inds[blk].is_empty()
+                }) {
+                    return None;
+                }
+                let strip_inv = |r: &str| -> &str { r.strip_prefix("__inv__").unwrap_or(r) };
+                let mut comp_closure_roles: HashSet<String> = HashSet::new();
+                for row in &meta.rbox {
+                    match row.first().map(String::as_str) {
+                        Some("transitive") if row.len() >= 2 => {
+                            comp_closure_roles.insert(strip_inv(&row[1]).to_string());
+                        }
+                        Some("chain") if row.len() >= 4 => {
+                            comp_closure_roles.insert(strip_inv(&row[1]).to_string());
+                            comp_closure_roles.insert(strip_inv(&row[2]).to_string());
+                            comp_closure_roles.insert(strip_inv(&row[3]).to_string());
+                        }
+                        Some("chain-n") if row.len() >= 4 => {
+                            for tok in &row[1..] {
+                                comp_closure_roles.insert(strip_inv(tok).to_string());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if !comp_closure_roles.is_empty() {
+                    loop {
+                        let before = comp_closure_roles.len();
+                        for row in &meta.rbox {
+                            match row.first().map(String::as_str) {
+                                Some("subrole" | "sub-role" | "inverse") if row.len() >= 3 => {
+                                    let r1 = strip_inv(&row[1]);
+                                    let r2 = strip_inv(&row[2]);
+                                    if comp_closure_roles.contains(r1)
+                                        || comp_closure_roles.contains(r2)
+                                    {
+                                        comp_closure_roles.insert(r1.to_string());
+                                        comp_closure_roles.insert(r2.to_string());
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if comp_closure_roles.len() == before {
+                            break;
+                        }
+                    }
+                    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n_total_elems];
+                    for &(u, ref r, v) in &edge_set {
+                        if u < n_total_elems
+                            && v < n_total_elems
+                            && comp_closure_roles.contains(strip_inv(r.as_str()))
+                        {
+                            adj[u].push(v);
+                            adj[v].push(u);
+                        }
+                    }
+                    for &(b, blk) in active_blocked {
+                        adj[b].push(blk);
+                        adj[blk].push(b);
+                    }
+                    let mut seen = vec![false; n_total_elems];
+                    for &(b_start, _) in active_blocked {
+                        if seen[b_start] {
+                            continue;
+                        }
+                        let mut comp_named: Vec<usize> = Vec::new();
+                        let mut stack = vec![b_start];
+                        seen[b_start] = true;
+                        while let Some(cur) = stack.pop() {
+                            if cur < n_elems {
+                                for ind in &elem_inds[cur] {
+                                    if let Some(&idx) = pub_ind_to_idx.get(ind) {
+                                        comp_named.push(idx);
+                                    }
+                                }
+                            }
+                            for &nb in &adj[cur] {
+                                if !seen[nb] {
+                                    seen[nb] = true;
+                                    stack.push(nb);
+                                }
+                            }
+                        }
+                        if comp_named.is_empty() {
+                            continue;
+                        }
+                        comp_named.sort_unstable();
+                        comp_named.dedup();
+                        for r_short in &comp_closure_roles {
+                            let Some(pub_r) = resolve_internal_role_pub(r_short) else {
+                                continue;
+                            };
+                            let Some(&r_idx) = pub_role_to_idx.get(&pub_r) else {
+                                continue;
+                            };
+                            for &a_idx in &comp_named {
+                                let pa = &pub_individuals[a_idx];
+                                for &b_idx in &comp_named {
+                                    let pb = &pub_individuals[b_idx];
+                                    if !plan.proved_values.contains(&[
+                                        pub_r.clone(),
+                                        pa.clone(),
+                                        pb.clone(),
+                                    ]) {
+                                        plan.residual_value_targets.insert((r_idx, b_idx));
+                                        plan.residual_value_sources.insert(a_idx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Isolated, unconstrained individuals have no VALUE rows at all. An
         // individual `a` that occurs only in its declaration, annotations and
         // `ClassAssertion(A, a)` with named `A` (the set `S_a`) is isolated.
@@ -3669,8 +3842,7 @@ pub(super) fn from_exported_model(
                 return PairVerdict::Undecided;
             }
             if !horn_only {
-                let touches_blocked = raw
-                    .blocked
+                let touches_blocked = active_blocked
                     .iter()
                     .any(|&(b, blk)| b == u || b == v || blk == u || blk == v);
                 if has_unhandled_clause || touches_blocked {
@@ -5052,8 +5224,7 @@ pub(super) fn from_exported_model(
             }
 
             if !horn_only {
-                let touches_blocked = raw
-                    .blocked
+                let touches_blocked = active_blocked
                     .iter()
                     .any(|&(b, blk)| all_dirty_elems.contains(&b) || all_dirty_elems.contains(&blk));
                 if has_unhandled_clause || touches_blocked {
@@ -5311,7 +5482,7 @@ pub(super) fn from_exported_model(
             vec![0usize; n_elems]
         };
         let mut blocked_elems: HashSet<usize> = HashSet::new();
-        for &(b, blk) in &raw.blocked {
+        for &(b, blk) in active_blocked {
             blocked_elems.insert(b);
             blocked_elems.insert(blk);
             if b < n_elems {
@@ -5499,7 +5670,7 @@ pub(super) fn from_exported_model(
                 n_graph,
                 graph_sig_to_id.len(),
                 has_unhandled_clause,
-                raw.blocked.len(),
+                active_blocked.len(),
                 func_data_conflict_pairs.len(),
                 skolem_ineqs.len()
             );
