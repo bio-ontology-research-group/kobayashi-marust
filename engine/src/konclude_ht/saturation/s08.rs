@@ -16,7 +16,7 @@
 //!   * `isSuccessorCreationRoleMergingSubset(linker)`        [1370–1380]
 //!   * `isSuccessorCreationRoleMergingSubset(role)`          [1382–1391]  `_for_role`
 //!   * `isIndividualNodeLabelMergingSubset`                  [1393–1416]
-//!   * `deactivateSubsetMergeableSuccessorLinks`            [1421–1473]
+//!   * (`deactivateSubsetMergeableSuccessorLinks` [1421–1473] removed: unused dead code)
 //!   * `markNominalATMOSTRestrictedAncestorsAsInsufficient`  [2824–2848]
 //!   * `markATMOSTRestrictedAncestorsAsInsufficient`         [2852–2930]
 //!   * `collectATMOSTConceptRelevantSuccessors`              [3779–3961]
@@ -917,11 +917,27 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let origin_linked = calc_alg_context
             .process_context_mut()
             .sat_node_ext_linked_role_successor_hash(origin_sat_node, true);
+        let mut flipped_predecessor_merged_flag = false;
         if origin_linked.is_some() {
-            calc_alg_context
+            let hash_mut = calc_alg_context
                 .process_context_mut()
-                .linked_role_sat_succ_hash_mut(origin_linked)
-                .has_predecessor_merged_extension_link = true;
+                .linked_role_sat_succ_hash_mut(origin_linked);
+            if !hash_mut.has_predecessor_merged_extension_link {
+                hash_mut.has_predecessor_merged_extension_link = true;
+                flipped_predecessor_merged_flag = true;
+            }
+        }
+        if flipped_predecessor_merged_flag
+            && (self.has_critical_atmost
+                || calc_alg_context
+                    .process_context()
+                    .sat_node(origin_sat_node)
+                    .direct_status_flags
+                    .get_flags()
+                    & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYRESTRICTED
+                    != 0)
+        {
+            self.mark_reopen_for_critical_recheck(calc_alg_context);
         }
         self.predecessor_merged_extension_records.push((
             origin_sat_node,
@@ -3281,150 +3297,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
         }
         true
-    }
-
-    /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::deactivateSubsetMergeableSuccessorLinks`.
-    /// cpp 1421–1473.
-    ///
-    /// For every active, mergeable (non-data/-nominal/-VALUE-nominal) successor in
-    /// `succDataMap`, if it is a linked-individual merging subset of some other active
-    /// successor under one of its non-negated creation roles, deactivates that role's
-    /// linked successor on every non-negated creation-super-role. Accumulates the
-    /// removed successor cardinality (diagnostic). Returns `linksDeactivated` (note:
-    /// the C++ never sets it — preserved faithfully; the method is driven for side
-    /// effects on `linkedSuccHash`).
-    pub fn deactivate_subset_mergeable_successor_links(
-        &mut self,
-        indi_proc_sat_node: &mut SatNodeId,
-        // `CLinkedRoleSaturationSuccessorHash* linkedSuccHash`
-        linked_succ_hash: LinkedRoleSaturationSuccessorHashId,
-        // `CPROCESSMAP<cint64,CSaturationSuccessorData*>* succDataMap`
-        succ_data_map: LinkedRoleSaturationSuccessorDataId,
-        role: RoleId,
-        calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) -> bool {
-        let links_deactivated = false;
-        let mut removed_succ_card_count: Cint64 = 0;
-        if linked_succ_hash.is_none() || succ_data_map.is_none() {
-            let _ = role;
-            return links_deactivated;
-        }
-        // When `indi_proc_sat_node` carries a predecessor-merged extension link,
-        // an extension successor under `inv_creation_role` may simultaneously be
-        // linked through a sibling sub-role `r ⊑ inv_role` that is NOT recorded in
-        // `inv_creation_role`'s `creation_role_linker`. Deactivating it as a subset
-        // of another successor drops `r` on the merged witness.
-        if self.has_predecessor_merged_extension_link(*indi_proc_sat_node, calc_alg_context) {
-            return links_deactivated;
-        }
-        let mut succ_data_entries: Vec<(Cint64, SaturationSuccessorDataId)> = calc_alg_context
-            .process_context()
-            .linked_role_sat_succ_data(succ_data_map)
-            .get_successor_node_data_map()
-            .iter()
-            .map(|(indi_id, succ_data)| (*indi_id, *succ_data))
-            .collect();
-        // Konclude's CPROCESSMAP traversal is ordered by the individual ID.
-        // HashMap iteration would make the saturation schedule process-random,
-        // with potentially very different transient closure sizes.
-        if !super::algorithm::preserve_native_successor_iteration() {
-            succ_data_entries.sort_by_key(|(indi_id, _)| {
-                super::algorithm::successor_iteration_key(0x0801, *indi_id as u64)
-            });
-        }
-        for (indi_id, succ_link_data) in succ_data_entries.iter().copied() {
-            if calc_alg_context
-                .process_context()
-                .sat_succ_data(succ_link_data)
-                .active_count
-                > 0
-            {
-                let (succ_card, succ_node, value_nominal_connection, creation_roles) = {
-                    let succ_data_ref = calc_alg_context
-                        .process_context()
-                        .sat_succ_data(succ_link_data);
-                    (
-                        succ_data_ref.succ_count,
-                        succ_data_ref.succ_indi_node,
-                        succ_data_ref.value_nominal_connection,
-                        calc_alg_context.process_context().creation_roles(succ_data_ref.creation_role_linker),
-                    )
-                };
-
-                let mut node_mergeable = true;
-                if succ_node.is_some() {
-                    let succ_node_ref = calc_alg_context.process_context().sat_node(succ_node);
-                    if succ_node_ref.has_data_value_applied()
-                        || succ_node_ref.has_nominal_integrated()
-                    {
-                        node_mergeable = false;
-                    }
-                }
-                if value_nominal_connection {
-                    node_mergeable = false;
-                }
-
-                if node_mergeable {
-                    for creation_role_linker_it in creation_roles.iter() {
-                        if !creation_role_linker_it.negated {
-                            let creation_role = creation_role_linker_it.target;
-                            let mut deactivate_link = false;
-                            for (merge_indi_id, merge_succ_link_data) in
-                                succ_data_entries.iter().copied()
-                            {
-                                if !deactivate_link && indi_id != merge_indi_id {
-                                    if calc_alg_context
-                                        .process_context()
-                                        .sat_succ_data(merge_succ_link_data)
-                                        .active_count
-                                        > 0
-                                        && self.is_linked_individual_successor_node_merging_subset(
-                                            indi_proc_sat_node,
-                                            succ_link_data,
-                                            merge_succ_link_data,
-                                            creation_role,
-                                            calc_alg_context,
-                                        )
-                                    {
-                                        deactivate_link = true;
-                                    }
-                                }
-                            }
-                            if deactivate_link {
-                                // KONCLUDE-PORT-NOTE[identity]: self-inclusive super-role list (see s02).
-                                let creation_super_roles = Self::saturation_indirect_super_roles(
-                                    creation_role,
-                                    calc_alg_context,
-                                );
-                                for creation_super_role_it in creation_super_roles {
-                                    if !creation_super_role_it.negated {
-                                        calc_alg_context
-                                            .process_context_mut()
-                                            .linked_role_successor_hash_deactivate_linked_successor(
-                                                linked_succ_hash,
-                                                creation_super_role_it.target,
-                                                succ_node,
-                                                creation_role,
-                                            );
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if calc_alg_context
-                    .process_context()
-                    .sat_succ_data(succ_link_data)
-                    .active_count
-                    <= 0
-                {
-                    removed_succ_card_count += succ_card;
-                }
-            }
-        }
-        let _ = (role, removed_succ_card_count);
-        links_deactivated
     }
 
     // =======================================================================
