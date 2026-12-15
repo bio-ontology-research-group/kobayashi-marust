@@ -1224,7 +1224,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if self.critical_recheck_needed && in_budget!() {
                 self.critical_recheck_needed = false;
                 self.recheck_critical_concepts_after_reopen(calc_alg_context);
-                if self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
+                if self.critical_recheck_needed
+                    || self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
                     || !self.or_lookahead_pending.is_empty()
                 {
                     continue 'fixpoint;
