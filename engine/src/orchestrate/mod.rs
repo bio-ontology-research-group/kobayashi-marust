@@ -20,6 +20,7 @@ mod flat_nf1;
 mod finite_cover;
 pub(crate) mod finite_cover_check;
 pub(crate) mod classification_check;
+mod consistency_guard;
 mod publication_check;
 pub mod query_check;
 pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
@@ -2685,6 +2686,7 @@ fn classify_with_evidence_mode(
             crate::frontend::lenient::clear_published_notes();
         }
         if let Ok(evidence) = &mut result {
+            consistency_guard::check_no_asserted_unsat(ont, evidence)?;
             drop_unsatisfiable_rows(evidence);
             record_answer_for_export(evidence);
         }
@@ -3348,6 +3350,13 @@ fn classify_with_evidence_inner(
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
             && !skip_idle_rewrites
         {
+            if let Some(rewritten_src) =
+                crate::frontend::idle_data_properties::encode_vacuous(&source)
+            {
+                source = rewritten_src;
+                source_rewritten = true;
+                timing_mark("idle data properties removed");
+            }
             if let Some((rewritten_src, fresh_classes)) =
                 crate::frontend::idle_data_properties::existence_only_tracked(&source)
             {
@@ -6159,9 +6168,8 @@ fn map_engine_out_to_evidence_inner(
                         resolved_names[index] = verdict;
                     }
                     if verdict == NAME_BOTTOM {
-                        if unsat_set.insert(mapped_iri(&meta.iri_map, a).to_string()) {
-                            unsat_asserted |= asserted.contains(a.as_ref());
-                        }
+                        unsat_asserted |= asserted.contains(a.as_ref());
+                        unsat_set.insert(mapped_iri(&meta.iri_map, a).to_string());
                     } else if verdict != NAME_INTERNAL && superclass != subject {
                         mapped_supers.push(verdict);
                     }
@@ -6178,9 +6186,8 @@ fn map_engine_out_to_evidence_inner(
                 for superclass in super_ids {
                     let s = &compact.names[*superclass as usize];
                     if is_bottom(s) {
-                        if unsat_set.insert(fa.to_string()) {
-                            unsat_asserted |= asserted.contains(a.as_ref());
-                        }
+                        unsat_asserted |= asserted.contains(a.as_ref());
+                        unsat_set.insert(fa.to_string());
                     } else if !is_internal(s) && s != a {
                         mapped_supers.push(mapped_iri(&meta.iri_map, s).to_string());
                     }
@@ -6210,11 +6217,8 @@ fn map_engine_out_to_evidence_inner(
                 let mut mapped_supers = Vec::with_capacity(sups.len());
                 for s in &sups {
                     if is_bottom(s) {
-                        // Preserve the previous first-full-IRI-representative
-                        // behaviour when multiple local aliases map to one class.
-                        if unsat_set.insert(mapped_iri(&meta.iri_map, &a).to_string()) {
-                            unsat_asserted |= asserted.contains(a.as_str());
-                        }
+                        unsat_asserted |= asserted.contains(a.as_str());
+                        unsat_set.insert(mapped_iri(&meta.iri_map, &a).to_string());
                     } else if !is_internal(s) && s != &a {
                         mapped_supers.push(iri_ids.id(s));
                     }
@@ -6230,11 +6234,8 @@ fn map_engine_out_to_evidence_inner(
                 let mut mapped_supers = Vec::with_capacity(sups.len());
                 for s in &sups {
                     if is_bottom(s) {
-                        // Preserve the previous first-full-IRI-representative
-                        // behaviour when multiple local aliases map to one class.
-                        if unsat_set.insert(fa.to_string()) {
-                            unsat_asserted |= asserted.contains(a.as_str());
-                        }
+                        unsat_asserted |= asserted.contains(a.as_str());
+                        unsat_set.insert(fa.to_string());
                     } else if !is_internal(s) && s != &a {
                         mapped_supers.push(mapped_iri(&meta.iri_map, s).to_string());
                     }
