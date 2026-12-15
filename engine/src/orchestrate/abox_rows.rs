@@ -1330,15 +1330,27 @@ pub(super) fn from_exported_model(
     };
     // The TBox facts a fresh individual can have: loops on `HasSelf`,
     // reflexive and excursion roles, and with nominals edges to and from any
-    // individual. `None` (anonymous individuals in assertions, the universal
-    // role, a fenced chain) falls back to the exact probe run.
+    // individual. `None` (anonymous individuals in assertions, a
+    // non-tautological use of `owl:topObjectProperty` or
+    // `owl:bottomObjectProperty`, a fenced chain) falls back to the exact
+    // probe run.
     let fresh_spec = if fresh_inds.is_empty() {
         None
     } else {
-        Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
+        Some(ExcursionSpec::collect(
+            text,
+            &meta.rbox,
+            &|tok: &str| resolve_role_short(tok),
+            &expand_tok,
+        )?)
     };
     let excursion_spec = if reconstructed && values_requested && !bound_disabled {
-        Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
+        Some(ExcursionSpec::collect(
+            text,
+            &meta.rbox,
+            &|tok: &str| resolve_role_short(tok),
+            &expand_tok,
+        )?)
     } else {
         None
     };
@@ -5153,17 +5165,257 @@ struct ExcursionSpec {
     /// An anonymous individual occurs in an object property assertion or an
     /// equality axiom.
     anonymous_links: bool,
+    /// A logical axiom uses `owl:topObjectProperty` or
+    /// `owl:bottomObjectProperty` in a non-tautological way.
+    nontaut_builtin_prop: bool,
+}
+
+const OWL_TOP_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
+const OWL_BOTTOM_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#bottomObjectProperty";
+const OWL_TOP_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+const OWL_BOTTOM_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
+const RDFS_LITERAL_IRI: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
+
+/// Whether a top-level OWL 2 FSS axiom contains a non-tautological use of
+/// `owl:topObjectProperty` (`U`) or `owl:bottomObjectProperty` (`B`), and
+/// (when `include_data` is true) `owl:topDataProperty` (`U_D`) or
+/// `owl:bottomDataProperty` (`B_D`).
+///
+/// Harmless / tautological uses (which hold in every interpretation `I` with
+/// non-empty domain `Δ^I` where `U^I = Δ^I × Δ^I`, `B^I = ∅`,
+/// `U_D^I = Δ^I × Δ_D`, `B_D^I = ∅`, and therefore neither constrain models
+/// nor entail any non-trivial role pair):
+/// - Non-logical axioms (`Declaration`, `Annotation*`, `Import`).
+/// - `SubObjectPropertyOf(sub, sup)` when:
+///   * `sup` is `U` or `ObjectInverseOf(U)` and `sub` does not mention `U`/`B`
+///     (or `sub` itself is `U`/`B`): `sub^I ⊆ Δ^I × Δ^I` always holds;
+///   * `sub` is `B` or `ObjectInverseOf(B)` and `sup` does not mention `U`/`B`
+///     (or `sup` is `U`/`B`): `∅ ⊆ sup^I` always holds;
+///   * `sub` is `ObjectPropertyChain(...)` containing `B`/`B⁻` and `U` does not
+///     occur in the axiom: composition with `∅` is `∅ ⊆ sup^I`.
+/// - `ReflexiveObjectProperty(U)`, `SymmetricObjectProperty(U)`,
+///   `TransitiveObjectProperty(U)`; and `Symmetric/Transitive/Asymmetric/
+///   Irreflexive/Functional/InverseFunctionalObjectProperty(B)`.
+/// - `ObjectPropertyAssertion(U, a, b)` and
+///   `NegativeObjectPropertyAssertion(B, a, b)`.
+/// - `ObjectPropertyDomain(B, C)` / `ObjectPropertyRange(B, C)` when `C` does
+///   not mention builtin properties, and `ObjectPropertyDomain/Range(U, ⊤)`.
+/// - `EquivalentObjectProperties` / `InverseObjectProperties` whose operands
+///   are all `U`/`U⁻` or all `B`/`B⁻`.
+/// - When `include_data`: `SubDataPropertyOf(sub, U_D)`,
+///   `SubDataPropertyOf(B_D, sup)`, `FunctionalDataProperty(B_D)`,
+///   `DataPropertyDomain(B_D, C)` / `DataPropertyRange(B_D, DR)` (without
+///   builtin props in `C`/`DR`), `DataPropertyDomain(U_D, ⊤)`,
+///   `DataPropertyRange(U_D, rdfs:Literal)`, and `EquivalentDataProperties`
+///   whose operands are all `U_D` or all `B_D`.
+///
+/// Every other occurrence of `U`, `B` (or `U_D`, `B_D` when `include_data`) in
+/// any logical axiom returns `true` (non-tautological; caller declines the
+/// fast plan).
+fn axiom_has_nontaut_builtin_prop(
+    node: &Node<'_>,
+    expand: &dyn Fn(&str) -> String,
+    include_data: bool,
+) -> bool {
+    fn is_obj_prop_iri(node: &Node<'_>, target: &str, expand: &dyn Fn(&str) -> String) -> bool {
+        match node {
+            Node::Atom(tok) => expand(tok) == target,
+            Node::List("ObjectInverseOf", args) => {
+                let plain: Vec<&Node<'_>> =
+                    args.iter().filter(|a| a.head() != Some("Annotation")).collect();
+                plain.len() == 1 && is_obj_prop_iri(plain[0], target, expand)
+            }
+            _ => false,
+        }
+    }
+    fn is_top_obj(node: &Node<'_>, expand: &dyn Fn(&str) -> String) -> bool {
+        is_obj_prop_iri(node, OWL_TOP_OBJECT_PROPERTY_IRI, expand)
+    }
+    fn is_bot_obj(node: &Node<'_>, expand: &dyn Fn(&str) -> String) -> bool {
+        is_obj_prop_iri(node, OWL_BOTTOM_OBJECT_PROPERTY_IRI, expand)
+    }
+    fn is_data_prop_iri(node: &Node<'_>, target: &str, expand: &dyn Fn(&str) -> String) -> bool {
+        node.as_atom().is_some_and(|tok| expand(tok) == target)
+    }
+    fn mentions_builtin(
+        node: &Node<'_>,
+        expand: &dyn Fn(&str) -> String,
+        include_data: bool,
+    ) -> bool {
+        match node {
+            Node::Atom(tok) => {
+                let full = expand(tok);
+                full == OWL_TOP_OBJECT_PROPERTY_IRI
+                    || full == OWL_BOTTOM_OBJECT_PROPERTY_IRI
+                    || (include_data
+                        && (full == OWL_TOP_DATA_PROPERTY_IRI
+                            || full == OWL_BOTTOM_DATA_PROPERTY_IRI))
+            }
+            Node::List("Annotation", _) => false,
+            Node::List(_, args) => args
+                .iter()
+                .any(|a| mentions_builtin(a, expand, include_data)),
+        }
+    }
+    let Node::List(head, args) = node else {
+        return mentions_builtin(node, expand, include_data);
+    };
+    if matches!(
+        *head,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "Annotation"
+            | "Import"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+    ) {
+        return false;
+    }
+    if !mentions_builtin(node, expand, include_data) {
+        return false;
+    }
+    let plain: Vec<&Node<'_>> =
+        args.iter().filter(|a| a.head() != Some("Annotation")).collect();
+    match *head {
+        "SubObjectPropertyOf" if plain.len() == 2 => {
+            let (sub, sup) = (plain[0], plain[1]);
+            if is_top_obj(sup, expand)
+                && (!mentions_builtin(sub, expand, include_data)
+                    || is_top_obj(sub, expand)
+                    || is_bot_obj(sub, expand))
+            {
+                return false;
+            }
+            if is_bot_obj(sub, expand)
+                && (!mentions_builtin(sup, expand, include_data)
+                    || is_top_obj(sup, expand)
+                    || is_bot_obj(sup, expand))
+            {
+                return false;
+            }
+            if let Node::List("ObjectPropertyChain", parts) = sub {
+                let chain: Vec<&Node<'_>> =
+                    parts.iter().filter(|a| a.head() != Some("Annotation")).collect();
+                let has_bot = chain.iter().any(|p| is_bot_obj(p, expand));
+                let has_other_builtin = chain.iter().any(|p| {
+                    !is_bot_obj(p, expand) && mentions_builtin(p, expand, include_data)
+                });
+                if has_bot
+                    && !has_other_builtin
+                    && (!mentions_builtin(sup, expand, include_data)
+                        || is_top_obj(sup, expand)
+                        || is_bot_obj(sup, expand))
+                {
+                    return false;
+                }
+            }
+            true
+        }
+        "ReflexiveObjectProperty" if plain.len() == 1 => !is_top_obj(plain[0], expand),
+        "SymmetricObjectProperty" | "TransitiveObjectProperty" if plain.len() == 1 => {
+            !(is_top_obj(plain[0], expand) || is_bot_obj(plain[0], expand))
+        }
+        "AsymmetricObjectProperty"
+        | "IrreflexiveObjectProperty"
+        | "FunctionalObjectProperty"
+        | "InverseFunctionalObjectProperty"
+            if plain.len() == 1 =>
+        {
+            !is_bot_obj(plain[0], expand)
+        }
+        "ObjectPropertyAssertion" if plain.len() == 3 => !is_top_obj(plain[0], expand),
+        "NegativeObjectPropertyAssertion" if plain.len() == 3 => !is_bot_obj(plain[0], expand),
+        "ObjectPropertyDomain" | "ObjectPropertyRange" if plain.len() == 2 => {
+            if is_bot_obj(plain[0], expand) && !mentions_builtin(plain[1], expand, include_data) {
+                return false;
+            }
+            if is_top_obj(plain[0], expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|c| expand(c) == crate::frontend::iri::OWL_THING_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "EquivalentObjectProperties" if plain.len() >= 2 => {
+            !(plain.iter().all(|p| is_top_obj(p, expand))
+                || plain.iter().all(|p| is_bot_obj(p, expand)))
+        }
+        "InverseObjectProperties" if plain.len() == 2 => {
+            !((is_top_obj(plain[0], expand) && is_top_obj(plain[1], expand))
+                || (is_bot_obj(plain[0], expand) && is_bot_obj(plain[1], expand)))
+        }
+        "SubDataPropertyOf" if include_data && plain.len() == 2 => {
+            let (sub, sup) = (plain[0], plain[1]);
+            let sup_top = is_data_prop_iri(sup, OWL_TOP_DATA_PROPERTY_IRI, expand);
+            let sup_bot = is_data_prop_iri(sup, OWL_BOTTOM_DATA_PROPERTY_IRI, expand);
+            let sub_top = is_data_prop_iri(sub, OWL_TOP_DATA_PROPERTY_IRI, expand);
+            let sub_bot = is_data_prop_iri(sub, OWL_BOTTOM_DATA_PROPERTY_IRI, expand);
+            if sup_top && (!mentions_builtin(sub, expand, true) || sub_top || sub_bot) {
+                return false;
+            }
+            if sub_bot && (!mentions_builtin(sup, expand, true) || sup_top || sup_bot) {
+                return false;
+            }
+            true
+        }
+        "FunctionalDataProperty" if include_data && plain.len() == 1 => {
+            !is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+        }
+        "DataPropertyDomain" if include_data && plain.len() == 2 => {
+            if is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+                && !mentions_builtin(plain[1], expand, true)
+            {
+                return false;
+            }
+            if is_data_prop_iri(plain[0], OWL_TOP_DATA_PROPERTY_IRI, expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|c| expand(c) == crate::frontend::iri::OWL_THING_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "DataPropertyRange" if include_data && plain.len() == 2 => {
+            if is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+                && !mentions_builtin(plain[1], expand, true)
+            {
+                return false;
+            }
+            if is_data_prop_iri(plain[0], OWL_TOP_DATA_PROPERTY_IRI, expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|d| expand(d) == RDFS_LITERAL_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "EquivalentDataProperties" if include_data && plain.len() >= 2 => {
+            !(plain
+                .iter()
+                .all(|p| is_data_prop_iri(p, OWL_TOP_DATA_PROPERTY_IRI, expand))
+                || plain
+                    .iter()
+                    .all(|p| is_data_prop_iri(p, OWL_BOTTOM_DATA_PROPERTY_IRI, expand)))
+        }
+        _ => true,
+    }
 }
 
 impl ExcursionSpec {
-    /// `None` when the source links anonymous individuals by assertions, or
-    /// has the universal role or a fenced role chain, together with composite
-    /// or merging roles: the
-    /// caller then falls back to exact probes.
+    /// `None` when the source links anonymous individuals by assertions, uses
+    /// `owl:topObjectProperty` or `owl:bottomObjectProperty` non-tautologically,
+    /// has a fenced role chain, or fails to parse: the caller then falls back
+    /// to exact probes.
     fn collect(
         text: &str,
         rbox: &[Vec<String>],
         role_short: &dyn Fn(&str) -> String,
+        expand: &dyn Fn(&str) -> String,
     ) -> Option<ExcursionSpec> {
         fn signed(node: &Node<'_>, role_short: &dyn Fn(&str) -> String) -> Option<String> {
             match node {
@@ -5268,27 +5520,36 @@ impl ExcursionSpec {
             }
         }
 
-        let mut composite = false;
         let mut fenced_chain = false;
         for row in rbox {
-            match row.first().map(String::as_str) {
-                Some("transitive" | "chain" | "chain-n") => composite = true,
-                Some("fenced") if row.get(1).map(String::as_str) == Some("role-chain") => fenced_chain = true,
-                _ => {}
+            if row.first().map(String::as_str) == Some("fenced")
+                && row.get(1).map(String::as_str) == Some("role-chain")
+            {
+                fenced_chain = true;
             }
         }
         let mut spec = ExcursionSpec::default();
-        let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if crate::frontend::parse::for_each_ontology_child(text, |node| {
+            if axiom_has_nontaut_builtin_prop(node, expand, false) {
+                spec.nontaut_builtin_prop = true;
+            }
             walk(node, &mut spec, role_short);
             Ok(())
-        });
-        if spec.anonymous_links || text.contains("topObjectProperty") {
+        })
+        .is_err()
+        {
             return None;
         }
-        if !composite && spec.input.merging_roles.is_empty() && !fenced_chain {
-            return Some(ExcursionSpec::default());
-        }
-        if fenced_chain {
+        // Fail closed on anonymous ABox links, non-tautological uses of
+        // `owl:topObjectProperty` / `owl:bottomObjectProperty`, or fenced role
+        // chains. Keep the populated `spec.input` even when there are no
+        // composite or merging roles: `excursion_roles` already returns empty
+        // immediately for `excursion_spec` (`flag_named_self_and_nominal = false`),
+        // while `fresh_spec` (`flag_named_self_and_nominal = true`) needs
+        // `self_roles`, `nominal_roles`, and `merge_into_named` intact so bare
+        // declared individuals do not miss tautological `HasSelf` / `HasValue`
+        // / `ObjectOneOf` rows (OLDER-3).
+        if spec.anonymous_links || spec.nontaut_builtin_prop || fenced_chain {
             return None;
         }
         spec.global = spec.input.merge_into_named || !spec.input.nominal_roles.is_empty();
@@ -5392,9 +5653,6 @@ fn bare_unconstrained_individuals(
     ind_of: &dyn Fn(&str) -> Option<String>,
     expand: &dyn Fn(&str) -> String,
 ) -> HashSet<String> {
-    if text.contains("topObjectProperty") || text.contains("topDataProperty") {
-        return HashSet::new();
-    }
     fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
         match node {
             Node::Atom(a) => out.push(a),
@@ -5411,6 +5669,10 @@ fn bare_unconstrained_individuals(
     let mut tbox: Vec<String> = Vec::new();
     let mut ok = true;
     let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if axiom_has_nontaut_builtin_prop(node, expand, true) {
+            ok = false;
+            return Ok(());
+        }
         let Some(head) = node.head() else { return Ok(()) };
         let args: Vec<&Node> = match node {
             Node::List(_, a) => a.iter().filter(|n| logical(n)).collect(),
