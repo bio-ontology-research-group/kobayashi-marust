@@ -3942,19 +3942,12 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        for card in &f_res.cardinalities {
-            if !card.min {
-                let (r_short, inv) = canon_role(&card.role);
-                let f_c = canon_concept(&card.filler);
-                if f_c != OWL_THING_IRI {
-                    let entry = qual_filler_roles.entry(f_c).or_default();
-                    let pair = (r_short, inv);
-                    if !entry.contains(&pair) {
-                        entry.push(pair);
-                    }
-                }
-            }
-        }
+        add_card_qual_filler_roles(
+            &f_res.cardinalities,
+            &canon_role,
+            &canon_concept,
+            &mut qual_filler_roles,
+        );
 
         // Precompute incremental RBox closure tables for `test_graph_merge`:
         // - `one_step_rbox_rows`: unary rules (`subrole`/`inverse`/`symmetric`)
@@ -7079,6 +7072,27 @@ fn bare_unconstrained_individuals(
     out
 }
 
+fn add_card_qual_filler_roles(
+    cardinalities: &[crate::json_io::CardMeta],
+    canon_role: &dyn Fn(&str) -> (String, bool),
+    canon_concept: &dyn Fn(&str) -> String,
+    qual_filler_roles: &mut HashMap<String, Vec<(String, bool)>>,
+) {
+    for card in cardinalities {
+        if !card.min {
+            let (r_short, inv) = canon_role(&card.role);
+            let f_c = canon_concept(&card.filler);
+            if f_c != crate::frontend::iri::OWL_THING_IRI {
+                let entry = qual_filler_roles.entry(f_c).or_default();
+                let pair = (r_short, inv);
+                if !entry.contains(&pair) {
+                    entry.push(pair);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::config::Config;
@@ -9318,6 +9332,472 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                     "http://ex.org/d".into(),
                 ]),
                 "r(c, d) must NOT be proved from unproved disjunctive merge a=c: {plan:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn round5_blockers_and_a53_mutant_kills() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A53_M01: ObjectPropertyAssertion(owl:bottomObjectProperty, a, b) is NON-tautological,
+        // whereas ObjectPropertyAssertion(owl:topObjectProperty, a, b) IS tautological.
+        {
+            let bot_ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m01_bot>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(owl:bottomObjectProperty :a :b)\n)"
+            );
+            let top_ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m01_top>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(owl:topObjectProperty :a :b)\n)"
+            );
+            let prefixes = prefix_bindings(&bot_ofn).unwrap();
+            let expand = |t: &str| resolved_name(t, &prefixes);
+            assert!(
+                ExcursionSpec::collect(&bot_ofn, &[], &|r| r.to_string(), &expand).is_none(),
+                "A53_M01: ObjectPropertyAssertion(bottomObjectProperty) must be non-tautological"
+            );
+            assert!(
+                ExcursionSpec::collect(&top_ofn, &[], &|r| r.to_string(), &expand).is_some(),
+                "ObjectPropertyAssertion(topObjectProperty) must remain tautological"
+            );
+        }
+
+        // A53_M02 (MINOR-01): `use_delta_trans` second direction (`in_d & bit != 0 && out_k & bit != 0`).
+        // `keep = 1 (:b)` has outgoing `(1, t, 3)` (`out_k`); `drop_el = 2 (:b2)` has incoming
+        // `(0, t, 2)` (`in_d`). Merging `(1, 2)` must derive `(0, t, 3)` and clash with
+        // `NegativeObjectPropertyAssertion(:t :a :c)`, proving `DIFFERENT(:b, :b2)`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m02>\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 ObjectPropertyAssertion(:t :b :c)\n\
+                 ObjectPropertyAssertion(:t :a :b2)\n\
+                 NegativeObjectPropertyAssertion(:t :a :c)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into()],
+            ];
+            raw.edges = vec![(1, t_short.clone(), 3), (0, t_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_m02 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "A53_M02: drop->keep transitive direction must prove DIFFERENT(b, b2): {plan:?}"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "A53_M02: (b, b2) must not remain residual: {plan:?}"
+            );
+        }
+
+        // A53_M03 (MINOR-02): `use_delta_trans` unary closure (`one_step_rbox_rows`) lifting
+        // newly derived transitive edge `(a, t, c)` to non-transitive super-role `(a, sup, c)`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m03>\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubObjectPropertyOf(:t :sup)\n\
+                 ObjectPropertyAssertion(:t :a :b)\n\
+                 ObjectPropertyAssertion(:t :b2 :c)\n\
+                 NegativeObjectPropertyAssertion(:sup :a :c)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into()],
+            ];
+            raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":sup".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_m03 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "A53_M03: use_delta_trans must close (a, t, c) under SubObjectPropertyOf(t, sup): {plan:?}"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "A53_M03: (b, b2) must not remain residual: {plan:?}"
+            );
+        }
+
+        // A53_M04 (MINOR-03): `add_card_qual_filler_roles` populates `qual_filler_roles`
+        // for `!card.min` qualified at-most cardinalities while ignoring `min: true` and `owl:Thing`.
+        {
+            let cards = vec![
+                crate::json_io::CardMeta {
+                    marker: "Q0".into(),
+                    min: false,
+                    n: 2,
+                    role: "__inv__r".into(),
+                    filler: "http://ex.org/D".into(),
+                },
+                crate::json_io::CardMeta {
+                    marker: "Q1".into(),
+                    min: true,
+                    n: 2,
+                    role: "s".into(),
+                    filler: "http://ex.org/E".into(),
+                },
+                crate::json_io::CardMeta {
+                    marker: "Q2".into(),
+                    min: false,
+                    n: 1,
+                    role: "r".into(),
+                    filler: crate::frontend::iri::OWL_THING_IRI.into(),
+                },
+            ];
+            let mut map: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+            let cr = |r: &str| {
+                if let Some(b) = r.strip_prefix("__inv__") {
+                    (b.to_string(), true)
+                } else {
+                    (r.to_string(), false)
+                }
+            };
+            let cc = |c: &str| c.to_string();
+            add_card_qual_filler_roles(&cards, &cr, &cc, &mut map);
+            assert_eq!(
+                map.get("http://ex.org/D"),
+                Some(&vec![("r".to_string(), true)]),
+                "A53_M04: !card.min qualified cardinality must populate qual_filler_roles: {map:?}"
+            );
+            assert!(!map.contains_key("http://ex.org/E"));
+            assert!(!map.contains_key(crate::frontend::iri::OWL_THING_IRI));
+        }
+
+        // A53_M05: `eval_class_expr_at_bare` evaluates `ObjectAllValuesFrom` to `Some(true)`
+        // at a bare element with zero outgoing edges.
+        {
+            let ofn_empty = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m05_empty>\n\
+                 Declaration(Class(:B)) Declaration(ObjectProperty(:r))\n\
+                 SubClassOf(owl:Thing ObjectAllValuesFrom(:r :B))\n)"
+            );
+            let prefixes = prefix_bindings(&ofn_empty).unwrap();
+            let expand = |t: &str| resolved_name(t, &prefixes);
+            assert!(
+                empty_bare_element_is_model_safe(&ofn_empty, &expand),
+                "A53_M05: ObjectAllValuesFrom must hold at an empty bare element"
+            );
+            let ofn_bare = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m05_bare>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a))\n\
+                 SubClassOf(:A ObjectAllValuesFrom(:r :B))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let ind_of = |t: &str| {
+                let full = resolved_name(t, &prefixes);
+                (full == "http://ex.org/a").then_some(full)
+            };
+            let bare = bare_unconstrained_individuals(&ofn_bare, &ind_of, &expand);
+            assert!(
+                bare.contains("http://ex.org/a"),
+                "A53_M05: bare_unconstrained_individuals must accept ObjectAllValuesFrom: {bare:?}"
+            );
+        }
+
+        // A53_M06 (MINOR-04): `collect_individual_mentions_in_node` must record `ObjectHasValue`
+        // targets so a stand-in individual mentioned only inside `ObjectHasValue(:r :b)` declines.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m06>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SubClassOf(:A ObjectHasValue(:r :b))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            // Materialize only `:a`, leaving `:b` as a stand-in.
+            raw.labels = vec![vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()]];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(
+                plan.is_none(),
+                "A53_M06: stand-in individual mentioned in ObjectHasValue target must decline: {plan:?}"
+            );
+        }
+
+        // BLOCKER-01 + BLOCKER-02 + A53_M07 (MINOR-05):
+        // (a) `use_base == true` with shifted post-prune `raw.blocked` vs pre-prune `raw.base_blocked`
+        //     must read `base_blocked` and queue residual probes for incoming/outgoing blocked
+        //     composite components (and decline the `--values` fast path).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_b12>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup)) \
+                 Declaration(ObjectProperty(:tinv))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubObjectPropertyOf(:t :sup)\n\
+                 InverseObjectProperties(:t :tinv)\n\
+                 ClassAssertion(:B1 :z0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let t_s = short_of("http://ex.org/t");
+            let mut raw = empty_raw_ht();
+            // Pre-prune base model: 0=z0, 1=b0, 2=pruned_dummy, 3=blocked_child, 4=blocker
+            // Incoming edge `(1=b0, t, 4=blocker)` + `(3=blocked_child, t, 0=z0)` with `base_blocked=[(3, 4)]`.
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.base_edges = vec![(3, t_s.clone(), 0), (1, t_s, 4)];
+            raw.base_blocked = vec![(3, 4)];
+            // Post-prune shifted labels/blocked (elem 2 pruned; blocker shifts 4 -> 3, no edges at 3!).
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.contexts = vec![
+                "__nom__http://ex.org/z0".into(),
+                "__nom__http://ex.org/b0".into(),
+                "__ht_node_1".into(),
+                "__ht_node_2".into(),
+            ];
+            raw.blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":sup".into(), ":tinv".into()],
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_b12 plan");
+            // Both `:t` (0), super-role `:sup` (1), and inverse `:tinv` (2) must be queued for
+            // residual probes across `(z0=0, b0=1)`.
+            assert!(
+                plan.residual_value_targets.contains(&(0, 0))
+                    && plan.residual_value_targets.contains(&(1, 0))
+                    && plan.residual_value_targets.contains(&(2, 1)),
+                "BLOCKER-01/02: base_blocked + incoming edge must queue t, sup, tinv residuals: {plan:?}"
+            );
+            assert!(
+                plan.residual_value_sources.contains(&0) && plan.residual_value_sources.contains(&1),
+                "{plan:?}"
+            );
+        }
+
+        // (b) Blocked node + 2-step `ObjectPropertyChain` and 3-step `chain-n` (kills A53_M07 / MINOR-05).
+        for (tag, chain_ax, roles_list) in [
+            (
+                "chain2",
+                "SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2) :q)",
+                vec![":r1".to_string(), ":r2".to_string(), ":q".to_string()],
+            ),
+            (
+                "chain3",
+                "SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2 :r3) :q)",
+                vec![
+                    ":r1".to_string(),
+                    ":r2".to_string(),
+                    ":r3".to_string(),
+                    ":q".to_string(),
+                ],
+            ),
+        ] {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_{tag}>\n\
+                 Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) \
+                 Declaration(ObjectProperty(:r3)) Declaration(ObjectProperty(:q))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 {chain_ax}\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+                vec![],
+            ];
+            raw.edges = vec![
+                (0, short_of("http://ex.org/r1"), 2),
+                (3, short_of("http://ex.org/r2"), 1),
+            ];
+            raw.blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &roles_list,
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("chain blocked plan");
+            let q_idx = roles_list.len() - 1;
+            assert!(
+                plan.residual_value_targets.contains(&(q_idx, 1)),
+                "A53_M07 ({tag}): blocked composite chain component must queue head role :q: {plan:?}"
+            );
+        }
+
+        // (c) External-blocker sentinel `(b, b)`, named-blocked `(0, 3)`, and non-tautological
+        //     `SubObjectPropertyOf(owl:topObjectProperty :r)` on `!reconstructed` must all decline.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_decl>\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw_ext = empty_raw_ht();
+            raw_ext.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+            ];
+            raw_ext.blocked = vec![(2, 2)];
+            assert!(
+                from_exported_model(
+                    &ofn,
+                    &[":t".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_ext,
+                    &meta,
+                )
+                .is_none(),
+                "external-blocker sentinel (b, b) must decline --values plan"
+            );
+
+            let mut raw_named = empty_raw_ht();
+            raw_named.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+            ];
+            raw_named.blocked = vec![(0, 2)];
+            assert!(
+                from_exported_model(
+                    &ofn,
+                    &[":t".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_named,
+                    &meta,
+                )
+                .is_none(),
+                "named blocked element must decline --values plan"
+            );
+
+            let ofn_top = format!(
+                "{pfx}Ontology(<http://ex.org/r5_decl_top>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 SubObjectPropertyOf(owl:topObjectProperty :r)\n)"
+            );
+            let meta_top = meta_from_ofn(&ofn_top);
+            let mut raw_top = empty_raw_ht();
+            raw_top.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+            ];
+            assert!(
+                from_exported_model(
+                    &ofn_top,
+                    &[":r".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_top,
+                    &meta_top,
+                )
+                .is_none(),
+                "non-tautological SubObjectPropertyOf(topObjectProperty :r) must decline --values plan"
             );
         }
     }

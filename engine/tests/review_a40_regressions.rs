@@ -2166,3 +2166,198 @@ fn round4_v210_gaps_integration_interactions() {
     let vvc: serde_json::Value = serde_json::from_slice(&out_vc.stdout).unwrap();
     assert_eq!(vvc["consistent"], true);
 }
+
+#[test]
+fn round5_a53_blockers_hop4_and_older1_regressions() {
+    let parse_vals = |stdout: &[u8]| -> Vec<(String, String, String)> {
+        let v: serde_json::Value = serde_json::from_slice(stdout).unwrap();
+        assert_eq!(v["consistent"], true, "{v}");
+        let mut rows: Vec<(String, String, String)> = v["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row[0].as_str().unwrap().to_string(),
+                    row[1].as_str().unwrap().to_string(),
+                    row[2].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        rows.sort();
+        rows
+    };
+
+    // 1. a53 BLOCKER-01: incoming transitive edge to blocker must not drop t(b0, z0).
+    let b01 = "Prefix(:=<http://ex.org/>)\n\
+               Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+               Ontology(<http://ex.org/r5_b01>\n\
+               Declaration(Class(:E)) Declaration(Class(:A)) Declaration(Class(:A1)) \
+               Declaration(Class(:A2)) Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+               Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) \
+               Declaration(ObjectProperty(:rk))\n\
+               Declaration(NamedIndividual(:a0)) Declaration(NamedIndividual(:b0)) \
+               Declaration(NamedIndividual(:z0))\n\
+               TransitiveObjectProperty(:t)\n\
+               SubClassOf(:E ObjectSomeValuesFrom(:s :B1))\n\
+               SubClassOf(:B1 ObjectSomeValuesFrom(ObjectInverseOf(:rk) ObjectOneOf(:a0)))\n\
+               SubClassOf(:B1 ObjectSomeValuesFrom(ObjectInverseOf(:t) :B2))\n\
+               SubClassOf(:B2 ObjectSomeValuesFrom(ObjectInverseOf(:t) :B1))\n\
+               SubClassOf(:B2 ObjectSomeValuesFrom(ObjectInverseOf(:t) ObjectOneOf(:b0)))\n\
+               SubClassOf(:A ObjectUnionOf(:A1 :A2))\n\
+               SubClassOf(:A1 ObjectSomeValuesFrom(ObjectInverseOf(:t) :B1))\n\
+               SubClassOf(:A2 ObjectSomeValuesFrom(ObjectInverseOf(:t) :B1))\n\
+               ClassAssertion(:E :a0)\n\
+               ClassAssertion(:A :z0)\n)";
+    for (args, extra) in [
+        (&["--iris", "full", "--values"][..], &[("KM_THREADS", "1")][..]),
+        (&["--iris", "full", "--values"][..], &[("KM_THREADS", "4")][..]),
+        (&["--iris", "full", "--realize", "--values"][..], &[("KM_THREADS", "1")][..]),
+        (&["--iris", "full", "--lenient", "--values"][..], &[("KM_THREADS", "1")][..]),
+    ] {
+        let out = run_km(b01, args, extra);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(
+            parse_vals(&out.stdout),
+            vec![(
+                "http://ex.org/t".to_string(),
+                "http://ex.org/b0".to_string(),
+                "http://ex.org/z0".to_string(),
+            )],
+            "BLOCKER-01 failed for args={args:?} extra={extra:?}"
+        );
+    }
+
+    // 2. a53 BLOCKER-02: pre-prune base_labels/base_edges vs post-prune raw.blocked index shift
+    //    must not drop t(z0, b0) or t(z1, b0).
+    let b02 = "Prefix(:=<http://ex.org/>)\n\
+               Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+               Ontology(<http://ex.org/r5_b02>\n\
+               Declaration(Class(:P)) Declaration(Class(:G1)) Declaration(Class(:E)) \
+               Declaration(Class(:A)) Declaration(Class(:A1)) Declaration(Class(:A2)) \
+               Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+               Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t))\n\
+               Declaration(NamedIndividual(:a0)) Declaration(NamedIndividual(:b0)) \
+               Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:z1))\n\
+               TransitiveObjectProperty(:t)\n\
+               SubClassOf(:P ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectComplementOf(:G1)))\n\
+               SubClassOf(:E ObjectSomeValuesFrom(:s :B1))\n\
+               SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+               SubClassOf(:B2 ObjectSomeValuesFrom(:t :B1))\n\
+               SubClassOf(:B2 ObjectSomeValuesFrom(:t ObjectOneOf(:b0)))\n\
+               SubClassOf(:A ObjectUnionOf(:A1 :A2))\n\
+               SubClassOf(:A1 ObjectSomeValuesFrom(:t :B1))\n\
+               SubClassOf(:A2 ObjectSomeValuesFrom(:t :B1))\n\
+               ClassAssertion(:P :z0)\n\
+               ClassAssertion(:E :a0)\n\
+               ClassAssertion(:A :z0) ClassAssertion(:A :z1)\n)";
+    let expected_b02 = vec![
+        (
+            "http://ex.org/t".to_string(),
+            "http://ex.org/z0".to_string(),
+            "http://ex.org/b0".to_string(),
+        ),
+        (
+            "http://ex.org/t".to_string(),
+            "http://ex.org/z1".to_string(),
+            "http://ex.org/b0".to_string(),
+        ),
+    ];
+    for (args, extra) in [
+        (&["--iris", "full", "--values"][..], &[("KM_THREADS", "1")][..]),
+        (&["--iris", "full", "--values"][..], &[("KM_THREADS", "4")][..]),
+        (&["--iris", "full", "--realize", "--values"][..], &[("KM_THREADS", "1")][..]),
+        (&["--iris", "full", "--lenient", "--values"][..], &[("KM_THREADS", "1")][..]),
+    ] {
+        let out = run_km(b02, args, extra);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(
+            parse_vals(&out.stdout),
+            expected_b02,
+            "BLOCKER-02 failed for args={args:?} extra={extra:?}"
+        );
+    }
+
+    // 3. 4-hop blocked transitive chain (exceeds sk_rounds=2): forward AND incoming, plus
+    //    sub-role and inverse-role entailments (fixes pre-existing base2/base3 incompleteness).
+    let hop4_fwd = "Prefix(:=<http://ex.org/>)\n\
+                    Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+                    Ontology(<http://ex.org/r5_hop4_fwd>\n\
+                    Declaration(Class(:E)) Declaration(Class(:A)) Declaration(Class(:A1)) \
+                    Declaration(Class(:A2)) Declaration(Class(:B1)) Declaration(Class(:B2)) \
+                    Declaration(Class(:B3)) Declaration(Class(:B4))\n\
+                    Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) \
+                    Declaration(ObjectProperty(:sup)) Declaration(ObjectProperty(:tinv))\n\
+                    Declaration(NamedIndividual(:a0)) Declaration(NamedIndividual(:b0)) \
+                    Declaration(NamedIndividual(:z0))\n\
+                    TransitiveObjectProperty(:t)\n\
+                    SubObjectPropertyOf(:t :sup)\n\
+                    InverseObjectProperties(:t :tinv)\n\
+                    SubClassOf(:E ObjectSomeValuesFrom(:s :B1))\n\
+                    SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+                    SubClassOf(:B2 ObjectSomeValuesFrom(:t :B3))\n\
+                    SubClassOf(:B3 ObjectSomeValuesFrom(:t :B4))\n\
+                    SubClassOf(:B4 ObjectSomeValuesFrom(:t :B1))\n\
+                    SubClassOf(:B4 ObjectSomeValuesFrom(:t ObjectOneOf(:b0)))\n\
+                    SubClassOf(:A ObjectUnionOf(:A1 :A2))\n\
+                    SubClassOf(:A1 ObjectSomeValuesFrom(:t :B1))\n\
+                    SubClassOf(:A2 ObjectSomeValuesFrom(:t :B1))\n\
+                    ClassAssertion(:E :a0)\n\
+                    ClassAssertion(:A :z0)\n)";
+    let out_h4 = run_km(hop4_fwd, &["--iris", "full", "--values"], &[("KM_THREADS", "1")]);
+    assert!(out_h4.status.success(), "{}", String::from_utf8_lossy(&out_h4.stderr));
+    let vals_h4 = parse_vals(&out_h4.stdout);
+    assert!(
+        vals_h4.contains(&(
+            "http://ex.org/t".to_string(),
+            "http://ex.org/z0".to_string(),
+            "http://ex.org/b0".to_string(),
+        )) && vals_h4.contains(&(
+            "http://ex.org/sup".to_string(),
+            "http://ex.org/z0".to_string(),
+            "http://ex.org/b0".to_string(),
+        )) && vals_h4.contains(&(
+            "http://ex.org/tinv".to_string(),
+            "http://ex.org/b0".to_string(),
+            "http://ex.org/z0".to_string(),
+        )),
+        "4-hop blocked chain must entail t(z0, b0), sup(z0, b0), and tinv(b0, z0): {vals_h4:?}"
+    );
+
+    // 4. a53 OLDER-01: 9-axiom Horn ALCHOI + Transitive with inverse-only role `:q` must
+    //    finish `--different` quickly (`[]`) and `--values` (`[(t, z0, b0)]`).
+    let older01 = "Prefix(:=<http://ex.org/>)\n\
+                   Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+                   Ontology(<http://ex.org/r5_older01>\n\
+                   Declaration(Class(:P)) Declaration(Class(:E)) Declaration(Class(:A)) \
+                   Declaration(Class(:B))\n\
+                   Declaration(ObjectProperty(:q)) Declaration(ObjectProperty(:s)) \
+                   Declaration(ObjectProperty(:t))\n\
+                   Declaration(NamedIndividual(:a0)) Declaration(NamedIndividual(:a1)) \
+                   Declaration(NamedIndividual(:b0)) Declaration(NamedIndividual(:z0))\n\
+                   TransitiveObjectProperty(:t)\n\
+                   SubClassOf(:P ObjectSomeValuesFrom(ObjectInverseOf(:q) owl:Thing))\n\
+                   SubClassOf(:E ObjectSomeValuesFrom(:s :B))\n\
+                   SubClassOf(:B ObjectSomeValuesFrom(:t :B))\n\
+                   SubClassOf(:B ObjectSomeValuesFrom(:t ObjectOneOf(:b0)))\n\
+                   SubClassOf(:A ObjectSomeValuesFrom(:t :B))\n\
+                   ClassAssertion(:P :a0)\n\
+                   ClassAssertion(:E :a1)\n\
+                   ClassAssertion(:A :z0)\n)";
+    let out_o1d = run_km(older01, &["--iris", "full", "--different"], &[("KM_THREADS", "1")]);
+    assert!(out_o1d.status.success(), "{}", String::from_utf8_lossy(&out_o1d.stderr));
+    let vo1d: serde_json::Value = serde_json::from_slice(&out_o1d.stdout).unwrap();
+    assert_eq!(vo1d["consistent"], true);
+    assert_eq!(vo1d["different"].as_array().unwrap().len(), 0, "{vo1d}");
+
+    let out_o1v = run_km(older01, &["--iris", "full", "--values"], &[("KM_THREADS", "1")]);
+    assert!(out_o1v.status.success(), "{}", String::from_utf8_lossy(&out_o1v.stderr));
+    assert_eq!(
+        parse_vals(&out_o1v.stdout),
+        vec![(
+            "http://ex.org/t".to_string(),
+            "http://ex.org/z0".to_string(),
+            "http://ex.org/b0".to_string(),
+        )]
+    );
+}
