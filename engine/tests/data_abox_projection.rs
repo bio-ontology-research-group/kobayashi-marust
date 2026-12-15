@@ -49,14 +49,7 @@ fn independent_data_abox_preserves_domains_values_and_future_equalities() {
 
 #[test]
 fn automatic_native_attempt_preserves_same_and_vacuous_rule_semantics() {
-    for (name, source, consistent) in [
-        ("same-finite", r#"Ontology(
-            Declaration(Class(<urn:C>)) Declaration(Class(<urn:D>))
-            Declaration(DataProperty(<urn:p>))
-            DataPropertyRange(<urn:p> DataOneOf("red"^^xsd:string "blue"^^xsd:string))
-            ClassAssertion(<urn:C> <urn:a>) ClassAssertion(<urn:D> <urn:b>)
-            DisjointClasses(<urn:C> <urn:D>) SameIndividual(<urn:a> <urn:b>))"#, false),
-        ("empty-rule-domain", r#"Ontology(
+    let empty_rule_domain = r#"Ontology(
             Declaration(ObjectProperty(<urn:r>)) Declaration(ObjectProperty(<urn:s>))
             Declaration(Class(<urn:C>)) Declaration(Class(<urn:D>))
             Declaration(DataProperty(<urn:p>))
@@ -65,17 +58,41 @@ fn automatic_native_attempt_preserves_same_and_vacuous_rule_semantics() {
                 Head(DataPropertyAtom(<urn:p> Variable(<urn:x>) "red"^^xsd:string)))
             SubObjectPropertyOf(ObjectPropertyChain(<urn:r> <urn:r>) <urn:s>)
             DLSafeRule(Body(ClassAtom(<urn:C> Variable(<urn:x>)))
-                Head(ClassAtom(<urn:D> Variable(<urn:x>)))))"#, true),
+                Head(ClassAtom(<urn:D> Variable(<urn:x>)))))"#;
+    // Since 9cf59a007, `frontend::idle_rules` eliminates vacuous DL-safe rules
+    // on the default automatic schedule for ontologies of any size before the
+    // bounded `data_source::automatic_candidate` native attempt. Check both
+    // the default idle-rules schedule and the `native` fallback with
+    // `KM_NO_IDLE_RULES=1`.
+    for (name, source, consistent, expected_trace, disable_idle_rules) in [
+        ("same-finite", r#"Ontology(
+            Declaration(Class(<urn:C>)) Declaration(Class(<urn:D>))
+            Declaration(DataProperty(<urn:p>))
+            DataPropertyRange(<urn:p> DataOneOf("red"^^xsd:string "blue"^^xsd:string))
+            ClassAssertion(<urn:C> <urn:a>) ClassAssertion(<urn:D> <urn:b>)
+            DisjointClasses(<urn:C> <urn:D>) SameIndividual(<urn:a> <urn:b>))"#, false,
+            "automatic data source accepted: native", false),
+        ("empty-rule-domain", empty_rule_domain, true,
+            "idle rules: rule-free source classified", false),
+        ("empty-rule-domain-native", empty_rule_domain, true,
+            "automatic data source accepted: native", true),
     ] {
         let path = std::env::temp_dir().join(format!("km-native-source-{}-{name}.ofn", std::process::id()));
         std::fs::write(&path, source).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_km"))
-            .env_remove("KM_DATA_ABOX_PROJECT").env_remove("KM_GROUND_RULE_SOURCE")
-            .env("KM_TIMING", "1").args(["classify", "--route", "auto"]).arg(&path).output().unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
+        command
+            .env_remove("KM_DATA_ABOX_PROJECT")
+            .env_remove("KM_GROUND_RULE_SOURCE")
+            .env_remove("KM_NO_IDLE_RULES")
+            .env("KM_TIMING", "1");
+        if disable_idle_rules {
+            command.env("KM_NO_IDLE_RULES", "1");
+        }
+        let output = command.args(["classify", "--route", "auto"]).arg(&path).output().unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
         std::fs::remove_file(path).unwrap();
         assert!(output.status.success(), "{name}: {}", String::from_utf8_lossy(&output.stderr));
-        assert!(String::from_utf8_lossy(&output.stderr).contains("automatic data source accepted: native"),
+        assert!(String::from_utf8_lossy(&output.stderr).contains(expected_trace),
             "{name}: {}", String::from_utf8_lossy(&output.stderr));
         let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(result["consistent"], consistent, "{name}: {result}");

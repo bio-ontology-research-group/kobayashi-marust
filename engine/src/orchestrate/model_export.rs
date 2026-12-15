@@ -55,10 +55,12 @@ pub(crate) struct RawModel {
     /// Projected data-property assertions `(owner_iri, prop_iri, literal)` from
     /// `data_abox_projection` or `value_projection`.
     pub extra_values: Vec<(String, String, String)>,
-    /// Consistency-only labels and edges (`base_comp` on `ht-bridge`, before
-    /// adjoining per-class witness roots).
+    /// Consistency-only labels, edges, and blocked pairs (`base_comp` on
+    /// `ht-bridge`, snapshotted before adjoining per-class witness roots and
+    /// before unreachable-node pruning).
     pub base_labels: Vec<Vec<String>>,
     pub base_edges: Vec<(usize, String, usize)>,
+    pub base_blocked: Vec<(usize, usize)>,
     /// True when the solver elided or quotiented the ABox during TBox
     /// classification and `apply_post_hooks` / `flat_nf1` attached individuals
     /// to shared TBox or universal elements.
@@ -308,6 +310,7 @@ fn build_raw_model_from_el(
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: false,
     }))
 }
@@ -338,6 +341,7 @@ fn build_raw_model_from_cb(m: crate::engine::CbExportModel) -> Option<RawModel> 
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: false,
     })
 }
@@ -380,15 +384,38 @@ fn build_raw_model_from_bridge(
     // index past the element list. Such a raw model is not a structure at all:
     // decline the export instead of panicking.
     let n = bm.contexts.len();
-    if bm.labels.len() != n || bm.edges.iter().any(|(f, _, t)| *f >= n || *t >= n) {
+    #[cfg(debug_assertions)]
+    {
+        for &(e, b) in &bm.blocked {
+            debug_assert!(
+                e < n && b < n,
+                "bridge export blocked pair ({e}, {b}) out of bounds for labels.len()={n}"
+            );
+        }
+    }
+    if bm.labels.len() != n
+        || bm.edges.iter().any(|(f, _, t)| *f >= n || *t >= n)
+        || bm.blocked.iter().any(|(e, b)| *e >= n || *b >= n)
+    {
         return Err(format!(
-            "bridge export model has an edge outside its {n} elements (harvested components disagree)"
+            "bridge export model has an edge or blocked pair outside its {n} elements (harvested components disagree)"
         ));
     }
     let nb = bm.base_labels.len();
-    if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb) {
+    #[cfg(debug_assertions)]
+    {
+        for &(e, b) in &bm.base_blocked {
+            debug_assert!(
+                e < nb && b < nb,
+                "bridge export base_blocked pair ({e}, {b}) out of bounds for base_labels.len()={nb}"
+            );
+        }
+    }
+    if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb)
+        || bm.base_blocked.iter().any(|(e, b)| *e >= nb || *b >= nb)
+    {
         return Err(format!(
-            "bridge export base model has an edge outside its {nb} elements"
+            "bridge export base model has an edge or blocked pair outside its {nb} elements"
         ));
     }
     let mut edge_set: HashSet<(usize, String, usize)> = bm.edges.into_iter().collect();
@@ -442,6 +469,7 @@ fn build_raw_model_from_bridge(
         extra_values: Vec::new(),
         base_labels: bm.base_labels,
         base_edges,
+        base_blocked: bm.base_blocked,
         abox_elided: false,
     }))
 }
@@ -736,6 +764,7 @@ fn build_raw_model_from_flat_nf1(
         extra_values: Vec::new(),
         base_labels: Vec::new(),
         base_edges: Vec::new(),
+        base_blocked: Vec::new(),
         abox_elided: !state.individuals.is_empty(),
     };
     Ok((raw, meta))
@@ -967,6 +996,11 @@ fn apply_post_hooks(
             }
             need_rbox_close = true;
         } else if !sep.inert_probes.is_empty() || !sep.inert_extra_individuals.is_empty() {
+            if raw.contexts.is_empty() {
+                return Err(
+                    "inert-role ABox model export received an empty domain".to_string(),
+                );
+            }
             let mut ind_names = Vec::with_capacity(
                 sep.inert_probes.len() + sep.inert_extra_individuals.len(),
             );
@@ -995,7 +1029,10 @@ fn apply_post_hooks(
                             });
                             idx.get(&probe).copied()
                         })
-                        .unwrap_or(0);
+                        .ok_or_else(|| {
+                            "inert-role ABox model export missing witness for an internal ABox consistency probe"
+                                .to_string()
+                        })?;
                     probe_cache.insert(probe.clone(), found);
                     found
                 };
@@ -2260,7 +2297,10 @@ fn try_bridge_raw_model(
         return Err("ht-bridge model export declines SWRL rules".to_string());
     }
     let has_cards = !ht_input.cardinalities.is_empty();
-    let named_set: HashSet<String> = ht_meta.named.iter().cloned().collect();
+    let mut named_set: HashSet<String> = ht_meta.named.iter().cloned().collect();
+    if ht_meta.profile.inert_role_abox_probe_candidate {
+        named_set.extend(ht_meta.asserted_classes.iter().cloned());
+    }
     let bridge_clauses = super::race::native_nominal_bridge_clauses(
         &ht_input.clauses,
         &ht_input.nominal_abox,
@@ -2403,6 +2443,7 @@ fn write_model<W: Write>(
     let n_base = raw.base_labels.len();
     if raw.labels.len() != n_elems || raw.edges.iter().any(|(f, _, t)| *f >= n_elems || *t >= n_elems)
         || raw.base_edges.iter().any(|(f, _, t)| *f >= n_base || *t >= n_base)
+        || raw.base_blocked.iter().any(|(e, b)| *e >= n_base || *b >= n_base)
         || raw.blocked.iter().any(|(e, b)| *e >= n_elems || *b >= n_elems)
         || raw.witnesses.values().any(|e| *e >= n_elems)
         || raw.extra_witnesses.iter().any(|(_, e)| *e >= n_elems)
@@ -2605,8 +2646,12 @@ fn write_model<W: Write>(
         classes.sort();
         classes.dedup();
         let context = &raw.contexts[i];
+        let anonymized_context;
         let context_str = if source.contains(context.as_str()) {
             iri_ref!(context)
+        } else if crate::calc::is_abox_probe_concept(context.as_str()) {
+            anonymized_context = format!("__ctx_{i}");
+            anonymized_context.as_str()
         } else {
             context.as_str()
         };
@@ -2776,8 +2821,12 @@ fn write_model<W: Write>(
             classes.sort();
             classes.dedup();
             let context = &raw.contexts[i];
+            let anonymized_context;
             let context_str = if source.contains(context.as_str()) {
                 iri_ref!(context)
+            } else if crate::calc::is_abox_probe_concept(context.as_str()) {
+                anonymized_context = format!("__ctx_{i}");
+                anonymized_context.as_str()
             } else {
                 context.as_str()
             };

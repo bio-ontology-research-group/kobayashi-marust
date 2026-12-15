@@ -661,7 +661,10 @@ fn exclude_query_names(
     if excluded.is_empty() {
         return;
     }
-    queries.retain(|&iri| !excluded.contains(&sig.concept_names[iri as usize]));
+    queries.retain(|&iri| {
+        let name = &sig.concept_names[iri as usize];
+        !excluded.contains(name) || crate::calc::is_abox_probe_concept(name)
+    });
 }
 
 /// A proof boundary encountered while attempting retained CB insertion.  The
@@ -1369,7 +1372,10 @@ impl Reasoner {
         // sound and complete per query independently of the subset).
         if let Ok(qs) = std::env::var("KM_QUERIES") {
             let want: std::collections::HashSet<&str> = qs.split(',').collect();
-            queries.retain(|&iri| want.contains(self.sig0.concept_names[iri as usize].as_str()));
+            queries.retain(|&iri| {
+                let name = self.sig0.concept_names[iri as usize].as_str();
+                want.contains(name) || crate::calc::is_abox_probe_concept(name)
+            });
         }
         // File-backed form for large certificate residues.  A contemporary
         // biomedical ontology can leave tens of thousands of exact-CB query
@@ -1383,7 +1389,10 @@ impl Reasoner {
                 )
             });
             let want: std::collections::HashSet<&str> = text.lines().collect();
-            queries.retain(|&iri| want.contains(self.sig0.concept_names[iri as usize].as_str()));
+            queries.retain(|&iri| {
+                let name = self.sig0.concept_names[iri as usize].as_str();
+                want.contains(name) || crate::calc::is_abox_probe_concept(name)
+            });
         }
         if let Some(path) = std::env::var_os("KM_QUERY_EXCLUDE_FILE") {
             let text = std::fs::read_to_string(&path).unwrap_or_else(|err| {

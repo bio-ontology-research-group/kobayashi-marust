@@ -383,7 +383,22 @@ pub(super) fn from_exported_model(
     let _ = crate::engine::close_edges_under_rbox_rows(&meta.rbox, 1, &mut one_refl);
     let refl_roles: Vec<String> = one_refl.into_iter().map(|(_, r, _)| r).collect();
 
-    let use_base = raw.route == "ht-bridge" && !raw.base_labels.is_empty();
+    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
+    let use_base = !reconstructed && raw.route == "ht-bridge" && !raw.base_labels.is_empty();
+    // Blocked-node pairs in the exact element-index coordinate space of `labels`
+    // and `edge_set`:
+    // - `reconstructed`: freshly built `0..n_same_components` has no TBox
+    //   blocked nodes; indexing `raw.blocked` here would mix index spaces.
+    // - `use_base`: pre-prune `raw.base_labels` / `raw.base_edges` coordinates
+    //   (`raw.base_blocked`, snapshotted alongside `base_labels` in `bridge.rs`).
+    // - otherwise: post-prune `raw.labels` / `raw.edges` coordinates (`raw.blocked`).
+    let active_blocked: &[(usize, usize)] = if reconstructed {
+        &[]
+    } else if use_base {
+        &raw.base_blocked
+    } else {
+        &raw.blocked
+    };
     let mut labels: Vec<Vec<String>>;
     let mut edge_set: HashSet<(usize, String, usize)>;
     let mut elem_inds: Vec<Vec<String>>;
@@ -391,7 +406,7 @@ pub(super) fn from_exported_model(
     // Individuals the exported model does not contain (stand-in elements).
     let mut stand_ins: HashSet<String> = HashSet::new();
 
-    if raw.abox_elided || raw.route == "el-canonical" {
+    if reconstructed {
         let mut init_same: Vec<(String, String)> = Vec::new();
         for [a, b] in &realization.same {
             init_same.push((a.clone(), b.clone()));
@@ -461,13 +476,24 @@ pub(super) fn from_exported_model(
         };
         elem_inds = vec![Vec::new(); labels.len()];
         for (u, lbl) in labels.iter().enumerate() {
-            for item in lbl.iter().chain(raw.contexts.get(u)) {
+            // `raw.contexts` is indexed by `raw.labels`, not `raw.base_labels`;
+            // reading `raw.contexts[u]` when `use_base == true` injects another
+            // element's context onto `u` and creates spurious duplicate nominals
+            // (BLOCKER-1: ore_ont_6934).
+            let ctx_item = (!use_base).then(|| raw.contexts.get(u)).flatten();
+            for item in lbl.iter().chain(ctx_item) {
                 if let Some(rest) = item.strip_prefix("__nom__") {
                     if let Some(pub_ind) = resolve_meta_ind(rest) {
-                        if !elem_inds[u].contains(&pub_ind) {
-                            elem_inds[u].push(pub_ind.clone());
+                        if let Some(&prev) = ind_to_elem.get(&pub_ind) {
+                            if prev != u {
+                                return None;
+                            }
+                        } else {
+                            ind_to_elem.insert(pub_ind.clone(), u);
                         }
-                        ind_to_elem.entry(pub_ind).or_insert(u);
+                        if !elem_inds[u].contains(&pub_ind) {
+                            elem_inds[u].push(pub_ind);
+                        }
                     }
                 }
             }
@@ -489,6 +515,19 @@ pub(super) fn from_exported_model(
     }
 
     let n_elems = labels.len();
+    let model_len = if reconstructed {
+        0
+    } else if use_base {
+        raw.base_labels.len()
+    } else {
+        raw.labels.len()
+    };
+    if active_blocked
+        .iter()
+        .any(|&(b, blk)| b >= model_len || blk >= model_len)
+    {
+        return None;
+    }
     let mut elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
     let mut entailed_elem_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
     for u in 0..n_elems {
@@ -518,30 +557,6 @@ pub(super) fn from_exported_model(
         }
     }
 
-    let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
-    for [sub, sup] in &classification.subsumptions {
-        if !meta.synthetic.classes.contains(sub.as_str())
-            && !meta.synthetic.classes.contains(sup.as_str())
-        {
-            subs_map.entry(sub.clone()).or_default().push(sup.clone());
-        }
-    }
-    let close_elem_classes = |classes: &mut [HashSet<String>]| {
-        for set in classes.iter_mut() {
-            let mut stack: Vec<String> = set.iter().cloned().collect();
-            while let Some(c) = stack.pop() {
-                if let Some(sups) = subs_map.get(&c) {
-                    for sup in sups {
-                        if set.insert(sup.clone()) {
-                            stack.push(sup.clone());
-                        }
-                    }
-                }
-            }
-        }
-    };
-    close_elem_classes(&mut elem_classes);
-
     let mut same_pairs: Vec<(String, String)> = Vec::new();
     for [a, b] in &realization.same {
         same_pairs.push((a.clone(), b.clone()));
@@ -549,31 +564,45 @@ pub(super) fn from_exported_model(
     let mut diff_ind_groups: Vec<Vec<String>> = Vec::new();
     let mut disjoint_class_groups: Vec<Vec<String>> = Vec::new();
     let mut class_disjoint_inds: Vec<(String, String)> = Vec::new();
-    let mut class_has_value: Vec<(String, String, bool, String)> = Vec::new();
-    let mut class_has_self: Vec<(String, String)> = Vec::new();
+    let mut class_has_self: Vec<(Vec<String>, String)> = Vec::new();
     let mut source_role_assertions: Vec<(usize, String, usize)> = Vec::new();
     let mut neg_role_assertions: Vec<(String, usize, usize)> = Vec::new();
     let mut irrefl_roles: HashSet<String> = HashSet::new();
     let mut asym_roles: HashSet<String> = HashSet::new();
-    let mut disjoint_role_groups: Vec<Vec<String>> = Vec::new();
+    // `(r1, r2, opposite)`: if `opposite` is false, `r1(x, y) ∧ r2(x, y) → ⊥`;
+    // if `opposite` is true, `r1(x, y) ∧ r2(y, x) → ⊥`.
+    let mut disjoint_role_pairs: HashSet<(String, String, bool)> = HashSet::new();
+    fn insert_disjoint_role_pair(
+        pairs: &mut HashSet<(String, String, bool)>,
+        asym: &mut HashSet<String>,
+        r1: String,
+        inv1: bool,
+        r2: String,
+        inv2: bool,
+    ) {
+        let opposite = inv1 != inv2;
+        if r1 == r2 {
+            if opposite {
+                asym.insert(r1);
+            }
+        } else if r1 <= r2 {
+            pairs.insert((r1, r2, opposite));
+        } else {
+            pairs.insert((r2, r1, opposite));
+        }
+    }
     let mut func_obj_roles: HashSet<String> = HashSet::new();
     let mut inv_func_obj_roles: HashSet<String> = HashSet::new();
     let mut func_data_props: HashSet<String> = HashSet::new();
     let mut sub_data_props: HashMap<String, Vec<String>> = HashMap::new();
     let mut data_domains: Vec<(String, String)> = Vec::new();
-    let mut obj_domains: Vec<(String, String)> = Vec::new();
-    let mut obj_ranges: Vec<(String, String)> = Vec::new();
     let mut source_data_assertions: Vec<(usize, String, String)> = Vec::new();
     // Individuals with a `NegativeDataPropertyAssertion`: no pair test reads
     // those assertions, so pairs with them go to the exact probes.
     let mut negative_data_elems: HashSet<usize> = HashSet::new();
     let mut elem_neg_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
 
-    fn collect_has_value_rhs<'a>(
-        node: &'a Node<'a>,
-        out: &mut Vec<(&'a str, bool, &'a str)>,
-        self_out: &mut Vec<&'a str>,
-    ) {
+    fn collect_has_self_rhs<'a>(node: &'a Node<'a>, self_out: &mut Vec<&'a str>) {
         let Node::List(head, args) = node else { return };
         let plain: Vec<&Node<'a>> = args
             .iter()
@@ -582,7 +611,7 @@ pub(super) fn from_exported_model(
         match *head {
             "ObjectIntersectionOf" => {
                 for op in plain {
-                    collect_has_value_rhs(op, out, self_out);
+                    collect_has_self_rhs(op, self_out);
                 }
             }
             "ObjectHasSelf" if !plain.is_empty() => match plain[0] {
@@ -594,36 +623,6 @@ pub(super) fn from_exported_model(
                 }
                 _ => {}
             },
-            "ObjectHasValue" if plain.len() >= 2 => {
-                if let Some(ind) = plain[1].as_atom() {
-                    match plain[0] {
-                        Node::Atom(r) => out.push((r, false, ind)),
-                        Node::List("ObjectInverseOf", r_args) => {
-                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                out.push((r, true, ind));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            "ObjectSomeValuesFrom" if plain.len() >= 2 => {
-                if let Node::List("ObjectOneOf", inds) = plain[1] {
-                    if inds.len() == 1 {
-                        if let Some(ind) = inds[0].as_atom() {
-                            match plain[0] {
-                                Node::Atom(r) => out.push((r, false, ind)),
-                                Node::List("ObjectInverseOf", r_args) => {
-                                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                        out.push((r, true, ind));
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-            }
             _ => {}
         }
     }
@@ -664,7 +663,13 @@ pub(super) fn from_exported_model(
         }
     }
     let mut data_restricted_props: HashSet<String> = HashSet::new();
-    let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+    let mut has_nontaut_builtin_obj_prop = false;
+    if crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if !has_nontaut_builtin_obj_prop
+            && axiom_has_nontaut_builtin_prop(node, &expand_tok, false)
+        {
+            has_nontaut_builtin_obj_prop = true;
+        }
         if !matches!(node.head(), Some("DataPropertyAssertion" | "NegativeDataPropertyAssertion" | "Declaration")) {
             collect_data_restricted(node, &|t: &str| expand_tok(t), &mut data_restricted_props);
         }
@@ -732,21 +737,10 @@ pub(super) fn from_exported_model(
             "SubClassOf" if plain.len() == 2 => {
                 if let Some(lhs) = plain[0].as_atom() {
                     let lhs_iri = resolve_class_iri(lhs);
-                    let mut hvs = Vec::new();
                     let mut selfs = Vec::new();
-                    collect_has_value_rhs(plain[1], &mut hvs, &mut selfs);
+                    collect_has_self_rhs(plain[1], &mut selfs);
                     for r_tok in selfs {
-                        class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
-                    }
-                    for (r_tok, inv, ind_tok) in hvs {
-                        if let Some(pub_ind) = resolve_source_ind(ind_tok) {
-                            class_has_value.push((
-                                lhs_iri.clone(),
-                                resolve_role_short(r_tok),
-                                inv,
-                                pub_ind,
-                            ));
-                        }
+                        class_has_self.push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
                     }
                     if let Node::List("ObjectComplementOf", inner) = plain[1] {
                         if let Some(rhs) = inner.first().and_then(Node::as_atom) {
@@ -763,7 +757,17 @@ pub(super) fn from_exported_model(
                     } else if let Node::List("DataMaxCardinality" | "DataExactCardinality", c_args) =
                         plain[1]
                     {
-                        if c_args.len() >= 2 && c_args[0].as_atom() == Some("1") {
+                        // Only an unqualified `<=1 p` / `=1 p` or one qualified
+                        // by `rdfs:Literal` makes `p` globally functional; a
+                        // qualified `<=1 p.D` (e.g. `xsd:integer`) allows
+                        // multiple distinct values outside `D` (OLDER-1).
+                        if c_args.len() >= 2
+                            && c_args[0].as_atom() == Some("1")
+                            && (c_args.len() == 2
+                                || c_args.get(2).and_then(Node::as_atom).is_some_and(|f| {
+                                    expand_tok(f) == RDFS_LITERAL_IRI
+                                }))
+                        {
                             if let Some(p) = c_args[1].as_atom() {
                                 if lhs_iri == OWL_THING_IRI {
                                     func_data_props.insert(expand_tok(p));
@@ -782,8 +786,16 @@ pub(super) fn from_exported_model(
                                 })
                             {
                                 if lhs_iri == OWL_THING_IRI {
-                                    if let Some(r) = c_args[1].as_atom() {
-                                        func_obj_roles.insert(resolve_role_short(r));
+                                    match &c_args[1] {
+                                        Node::Atom(r) => {
+                                            func_obj_roles.insert(resolve_role_short(r));
+                                        }
+                                        Node::List("ObjectInverseOf", r_args) => {
+                                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                                                inv_func_obj_roles.insert(resolve_role_short(r));
+                                            }
+                                        }
+                                        _ => {}
                                     }
                                 }
                             }
@@ -808,21 +820,11 @@ pub(super) fn from_exported_model(
                         }
                         if let Some(lhs) = plain[i].as_atom() {
                             let lhs_iri = resolve_class_iri(lhs);
-                            let mut hvs = Vec::new();
                             let mut selfs = Vec::new();
-                            collect_has_value_rhs(plain[j], &mut hvs, &mut selfs);
+                            collect_has_self_rhs(plain[j], &mut selfs);
                             for r_tok in selfs {
-                                class_has_self.push((lhs_iri.clone(), resolve_role_short(r_tok)));
-                            }
-                            for (r_tok, inv, ind_tok) in hvs {
-                                if let Some(pub_ind) = resolve_source_ind(ind_tok) {
-                                    class_has_value.push((
-                                        lhs_iri.clone(),
-                                        resolve_role_short(r_tok),
-                                        inv,
-                                        pub_ind,
-                                    ));
-                                }
+                                class_has_self
+                                    .push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
                             }
                             if let Node::List("ObjectComplementOf", inner) = plain[j] {
                                 if let Some(rhs) = inner.first().and_then(Node::as_atom) {
@@ -906,24 +908,56 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
-            "IrreflexiveObjectProperty" if !plain.is_empty() => {
-                if let Some(r) = plain[0].as_atom() {
+            "IrreflexiveObjectProperty" if !plain.is_empty() => match plain[0] {
+                Node::Atom(r) => {
                     irrefl_roles.insert(resolve_role_short(r));
                 }
-            }
-            "AsymmetricObjectProperty" if !plain.is_empty() => {
-                if let Some(r) = plain[0].as_atom() {
+                Node::List("ObjectInverseOf", r_args) => {
+                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                        irrefl_roles.insert(resolve_role_short(r));
+                    }
+                }
+                _ => {}
+            },
+            "AsymmetricObjectProperty" if !plain.is_empty() => match plain[0] {
+                Node::Atom(r) => {
                     asym_roles.insert(resolve_role_short(r));
                 }
-            }
+                Node::List("ObjectInverseOf", r_args) => {
+                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
+                        asym_roles.insert(resolve_role_short(r));
+                    }
+                }
+                _ => {}
+            },
             "DisjointObjectProperties" if plain.len() >= 2 => {
-                let grp: Vec<String> = plain
-                    .iter()
-                    .filter_map(|n| n.as_atom())
-                    .map(&resolve_role_short)
-                    .collect();
-                if grp.len() >= 2 {
-                    disjoint_role_groups.push(grp);
+                let mut grp: Vec<(String, bool)> = Vec::new();
+                for n in &plain {
+                    let entry = match n {
+                        Node::Atom(r) => Some((resolve_role_short(r), false)),
+                        Node::List("ObjectInverseOf", r_args) => r_args
+                            .first()
+                            .and_then(Node::as_atom)
+                            .map(|r| (resolve_role_short(r), true)),
+                        _ => None,
+                    };
+                    if let Some(pair) = entry {
+                        if !grp.contains(&pair) {
+                            grp.push(pair);
+                        }
+                    }
+                }
+                for i in 0..grp.len() {
+                    for j in (i + 1)..grp.len() {
+                        insert_disjoint_role_pair(
+                            &mut disjoint_role_pairs,
+                            &mut asym_roles,
+                            grp[i].0.clone(),
+                            grp[i].1,
+                            grp[j].0.clone(),
+                            grp[j].1,
+                        );
+                    }
                 }
             }
             "FunctionalObjectProperty" if !plain.is_empty() => {
@@ -987,16 +1021,6 @@ pub(super) fn from_exported_model(
                     data_domains.push((expand_tok(p), resolve_class_iri(c)));
                 }
             }
-            "ObjectPropertyDomain" if plain.len() == 2 => {
-                if let (Some(r), Some(c)) = (plain[0].as_atom(), plain[1].as_atom()) {
-                    obj_domains.push((resolve_role_short(r), resolve_class_iri(c)));
-                }
-            }
-            "ObjectPropertyRange" if plain.len() == 2 => {
-                if let (Some(r), Some(c)) = (plain[0].as_atom(), plain[1].as_atom()) {
-                    obj_ranges.push((resolve_role_short(r), resolve_class_iri(c)));
-                }
-            }
             "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
                 if let Some(ind_tok) = plain[1].as_atom() {
                     if let Some(&u) = resolve_source_ind(ind_tok)
@@ -1036,9 +1060,11 @@ pub(super) fn from_exported_model(
             _ => {}
         }
         Ok(())
-    });
-
-    close_elem_classes(&mut entailed_elem_classes);
+    })
+    .is_err()
+    {
+        return None;
+    }
 
     let mut proved_edge_set: HashSet<(usize, String, usize)> = source_role_assertions
         .iter()
@@ -1058,8 +1084,6 @@ pub(super) fn from_exported_model(
         }
     }
     let mut closed_data_assertions: Vec<(usize, String, String)> = Vec::new();
-    let mut init_data_dom_added = false;
-    let mut init_entailed_data_dom_added = false;
     for (u, p, lit) in source_data_assertions {
         let mut stack = vec![p];
         let mut seen = HashSet::new();
@@ -1067,12 +1091,8 @@ pub(super) fn from_exported_model(
             if seen.insert(cur.clone()) {
                 for (dp, dc) in &data_domains {
                     if &cur == dp {
-                        if elem_classes[u].insert(dc.clone()) {
-                            init_data_dom_added = true;
-                        }
-                        if entailed_elem_classes[u].insert(dc.clone()) {
-                            init_entailed_data_dom_added = true;
-                        }
+                        elem_classes[u].insert(dc.clone());
+                        entailed_elem_classes[u].insert(dc.clone());
                     }
                 }
                 closed_data_assertions.push((u, cur.clone(), lit.clone()));
@@ -1082,88 +1102,15 @@ pub(super) fn from_exported_model(
             }
         }
     }
-    if init_data_dom_added {
-        close_elem_classes(&mut elem_classes);
-    }
-    if init_entailed_data_dom_added {
-        close_elem_classes(&mut entailed_elem_classes);
-    }
 
-    for round in 0..8 {
-        let mut round_edge_added = false;
-        for u in 0..n_elems {
-            for (c_iri, r_short) in &class_has_self {
-                if entailed_elem_classes[u].contains(c_iri)
-                    && proved_edge_set.insert((u, r_short.clone(), u))
-                {
-                    round_edge_added = true;
-                }
-                if elem_classes[u].contains(c_iri) && edge_set.insert((u, r_short.clone(), u)) {
-                    round_edge_added = true;
-                }
-            }
-            for (c_iri, r_short, inv, target_ind) in &class_has_value {
-                if let Some(&v) = ind_to_elem.get(target_ind) {
-                    let edge = if *inv {
-                        (v, r_short.clone(), u)
-                    } else {
-                        (u, r_short.clone(), v)
-                    };
-                    if entailed_elem_classes[u].contains(c_iri)
-                        && proved_edge_set.insert(edge.clone())
-                    {
-                        round_edge_added = true;
-                    }
-                    if elem_classes[u].contains(c_iri) && edge_set.insert(edge) {
-                        round_edge_added = true;
-                    }
-                }
-            }
-        }
-        if round == 0 || round_edge_added {
-            crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut proved_edge_set)
-                .ok()?;
-            crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut edge_set).ok()?;
-        }
-
-        let mut dom_ran_added = false;
-        let mut entailed_dom_ran_added = false;
-        if !obj_domains.is_empty() || !obj_ranges.is_empty() {
-            for (u, r, v) in &proved_edge_set {
-                for (dr, dc) in &obj_domains {
-                    if r == dr && entailed_elem_classes[*u].insert(dc.clone()) {
-                        entailed_dom_ran_added = true;
-                    }
-                }
-                for (rr, rc) in &obj_ranges {
-                    if r == rr && entailed_elem_classes[*v].insert(rc.clone()) {
-                        entailed_dom_ran_added = true;
-                    }
-                }
-            }
-            for (u, r, v) in &edge_set {
-                for (dr, dc) in &obj_domains {
-                    if r == dr && elem_classes[*u].insert(dc.clone()) {
-                        dom_ran_added = true;
-                    }
-                }
-                for (rr, rc) in &obj_ranges {
-                    if r == rr && elem_classes[*v].insert(rc.clone()) {
-                        dom_ran_added = true;
-                    }
-                }
-            }
-        }
-        if dom_ran_added {
-            close_elem_classes(&mut elem_classes);
-        }
-        if entailed_dom_ran_added {
-            close_elem_classes(&mut entailed_elem_classes);
-        }
-        if !dom_ran_added && !entailed_dom_ran_added {
-            break;
-        }
-    }
+    // Close source and exported edges once under the RBox for the `--values`
+    // fast path below (which requires no `ObjectHasValue`/`ObjectOneOf`/
+    // `ObjectHasSelf` and reads only `proved_edge_set`/`edge_set`). Whenever
+    // that fast path does not return early, `saturate_horn_in_place` closes
+    // all domain/range, `ObjectHasValue`, `ObjectHasSelf`, and RBox rules to
+    // full fixpoint.
+    crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut proved_edge_set).ok()?;
+    crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut edge_set).ok()?;
 
     // A reconstructed structure (elided ABox, or the EL canonical model whose
     // named part is rebuilt from the source) holds only the named individuals
@@ -1181,57 +1128,79 @@ pub(super) fn from_exported_model(
     // interchangeable with a fresh one: without nominals or the universal
     // role it can only be related to itself, so its loops on every role go to
     // the residual probes; with them, the exact probe run decides everything.
-    let fresh_inds: Vec<usize> = if values_requested && !bound_disabled {
+    if !reconstructed
+        && same_pairs
+            .iter()
+            .any(|(a, b)| ind_to_elem.get(a) != ind_to_elem.get(b))
+    {
+        return None;
+    }
+    let fresh_inds: Vec<usize> = if (values_requested && !bound_disabled) || !stand_ins.is_empty() {
         let mut mentioned: HashSet<String> = HashSet::new();
-        fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
-            match node {
-                Node::Atom(a) => out.push(a),
-                Node::List(_, args) => {
-                    for a in args {
-                        atoms(a, out);
-                    }
-                }
-            }
-        }
-        let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
-            if matches!(node.head(), Some("Declaration" | "AnnotationAssertion")) {
-                return Ok(());
-            }
-            let mut out = Vec::new();
-            atoms(node, &mut out);
-            for t in out {
-                if let Some(p) = resolve_source_ind(t) {
-                    mentioned.insert(p);
-                }
-            }
+        if crate::frontend::parse::for_each_ontology_child(text, |node| {
+            collect_individual_mentions_in_node(node, &resolve_source_ind, &mut mentioned);
             Ok(())
-        });
+        })
+        .is_err()
+        {
+            return None;
+        }
         // A mentioned individual missing from the model has no reliable
-        // edges at all: let the exact probes answer.
+        // edges or classes: let the exact probes answer.
         if stand_ins.iter().any(|p| mentioned.contains(p)) {
             return None;
         }
-        pub_individuals
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| !mentioned.contains(*p))
-            .map(|(i, _)| i)
-            .collect()
+        if values_requested && !bound_disabled {
+            // Only unmaterialized individuals (in a reconstructed model or in
+            // `stand_ins`) lack TBox facts from `raw.labels`; an unmentioned
+            // punned individual that `raw.labels` already materialized satisfies
+            // every TBox axiom in `edge_set` (MIAPA). And when every TBox axiom
+            // holds at a fresh empty bare element, unmentioned individuals can
+            // have no entailed VALUE rows at all (OCCO, FNS-H), while tautology
+            // axioms (`A ⊔ ¬A ⊑ ∃r.{a}`, `⊤ ⊑ ∃r.Self`, `⊤ ⊑ {a, b}`,
+            // `ReflexiveObjectProperty`) still keep `fresh_inds` (OLDER-3).
+            let cands: Vec<usize> = pub_individuals
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| {
+                    (reconstructed || stand_ins.contains(*p)) && !mentioned.contains(*p)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if !cands.is_empty() && empty_bare_element_is_model_safe(text, &expand_tok) {
+                Vec::new()
+            } else {
+                cands
+            }
+        } else {
+            Vec::new()
+        }
     } else {
         Vec::new()
     };
     // The TBox facts a fresh individual can have: loops on `HasSelf`,
     // reflexive and excursion roles, and with nominals edges to and from any
-    // individual. `None` (anonymous individuals in assertions, the universal
-    // role, a fenced chain) falls back to the exact probe run.
+    // individual. `None` (anonymous individuals in assertions, a
+    // non-tautological use of `owl:topObjectProperty` or
+    // `owl:bottomObjectProperty`, a fenced chain) falls back to the exact
+    // probe run.
     let fresh_spec = if fresh_inds.is_empty() {
         None
     } else {
-        Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
+        Some(ExcursionSpec::collect(
+            text,
+            &meta.rbox,
+            &|tok: &str| resolve_role_short(tok),
+            &expand_tok,
+        )?)
     };
-    let reconstructed = raw.abox_elided || raw.route == "el-canonical";
     let excursion_spec = if reconstructed && values_requested && !bound_disabled {
-        Some(ExcursionSpec::collect(text, &meta.rbox, &|tok: &str| resolve_role_short(tok))?)
+        Some(ExcursionSpec::collect(
+            text,
+            &meta.rbox,
+            &|tok: &str| resolve_role_short(tok),
+            &expand_tok,
+        )?)
     } else {
         None
     };
@@ -1243,10 +1212,11 @@ pub(super) fn from_exported_model(
     // Fast path for `--values` without `--different`: when the ontology has no
     // `ObjectHasValue`, `ObjectOneOf`, or `ObjectHasSelf` constructs that could
     // derive new role edges between named individuals during clause saturation,
-    // and every named-individual edge in `edge_set` and every anonymous-excursion
+    // no model element merges individuals whose equality is unproved, and every
+    // named-individual edge in `edge_set` and every anonymous-excursion
     // candidate is already in `proved_edge_set`, `proved_edge_set` and
     // `edge_set` are already final on `0..n_elems`.
-    let has_elided_func_hazard = raw.abox_elided && {
+    let has_elided_func_hazard = reconstructed && {
         if crate::frontend::sexpr::has_any_keyword_call(
             text,
             &["ObjectMaxCardinality", "ObjectExactCardinality", "ObjectMinCardinality"],
@@ -1288,15 +1258,67 @@ pub(super) fn from_exported_model(
             collision
         }
     };
+    let has_fenced_rbox = meta.rbox.iter().any(|row| {
+        if row.first().map(String::as_str) != Some("fenced") {
+            return false;
+        }
+        match row.get(1).map(String::as_str) {
+            Some(
+                "reflexivity"
+                | "reflexive"
+                | "symmetric-role"
+                | "irreflexivity"
+                | "complex-domain"
+                | "complex-range"
+                | "inverse-functional"
+                | "role-constraint",
+            ) => false,
+            Some("inverse-role") => !row
+                .get(2)
+                .is_some_and(|d| d.starts_with("domain of ") || d.starts_with("range of ")),
+            _ => true,
+        }
+    });
+    // Exact `--values` fast path (`!different_requested`):
+    // - When `reconstructed`: requires no `ObjectHasValue`/`ObjectOneOf`/`ObjectHasSelf`,
+    //   no elided-functionality hazard, `excursion_ok`, `fresh_inds.is_empty()`, and
+    //   every edge in `edge_set` already in `proved_edge_set`.
+    // - When `!reconstructed` (genuine exported model `M`): requires
+    //   `active_blocked.is_empty()` (no unravelling of any kind — `M` itself is a
+    //   complete finite RBox-closed model of `O`), no non-tautological builtin object
+    //   property, no fenced role-chain, no `ObjectHasValue`/`ObjectHasSelf`,
+    //   `fresh_inds.is_empty()`, every named-to-named edge in `edge_set` already in
+    //   `proved_edge_set`, and no unproved element merge touching any named edge.
+    //   Soundness: emitted rows come solely from `proved_edge_set` over proved
+    //   `same_comp` classes. Completeness: any entailed `r(a, b)` must hold in the
+    //   finite model `M`, hence lies in `edge_set` and therefore in `proved_edge_set`.
+    //   Whenever `active_blocked` is non-empty on `!reconstructed`, we decline the
+    //   fast path and fall through to `saturate_horn_in_place` + exact blocked-
+    //   component unravelling isolation below (a53 BLOCKER-01 & BLOCKER-02).
+    let fast_val_kws: &[&str] = if reconstructed {
+        &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"]
+    } else {
+        &["ObjectHasValue", "ObjectHasSelf"]
+    };
+    #[cfg(debug_assertions)]
+    let mut debug_fast_values_plan: Option<ModelAboxPlan> = None;
     if !different_requested
         && !has_elided_func_hazard
-        && !crate::frontend::sexpr::has_any_keyword_call(
-            text,
-            &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"],
-        )
-        && edge_set
-            .iter()
-            .all(|e| e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e))
+        && !has_nontaut_builtin_obj_prop
+        && !has_fenced_rbox
+        && (reconstructed || active_blocked.is_empty())
+        && !crate::frontend::sexpr::has_any_keyword_call(text, fast_val_kws)
+        && edge_set.iter().all(|e| {
+            if reconstructed {
+                e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e)
+            } else {
+                e.0 >= n_elems
+                    || e.2 >= n_elems
+                    || elem_inds[e.0].is_empty()
+                    || elem_inds[e.2].is_empty()
+                    || proved_edge_set.contains(e)
+            }
+        })
         && excursion_ok
         && fresh_inds.is_empty()
     {
@@ -1321,36 +1343,86 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        let mut plan = ModelAboxPlan::default();
-        if values_requested {
-            for (u, r, v) in &proved_edge_set {
-                if *u >= n_elems || *v >= n_elems {
-                    continue;
-                }
-                let Some(pub_r) = resolve_internal_role_pub(r) else {
-                    continue;
-                };
-                if u != v {
+        // If any named role edge touches an exported model element that merges
+        // individuals whose equality is not proved in `same_comp` (e.g.,
+        // functional/inverse-functional merge without `--realize`, or a
+        // non-entailed disjunctive / max-cardinality choice), do not take the
+        // fast path: emitting `elem_inds[u] x elem_inds[v]` would be unsound on
+        // unproved merges, while skipping `a != b` on `u == v` without residual
+        // probes is incomplete. An unproved merge on an element with NO named
+        // edges in `edge_set`/`proved_edge_set` (e.g., `FNS-H` `ObjectOneOf`
+        // disjunctions) cannot produce or hide any entailed `--values` row.
+        let unproved_merged_elem = |u: usize| -> bool {
+            elem_inds[u].len() > 1 && {
+                let c0 = same_comp.get(elem_inds[u][0].as_str());
+                elem_inds[u][1..]
+                    .iter()
+                    .any(|ind| same_comp.get(ind.as_str()) != c0)
+            }
+        };
+        let has_unproved_edge_merge = edge_set
+            .iter()
+            .chain(proved_edge_set.iter())
+            .any(|&(u, _, v)| {
+                u < n_elems
+                    && v < n_elems
+                    && !elem_inds[u].is_empty()
+                    && !elem_inds[v].is_empty()
+                    && (unproved_merged_elem(u) || unproved_merged_elem(v))
+            });
+        if !has_unproved_edge_merge {
+            let mut plan = ModelAboxPlan::default();
+            if values_requested {
+                for (u, r, v) in &proved_edge_set {
+                    if *u >= n_elems || *v >= n_elems {
+                        continue;
+                    }
+                    let Some(pub_r) = resolve_internal_role_pub(r) else {
+                        continue;
+                    };
                     for a in &elem_inds[*u] {
                         for b in &elem_inds[*v] {
                             plan.proved_values
                                 .insert([pub_r.clone(), a.clone(), b.clone()]);
                         }
                     }
+                }
+            }
+            #[cfg(not(debug_assertions))]
+            return Some(plan);
+            #[cfg(debug_assertions)]
+            {
+                if n_elems <= 512 {
+                    debug_fast_values_plan = Some(plan);
                 } else {
-                    for a in &elem_inds[*u] {
-                        for b in &elem_inds[*u] {
-                            if a == b || same_comp.get(a.as_str()) == same_comp.get(b.as_str()) {
-                                plan.proved_values
-                                    .insert([pub_r.clone(), a.clone(), b.clone()]);
-                            }
+                    return Some(plan);
+                }
+            }
+        }
+    }
+
+    let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
+    for [sub, sup] in &classification.subsumptions {
+        if !meta.synthetic.classes.contains(sub.as_str())
+            && !meta.synthetic.classes.contains(sup.as_str())
+        {
+            subs_map.entry(sub.clone()).or_default().push(sup.clone());
+        }
+    }
+    let close_elem_classes = |classes: &mut [HashSet<String>]| {
+        for set in classes.iter_mut() {
+            let mut stack: Vec<String> = set.iter().cloned().collect();
+            while let Some(c) = stack.pop() {
+                if let Some(sups) = subs_map.get(&c) {
+                    for sup in sups {
+                        if set.insert(sup.clone()) {
+                            stack.push(sup.clone());
                         }
                     }
                 }
             }
         }
-        return Some(plan);
-    }
+    };
 
     // Parse normalized DL-clauses of `text` to run Horn saturation on merged
     // individual pairs `M_0 / (u = v)`.
@@ -1943,15 +2015,24 @@ pub(super) fn from_exported_model(
                             target: JTerm::Var { name: t },
                         } if s == t => {
                             let (rs, _) = canon_role(role);
-                            if b_concepts.is_empty() || b_concepts == [OWL_THING_IRI] {
+                            let mut body_clean: Vec<String> = b_concepts
+                                .into_iter()
+                                .filter(|c| c != OWL_THING_IRI)
+                                .collect();
+                            body_clean.sort();
+                            body_clean.dedup();
+                            if body_clean.is_empty()
+                                || body_clean
+                                    == [crate::frontend::sorts::OBJECT_SORT.to_string()]
+                            {
                                 for u in 0..n_elems {
-                                    edge_set.insert((u, rs.clone(), u));
-                                    proved_edge_set.insert((u, rs.clone(), u));
+                                    if !data_value_elem[u] {
+                                        edge_set.insert((u, rs.clone(), u));
+                                        proved_edge_set.insert((u, rs.clone(), u));
+                                    }
                                 }
                             } else {
-                                for bc in &b_concepts {
-                                    class_has_self.push((bc.clone(), rs.clone()));
-                                }
+                                class_has_self.push((body_clean, rs));
                             }
                             continue;
                         }
@@ -2162,7 +2243,7 @@ pub(super) fn from_exported_model(
 
         // Multi-role body clauses: functionality / at-most-N / disjoint / asymmetric / chain
         if body_roles.len() >= 2 {
-            // Disjoint / asymmetric 2-role clash: `[r1(x, y), r2(x, y)] -> []` or `[r(x, y), r(y, x)] -> []`
+            // Disjoint / asymmetric 2-role clash: `[r1(x, y), r2(x, y)] -> []` or `[r1(x, y), r2(y, x)] -> []`
             if body_roles.len() == 2 && body.len() == 2 && head.is_empty() {
                 let (r1, s1, t1) = body_roles[0];
                 let (r2, s2, t2) = body_roles[1];
@@ -2171,10 +2252,24 @@ pub(super) fn from_exported_model(
                 let (x1, y1) = if inv1 { (t1, s1) } else { (s1, t1) };
                 let (x2, y2) = if inv2 { (t2, s2) } else { (s2, t2) };
                 if x1 == x2 && y1 == y2 {
-                    disjoint_role_groups.push(vec![rs1, rs2]);
+                    insert_disjoint_role_pair(
+                        &mut disjoint_role_pairs,
+                        &mut asym_roles,
+                        rs1,
+                        false,
+                        rs2,
+                        false,
+                    );
                     continue;
-                } else if x1 == y2 && y1 == x2 && rs1 == rs2 {
-                    asym_roles.insert(rs1);
+                } else if x1 == y2 && y1 == x2 {
+                    insert_disjoint_role_pair(
+                        &mut disjoint_role_pairs,
+                        &mut asym_roles,
+                        rs1,
+                        false,
+                        rs2,
+                        true,
+                    );
                     continue;
                 }
             }
@@ -2202,39 +2297,78 @@ pub(super) fn from_exported_model(
             if norm_roles.iter().all(|(r, _, _)| r == first_r)
                 && !head.is_empty()
                 && head.iter().all(|a| matches!(a, JAtom::Eq { .. }))
+                && body
+                    .iter()
+                    .all(|a| matches!(a, JAtom::Role { .. } | JAtom::Concept { .. }))
             {
                 let shared_src = norm_roles.iter().all(|(_, s, _)| *s == norm_roles[0].1);
                 let shared_tgt = norm_roles.iter().all(|(_, _, t)| *t == norm_roles[0].2);
-                if shared_src || shared_tgt {
+                if shared_src ^ shared_tgt {
                     let center = if shared_src {
                         norm_roles[0].1
                     } else {
                         norm_roles[0].2
                     };
-                    let mut body_x = Vec::new();
-                    let mut body_y = Vec::new();
-                    for a in &body {
-                        if let JAtom::Concept { concept, term } = a {
-                            let cc = canon_concept(concept);
-                            if cc == OWL_THING_IRI {
-                                continue;
-                            }
-                            if term == center {
-                                body_x.push(cc);
-                            } else if !body_y.contains(&cc) {
-                                body_y.push(cc);
+                    let targets: Vec<&JTerm> = norm_roles
+                        .iter()
+                        .map(|(_, s, t)| if shared_src { *t } else { *s })
+                        .collect();
+                    let targets_distinct_vars = targets
+                        .iter()
+                        .all(|t| matches!(t, JTerm::Var { .. }) && *t != center)
+                        && (0..targets.len())
+                            .all(|i| ((i + 1)..targets.len()).all(|j| targets[i] != targets[j]));
+                    let head_eq_on_targets = head.iter().all(|a| match a {
+                        JAtom::Eq { left, right } => {
+                            left != right
+                                && targets.contains(&left)
+                                && targets.contains(&right)
+                        }
+                        _ => false,
+                    });
+                    if targets_distinct_vars && head_eq_on_targets {
+                        let mut body_x = Vec::new();
+                        let mut target_concepts: Vec<HashSet<String>> =
+                            vec![HashSet::new(); targets.len()];
+                        let mut body_ok = true;
+                        for a in &body {
+                            if let JAtom::Concept { concept, term } = a {
+                                let cc = canon_concept(concept);
+                                if cc == OWL_THING_IRI {
+                                    continue;
+                                }
+                                if term == center {
+                                    if !body_x.contains(&cc) {
+                                        body_x.push(cc);
+                                    }
+                                } else if let Some(pos) = targets.iter().position(|t| *t == term) {
+                                    target_concepts[pos].insert(cc);
+                                } else {
+                                    body_ok = false;
+                                    break;
+                                }
                             }
                         }
+                        if body_ok
+                            && target_concepts
+                                .iter()
+                                .skip(1)
+                                .all(|s| s == &target_concepts[0])
+                        {
+                            let mut body_y: Vec<String> =
+                                target_concepts[0].iter().cloned().collect();
+                            body_y.sort();
+                            let max_n = body_roles.len() - 1;
+                            qual_func_rules.push(QualFuncRule {
+                                role: first_r.clone(),
+                                inv: !shared_src,
+                                max_n,
+                                body_x,
+                                body_y,
+                            });
+                            continue;
+                        }
                     }
-                    let max_n = body_roles.len() - 1;
-                    qual_func_rules.push(QualFuncRule {
-                        role: first_r.clone(),
-                        inv: !shared_src,
-                        max_n,
-                        body_x,
-                        body_y,
-                    });
-                    continue;
                 }
             }
         }
@@ -2315,10 +2449,12 @@ pub(super) fn from_exported_model(
             .push(idx);
     }
     let mut skolem_by_trigger: HashMap<String, Vec<usize>> = HashMap::new();
-    let mut empty_body_skolem: Vec<usize> = Vec::new();
     for (idx, (_, grp)) in skolem_vec.iter().enumerate() {
         if grp.body.is_empty() {
-            empty_body_skolem.push(idx);
+            // `ofn_to_clauses_for_classifier` emits every Skolem clause with a
+            // definer/guard/nominal body; fail closed via `has_unhandled_clause`
+            // if a future frontend ever emits an unguarded Skolem clause.
+            has_unhandled_clause = true;
         } else {
             skolem_by_trigger
                 .entry(grp.body[0].clone())
@@ -2334,7 +2470,7 @@ pub(super) fn from_exported_model(
             .push(idx);
     }
 
-    let has_horn_merges = raw.abox_elided
+    let has_horn_merges = reconstructed
         && (!func_obj_roles.is_empty()
             || !inv_func_obj_roles.is_empty()
             || qual_func_rules.iter().any(|qf| qf.max_n == 1)
@@ -2441,9 +2577,13 @@ pub(super) fn from_exported_model(
                         }
                     }
                 }
-                for (c_iri, r_short) in &class_has_self {
-                    if classes[u].contains(c_iri) && edges.insert((u, r_short.clone(), u)) {
-                        changed = true;
+                if !classes[u].contains(crate::frontend::sorts::DATA_SORT) {
+                    for (body, r_short) in &class_has_self {
+                        if body.iter().all(|b| classes[u].contains(b))
+                            && edges.insert((u, r_short.clone(), u))
+                        {
+                            changed = true;
+                        }
                     }
                 }
                 for &idx in &empty_body_hv_rules {
@@ -2485,6 +2625,9 @@ pub(super) fn from_exported_model(
                 let Some(indices) = role_rules_by_role.get(r) else {
                     continue;
                 };
+                if u == v && classes[u].contains(crate::frontend::sorts::DATA_SORT) {
+                    continue;
+                }
                 for &idx in indices {
                     let rr = &role_rules[idx];
                     if rr.self_only && u != v {
@@ -2824,6 +2967,10 @@ pub(super) fn from_exported_model(
         if std::env::var_os("KM_TIMING").is_some() {
             eprintln!("KM_TIMING abox_rows: Horn saturation hit its guard bound; plan declined");
         }
+        #[cfg(debug_assertions)]
+        if let Some(fast_plan) = debug_fast_values_plan.take() {
+            return Some(fast_plan);
+        }
         return None;
     }
     if unrepresented_named_merge.get() {
@@ -2884,6 +3031,7 @@ pub(super) fn from_exported_model(
                         .any(|ind| same_comp.get(ind.as_str()) != c0)
                 }
             });
+        let mut unmerged_plan_ok = true;
         if has_non_horn_elem_merge {
             let raw_elided = super::model_export::RawModel {
                 route: raw.route,
@@ -2900,6 +3048,7 @@ pub(super) fn from_exported_model(
                 extra_values: raw.extra_values.clone(),
                 base_labels: Vec::new(),
                 base_edges: Vec::new(),
+                base_blocked: Vec::new(),
                 abox_elided: true,
             };
             if let Some(unmerged_plan) = from_exported_model(
@@ -2914,6 +3063,8 @@ pub(super) fn from_exported_model(
                 meta,
             ) {
                 plan.proved_values = unmerged_plan.proved_values;
+            } else {
+                unmerged_plan_ok = false;
             }
         } else {
             for (u, r, v) in &proved_edge_set {
@@ -3054,6 +3205,237 @@ pub(super) fn from_exported_model(
                 }
             }
         }
+        // On a genuine exported model (`!reconstructed`), handle non-tautological
+        // builtin properties, fenced chains, and unravelling of `active_blocked`:
+        // 1. Non-tautological `owl:topObjectProperty`/`owl:bottomObjectProperty`
+        //    or fenced role-chains decline the plan (exact probes answer).
+        // 2. If any `(b, blk) ∈ active_blocked` is out-of-bounds, represents an
+        //    external blocker outside `base_comp` (`b == blk`), or involves a
+        //    named element directly, decline the plan.
+        // 3. Otherwise (every blocked node and blocker is an internal anonymous
+        //    element), any named-to-named pair `(a, r, c)` in the unravelled
+        //    model `U(M)` that is absent from `edge_set` must arise from a
+        //    composite RBox derivation (`transitive`/`chain`/`chain-n`), whose
+        //    leaf premises lie in `comp_body_roles` (composite LHS roles closed
+        //    downward along `subrole` and both ways along `inverse`) and whose
+        //    conclusions lie in `comp_derived_roles` (composite heads reachable
+        //    from roles present in that blocked component, closed upward along
+        //    `subrole` and both ways along `inverse`). Any such derivation
+        //    projects to an undirected walk in `G_comp` (`comp_body_roles` edges
+        //    plus undirected `{b, blk}` blocking edges) connecting `a`, `c`, and
+        //    at least one blocked node. Queue every unproved `(a, r, c)` with
+        //    `r ∈ comp_derived_roles` inside every blocked connected component
+        //    of `G_comp` for exact residual probes (covers arbitrary hop depth
+        //    and both incoming/outgoing directions without pulling in unrelated
+        //    siblings under a shared non-composite super-property).
+        if !reconstructed && !bound_disabled {
+            if has_nontaut_builtin_obj_prop || has_fenced_rbox {
+                return None;
+            }
+            if !active_blocked.is_empty() {
+                if active_blocked.iter().any(|&(b, blk)| {
+                    b >= n_elems
+                        || blk >= n_elems
+                        || b == blk
+                        || !elem_inds[b].is_empty()
+                        || !elem_inds[blk].is_empty()
+                }) {
+                    return None;
+                }
+                fn strip_inv(r: &str) -> &str {
+                    r.strip_prefix("__inv__").unwrap_or(r)
+                }
+                let mut comp_body_roles: HashSet<String> = HashSet::new();
+                for row in &meta.rbox {
+                    match row.first().map(String::as_str) {
+                        Some("transitive") if row.len() >= 2 => {
+                            comp_body_roles.insert(strip_inv(&row[1]).to_string());
+                        }
+                        Some("chain") if row.len() >= 4 => {
+                            comp_body_roles.insert(strip_inv(&row[1]).to_string());
+                            comp_body_roles.insert(strip_inv(&row[2]).to_string());
+                        }
+                        Some("chain-n") if row.len() >= 3 => {
+                            for tok in &row[2..] {
+                                comp_body_roles.insert(strip_inv(tok).to_string());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if !comp_body_roles.is_empty() {
+                    loop {
+                        let before = comp_body_roles.len();
+                        for row in &meta.rbox {
+                            match row.first().map(String::as_str) {
+                                Some("subrole" | "sub-role") if row.len() >= 3 => {
+                                    let sub = strip_inv(&row[1]);
+                                    let sup = strip_inv(&row[2]);
+                                    if comp_body_roles.contains(sup) {
+                                        comp_body_roles.insert(sub.to_string());
+                                    }
+                                }
+                                Some("inverse") if row.len() >= 3 => {
+                                    let r1 = strip_inv(&row[1]);
+                                    let r2 = strip_inv(&row[2]);
+                                    if comp_body_roles.contains(r1)
+                                        || comp_body_roles.contains(r2)
+                                    {
+                                        comp_body_roles.insert(r1.to_string());
+                                        comp_body_roles.insert(r2.to_string());
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if comp_body_roles.len() == before {
+                            break;
+                        }
+                    }
+                    let mut adj: Vec<Vec<(usize, &str)>> = vec![Vec::new(); n_total_elems];
+                    for &(u, ref r, v) in &edge_set {
+                        let base_r = strip_inv(r.as_str());
+                        if u < n_total_elems
+                            && v < n_total_elems
+                            && comp_body_roles.contains(base_r)
+                        {
+                            adj[u].push((v, base_r));
+                            adj[v].push((u, base_r));
+                        }
+                    }
+                    for &(b, blk) in active_blocked {
+                        adj[b].push((blk, ""));
+                        adj[blk].push((b, ""));
+                    }
+                    let mut seen = vec![false; n_total_elems];
+                    for &(b_start, _) in active_blocked {
+                        if seen[b_start] {
+                            continue;
+                        }
+                        let mut comp_named: Vec<usize> = Vec::new();
+                        let mut comp_active_roles: HashSet<String> = HashSet::new();
+                        let mut stack = vec![b_start];
+                        seen[b_start] = true;
+                        while let Some(cur) = stack.pop() {
+                            if cur < n_elems {
+                                for ind in &elem_inds[cur] {
+                                    if let Some(&idx) = pub_ind_to_idx.get(ind) {
+                                        comp_named.push(idx);
+                                    }
+                                }
+                            }
+                            for &(nb, r_tok) in &adj[cur] {
+                                if !r_tok.is_empty() {
+                                    comp_active_roles.insert(r_tok.to_string());
+                                }
+                                if !seen[nb] {
+                                    seen[nb] = true;
+                                    stack.push(nb);
+                                }
+                            }
+                        }
+                        if comp_named.is_empty() || comp_active_roles.is_empty() {
+                            continue;
+                        }
+                        let mut comp_derived_roles: HashSet<String> = HashSet::new();
+                        loop {
+                            let before_a = comp_active_roles.len();
+                            let before_d = comp_derived_roles.len();
+                            for row in &meta.rbox {
+                                match row.first().map(String::as_str) {
+                                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                                        let sub = strip_inv(&row[1]);
+                                        let sup = strip_inv(&row[2]);
+                                        if comp_active_roles.contains(sub) {
+                                            comp_active_roles.insert(sup.to_string());
+                                        }
+                                        if comp_derived_roles.contains(sub) {
+                                            comp_derived_roles.insert(sup.to_string());
+                                        }
+                                    }
+                                    Some("inverse") if row.len() >= 3 => {
+                                        let r1 = strip_inv(&row[1]);
+                                        let r2 = strip_inv(&row[2]);
+                                        if comp_active_roles.contains(r1)
+                                            || comp_active_roles.contains(r2)
+                                        {
+                                            comp_active_roles.insert(r1.to_string());
+                                            comp_active_roles.insert(r2.to_string());
+                                        }
+                                        if comp_derived_roles.contains(r1)
+                                            || comp_derived_roles.contains(r2)
+                                        {
+                                            comp_derived_roles.insert(r1.to_string());
+                                            comp_derived_roles.insert(r2.to_string());
+                                        }
+                                    }
+                                    Some("transitive") if row.len() >= 2 => {
+                                        let t = strip_inv(&row[1]);
+                                        if comp_active_roles.contains(t) {
+                                            comp_derived_roles.insert(t.to_string());
+                                        }
+                                    }
+                                    Some("chain") if row.len() >= 4 => {
+                                        let r1 = strip_inv(&row[1]);
+                                        let r2 = strip_inv(&row[2]);
+                                        let head = strip_inv(&row[3]);
+                                        if comp_active_roles.contains(r1)
+                                            || comp_active_roles.contains(r2)
+                                        {
+                                            comp_active_roles.insert(head.to_string());
+                                            comp_derived_roles.insert(head.to_string());
+                                        }
+                                    }
+                                    Some("chain-n") if row.len() >= 3 => {
+                                        let head = strip_inv(&row[1]);
+                                        if row[2..]
+                                            .iter()
+                                            .any(|tok| comp_active_roles.contains(strip_inv(tok)))
+                                        {
+                                            comp_active_roles.insert(head.to_string());
+                                            comp_derived_roles.insert(head.to_string());
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            if comp_active_roles.len() == before_a
+                                && comp_derived_roles.len() == before_d
+                            {
+                                break;
+                            }
+                        }
+                        if comp_derived_roles.is_empty() {
+                            continue;
+                        }
+                        comp_named.sort_unstable();
+                        comp_named.dedup();
+                        for r_short in &comp_derived_roles {
+                            let Some(pub_r) = resolve_internal_role_pub(r_short) else {
+                                continue;
+                            };
+                            let Some(&r_idx) = pub_role_to_idx.get(&pub_r) else {
+                                continue;
+                            };
+                            for &a_idx in &comp_named {
+                                let pa = &pub_individuals[a_idx];
+                                for &b_idx in &comp_named {
+                                    let pb = &pub_individuals[b_idx];
+                                    if !plan.proved_values.contains(&[
+                                        pub_r.clone(),
+                                        pa.clone(),
+                                        pb.clone(),
+                                    ]) {
+                                        plan.residual_value_targets.insert((r_idx, b_idx));
+                                        plan.residual_value_sources.insert(a_idx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Isolated, unconstrained individuals have no VALUE rows at all. An
         // individual `a` that occurs only in its declaration, annotations and
         // `ClassAssertion(A, a)` with named `A` (the set `S_a`) is isolated.
@@ -3096,6 +3478,22 @@ pub(super) fn from_exported_model(
                 inds_used.iter().take(5).map(|&b| individuals[b].as_str()).collect::<Vec<_>>()
             );
         }
+        #[cfg(debug_assertions)]
+        if let Some(fast_plan) = debug_fast_values_plan.take() {
+            if unmerged_plan_ok {
+                debug_assert_eq!(
+                    fast_plan.proved_values, plan.proved_values,
+                    "fast --values plan proved_values disagreed with plain Horn saturation"
+                );
+                debug_assert!(
+                    plan.residual_value_targets.is_empty(),
+                    "fast --values plan skipped non-empty residual_value_targets from plain path: {:?}",
+                    plan.residual_value_targets
+                );
+            }
+            return Some(fast_plan);
+        }
+        let _ = unmerged_plan_ok;
     }
 
     // An element of the exported model that holds several individuals whose
@@ -3231,50 +3629,51 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        if !disjoint_role_groups.is_empty() {
+        if !disjoint_role_pairs.is_empty() {
             let mut edges_by_role: HashMap<&str, Vec<(usize, usize)>> = HashMap::new();
             for &(u, ref r, v) in &proved_edge_set {
                 if u < n_elems && v < n_elems {
                     edges_by_role.entry(r.as_str()).or_default().push((u, v));
                 }
             }
-            for grp in &disjoint_role_groups {
-                for i in 0..grp.len() {
-                    for j in (i + 1)..grp.len() {
-                        let e1 = edges_by_role
-                            .get(grp[i].as_str())
-                            .map(Vec::as_slice)
-                            .unwrap_or(&[]);
-                        let e2 = edges_by_role
-                            .get(grp[j].as_str())
-                            .map(Vec::as_slice)
-                            .unwrap_or(&[]);
-                        // Merging the two named ends that keep the edges
-                        // `p(u1, v1)` and `q(u2, v2)` apart would make them
-                        // one edge of two disjoint properties. A loop at `x`
-                        // with an edge from or to `y` keeps `x` and `y` apart.
-                        for &(u1, v1) in e1 {
-                            for &(u2, v2) in e2 {
-                                if u1 == u2 && v1 != v2 {
-                                    diff.insert(pair_key(v1, v2));
-                                }
-                                if v1 == v2 && u1 != u2 {
-                                    diff.insert(pair_key(u1, u2));
-                                }
-                                if u1 == v2 && v1 == u2 && u1 != v1 {
-                                    diff.insert(pair_key(u1, v1));
-                                }
-                                for ((x, loop_x), (a, b)) in [((u1, v1), (u2, v2)), ((u2, v2), (u1, v1))] {
-                                    if x != loop_x {
-                                        continue;
-                                    }
-                                    if a == x && b != x {
-                                        diff.insert(pair_key(x, b));
-                                    }
-                                    if b == x && a != x {
-                                        diff.insert(pair_key(x, a));
-                                    }
-                                }
+            for (r1, r2, opposite) in &disjoint_role_pairs {
+                let e1 = edges_by_role
+                    .get(r1.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let e2 = edges_by_role
+                    .get(r2.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                // Merging the two named ends that keep the edges `p(u1, v1)`
+                // and `q(u2, v2)` (or `q⁻(v2, u2)` when `opposite`) apart
+                // would make them one edge of two disjoint properties. A loop
+                // at `x` with an edge from or to `y` keeps `x` and `y` apart.
+                for &(u1, v1) in e1 {
+                    for &(u2_raw, v2_raw) in e2 {
+                        let (u2, v2) = if *opposite {
+                            (v2_raw, u2_raw)
+                        } else {
+                            (u2_raw, v2_raw)
+                        };
+                        if u1 == u2 && v1 != v2 {
+                            diff.insert(pair_key(v1, v2));
+                        }
+                        if v1 == v2 && u1 != u2 {
+                            diff.insert(pair_key(u1, u2));
+                        }
+                        if u1 == v2 && v1 == u2 && u1 != v1 {
+                            diff.insert(pair_key(u1, v1));
+                        }
+                        for ((x, loop_x), (a, b)) in [((u1, v1), (u2, v2)), ((u2, v2), (u1, v1))] {
+                            if x != loop_x {
+                                continue;
+                            }
+                            if a == x && b != x {
+                                diff.insert(pair_key(x, b));
+                            }
+                            if b == x && a != x {
+                                diff.insert(pair_key(x, a));
                             }
                         }
                     }
@@ -3589,12 +3988,11 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
-            if !empty_body_hv_rules.is_empty() || !empty_body_skolem.is_empty() {
+            if !empty_body_hv_rules.is_empty() {
                 return PairVerdict::Undecided;
             }
             if !horn_only {
-                let touches_blocked = raw
-                    .blocked
+                let touches_blocked = active_blocked
                     .iter()
                     .any(|&(b, blk)| b == u || b == v || blk == u || blk == v);
                 if has_unhandled_clause || touches_blocked {
@@ -3631,7 +4029,248 @@ pub(super) fn from_exported_model(
                 adj_edges_h[e.2].push(e.clone());
             }
         }
-        let has_trans_or_chain_rbox = meta.rbox.iter().any(|row| row.len() >= 3);
+        // Concept -> `(role_short, inv)` pairs where gaining that concept on `z`
+        // can make `z` match a qualified at-most cardinality filler on a
+        // neighbour connected to `z` by `(role_short, inv)` (OLDER-2).
+        let mut qual_filler_roles: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+        for qf in &qual_func_rules {
+            for b in &qf.body_y {
+                let entry = qual_filler_roles.entry(b.clone()).or_default();
+                let pair = (qf.role.clone(), qf.inv);
+                if !entry.contains(&pair) {
+                    entry.push(pair);
+                }
+            }
+        }
+        add_card_qual_filler_roles(
+            &f_res.cardinalities,
+            &canon_role,
+            &canon_concept,
+            &mut qual_filler_roles,
+        );
+
+        // Precompute incremental RBox closure tables for `test_graph_merge`:
+        // - `one_step_rbox_rows`: unary rules (`subrole`/`inverse`/`symmetric`)
+        //   used to close newly added `extra_edges` in `O(|new_extra|)`.
+        // - `comp_rbox_rows`: composite rules (`transitive`/`chain`/`chain-n`)
+        //   plus upward-closed unary rules on `comp_relevant_roles`.
+        // - `comp_adj_bit_pairs` + `in_bits_*`/`out_bits_*`: exact directional
+        //   joinability check so merging `(keep, drop_el)` triggers composite
+        //   closure ONLY when an incoming `r1`-edge meets an outgoing `r2`-edge
+        //   across the merged pair for some adjacent composite pair `(r1, r2)`.
+        fn base_role_of(r: &str) -> (&str, bool) {
+            if let Some(b) = r.strip_prefix("__inv__") {
+                (b, true)
+            } else {
+                (r, false)
+            }
+        }
+        let has_any_neg_class = elem_neg_classes.iter().any(|s| !s.is_empty());
+        let mut one_step_rbox_rows: Vec<Vec<String>> = Vec::new();
+        let mut comp_body_roles: HashSet<String> = HashSet::new();
+        let mut comp_relevant_roles: HashSet<String> = HashSet::new();
+        let mut comp_adj_dir_pairs: Vec<((String, bool), (String, bool))> = Vec::new();
+        let mut trans_roles: Vec<String> = Vec::new();
+        let mut has_chain_rbox = false;
+        for row in &meta.rbox {
+            match row.first().map(String::as_str) {
+                Some("subrole" | "sub-role") if row.len() >= 3 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("inverse") if row.len() >= 3 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("symmetric-role") if row.len() >= 2 => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("fenced") if row.len() >= 3 && row[1] == "symmetric-role" => {
+                    one_step_rbox_rows.push(row.clone());
+                }
+                Some("transitive") if row.len() >= 2 => {
+                    let (b, _) = base_role_of(&row[1]);
+                    comp_body_roles.insert(b.to_string());
+                    comp_relevant_roles.insert(b.to_string());
+                    comp_adj_dir_pairs.push(((b.to_string(), false), (b.to_string(), false)));
+                    if !trans_roles.iter().any(|x| x == b) {
+                        trans_roles.push(b.to_string());
+                    }
+                }
+                Some("chain") if row.len() >= 4 => {
+                    has_chain_rbox = true;
+                    let (b1, inv1) = base_role_of(&row[1]);
+                    let (b2, inv2) = base_role_of(&row[2]);
+                    let (bs, _) = base_role_of(&row[3]);
+                    comp_body_roles.insert(b1.to_string());
+                    comp_body_roles.insert(b2.to_string());
+                    comp_relevant_roles.insert(b1.to_string());
+                    comp_relevant_roles.insert(b2.to_string());
+                    comp_relevant_roles.insert(bs.to_string());
+                    comp_adj_dir_pairs.push(((b1.to_string(), inv1), (b2.to_string(), inv2)));
+                }
+                Some("chain-n") if row.len() >= 4 => {
+                    has_chain_rbox = true;
+                    let (bs, _) = base_role_of(&row[1]);
+                    comp_relevant_roles.insert(bs.to_string());
+                    let steps = &row[2..];
+                    for step in steps {
+                        let (b, _) = base_role_of(step);
+                        comp_body_roles.insert(b.to_string());
+                        comp_relevant_roles.insert(b.to_string());
+                    }
+                    for w in steps.windows(2) {
+                        let (b1, inv1) = base_role_of(&w[0]);
+                        let (b2, inv2) = base_role_of(&w[1]);
+                        comp_adj_dir_pairs
+                            .push(((b1.to_string(), inv1), (b2.to_string(), inv2)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        loop {
+            let before = comp_relevant_roles.len();
+            for row in &one_step_rbox_rows {
+                match row.first().map(String::as_str) {
+                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                        let (bsub, _) = base_role_of(&row[1]);
+                        let (bsup, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(bsub) {
+                            comp_relevant_roles.insert(bsup.to_string());
+                        }
+                    }
+                    Some("inverse") if row.len() >= 3 => {
+                        let (b1, _) = base_role_of(&row[1]);
+                        let (b2, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b1) || comp_relevant_roles.contains(b2) {
+                            comp_relevant_roles.insert(b1.to_string());
+                            comp_relevant_roles.insert(b2.to_string());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if comp_relevant_roles.len() == before {
+                break;
+            }
+        }
+        let mut comp_rbox_rows: Vec<Vec<String>> = Vec::new();
+        if !comp_adj_dir_pairs.is_empty() {
+            for row in &meta.rbox {
+                match row.first().map(String::as_str) {
+                    Some("transitive") if row.len() >= 2 => comp_rbox_rows.push(row.clone()),
+                    Some("chain" | "chain-n") if row.len() >= 4 => {
+                        comp_rbox_rows.push(row.clone())
+                    }
+                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                        let (bsub, _) = base_role_of(&row[1]);
+                        if comp_relevant_roles.contains(bsub) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("inverse") if row.len() >= 3 => {
+                        let (b1, _) = base_role_of(&row[1]);
+                        let (b2, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b1) || comp_relevant_roles.contains(b2) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("symmetric-role") if row.len() >= 2 => {
+                        let (b, _) = base_role_of(&row[1]);
+                        if comp_relevant_roles.contains(b) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    Some("fenced") if row.len() >= 3 && row[1] == "symmetric-role" => {
+                        let (b, _) = base_role_of(&row[2]);
+                        if comp_relevant_roles.contains(b) {
+                            comp_rbox_rows.push(row.clone());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut comp_dir_bit: HashMap<(String, bool), u64> = HashMap::new();
+        let mut comp_dir_overflow = false;
+        let mut comp_adj_bit_pairs: Vec<(u64, u64)> = Vec::new();
+        for (d1, d2) in &comp_adj_dir_pairs {
+            let mut get_bit = |d: &(String, bool)| -> Option<u64> {
+                if let Some(&b) = comp_dir_bit.get(d) {
+                    return Some(b);
+                }
+                let next = comp_dir_bit.len();
+                if next >= 64 {
+                    comp_dir_overflow = true;
+                    return None;
+                }
+                let bit = 1u64 << next;
+                comp_dir_bit.insert(d.clone(), bit);
+                Some(bit)
+            };
+            if let (Some(b1), Some(b2)) = (get_bit(d1), get_bit(d2)) {
+                if !comp_adj_bit_pairs.contains(&(b1, b2)) {
+                    comp_adj_bit_pairs.push((b1, b2));
+                }
+            }
+        }
+        let trans_role_set: HashSet<String> = trans_roles.iter().cloned().collect();
+        let use_delta_trans = !trans_roles.is_empty() && !has_chain_rbox && !comp_dir_overflow;
+        let trans_role_bits: Vec<(String, u64)> = if use_delta_trans {
+            trans_roles
+                .iter()
+                .filter_map(|t| {
+                    comp_dir_bit
+                        .get(&(t.clone(), false))
+                        .map(|&b| (t.clone(), b))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let build_comp_index = |edges: &HashSet<(usize, String, usize)>| {
+            let mut comp_edges: Vec<(usize, String, usize)> = Vec::new();
+            let mut in_bits: Vec<u64> = vec![0; n_total_elems];
+            let mut out_bits: Vec<u64> = vec![0; n_total_elems];
+            let mut has_comp: Vec<bool> = vec![false; n_total_elems];
+            let mut trans_in: Vec<HashMap<String, Vec<usize>>> = if use_delta_trans {
+                vec![HashMap::new(); n_total_elems]
+            } else {
+                Vec::new()
+            };
+            let mut trans_out: Vec<HashMap<String, Vec<usize>>> = if use_delta_trans {
+                vec![HashMap::new(); n_total_elems]
+            } else {
+                Vec::new()
+            };
+            if !comp_rbox_rows.is_empty() {
+                for &(u, ref r, v) in edges {
+                    if !use_delta_trans && comp_relevant_roles.contains(r.as_str()) {
+                        comp_edges.push((u, r.clone(), v));
+                        has_comp[u] = true;
+                        has_comp[v] = true;
+                    }
+                    if use_delta_trans && trans_role_set.contains(r.as_str()) {
+                        trans_out[u].entry(r.clone()).or_default().push(v);
+                        trans_in[v].entry(r.clone()).or_default().push(u);
+                    }
+                    if !comp_dir_overflow {
+                        if let Some(&b) = comp_dir_bit.get(&(r.clone(), false)) {
+                            out_bits[u] |= b;
+                            in_bits[v] |= b;
+                        }
+                        if let Some(&b) = comp_dir_bit.get(&(r.clone(), true)) {
+                            out_bits[v] |= b;
+                            in_bits[u] |= b;
+                        }
+                    }
+                }
+            }
+            (comp_edges, in_bits, out_bits, has_comp, trans_in, trans_out)
+        };
+        let (comp_base_m, in_bits_m, out_bits_m, has_comp_m, trans_in_m, trans_out_m) =
+            build_comp_index(&edge_set);
+        let (comp_base_h, in_bits_h, out_bits_h, has_comp_h, trans_in_h, trans_out_h) =
+            build_comp_index(&proved_edge_set);
 
         // Full quotient-graph saturation for edge-bearing pairs `(u_init, v_init)`
         let test_graph_merge = |u_init: usize,
@@ -3662,18 +4301,117 @@ pub(super) fn from_exported_model(
             } else {
                 &adj_edges_m
             };
+            let base_comp_edges = if horn_only {
+                &comp_base_h
+            } else {
+                &comp_base_m
+            };
+            let base_in = if horn_only { &in_bits_h } else { &in_bits_m };
+            let base_out = if horn_only { &out_bits_h } else { &out_bits_m };
+            let base_has_comp = if horn_only { &has_comp_h } else { &has_comp_m };
+            let base_trans_in = if horn_only { &trans_in_h } else { &trans_in_m };
+            let base_trans_out = if horn_only { &trans_out_h } else { &trans_out_m };
 
             // Copy-on-write element concept sets: only modified elements are cloned
             let mut c_overrides: HashMap<usize, HashSet<String>> = HashMap::new();
             let mut dirty_elems: HashSet<usize> = HashSet::new();
             let mut all_dirty_elems: HashSet<usize> = HashSet::new();
+            let dirty_qual_predecessors = |el: usize,
+                                           added_concept: &str,
+                                           uf: &mut [usize],
+                                           class_members: &HashMap<usize, Vec<usize>>,
+                                           extra_edges: &HashSet<(usize, String, usize)>,
+                                           all_dirty: &mut HashSet<usize>| {
+                let Some(role_specs) = qual_filler_roles.get(added_concept) else {
+                    return;
+                };
+                let root = find(uf, el);
+                let single = [root];
+                let members: &[usize] = class_members
+                    .get(&root)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&single);
+                for &(ref q_role, q_inv) in role_specs {
+                    for &m in members {
+                        for &(s, ref r, t) in &base_adj[m] {
+                            if r != q_role {
+                                continue;
+                            }
+                            let rs = find(uf, s);
+                            let rt = find(uf, t);
+                            let owner = if q_inv {
+                                if rs == root { Some(rt) } else { None }
+                            } else if rt == root {
+                                Some(rs)
+                            } else {
+                                None
+                            };
+                            if let Some(nb) = owner {
+                                all_dirty.insert(nb);
+                                if let Some(nb_members) = class_members.get(&nb) {
+                                    for &nm in nb_members {
+                                        all_dirty.insert(nm);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    for &(s, ref r, t) in extra_edges {
+                        if r != q_role {
+                            continue;
+                        }
+                        let rs = find(uf, s);
+                        let rt = find(uf, t);
+                        let owner = if q_inv {
+                            if rs == root { Some(rt) } else { None }
+                        } else if rt == root {
+                            Some(rs)
+                        } else {
+                            None
+                        };
+                        if let Some(nb) = owner {
+                            all_dirty.insert(nb);
+                            if let Some(nb_members) = class_members.get(&nb) {
+                                for &nm in nb_members {
+                                    all_dirty.insert(nm);
+                                }
+                            }
+                        }
+                    }
+                }
+            };
             let mut extra_edges: HashSet<(usize, String, usize)> = HashSet::new();
-            let mut full_e_set: Option<HashSet<(usize, String, usize)>> = None;
+            let mut cur_in: HashMap<usize, u64> = HashMap::new();
+            let mut cur_out: HashMap<usize, u64> = HashMap::new();
+            let mut delta_trans_queue: Vec<(usize, String, usize)> = Vec::new();
+            let mut extra_trans_in: HashMap<(usize, String), Vec<usize>> = HashMap::new();
+            let mut extra_trans_out: HashMap<(usize, String), Vec<usize>> = HashMap::new();
+            let record_edge_bits = |u: usize,
+                                    r: &str,
+                                    v: usize,
+                                    cur_in: &mut HashMap<usize, u64>,
+                                    cur_out: &mut HashMap<usize, u64>| {
+                if comp_rbox_rows.is_empty() || comp_dir_overflow {
+                    return;
+                }
+                if let Some(&b) = comp_dir_bit.get(&(r.to_string(), false)) {
+                    let e_out = cur_out.entry(u).or_insert_with(|| base_out[u]);
+                    *e_out |= b;
+                    let e_in = cur_in.entry(v).or_insert_with(|| base_in[v]);
+                    *e_in |= b;
+                }
+                if let Some(&b) = comp_dir_bit.get(&(r.to_string(), true)) {
+                    let e_out = cur_out.entry(v).or_insert_with(|| base_out[v]);
+                    *e_out |= b;
+                    let e_in = cur_in.entry(u).or_insert_with(|| base_in[u]);
+                    *e_in |= b;
+                }
+            };
 
             let mut merge_queue: Vec<(usize, usize)> = vec![(u_init, v_init)];
             // Members of each union-find class with more than one element.
             let mut class_members: HashMap<usize, Vec<usize>> = HashMap::new();
-            let mut elem_has_non_refl: Vec<bool> = has_non_refl_edge.clone();
+            let mut pending_comp_close = false;
             // Roots whose class contains an individual of `restricted_data_elem`.
             let mut restricted_roots: HashSet<usize> = HashSet::new();
             let mut merged_restricted_data = false;
@@ -3684,8 +4422,8 @@ pub(super) fn from_exported_model(
             // is now `Undecided` and goes to the exact residual probe.
             let mut saturated = false;
             for _step in 0..GRAPH_MERGE_MAX_STEPS {
-                let mut any_merged = false;
-                let mut need_rbox_reclose = false;
+                let mut need_comp_close = pending_comp_close;
+                pending_comp_close = false;
                 while let Some((a, b)) = merge_queue.pop() {
                     let ra = find(&mut uf, a);
                     let rb = find(&mut uf, b);
@@ -3707,9 +4445,6 @@ pub(super) fn from_exported_model(
                                 || func_data_conflict_pairs.contains(&pair_key(x, y))
                         })
                     });
-                    let mut joined = mk;
-                    joined.extend(md);
-                    class_members.insert(keep, joined);
                     // A merge also joins two successors of each neighbour, so
                     // the neighbours face the Skolem inequality test below
                     // (`≥ 2 s.C` at `a0` with `C ⊑ {a1, a3}` keeps `a1` and
@@ -3717,6 +4452,8 @@ pub(super) fn from_exported_model(
                     for &(s, _, t) in base_adj[keep].iter().chain(base_adj[drop_el].iter()) {
                         all_dirty_elems.insert(s);
                         all_dirty_elems.insert(t);
+                        all_dirty_elems.insert(find(&mut uf, s));
+                        all_dirty_elems.insert(find(&mut uf, t));
                     }
                     if proved_apart {
                         return if horn_only {
@@ -3725,34 +4462,141 @@ pub(super) fn from_exported_model(
                             PairVerdict::Undecided
                         };
                     }
-                    let nr_k = elem_has_non_refl[keep];
-                    let nr_d = elem_has_non_refl[drop_el];
-                    if nr_k && nr_d {
-                        need_rbox_reclose = true;
-                    } else if nr_k && !nr_d {
-                        if base_adj[drop_el]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(keep, r.clone(), keep)))
-                        {
-                            need_rbox_reclose = true;
+                    if !comp_rbox_rows.is_empty() {
+                        if use_delta_trans {
+                            let in_k = cur_in.get(&keep).copied().unwrap_or(base_in[keep]);
+                            let out_k = cur_out.get(&keep).copied().unwrap_or(base_out[keep]);
+                            let in_d = cur_in.remove(&drop_el).unwrap_or(base_in[drop_el]);
+                            let out_d = cur_out.remove(&drop_el).unwrap_or(base_out[drop_el]);
+                            if (in_k != 0 && out_d != 0) || (in_d != 0 && out_k != 0) {
+                                for &(ref t_role, bit) in &trans_role_bits {
+                                    if (in_k & bit) != 0 && (out_d & bit) != 0 {
+                                        let mut ins: Vec<usize> = Vec::new();
+                                        for &m in &mk {
+                                            if let Some(v) = base_trans_in[m].get(t_role) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_in.get(&(m, t_role.clone())) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                        }
+                                        ins.sort_unstable();
+                                        ins.dedup();
+                                        let mut outs: Vec<usize> = Vec::new();
+                                        for &m in &md {
+                                            if let Some(v) = base_trans_out[m].get(t_role) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_out.get(&(m, t_role.clone())) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                        }
+                                        outs.sort_unstable();
+                                        outs.dedup();
+                                        for &x in &ins {
+                                            for &y in &outs {
+                                                delta_trans_queue.push((x, t_role.clone(), y));
+                                            }
+                                        }
+                                        if !ins.is_empty() && !outs.is_empty() {
+                                            need_comp_close = true;
+                                        }
+                                    }
+                                    if (in_d & bit) != 0 && (out_k & bit) != 0 {
+                                        let mut ins: Vec<usize> = Vec::new();
+                                        for &m in &md {
+                                            if let Some(v) = base_trans_in[m].get(t_role) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_in.get(&(m, t_role.clone())) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                        }
+                                        ins.sort_unstable();
+                                        ins.dedup();
+                                        let mut outs: Vec<usize> = Vec::new();
+                                        for &m in &mk {
+                                            if let Some(v) = base_trans_out[m].get(t_role) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_out.get(&(m, t_role.clone())) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                        }
+                                        outs.sort_unstable();
+                                        outs.dedup();
+                                        for &x in &ins {
+                                            for &y in &outs {
+                                                delta_trans_queue.push((x, t_role.clone(), y));
+                                            }
+                                        }
+                                        if !ins.is_empty() && !outs.is_empty() {
+                                            need_comp_close = true;
+                                        }
+                                    }
+                                }
+                            }
+                            let merged_in = in_k | in_d;
+                            let merged_out = out_k | out_d;
+                            if merged_in != base_in[keep] {
+                                cur_in.insert(keep, merged_in);
+                            }
+                            if merged_out != base_out[keep] {
+                                cur_out.insert(keep, merged_out);
+                            }
+                        } else if comp_dir_overflow {
+                            if base_has_comp[keep]
+                                || base_has_comp[drop_el]
+                                || !extra_edges.is_empty()
+                            {
+                                need_comp_close = true;
+                            }
+                        } else {
+                            let in_k = cur_in.get(&keep).copied().unwrap_or(base_in[keep]);
+                            let out_k = cur_out.get(&keep).copied().unwrap_or(base_out[keep]);
+                            let in_d = cur_in.remove(&drop_el).unwrap_or(base_in[drop_el]);
+                            let out_d = cur_out.remove(&drop_el).unwrap_or(base_out[drop_el]);
+                            if !need_comp_close
+                                && ((in_k != 0 && out_d != 0) || (in_d != 0 && out_k != 0))
+                            {
+                                for &(b1, b2) in &comp_adj_bit_pairs {
+                                    if ((in_k & b1) != 0 && (out_d & b2) != 0)
+                                        || ((in_d & b1) != 0 && (out_k & b2) != 0)
+                                    {
+                                        need_comp_close = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            let merged_in = in_k | in_d;
+                            let merged_out = out_k | out_d;
+                            if merged_in != base_in[keep] {
+                                cur_in.insert(keep, merged_in);
+                            }
+                            if merged_out != base_out[keep] {
+                                cur_out.insert(keep, merged_out);
+                            }
                         }
-                    } else if !nr_k && nr_d {
-                        if base_adj[keep]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(drop_el, r.clone(), drop_el)))
-                        {
-                            need_rbox_reclose = true;
-                        }
-                        elem_has_non_refl[keep] = true;
-                    } else if base_adj[drop_el]
-                        .iter()
-                        .any(|(_, r, _)| !base_e.contains(&(keep, r.clone(), keep)))
-                        && base_adj[keep]
-                            .iter()
-                            .any(|(_, r, _)| !base_e.contains(&(drop_el, r.clone(), drop_el)))
-                    {
-                        need_rbox_reclose = true;
                     }
+                    let mut joined = mk;
+                    joined.extend(md);
+                    class_members.insert(keep, joined);
                     let restricted = |x: usize, roots: &HashSet<usize>| {
                         (x < n_elems && restricted_data_elem[x]) || roots.contains(&x)
                     };
@@ -3771,81 +4615,188 @@ pub(super) fn from_exported_model(
                     dirty_elems.insert(keep);
                     all_dirty_elems.insert(keep);
                     all_dirty_elems.insert(drop_el);
-                    for &(s, _, t) in &base_adj[drop_el] {
-                        all_dirty_elems.insert(s);
-                        all_dirty_elems.insert(t);
-                    }
-                    for &(s, _, t) in &base_adj[keep] {
-                        all_dirty_elems.insert(s);
-                        all_dirty_elems.insert(t);
-                    }
-                    any_merged = true;
                 }
 
-                // Collect active edges touching dirty elements (or full e_set if RBox chain/new edges require it)
-                if (need_rbox_reclose && has_trans_or_chain_rbox)
-                    || (any_merged && full_e_set.is_some())
-                {
-                    let mut remapped: HashSet<(usize, String, usize)> =
-                        HashSet::with_capacity(base_e.len() + extra_edges.len());
-                    let src_iter = full_e_set.as_ref().unwrap_or(base_e);
-                    for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
-                        remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
-                    }
-                    if crate::engine::close_edges_under_rbox_rows(
-                        &meta.rbox,
-                        n_total_elems,
-                        &mut remapped,
-                    )
-                    .is_err()
-                    {
-                        return PairVerdict::Undecided;
-                    }
-                    full_e_set = Some(remapped);
-                }
-
-                let mut active_edges: Vec<(usize, String, usize)> = Vec::new();
-                if let Some(ref fe) = full_e_set {
-                    for &(s, ref r, t) in fe {
-                        if all_dirty_elems.contains(&s) || all_dirty_elems.contains(&t) {
-                            active_edges.push((s, r.clone(), t));
+                // Close composite RBox edges incrementally: O(deg(keep)*deg(drop))
+                // delta closure for pure-transitive RBoxes, or composite-role-only
+                // subgraph closure when role chains are present.
+                if need_comp_close && !comp_rbox_rows.is_empty() {
+                    if use_delta_trans {
+                        let mut delta_seen: HashSet<(usize, String, usize)> = HashSet::new();
+                        while let Some((u0, r, v0)) = delta_trans_queue.pop() {
+                            let u = find(&mut uf, u0);
+                            let v = find(&mut uf, v0);
+                            let seed = (u, r, v);
+                            if !delta_seen.insert(seed.clone())
+                                || base_e.contains(&seed)
+                                || extra_edges.contains(&seed)
+                            {
+                                continue;
+                            }
+                            let mut unary_batch: HashSet<(usize, String, usize)> = HashSet::new();
+                            unary_batch.insert(seed);
+                            if !one_step_rbox_rows.is_empty()
+                                && crate::engine::close_edges_under_rbox_rows(
+                                    &one_step_rbox_rows,
+                                    0,
+                                    &mut unary_batch,
+                                )
+                                .is_err()
+                            {
+                                return PairVerdict::Undecided;
+                            }
+                            for ue in unary_batch {
+                                let norm = (find(&mut uf, ue.0), ue.1, find(&mut uf, ue.2));
+                                if !base_e.contains(&norm) && extra_edges.insert(norm.clone()) {
+                                    if extra_edges.len() > 50_000 {
+                                        return PairVerdict::Undecided;
+                                    }
+                                    record_edge_bits(
+                                        norm.0,
+                                        &norm.1,
+                                        norm.2,
+                                        &mut cur_in,
+                                        &mut cur_out,
+                                    );
+                                    all_dirty_elems.insert(norm.0);
+                                    all_dirty_elems.insert(norm.2);
+                                    if trans_role_set.contains(norm.1.as_str()) {
+                                        extra_trans_in
+                                            .entry((norm.2, norm.1.clone()))
+                                            .or_default()
+                                            .push(norm.0);
+                                        extra_trans_out
+                                            .entry((norm.0, norm.1.clone()))
+                                            .or_default()
+                                            .push(norm.2);
+                                        let s0 = [norm.0];
+                                        let m0 = class_members
+                                            .get(&norm.0)
+                                            .map(Vec::as_slice)
+                                            .unwrap_or(&s0);
+                                        for &m in m0 {
+                                            if let Some(vs) = base_trans_in[m].get(&norm.1) {
+                                                for &x in vs {
+                                                    delta_trans_queue.push((
+                                                        x,
+                                                        norm.1.clone(),
+                                                        norm.2,
+                                                    ));
+                                                }
+                                            }
+                                            if let Some(vs) =
+                                                extra_trans_in.get(&(m, norm.1.clone()))
+                                            {
+                                                for &x in vs {
+                                                    delta_trans_queue.push((
+                                                        x,
+                                                        norm.1.clone(),
+                                                        norm.2,
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                        let s2 = [norm.2];
+                                        let m2 = class_members
+                                            .get(&norm.2)
+                                            .map(Vec::as_slice)
+                                            .unwrap_or(&s2);
+                                        for &m in m2 {
+                                            if let Some(vs) = base_trans_out[m].get(&norm.1) {
+                                                for &y in vs {
+                                                    delta_trans_queue.push((
+                                                        norm.0,
+                                                        norm.1.clone(),
+                                                        y,
+                                                    ));
+                                                }
+                                            }
+                                            if let Some(vs) =
+                                                extra_trans_out.get(&(m, norm.1.clone()))
+                                            {
+                                                for &y in vs {
+                                                    delta_trans_queue.push((
+                                                        norm.0,
+                                                        norm.1.clone(),
+                                                        y,
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
-                    }
-                } else {
-                    let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
-                    for &d in &all_dirty_elems {
-                        for &(s, ref r, t) in &base_adj[d] {
-                            let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
-                            if seen_e.insert(edge.clone()) {
-                                active_edges.push(edge);
+                    } else {
+                        let mut remapped_comp: HashSet<(usize, String, usize)> =
+                            HashSet::with_capacity(base_comp_edges.len() + extra_edges.len());
+                        for (s, r, t) in base_comp_edges {
+                            remapped_comp.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
+                        }
+                        for (s, r, t) in &extra_edges {
+                            if comp_relevant_roles.contains(r.as_str()) {
+                                remapped_comp.insert((
+                                    find(&mut uf, *s),
+                                    r.clone(),
+                                    find(&mut uf, *t),
+                                ));
+                            }
+                        }
+                        let pre_comp = remapped_comp.clone();
+                        if crate::engine::close_edges_under_rbox_rows(
+                            &comp_rbox_rows,
+                            0,
+                            &mut remapped_comp,
+                        )
+                        .is_err()
+                        {
+                            return PairVerdict::Undecided;
+                        }
+                        if remapped_comp.len() > pre_comp.len() {
+                            for e in remapped_comp {
+                                if !pre_comp.contains(&e) {
+                                    if extra_edges.insert(e.clone()) {
+                                        record_edge_bits(e.0, &e.1, e.2, &mut cur_in, &mut cur_out);
+                                    }
+                                    all_dirty_elems.insert(e.0);
+                                    all_dirty_elems.insert(e.2);
+                                }
                             }
                         }
                     }
-                    for (s, r, t) in &extra_edges {
-                        let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                }
+
+                let mut active_edges: Vec<(usize, String, usize)> = Vec::new();
+                let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
+                for &d in &all_dirty_elems {
+                    for &(s, ref r, t) in &base_adj[d] {
+                        let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
                         if seen_e.insert(edge.clone()) {
                             active_edges.push(edge);
                         }
                     }
                 }
-
-                let edge_exists = |s: usize, r: &str, t: usize,
-                                   fe: &Option<HashSet<(usize, String, usize)>>,
-                                   ae: &[(usize, String, usize)]|
-                 -> bool {
-                    if let Some(ref set) = fe {
-                        set.contains(&(s, r.to_string(), t))
-                    } else {
-                        ae.iter().any(|(es, er, et)| *es == s && er == r && *et == t)
-                            || base_e.contains(&(s, r.to_string(), t))
+                for (s, r, t) in &extra_edges {
+                    let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                    if seen_e.insert(edge.clone()) {
+                        active_edges.push(edge);
                     }
+                }
+
+                let edge_exists = |s: usize,
+                                   r: &str,
+                                   t: usize,
+                                   se: &HashSet<(usize, String, usize)>|
+                 -> bool {
+                    let key = (s, r.to_string(), t);
+                    se.contains(&key) || base_e.contains(&key)
                 };
 
                 // Check negative role assertions, irreflexive/asymmetric/disjoint roles
                 for &(ref r, ua, ub) in &neg_role_assertions {
                     let rua = find(&mut uf, ua);
                     let rub = find(&mut uf, ub);
-                    if edge_exists(rua, r, rub, &full_e_set, &active_edges) {
+                    if edge_exists(rua, r, rub, &seen_e) {
                         return horn_clash!();
                     }
                 }
@@ -3853,28 +4804,23 @@ pub(super) fn from_exported_model(
                     if s == t && (irrefl_roles.contains(r) || asym_roles.contains(r)) {
                         return horn_clash!();
                     }
-                    if s != t
-                        && asym_roles.contains(r)
-                        && edge_exists(t, r, s, &full_e_set, &active_edges)
-                    {
+                    if s != t && asym_roles.contains(r) && edge_exists(t, r, s, &seen_e) {
                         return horn_clash!();
                     }
                 }
-                for grp in &disjoint_role_groups {
-                    for i in 0..grp.len() {
-                        for j in (i + 1)..grp.len() {
-                            for &(s, ref r, t) in &active_edges {
-                                if r == &grp[i]
-                                    && edge_exists(s, &grp[j], t, &full_e_set, &active_edges)
-                                {
-                                    return horn_clash!();
-                                }
-                            }
+                for (r1, r2, opposite) in &disjoint_role_pairs {
+                    for &(s, ref r, t) in &active_edges {
+                        let (es, et) = if *opposite { (t, s) } else { (s, t) };
+                        if (r == r1 && edge_exists(es, r2, et, &seen_e))
+                            || (r == r2 && edge_exists(es, r1, et, &seen_e))
+                        {
+                            return horn_clash!();
                         }
                     }
                 }
 
                 let mut changed = false;
+                let mut step_new_extra: Vec<(usize, String, usize)> = Vec::new();
                 let dirty_snap: Vec<usize> = dirty_elems
                     .drain()
                     .map(|z| find(&mut uf, z))
@@ -3886,12 +4832,17 @@ pub(super) fn from_exported_model(
                     let z_set = c_overrides
                         .entry(z)
                         .or_insert_with(|| base_c[z].clone());
+                    let mut z_added_concepts: Vec<String> = Vec::new();
+                    let track_qual = !qual_filler_roles.is_empty();
                     let mut st: Vec<String> = z_set.iter().cloned().collect();
                     while let Some(c) = st.pop() {
                         if let Some(sups) = subs_map.get(&c) {
                             for sup in sups {
                                 if z_set.insert(sup.clone()) {
                                     st.push(sup.clone());
+                                    if track_qual && qual_filler_roles.contains_key(sup) {
+                                        z_added_concepts.push(sup.clone());
+                                    }
                                     changed = true;
                                 }
                             }
@@ -3927,6 +4878,9 @@ pub(super) fn from_exported_model(
                                         }
                                         if z_set.insert(h.clone()) {
                                             st.push(h.clone());
+                                            if track_qual && qual_filler_roles.contains_key(h) {
+                                                z_added_concepts.push(h.clone());
+                                            }
                                             changed = true;
                                         }
                                     } else if !horn_only
@@ -3941,11 +4895,28 @@ pub(super) fn from_exported_model(
                     if let Some(v_dt) = check_dt_val_clash(z_set, horn_only) {
                         return v_dt;
                     }
-                    for orig in 0..n_elems {
-                        if find(&mut uf, orig) == z {
-                            for nc in &elem_neg_classes[orig] {
-                                if z_set.contains(nc) {
-                                    return horn_clash!();
+                    for added in &z_added_concepts {
+                        // A newly derived qualified-cardinality filler concept on
+                        // `z` can trigger `<=n r.C` on a neighbour connected to
+                        // `z` by `(r, inv)` (OLDER-2); mark only matching owners.
+                        dirty_qual_predecessors(
+                            z,
+                            added,
+                            &mut uf,
+                            &class_members,
+                            &extra_edges,
+                            &mut all_dirty_elems,
+                        );
+                    }
+                    if has_any_neg_class {
+                        let single = [z];
+                        let members = class_members.get(&z).map(Vec::as_slice).unwrap_or(&single);
+                        for &orig in members {
+                            if orig < n_elems {
+                                for nc in &elem_neg_classes[orig] {
+                                    if z_set.contains(nc) {
+                                        return horn_clash!();
+                                    }
                                 }
                             }
                         }
@@ -3980,9 +4951,34 @@ pub(super) fn from_exported_model(
                                     } else {
                                         (z, hv.role.clone(), rt)
                                     };
-                                    if extra_edges.insert(edge.clone()) {
-                                        active_edges.push(edge);
-                                        all_dirty_elems.insert(rt);
+                                    if !seen_e.contains(&edge)
+                                        && !base_e.contains(&edge)
+                                        && extra_edges.insert(edge.clone())
+                                    {
+                                        seen_e.insert(edge.clone());
+                                        active_edges.push(edge.clone());
+                                        step_new_extra.push(edge.clone());
+                                        all_dirty_elems.insert(edge.0);
+                                        all_dirty_elems.insert(edge.2);
+                                        changed = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !class_has_self.is_empty() {
+                        let z_cur = c_overrides.get(&z).unwrap_or(&base_c[z]);
+                        if !z_cur.contains(crate::frontend::sorts::DATA_SORT) {
+                            for (body, r_short) in &class_has_self {
+                                if body.iter().all(|b| z_cur.contains(b)) {
+                                    let edge = (z, r_short.clone(), z);
+                                    if !seen_e.contains(&edge)
+                                        && !base_e.contains(&edge)
+                                        && extra_edges.insert(edge.clone())
+                                    {
+                                        seen_e.insert(edge.clone());
+                                        active_edges.push(edge.clone());
+                                        step_new_extra.push(edge);
                                         changed = true;
                                     }
                                 }
@@ -4048,6 +5044,16 @@ pub(super) fn from_exported_model(
                                 if u_set.insert(d.clone()) {
                                     dirty_elems.insert(u);
                                     all_dirty_elems.insert(u);
+                                    if !qual_filler_roles.is_empty() {
+                                        dirty_qual_predecessors(
+                                            u,
+                                            d,
+                                            &mut uf,
+                                            &class_members,
+                                            &extra_edges,
+                                            &mut all_dirty_elems,
+                                        );
+                                    }
                                     changed = true;
                                 }
                             }
@@ -4067,6 +5073,16 @@ pub(super) fn from_exported_model(
                                 if v_set.insert(d.clone()) {
                                     dirty_elems.insert(v);
                                     all_dirty_elems.insert(v);
+                                    if !qual_filler_roles.is_empty() {
+                                        dirty_qual_predecessors(
+                                            v,
+                                            d,
+                                            &mut uf,
+                                            &class_members,
+                                            &extra_edges,
+                                            &mut all_dirty_elems,
+                                        );
+                                    }
                                     changed = true;
                                 }
                             }
@@ -4076,7 +5092,14 @@ pub(super) fn from_exported_model(
                                 } else {
                                     (u, s.clone(), v)
                                 };
-                                if extra_edges.insert(edge) {
+                                if !seen_e.contains(&edge)
+                                    && !base_e.contains(&edge)
+                                    && extra_edges.insert(edge.clone())
+                                {
+                                    seen_e.insert(edge.clone());
+                                    step_new_extra.push(edge.clone());
+                                    all_dirty_elems.insert(edge.0);
+                                    all_dirty_elems.insert(edge.2);
                                     changed = true;
                                 }
                             }
@@ -4221,8 +5244,11 @@ pub(super) fn from_exported_model(
                                 // functional or at-most merge may have joined
                                 // them, so the merge proves nothing either way.
                                 let mut witnessed = false;
-                                for orig in 0..n_elems {
-                                    if find(&mut uf, orig) == z {
+                                let single = [z];
+                                let members =
+                                    class_members.get(&z).map(Vec::as_slice).unwrap_or(&single);
+                                for &orig in members {
+                                    if orig < n_elems {
                                         if let (Some(&w1), Some(&w2)) = (
                                             skolem_witness_of.get(&(orig, f1.clone())),
                                             skolem_witness_of.get(&(orig, f2.clone())),
@@ -4246,65 +5272,194 @@ pub(super) fn from_exported_model(
                     }
                 }
 
-                if !merge_queue.is_empty() {
-                    continue;
-                }
-                if changed && (!extra_edges.is_empty() || full_e_set.is_some()) {
-                    let mut remapped: HashSet<(usize, String, usize)> =
-                        HashSet::with_capacity(base_e.len() + extra_edges.len());
-                    let src_iter = full_e_set.as_ref().unwrap_or(base_e);
-                    for (s, r, t) in src_iter.iter().chain(extra_edges.iter()) {
-                        remapped.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
-                    }
-                    if crate::engine::close_edges_under_rbox_rows(
-                        &meta.rbox,
-                        n_total_elems,
-                        &mut remapped,
-                    )
-                    .is_err()
+                if !step_new_extra.is_empty() {
+                    let step_seeds: HashSet<(usize, String, usize)> = step_new_extra
+                        .drain(..)
+                        .map(|(s, r, t)| (find(&mut uf, s), r, find(&mut uf, t)))
+                        .collect();
+                    let mut closed_new = step_seeds.clone();
+                    if !one_step_rbox_rows.is_empty()
+                        && crate::engine::close_edges_under_rbox_rows(
+                            &one_step_rbox_rows,
+                            0,
+                            &mut closed_new,
+                        )
+                        .is_err()
                     {
                         return PairVerdict::Undecided;
                     }
-                    full_e_set = Some(remapped);
-                } else if !changed {
-                    saturated = true;
-                    break;
+                    for e in closed_new {
+                        let norm = (find(&mut uf, e.0), e.1, find(&mut uf, e.2));
+                        let newly_added = !seen_e.contains(&norm)
+                            && !base_e.contains(&norm)
+                            && extra_edges.insert(norm.clone());
+                        if newly_added {
+                            seen_e.insert(norm.clone());
+                            all_dirty_elems.insert(norm.0);
+                            all_dirty_elems.insert(norm.2);
+                            changed = true;
+                        }
+                        if newly_added || step_seeds.contains(&norm) {
+                            record_edge_bits(norm.0, &norm.1, norm.2, &mut cur_in, &mut cur_out);
+                            if use_delta_trans && trans_role_set.contains(norm.1.as_str()) {
+                                extra_trans_in
+                                    .entry((norm.2, norm.1.clone()))
+                                    .or_default()
+                                    .push(norm.0);
+                                extra_trans_out
+                                    .entry((norm.0, norm.1.clone()))
+                                    .or_default()
+                                    .push(norm.2);
+                                let s0 = [norm.0];
+                                let m0 = class_members
+                                    .get(&norm.0)
+                                    .map(Vec::as_slice)
+                                    .unwrap_or(&s0);
+                                for &m in m0 {
+                                    if let Some(vs) = base_trans_in[m].get(&norm.1) {
+                                        for &x in vs {
+                                            delta_trans_queue.push((x, norm.1.clone(), norm.2));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                    if let Some(vs) = extra_trans_in.get(&(m, norm.1.clone())) {
+                                        for &x in vs {
+                                            delta_trans_queue.push((x, norm.1.clone(), norm.2));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                }
+                                let s2 = [norm.2];
+                                let m2 = class_members
+                                    .get(&norm.2)
+                                    .map(Vec::as_slice)
+                                    .unwrap_or(&s2);
+                                for &m in m2 {
+                                    if let Some(vs) = base_trans_out[m].get(&norm.1) {
+                                        for &y in vs {
+                                            delta_trans_queue.push((norm.0, norm.1.clone(), y));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                    if let Some(vs) = extra_trans_out.get(&(m, norm.1.clone())) {
+                                        for &y in vs {
+                                            delta_trans_queue.push((norm.0, norm.1.clone(), y));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                }
+                            } else if !comp_rbox_rows.is_empty()
+                                && comp_body_roles.contains(norm.1.as_str())
+                            {
+                                pending_comp_close = true;
+                            }
+                        }
+                    }
                 }
+                if !merge_queue.is_empty() || pending_comp_close || changed {
+                    continue;
+                }
+                saturated = true;
+                break;
             }
             if !saturated {
                 return PairVerdict::Undecided;
             }
+            #[cfg(debug_assertions)]
+            if n_total_elems <= 256 {
+                // Cross-check 3: incremental RBox closure (`use_delta_trans`,
+                // `comp_rbox_rows`, `comp_adj_bit_pairs`, `one_step_rbox_rows`,
+                // `AddRole` dedup) vs plain full RBox closure on quotient graph.
+                let mut plain_edges: HashSet<(usize, String, usize)> = HashSet::new();
+                for &(s, ref r, t) in base_e.iter().chain(extra_edges.iter()) {
+                    plain_edges.insert((find(&mut uf, s), r.clone(), find(&mut uf, t)));
+                }
+                let before_plain = plain_edges.len();
+                if crate::engine::close_edges_under_rbox_rows(&meta.rbox, 0, &mut plain_edges)
+                    .is_ok()
+                {
+                    debug_assert_eq!(
+                        plain_edges.len(),
+                        before_plain,
+                        "incremental RBox closure in test_graph_merge missed edges (use_delta_trans={use_delta_trans}, horn_only={horn_only})"
+                    );
+                }
+                // Cross-check 4: `class_members` exact union-find partition invariant.
+                for orig in 0..n_total_elems {
+                    let r = find(&mut uf, orig);
+                    if r != orig {
+                        let mems = class_members.get(&r);
+                        debug_assert!(
+                            mems.is_some_and(|v| v.contains(&orig) && v.contains(&r)),
+                            "class_members missing merged element {orig} under root {r}"
+                        );
+                    }
+                }
+                for (&r, mems) in &class_members {
+                    for &m in mems {
+                        debug_assert_eq!(
+                            find(&mut uf, m),
+                            r,
+                            "class_members[{r}] contains element {m} with different root"
+                        );
+                    }
+                }
+                // Cross-check 5: `qual_filler_roles` / `dirty_qual_predecessors` 2-hop invariant.
+                if !qual_filler_roles.is_empty() {
+                    for (&z, z_set) in &c_overrides {
+                        let rz = find(&mut uf, z);
+                        for added in z_set {
+                            if base_c[z].contains(added) {
+                                continue;
+                            }
+                            if let Some(role_specs) = qual_filler_roles.get(added) {
+                                for &(ref q_role, q_inv) in role_specs {
+                                    for &(s, ref r, t) in base_e.iter().chain(extra_edges.iter()) {
+                                        if r != q_role {
+                                            continue;
+                                        }
+                                        let rs = find(&mut uf, s);
+                                        let rt = find(&mut uf, t);
+                                        let owner = if q_inv {
+                                            (rs == rz).then_some(rt)
+                                        } else {
+                                            (rt == rz).then_some(rs)
+                                        };
+                                        if let Some(nb) = owner {
+                                            debug_assert!(
+                                                all_dirty_elems.contains(&nb),
+                                                "qual_filler_roles missed 2-hop owner {nb} of filler {rz} ({added}) via ({q_role}, inv={q_inv})"
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if !horn_only {
-                let touches_blocked = raw.blocked.iter().any(|&(b, blk)| {
-                    (b < n_elems && all_dirty_elems.contains(&b))
-                        || (blk < n_elems && all_dirty_elems.contains(&blk))
-                });
+                let touches_blocked = active_blocked
+                    .iter()
+                    .any(|&(b, blk)| all_dirty_elems.contains(&b) || all_dirty_elems.contains(&blk));
                 if has_unhandled_clause || touches_blocked {
                     return PairVerdict::Undecided;
                 }
                 let mut active_edges: Vec<(usize, String, usize)> = Vec::new();
-                if let Some(ref fe) = full_e_set {
-                    for &(s, ref r, t) in fe {
-                        if all_dirty_elems.contains(&s) || all_dirty_elems.contains(&t) {
-                            active_edges.push((s, r.clone(), t));
-                        }
-                    }
-                } else {
-                    let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
-                    for &d in &all_dirty_elems {
-                        for &(s, ref r, t) in &base_adj[d] {
-                            let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
-                            if seen_e.insert(edge.clone()) {
-                                active_edges.push(edge);
-                            }
-                        }
-                    }
-                    for (s, r, t) in &extra_edges {
-                        let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                let mut seen_e: HashSet<(usize, String, usize)> = HashSet::new();
+                for &d in &all_dirty_elems {
+                    for &(s, ref r, t) in &base_adj[d] {
+                        let edge = (find(&mut uf, s), r.clone(), find(&mut uf, t));
                         if seen_e.insert(edge.clone()) {
                             active_edges.push(edge);
                         }
+                    }
+                }
+                for (s, r, t) in &extra_edges {
+                    let edge = (find(&mut uf, *s), r.clone(), find(&mut uf, *t));
+                    if seen_e.insert(edge.clone()) {
+                        active_edges.push(edge);
                     }
                 }
 
@@ -4384,11 +5539,24 @@ pub(super) fn from_exported_model(
             PairVerdict::NotDifferent
         };
 
-        // Memoize pure-concept and graph pair evaluations by element signature
+        // Memoize pure-concept and graph pair evaluations by element signature.
+        // An element is marked `special_ind` whenever any individual-specific
+        // axiom, proved difference, blocked-node entry, or nominal mention in a
+        // rule body/head can distinguish it from another element with the same
+        // class/edge signature.
         let mut pure_sig_id: Vec<Option<usize>> = vec![None; n_elems];
         let mut sig_to_id: HashMap<(Vec<String>, Vec<String>, Vec<String>, Vec<String>), usize> =
             HashMap::new();
         let mut special_ind: Vec<bool> = vec![false; n_elems];
+        let mark_nom = |special: &mut [bool], c: &str| {
+            if let Some(pub_i) = c.strip_prefix("__nom__") {
+                if let Some(&u) = ind_to_elem.get(pub_i) {
+                    if u < special.len() {
+                        special[u] = true;
+                    }
+                }
+            }
+        };
         for &(_, ua, ub) in &neg_role_assertions {
             if ua < n_elems {
                 special_ind[ua] = true;
@@ -4401,6 +5569,9 @@ pub(super) fn from_exported_model(
             if hv.target_elem < n_elems {
                 special_ind[hv.target_elem] = true;
             }
+            for b in &hv.body {
+                mark_nom(&mut special_ind, b);
+            }
         }
         for cr in &concept_rules {
             if let Some(u_o) = cr.nom_merge {
@@ -4408,9 +5579,156 @@ pub(super) fn from_exported_model(
                     special_ind[u_o] = true;
                 }
             }
+            for b in &cr.body {
+                mark_nom(&mut special_ind, b);
+            }
+            for h in &cr.heads {
+                mark_nom(&mut special_ind, h);
+            }
         }
+        for rr in &role_rules {
+            for b in &rr.body_x {
+                mark_nom(&mut special_ind, b);
+            }
+            for b in &rr.body_y {
+                mark_nom(&mut special_ind, b);
+            }
+            match &rr.action {
+                RoleHeadAction::MergeXElem(u_o) | RoleHeadAction::MergeYElem(u_o) => {
+                    if *u_o < n_elems {
+                        special_ind[*u_o] = true;
+                    }
+                }
+                RoleHeadAction::AddX(c) | RoleHeadAction::AddY(c) => {
+                    mark_nom(&mut special_ind, c);
+                }
+                RoleHeadAction::Disj(ds) => {
+                    for (_, c) in ds {
+                        mark_nom(&mut special_ind, c);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for qf in &qual_func_rules {
+            for b in &qf.body_x {
+                mark_nom(&mut special_ind, b);
+            }
+            for b in &qf.body_y {
+                mark_nom(&mut special_ind, b);
+            }
+        }
+        for (_, grp) in &skolem_vec {
+            for b in &grp.body {
+                mark_nom(&mut special_ind, b);
+            }
+            for f in &grp.fillers {
+                mark_nom(&mut special_ind, f);
+            }
+        }
+        for (body, _) in &class_has_self {
+            for b in body {
+                mark_nom(&mut special_ind, b);
+            }
+        }
+        for card in &f_res.cardinalities {
+            mark_nom(&mut special_ind, &canon_concept(&card.marker));
+            mark_nom(&mut special_ind, &canon_concept(&card.filler));
+        }
+        // `test_pure_concept_merge` never merges a third element and never
+        // reads `diff` or `func_data_conflict_pairs` (the outer loop already
+        // skips pairs `(u, v)` in `diff ∪ func_data_conflict_pairs`), so
+        // `pure_sig_id` does not depend on `diff`.
+        // `test_graph_merge` reads `cur_diff` / `func_data_conflict_pairs`
+        // beyond the initial pair `(u_init, v_init)` ONLY when a secondary
+        // merge can be pushed to `merge_queue` or `qual_func_rules` performs a
+        // pigeonhole check. When `has_secondary_merge_or_pigeonhole` holds, two
+        // non-special elements `u, u'` with identical class/edge signatures and
+        // identical `(diff_nbrs, fdc_nbrs)` neighbor sets are related by an
+        // exact transposition automorphism `u <-> u'` of the graph, rules, and
+        // `base_diff`/`func_data_conflict_pairs` (and `(u, u') ∉ diff` because
+        // `u' ∈ diff_nbrs[u]` while `u' ∉ diff_nbrs[u']`). Keying `GraphSigKey`
+        // and `mixed_memo` on `diff_sig_id[u]` preserves soundness while
+        // keeping deduplication intact on disjoint-class and star-diff graphs.
+        let has_secondary_merge_or_pigeonhole = !func_obj_roles.is_empty()
+            || !inv_func_obj_roles.is_empty()
+            || !qual_func_rules.is_empty()
+            || !singleton_concepts.is_empty()
+            || concept_rules.iter().any(|cr| {
+                cr.nom_merge.is_some() || cr.heads.iter().any(|h| h.starts_with("__nom__"))
+            })
+            || role_rules.iter().any(|rr| match &rr.action {
+                RoleHeadAction::MergeXY
+                | RoleHeadAction::MergeXElem(_)
+                | RoleHeadAction::MergeYElem(_) => true,
+                RoleHeadAction::AddX(c) | RoleHeadAction::AddY(c) => c.starts_with("__nom__"),
+                _ => false,
+            });
+        let diff_sig_id: Vec<usize> = if has_secondary_merge_or_pigeonhole
+            && (!diff.is_empty() || !func_data_conflict_pairs.is_empty())
+        {
+            let mut diff_adj: Vec<Vec<usize>> = vec![Vec::new(); n_elems];
+            for &(a, b) in &diff {
+                if a < n_elems && b < n_elems && a != b {
+                    diff_adj[a].push(b);
+                    diff_adj[b].push(a);
+                }
+            }
+            let mut fdc_adj: Vec<Vec<usize>> = vec![Vec::new(); n_elems];
+            for &(a, b) in &func_data_conflict_pairs {
+                if a < n_elems && b < n_elems && a != b {
+                    fdc_adj[a].push(b);
+                    fdc_adj[b].push(a);
+                }
+            }
+            let mut ids = vec![0usize; n_elems];
+            let mut map: HashMap<(Vec<usize>, Vec<usize>), usize> = HashMap::new();
+            for u in 0..n_elems {
+                let mut dn = std::mem::take(&mut diff_adj[u]);
+                dn.sort_unstable();
+                dn.dedup();
+                let mut fn_ = std::mem::take(&mut fdc_adj[u]);
+                fn_.sort_unstable();
+                fn_.dedup();
+                let next_id = map.len();
+                ids[u] = *map.entry((dn, fn_)).or_insert(next_id);
+            }
+            ids
+        } else {
+            vec![0usize; n_elems]
+        };
+        let mut blocked_elems: HashSet<usize> = HashSet::new();
+        for &(b, blk) in active_blocked {
+            blocked_elems.insert(b);
+            blocked_elems.insert(blk);
+            if b < n_elems {
+                special_ind[b] = true;
+            }
+            if blk < n_elems {
+                special_ind[blk] = true;
+            }
+        }
+        let refl_has_rules = refl_roles.iter().any(|r| {
+            role_rules_by_role.contains_key(r)
+                || irrefl_roles.contains(r)
+                || asym_roles.contains(r)
+                || disjoint_role_pairs
+                    .iter()
+                    .any(|(r1, r2, _)| r1 == r || r2 == r)
+                || func_obj_roles.contains(r)
+                || inv_func_obj_roles.contains(r)
+                || qual_func_rules.iter().any(|qf| &qf.role == r)
+        }) || f_res
+            .cardinalities
+            .iter()
+            .any(|c| refl_set.contains(canon_role(&c.role).0.as_str()));
+        let pure_concept_merge_safe = !refl_has_rules
+            && class_has_self.is_empty()
+            && singleton_concepts.is_empty()
+            && skolem_ineqs.is_empty();
         type GraphSigKey = (
             Option<usize>,
+            usize,
             Vec<String>,
             Vec<String>,
             Vec<String>,
@@ -4441,7 +5759,11 @@ pub(super) fn from_exported_model(
             h_c.sort();
             let mut n_c: Vec<String> = elem_neg_classes[u].iter().cloned().collect();
             n_c.sort();
-            if !has_non_refl_edge[u] && !restricted_data_elem[u] {
+            if pure_concept_merge_safe
+                && !special_ind[u]
+                && !has_non_refl_edge[u]
+                && !restricted_data_elem[u]
+            {
                 let key = (m_c.clone(), h_c.clone(), n_c.clone(), Vec::new());
                 let next_id = sig_to_id.len();
                 let id = *sig_to_id.entry(key).or_insert(next_id);
@@ -4459,9 +5781,10 @@ pub(super) fn from_exported_model(
                             is_out,
                             if other == u { usize::MAX } else { other },
                         ));
-                    } else if adj_edges_m[other]
-                        .iter()
-                        .all(|&(es, _, et)| (es == u || es == other) && (et == u || et == other))
+                    } else if !blocked_elems.contains(&other)
+                        && adj_edges_m[other]
+                            .iter()
+                            .all(|&(es, _, et)| (es == u || es == other) && (et == u || et == other))
                     {
                         let mut oc_m: Vec<String> = elem_classes[other].iter().cloned().collect();
                         oc_m.sort();
@@ -4498,6 +5821,7 @@ pub(super) fn from_exported_model(
                     h_sk_e.sort();
                     let gkey = (
                         special_ind[u].then_some(u),
+                        diff_sig_id[u],
                         m_c,
                         h_c,
                         n_c,
@@ -4514,7 +5838,7 @@ pub(super) fn from_exported_model(
         }
         let mut pure_memo: HashMap<(usize, usize), (PairVerdict, PairVerdict)> = HashMap::new();
         let mut graph_memo: HashMap<(usize, usize), (PairVerdict, PairVerdict)> = HashMap::new();
-        let mut mixed_memo: HashMap<(usize, usize, bool), (PairVerdict, PairVerdict)> =
+        let mut mixed_memo: HashMap<(usize, usize, usize, bool), (PairVerdict, PairVerdict)> =
             HashMap::new();
         let base_diff = diff.clone();
         let diff_trace = std::env::var_os("KM_DIFF_TRACE").is_some();
@@ -4562,12 +5886,17 @@ pub(super) fn from_exported_model(
                 n_graph,
                 graph_sig_to_id.len(),
                 has_unhandled_clause,
-                raw.blocked.len(),
+                active_blocked.len(),
                 func_data_conflict_pairs.len(),
                 skolem_ineqs.len()
             );
         }
 
+        let mut graph_merge_calls: usize = 0;
+        let mut graph_merge_residual: usize = 0;
+        let mut res_diff_src_elems: HashSet<usize> = HashSet::new();
+        #[cfg(debug_assertions)]
+        let mut debug_memo_checks: usize = 0;
         for i in 0..ind_elems.len() {
             let u = ind_elems[i];
             for &v in &ind_elems[(i + 1)..] {
@@ -4590,10 +5919,26 @@ pub(super) fn from_exported_model(
                     }
                     continue;
                 }
+                let mut ran_graph_merge = false;
                 let (model_v, horn_v) = match (pure_sig_id[u], pure_sig_id[v]) {
                     (Some(su), Some(sv)) => {
                         let sk = (su.min(sv), su.max(sv));
                         if let Some(&cached) = pure_memo.get(&sk) {
+                            #[cfg(debug_assertions)]
+                            if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                debug_memo_checks += 1;
+                                let plain_mv = test_pure_concept_merge(u, v, false);
+                                let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                    PairVerdict::NotDifferent
+                                } else {
+                                    test_pure_concept_merge(u, v, true)
+                                };
+                                debug_assert_eq!(
+                                    (plain_mv, plain_hv),
+                                    cached,
+                                    "pure_memo mismatch for ({u}, {v})"
+                                );
+                            }
                             cached
                         } else {
                             let mv = test_pure_concept_merge(u, v, false);
@@ -4614,8 +5959,24 @@ pub(super) fn from_exported_model(
                             if let (Some(gu), Some(gv)) = (graph_sig_id[u], graph_sig_id[v]) {
                                 let gk = (gu.min(gv), gu.max(gv));
                                 if let Some(&cached) = graph_memo.get(&gk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "graph_memo mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -4629,10 +5990,26 @@ pub(super) fn from_exported_model(
                                 && pure_sig_id[v].is_some()
                                 && !special_ind[v]
                             {
-                                let mk = (u, pure_sig_id[v].unwrap(), u < v);
+                                let mk = (u, pure_sig_id[v].unwrap(), diff_sig_id[v], u < v);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "mixed_memo (v pure) mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -4646,10 +6023,26 @@ pub(super) fn from_exported_model(
                                 && pure_sig_id[u].is_some()
                                 && !special_ind[u]
                             {
-                                let mk = (v, pure_sig_id[u].unwrap(), v < u);
+                                let mk = (v, pure_sig_id[u].unwrap(), diff_sig_id[u], v < u);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
+                                    #[cfg(debug_assertions)]
+                                    if ind_elems.len() <= 128 && debug_memo_checks < 512 {
+                                        debug_memo_checks += 1;
+                                        let plain_mv = test_graph_merge(u, v, false, &base_diff);
+                                        let plain_hv = if plain_mv == PairVerdict::NotDifferent {
+                                            PairVerdict::NotDifferent
+                                        } else {
+                                            test_graph_merge(u, v, true, &base_diff)
+                                        };
+                                        debug_assert_eq!(
+                                            (plain_mv, plain_hv),
+                                            cached,
+                                            "mixed_memo (u pure) mismatch for ({u}, {v})"
+                                        );
+                                    }
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -4660,6 +6053,7 @@ pub(super) fn from_exported_model(
                                     (mv, hv)
                                 }
                             } else {
+                                ran_graph_merge = true;
                                 let mv = test_graph_merge(u, v, false, &diff);
                                 let hv = if mv == PairVerdict::NotDifferent {
                                     PairVerdict::NotDifferent
@@ -4669,6 +6063,7 @@ pub(super) fn from_exported_model(
                                 (mv, hv)
                             }
                         } else {
+                            ran_graph_merge = true;
                             let mv = test_graph_merge(u, v, false, &diff);
                             let hv = if mv == PairVerdict::NotDifferent {
                                 PairVerdict::NotDifferent
@@ -4679,6 +6074,9 @@ pub(super) fn from_exported_model(
                         }
                     }
                 };
+                if ran_graph_merge {
+                    graph_merge_calls += 1;
+                }
                 if diff_trace {
                     eprintln!(
                         "KM_DIFF_TRACE pair {:?} {:?}: model={:?} horn={:?}",
@@ -4691,6 +6089,10 @@ pub(super) fn from_exported_model(
                         diff.insert(pk);
                     }
                     _ => {
+                        if ran_graph_merge {
+                            graph_merge_residual += 1;
+                            res_diff_src_elems.insert(u);
+                        }
                         for a in &elem_inds[u] {
                             for b in &elem_inds[v] {
                                 if let (Some(&ai), Some(&bi)) =
@@ -4702,6 +6104,22 @@ pub(super) fn from_exported_model(
                                     }
                                 }
                             }
+                        }
+                        if !values_requested
+                            && ind_elems.len() >= 128
+                            && graph_merge_calls >= 512
+                            && res_diff_src_elems.len() >= 8
+                            && graph_merge_residual * 4 >= graph_merge_calls * 3
+                        {
+                            if std::env::var_os("KM_TIMING").is_some() {
+                                eprintln!(
+                                    "KM_TIMING abox_rows: declining --different plan after {}/{} undecided graph-merge tests ({} residual sources); falling back to exact probes",
+                                    graph_merge_residual,
+                                    graph_merge_calls,
+                                    res_diff_src_elems.len()
+                                );
+                            }
+                            return None;
                         }
                     }
                 }
@@ -4788,17 +6206,257 @@ struct ExcursionSpec {
     /// An anonymous individual occurs in an object property assertion or an
     /// equality axiom.
     anonymous_links: bool,
+    /// A logical axiom uses `owl:topObjectProperty` or
+    /// `owl:bottomObjectProperty` in a non-tautological way.
+    nontaut_builtin_prop: bool,
+}
+
+const OWL_TOP_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
+const OWL_BOTTOM_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#bottomObjectProperty";
+const OWL_TOP_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+const OWL_BOTTOM_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
+const RDFS_LITERAL_IRI: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
+
+/// Whether a top-level OWL 2 FSS axiom contains a non-tautological use of
+/// `owl:topObjectProperty` (`U`) or `owl:bottomObjectProperty` (`B`), and
+/// (when `include_data` is true) `owl:topDataProperty` (`U_D`) or
+/// `owl:bottomDataProperty` (`B_D`).
+///
+/// Harmless / tautological uses (which hold in every interpretation `I` with
+/// non-empty domain `Δ^I` where `U^I = Δ^I × Δ^I`, `B^I = ∅`,
+/// `U_D^I = Δ^I × Δ_D`, `B_D^I = ∅`, and therefore neither constrain models
+/// nor entail any non-trivial role pair):
+/// - Non-logical axioms (`Declaration`, `Annotation*`, `Import`).
+/// - `SubObjectPropertyOf(sub, sup)` when:
+///   * `sup` is `U` or `ObjectInverseOf(U)` and `sub` does not mention `U`/`B`
+///     (or `sub` itself is `U`/`B`): `sub^I ⊆ Δ^I × Δ^I` always holds;
+///   * `sub` is `B` or `ObjectInverseOf(B)` and `sup` does not mention `U`/`B`
+///     (or `sup` is `U`/`B`): `∅ ⊆ sup^I` always holds;
+///   * `sub` is `ObjectPropertyChain(...)` containing `B`/`B⁻` and `U` does not
+///     occur in the axiom: composition with `∅` is `∅ ⊆ sup^I`.
+/// - `ReflexiveObjectProperty(U)`, `SymmetricObjectProperty(U)`,
+///   `TransitiveObjectProperty(U)`; and `Symmetric/Transitive/Asymmetric/
+///   Irreflexive/Functional/InverseFunctionalObjectProperty(B)`.
+/// - `ObjectPropertyAssertion(U, a, b)` and
+///   `NegativeObjectPropertyAssertion(B, a, b)`.
+/// - `ObjectPropertyDomain(B, C)` / `ObjectPropertyRange(B, C)` when `C` does
+///   not mention builtin properties, and `ObjectPropertyDomain/Range(U, ⊤)`.
+/// - `EquivalentObjectProperties` / `InverseObjectProperties` whose operands
+///   are all `U`/`U⁻` or all `B`/`B⁻`.
+/// - When `include_data`: `SubDataPropertyOf(sub, U_D)`,
+///   `SubDataPropertyOf(B_D, sup)`, `FunctionalDataProperty(B_D)`,
+///   `DataPropertyDomain(B_D, C)` / `DataPropertyRange(B_D, DR)` (without
+///   builtin props in `C`/`DR`), `DataPropertyDomain(U_D, ⊤)`,
+///   `DataPropertyRange(U_D, rdfs:Literal)`, and `EquivalentDataProperties`
+///   whose operands are all `U_D` or all `B_D`.
+///
+/// Every other occurrence of `U`, `B` (or `U_D`, `B_D` when `include_data`) in
+/// any logical axiom returns `true` (non-tautological; caller declines the
+/// fast plan).
+fn axiom_has_nontaut_builtin_prop(
+    node: &Node<'_>,
+    expand: &dyn Fn(&str) -> String,
+    include_data: bool,
+) -> bool {
+    fn is_obj_prop_iri(node: &Node<'_>, target: &str, expand: &dyn Fn(&str) -> String) -> bool {
+        match node {
+            Node::Atom(tok) => expand(tok) == target,
+            Node::List("ObjectInverseOf", args) => {
+                let plain: Vec<&Node<'_>> =
+                    args.iter().filter(|a| a.head() != Some("Annotation")).collect();
+                plain.len() == 1 && is_obj_prop_iri(plain[0], target, expand)
+            }
+            _ => false,
+        }
+    }
+    fn is_top_obj(node: &Node<'_>, expand: &dyn Fn(&str) -> String) -> bool {
+        is_obj_prop_iri(node, OWL_TOP_OBJECT_PROPERTY_IRI, expand)
+    }
+    fn is_bot_obj(node: &Node<'_>, expand: &dyn Fn(&str) -> String) -> bool {
+        is_obj_prop_iri(node, OWL_BOTTOM_OBJECT_PROPERTY_IRI, expand)
+    }
+    fn is_data_prop_iri(node: &Node<'_>, target: &str, expand: &dyn Fn(&str) -> String) -> bool {
+        node.as_atom().is_some_and(|tok| expand(tok) == target)
+    }
+    fn mentions_builtin(
+        node: &Node<'_>,
+        expand: &dyn Fn(&str) -> String,
+        include_data: bool,
+    ) -> bool {
+        match node {
+            Node::Atom(tok) => {
+                let full = expand(tok);
+                full == OWL_TOP_OBJECT_PROPERTY_IRI
+                    || full == OWL_BOTTOM_OBJECT_PROPERTY_IRI
+                    || (include_data
+                        && (full == OWL_TOP_DATA_PROPERTY_IRI
+                            || full == OWL_BOTTOM_DATA_PROPERTY_IRI))
+            }
+            Node::List("Annotation", _) => false,
+            Node::List(_, args) => args
+                .iter()
+                .any(|a| mentions_builtin(a, expand, include_data)),
+        }
+    }
+    let Node::List(head, args) = node else {
+        return mentions_builtin(node, expand, include_data);
+    };
+    if matches!(
+        *head,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "Annotation"
+            | "Import"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+    ) {
+        return false;
+    }
+    if !mentions_builtin(node, expand, include_data) {
+        return false;
+    }
+    let plain: Vec<&Node<'_>> =
+        args.iter().filter(|a| a.head() != Some("Annotation")).collect();
+    match *head {
+        "SubObjectPropertyOf" if plain.len() == 2 => {
+            let (sub, sup) = (plain[0], plain[1]);
+            if is_top_obj(sup, expand)
+                && (!mentions_builtin(sub, expand, include_data)
+                    || is_top_obj(sub, expand)
+                    || is_bot_obj(sub, expand))
+            {
+                return false;
+            }
+            if is_bot_obj(sub, expand)
+                && (!mentions_builtin(sup, expand, include_data)
+                    || is_top_obj(sup, expand)
+                    || is_bot_obj(sup, expand))
+            {
+                return false;
+            }
+            if let Node::List("ObjectPropertyChain", parts) = sub {
+                let chain: Vec<&Node<'_>> =
+                    parts.iter().filter(|a| a.head() != Some("Annotation")).collect();
+                let has_bot = chain.iter().any(|p| is_bot_obj(p, expand));
+                let has_other_builtin = chain.iter().any(|p| {
+                    !is_bot_obj(p, expand) && mentions_builtin(p, expand, include_data)
+                });
+                if has_bot
+                    && !has_other_builtin
+                    && (!mentions_builtin(sup, expand, include_data)
+                        || is_top_obj(sup, expand)
+                        || is_bot_obj(sup, expand))
+                {
+                    return false;
+                }
+            }
+            true
+        }
+        "ReflexiveObjectProperty" if plain.len() == 1 => !is_top_obj(plain[0], expand),
+        "SymmetricObjectProperty" | "TransitiveObjectProperty" if plain.len() == 1 => {
+            !(is_top_obj(plain[0], expand) || is_bot_obj(plain[0], expand))
+        }
+        "AsymmetricObjectProperty"
+        | "IrreflexiveObjectProperty"
+        | "FunctionalObjectProperty"
+        | "InverseFunctionalObjectProperty"
+            if plain.len() == 1 =>
+        {
+            !is_bot_obj(plain[0], expand)
+        }
+        "ObjectPropertyAssertion" if plain.len() == 3 => !is_top_obj(plain[0], expand),
+        "NegativeObjectPropertyAssertion" if plain.len() == 3 => !is_bot_obj(plain[0], expand),
+        "ObjectPropertyDomain" | "ObjectPropertyRange" if plain.len() == 2 => {
+            if is_bot_obj(plain[0], expand) && !mentions_builtin(plain[1], expand, include_data) {
+                return false;
+            }
+            if is_top_obj(plain[0], expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|c| expand(c) == crate::frontend::iri::OWL_THING_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "EquivalentObjectProperties" if plain.len() >= 2 => {
+            !(plain.iter().all(|p| is_top_obj(p, expand))
+                || plain.iter().all(|p| is_bot_obj(p, expand)))
+        }
+        "InverseObjectProperties" if plain.len() == 2 => {
+            !((is_top_obj(plain[0], expand) && is_top_obj(plain[1], expand))
+                || (is_bot_obj(plain[0], expand) && is_bot_obj(plain[1], expand)))
+        }
+        "SubDataPropertyOf" if include_data && plain.len() == 2 => {
+            let (sub, sup) = (plain[0], plain[1]);
+            let sup_top = is_data_prop_iri(sup, OWL_TOP_DATA_PROPERTY_IRI, expand);
+            let sup_bot = is_data_prop_iri(sup, OWL_BOTTOM_DATA_PROPERTY_IRI, expand);
+            let sub_top = is_data_prop_iri(sub, OWL_TOP_DATA_PROPERTY_IRI, expand);
+            let sub_bot = is_data_prop_iri(sub, OWL_BOTTOM_DATA_PROPERTY_IRI, expand);
+            if sup_top && (!mentions_builtin(sub, expand, true) || sub_top || sub_bot) {
+                return false;
+            }
+            if sub_bot && (!mentions_builtin(sup, expand, true) || sup_top || sup_bot) {
+                return false;
+            }
+            true
+        }
+        "FunctionalDataProperty" if include_data && plain.len() == 1 => {
+            !is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+        }
+        "DataPropertyDomain" if include_data && plain.len() == 2 => {
+            if is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+                && !mentions_builtin(plain[1], expand, true)
+            {
+                return false;
+            }
+            if is_data_prop_iri(plain[0], OWL_TOP_DATA_PROPERTY_IRI, expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|c| expand(c) == crate::frontend::iri::OWL_THING_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "DataPropertyRange" if include_data && plain.len() == 2 => {
+            if is_data_prop_iri(plain[0], OWL_BOTTOM_DATA_PROPERTY_IRI, expand)
+                && !mentions_builtin(plain[1], expand, true)
+            {
+                return false;
+            }
+            if is_data_prop_iri(plain[0], OWL_TOP_DATA_PROPERTY_IRI, expand)
+                && plain[1]
+                    .as_atom()
+                    .is_some_and(|d| expand(d) == RDFS_LITERAL_IRI)
+            {
+                return false;
+            }
+            true
+        }
+        "EquivalentDataProperties" if include_data && plain.len() >= 2 => {
+            !(plain
+                .iter()
+                .all(|p| is_data_prop_iri(p, OWL_TOP_DATA_PROPERTY_IRI, expand))
+                || plain
+                    .iter()
+                    .all(|p| is_data_prop_iri(p, OWL_BOTTOM_DATA_PROPERTY_IRI, expand)))
+        }
+        _ => true,
+    }
 }
 
 impl ExcursionSpec {
-    /// `None` when the source links anonymous individuals by assertions, or
-    /// has the universal role or a fenced role chain, together with composite
-    /// or merging roles: the
-    /// caller then falls back to exact probes.
+    /// `None` when the source links anonymous individuals by assertions, uses
+    /// `owl:topObjectProperty` or `owl:bottomObjectProperty` non-tautologically,
+    /// has a fenced role chain, or fails to parse: the caller then falls back
+    /// to exact probes.
     fn collect(
         text: &str,
         rbox: &[Vec<String>],
         role_short: &dyn Fn(&str) -> String,
+        expand: &dyn Fn(&str) -> String,
     ) -> Option<ExcursionSpec> {
         fn signed(node: &Node<'_>, role_short: &dyn Fn(&str) -> String) -> Option<String> {
             match node {
@@ -4850,8 +6508,9 @@ impl ExcursionSpec {
                 }
                 "ObjectHasSelf" if !plain.is_empty() => {
                     if let Some(r) = signed(plain[0], role_short) {
-                        input.self_roles.insert(r.clone());
-                        input.named_roles.insert(r);
+                        let base = r.strip_prefix("__inv__").unwrap_or(&r).to_string();
+                        input.self_roles.insert(base.clone());
+                        input.named_roles.insert(base);
                     }
                 }
                 "ObjectOneOf" => {
@@ -4873,8 +6532,9 @@ impl ExcursionSpec {
                 }
                 "ReflexiveObjectProperty" if !plain.is_empty() => {
                     if let Some(r) = signed(plain[0], role_short) {
-                        input.self_roles.insert(r.clone());
-                        input.named_roles.insert(r);
+                        let base = r.strip_prefix("__inv__").unwrap_or(&r).to_string();
+                        input.self_roles.insert(base.clone());
+                        input.named_roles.insert(base);
                     }
                 }
                 "ClassAssertion" => {
@@ -4901,24 +6561,36 @@ impl ExcursionSpec {
             }
         }
 
-        let mut composite = false;
         let mut fenced_chain = false;
         for row in rbox {
-            match row.first().map(String::as_str) {
-                Some("transitive" | "chain" | "chain-n") => composite = true,
-                Some("fenced") if row.get(1).map(String::as_str) == Some("role-chain") => fenced_chain = true,
-                _ => {}
+            if row.first().map(String::as_str) == Some("fenced")
+                && row.get(1).map(String::as_str) == Some("role-chain")
+            {
+                fenced_chain = true;
             }
         }
         let mut spec = ExcursionSpec::default();
-        let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if crate::frontend::parse::for_each_ontology_child(text, |node| {
+            if axiom_has_nontaut_builtin_prop(node, expand, false) {
+                spec.nontaut_builtin_prop = true;
+            }
             walk(node, &mut spec, role_short);
             Ok(())
-        });
-        if !composite && spec.input.merging_roles.is_empty() && !fenced_chain {
-            return Some(ExcursionSpec::default());
+        })
+        .is_err()
+        {
+            return None;
         }
-        if fenced_chain || spec.anonymous_links || text.contains("topObjectProperty") {
+        // Fail closed on anonymous ABox links, non-tautological uses of
+        // `owl:topObjectProperty` / `owl:bottomObjectProperty`, or fenced role
+        // chains. Keep the populated `spec.input` even when there are no
+        // composite or merging roles: `excursion_roles` already returns empty
+        // immediately for `excursion_spec` (`flag_named_self_and_nominal = false`),
+        // while `fresh_spec` (`flag_named_self_and_nominal = true`) needs
+        // `self_roles`, `nominal_roles`, and `merge_into_named` intact so bare
+        // declared individuals do not miss tautological `HasSelf` / `HasValue`
+        // / `ObjectOneOf` rows (OLDER-3).
+        if spec.anonymous_links || spec.nontaut_builtin_prop || fenced_chain {
             return None;
         }
         spec.global = spec.input.merge_into_named || !spec.input.nominal_roles.is_empty();
@@ -5011,44 +6683,381 @@ impl ExcursionBound {
 }
 
 
+/// Walk ONLY OWL 2 DL individual positions in a top-level ontology child
+/// (failing closed by recording all atoms on unknown heads). Under OWL 2 DL
+/// punning, an IRI declared as both `Class` and `NamedIndividual` whose only
+/// logical occurrences are in class/property/annotation positions (e.g.
+/// `SubClassOf(:C :D)`) is unconstrained as an individual.
+fn collect_individual_mentions_in_node(
+    node: &Node<'_>,
+    resolve_ind: &dyn Fn(&str) -> Option<String>,
+    out: &mut HashSet<String>,
+) {
+    fn record_atom(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        if let Some(tok) = node.as_atom() {
+            if let Some(p) = resolve_ind(tok) {
+                out.insert(p);
+            }
+        } else {
+            record_all_atoms(node, resolve_ind, out);
+        }
+    }
+    fn record_all_atoms(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        match node {
+            Node::Atom(tok) => {
+                if let Some(p) = resolve_ind(tok) {
+                    out.insert(p);
+                }
+            }
+            Node::List("Annotation", _) => {}
+            Node::List(_, args) => {
+                for a in args {
+                    record_all_atoms(a, resolve_ind, out);
+                }
+            }
+        }
+    }
+    fn walk_class_expr(
+        node: &Node<'_>,
+        resolve_ind: &dyn Fn(&str) -> Option<String>,
+        out: &mut HashSet<String>,
+    ) {
+        let Node::List(head, args) = node else {
+            return;
+        };
+        let plain: Vec<&Node<'_>> = args
+            .iter()
+            .filter(|a| a.head() != Some("Annotation"))
+            .collect();
+        match *head {
+            "ObjectOneOf" => {
+                for a in plain {
+                    record_atom(a, resolve_ind, out);
+                }
+            }
+            "ObjectHasValue" if plain.len() == 2 => {
+                record_atom(plain[1], resolve_ind, out);
+            }
+            "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                for a in plain {
+                    walk_class_expr(a, resolve_ind, out);
+                }
+            }
+            "ObjectComplementOf" if plain.len() == 1 => {
+                walk_class_expr(plain[0], resolve_ind, out);
+            }
+            "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" if plain.len() == 2 => {
+                walk_class_expr(plain[1], resolve_ind, out);
+            }
+            "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality"
+                if plain.len() == 2 || plain.len() == 3 =>
+            {
+                if let Some(filler) = plain.get(2) {
+                    walk_class_expr(filler, resolve_ind, out);
+                }
+            }
+            "ObjectHasSelf"
+            | "DataSomeValuesFrom"
+            | "DataAllValuesFrom"
+            | "DataHasValue"
+            | "DataMinCardinality"
+            | "DataMaxCardinality"
+            | "DataExactCardinality" => {}
+            _ => record_all_atoms(node, resolve_ind, out),
+        }
+    }
+
+    let Node::List(head, args) = node else {
+        return;
+    };
+    if matches!(
+        *head,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "Annotation"
+            | "Import"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "DisjointObjectProperties"
+            | "InverseObjectProperties"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "ReflexiveObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "TransitiveObjectProperty"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition"
+    ) {
+        return;
+    }
+    let plain: Vec<&Node<'_>> = args
+        .iter()
+        .filter(|a| a.head() != Some("Annotation"))
+        .collect();
+    match *head {
+        "ClassAssertion" if plain.len() == 2 => {
+            walk_class_expr(plain[0], resolve_ind, out);
+            record_atom(plain[1], resolve_ind, out);
+        }
+        "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" if plain.len() == 3 => {
+            record_atom(plain[1], resolve_ind, out);
+            record_atom(plain[2], resolve_ind, out);
+        }
+        "DataPropertyAssertion" | "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
+            record_atom(plain[1], resolve_ind, out);
+        }
+        "SameIndividual" | "DifferentIndividuals" => {
+            for a in plain {
+                record_atom(a, resolve_ind, out);
+            }
+        }
+        "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
+            for a in plain {
+                walk_class_expr(a, resolve_ind, out);
+            }
+        }
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain"
+            if plain.len() == 2 =>
+        {
+            walk_class_expr(plain[1], resolve_ind, out);
+        }
+        "HasKey" if !plain.is_empty() => {
+            walk_class_expr(plain[0], resolve_ind, out);
+        }
+        _ => record_all_atoms(node, resolve_ind, out),
+    }
+}
+
+/// Axiom kinds that hold vacuously at a fresh bare element (which has no edges
+/// and no assertions about it) whatever their arguments.
+fn is_bare_edge_only_axiom(head: &str) -> bool {
+    matches!(
+        head,
+        "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "DisjointObjectProperties"
+            | "InverseObjectProperties"
+            | "ObjectPropertyDomain"
+            | "ObjectPropertyRange"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "TransitiveObjectProperty"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyDomain"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition"
+            | "ClassAssertion"
+            | "ObjectPropertyAssertion"
+            | "DataPropertyAssertion"
+            | "NegativeObjectPropertyAssertion"
+            | "NegativeDataPropertyAssertion"
+            | "SameIndividual"
+            | "DifferentIndividuals"
+    )
+}
+
+fn eval_class_expr_at_bare(
+    n: &Node,
+    s_a: &BTreeSet<String>,
+    expand: &dyn Fn(&str) -> String,
+) -> Option<bool> {
+    match n {
+        Node::Atom(t) => {
+            let iri = expand(t);
+            if iri == crate::frontend::iri::OWL_THING_IRI {
+                Some(true)
+            } else if iri == crate::frontend::iri::OWL_NOTHING_IRI {
+                Some(false)
+            } else {
+                Some(s_a.contains(&iri))
+            }
+        }
+        Node::List(h, args) => {
+            let args: Vec<&Node> = args
+                .iter()
+                .filter(|a| !matches!(a, Node::List("Annotation", _)))
+                .collect();
+            let num = |i: usize| {
+                args.get(i)
+                    .and_then(|a| a.as_atom())
+                    .and_then(|a| a.parse::<u64>().ok())
+            };
+            match *h {
+                "ObjectIntersectionOf" => {
+                    let mut all = true;
+                    for a in &args {
+                        all &= eval_class_expr_at_bare(a, s_a, expand)?;
+                    }
+                    Some(all)
+                }
+                "ObjectUnionOf" => {
+                    let mut any = false;
+                    for a in &args {
+                        any |= eval_class_expr_at_bare(a, s_a, expand)?;
+                    }
+                    Some(any)
+                }
+                "ObjectComplementOf" if args.len() == 1 => {
+                    eval_class_expr_at_bare(args[0], s_a, expand).map(|b| !b)
+                }
+                "ObjectSomeValuesFrom"
+                | "DataSomeValuesFrom"
+                | "ObjectHasValue"
+                | "DataHasValue"
+                | "ObjectHasSelf"
+                | "ObjectOneOf" => Some(false),
+                "ObjectAllValuesFrom"
+                | "DataAllValuesFrom"
+                | "ObjectMaxCardinality"
+                | "DataMaxCardinality" => Some(true),
+                "ObjectMinCardinality"
+                | "DataMinCardinality"
+                | "ObjectExactCardinality"
+                | "DataExactCardinality" => num(0).map(|n| n == 0),
+                _ => None,
+            }
+        }
+    }
+}
+
+fn eval_tbox_axiom_at_bare(
+    head: &str,
+    args: &[&Node],
+    s_a: &BTreeSet<String>,
+    expand: &dyn Fn(&str) -> String,
+) -> bool {
+    let vals = || -> Option<Vec<bool>> {
+        args.iter()
+            .map(|a| eval_class_expr_at_bare(a, s_a, expand))
+            .collect()
+    };
+    match head {
+        "SubClassOf" => match vals() {
+            Some(v) if v.len() == 2 => !v[0] || v[1],
+            _ => false,
+        },
+        "EquivalentClasses" => match vals() {
+            Some(v) => v.windows(2).all(|w| w[0] == w[1]),
+            None => false,
+        },
+        "DisjointClasses" => match vals() {
+            Some(v) => v.iter().filter(|b| **b).count() <= 1,
+            None => false,
+        },
+        _ => true,
+    }
+}
+
+/// Whether every logical axiom in `text` holds at a fresh bare element with no
+/// atomic classes (`S = ∅`), no outgoing/incoming object edges, and no data
+/// values. When true, any individual occurring in no individual position can be
+/// re-pointed to such a fresh element in every model of `O`, so it can have no
+/// entailed VALUE rows.
+fn empty_bare_element_is_model_safe(text: &str, expand: &dyn Fn(&str) -> String) -> bool {
+    let empty: BTreeSet<String> = BTreeSet::new();
+    let mut ok = true;
+    let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if !ok {
+            return Ok(());
+        }
+        if axiom_has_nontaut_builtin_prop(node, expand, true) {
+            ok = false;
+            return Ok(());
+        }
+        let Node::List(head, raw_args) = node else {
+            return Ok(());
+        };
+        match *head {
+            "Declaration"
+            | "AnnotationAssertion"
+            | "Import"
+            | "Annotation"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange" => {}
+            "ReflexiveObjectProperty" | "HasKey" | "DLSafeRule" | "DisjointUnion" => {
+                ok = false;
+            }
+            "SubClassOf" | "EquivalentClasses" | "DisjointClasses" => {
+                let args: Vec<&Node> = raw_args
+                    .iter()
+                    .filter(|n| !matches!(n, Node::List("Annotation", _)))
+                    .collect();
+                if !eval_tbox_axiom_at_bare(head, &args, &empty, expand) {
+                    ok = false;
+                }
+            }
+            _ if is_bare_edge_only_axiom(head) => {}
+            _ => {
+                ok = false;
+            }
+        }
+        Ok(())
+    });
+    parsed.is_ok() && ok
+}
+
 /// Public names of the individuals that occur only in declarations,
 /// annotations and `ClassAssertion(A, a)` with a named `A`, and at which every
 /// logical axiom holds for a bare element: atomic classes exactly the asserted
 /// `A`s, no successors, no data values. Empty when the source uses the
-/// universal role, reflexive roles, or a construct `holds_at_bare` does not
-/// evaluate.
+/// universal role, reflexive roles, or a construct `eval_class_expr_at_bare`
+/// does not evaluate.
 fn bare_unconstrained_individuals(
     text: &str,
     ind_of: &dyn Fn(&str) -> Option<String>,
     expand: &dyn Fn(&str) -> String,
 ) -> HashSet<String> {
-    if text.contains("topObjectProperty") || text.contains("topDataProperty") {
-        return HashSet::new();
-    }
-    fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
-        match node {
-            Node::Atom(a) => out.push(a),
-            Node::List(_, args) => {
-                for a in args {
-                    atoms(a, out);
-                }
-            }
-        }
-    }
     let logical = |n: &Node| !matches!(n, Node::List("Annotation", _));
     let mut asserted: HashMap<String, BTreeSet<String>> = HashMap::new();
     let mut constrained: HashSet<String> = HashSet::new();
-    let mut tbox: Vec<String> = Vec::new();
     let mut ok = true;
     let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
-        let Some(head) = node.head() else { return Ok(()) };
+        if !ok {
+            return Ok(());
+        }
+        if axiom_has_nontaut_builtin_prop(node, expand, true) {
+            ok = false;
+            return Ok(());
+        }
+        let Some(head) = node.head() else {
+            return Ok(());
+        };
         let args: Vec<&Node> = match node {
             Node::List(_, a) => a.iter().filter(|n| logical(n)).collect(),
             _ => Vec::new(),
         };
         match head {
-            "Declaration" | "AnnotationAssertion" | "Import" | "Annotation" | "SubAnnotationPropertyOf"
-            | "AnnotationPropertyDomain" | "AnnotationPropertyRange" => return Ok(()),
+            "Declaration"
+            | "AnnotationAssertion"
+            | "Import"
+            | "Annotation"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange" => return Ok(()),
             "ClassAssertion" if args.len() == 2 => {
                 if let (Some(c), Some(i)) = (args[0].as_atom(), args[1].as_atom()) {
                     if let Some(p) = ind_of(i) {
@@ -5063,39 +7072,16 @@ fn bare_unconstrained_individuals(
             }
             _ => {}
         }
-        let mut toks = Vec::new();
-        for a in &args {
-            atoms(a, &mut toks);
+        if !is_bare_edge_only_axiom(head)
+            && !matches!(head, "SubClassOf" | "EquivalentClasses" | "DisjointClasses")
+        {
+            ok = false;
+            return Ok(());
         }
-        for t in toks {
-            if let Some(p) = ind_of(t) {
-                constrained.insert(p);
-            }
-        }
-        tbox.push(head.to_string());
+        collect_individual_mentions_in_node(node, ind_of, &mut constrained);
         Ok(())
     });
     if parsed.is_err() || !ok {
-        return HashSet::new();
-    }
-    // Axiom kinds that hold at a bare element whatever their arguments:
-    // property axioms (it has no edges) and assertions about other individuals.
-    let edge_only = |h: &str| {
-        matches!(
-            h,
-            "SubObjectPropertyOf" | "EquivalentObjectProperties" | "DisjointObjectProperties"
-                | "InverseObjectProperties" | "ObjectPropertyDomain" | "ObjectPropertyRange"
-                | "FunctionalObjectProperty" | "InverseFunctionalObjectProperty"
-                | "SymmetricObjectProperty" | "AsymmetricObjectProperty"
-                | "IrreflexiveObjectProperty" | "TransitiveObjectProperty"
-                | "SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"
-                | "DataPropertyDomain" | "DataPropertyRange" | "FunctionalDataProperty"
-                | "DatatypeDefinition" | "ClassAssertion" | "ObjectPropertyAssertion"
-                | "DataPropertyAssertion" | "NegativeObjectPropertyAssertion"
-                | "NegativeDataPropertyAssertion" | "SameIndividual" | "DifferentIndividuals"
-        )
-    };
-    if tbox.iter().any(|h| !edge_only(h) && !matches!(h.as_str(), "SubClassOf" | "EquivalentClasses" | "DisjointClasses")) {
         return HashSet::new();
     }
     let candidates: Vec<(String, BTreeSet<String>)> = asserted
@@ -5105,91 +7091,106 @@ fn bare_unconstrained_individuals(
     if candidates.is_empty() {
         return HashSet::new();
     }
-    let mut verdict: HashMap<BTreeSet<String>, bool> = HashMap::new();
-    let mut out = HashSet::new();
+    // Evaluate all distinct asserted class sets `S_a` in a single pass over
+    // `text` rather than re-parsing multi-megabyte ontologies per class set.
+    let mut set_to_idx: HashMap<BTreeSet<String>, usize> = HashMap::new();
+    let mut unique_sets: Vec<BTreeSet<String>> = Vec::new();
+    let mut cand_idx: Vec<(String, usize)> = Vec::with_capacity(candidates.len());
     for (p, s_a) in candidates {
-        let holds = *verdict.entry(s_a.clone()).or_insert_with(|| holds_at_bare(text, &s_a, expand));
-        if holds {
+        let idx = if let Some(&existing) = set_to_idx.get(&s_a) {
+            existing
+        } else {
+            let next = unique_sets.len();
+            unique_sets.push(s_a.clone());
+            set_to_idx.insert(s_a, next);
+            next
+        };
+        cand_idx.push((p, idx));
+    }
+    let mut holds: Vec<bool> = vec![true; unique_sets.len()];
+    let mut remaining = holds.len();
+    let eval_ok = crate::frontend::parse::for_each_ontology_child(text, |node| {
+        if remaining == 0 {
+            return Ok(());
+        }
+        let Node::List(h, raw_args) = node else {
+            return Ok(());
+        };
+        if !matches!(*h, "SubClassOf" | "EquivalentClasses" | "DisjointClasses") {
+            return Ok(());
+        }
+        let args: Vec<&Node> = raw_args
+            .iter()
+            .filter(|n| !matches!(n, Node::List("Annotation", _)))
+            .collect();
+        for (i, s_a) in unique_sets.iter().enumerate() {
+            if holds[i] && !eval_tbox_axiom_at_bare(h, &args, s_a, expand) {
+                holds[i] = false;
+                remaining -= 1;
+            }
+        }
+        Ok(())
+    });
+    if eval_ok.is_err() {
+        return HashSet::new();
+    }
+    #[cfg(debug_assertions)]
+    {
+        for (i, s_a) in unique_sets.iter().enumerate().take(16) {
+            let mut single_ok = true;
+            let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
+                if !single_ok {
+                    return Ok(());
+                }
+                let Node::List(h, raw_args) = node else {
+                    return Ok(());
+                };
+                if !matches!(*h, "SubClassOf" | "EquivalentClasses" | "DisjointClasses") {
+                    return Ok(());
+                }
+                let args: Vec<&Node> = raw_args
+                    .iter()
+                    .filter(|n| !matches!(n, Node::List("Annotation", _)))
+                    .collect();
+                if !eval_tbox_axiom_at_bare(h, &args, s_a, expand) {
+                    single_ok = false;
+                }
+                Ok(())
+            });
+            debug_assert_eq!(
+                holds[i], single_ok,
+                "single-pass bare_unconstrained_individuals disagreed with per-set evaluation"
+            );
+        }
+    }
+    let mut out = HashSet::new();
+    for (p, idx) in cand_idx {
+        if holds[idx] {
             out.insert(p);
         }
     }
     out
 }
 
-/// Whether every `SubClassOf`, `EquivalentClasses` and `DisjointClasses`
-/// axiom of `text` holds at a bare element with atomic classes `s_a` (full
-/// IRIs). `false` when some class expression cannot be evaluated.
-fn holds_at_bare(text: &str, s_a: &BTreeSet<String>, expand: &dyn Fn(&str) -> String) -> bool {
-    fn eval(n: &Node, s_a: &BTreeSet<String>, expand: &dyn Fn(&str) -> String) -> Option<bool> {
-        match n {
-            Node::Atom(t) => {
-                let iri = expand(t);
-                if iri == crate::frontend::iri::OWL_THING_IRI {
-                    Some(true)
-                } else if iri == crate::frontend::iri::OWL_NOTHING_IRI {
-                    Some(false)
-                } else {
-                    Some(s_a.contains(&iri))
-                }
-            }
-            Node::List(h, args) => {
-                let args: Vec<&Node> = args.iter().filter(|a| !matches!(a, Node::List("Annotation", _))).collect();
-                let num = |i: usize| args.get(i).and_then(|a| a.as_atom()).and_then(|a| a.parse::<u64>().ok());
-                match *h {
-                    "ObjectIntersectionOf" => {
-                        let mut all = true;
-                        for a in &args {
-                            all &= eval(a, s_a, expand)?;
-                        }
-                        Some(all)
-                    }
-                    "ObjectUnionOf" => {
-                        let mut any = false;
-                        for a in &args {
-                            any |= eval(a, s_a, expand)?;
-                        }
-                        Some(any)
-                    }
-                    "ObjectComplementOf" if args.len() == 1 => eval(args[0], s_a, expand).map(|b| !b),
-                    "ObjectSomeValuesFrom" | "DataSomeValuesFrom" | "ObjectHasValue" | "DataHasValue"
-                    | "ObjectHasSelf" | "ObjectOneOf" => Some(false),
-                    "ObjectAllValuesFrom" | "DataAllValuesFrom" | "ObjectMaxCardinality"
-                    | "DataMaxCardinality" => Some(true),
-                    "ObjectMinCardinality" | "DataMinCardinality" | "ObjectExactCardinality"
-                    | "DataExactCardinality" => num(0).map(|n| n == 0),
-                    _ => None,
+fn add_card_qual_filler_roles(
+    cardinalities: &[crate::json_io::CardMeta],
+    canon_role: &dyn Fn(&str) -> (String, bool),
+    canon_concept: &dyn Fn(&str) -> String,
+    qual_filler_roles: &mut HashMap<String, Vec<(String, bool)>>,
+) {
+    for card in cardinalities {
+        if !card.min {
+            let (r_short, inv) = canon_role(&card.role);
+            let f_c = canon_concept(&card.filler);
+            if f_c != crate::frontend::iri::OWL_THING_IRI {
+                let entry = qual_filler_roles.entry(f_c).or_default();
+                let pair = (r_short, inv);
+                if !entry.contains(&pair) {
+                    entry.push(pair);
                 }
             }
         }
     }
-    let mut ok = true;
-    let parsed = crate::frontend::parse::for_each_ontology_child(text, |node| {
-        if !ok {
-            return Ok(());
-        }
-        let (h, args) = match node {
-            Node::List(h, a) => (*h, a.iter().filter(|n| !matches!(n, Node::List("Annotation", _))).collect::<Vec<_>>()),
-            _ => return Ok(()),
-        };
-        let vals = || -> Option<Vec<bool>> { args.iter().map(|a| eval(a, s_a, expand)).collect() };
-        ok = match h {
-            "SubClassOf" => match vals() {
-                Some(v) if v.len() == 2 => !v[0] || v[1],
-                _ => false,
-            },
-            "EquivalentClasses" => match vals() {
-                Some(v) => v.windows(2).all(|w| w[0] == w[1]),
-                None => false,
-            },
-            "DisjointClasses" => match vals() {
-                Some(v) => v.iter().filter(|b| **b).count() <= 1,
-                None => false,
-            },
-            _ => true,
-        };
-        Ok(())
-    });
-    parsed.is_ok() && ok
 }
 
 #[cfg(test)]
@@ -6564,4 +8565,1556 @@ ClassAssertion(ObjectHasValue(:s2 :a0) :a5)
 ObjectPropertyAssertion(:p0 :z0 :z1)
 )
 "#;
+
+    fn meta_from_ofn(ofn: &str) -> super::super::frontend_run::Meta {
+        let _guard = crate::routing::EnvironmentGuard::capture();
+        std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
+        std::env::set_var("KM_NO_FAST_SEPARABLE_ABOX_PARSE", "1");
+        std::env::set_var("KM_NOMINALS", "1");
+        std::env::set_var("KM_CARDS", "1");
+        std::env::set_var("KM_DATATYPES", "1");
+        std::env::set_var("KM_ROUTE", "auto");
+        let f_res = crate::frontend::ofn_to_clauses_for_classifier(ofn).unwrap();
+        let mut meta = super::super::frontend_run::Meta::default();
+        meta.iri_map = f_res.iri_map;
+        meta.named = f_res.named;
+        meta.declared = f_res.declared;
+        meta.rbox = f_res.rbox;
+        meta.data_roles = f_res.data_roles;
+        meta
+    }
+
+    fn empty_raw_ht() -> super::super::model_export::RawModel {
+        super::super::model_export::RawModel {
+            route: "ht-bridge",
+            contexts: Vec::new(),
+            labels: Vec::new(),
+            edges: Vec::new(),
+            blocked: Vec::new(),
+            witness_exact: false,
+            witness_exact_by_class: BTreeMap::new(),
+            witnesses: BTreeMap::new(),
+            extra_witnesses: Vec::new(),
+            closure: "closed",
+            partial_reason: None,
+            extra_values: Vec::new(),
+            base_labels: Vec::new(),
+            base_edges: Vec::new(),
+            base_blocked: Vec::new(),
+            abox_elided: false,
+        }
+    }
+
+    fn consistent_cls() -> Classification {
+        Classification {
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: Vec::new(),
+            dropped: 0,
+            approximate: None,
+        }
+    }
+
+    fn empty_realization() -> Realization {
+        Realization {
+            classification: consistent_cls(),
+            types: Vec::new(),
+            same: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn round4_excursion_spec_tautological_vs_nontaut_builtin_props_and_older3() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\nPrefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)\n";
+        let prefixes = prefix_bindings(&format!("{pfx}Ontology(<http://ex.org/o>)")).unwrap();
+        let expand = |tok: &str| resolved_name(tok, &prefixes);
+        let role_short = |tok: &str| resolved_name(tok, &prefixes);
+
+        // Tautological uses MUST NOT abort the fast plan (BLOCKER-1: ore_ont_6934, RO).
+        for (label, body) in [
+            ("sub_top", "SubObjectPropertyOf(:r owl:topObjectProperty)"),
+            ("sub_inv_top", "SubObjectPropertyOf(ObjectInverseOf(:r) owl:topObjectProperty)"),
+            ("sub_chain_top", "SubObjectPropertyOf(ObjectPropertyChain(:r :s) owl:topObjectProperty)"),
+            ("bot_sub_r", "SubObjectPropertyOf(owl:bottomObjectProperty :r)"),
+            ("chain_bot_sub_r", "SubObjectPropertyOf(ObjectPropertyChain(:r owl:bottomObjectProperty) :s)"),
+            ("refl_top", "ReflexiveObjectProperty(owl:topObjectProperty)"),
+            ("sym_bot", "SymmetricObjectProperty(owl:bottomObjectProperty)"),
+            ("assert_top", "ObjectPropertyAssertion(owl:topObjectProperty :a :b)"),
+            ("neg_assert_bot", "NegativeObjectPropertyAssertion(owl:bottomObjectProperty :a :b)"),
+            ("dom_bot", "ObjectPropertyDomain(owl:bottomObjectProperty :A)"),
+            ("dom_top_thing", "ObjectPropertyDomain(owl:topObjectProperty owl:Thing)"),
+            ("decl_top", "Declaration(ObjectProperty(owl:topObjectProperty))"),
+            ("annot_substr", "AnnotationAssertion(rdfs:comment :a \"topObjectProperty\")"),
+        ] {
+            let ofn = format!("{pfx}Ontology(<http://ex.org/o>\nDeclaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:A)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n{body}\n)");
+            let spec = ExcursionSpec::collect(&ofn, &[], &role_short, &expand);
+            assert!(spec.is_some(), "tautological case {label} must keep ExcursionSpec");
+        }
+
+        // Non-tautological uses and anonymous ABox links MUST decline even without composite/merging roles (A49_M11).
+        for (label, extra_pfx, body) in [
+            ("top_sub_r", "", "SubObjectPropertyOf(owl:topObjectProperty :r)"),
+            ("r_sub_bot", "", "SubObjectPropertyOf(:r owl:bottomObjectProperty)"),
+            ("exists_top", "", "SubClassOf(:A ObjectSomeValuesFrom(owl:topObjectProperty :A))"),
+            ("func_top", "", "FunctionalObjectProperty(owl:topObjectProperty)"),
+            ("irrefl_top", "", "IrreflexiveObjectProperty(owl:topObjectProperty)"),
+            ("refl_bot", "", "ReflexiveObjectProperty(owl:bottomObjectProperty)"),
+            ("dom_top_cls", "", "ObjectPropertyDomain(owl:topObjectProperty :A)"),
+            ("custom_pfx_top", "Prefix(u:=<http://www.w3.org/2002/07/owl#>)\n", "SubObjectPropertyOf(u:topObjectProperty :r)"),
+            ("anon_link", "", "ObjectPropertyAssertion(:r _:b0 :a)"),
+        ] {
+            let full_pfx = format!("{pfx}{extra_pfx}");
+            let ofn = format!("{full_pfx}Ontology(<http://ex.org/o>\nDeclaration(ObjectProperty(:r)) Declaration(Class(:A)) Declaration(NamedIndividual(:a))\n{body}\n)");
+            let pf = prefix_bindings(&ofn).unwrap();
+            let exp = |tok: &str| resolved_name(tok, &pf);
+            let rs = |tok: &str| resolved_name(tok, &pf);
+            let spec = ExcursionSpec::collect(&ofn, &[], &rs, &exp);
+            assert!(spec.is_none(), "non-tautological/anon case {label} must decline ExcursionSpec");
+        }
+
+        // OLDER-3: without composite or merging roles, ExcursionSpec MUST still preserve
+        // `nominal_roles`, `self_roles`, and `merge_into_named` for bare declared individuals.
+        let has_val = format!(
+            "{pfx}Ontology(<http://ex.org/o>\n\
+             Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+             SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasValue(:r :a))\n\
+             ClassAssertion(:A :a)\n)"
+        );
+        let spec_hv = ExcursionSpec::collect(&has_val, &[], &role_short, &expand).unwrap();
+        assert!(spec_hv.input.nominal_roles.contains("http://ex.org/r"), "{spec_hv:?}");
+
+        let has_self = format!(
+            "{pfx}Ontology(<http://ex.org/o>\n\
+             Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:bare))\n\
+             SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasSelf(:r))\n)"
+        );
+        let spec_hs = ExcursionSpec::collect(&has_self, &[], &role_short, &expand).unwrap();
+        assert!(spec_hs.input.self_roles.contains("http://ex.org/r"), "{spec_hs:?}");
+    }
+
+    #[test]
+    fn round4_synthetic_model_guards_kill_m01_m05_m06_m09() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A49_M01: duplicate nominal across distinct model elements must fail closed (`None`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m01>\n\
+                 Declaration(Class(:A)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ClassAssertion(:A :a) ClassAssertion(:A :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/a".to_string(), "__nom__http://ex.org/b".to_string()],
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M01: duplicate nominal across two elements must return None");
+        }
+
+        // A49_M05: `SameIndividual(:a :b)` mapped to distinct model elements must fail closed (`None`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m05>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SameIndividual(:a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M05: unmerged SameIndividual pair must return None");
+        }
+
+        // A49_M06: mentioned stand-in individual missing from model must fail closed on `--different` alone,
+        // while a punned Class+NamedIndividual occurring ONLY in class position keeps the plan (MINOR-2).
+        {
+            let ofn_mentioned = format!(
+                "{pfx}Ontology(<http://ex.org/m06>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B)) DisjointClasses(:A :B)\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ClassAssertion(:A :a) ClassAssertion(:B :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn_mentioned);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![vec!["__nom__http://ex.org/a".to_string()]];
+            let plan = from_exported_model(
+                &ofn_mentioned,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M06: mentioned stand-in must return None for --different");
+
+            let ofn_punned = format!(
+                "{pfx}Ontology(<http://ex.org/m06_pun>\n\
+                 Declaration(Class(:A)) Declaration(Class(:Radar))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:Radar))\n\
+                 SubClassOf(:Radar :A)\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_p = meta_from_ofn(&ofn_punned);
+            let mut raw_p = empty_raw_ht();
+            raw_p.labels = vec![vec!["__nom__http://ex.org/a".to_string()]];
+            let plan_p = from_exported_model(
+                &ofn_punned,
+                &[],
+                &[":a".into(), ":Radar".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_p,
+                &meta_p,
+            );
+            assert!(
+                plan_p.is_some(),
+                "MINOR-2: bare punned NamedIndividual occurring only as Class must keep model_plan"
+            );
+        }
+
+        // Out-of-bounds `active_blocked` entry (`b >= model_len`) must fail closed
+        // (`return None`), and an in-bounds blocked anonymous node merged via a
+        // functional role must route `(a, b)` to `residual_different_pairs`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m09>\n\
+                 Declaration(Class(:A)) Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SubClassOf(:A ObjectSomeValuesFrom(:r :C))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string(), "http://ex.org/A".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            raw.blocked = vec![(2, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(
+                plan.is_none(),
+                "OOB active_blocked entry >= model_len must fail closed (return None): {plan:?}"
+            );
+
+            // In-bounds blocked anonymous node `2` (`model_len = 3`) linked to `a`
+            // via a functional role `:r` with `b` also linked to `a` forces `b` to
+            // merge with blocked node `2` under `test_graph_merge`, so `(a, b)`
+            // must go to residual probes.
+            let ofn_in = format!(
+                "{pfx}Ontology(<http://ex.org/m09_in>\n\
+                 Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:c))\n\
+                 FunctionalObjectProperty(:r)\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta_in = meta_from_ofn(&ofn_in);
+            let r_s = meta_in
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw_in = empty_raw_ht();
+            raw_in.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+                vec!["__nom__http://ex.org/c".to_string()],
+                vec!["http://ex.org/C".to_string()],
+            ];
+            raw_in.edges = vec![(0, r_s.clone(), 1), (2, r_s, 3)];
+            raw_in.blocked = vec![(3, 3)];
+            let plan_in = from_exported_model(
+                &ofn_in,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_in,
+                &meta_in,
+            )
+            .expect("in-bounds blocked plan should be built");
+            assert!(
+                plan_in.residual_different_pairs.contains(&(0, 2)),
+                "Merging a (0) and c (2) forces functional merge with blocked node 3 -> residual: {plan_in:?}"
+            );
+        }
+
+        // BLOCKER-1 / ore_ont_6934: when `use_base == true` (`raw.base_labels` non-empty
+        // on `ht-bridge`), `raw.contexts` is indexed by `raw.labels` and MUST NOT be
+        // chained onto `raw.base_labels[u]` (which otherwise creates spurious duplicate
+        // `__nom__` conflicts and aborts `from_exported_model`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/use_base_ctx>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            raw.base_edges = vec![(0, r_short.clone(), 1)];
+            // Shifted `raw.labels` / `raw.contexts` (like after adjoining witness roots):
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/b".to_string()],
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec![],
+            ];
+            raw.contexts = vec![
+                "__nom__http://ex.org/b".to_string(),
+                "__nom__http://ex.org/a".to_string(),
+                String::new(),
+            ];
+            raw.edges = vec![(1, r_short, 0)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("use_base must ignore raw.contexts indexed by raw.labels");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/b".into(),
+                ]),
+                "{plan:?}"
+            );
+            assert!(plan.residual_value_targets.is_empty(), "{plan:?}");
+        }
+
+        // FNS-H / OCCO / OLDER-3: `empty_bare_element_is_model_safe` skips `fresh_inds`
+        // when a bare element satisfies every TBox axiom (e.g. `EquivalentClasses(C {a})`),
+        // but keeps `fresh_inds` when a tautology forces a role edge (`A ⊔ ¬A ⊑ ∃r.{a}`).
+        {
+            let ofn_safe = format!(
+                "{pfx}Ontology(<http://ex.org/bare_safe>\n\
+                 Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+                 EquivalentClasses(:C ObjectOneOf(:a))\n\
+                 ClassAssertion(:C :a)\n)"
+            );
+            let meta_s = meta_from_ofn(&ofn_safe);
+            let mut raw_s = empty_raw_ht();
+            raw_s.labels = vec![vec![
+                "__nom__http://ex.org/a".to_string(),
+                "http://ex.org/C".to_string(),
+            ]];
+            let plan_s = from_exported_model(
+                &ofn_safe,
+                &[":r".into()],
+                &[":a".into(), ":bare".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_s,
+                &meta_s,
+            )
+            .expect("safe bare plan");
+            assert!(
+                plan_s.residual_value_targets.is_empty(),
+                "empty bare element satisfies C ≡ {{a}}, so bare individual needs no value probe: {plan_s:?}"
+            );
+
+            let ofn_taut = format!(
+                "{pfx}Ontology(<http://ex.org/bare_taut>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+                 SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasValue(:r :a))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_t = meta_from_ofn(&ofn_taut);
+            let mut raw_t = empty_raw_ht();
+            raw_t.labels = vec![vec![
+                "__nom__http://ex.org/a".to_string(),
+                "http://ex.org/A".to_string(),
+            ]];
+            let plan_t = from_exported_model(
+                &ofn_taut,
+                &[":r".into()],
+                &[":a".into(), ":bare".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_t,
+                &meta_t,
+            )
+            .expect("taut bare plan");
+            assert!(
+                !plan_t.residual_value_targets.is_empty(),
+                "OLDER-3: A ⊔ ¬A ⊑ ∃r.{{a}} must keep bare individual in residual_value_targets: {plan_t:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn round4_direct_model_plan_kills_m02_m03_m04_m07_m08_m10() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A49_M02: `DisjointObjectProperties(:r ObjectInverseOf(:r))` must populate `asym_roles`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m02>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 DisjointObjectProperties(:r ObjectInverseOf(:r))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+            ];
+            raw.edges = vec![(0, r_short, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m02 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/a".into(), "http://ex.org/b".into()]),
+                "M02: Disjoint(r, inv r) must prove DIFFERENT(a, b): {plan:?}"
+            );
+            assert!(plan.residual_different_pairs.is_empty(), "{plan:?}");
+        }
+
+        // A49_M03: `SubClassOf(owl:Thing ObjectMaxCardinality(1 ObjectInverseOf(:r)))` must populate
+        // `inv_func_obj_roles` so `(D5)` propagates `DIFFERENT` across a >32-hop chain.
+        {
+            let hops = 35usize;
+            let mut body = String::from(
+                "Declaration(ObjectProperty(:r))\n\
+                 SubClassOf(owl:Thing ObjectMaxCardinality(1 ObjectInverseOf(:r)))\n\
+                 DifferentIndividuals(:a0 :b0)\n",
+            );
+            let mut inds = Vec::new();
+            let mut labels = Vec::new();
+            for i in 0..=hops {
+                body.push_str(&format!(
+                    "Declaration(NamedIndividual(:a{i})) Declaration(NamedIndividual(:b{i}))\n"
+                ));
+                inds.push(format!(":a{i}"));
+                inds.push(format!(":b{i}"));
+                labels.push(vec![format!("__nom__http://ex.org/a{i}")]);
+                labels.push(vec![format!("__nom__http://ex.org/b{i}")]);
+            }
+            for i in 0..hops {
+                body.push_str(&format!(
+                    "ObjectPropertyAssertion(:r :a{i} :a{})\nObjectPropertyAssertion(:r :b{i} :b{})\n",
+                    i + 1,
+                    i + 1
+                ));
+            }
+            let ofn = format!("{pfx}Ontology(<http://ex.org/m03>\n{body})");
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = labels;
+            for i in 0..hops {
+                raw.edges.push((2 * i, r_short.clone(), 2 * (i + 1)));
+                raw.edges.push((2 * i + 1, r_short.clone(), 2 * (i + 1) + 1));
+            }
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &inds,
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m03 plan");
+            assert!(
+                plan.proved_different.contains(&[
+                    format!("http://ex.org/a{hops}"),
+                    format!("http://ex.org/b{hops}"),
+                ]),
+                "M03: max-1 on ObjectInverseOf(:r) must propagate DIFFERENT over 35 hops via (D5)"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(2 * hops, 2 * hops + 1)),
+                "M03: (a{hops}, b{hops}) should be proved directly by (D5), not left residual"
+            );
+        }
+
+        // Inverse domain/range soundness check via `role_rules` + `saturate_horn_in_place`:
+        // `ObjectPropertyDomain(ObjectInverseOf(:r) :C)` applies `:C` to `:b` (NOT `:a`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m04>\n\
+                 Declaration(Class(:C)) Declaration(Class(:X)) Declaration(Class(:Y))\n\
+                 Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:d))\n\
+                 DisjointClasses(:X :Y)\n\
+                 ObjectPropertyDomain(ObjectInverseOf(:r) :C)\n\
+                 SubClassOf(:C ObjectHasValue(:s :d))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let r_short = short_of("http://ex.org/r");
+            let s_short = short_of("http://ex.org/s");
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/d".into()],
+            ];
+            raw.edges = vec![(0, r_short, 1), (1, s_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into(), ":s".into()],
+                &[":a".into(), ":b".into(), ":d".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m04 plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/s".into(),
+                    "http://ex.org/b".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "M04: domain(inv r) = C with C ⊑ ∃s.{{d}} must prove s(b, d) directly: {plan:?}"
+            );
+            assert!(
+                !plan.proved_values.contains(&[
+                    "http://ex.org/s".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "M04: domain(inv r) = C must NOT apply C to source a: {plan:?}"
+            );
+            assert!(plan.residual_value_targets.is_empty(), "{plan:?}");
+        }
+
+        // A49_M07: pure `TransitiveObjectProperty(:t)` (rbox row len == 2, no chains).
+        // Merging `(b, b2)` triggers `a -t-> (b=b2) -t-> c`, deriving `t(a, c)` which
+        // witnesses `E ⊑ ∃t.C` on `a` (where `a` gains `E` via `∃t.B ⊑ E`) so
+        // `test_graph_merge(b, b2, false)` proves `NotDifferent` instead of leaving
+        // `(b, b2)` residual.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m07>\n\
+                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
+                 SubClassOf(:E ObjectSomeValuesFrom(:t :C))\n\
+                 ObjectPropertyAssertion(:t :a :b)\n\
+                 ObjectPropertyAssertion(:t :b2 :c)\n\
+                 ClassAssertion(:B :b2)\n\
+                 ClassAssertion(:C :c)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B".into()],
+                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
+            ];
+            raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m07 plan");
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "M07: pure TransitiveObjectProperty must derive t(a, c) on b=b2 to witness E ⊑ ∃t.C: {plan:?}"
+            );
+            assert!(
+                !plan
+                    .proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "{plan:?}"
+            );
+        }
+
+        // A49_M08: 4-step chain re-closure deriving `(x, q, y)` where neither `x` nor
+        // `y` is a 1-hop neighbour of `b` or `b2`. Marking `x` blocked (`raw.blocked`)
+        // forces `test_graph_merge(b, b2, false)` to return `Undecided` (leaving
+        // `(b, b2)` in `residual_different_pairs`) ONLY when RBox re-closure inserts
+        // the derived edge's endpoint `e.0` (`x`) into `all_dirty_elems`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m08>\n\
+                 Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) \
+                 Declaration(ObjectProperty(:r3)) Declaration(ObjectProperty(:r4)) \
+                 Declaration(ObjectProperty(:q))\n\
+                 Declaration(NamedIndividual(:x)) Declaration(NamedIndividual(:a)) \
+                 Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:b2)) \
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y))\n\
+                 SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2 :r3 :r4) :q)\n\
+                 ObjectPropertyAssertion(:r1 :x :a)\n\
+                 ObjectPropertyAssertion(:r2 :a :b)\n\
+                 ObjectPropertyAssertion(:r3 :b2 :c)\n\
+                 ObjectPropertyAssertion(:r4 :c :y)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/x".into()],
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/y".into()],
+            ];
+            raw.edges = vec![
+                (0, short_of("http://ex.org/r1"), 1),
+                (1, short_of("http://ex.org/r2"), 2),
+                (3, short_of("http://ex.org/r3"), 4),
+                (4, short_of("http://ex.org/r4"), 5),
+            ];
+            raw.blocked = vec![(0, 0)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r1".into(), ":r2".into(), ":r3".into(), ":r4".into(), ":q".into()],
+                &[
+                    ":x".into(),
+                    ":a".into(),
+                    ":b".into(),
+                    ":b2".into(),
+                    ":c".into(),
+                    ":y".into(),
+                ],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m08 plan");
+            assert!(
+                plan.residual_different_pairs.contains(&(2, 3)),
+                "M08: 4-step chain re-closure must dirty blocked endpoint x (0) so (b, b2) goes to residual probes: {plan:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn v8_delta_trans_and_blocked_oneof_values_fast_path() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // Part 1: `use_delta_trans` chains a newly derived `has_value_rules` transitive
+        // edge `(b=b2, t, d)` with base edge `(a, t, b)` to derive `(a, t, d)`, and closes
+        // it under `InverseObjectProperties(:t :tinv)` so `d` derives `∃tinv.A ⊑ E ⊥ F`,
+        // proving `DIFFERENT(:b, :b2)` directly.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v8_dt>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B1)) Declaration(Class(:B2)) \
+                 Declaration(Class(:E)) Declaration(Class(:F))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:tinv))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:d))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 InverseObjectProperties(:t :tinv)\n\
+                 SubClassOf(ObjectIntersectionOf(:B1 :B2) ObjectHasValue(:t :d))\n\
+                 SubClassOf(ObjectSomeValuesFrom(:tinv :A) :E)\n\
+                 DisjointClasses(:E :F)\n\
+                 ClassAssertion(:A :a)\n\
+                 ClassAssertion(:B1 :b)\n\
+                 ClassAssertion(:B2 :b2)\n\
+                 ClassAssertion(:F :d)\n\
+                 ObjectPropertyAssertion(:t :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/B1".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B2".into()],
+                vec!["__nom__http://ex.org/d".into(), "http://ex.org/F".into()],
+            ];
+            raw.edges = vec![(0, t_short, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":tinv".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":d".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v8_dt plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "v8 delta_trans + inverse must prove DIFFERENT(b, b2): {plan:?}"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "v8 delta_trans should prove (b, b2) directly without leaving residual: {plan:?}"
+            );
+        }
+
+        // Part 2 (R4_M08): On a genuine exported model (`!reconstructed`) with `ObjectOneOf`,
+        // `TransitiveObjectProperty`, and a blocked anonymous node whose blocker reaches a named
+        // individual, `blocked_nom_comp_hazard` must prevent the `--values` fast path from
+        // skipping `saturate_horn_in_place` and dropping `t(a, b)`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v8_blk_oneof>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(:A ObjectSomeValuesFrom(:t :B))\n\
+                 SubClassOf(:B ObjectSomeValuesFrom(:t ObjectOneOf(:b)))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["http://ex.org/B".into()],
+                vec!["http://ex.org/B".into()],
+            ];
+            raw.edges = vec![(0, t_short.clone(), 3), (2, t_short, 1)];
+            raw.blocked = vec![(3, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v8_blk_oneof plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/t".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/b".into(),
+                ]),
+                "R4_M08: blocked_nom_comp_hazard must preserve t(a, b) via saturate_horn_in_place: {plan:?}"
+            );
+        }
+
+        // Part 3: `has_unproved_edge_merge` rejects the `--values` fast path when a named
+        // edge touches an unproved-merged element (preventing unsound `r(c, d)`), while
+        // allowing the fast path when no named edge touches the unproved-merged element (FNS-H).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v9_unproved_edge_merge>\n\
+                 Declaration(Class(:E))\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:d))\n\
+                 EquivalentClasses(:E ObjectOneOf(:a :b))\n\
+                 EquivalentClasses(:E ObjectOneOf(:a :b :c))\n\
+                 ObjectPropertyAssertion(:r :a :d)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            // Exported model merges `:a` and `:c` on element 0 (unproved disjunctive merge).
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/d".into()],
+            ];
+            raw.edges = vec![(0, r_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":c".into(), ":d".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v9_unproved_edge_merge plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "r(a, d) must be proved: {plan:?}"
+            );
+            assert!(
+                !plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/c".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "r(c, d) must NOT be proved from unproved disjunctive merge a=c: {plan:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn round5_blockers_and_a53_mutant_kills() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A53_M01: ObjectPropertyAssertion(owl:bottomObjectProperty, a, b) is NON-tautological,
+        // whereas ObjectPropertyAssertion(owl:topObjectProperty, a, b) IS tautological.
+        {
+            let bot_ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m01_bot>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(owl:bottomObjectProperty :a :b)\n)"
+            );
+            let top_ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m01_top>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(owl:topObjectProperty :a :b)\n)"
+            );
+            let prefixes = prefix_bindings(&bot_ofn).unwrap();
+            let expand = |t: &str| resolved_name(t, &prefixes);
+            assert!(
+                ExcursionSpec::collect(&bot_ofn, &[], &|r| r.to_string(), &expand).is_none(),
+                "A53_M01: ObjectPropertyAssertion(bottomObjectProperty) must be non-tautological"
+            );
+            assert!(
+                ExcursionSpec::collect(&top_ofn, &[], &|r| r.to_string(), &expand).is_some(),
+                "ObjectPropertyAssertion(topObjectProperty) must remain tautological"
+            );
+        }
+
+        // A53_M02 (MINOR-01): `use_delta_trans` second direction (`in_d & bit != 0 && out_k & bit != 0`).
+        // Mirror of `A49_M07`: `keep = 1 (:b)` has outgoing `(1, t, 3)` (`out_k`) and `B`;
+        // `drop_el = 2 (:b2)` has incoming `(0, t, 2)` (`in_d`). Merging `(1, 2)` gives `a`
+        // class `E` (`∃t.B ⊑ E`), which requires a physical `(0, t, 3)` edge in `active_edges`
+        // to witness `E ⊑ ∃t.C` and prove `NotDifferent` instead of leaving `(1, 2)` residual.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m02>\n\
+                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
+                 SubClassOf(:E ObjectSomeValuesFrom(:t :C))\n\
+                 ObjectPropertyAssertion(:t :b :c)\n\
+                 ObjectPropertyAssertion(:t :a :b2)\n\
+                 ClassAssertion(:B :b)\n\
+                 ClassAssertion(:C :c)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/B".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
+            ];
+            raw.edges = vec![(1, t_short.clone(), 3), (0, t_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_m02 plan");
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "A53_M02: drop->keep transitive direction must derive t(a, c) to witness E ⊑ ∃t.C: {plan:?}"
+            );
+        }
+
+        // A53_M03 (MINOR-02): `use_delta_trans` unary closure (`one_step_rbox_rows`) lifting
+        // newly derived transitive edge `(b2_{k+1}, t, c_k)` to super-role `(b2_{k+1}, sup, c_k)`
+        // in the same saturation step. Without the immediate unary closure in `use_delta_trans`,
+        // `RoleHeadAction::AddRole` delays `sup` by 1 iteration per level, turning a 12-level
+        // cascade from 25 iterations (<= 32, `NotDifferent`) into 36 iterations (> 32, `Undecided`).
+        {
+            const LEVELS: usize = 12;
+            let mut body = String::new();
+            body.push_str("Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n");
+            body.push_str("TransitiveObjectProperty(:t)\nSubObjectPropertyOf(:t :sup)\n");
+            for k in 0..=LEVELS {
+                body.push_str(&format!(
+                    "Declaration(NamedIndividual(:b{k})) Declaration(NamedIndividual(:b2_{k}))\n"
+                ));
+            }
+            for k in 0..LEVELS {
+                body.push_str(&format!(
+                    "Declaration(Class(:A{k})) Declaration(Class(:C{k})) Declaration(NamedIndividual(:c{k}))\n\
+                     SubClassOf(ObjectIntersectionOf(:A{k} ObjectSomeValuesFrom(:sup :C{k})) ObjectOneOf(:b{next}))\n\
+                     ObjectPropertyAssertion(:t :b2_{next} :b{k})\n\
+                     ObjectPropertyAssertion(:t :b2_{k} :c{k})\n\
+                     ClassAssertion(:A{k} :b2_{next})\n\
+                     ClassAssertion(:C{k} :c{k})\n",
+                    next = k + 1
+                ));
+            }
+            let ofn = format!("{pfx}Ontology(<http://ex.org/r5_m03>\n{body})");
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let sup_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/sup").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/sup".into());
+            let mut raw = empty_raw_ht();
+            let mut inds: Vec<String> = Vec::with_capacity(3 * LEVELS + 2);
+            for k in 0..=LEVELS {
+                inds.push(format!(":b{k}"));
+                raw.labels.push(vec![format!("__nom__http://ex.org/b{k}")]);
+            }
+            for k in 0..=LEVELS {
+                inds.push(format!(":b2_{k}"));
+                let mut lbl = vec![format!("__nom__http://ex.org/b2_{k}")];
+                if k >= 1 {
+                    lbl.push(format!("http://ex.org/A{}", k - 1));
+                }
+                raw.labels.push(lbl);
+            }
+            for k in 0..LEVELS {
+                inds.push(format!(":c{k}"));
+                raw.labels.push(vec![
+                    format!("__nom__http://ex.org/c{k}"),
+                    format!("http://ex.org/C{k}"),
+                ]);
+            }
+            let b2_off = LEVELS + 1;
+            let c_off = 2 * (LEVELS + 1);
+            for k in 0..LEVELS {
+                raw.edges.push((b2_off + k + 1, t_short.clone(), k));
+                raw.edges.push((b2_off + k + 1, sup_short.clone(), k));
+                raw.edges.push((b2_off + k, t_short.clone(), c_off + k));
+                raw.edges.push((b2_off + k, sup_short.clone(), c_off + k));
+            }
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":sup".into()],
+                &inds,
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_m03 plan");
+            assert!(
+                !plan.residual_different_pairs.contains(&(0, b2_off)),
+                "A53_M03: use_delta_trans unary closure must saturate 12-level cascade within 32 steps: {plan:?}"
+            );
+        }
+
+        // A53_M04 (MINOR-03): `add_card_qual_filler_roles` populates `qual_filler_roles`
+        // for `!card.min` qualified at-most cardinalities while ignoring `min: true` and `owl:Thing`.
+        {
+            let cards = vec![
+                crate::json_io::CardMeta {
+                    marker: "Q0".into(),
+                    min: false,
+                    n: 2,
+                    role: "__inv__r".into(),
+                    filler: "http://ex.org/D".into(),
+                },
+                crate::json_io::CardMeta {
+                    marker: "Q1".into(),
+                    min: true,
+                    n: 2,
+                    role: "s".into(),
+                    filler: "http://ex.org/E".into(),
+                },
+                crate::json_io::CardMeta {
+                    marker: "Q2".into(),
+                    min: false,
+                    n: 1,
+                    role: "r".into(),
+                    filler: crate::frontend::iri::OWL_THING_IRI.into(),
+                },
+            ];
+            let mut map: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+            let cr = |r: &str| {
+                if let Some(b) = r.strip_prefix("__inv__") {
+                    (b.to_string(), true)
+                } else {
+                    (r.to_string(), false)
+                }
+            };
+            let cc = |c: &str| c.to_string();
+            add_card_qual_filler_roles(&cards, &cr, &cc, &mut map);
+            assert_eq!(
+                map.get("http://ex.org/D"),
+                Some(&vec![("r".to_string(), true)]),
+                "A53_M04: !card.min qualified cardinality must populate qual_filler_roles: {map:?}"
+            );
+            assert!(!map.contains_key("http://ex.org/E"));
+            assert!(!map.contains_key(crate::frontend::iri::OWL_THING_IRI));
+        }
+
+        // A53_M05: `eval_class_expr_at_bare` evaluates `ObjectAllValuesFrom` to `Some(true)`
+        // at a bare element with zero outgoing edges.
+        {
+            let ofn_empty = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m05_empty>\n\
+                 Declaration(Class(:B)) Declaration(ObjectProperty(:r))\n\
+                 SubClassOf(owl:Thing ObjectAllValuesFrom(:r :B))\n)"
+            );
+            let prefixes = prefix_bindings(&ofn_empty).unwrap();
+            let expand = |t: &str| resolved_name(t, &prefixes);
+            assert!(
+                empty_bare_element_is_model_safe(&ofn_empty, &expand),
+                "A53_M05: ObjectAllValuesFrom must hold at an empty bare element"
+            );
+            let ofn_bare = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m05_bare>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a))\n\
+                 SubClassOf(:A ObjectAllValuesFrom(:r :B))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let ind_of = |t: &str| {
+                let full = resolved_name(t, &prefixes);
+                (full == "http://ex.org/a").then_some(full)
+            };
+            let bare = bare_unconstrained_individuals(&ofn_bare, &ind_of, &expand);
+            assert!(
+                bare.contains("http://ex.org/a"),
+                "A53_M05: bare_unconstrained_individuals must accept ObjectAllValuesFrom: {bare:?}"
+            );
+        }
+
+        // A53_M06 (MINOR-04): `collect_individual_mentions_in_node` must record `ObjectHasValue`
+        // targets so a stand-in individual mentioned only inside `ObjectHasValue(:r :b)` declines.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m06>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SubClassOf(:A ObjectHasValue(:r :b))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            // Materialize only `:a`, leaving `:b` as a stand-in.
+            raw.labels = vec![vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()]];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(
+                plan.is_none(),
+                "A53_M06: stand-in individual mentioned in ObjectHasValue target must decline: {plan:?}"
+            );
+            // Punned property `:r` appearing ONLY in property position of `ObjectHasValue(:r :b)`
+            // must NOT be recorded as an individual mention.
+            let ofn_pun = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m06_pun>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:r))\n\
+                 SubClassOf(:A ObjectHasValue(:r :b))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_pun = meta_from_ofn(&ofn_pun);
+            let r_s = meta_pun
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw_pun = empty_raw_ht();
+            raw_pun.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into()],
+            ];
+            raw_pun.edges = vec![(0, r_s, 1)];
+            let plan_pun = from_exported_model(
+                &ofn_pun,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":r".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_pun,
+                &meta_pun,
+            );
+            assert!(
+                plan_pun.is_some(),
+                "A53_M06: punned ObjectHasValue property name must not be treated as individual mention"
+            );
+        }
+
+        // BLOCKER-01 + BLOCKER-02 + A53_M07 (MINOR-05):
+        // (a) `use_base == true` with shifted post-prune `raw.blocked` vs pre-prune `raw.base_blocked`
+        //     must read `base_blocked` and queue residual probes for incoming/outgoing blocked
+        //     composite components (and decline the `--values` fast path).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_b12>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup)) \
+                 Declaration(ObjectProperty(:tinv))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubObjectPropertyOf(:t :sup)\n\
+                 InverseObjectProperties(:t :tinv)\n\
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+                 ClassAssertion(:B1 :z0)\n\
+                 ClassAssertion(:B1 :b0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let t_s = short_of("http://ex.org/t");
+            let mut raw = empty_raw_ht();
+            // Pre-prune base model: 0=z0, 1=b0, 2=pruned_dummy, 3=blocked_child, 4=blocker
+            // Incoming edge `(1=b0, t, 4=blocker)` + `(3=blocked_child, t, 0=z0)` with `base_blocked=[(3, 4)]`.
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.base_edges = vec![(3, t_s.clone(), 0), (1, t_s, 4)];
+            raw.base_blocked = vec![(3, 4)];
+            // Post-prune shifted labels/blocked (elem 2 pruned; blocker shifts 4 -> 3, no edges at 3!).
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.contexts = vec![
+                "__nom__http://ex.org/z0".into(),
+                "__nom__http://ex.org/b0".into(),
+                "__ht_node_1".into(),
+                "__ht_node_2".into(),
+            ];
+            raw.blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":sup".into(), ":tinv".into()],
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_b12 plan");
+            // Both `:t` (0), super-role `:sup` (1), and inverse `:tinv` (2) must be queued for
+            // residual probes across `(z0=0, b0=1)`.
+            assert!(
+                plan.residual_value_targets.contains(&(0, 0))
+                    && plan.residual_value_targets.contains(&(1, 0))
+                    && plan.residual_value_targets.contains(&(2, 1)),
+                "BLOCKER-01/02: base_blocked + incoming edge must queue t, sup, tinv residuals: {plan:?}"
+            );
+            assert!(
+                plan.residual_value_sources.contains(&0) && plan.residual_value_sources.contains(&1),
+                "{plan:?}"
+            );
+        }
+
+        // (a2) Incoming edge `(b0, t, blocker)` with pure `TransitiveObjectProperty(:t)` and
+        //      NO `InverseObjectProperties` (kills R5_M12 dropping incoming `adj[v].push(...)`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_b12_no_inv>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+                 ClassAssertion(:B1 :z0)\n\
+                 ClassAssertion(:B1 :b0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_s = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.base_edges = vec![(2, t_s.clone(), 0), (1, t_s, 3)];
+            raw.base_blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_b12_no_inv plan");
+            assert!(
+                plan.residual_value_targets.contains(&(0, 1))
+                    && plan.residual_value_sources.contains(&1),
+                "R5_M12: incoming edge (b0, t, blocker) without inverse must reach b0 in G_comp: {plan:?}"
+            );
+        }
+
+        // (c) MIAPA regression: unrelated sibling `:sib ⊑ :top_r` under shared super-property
+        //     of `:t` (`Transitive(:t)`, `:t ⊑ :top_r`) must NOT pull `:sib` into
+        //     `comp_body_roles` or `comp_derived_roles`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_miapa_sib>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:top_r)) \
+                 Declaration(ObjectProperty(:sib))\n\
+                 Declaration(NamedIndividual(:z0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubObjectPropertyOf(:t :top_r)\n\
+                 SubObjectPropertyOf(:sib :top_r)\n\
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:sib :B2))\n\
+                 ClassAssertion(:B1 :z0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let sib_s = short_of("http://ex.org/sib");
+            let top_s = short_of("http://ex.org/top_r");
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into(), "http://ex.org/B1".into()],
+                vec!["http://ex.org/B2".into()],
+                vec!["http://ex.org/B2".into()],
+            ];
+            raw.edges = vec![(0, sib_s, 1), (0, top_s, 1), (1, short_of("http://ex.org/sib"), 2)];
+            raw.blocked = vec![(2, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":top_r".into(), ":sib".into()],
+                &[":z0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_miapa_sib plan");
+            assert!(
+                plan.residual_value_targets.is_empty(),
+                "MIAPA: blocked component with only non-composite sibling/super roles must queue 0 probes: {plan:?}"
+            );
+        }
+
+        // (b) Blocked node + 2-step `ObjectPropertyChain` and 3-step `chain-n` (kills A53_M07 / MINOR-05).
+        for (tag, chain_ax, roles_list) in [
+            (
+                "chain2",
+                "SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2) :q)",
+                vec![":r1".to_string(), ":r2".to_string(), ":q".to_string()],
+            ),
+            (
+                "chain3",
+                "SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2 :r3) :q)",
+                vec![
+                    ":r1".to_string(),
+                    ":r2".to_string(),
+                    ":r3".to_string(),
+                    ":q".to_string(),
+                ],
+            ),
+        ] {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_{tag}>\n\
+                 Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) \
+                 Declaration(ObjectProperty(:r3)) Declaration(ObjectProperty(:q))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 {chain_ax}\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+                vec![],
+            ];
+            raw.edges = vec![
+                (0, short_of("http://ex.org/r1"), 2),
+                (3, short_of("http://ex.org/r2"), 1),
+            ];
+            raw.blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &roles_list,
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("chain blocked plan");
+            let q_idx = roles_list.len() - 1;
+            assert!(
+                plan.residual_value_targets.contains(&(q_idx, 1)),
+                "A53_M07 ({tag}): blocked composite chain component must queue head role :q: {plan:?}"
+            );
+        }
+
+        // (c) External-blocker sentinel `(b, b)`, named-blocked `(0, 3)`, and non-tautological
+        //     `SubObjectPropertyOf(owl:topObjectProperty :r)` on `!reconstructed` must all decline.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_decl>\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw_ext = empty_raw_ht();
+            raw_ext.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+            ];
+            raw_ext.blocked = vec![(2, 2)];
+            assert!(
+                from_exported_model(
+                    &ofn,
+                    &[":t".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_ext,
+                    &meta,
+                )
+                .is_none(),
+                "external-blocker sentinel (b, b) must decline --values plan"
+            );
+
+            let mut raw_named = empty_raw_ht();
+            raw_named.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec![],
+            ];
+            raw_named.blocked = vec![(0, 2)];
+            assert!(
+                from_exported_model(
+                    &ofn,
+                    &[":t".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_named,
+                    &meta,
+                )
+                .is_none(),
+                "named blocked element must decline --values plan"
+            );
+
+            let ofn_top = format!(
+                "{pfx}Ontology(<http://ex.org/r5_decl_top>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 SubObjectPropertyOf(owl:topObjectProperty :r)\n)"
+            );
+            let meta_top = meta_from_ofn(&ofn_top);
+            let mut raw_top = empty_raw_ht();
+            raw_top.labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+            ];
+            assert!(
+                from_exported_model(
+                    &ofn_top,
+                    &[":r".into()],
+                    &[":z0".into(), ":b0".into()],
+                    true,
+                    false,
+                    &consistent_cls(),
+                    &empty_realization(),
+                    &raw_top,
+                    &meta_top,
+                )
+                .is_none(),
+                "non-tautological SubObjectPropertyOf(topObjectProperty :r) must decline --values plan"
+            );
+        }
+    }
 }

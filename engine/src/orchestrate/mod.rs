@@ -541,8 +541,9 @@ fn cb_stack(
     engine_clauses: &std::path::Path,
     named: &HashSet<String>,
     engine_threads: race::ThreadBudget,
+    allow_plain_ofn_probe: bool,
 ) -> Result<EngineOut, OrchestrateError> {
-    if cfg.absorb_portfolio && cfg.absorb_on {
+    if allow_plain_ofn_probe && cfg.absorb_portfolio && cfg.absorb_on {
         if cfg.tab_race {
             return race::race_cb_vs_tableau(cfg, clauses_path, named, || {
                 race::race_absorbed_plain(cfg, ont, clauses_path, &engine_threads)
@@ -1792,6 +1793,19 @@ fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
 /// or such a rule is refused there as before. Worker processes inherit it.
 pub fn request_full_repair() {
     std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
+}
+
+/// Ask tolerant mode to inject missing `Declaration(...)` axioms (which
+/// exclude no model) without enabling the class-taxonomy-only step-6b
+/// rewrites (`idle_data_properties`, `closed_enumerations`, `free_datatypes`,
+/// `drop_top_object_property_tautologies`). Used by extended `classify` modes
+/// (`--realize`, `--properties`, `--top`, `--data-properties`, `--values`,
+/// `--different`).
+pub fn request_missing_declarations() {
+    std::env::set_var(
+        crate::frontend::conformance::tolerate::DECLARE_MISSING_ENV,
+        "1",
+    );
 }
 
 /// Sets the flag for skipping optional lenient step-6b rewrites and removes it
@@ -3318,6 +3332,13 @@ fn classify_with_evidence_inner(
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
         }
+        // Skip idle property/data rewrites and idle-rule shortcuts when HT
+        // certification or the certified rules route (`KM_RULES_ROUTE_FIRST`,
+        // `KM_RULES_LEAN_CERT`, `KM_RULES_INERT_CERT`, etc.) is requested so
+        // the rules worker and any certificate checker see the exact source
+        // axioms unchanged.
+        let skip_idle_rewrites = crate::tableau::ht_lean_certification_requested()
+            || rules_route_first_requested(|key| std::env::var_os(key));
         // Unconstrained `rdfs:Literal`-only data properties (`existence_only`)
         // and positive-only object properties (`idle_object_properties`) run
         // in memory before `idle_rules`, removing inert data/object roles
@@ -3327,7 +3348,7 @@ fn classify_with_evidence_inner(
         let mut source_rewritten = false;
         if schedule_is_automatic
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rewrites
         {
             if let Some(rewritten_src) =
                 crate::frontend::idle_data_properties::encode_vacuous(&source)
@@ -3401,10 +3422,15 @@ fn classify_with_evidence_inner(
         // answer with every axiom is one of the source.
         // An inconsistent rewrite says nothing; the second choice of atoms
         // (class atoms first) is then tried once.
+        // Skip all idle-rule shortcuts when HT certification or the certified
+        // rules route (`KM_RULES_ROUTE_FIRST`, `KM_RULES_LEAN_CERT`,
+        // `KM_RULES_INERT_CERT`, etc.) is requested so the rules worker and
+        // its certificates are not bypassed.
+        let skip_idle_rules = skip_idle_rewrites;
         let mut tried: Option<String> = None;
         let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
-            if !schedule_is_automatic {
+            if !schedule_is_automatic || skip_idle_rules {
                 break;
             }
             let Some((rule_free, fresh_class)) =
@@ -3431,6 +3457,7 @@ fn classify_with_evidence_inner(
             let counters = PublicationCounters::capture();
             let attempt = {
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                 classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
             };
             if export_was_active {
@@ -3467,7 +3494,7 @@ fn classify_with_evidence_inner(
         // superclass or becomes unsatisfiable in `S'`).
         if schedule_is_automatic
             && !single_run_idle_attempted
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rules
             && crate::frontend::lenient::enabled()
             && crate::frontend::conformance::tolerate::full_repair()
             && source.contains("ObjectOneOf")
@@ -3507,6 +3534,7 @@ fn classify_with_evidence_inner(
                 let counters = PublicationCounters::capture();
                 let attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
                 };
@@ -3559,7 +3587,7 @@ fn classify_with_evidence_inner(
         // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
         if schedule_is_automatic
             && !single_run_idle_attempted
-            && !crate::tableau::ht_lean_certification_requested()
+            && !skip_idle_rules
         {
             if let Some((weak_src, strong0_src, fresh0_class)) =
                 crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
@@ -3585,6 +3613,7 @@ fn classify_with_evidence_inner(
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     if weak_closed_removed {
                         std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     }
@@ -3651,6 +3680,7 @@ fn classify_with_evidence_inner(
                             let strong_attempt = {
                                 let _probe_environment =
                                     crate::routing::EnvironmentGuard::capture();
+                                std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                                 if strong_closed_removed {
                                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                                 }
@@ -4108,6 +4138,7 @@ fn classify_after_source_rewrites(
                             std::env::set_var("KM_ABOX_QUOTIENT_ACTIVE", "1");
                             crate::routing::Route::HtBridge.apply_environment();
                             std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
+                            std::env::remove_var("KM_PUBLIC_SUBJECT_IRIS_FILE");
                             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", no_subjects.path());
                             let bridge_cfg = initial_cfg.refresh_from_env();
                             let attempt = classify_with_evidence_mode(&bridge_cfg, data_free.path(), false);
@@ -4303,13 +4334,16 @@ fn classify_after_source_rewrites(
                         .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))
                 })
                 .transpose()?;
-            let names = public_subjects::select_restricted(
+            let mut names = public_subjects::select_restricted(
                 &meta.named,
                 &meta.iri_map,
                 &private,
                 wanted.as_ref(),
             )
             .map_err(OrchestrateError::OutOfFragment)?;
+            if meta.profile.inert_role_abox_probe_candidate {
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+            }
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4328,10 +4362,15 @@ fn classify_after_source_rewrites(
         } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
             // Retained-session subject restriction: the complete revision is
             // classified; only the bridge's subject probes are restricted.
+            // Keep inert-role ABox consistency probes in the subject list so
+            // ABox consistency is still checked whenever the fast path applies.
             let wanted: std::collections::BTreeSet<String> =
                 serde_json::from_slice(&std::fs::read(path)?)
                     .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
-            let names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            let mut names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
+            if meta.profile.inert_role_abox_probe_candidate {
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+            }
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4340,6 +4379,25 @@ fn classify_after_source_rewrites(
             )?;
             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
             (Some(file), None)
+        } else if meta.profile.inert_role_abox_probe_candidate {
+            // Direct caller-provided `KM_BRIDGE_PUBLIC_SUBJECT_FILE`: retain
+            // every internal inert-role ABox probe alongside the caller's
+            // subject list so ABox consistency cannot be skipped.
+            if let Some(path) = std::env::var_os("KM_BRIDGE_PUBLIC_SUBJECT_FILE") {
+                let mut names: Vec<String> = serde_json::from_slice(&std::fs::read(path)?)
+                    .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
+                public_subjects::append_unique(&mut names, &meta.asserted_classes);
+                let file = tmpfile::TempPath::new("-public-subjects.json");
+                std::fs::write(
+                    file.path(),
+                    serde_json::to_vec(&names)
+                        .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?,
+                )?;
+                std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
+                (Some(file), None)
+            } else {
+                (None, None)
+            }
         } else {
             (None, None)
         };
@@ -5476,7 +5534,9 @@ fn classify_after_source_rewrites(
             // and giant-file gates are scheduling hints for the concurrent
             // default race, not semantic prerequisites for this memory-first
             // route.
-            let sequential_elc = cfg.elc && std::env::var_os("KM_ELC_SEQUENTIAL").is_some();
+            let sequential_elc = cfg.elc
+                && !meta.profile.inert_role_abox_probe_candidate
+                && std::env::var_os("KM_ELC_SEQUENTIAL").is_some();
             let portfolio_on = sequential_elc
                 || use_elc_portfolio(
                     cfg.elc && elc_source_publication_safe(&meta.profile),
@@ -5561,7 +5621,12 @@ fn classify_after_source_rewrites(
                         out = handle_elc_result(cfg, res, clauses_path.path())?;
                     }
                 }
-            } else if cfg.elc && !meta.el_rbox_safe && !portfolio_on && cfg.elc_force {
+            } else if cfg.elc
+                && !meta.el_rbox_safe
+                && !portfolio_on
+                && cfg.elc_force
+                && !meta.profile.inert_role_abox_probe_candidate
+            {
                 // KM_ELC_FORCE: attempt elc on a non-EL-safe RBox; only a passing
                 // completeness certificate lets it answer, and a failing attempt can
                 // be arbitrarily expensive, so bound it by wall clock + RSS. Hitting
@@ -5671,6 +5736,11 @@ fn classify_after_source_rewrites(
                         })?
                     } else if cfg.ht_race {
                         // race the whole CB stack against the KM_HT hypertableau.
+                        // Inert-role ABox probes exist only in `clauses_path`
+                        // (re-running `ofn` via `run_ofn_plain` under the
+                        // frozen route would omit them), so disable the plain
+                        // re-parse probe for that path.
+                        let allow_plain_ofn_probe = !meta.profile.inert_role_abox_probe_candidate;
                         race::race_cb_vs_ht(
                             cfg,
                             clauses_path.path(),
@@ -5678,11 +5748,20 @@ fn classify_after_source_rewrites(
                             ht_mode,
                             |budget| {
                                 cb_input(&|path| {
-                                    cb_stack(cfg, ont, clauses_path.path(), path, &named_set, budget.clone())
+                                    cb_stack(
+                                        cfg,
+                                        ont,
+                                        clauses_path.path(),
+                                        path,
+                                        &named_set,
+                                        budget.clone(),
+                                        allow_plain_ofn_probe,
+                                    )
                                 })
                             },
                         )?
                     } else {
+                        let allow_plain_ofn_probe = !meta.profile.inert_role_abox_probe_candidate;
                         cb_input(&|path| {
                             cb_stack(
                                 cfg,
@@ -5691,6 +5770,7 @@ fn classify_after_source_rewrites(
                                 path,
                                 &named_set,
                                 race::ThreadBudget::ready(cfg.threads),
+                                allow_plain_ofn_probe,
                             )
                         })?
                     }
@@ -5926,11 +6006,51 @@ fn finite_cover_evidence(
 }
 
 fn map_engine_out_to_evidence(
+    out: EngineOut,
+    meta: &frontend_run::Meta,
+    retain_grouped_output: bool,
+    consistency_certified: bool,
+    timing: bool,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    map_engine_out_to_evidence_inner(
+        out,
+        meta,
+        retain_grouped_output,
+        consistency_certified,
+        timing,
+        true,
+    )
+}
+
+/// Partial lower-bound projection for `anytime::to_answer`: never claims
+/// `consistent: true` (the caller overwrites `consistent: None, complete: false`
+/// unless an inconsistency is proved), so the complete-worker probe coverage
+/// guard does not apply here while unsatisfiable probes still certify
+/// inconsistency and internal probe names remain stripped.
+pub(super) fn map_partial_engine_out_to_evidence(
+    out: EngineOut,
+    meta: &frontend_run::Meta,
+    retain_grouped_output: bool,
+    consistency_certified: bool,
+    timing: bool,
+) -> Result<ClassificationEvidence, OrchestrateError> {
+    map_engine_out_to_evidence_inner(
+        out,
+        meta,
+        retain_grouped_output,
+        consistency_certified,
+        timing,
+        false,
+    )
+}
+
+fn map_engine_out_to_evidence_inner(
     mut out: EngineOut,
     meta: &frontend_run::Meta,
     retain_grouped_output: bool,
     consistency_certified: bool,
     timing: bool,
+    require_probe_coverage: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
     // Publication coverage guard (docs/ROUTING.md, "Publication coverage
     // guard"): a worker answer that has no row for some declared class has
@@ -5950,6 +6070,28 @@ fn map_engine_out_to_evidence(
                 missing.len(),
                 missing[0]
             )));
+        }
+    }
+    // Inert-role ABox probe coverage guard (fail closed): every probe
+    // `__km_abox_probe_N` asserts `P_a ⊑ C` for at least one non-builtin named
+    // class `C`, so every complete worker (row-form CB/ELC or pair-form HT)
+    // must emit a subject row for every probe when claiming consistency. If any
+    // worker omitted a probe (e.g. treated it as internal), refuse to publish
+    // rather than risk an unsound `consistent: true`.
+    if require_probe_coverage {
+        if meta.profile.inert_role_abox_probe_candidate && !out.inconsistent {
+            if let Some(missing) = undeclared_coverage(&out, &meta.asserted_classes) {
+                if timing {
+                    eprintln!(
+                        "KM_TIMING probe coverage guard fired: worker answer omits {} inert-role ABox probe(s)",
+                        missing.len()
+                    );
+                }
+                return Err(OrchestrateError::OutOfFragment(format!(
+                    "inert-role ABox probe guard: the worker answer omits {} internal ABox consistency probe(s)",
+                    missing.len()
+                )));
+            }
         }
     }
     // Certified classification: the audit maps the checked rows with the
@@ -7622,6 +7764,63 @@ mod tests {
         let out = super::EngineOut { compact_subsumptions: Some(compact), ..Default::default() };
         assert_eq!(super::undeclared_coverage(&out, &declared), Some(vec!["C".to_string()]));
         assert_eq!(super::undeclared_coverage(&out, &[]), None);
+    }
+
+    #[test]
+    fn inert_role_probe_coverage_guard_rejects_omitted_probes_without_leaking_name() {
+        let _test_env = crate::test_env::read();
+        let mut meta = super::frontend_run::Meta::default();
+        meta.iri_map.insert("A".into(), "http://example.org/#A".into());
+        meta.named = vec!["A".into()];
+        meta.declared = vec!["A".into()];
+        meta.asserted_classes = vec!["__km_abox_probe_0".into()];
+        meta.profile.inert_role_abox_probe_candidate = true;
+
+        for pair_form in [false, true] {
+            let mut out = super::EngineOut {
+                pair_form,
+                ..Default::default()
+            };
+            out.subsumptions.insert("A".into(), vec![]);
+            let Err(err) = super::map_engine_out_to_evidence(out, &meta, false, true, false) else {
+                panic!("complete publication must refuse worker output omitting ABox probes (pair_form={pair_form})");
+            };
+            let msg = err.to_string();
+            assert!(
+                msg.contains("inert-role ABox probe guard"),
+                "unexpected error message (pair_form={pair_form}): {msg}"
+            );
+            assert!(
+                !msg.contains("__km_abox_probe_"),
+                "probe coverage guard must never leak internal probe names: {msg}"
+            );
+        }
+
+        // Partial anytime projection never claims consistency, so it allows
+        // omitted probes while still converting bottom-marked probes into
+        // inconsistency without leaking probe names.
+        let mut partial_ok = super::EngineOut {
+            pair_form: true,
+            ..Default::default()
+        };
+        partial_ok.subsumptions.insert("A".into(), vec![]);
+        let ev = super::map_partial_engine_out_to_evidence(partial_ok, &meta, false, true, false)
+            .expect("partial anytime projection must not trip the complete probe guard");
+        assert!(ev.classification.consistent);
+
+        let mut partial_incons = super::EngineOut {
+            pair_form: true,
+            ..Default::default()
+        };
+        partial_incons
+            .subsumptions
+            .insert("__km_abox_probe_0".into(), vec!["owl:Nothing".into()]);
+        let ev_inc =
+            super::map_partial_engine_out_to_evidence(partial_incons, &meta, false, true, false)
+                .expect("partial bottom probe must certify inconsistency");
+        assert!(!ev_inc.classification.consistent);
+        assert!(ev_inc.classification.subsumptions.is_empty());
+        assert!(ev_inc.classification.unsatisfiable.is_empty());
     }
 
     #[test]

@@ -1872,6 +1872,11 @@ fn map_incremental_result(
     let mut asserted_unsat = false;
     for (subject, supers) in result.subsumptions {
         if is_internal(&subject) {
+            if asserted.contains(subject.as_str())
+                && supers.iter().any(|superclass| is_bottom(superclass))
+            {
+                asserted_unsat = true;
+            }
             continue;
         }
         for superclass in supers {
@@ -1924,7 +1929,8 @@ fn update_mapped_incremental_result(
         || !old.unresolved.is_empty() || !new.unresolved.is_empty()
         || before.iri_map != after.iri_map || before.named != after.named
         || before.asserted_classes != after.asserted_classes
-        || before.abox_inconsistent != after.abox_inconsistent {
+        || before.abox_inconsistent != after.abox_inconsistent
+        || after.profile.inert_role_abox_probe_candidate {
         return false;
     }
     let mapped = |name: &str| after.iri_map.get(name).cloned().unwrap_or_else(|| name.to_owned());
@@ -3203,6 +3209,81 @@ Ontology(
             .subsumptions
             .get("X")
             .is_some_and(|supers| supers.iter().any(|name| name == "Y")));
+    }
+
+    /// Kills mutant M9 (`map_incremental_result` dropping internal probe bottom
+    /// check): an asserted internal `__km_abox_probe_*` subsumed by `owl:Nothing`
+    /// must make the mapped incremental classification inconsistent without
+    /// leaking any probe name, and `update_mapped_incremental_result` must
+    /// decline row-delta shortcuts on probe ontologies.
+    #[test]
+    fn map_incremental_result_detects_internal_abox_probe_clash() {
+        let _test_env = crate::test_env::write();
+        let _lock = lock_environment();
+        let mut frontend = super::normalize_selected(
+            "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)))",
+            "ht_bridge",
+        )
+        .unwrap();
+        frontend.named = vec!["A".into(), "B".into()];
+        frontend.iri_map = [
+            ("A".into(), "urn:A".into()),
+            ("B".into(), "urn:B".into()),
+        ]
+        .into_iter()
+        .collect();
+        frontend.asserted_classes.push("__km_abox_probe_0".into());
+        frontend.profile.inert_role_abox_probe_candidate = true;
+
+        let sat = crate::incremental::IncrementalResult {
+            subsumptions: [
+                ("A".into(), vec!["B".into()]),
+                ("B".into(), vec![]),
+                ("__km_abox_probe_0".into(), vec!["A".into()]),
+            ]
+            .into_iter()
+            .collect(),
+            inconsistent: false,
+            dropped: 0,
+            unresolved: vec![],
+        };
+        let mut mapped_sat = map_incremental_result(&frontend, sat.clone());
+        assert!(mapped_sat.consistent);
+        assert_eq!(
+            mapped_sat.subsumptions,
+            vec![["urn:A".to_string(), "urn:B".to_string()]]
+        );
+        assert!(mapped_sat.unsatisfiable.is_empty());
+
+        let unsat = crate::incremental::IncrementalResult {
+            subsumptions: [
+                ("A".into(), vec!["B".into()]),
+                ("B".into(), vec![]),
+                (
+                    "__km_abox_probe_0".into(),
+                    vec!["A".into(), "owl:Nothing".into()],
+                ),
+            ]
+            .into_iter()
+            .collect(),
+            inconsistent: false,
+            dropped: 0,
+            unresolved: vec![],
+        };
+        assert!(!super::update_mapped_incremental_result(
+            &frontend,
+            &frontend,
+            &sat,
+            &unsat,
+            &mut mapped_sat,
+        ));
+        let mapped_unsat = map_incremental_result(&frontend, unsat);
+        assert!(
+            !mapped_unsat.consistent,
+            "internal asserted probe subsumed by owl:Nothing must map to inconsistent: {mapped_unsat:?}"
+        );
+        assert!(mapped_unsat.subsumptions.is_empty());
+        assert!(mapped_unsat.unsatisfiable.is_empty());
     }
 }
 

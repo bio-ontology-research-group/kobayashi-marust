@@ -319,28 +319,34 @@ DisjointClasses(:X :Y)
     }
 }
 
-/// A non-EL input whose classes need a case split (`A ⊑ B ⊔ C`, `B ⊑ D`,
-/// `C ⊑ D`, so `A ⊑ D`) and whose classification the Konclude-port tableau
-/// answers with one probe per class: the `A ⊑ D` rows are found neither by
-/// the told closure nor by the EL part.
+/// A non-EL input whose classes need a two-level case split (`A ⊑ B ⊔ C`,
+/// `B ⊑ X ⊔ Y`, `C ⊑ Y ⊔ Z`, `{X, Y, Z} ⊑ D`, `X ⊓ Z ⊑ ⊥`) so the `A/B/C/F ⊑ D`
+/// rows are found neither by the told closure nor by the EL part, and
+/// saturation leaves a substantial residue for the Konclude-port tableau's
+/// verification phase (~60% of the full wall time) rather than settling nearly
+/// every class before the first snapshot.
 fn disjunctive_ontology(n: usize) -> String {
     let mut out = String::from("Prefix(:=<http://example.org/d#>)\nOntology(<http://example.org/d>\nDeclaration(ObjectProperty(:r))\n");
     for i in 0..n {
-        for p in ["A", "B", "C", "D", "E"] {
+        for p in ["A", "B", "C", "D", "E", "F", "X", "Y", "Z"] {
             out.push_str(&format!("Declaration(Class(:{p}{i}))\n"));
         }
     }
     for i in 0..n {
         out.push_str(&format!("SubClassOf(:A{i} ObjectUnionOf(:B{i} :C{i}))\n"));
-        out.push_str(&format!("SubClassOf(:B{i} :D{i})\nSubClassOf(:C{i} :D{i})\n"));
-        for j in 1..=3 {
+        out.push_str(&format!("SubClassOf(:B{i} ObjectUnionOf(:X{i} :Y{i}))\n"));
+        out.push_str(&format!("SubClassOf(:C{i} ObjectUnionOf(:Y{i} :Z{i}))\n"));
+        out.push_str(&format!("SubClassOf(:X{i} :D{i})\nSubClassOf(:Y{i} :D{i})\nSubClassOf(:Z{i} :D{i})\n"));
+        for j in 1..=2 {
             out.push_str(&format!("SubClassOf(:D{i} ObjectSomeValuesFrom(:r :E{}))\n", (i * 7 + j * 13) % n));
         }
         out.push_str(&format!(
-            "SubClassOf(:E{i} ObjectAllValuesFrom(:r ObjectUnionOf(:A{} :B{})))\n",
+            "SubClassOf(:E{i} ObjectAllValuesFrom(:r ObjectUnionOf(:A{} :F{})))\n",
             (i + 1) % n,
             (i + 3) % n
         ));
+        out.push_str(&format!("SubClassOf(:F{i} ObjectUnionOf(:B{i} :C{i}))\n"));
+        out.push_str(&format!("SubClassOf(ObjectIntersectionOf(:X{i} :Z{i}) owl:Nothing)\n"));
     }
     out.push_str(")\n");
     out
@@ -348,21 +354,30 @@ fn disjunctive_ontology(n: usize) -> String {
 
 #[test]
 fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
-    let path = write("disjunctive.ofn", &disjunctive_ontology(30_000));
-    let t0 = Instant::now();
-    let full_out = km(&["--lines"], &path, &[]);
-    let full_s = t0.elapsed().as_secs_f64();
-    assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
-    let full = lines(&full_out);
-    if full_s < 8.0 {
-        eprintln!("full run {full_s:.1} s: too fast here to stop the tableau in its verification phase");
-        return;
-    }
-    // The tableau publishes its rows in batches, so where the limit falls
-    // relative to the first batch depends on the machine. Later limits are
-    // tried before the test says that no row was harvested.
+    // Scale the fixture automatically on faster CPUs so the test never passes
+    // by silently skipping, and fail loudly if even the largest size is too
+    // fast to interrupt the verification phase.
+    let mut n = 8_000usize;
+    let (path, full_s, full) = loop {
+        let path = write(&format!("disjunctive-{n}.ofn"), &disjunctive_ontology(n));
+        let t0 = Instant::now();
+        let full_out = km(&["--lines"], &path, &[]);
+        let full_s = t0.elapsed().as_secs_f64();
+        assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
+        if full_s >= 8.0 {
+            break (path, full_s, lines(&full_out));
+        }
+        assert!(
+            n < 64_000,
+            "disjunctive_ontology({n}) finished in {full_s:.2} s (< 8.0 s): \
+             fixture is too fast to interrupt tableau verification; raise the scale cap rather than skipping"
+        );
+        n *= 2;
+    };
+    // The tableau publishes its rows after saturation and periodically during
+    // verification; try mid-to-late fractions before reporting no harvested row.
     let mut last = String::new();
-    for fraction in [0.8, 0.9, 0.96] {
+    for fraction in [0.6, 0.75, 0.85] {
         let limit = (full_s * fraction).to_string();
         let bounds = lines(&km(&["--lines", "--time-limit", &limit], &path, &[("KM_ANYTIME_STAGES", "AB")]));
         let out = km(&["--lines", "--time-limit", &limit], &path, &[]);
@@ -495,4 +510,88 @@ fn an_unknown_km_variable_disables_the_lower_bounds() {
     assert!(partial.subs.is_empty() && partial.unsat.is_empty());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("no lower bound: KM_NO_PRUNE set"), "{stderr}");
+}
+
+/// Round-3 MINOR-3: `anytime_limits` directly covers inert-role ABox probe
+/// ontologies (consistent partial lower bounds + EL-subset probe clash
+/// detection) so it independently kills M2, M10, and M11 without relying on
+/// `review_a40_regressions`.
+#[test]
+fn inert_role_abox_probes_preserve_lower_bounds_and_detect_clashes() {
+    let n = 1_500usize;
+    let build = |inconsistent: bool| {
+        let mut s = String::from(
+            "Prefix(:=<http://example.org/anytime-inert#>)\n\
+             Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+             Ontology(<http://example.org/anytime-inert>\n\
+             Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:r))\n\
+             Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+             SubObjectPropertyOf(:p :r)\n",
+        );
+        for i in 0..n {
+            for c in ["A", "B", "C", "D", "X", "Y", "Z"] {
+                s.push_str(&format!("Declaration(Class(:{c}{i}))\n"));
+            }
+        }
+        for i in 0..n {
+            s.push_str(&format!(
+                "SubClassOf(:A{i} ObjectUnionOf(:B{i} :C{i}))\n\
+                 SubClassOf(:B{i} ObjectUnionOf(:X{i} :Y{i}))\n\
+                 SubClassOf(:C{i} ObjectUnionOf(:Y{i} :Z{i}))\n\
+                 SubClassOf(:X{i} :D{i})\nSubClassOf(:Y{i} :D{i})\nSubClassOf(:Z{i} :D{i})\n\
+                 SubClassOf(:D{i} ObjectSomeValuesFrom(:p :A{}))\n\
+                 SubClassOf(:D{i} ObjectAllValuesFrom(:p ObjectUnionOf(:B{} :C{})))\n\
+                 SubClassOf(ObjectIntersectionOf(:X{i} :Z{i}) owl:Nothing)\n",
+                (i * 17 + 5) % n,
+                (i + 1) % n,
+                (i + 3) % n,
+            ));
+        }
+        if inconsistent {
+            s.push_str("ClassAssertion(:X0 :a)\nClassAssertion(:Z0 :a)\n");
+        } else {
+            s.push_str("ClassAssertion(:A0 :a)\n");
+        }
+        s.push_str("ObjectPropertyAssertion(:r :a :b)\nDifferentIndividuals(:a :b)\n)\n");
+        s
+    };
+
+    let cons_path = write("inert-probe-cons.ofn", &build(false));
+    for stages in ["A", "AB", "ABCT"] {
+        let out = km(&["--lines", "--time-limit", "1.0"], &cons_path, &[("KM_ANYTIME_STAGES", stages)]);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "stages={stages} stderr={stderr}");
+        assert!(
+            !stdout.contains("__km_abox_probe_") && !stderr.contains("__km_abox_probe_"),
+            "probe leak under anytime stages={stages}"
+        );
+        let l = lines(&out);
+        assert!(
+            l.subs.len() >= 3 * n,
+            "anytime stages={stages} lost told lower bound on inert-role probe ontology (got {} < {}): {stderr}",
+            l.subs.len(),
+            3 * n
+        );
+        if l.mark.as_deref() == Some("COMPLETE") {
+            assert_eq!(l.consistent, "1", "stages={stages}: {stderr}");
+        } else {
+            assert_eq!(l.consistent, "?", "partial ABox answer must not claim consistency: {stderr}");
+        }
+    }
+
+    let incons_path = write("inert-probe-incons.ofn", &build(true));
+    for stages in ["AB", "ABCT"] {
+        let out = km(&["--lines", "--time-limit", "1.5"], &incons_path, &[("KM_ANYTIME_STAGES", stages)]);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "inconsistent stages={stages} stderr={stderr}");
+        assert!(
+            !stdout.contains("__km_abox_probe_") && !stderr.contains("__km_abox_probe_"),
+            "probe leak on inconsistent anytime stages={stages}"
+        );
+        let l = lines(&out);
+        assert_eq!(l.consistent, "0", "inconsistent inert-role probe ontology must return CONSISTENT 0 (stages={stages}): {stderr}");
+        assert_eq!(l.mark.as_deref(), Some("COMPLETE"), "EL probe clash must finish COMPLETE (stages={stages}): {stderr}");
+    }
 }

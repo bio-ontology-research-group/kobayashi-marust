@@ -880,20 +880,25 @@ fn el_subset(clauses: Vec<crate::json_io::JClause>, meta: &Meta) -> Result<(Rows
     if !res.unresolved.is_empty() {
         return Err("EL completion left residue".into());
     }
-    // Only rows between classes of the source signature can be published.
+    // Only rows between classes of the source signature can be published,
+    // plus bottom verdicts on internal asserted probes (which prove global
+    // inconsistency in `to_answer` without publishing internal names).
     let public: std::collections::HashSet<&str> =
         meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
+    let asserted: std::collections::HashSet<&str> =
+        meta.asserted_classes.iter().map(String::as_str).collect();
     let mut rows = Rows::new();
     for (a, sups) in res.subsumptions {
-        if !public.contains(a.as_str()) {
-            continue;
-        }
-        let sups: BTreeSet<String> = sups
-            .into_iter()
-            .filter(|b| super::is_bottom(b) || public.contains(b.as_str()))
-            .collect();
-        if !sups.is_empty() {
-            rows.insert(a, sups);
+        if public.contains(a.as_str()) {
+            let sups: BTreeSet<String> = sups
+                .into_iter()
+                .filter(|b| super::is_bottom(b) || public.contains(b.as_str()))
+                .collect();
+            if !sups.is_empty() {
+                rows.insert(a, sups);
+            }
+        } else if asserted.contains(a.as_str()) && sups.iter().any(|b| super::is_bottom(b)) {
+            rows.insert(a, [BOTTOM.to_string()].into_iter().collect());
         }
     }
     Ok((rows, res.inconsistent, left_out))
@@ -919,7 +924,7 @@ fn to_answer(meta: &Meta, rows: &Rows, ctx: &Context) -> Option<Partial> {
         worker_model_path: None,
         worker_model_payload: None,
     };
-    let mut evidence = super::map_engine_out_to_evidence(engine_out, meta, false, true, false).ok()?;
+    let mut evidence = super::map_partial_engine_out_to_evidence(engine_out, meta, false, true, false).ok()?;
     if !evidence.classification.consistent {
         return Some(inconsistent_answer(ctx));
     }
@@ -985,15 +990,25 @@ fn measure_write(answer: &Partial, lines: bool) -> Duration {
     t0.elapsed()
 }
 
-/// Keep only the rows between classes of the source signature (and ⊥): the
-/// only rows the answer can show, and the only ones stage C is merged with.
+/// Keep only the rows between classes of the source signature (and ⊥), plus
+/// ⊥ verdicts on internal asserted probes so proved ABox clashes still finish
+/// with the exact inconsistent answer without leaking probe names.
 fn public_rows(meta: &Meta, mut rows: Rows) -> Rows {
     let public: std::collections::HashSet<&str> =
         meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
-    rows.retain(|a, _| public.contains(a.as_str()));
-    for sups in rows.values_mut() {
-        sups.retain(|b| super::is_bottom(b) || public.contains(b.as_str()));
-    }
+    let asserted: std::collections::HashSet<&str> =
+        meta.asserted_classes.iter().map(String::as_str).collect();
+    rows.retain(|a, sups| {
+        if public.contains(a.as_str()) {
+            sups.retain(|b| super::is_bottom(b) || public.contains(b.as_str()));
+            true
+        } else if asserted.contains(a.as_str()) {
+            sups.retain(|b| super::is_bottom(b));
+            !sups.is_empty()
+        } else {
+            false
+        }
+    });
     rows
 }
 
@@ -1074,8 +1089,9 @@ fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
             drop(told);
             let rows = el;
             if let Some(answer) = to_answer(&meta, &rows, &ctx) {
+                let done = answer.complete;
                 publish(Prepared {
-                    rows,
+                    rows: if done { Rows::new() } else { rows },
                     answer,
                     told_rows,
                     el_rows,
@@ -1912,10 +1928,15 @@ struct Partial {
 fn cb_delta(meta: &Meta, base: &Rows, cb_rows: Vec<(String, Vec<String>)>) -> Rows {
     let public: std::collections::HashSet<&str> =
         meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
+    let asserted: std::collections::HashSet<&str> =
+        meta.asserted_classes.iter().map(String::as_str).collect();
     let mut delta = Rows::new();
     let empty = BTreeSet::new();
     for (a, sups) in cb_rows {
         if !public.contains(a.as_str()) {
+            if asserted.contains(a.as_str()) && sups.iter().any(|b| super::is_bottom(b)) {
+                delta.entry(a).or_default().insert(BOTTOM.to_string());
+            }
             continue;
         }
         let have = base.get(&a).unwrap_or(&empty);

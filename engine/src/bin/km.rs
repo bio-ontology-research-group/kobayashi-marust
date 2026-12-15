@@ -608,6 +608,7 @@ fn lenient_audit_cmd(rest: &[String]) {
         std::env::remove_var("KM_LENIENT");
         std::env::remove_var("KM_UNKNOWN_DATATYPES");
         std::env::remove_var("KM_LENIENT_FULL_REPAIR");
+        std::env::remove_var("KM_LENIENT_DECLARE_MISSING");
         std::env::remove_var("KM_LENIENT_SKIP_OPT_REWRITES");
         let strict_text = match orchestrate::input::prepare(path)
             .and_then(|p| std::fs::read_to_string(p.path()).map_err(Into::into))
@@ -1404,6 +1405,7 @@ fn classify_cmd(rest: &[String]) {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
         }
+        orchestrate::request_missing_declarations();
         let realized = orchestrate::realize::classify_extended_with_abbrev(
             &cfg,
             Path::new(ontology),

@@ -8871,7 +8871,11 @@ fn repair_certify(
     let n = base.sub_super.len();
     let mut is_named = vec![false; n];
     for &c in &nfs.concept_names {
-        if c != TOP && c != BOTTOM && !crate::calc::is_internal_concept(it.name(c)) {
+        let name = it.name(c);
+        if c != TOP
+            && c != BOTTOM
+            && (!crate::calc::is_internal_concept(name) || crate::calc::is_abox_probe_concept(name))
+        {
             is_named[c as usize] = true;
         }
     }
@@ -13305,9 +13309,13 @@ impl IncrementalElClassifier {
                 })
                 .collect();
             out.sort_unstable();
-            // Public subjects keep an empty row (orchestrator coverage guard).
-            if !out.is_empty() || !crate::calc::is_internal_concept(self.interner.name(cid)) {
-                subsumptions.insert(self.interner.name(cid).to_string(), out);
+            // Public subjects and ABox probes keep an empty row (orchestrator coverage guard).
+            let cname = self.interner.name(cid);
+            if !out.is_empty()
+                || !crate::calc::is_internal_concept(cname)
+                || crate::calc::is_abox_probe_concept(cname)
+            {
+                subsumptions.insert(cname.to_string(), out);
             }
         }
         ElResult {
@@ -14185,8 +14193,12 @@ fn acyclic_nf1_taxonomy(
                 continue;
             }
             let reached = std::mem::take(&mut closure[concept as usize]);
-            // Public subjects keep an empty row (orchestrator coverage guard).
-            if !reached.is_empty() || !crate::calc::is_internal_concept(it.name(concept)) {
+            // Public subjects and ABox probes keep an empty row (orchestrator coverage guard).
+            let cname = it.name(concept);
+            if !reached.is_empty()
+                || !crate::calc::is_internal_concept(cname)
+                || crate::calc::is_abox_probe_concept(cname)
+            {
                 rows.push((concept, reached));
             }
         }
@@ -14210,10 +14222,14 @@ fn acyclic_nf1_taxonomy(
             continue;
         }
         let reached = std::mem::take(&mut closure[concept as usize]);
-        // Public subjects keep an empty row (orchestrator coverage guard).
-        if !reached.is_empty() || !crate::calc::is_internal_concept(it.name(concept)) {
+        // Public subjects and ABox probes keep an empty row (orchestrator coverage guard).
+        let cname = it.name(concept);
+        if !reached.is_empty()
+            || !crate::calc::is_internal_concept(cname)
+            || crate::calc::is_abox_probe_concept(cname)
+        {
             subsumptions.insert(
-                it.name(concept).to_string(),
+                cname.to_string(),
                 reached
                     .into_iter()
                     .map(|sup| it.name(sup).to_string())
@@ -14909,7 +14925,11 @@ fn classify_inner_mode_dense_body(
                     let out = sups.len()
                         - usize::from(sups.contains(&cid))
                         - usize::from(sups.contains(&TOP));
-                    if out > 0 || !crate::calc::is_internal_concept(it.name(cid)) {
+                    let cname = it.name(cid);
+                    if out > 0
+                        || !crate::calc::is_internal_concept(cname)
+                        || crate::calc::is_abox_probe_concept(cname)
+                    {
                         rows += 1;
                     }
                     relations += out;
@@ -14958,9 +14978,14 @@ fn classify_inner_mode_dense_body(
             drop(sups);
             let mut out: Vec<u32> = Vec::with_capacity(label.len());
             crate::nfcore::nf_row(&label, cid, &mut out);
-            // A public subject keeps its row even with no superclass, so the
-            // orchestrator's coverage guard sees every declared class.
-            if !out.is_empty() || !crate::calc::is_internal_concept(&names[cid as usize]) {
+            // A public subject (or ABox probe) keeps its row even with no
+            // superclass, so the orchestrator's coverage guard sees every
+            // declared class and probe.
+            let cname = &names[cid as usize];
+            if !out.is_empty()
+                || !crate::calc::is_internal_concept(cname)
+                || crate::calc::is_abox_probe_concept(cname)
+            {
                 rows.push((cid, out));
             }
         }
@@ -15024,13 +15049,17 @@ fn classify_inner_mode_dense_body(
                 }
             })
             .collect();
-        // A public subject keeps its row even with no superclass, so the
-        // orchestrator's coverage guard sees every declared class.
+        // A public subject (or ABox probe) keeps its row even with no
+        // superclass, so the orchestrator's coverage guard sees every
+        // declared class and probe.
+        let cname = it.name(cid);
         if !out.is_empty()
             || rooted_output_names.is_some()
-            || (concept_node && !crate::calc::is_internal_concept(it.name(cid)))
+            || (concept_node
+                && (!crate::calc::is_internal_concept(cname)
+                    || crate::calc::is_abox_probe_concept(cname)))
         {
-            subsumptions.insert(it.name(cid).to_string(), out);
+            subsumptions.insert(cname.to_string(), out);
         }
     }
     elc_timing_lap(elc_timing, &mut elc_lap, "output(strings)");

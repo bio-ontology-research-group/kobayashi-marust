@@ -449,6 +449,20 @@ impl Sig {
             .copied()
             .unwrap_or(true)
     }
+    /// `true` for every concept that must receive a classification query:
+    /// every non-internal user concept plus private inert-role ABox
+    /// satisfiability probes (`__km_abox_probe_*`). The probes remain
+    /// `is_internal` so the orchestrator filters them out of public output,
+    /// yet every CB worker must classify them so an unsatisfiable probe is
+    /// reported as ABox inconsistency and model export gets a real witness.
+    #[inline]
+    pub fn is_query_concept(&self, iri: Iri) -> bool {
+        !self.is_internal(iri)
+            || self
+                .concept_names
+                .get(iri as usize)
+                .is_some_and(|name| is_abox_probe_concept(name))
+    }
     #[inline]
     pub fn is_reach(&self, iri: Iri) -> bool {
         self.concept_reach
@@ -480,6 +494,14 @@ pub fn is_internal_concept(name: &str) -> bool {
         || name.starts_with("_aux")
         || name.starts_with("aux_")
         || name.starts_with("def_")
+}
+
+/// `true` for the private per-individual satisfiability probes injected by
+/// `frontend::inert_role_abox_probes` (`__km_abox_probe_N`). They remain
+/// internal for public output filtering, while engine arms must classify them.
+#[inline]
+pub fn is_abox_probe_concept(name: &str) -> bool {
+    name.starts_with("__km_abox_probe_")
 }
 
 /// `true` for the transitivity / role-chain *reachability* bookkeeping concepts

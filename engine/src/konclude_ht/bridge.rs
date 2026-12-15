@@ -22215,6 +22215,8 @@ pub(crate) struct BridgeExportModel {
     pub base_labels: Vec<Vec<String>>,
     #[serde(default)]
     pub base_edges: Vec<(usize, String, usize)>,
+    #[serde(default)]
+    pub base_blocked: Vec<(usize, usize)>,
 }
 
 impl BridgeExportModel {
@@ -25145,8 +25147,19 @@ fn finish_bridge_export_model_from_live_state(
         }
         let mut base_edges: Vec<(usize, String, usize)> = base_edge_set.into_iter().collect();
         base_edges.sort();
+        let mut base_blocked = model.blocked.clone();
+        for &(gu, _) in global_external_blocked.borrow().iter() {
+            if gu < base_labels.len() && !base_blocked.iter().any(|&(u, _)| u == gu) {
+                // External blocker outside `base_comp`: mark `gu` as blocked in
+                // pre-prune base coordinates so `use_base` consumers fail closed.
+                base_blocked.push((gu, gu));
+            }
+        }
+        base_blocked.sort_unstable();
+        base_blocked.dedup();
         model.base_labels = base_labels;
         model.base_edges = base_edges;
+        model.base_blocked = base_blocked;
     }
 
     let elem_active_classes = |labels: &[String]| -> HashSet<usize> {

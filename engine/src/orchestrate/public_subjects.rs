@@ -34,6 +34,19 @@ pub(crate) fn select_restricted(named:&[String],map:&BTreeMap<String,String>,
         None=>public,
     })
 }
+/// Append any names in `extra` not already present in `names`, preserving order.
+/// Used to keep internal inert-role ABox consistency probes in every restricted
+/// bridge subject list so the consistency check still runs when public subjects
+/// are narrowed (for example by `km incremental-source` or `KM_PUBLIC_SUBJECT_IRIS_FILE`).
+pub(crate) fn append_unique(names: &mut Vec<String>, extra: &[String]) {
+    let mut seen: BTreeSet<String> = names.iter().cloned().collect();
+    for name in extra {
+        if seen.insert(name.clone()) {
+            names.push(name.clone());
+        }
+    }
+}
+
 /// `eligible` is the frontend's named signature, which also contains roles
 /// and individuals. Intersect it with the converter's actual class subjects.
 /// Do not require every registry symbol to be a class concept.
@@ -103,5 +116,18 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
         assert_eq!(resolve(&concepts,&[99],&["B".into()]),None);
         assert_eq!(resolve(&concepts,&[0],&["B".into()]),Some(vec![]));
         assert_eq!(concepts,vec!["A","helper","B"]);assert_eq!(queries,vec![0,1,2]);
+    }
+    #[test] fn append_unique_preserves_order_and_keeps_inert_probes() {
+        let _test_env = crate::test_env::read();
+        let mut names = vec!["A".to_string(), "__km_abox_probe_0".to_string()];
+        append_unique(
+            &mut names,
+            &[
+                "__km_abox_probe_0".to_string(),
+                "__km_abox_probe_1".to_string(),
+                "__km_abox_probe_1".to_string(),
+            ],
+        );
+        assert_eq!(names, vec!["A", "__km_abox_probe_0", "__km_abox_probe_1"]);
     }
 }

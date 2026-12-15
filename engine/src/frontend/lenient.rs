@@ -522,6 +522,7 @@ fn count_lenient_datatypes(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct RewriteOptions {
     full_repair: bool,
+    declare_missing: bool,
     keep_annotations: bool,
     drop_builtin_rules: bool,
     skip_opt_rewrites: bool,
@@ -536,6 +537,7 @@ impl RewriteOptions {
     fn current() -> Self {
         Self {
             full_repair: super::conformance::tolerate::full_repair(),
+            declare_missing: super::conformance::tolerate::declare_missing(),
             keep_annotations: std::env::var_os("KM_LENIENT_KEEP_ANNOTATIONS").is_some(),
             drop_builtin_rules: std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
                 .is_some(),

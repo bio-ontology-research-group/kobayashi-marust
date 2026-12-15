@@ -2886,9 +2886,11 @@ pub(crate) fn excursion_roles(rbox: &[Vec<String>], input: &ExcursionInput) -> B
     }
 
     let flag_named = input.flag_named_self_and_nominal;
+    let flag_merged_named = flag_named && input.merge_into_named && !input.named_roles.is_empty();
     if input.gen_roles.is_empty()
         && input.nominal_roles.is_empty()
         && !(flag_named && !input.self_roles.is_empty())
+        && !flag_merged_named
     {
         return BTreeSet::new();
     }
@@ -2920,7 +2922,11 @@ pub(crate) fn excursion_roles(rbox: &[Vec<String>], input: &ExcursionInput) -> B
     let gens: Vec<&String> = input.gen_roles.iter().filter(|r| matters(r)).collect();
     let noms: Vec<&String> = input.nominal_roles.iter().filter(|r| matters(r)).collect();
     let selfs: Vec<&String> = input.self_roles.iter().filter(|r| matters(r)).collect();
-    if gens.is_empty() && noms.is_empty() && !(flag_named && !selfs.is_empty()) {
+    if gens.is_empty()
+        && noms.is_empty()
+        && !(flag_named && !selfs.is_empty())
+        && !flag_merged_named
+    {
         return BTreeSet::new();
     }
     let shared = gens.len() > 64;
@@ -2928,7 +2934,7 @@ pub(crate) fn excursion_roles(rbox: &[Vec<String>], input: &ExcursionInput) -> B
     let node_of = |i: usize| if shared { 1 } else { 1 + i };
     let mut seeds: Vec<(String, usize, usize, bool)> = Vec::new();
     for r in &input.named_roles {
-        seeds.push((r.clone(), 0, 0, false));
+        seeds.push((r.clone(), 0, 0, flag_merged_named));
     }
     if flag_named {
         for s in selfs.iter().chain(noms.iter()) {
