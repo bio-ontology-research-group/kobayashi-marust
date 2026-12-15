@@ -875,9 +875,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
 
                 if needs_restriction_test {
-                    // B4b
-                    let mut restriction_holds = false;
-                    if self.has_individuals_link(
+                    // B4b + B4a: a single parent `v` connected via `role` and
+                    // satisfying the qualification witnesses at most 1 of `w`'s
+                    // `≥m role.C` successors (a45 MINOR-4). When `m <= 1`, `v`
+                    // discharges the restriction directly; when `m > 1`, `v`
+                    // seeds `min_role_cardinality = 1` (and `v` is excluded from
+                    // B4a below so a nominal parent is never double-counted),
+                    // preserving both soundness for `m >= 2` and termination on
+                    // symmetric/inverse `≥2` cycles.
+                    let parent_witnesses_one = self.has_individuals_link(
                         &mut w_node,
                         &mut v_node,
                         role,
@@ -888,13 +894,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         &op_linker,
                         negate_ops,
                         calc_alg_context,
-                    ) {
-                        restriction_holds = true;
-                    }
+                    );
+                    let restriction_holds = parent_witnesses_one && cardinality <= 1;
                     if !restriction_holds {
                         // B4a
-                        // w' needs m role-successors.
-                        let mut min_role_cardinality: Cint64 = 0;
+                        // w' needs m role-successors (counting `v` once if `parent_witnesses_one`).
+                        let mut min_role_cardinality: Cint64 = Cint64::from(parent_witnesses_one);
+                        let mut counted_self = false;
                         let mut nominal_guard_rejected = false;
                         if w_pred_succ_hash.is_some() {
                             let mut succ_it = {
@@ -913,6 +919,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     succ_link,
                                     calc_alg_context,
                                 );
+                                if parent_witnesses_one && succ_indi == v_node {
+                                    continue;
+                                }
                                 // Konclude removes the link to a node that
                                 // merged away and keeps or creates one link
                                 // to its merge target instead
@@ -1069,6 +1078,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 } else {
                                     creator_protected
                                 };
+                                let is_self_loop = succ_indi == w_pred_node;
                                 let succ_qualifies = if is_nominal_succ && guard && !nn_protected {
                                     let linked = self.has_individuals_link(
                                         &mut w_node,
@@ -1083,7 +1093,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     }
                                     linked
                                 } else {
-                                    is_nominal_succ || deeper_than_pred
+                                    // A-blocking unravels `w` as a fresh copy of `w_pred_node`
+                                    // that keeps `w_pred_node`'s self-loops (the same self-loop
+                                    // unravelling B3 counts at line 682). Count a live self-loop
+                                    // `role(w', w')` at most once so `∃r.C` / `≥m r.C` satisfied
+                                    // via a reflexive/HasSelf edge does not block A-blocking.
+                                    is_nominal_succ
+                                        || deeper_than_pred
+                                        || (is_self_loop && !counted_self)
                                 };
                                 if succ_qualifies
                                     && (op_linker.is_empty()
@@ -1094,6 +1111,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             calc_alg_context,
                                         ))
                                 {
+                                    if is_self_loop {
+                                        counted_self = true;
+                                    }
                                     min_role_cardinality += 1;
                                 }
                             }
@@ -1699,6 +1719,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
 
             let mut skip_blocker_search = false;
+            debug_assert!(
+                !calc_alg_context
+                    .process_context()
+                    .node(loc_anc_test_indi)
+                    .sat_succ_creation_block_disallowed
+                    || !calc_alg_context
+                        .process_context()
+                        .node(loc_anc_test_indi)
+                        .has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                        ),
+                "sat_succ_creation_block_disallowed set alongside PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED"
+            );
             if self.conf_sat_exp_cached_succ_absorp
                 && calc_alg_context
                     .process_context()

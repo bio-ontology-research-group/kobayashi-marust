@@ -437,6 +437,14 @@ pub struct IndividualProcessNode {
     /// automatically on backtracking and `merge_individuals` propagates it
     /// through merges without un-journaled state on `CompletionTaskHandleAlgorithm`.
     pub no_sat_cache_blocking: bool,
+    /// True once this node (or a node merged into it on the current branch)
+    /// encounters an unabsorbable generating concept while carrying
+    /// `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`, downgrading it to
+    /// leaf-only saturation caching so `detect_individual_node_blocked_status`
+    /// runs OPT-blocking and later cache retests cannot re-arm
+    /// `PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED`. Journaled with the
+    /// node in `ProcessContext.nodes` just like `no_sat_cache_blocking`.
+    pub sat_succ_creation_block_disallowed: bool,
 }
 
 /// One at-most restriction's NN-rule state at a nominal node (section 24):
@@ -774,6 +782,7 @@ impl Default for IndividualProcessNode {
             last_merged_into_individual_node: Id::NONE,
             nn_atmost_states: Vec::new(),
             no_sat_cache_blocking: false,
+            sat_succ_creation_block_disallowed: false,
         }
     }
 }

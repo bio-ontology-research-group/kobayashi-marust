@@ -288,11 +288,53 @@ pub struct SaturationTaskHandleAlgorithm {
     /// may reopen after `check_critical_concepts_for_node` and late copies may
     /// inherit already-tested critical concepts.
     pub track_critical_concepts: bool,
+    /// Records `(origin_anc, inv_role, inv_creation_role, succ_node, req_count)`
+    /// for genuinely new predecessor-merge extension links installed on
+    /// `origin_anc`, where `inv_role` is the triggering role on `origin_anc` and
+    /// `inv_creation_role` is the newly installed extension role. Verified in a
+    /// single bounded post-fixpoint pass so any copy/merge/ancestor dependent
+    /// lacking a provably complete single-witness cover is marked insufficient.
+    pub predecessor_merged_extension_records: Vec<(
+        super::super::process::SatNodeId,
+        super::super::model::RoleId,
+        super::super::model::RoleId,
+        super::super::process::SatNodeId,
+        Cint64,
+    )>,
+    /// Additional dependents `(src -> [dep, ...])` created by `s06` functional
+    /// merging or `s08` ancestor exemption when `src` carries a predecessor-merge
+    /// extension link; checked in `verify_predecessor_merged_extension_copy_dependents`.
+    pub predecessor_merged_extension_dependents:
+        crate::fxhash::FxHashMap<super::super::process::SatNodeId, Vec<super::super::process::SatNodeId>>,
+    /// Exact monotonicity certificates `(src, dep) -> (c_src, head_src)` for
+    /// `predecessor_merged_extension_dependents`. An entry is recorded ONLY when,
+    /// at registration time, `dep` has an allocated label set,
+    /// `is_individual_node_label_merging_subset(src, dep, true)` holds (asserted
+    /// under `cfg(debug_assertions)`), and `src` has `concept_count == c_src`
+    /// with prepend-only descriptor chain head `head_src`. Because saturation
+    /// label sets are strictly append-only, DP-3 skips the full subset scan when
+    /// `(count_now, head_now) == (c_src, head_src)` or scans only the newly
+    /// prepended prefix ahead of `head_src` (cross-checked against the full scan
+    /// under `cfg(debug_assertions)`).
+    pub predecessor_merged_extension_dep_verified_src_count: crate::fxhash::FxHashMap<
+        (super::super::process::SatNodeId, super::super::process::SatNodeId),
+        (Cint64, super::satellites::ConceptSaturationDescriptorId),
+    >,
+    /// Exact copy-origin snapshots `resolved_node -> (copy_base, copy_base_count)`
+    /// recorded immediately after `initialize_individual_node_by_coping` copies
+    /// `copy_base`'s label set verbatim into `resolved_node`. Because both label
+    /// sets are append-only, `sat_node_label_count(copy_base) == copy_base_count`
+    /// guarantees `L(copy_base) <= L(resolved_node)` in O(1).
+    pub resolved_copy_base_snapshot: crate::fxhash::FxHashMap<
+        super::super::process::SatNodeId,
+        (super::super::process::SatNodeId, Cint64),
+    >,
     /// Summary flags of critical concept classes observed during this pass, so
     /// post-reopen end-of-fixpoint re-verification skips untouched classes and
     /// nodes in O(1) without per-node allocation.
     pub has_critical_atmost: bool,
     pub has_critical_data_atmost: bool,
+    pub has_critical_zero_atmost: bool,
     pub has_critical_forall: bool,
     pub has_critical_data_forall: bool,
     pub has_critical_eqcand: bool,
@@ -463,8 +505,13 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_probe_nodes: Default::default(),
             or_lookahead_deep_probes: Default::default(),
             track_critical_concepts: false,
+            predecessor_merged_extension_records: Vec::new(),
+            predecessor_merged_extension_dependents: Default::default(),
+            predecessor_merged_extension_dep_verified_src_count: Default::default(),
+            resolved_copy_base_snapshot: Default::default(),
             has_critical_atmost: false,
             has_critical_data_atmost: false,
+            has_critical_zero_atmost: false,
             has_critical_forall: false,
             has_critical_data_forall: false,
             has_critical_eqcand: false,

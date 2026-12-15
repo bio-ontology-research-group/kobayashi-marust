@@ -1446,8 +1446,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         })
                                     }
                                 };
-                                let succ_creation_disallowed =
-                                    has_tight_at_most_restriction || func_tight_for_node;
+                                let succ_creation_disallowed = has_tight_at_most_restriction
+                                    || func_tight_for_node
+                                    || calc_alg_context
+                                        .process_context()
+                                        .node(individual_node)
+                                        .sat_succ_creation_block_disallowed;
                                 if (dependent_nominal_set.is_some() || sat_has_nominal_conn)
                                     && !self.conf_saturation_caching_with_nominals
                                 {
@@ -1566,9 +1570,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     }
                                     if still_saturation_cached
                                         && prev_sat_succ_creation_blocked
-                                        && sat_flags
+                                        && (sat_flags
                                             & IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC
                                             != 0
+                                            || calc_alg_context
+                                                .process_context()
+                                                .node(individual_node)
+                                                .sat_succ_creation_block_disallowed)
                                     {
                                         calc_alg_context
                                             .process_context_mut()
@@ -1677,6 +1685,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             }
         }
+        debug_assert!(
+            !calc_alg_context
+                .process_context()
+                .node(individual_node)
+                .sat_succ_creation_block_disallowed
+                || !calc_alg_context
+                    .process_context()
+                    .node(individual_node)
+                    .has_partial_processing_restriction_flags(
+                        Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                    ),
+            "detect_individual_node_saturation_cached left PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED set while sat_succ_creation_block_disallowed is true"
+        );
         still_saturation_cached
     }
 

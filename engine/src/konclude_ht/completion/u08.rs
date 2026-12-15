@@ -1006,13 +1006,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             calc_alg_context,
         );
         self.reapply_absorbed_generating_after_new_outgoing_link(source, calc_alg_context);
-        // KONCLUDE-PORT-NOTE[api]: Konclude installs ONE link PER indirect super-role
-        // (`createNewIndividualsLinksReapplyed`'s roleLinkerIt loop), so each
-        // super-role's reapply queue fires on its own install. The port installs a
-        // single link and resolves the hierarchy at lookup — so the super-role queues
-        // must fire HERE: non-inverted supers armed on `source` (an R-link is an
-        // S-link for R ⊑ S), inverted supers armed on `destination` (the R-link makes
-        // `destination` see `source` as an S⁻-successor).
+        // Install every missing indirect super-role link (non-inverted on
+        // `source -> destination`, inverted on `destination -> source`), matching
+        // `create_new_individuals_links_reapplyed` so `use_reapply_role_succ_hash`
+        // keeps exact per-super-role counts and each reapply queue fires against
+        // an edge of its own role and direction.
         let super_links: Vec<(RoleId, bool)> = calc_alg_context
             .ontology_arenas()
             .role(role)
@@ -1022,108 +1020,177 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .collect();
         let mut has_inversed_super = false;
         for (super_role, inversed) in super_links {
-            if inversed {
-                has_inversed_super = true;
+            if calc_alg_context.has_pending_signal() {
+                return link;
             }
-            // createNewIndividualsLinksReapplyed applies EACH super-role's own
-            // domain/range at its per-super-role install (cpp 22303–22334): a
-            // non-inverted super S puts the S-edge as (source, destination), an
-            // inverted super as (destination, source).
-            if super_role != role {
-                let (u, v) = if inversed {
-                    (destination, source)
-                } else {
-                    (source, destination)
-                };
+            if !inversed {
+                if super_role == role {
+                    continue;
+                }
+                let mut src_ref = source;
+                let mut dst_ref = destination;
+                if self.get_individual_node_link(
+                    &mut src_ref,
+                    &mut dst_ref,
+                    super_role,
+                    calc_alg_context,
+                ) != EdgeId::NONE
+                {
+                    continue;
+                }
+                let mut e = IndividualLinkEdge::new();
+                e.set_source_individual(source);
+                e.set_destination_individual(destination);
+                e.set_link_role(super_role);
+                e.set_dependency_track_point(dep_track_point);
+                e.creator = source;
+                let sup_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
+                let mut sup_reapply_it =
+                    super::super::process::rs1::ReapplyQueueIterator::empty();
+                calc_alg_context
+                    .process_context_mut()
+                    .node_install_individual_link(source, sup_link, &mut sup_reapply_it);
                 self.ht_apply_role_domain_range(
                     super_role,
-                    u,
-                    v,
+                    source,
+                    destination,
                     dep_track_point,
                     calc_alg_context,
                 );
-            }
-            let (holder, skip) = if inversed {
-                (destination, false)
+                if calc_alg_context.has_pending_signal() {
+                    return link;
+                }
+                self.apply_reapply_queue_concepts_restricted(
+                    source,
+                    sup_reapply_it,
+                    sup_link,
+                    calc_alg_context,
+                );
             } else {
-                (source, super_role == role) // own queue already consumed via install
-            };
-            if skip {
-                continue;
+                has_inversed_super = true;
+                let mut dst_ref = destination;
+                let mut src_ref = source;
+                if self.get_individual_node_link(
+                    &mut dst_ref,
+                    &mut src_ref,
+                    super_role,
+                    calc_alg_context,
+                ) != EdgeId::NONE
+                {
+                    continue;
+                }
+                let mut e = IndividualLinkEdge::new();
+                e.set_source_individual(destination);
+                e.set_destination_individual(source);
+                e.set_link_role(super_role);
+                e.set_dependency_track_point(dep_track_point);
+                e.creator = source;
+                let inv_sup_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
+                let mut inv_sup_reapply_it =
+                    super::super::process::rs1::ReapplyQueueIterator::empty();
+                calc_alg_context
+                    .process_context_mut()
+                    .node_install_individual_link(
+                        destination,
+                        inv_sup_link,
+                        &mut inv_sup_reapply_it,
+                    );
+                {
+                    let dest_id = calc_alg_context
+                        .process_context()
+                        .node(destination)
+                        .individual_node_id();
+                    let conn = calc_alg_context
+                        .process_context_mut()
+                        .node_connection_successor_set(source);
+                    calc_alg_context
+                        .process_context_mut()
+                        .conn_succ_set_mut(conn)
+                        .insert_connection_successor(dest_id);
+                }
+                self.ht_apply_role_domain_range(
+                    super_role,
+                    destination,
+                    source,
+                    dep_track_point,
+                    calc_alg_context,
+                );
+                if calc_alg_context.has_pending_signal() {
+                    return link;
+                }
+                self.apply_reapply_queue_concepts_restricted(
+                    destination,
+                    inv_sup_reapply_it,
+                    inv_sup_link,
+                    calc_alg_context,
+                );
             }
-            let hash = calc_alg_context
-                .process_context()
-                .node_reapply_role_successor_hash_existing(holder);
-            if hash.is_none() {
-                continue;
-            }
-            let it = calc_alg_context
-                .process_context_mut()
-                .role_succ_hash_mut(hash)
-                .get_role_reapply_iterator(super_role, true);
-            self.apply_reapply_queue_concepts_restricted(holder, it, link, calc_alg_context);
         }
-        // MIRROR INVERSE INSTALL (cpp 22300–22341, the roleLinkerIt INVERSE arm):
-        // Konclude installs one link per indirect-super-role entry, and the
-        // inverse entries go on the DESTINATION under the inverse role. The
-        // bridge wires only `set_inverse_role` (no inverse super lists), so
-        // synthesize that install here: `destination --inv(R)--> source` in the
-        // destination's hashes, with ITS reapply queue consumed over the new
-        // link. This is what lets (a) the B2 blocking condition see the parent
-        // edge from the child's side (without it a blocked child's blocker can
-        // hold an armed `∀R⁻.C` that would fire backward over the parent edge —
-        // an UNSOUND block that hid clashes order-dependently), and (b) `∀R⁻`
-        // fire as a plain forward ∀ over the inverse link.
+        // Fallback for unit-test roles that wire `set_inverse_role` without
+        // populating `(inv_role, true)` in `indirect_super_role_list`.
         let inv_role = calc_alg_context
             .ontology_arenas()
             .role(role)
             .get_inverse_role();
-        if inv_role.is_some() {
-            let mut e = IndividualLinkEdge::new();
-            // C++ initIndividualLinkEdge(creator=indiSource, indiDestination,
-            // indiSource, superRole, dtp): creator stays the ∃-applier.
-            e.set_source_individual(destination);
-            e.set_destination_individual(source);
-            e.set_link_role(inv_role);
-            e.set_dependency_track_point(dep_track_point);
-            e.creator = source;
-            let inv_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
-            let mut inv_reapply_it = super::super::process::rs1::ReapplyQueueIterator::empty();
-            calc_alg_context
-                .process_context_mut()
-                .node_install_individual_link(destination, inv_link, &mut inv_reapply_it);
-            // generatedInvLink tail (cpp 22346): the SOURCE's connection set
-            // records the destination.
+        if inv_role.is_some() && !calc_alg_context.has_pending_signal() {
+            let mut dst_ref = destination;
+            let mut src_ref = source;
+            if self.get_individual_node_link(
+                &mut dst_ref,
+                &mut src_ref,
+                inv_role,
+                calc_alg_context,
+            ) == EdgeId::NONE
             {
-                let dest_id = calc_alg_context
-                    .process_context()
-                    .node(destination)
-                    .individual_node_id();
-                let conn = calc_alg_context
-                    .process_context_mut()
-                    .node_connection_successor_set(source);
+                let mut e = IndividualLinkEdge::new();
+                // C++ initIndividualLinkEdge(creator=indiSource, indiDestination,
+                // indiSource, superRole, dtp): creator stays the ∃-applier.
+                e.set_source_individual(destination);
+                e.set_destination_individual(source);
+                e.set_link_role(inv_role);
+                e.set_dependency_track_point(dep_track_point);
+                e.creator = source;
+                let inv_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
+                let mut inv_reapply_it = super::super::process::rs1::ReapplyQueueIterator::empty();
                 calc_alg_context
                     .process_context_mut()
-                    .conn_succ_set_mut(conn)
-                    .insert_connection_successor(dest_id);
+                    .node_install_individual_link(destination, inv_link, &mut inv_reapply_it);
+                // generatedInvLink tail (cpp 22346): the SOURCE's connection set
+                // records the destination.
+                {
+                    let dest_id = calc_alg_context
+                        .process_context()
+                        .node(destination)
+                        .individual_node_id();
+                    let conn = calc_alg_context
+                        .process_context_mut()
+                        .node_connection_successor_set(source);
+                    calc_alg_context
+                        .process_context_mut()
+                        .conn_succ_set_mut(conn)
+                        .insert_connection_successor(dest_id);
+                }
+                // the inverse edge (destination, source) carries inv(R)'s own
+                // domain/range (cpp invRole arm, 22326–22334).
+                self.ht_apply_role_domain_range(
+                    inv_role,
+                    destination,
+                    source,
+                    dep_track_point,
+                    calc_alg_context,
+                );
+                if calc_alg_context.has_pending_signal() {
+                    return link;
+                }
+                self.apply_reapply_queue_concepts_restricted(
+                    destination,
+                    inv_reapply_it,
+                    inv_link,
+                    calc_alg_context,
+                );
             }
-            // the inverse edge (destination, source) carries inv(R)'s own
-            // domain/range (cpp invRole arm, 22326–22334).
-            self.ht_apply_role_domain_range(
-                inv_role,
-                destination,
-                source,
-                dep_track_point,
-                calc_alg_context,
-            );
-            self.apply_reapply_queue_concepts_restricted(
-                destination,
-                inv_reapply_it,
-                inv_link,
-                calc_alg_context,
-            );
         }
-        if inv_role.is_some() || has_inversed_super {
+        if !calc_alg_context.has_pending_signal() && (inv_role.is_some() || has_inversed_super) {
             self.reapply_absorbed_generating_after_new_outgoing_link(
                 destination,
                 calc_alg_context,

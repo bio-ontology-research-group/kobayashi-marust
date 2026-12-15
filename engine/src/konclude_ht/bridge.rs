@@ -4471,6 +4471,12 @@ impl<'a> Builder<'a> {
     /// links to, so a `CCATMOST` with parameter 0 never saw a predecessor
     /// reached over the inverse of `R`: `D ⊑ ∃s.⊤` with `⊤ ⊑ ≤0 s⁻.D` left
     /// `D` satisfiable. The universal propagates to predecessors.
+    ///
+    /// Note: class-expression `≤n R.⊤` intentionally keeps its `[CCTOP]`
+    /// operand (matching `satexp_absorb::atmost_is_functional_rule`'s comment)
+    /// so only ontology-level `FunctionalObjectProperty` /
+    /// `InverseFunctionalObjectProperty` enter `s06` functional merging, while
+    /// class-expression `≤1 R` stays on the conservative `CCT_ATMOST` path.
     fn atmost_q(&mut self, role: RoleId, n: Cint64, filler: (ConceptId, bool)) -> ConceptId {
         if n == 0 {
             return self.all(role, (filler.0, !filler.1));
@@ -7300,17 +7306,69 @@ fn bridge_tinput_with_trigger_absorption(
         }
         None
     };
+    let is_inverse_functional = |cl: &HtClause| -> Option<usize> {
+        if cl.body.len() != 2 || cl.head.len() != 1 {
+            return None;
+        }
+        let (b0, b1) = (&cl.body[0], &cl.body[1]);
+        if let (
+            HAtom::Role {
+                r: r0,
+                s: s0,
+                t: t0,
+            },
+            HAtom::Role {
+                r: r1,
+                s: s1,
+                t: t1,
+            },
+            HAtom::Eq { s: es, t: et },
+        ) = (b0, b1, &cl.head[0])
+        {
+            // same role, shared target, distinct sources, head equates them.
+            if r0 == r1 && t0 == t1 && s0 != s1 {
+                let (a, b) = (*s0.min(s1), *s0.max(s1));
+                let (ea, eb) = (*es.min(et), *es.max(et));
+                if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
+                    return Some(*r0);
+                }
+            }
+        }
+        None
+    };
     let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
+    let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
     for cl in &tin.clauses {
         if let Some(r) = is_functional(cl) {
             functional_roles.insert(r);
+        } else if let Some(r) = is_inverse_functional(cl) {
+            inverse_functional_roles.insert(r);
         }
     }
+    let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
     for &role in &functional_roles {
         b.ctx
             .ontology_arenas_mut()
             .role_mut(roles[role])
             .set_functional(true);
+        if set_inv_func_flags {
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(inv_roles[role])
+                .set_inverse_functional(true);
+        }
+    }
+    if set_inv_func_flags {
+        for &role in &inverse_functional_roles {
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(roles[role])
+                .set_inverse_functional(true);
+            b.ctx
+                .ontology_arenas_mut()
+                .role_mut(inv_roles[role])
+                .set_functional(true);
+        }
     }
     bridge_phase!("functional-scan");
 
@@ -13814,7 +13872,11 @@ fn configure_production_saturation(
     algo.conf_nominal_processing = true; // cfg 497 (inert: nominal-free fragment)
                                          // ctor defaults (cpp 152–168):
     algo.conf_copy_node_from_top_individual_for_many_concepts = true;
-    algo.conf_detailed_merging_test_for_atmost_critical_testing = true;
+    // Extended at-most mergeability guesses that two incomparable successor
+    // labels can merge without saturating their union, which is incomplete
+    // (a45 BLOCKER-1 / OLDER-1 / MINOR-1). Keep only provably complete simple
+    // subset merging and defer incomparable at-most merges to the tableau.
+    algo.conf_detailed_merging_test_for_atmost_critical_testing = false;
     algo.conf_simple_merging_test_for_atmost_critical_testing = true;
     algo.conf_delayed_merging_critical_atmost_concepts = true;
     algo.conf_delayed_merging_critical_atmost_concepts_cardinality_size = 100;
@@ -33493,7 +33555,106 @@ mod tests {
              )",
         );
         let (_, ctx, bridged) = fresh_bridge_env(&env.tin);
-        assert!(ctx.ontology_arenas().role(bridged.roles[0]).is_functional());
+        let r = bridged.roles[0];
+        let inv_r = ctx.ontology_arenas().role(r).get_inverse_role();
+        assert!(ctx.ontology_arenas().role(r).is_functional());
+        assert!(ctx.ontology_arenas().role(inv_r).is_inverse_functional());
+    }
+
+    #[test]
+    fn production_rbox_marks_inverse_functional_role_and_functional_inverse() {
+        let _test_env = crate::test_env::read();
+        let env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(ObjectProperty(:r))\n\
+               InverseFunctionalObjectProperty(:r)\n\
+             )",
+        );
+        let (_, ctx, bridged) = fresh_bridge_env(&env.tin);
+        let r = bridged.roles[0];
+        let inv_r = ctx.ontology_arenas().role(r).get_inverse_role();
+        assert!(ctx.ontology_arenas().role(r).is_inverse_functional());
+        assert!(ctx.ontology_arenas().role(inv_r).is_functional());
+    }
+
+    #[test]
+    fn source_tbox_class_expression_atmost_and_atleast_keep_top_operand() {
+        let _test_env = crate::test_env::read();
+        let mut env = bridge_ofn(
+            "Prefix(:=<http://example.org/>)\n\
+             Ontology(\n\
+               Declaration(Class(:A))\n\
+               Declaration(Class(:B))\n\
+               Declaration(ObjectProperty(:r))\n\
+               SubClassOf(:A ObjectMaxCardinality(1 :r))\n\
+               SubClassOf(:B ObjectMinCardinality(2 :r))\n\
+             )",
+        );
+        let name_a = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("A"))
+            .cloned()
+            .unwrap();
+        let name_b = env
+            .tin
+            .concepts
+            .iter()
+            .find(|c| c.ends_with("B"))
+            .cloned()
+            .unwrap();
+        let name_r = env
+            .tin
+            .roles
+            .iter()
+            .find(|r| r.ends_with("r"))
+            .cloned()
+            .unwrap();
+        env.tin.source_axioms = vec![
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_a),
+                right: SourceConcept::AtMost(
+                    1,
+                    SourceRole::Name(name_r.clone()),
+                    Box::new(SourceConcept::Top),
+                ),
+            },
+            crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::SubClass,
+                left: SourceConcept::Name(name_b),
+                right: SourceConcept::AtLeast(
+                    2,
+                    SourceRole::Name(name_r),
+                    Box::new(SourceConcept::Top),
+                ),
+            },
+        ];
+        let (_, ctx, _) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        let arenas = ctx.ontology_arenas();
+        let mut saw_atmost = false;
+        let mut saw_atleast = false;
+        for i in 0..arenas.concept_count() {
+            let c = arenas.concept(ConceptId::new(i as Cint64));
+            if c.get_operator_code() == op::CCATMOST {
+                saw_atmost = true;
+                assert_eq!(
+                    c.get_operand_list().len(),
+                    1,
+                    "class-expression ObjectMaxCardinality(1 :r) keeps its explicit top operand so it uses conservative CCT_ATMOST rather than s06 functional merging"
+                );
+            } else if c.get_operator_code() == op::CCATLEAST {
+                saw_atleast = true;
+                assert_eq!(
+                    c.get_operand_list().len(),
+                    1,
+                    "class-expression ObjectMinCardinality(2 :r) keeps its explicit top operand"
+                );
+            }
+        }
+        assert!(saw_atmost && saw_atleast);
     }
 
     /// Konclude's `triggerImpHash` guard: a concept that triggers an
@@ -36648,15 +36809,34 @@ mod tests {
             }],
             ..Default::default()
         };
+        // Incomparable labels `{B1, B}` and `{B2, B}` under `≤1 r.B` are
+        // conservatively deferred to the tableau (`conf_detailed_merging = false`,
+        // a45 BLOCKER-1 / OLDER-1); oracle classification still proves A SAT.
         let out = bridged_saturate(&tin).expect("in fragment");
         assert_eq!(
             out.sat_verdict[0],
-            Some(false),
-            "the two r-successors are label-mergeable — ≤1 r.B holds, A SAT-certain"
+            None,
+            "incomparable r-successors under ≤1 r.B defer conservatively to the tableau"
         );
-        // Oracle agreement.
         let r = bridged_classify(&tin).expect("classify");
         assert!(r.unsatisfiable.is_empty());
+
+        // When one successor's label is a subset of the other (`B2 ⊑ B1`),
+        // provably complete simple subset merging still settles A SAT-certain
+        // directly in saturation.
+        let mut tin_subset = tin;
+        tin_subset.clauses.push(HtClause {
+            body: vec![c(false, 3, 0)],
+            head: vec![c(false, 2, 0)],
+        });
+        let out_sub = bridged_saturate(&tin_subset).expect("in fragment");
+        assert_eq!(
+            out_sub.sat_verdict[0],
+            Some(false),
+            "subset-comparable r-successors (`B2 ⊑ B1`) still merge via simple subset merging"
+        );
+        let r_sub = bridged_classify(&tin_subset).expect("classify");
+        assert!(r_sub.unsatisfiable.is_empty());
     }
 
     /// The disjoint twin of the merging-discount case: `B1 ⊓ B2 ⊑ ⊥` makes
