@@ -8312,9 +8312,10 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
         }
 
         // A49_M08: 4-step chain re-closure deriving `(x, q, y)` where neither `x` nor
-        // `y` is a 1-hop neighbour of `b` or `b2`. Dirtying `e.0` (`x`) pulls
-        // `(x, q, z)` from `base_adj[x]` into `active_edges` so `Functional(:q)`
-        // merges `(y, z)` and clashes with `DifferentIndividuals(:y :z)`.
+        // `y` is a 1-hop neighbour of `b` or `b2`. Marking `x` blocked (`raw.blocked`)
+        // forces `test_graph_merge(b, b2, false)` to return `Undecided` (leaving
+        // `(b, b2)` in `residual_different_pairs`) ONLY when RBox re-closure inserts
+        // the derived edge's endpoint `e.0` (`x`) into `all_dirty_elems`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/m08>\n\
@@ -8323,16 +8324,12 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                  Declaration(ObjectProperty(:q))\n\
                  Declaration(NamedIndividual(:x)) Declaration(NamedIndividual(:a)) \
                  Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:b2)) \
-                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y)) \
-                 Declaration(NamedIndividual(:z))\n\
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y))\n\
                  SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2 :r3 :r4) :q)\n\
-                 FunctionalObjectProperty(:q)\n\
                  ObjectPropertyAssertion(:r1 :x :a)\n\
                  ObjectPropertyAssertion(:r2 :a :b)\n\
                  ObjectPropertyAssertion(:r3 :b2 :c)\n\
-                 ObjectPropertyAssertion(:r4 :c :y)\n\
-                 ObjectPropertyAssertion(:q :x :z)\n\
-                 DifferentIndividuals(:y :z)\n)"
+                 ObjectPropertyAssertion(:r4 :c :y)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let short_of = |iri: &str| {
@@ -8349,15 +8346,14 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 vec!["__nom__http://ex.org/b2".into()],
                 vec!["__nom__http://ex.org/c".into()],
                 vec!["__nom__http://ex.org/y".into()],
-                vec!["__nom__http://ex.org/z".into()],
             ];
             raw.edges = vec![
                 (0, short_of("http://ex.org/r1"), 1),
                 (1, short_of("http://ex.org/r2"), 2),
                 (3, short_of("http://ex.org/r3"), 4),
                 (4, short_of("http://ex.org/r4"), 5),
-                (0, short_of("http://ex.org/q"), 6),
             ];
+            raw.blocked = vec![(0, 0)];
             let plan = from_exported_model(
                 &ofn,
                 &[":r1".into(), ":r2".into(), ":r3".into(), ":r4".into(), ":q".into()],
@@ -8368,7 +8364,6 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                     ":b2".into(),
                     ":c".into(),
                     ":y".into(),
-                    ":z".into(),
                 ],
                 false,
                 true,
@@ -8379,9 +8374,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             )
             .expect("m08 plan");
             assert!(
-                plan.proved_different
-                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
-                "M08: 4-step chain re-closure must dirty endpoint x so Functional(q) merges (y, z) and proves DIFFERENT(b, b2): {plan:?}"
+                plan.residual_different_pairs.contains(&(2, 3)),
+                "M08: 4-step chain re-closure must dirty blocked endpoint x (0) so (b, b2) goes to residual probes: {plan:?}"
             );
         }
     }
