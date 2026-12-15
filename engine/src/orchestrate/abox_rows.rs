@@ -790,7 +790,17 @@ pub(super) fn from_exported_model(
                     } else if let Node::List("DataMaxCardinality" | "DataExactCardinality", c_args) =
                         plain[1]
                     {
-                        if c_args.len() >= 2 && c_args[0].as_atom() == Some("1") {
+                        // Only an unqualified `<=1 p` / `=1 p` or one qualified
+                        // by `rdfs:Literal` makes `p` globally functional; a
+                        // qualified `<=1 p.D` (e.g. `xsd:integer`) allows
+                        // multiple distinct values outside `D` (OLDER-1).
+                        if c_args.len() >= 2
+                            && c_args[0].as_atom() == Some("1")
+                            && (c_args.len() == 2
+                                || c_args.get(2).and_then(Node::as_atom).is_some_and(|f| {
+                                    expand_tok(f) == RDFS_LITERAL_IRI
+                                }))
+                        {
                             if let Some(p) = c_args[1].as_atom() {
                                 if lhs_iri == OWL_THING_IRI {
                                     func_data_props.insert(expand_tok(p));
@@ -4021,6 +4031,20 @@ pub(super) fn from_exported_model(
             let mut c_overrides: HashMap<usize, HashSet<String>> = HashMap::new();
             let mut dirty_elems: HashSet<usize> = HashSet::new();
             let mut all_dirty_elems: HashSet<usize> = HashSet::new();
+            let mut base_nbrs_dirtied: HashSet<usize> = HashSet::new();
+            let dirty_neighbors_of = |el: usize,
+                                      uf: &mut [usize],
+                                      all_dirty: &mut HashSet<usize>,
+                                      seen: &mut HashSet<usize>| {
+                if seen.insert(el) {
+                    for &(s, _, t) in &base_adj[el] {
+                        all_dirty.insert(s);
+                        all_dirty.insert(t);
+                        all_dirty.insert(find(uf, s));
+                        all_dirty.insert(find(uf, t));
+                    }
+                }
+            };
             let mut extra_edges: HashSet<(usize, String, usize)> = HashSet::new();
             let mut full_e_set: Option<HashSet<(usize, String, usize)>> = None;
 
@@ -4125,14 +4149,18 @@ pub(super) fn from_exported_model(
                     dirty_elems.insert(keep);
                     all_dirty_elems.insert(keep);
                     all_dirty_elems.insert(drop_el);
-                    for &(s, _, t) in &base_adj[drop_el] {
-                        all_dirty_elems.insert(s);
-                        all_dirty_elems.insert(t);
-                    }
-                    for &(s, _, t) in &base_adj[keep] {
-                        all_dirty_elems.insert(s);
-                        all_dirty_elems.insert(t);
-                    }
+                    dirty_neighbors_of(
+                        drop_el,
+                        &mut uf,
+                        &mut all_dirty_elems,
+                        &mut base_nbrs_dirtied,
+                    );
+                    dirty_neighbors_of(
+                        keep,
+                        &mut uf,
+                        &mut all_dirty_elems,
+                        &mut base_nbrs_dirtied,
+                    );
                     any_merged = true;
                 }
 
@@ -4248,12 +4276,14 @@ pub(super) fn from_exported_model(
                     let z_set = c_overrides
                         .entry(z)
                         .or_insert_with(|| base_c[z].clone());
+                    let mut z_gained_concept = false;
                     let mut st: Vec<String> = z_set.iter().cloned().collect();
                     while let Some(c) = st.pop() {
                         if let Some(sups) = subs_map.get(&c) {
                             for sup in sups {
                                 if z_set.insert(sup.clone()) {
                                     st.push(sup.clone());
+                                    z_gained_concept = true;
                                     changed = true;
                                 }
                             }
@@ -4289,6 +4319,7 @@ pub(super) fn from_exported_model(
                                         }
                                         if z_set.insert(h.clone()) {
                                             st.push(h.clone());
+                                            z_gained_concept = true;
                                             changed = true;
                                         }
                                     } else if !horn_only
@@ -4302,6 +4333,19 @@ pub(super) fn from_exported_model(
                     }
                     if let Some(v_dt) = check_dt_val_clash(z_set, horn_only) {
                         return v_dt;
+                    }
+                    if z_gained_concept {
+                        // A newly derived concept on `z` can make `z` match a
+                        // qualified cardinality filler (`<=n r.C`) on a graph
+                        // neighbour `nb` (OLDER-2); mark `z`'s neighbours dirty
+                        // so `nb` and all of `nb`'s edges are checked on the
+                        // next iteration.
+                        dirty_neighbors_of(
+                            z,
+                            &mut uf,
+                            &mut all_dirty_elems,
+                            &mut base_nbrs_dirtied,
+                        );
                     }
                     for orig in 0..n_elems {
                         if find(&mut uf, orig) == z {
@@ -4343,8 +4387,9 @@ pub(super) fn from_exported_model(
                                         (z, hv.role.clone(), rt)
                                     };
                                     if extra_edges.insert(edge.clone()) {
-                                        active_edges.push(edge);
-                                        all_dirty_elems.insert(rt);
+                                        active_edges.push(edge.clone());
+                                        all_dirty_elems.insert(edge.0);
+                                        all_dirty_elems.insert(edge.2);
                                         changed = true;
                                     }
                                 }
@@ -4424,6 +4469,16 @@ pub(super) fn from_exported_model(
                                 if u_set.insert(d.clone()) {
                                     dirty_elems.insert(u);
                                     all_dirty_elems.insert(u);
+                                    // Mark `u`'s graph neighbours dirty so
+                                    // 2-hop qualified cardinalities (`<=n r.C`)
+                                    // on neighbours of `u` see the new concept
+                                    // and all of their incident edges (OLDER-2).
+                                    dirty_neighbors_of(
+                                        u,
+                                        &mut uf,
+                                        &mut all_dirty_elems,
+                                        &mut base_nbrs_dirtied,
+                                    );
                                     changed = true;
                                 }
                             }
@@ -4443,6 +4498,12 @@ pub(super) fn from_exported_model(
                                 if v_set.insert(d.clone()) {
                                     dirty_elems.insert(v);
                                     all_dirty_elems.insert(v);
+                                    dirty_neighbors_of(
+                                        v,
+                                        &mut uf,
+                                        &mut all_dirty_elems,
+                                        &mut base_nbrs_dirtied,
+                                    );
                                     changed = true;
                                 }
                             }
@@ -4452,7 +4513,9 @@ pub(super) fn from_exported_model(
                                 } else {
                                     (u, s.clone(), v)
                                 };
-                                if extra_edges.insert(edge) {
+                                if extra_edges.insert(edge.clone()) {
+                                    all_dirty_elems.insert(edge.0);
+                                    all_dirty_elems.insert(edge.2);
                                     changed = true;
                                 }
                             }

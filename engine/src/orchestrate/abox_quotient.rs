@@ -611,12 +611,10 @@ impl Screen {
             }
             "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" => {
                 if let [arg] = args.as_slice() {
-                    if keyword == "FunctionalObjectProperty"
-                        && matches!(arg.first(), Some(Tok::Word("ObjectInverseOf")))
-                    {
-                        // `Functional(r⁻)` is `InverseFunctional(r)`.
-                        self.copy_unsafe = true;
-                    }
+                    // Note: `FunctionalObjectProperty(ObjectInverseOf(r))`
+                    // (i.e. `InverseFunctional(r)`) sets `copy_unsafe = true`
+                    // unconditionally in the nested-constructor pass below
+                    // whenever any `ObjectInverseOf` token is encountered.
                     self.counted_roles.insert(role_name(expander, arg)?);
                 }
             }
