@@ -490,14 +490,37 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // `is_individual_node_expansion_blocked` so OPT-blocking runs and
             // any previously absorbed generating concepts on the node are
             // reapplied (keeping it a sound OPT-blocker for descendants).
-            if self.conf_sat_exp_cached_succ_absorp
-                && calc_alg_context
-                    .process_context()
-                    .node(indi_proc_node)
-                    .has_partial_processing_restriction_flags(
-                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+            let (already_sat_cached, pending_sat_retest) = if self.conf_sat_exp_cached_succ_absorp {
+                let n = calc_alg_context.process_context().node(indi_proc_node);
+                let already = n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                );
+                let pending = !already
+                    && self.conf_saturation_caching_testing_during_blocking_tests
+                    && n.individual_saturation_blocking_data(false).is_some()
+                    && n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDRETESTDUETOMODIFICATION,
                     )
-            {
+                    && !n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
+                            | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                            | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                    )
+                    && n.is_blockable_individual()
+                    && !n.no_sat_cache_blocking
+                    && !n.is_nominal_individual_node()
+                    && n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEANCESTORMODIFIED
+                            | IndividualProcessNode::PRF_BLOCKINGRETESTDUEDIRECTMODIFIED
+                            | IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED
+                            | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS
+                            | IndividualProcessNode::PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED,
+                    );
+                (already, pending)
+            } else {
+                (false, false)
+            };
+            if already_sat_cached || pending_sat_retest {
                 let (con_des, con_neg, concept, op_code, parameter, role) = {
                     let pc = calc_alg_context.process_context();
                     let cd = pc.con_proc_desc(con_proc_des).get_concept_descriptor();
@@ -527,41 +550,42 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 };
                 if is_generating {
-                    if self.conf_saturation_caching_testing_during_blocking_tests
-                        && calc_alg_context
-                            .process_context()
-                            .node(indi_proc_node)
-                            .has_partial_processing_restriction_flags(
-                                IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDRETESTDUETOMODIFICATION
-                                    | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
-                            )
-                    {
-                        indi_proc_node =
-                            self.get_localized_individual(indi_proc_node, false, calc_alg_context);
-                        self.detect_individual_node_saturation_cached(
-                            indi_proc_node,
-                            calc_alg_context,
-                        );
-                    }
-                    let has_both_sat_flags = {
-                        let n = calc_alg_context.process_context().node(indi_proc_node);
-                        n.has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
-                        ) && n.has_partial_processing_restriction_flags(
-                            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
-                        )
+                    let is_value_shortcut = {
+                        let onto = calc_alg_context.ontology_arenas();
+                        let ops = onto.concept(concept).get_operand_list();
+                        super::satexp_absorb::some_is_value_shortcut(onto, ops, some_negate)
                     };
-                    if has_both_sat_flags {
-                        let is_value_shortcut = {
-                            let onto = calc_alg_context.ontology_arenas();
-                            let ops = onto.concept(concept).get_operand_list();
-                            super::satexp_absorb::some_is_value_shortcut(onto, ops, some_negate)
-                        };
-                        if !is_value_shortcut {
-                            let can_fail = self.role_can_fail_sat_cache_absorption(
-                                calc_alg_context.ontology_arenas(),
-                                role,
+                    if !is_value_shortcut {
+                        let can_fail = self.role_can_fail_sat_cache_absorption(
+                            calc_alg_context.ontology_arenas(),
+                            role,
+                        );
+                        if (already_sat_cached || can_fail || cfg!(debug_assertions))
+                            && self.conf_saturation_caching_testing_during_blocking_tests
+                            && calc_alg_context
+                                .process_context()
+                                .node(indi_proc_node)
+                                .has_partial_processing_restriction_flags(
+                                    IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDRETESTDUETOMODIFICATION
+                                        | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
+                                )
+                        {
+                            indi_proc_node =
+                                self.get_localized_individual(indi_proc_node, false, calc_alg_context);
+                            self.detect_individual_node_saturation_cached(
+                                indi_proc_node,
+                                calc_alg_context,
                             );
+                        }
+                        let has_both_sat_flags = {
+                            let n = calc_alg_context.process_context().node(indi_proc_node);
+                            n.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
+                            ) && n.has_partial_processing_restriction_flags(
+                                IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                            )
+                        };
+                        if has_both_sat_flags {
                             let absorbable = if !can_fail {
                                 #[cfg(debug_assertions)]
                                 {

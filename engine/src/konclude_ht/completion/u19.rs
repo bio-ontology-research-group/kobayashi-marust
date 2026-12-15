@@ -1719,6 +1719,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
 
             let mut skip_blocker_search = false;
+            debug_assert!(
+                !calc_alg_context
+                    .process_context()
+                    .node(loc_anc_test_indi)
+                    .sat_succ_creation_block_disallowed
+                    || !calc_alg_context
+                        .process_context()
+                        .node(loc_anc_test_indi)
+                        .has_partial_processing_restriction_flags(
+                            IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                        ),
+                "sat_succ_creation_block_disallowed set alongside PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED"
+            );
             if self.conf_sat_exp_cached_succ_absorp
                 && calc_alg_context
                     .process_context()

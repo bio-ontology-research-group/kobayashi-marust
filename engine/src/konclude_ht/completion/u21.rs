@@ -1685,6 +1685,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             }
         }
+        debug_assert!(
+            !calc_alg_context
+                .process_context()
+                .node(individual_node)
+                .sat_succ_creation_block_disallowed
+                || !calc_alg_context
+                    .process_context()
+                    .node(individual_node)
+                    .has_partial_processing_restriction_flags(
+                        Node::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED,
+                    ),
+            "detect_individual_node_saturation_cached left PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED set while sat_succ_creation_block_disallowed is true"
+        );
         still_saturation_cached
     }
 
