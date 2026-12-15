@@ -1259,12 +1259,35 @@ pub(super) fn from_exported_model(
             collision
         }
     };
+    let has_chain_rbox_fast = meta
+        .rbox
+        .iter()
+        .any(|row| matches!(row.first().map(String::as_str), Some("chain" | "chain-n")));
+    let has_trans_rbox_fast = meta
+        .rbox
+        .iter()
+        .any(|row| matches!(row.first().map(String::as_str), Some("transitive")));
+    let blocked_nom_comp_hazard = !raw.blocked.is_empty()
+        && (has_chain_rbox_fast
+            || (has_trans_rbox_fast && {
+                let blockers: HashSet<usize> = raw.blocked.iter().map(|&(_, blk)| blk).collect();
+                edge_set
+                    .iter()
+                    .any(|&(u, _, v)| blockers.contains(&u) && v < n_elems)
+            }));
+    let fast_val_kws: &[&str] = if reconstructed || blocked_nom_comp_hazard {
+        &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"]
+    } else {
+        // On a genuine exported model (`!reconstructed`) without a blocked
+        // composite-role path to a named individual, `ObjectOneOf` cannot
+        // introduce a named role edge missing from `edge_set`, and any
+        // unproved element merge is rejected by `has_unproved_elem_merge`
+        // below (FNS-H).
+        &["ObjectHasValue", "ObjectHasSelf"]
+    };
     if !different_requested
         && !has_elided_func_hazard
-        && !crate::frontend::sexpr::has_any_keyword_call(
-            text,
-            &["ObjectHasValue", "ObjectOneOf", "ObjectHasSelf"],
-        )
+        && !crate::frontend::sexpr::has_any_keyword_call(text, fast_val_kws)
         && edge_set
             .iter()
             .all(|e| e.0 >= n_elems || e.2 >= n_elems || proved_edge_set.contains(e))
@@ -3724,10 +3747,13 @@ pub(super) fn from_exported_model(
                 (r, false)
             }
         }
+        let has_any_neg_class = elem_neg_classes.iter().any(|s| !s.is_empty());
         let mut one_step_rbox_rows: Vec<Vec<String>> = Vec::new();
         let mut comp_body_roles: HashSet<String> = HashSet::new();
         let mut comp_relevant_roles: HashSet<String> = HashSet::new();
         let mut comp_adj_dir_pairs: Vec<((String, bool), (String, bool))> = Vec::new();
+        let mut trans_roles: Vec<String> = Vec::new();
+        let mut has_chain_rbox = false;
         for row in &meta.rbox {
             match row.first().map(String::as_str) {
                 Some("subrole" | "sub-role") if row.len() >= 3 => {
@@ -3743,12 +3769,16 @@ pub(super) fn from_exported_model(
                     one_step_rbox_rows.push(row.clone());
                 }
                 Some("transitive") if row.len() >= 2 => {
-                    let (b, inv) = base_role_of(&row[1]);
+                    let (b, _) = base_role_of(&row[1]);
                     comp_body_roles.insert(b.to_string());
                     comp_relevant_roles.insert(b.to_string());
-                    comp_adj_dir_pairs.push(((b.to_string(), inv), (b.to_string(), inv)));
+                    comp_adj_dir_pairs.push(((b.to_string(), false), (b.to_string(), false)));
+                    if !trans_roles.iter().any(|x| x == b) {
+                        trans_roles.push(b.to_string());
+                    }
                 }
                 Some("chain") if row.len() >= 4 => {
+                    has_chain_rbox = true;
                     let (b1, inv1) = base_role_of(&row[1]);
                     let (b2, inv2) = base_role_of(&row[2]);
                     let (bs, _) = base_role_of(&row[3]);
@@ -3760,6 +3790,7 @@ pub(super) fn from_exported_model(
                     comp_adj_dir_pairs.push(((b1.to_string(), inv1), (b2.to_string(), inv2)));
                 }
                 Some("chain-n") if row.len() >= 4 => {
+                    has_chain_rbox = true;
                     let (bs, _) = base_role_of(&row[1]);
                     comp_relevant_roles.insert(bs.to_string());
                     let steps = &row[2..];
@@ -3864,17 +3895,45 @@ pub(super) fn from_exported_model(
                 }
             }
         }
+        let trans_role_set: HashSet<String> = trans_roles.iter().cloned().collect();
+        let use_delta_trans = !trans_roles.is_empty() && !has_chain_rbox && !comp_dir_overflow;
+        let trans_role_bits: Vec<(String, u64)> = if use_delta_trans {
+            trans_roles
+                .iter()
+                .filter_map(|t| {
+                    comp_dir_bit
+                        .get(&(t.clone(), false))
+                        .map(|&b| (t.clone(), b))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let build_comp_index = |edges: &HashSet<(usize, String, usize)>| {
             let mut comp_edges: Vec<(usize, String, usize)> = Vec::new();
             let mut in_bits: Vec<u64> = vec![0; n_total_elems];
             let mut out_bits: Vec<u64> = vec![0; n_total_elems];
             let mut has_comp: Vec<bool> = vec![false; n_total_elems];
+            let mut trans_in: Vec<HashMap<String, Vec<usize>>> = if use_delta_trans {
+                vec![HashMap::new(); n_total_elems]
+            } else {
+                Vec::new()
+            };
+            let mut trans_out: Vec<HashMap<String, Vec<usize>>> = if use_delta_trans {
+                vec![HashMap::new(); n_total_elems]
+            } else {
+                Vec::new()
+            };
             if !comp_rbox_rows.is_empty() {
                 for &(u, ref r, v) in edges {
-                    if comp_relevant_roles.contains(r.as_str()) {
+                    if !use_delta_trans && comp_relevant_roles.contains(r.as_str()) {
                         comp_edges.push((u, r.clone(), v));
                         has_comp[u] = true;
                         has_comp[v] = true;
+                    }
+                    if use_delta_trans && trans_role_set.contains(r.as_str()) {
+                        trans_out[u].entry(r.clone()).or_default().push(v);
+                        trans_in[v].entry(r.clone()).or_default().push(u);
                     }
                     if !comp_dir_overflow {
                         if let Some(&b) = comp_dir_bit.get(&(r.clone(), false)) {
@@ -3888,10 +3947,12 @@ pub(super) fn from_exported_model(
                     }
                 }
             }
-            (comp_edges, in_bits, out_bits, has_comp)
+            (comp_edges, in_bits, out_bits, has_comp, trans_in, trans_out)
         };
-        let (comp_base_m, in_bits_m, out_bits_m, has_comp_m) = build_comp_index(&edge_set);
-        let (comp_base_h, in_bits_h, out_bits_h, has_comp_h) = build_comp_index(&proved_edge_set);
+        let (comp_base_m, in_bits_m, out_bits_m, has_comp_m, trans_in_m, trans_out_m) =
+            build_comp_index(&edge_set);
+        let (comp_base_h, in_bits_h, out_bits_h, has_comp_h, trans_in_h, trans_out_h) =
+            build_comp_index(&proved_edge_set);
 
         // Full quotient-graph saturation for edge-bearing pairs `(u_init, v_init)`
         let test_graph_merge = |u_init: usize,
@@ -3930,6 +3991,8 @@ pub(super) fn from_exported_model(
             let base_in = if horn_only { &in_bits_h } else { &in_bits_m };
             let base_out = if horn_only { &out_bits_h } else { &out_bits_m };
             let base_has_comp = if horn_only { &has_comp_h } else { &has_comp_m };
+            let base_trans_in = if horn_only { &trans_in_h } else { &trans_in_m };
+            let base_trans_out = if horn_only { &trans_out_h } else { &trans_out_m };
 
             // Copy-on-write element concept sets: only modified elements are cloned
             let mut c_overrides: HashMap<usize, HashSet<String>> = HashMap::new();
@@ -4002,6 +4065,9 @@ pub(super) fn from_exported_model(
             let mut extra_edges: HashSet<(usize, String, usize)> = HashSet::new();
             let mut cur_in: HashMap<usize, u64> = HashMap::new();
             let mut cur_out: HashMap<usize, u64> = HashMap::new();
+            let mut delta_trans_queue: Vec<(usize, String, usize)> = Vec::new();
+            let mut extra_trans_in: HashMap<(usize, String), Vec<usize>> = HashMap::new();
+            let mut extra_trans_out: HashMap<(usize, String), Vec<usize>> = HashMap::new();
             let record_edge_bits = |u: usize,
                                     r: &str,
                                     v: usize,
@@ -4061,9 +4127,6 @@ pub(super) fn from_exported_model(
                                 || func_data_conflict_pairs.contains(&pair_key(x, y))
                         })
                     });
-                    let mut joined = mk;
-                    joined.extend(md);
-                    class_members.insert(keep, joined);
                     // A merge also joins two successors of each neighbour, so
                     // the neighbours face the Skolem inequality test below
                     // (`≥ 2 s.C` at `a0` with `C ⊑ {a1, a3}` keeps `a1` and
@@ -4082,7 +4145,104 @@ pub(super) fn from_exported_model(
                         };
                     }
                     if !comp_rbox_rows.is_empty() {
-                        if comp_dir_overflow {
+                        if use_delta_trans {
+                            let in_k = cur_in.get(&keep).copied().unwrap_or(base_in[keep]);
+                            let out_k = cur_out.get(&keep).copied().unwrap_or(base_out[keep]);
+                            let in_d = cur_in.remove(&drop_el).unwrap_or(base_in[drop_el]);
+                            let out_d = cur_out.remove(&drop_el).unwrap_or(base_out[drop_el]);
+                            if (in_k != 0 && out_d != 0) || (in_d != 0 && out_k != 0) {
+                                for &(ref t_role, bit) in &trans_role_bits {
+                                    if (in_k & bit) != 0 && (out_d & bit) != 0 {
+                                        let mut ins: Vec<usize> = Vec::new();
+                                        for &m in &mk {
+                                            if let Some(v) = base_trans_in[m].get(t_role) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_in.get(&(m, t_role.clone())) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                        }
+                                        ins.sort_unstable();
+                                        ins.dedup();
+                                        let mut outs: Vec<usize> = Vec::new();
+                                        for &m in &md {
+                                            if let Some(v) = base_trans_out[m].get(t_role) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_out.get(&(m, t_role.clone())) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                        }
+                                        outs.sort_unstable();
+                                        outs.dedup();
+                                        for &x in &ins {
+                                            for &y in &outs {
+                                                delta_trans_queue.push((x, t_role.clone(), y));
+                                            }
+                                        }
+                                        if !ins.is_empty() && !outs.is_empty() {
+                                            need_comp_close = true;
+                                        }
+                                    }
+                                    if (in_d & bit) != 0 && (out_k & bit) != 0 {
+                                        let mut ins: Vec<usize> = Vec::new();
+                                        for &m in &md {
+                                            if let Some(v) = base_trans_in[m].get(t_role) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_in.get(&(m, t_role.clone())) {
+                                                for &x in v {
+                                                    ins.push(find(&mut uf, x));
+                                                }
+                                            }
+                                        }
+                                        ins.sort_unstable();
+                                        ins.dedup();
+                                        let mut outs: Vec<usize> = Vec::new();
+                                        for &m in &mk {
+                                            if let Some(v) = base_trans_out[m].get(t_role) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                            if let Some(v) = extra_trans_out.get(&(m, t_role.clone())) {
+                                                for &y in v {
+                                                    outs.push(find(&mut uf, y));
+                                                }
+                                            }
+                                        }
+                                        outs.sort_unstable();
+                                        outs.dedup();
+                                        for &x in &ins {
+                                            for &y in &outs {
+                                                delta_trans_queue.push((x, t_role.clone(), y));
+                                            }
+                                        }
+                                        if !ins.is_empty() && !outs.is_empty() {
+                                            need_comp_close = true;
+                                        }
+                                    }
+                                }
+                            }
+                            let merged_in = in_k | in_d;
+                            let merged_out = out_k | out_d;
+                            if merged_in != base_in[keep] {
+                                cur_in.insert(keep, merged_in);
+                            }
+                            if merged_out != base_out[keep] {
+                                cur_out.insert(keep, merged_out);
+                            }
+                        } else if comp_dir_overflow {
                             if base_has_comp[keep]
                                 || base_has_comp[drop_el]
                                 || !extra_edges.is_empty()
@@ -4116,6 +4276,9 @@ pub(super) fn from_exported_model(
                             }
                         }
                     }
+                    let mut joined = mk;
+                    joined.extend(md);
+                    class_members.insert(keep, joined);
                     let restricted = |x: usize, roots: &HashSet<usize>| {
                         (x < n_elems && restricted_data_elem[x]) || roots.contains(&x)
                     };
@@ -4136,39 +4299,150 @@ pub(super) fn from_exported_model(
                     all_dirty_elems.insert(drop_el);
                 }
 
-                // Close ONLY the composite-relevant role subgraph when a merge
-                // or newly derived `extra_edges` can join a transitive/chain path.
+                // Close composite RBox edges incrementally: O(deg(keep)*deg(drop))
+                // delta closure for pure-transitive RBoxes, or composite-role-only
+                // subgraph closure when role chains are present.
                 if need_comp_close && !comp_rbox_rows.is_empty() {
-                    let mut remapped_comp: HashSet<(usize, String, usize)> =
-                        HashSet::with_capacity(base_comp_edges.len() + extra_edges.len());
-                    for (s, r, t) in base_comp_edges {
-                        remapped_comp.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
-                    }
-                    for (s, r, t) in &extra_edges {
-                        if comp_relevant_roles.contains(r.as_str()) {
+                    if use_delta_trans {
+                        let mut delta_seen: HashSet<(usize, String, usize)> = HashSet::new();
+                        while let Some((u0, r, v0)) = delta_trans_queue.pop() {
+                            let u = find(&mut uf, u0);
+                            let v = find(&mut uf, v0);
+                            let seed = (u, r, v);
+                            if !delta_seen.insert(seed.clone())
+                                || base_e.contains(&seed)
+                                || extra_edges.contains(&seed)
+                            {
+                                continue;
+                            }
+                            let mut unary_batch: HashSet<(usize, String, usize)> = HashSet::new();
+                            unary_batch.insert(seed);
+                            if !one_step_rbox_rows.is_empty()
+                                && crate::engine::close_edges_under_rbox_rows(
+                                    &one_step_rbox_rows,
+                                    0,
+                                    &mut unary_batch,
+                                )
+                                .is_err()
+                            {
+                                return PairVerdict::Undecided;
+                            }
+                            for ue in unary_batch {
+                                let norm = (find(&mut uf, ue.0), ue.1, find(&mut uf, ue.2));
+                                if !base_e.contains(&norm) && extra_edges.insert(norm.clone()) {
+                                    if extra_edges.len() > 50_000 {
+                                        return PairVerdict::Undecided;
+                                    }
+                                    record_edge_bits(
+                                        norm.0,
+                                        &norm.1,
+                                        norm.2,
+                                        &mut cur_in,
+                                        &mut cur_out,
+                                    );
+                                    all_dirty_elems.insert(norm.0);
+                                    all_dirty_elems.insert(norm.2);
+                                    if trans_role_set.contains(norm.1.as_str()) {
+                                        extra_trans_in
+                                            .entry((norm.2, norm.1.clone()))
+                                            .or_default()
+                                            .push(norm.0);
+                                        extra_trans_out
+                                            .entry((norm.0, norm.1.clone()))
+                                            .or_default()
+                                            .push(norm.2);
+                                        let s0 = [norm.0];
+                                        let m0 = class_members
+                                            .get(&norm.0)
+                                            .map(Vec::as_slice)
+                                            .unwrap_or(&s0);
+                                        for &m in m0 {
+                                            if let Some(vs) = base_trans_in[m].get(&norm.1) {
+                                                for &x in vs {
+                                                    delta_trans_queue.push((
+                                                        x,
+                                                        norm.1.clone(),
+                                                        norm.2,
+                                                    ));
+                                                }
+                                            }
+                                            if let Some(vs) =
+                                                extra_trans_in.get(&(m, norm.1.clone()))
+                                            {
+                                                for &x in vs {
+                                                    delta_trans_queue.push((
+                                                        x,
+                                                        norm.1.clone(),
+                                                        norm.2,
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                        let s2 = [norm.2];
+                                        let m2 = class_members
+                                            .get(&norm.2)
+                                            .map(Vec::as_slice)
+                                            .unwrap_or(&s2);
+                                        for &m in m2 {
+                                            if let Some(vs) = base_trans_out[m].get(&norm.1) {
+                                                for &y in vs {
+                                                    delta_trans_queue.push((
+                                                        norm.0,
+                                                        norm.1.clone(),
+                                                        y,
+                                                    ));
+                                                }
+                                            }
+                                            if let Some(vs) =
+                                                extra_trans_out.get(&(m, norm.1.clone()))
+                                            {
+                                                for &y in vs {
+                                                    delta_trans_queue.push((
+                                                        norm.0,
+                                                        norm.1.clone(),
+                                                        y,
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        let mut remapped_comp: HashSet<(usize, String, usize)> =
+                            HashSet::with_capacity(base_comp_edges.len() + extra_edges.len());
+                        for (s, r, t) in base_comp_edges {
                             remapped_comp.insert((find(&mut uf, *s), r.clone(), find(&mut uf, *t)));
                         }
-                    }
-                    let pre_comp = remapped_comp.clone();
-                    if crate::engine::close_edges_under_rbox_rows(
-                        &comp_rbox_rows,
-                        0,
-                        &mut remapped_comp,
-                    )
-                    .is_err()
-                    {
-                        return PairVerdict::Undecided;
-                    }
-                    if remapped_comp.len() > pre_comp.len() {
-                        for e in remapped_comp {
-                            if !pre_comp.contains(&e) {
-                                if extra_edges.insert(e.clone()) {
-                                    record_edge_bits(e.0, &e.1, e.2, &mut cur_in, &mut cur_out);
+                        for (s, r, t) in &extra_edges {
+                            if comp_relevant_roles.contains(r.as_str()) {
+                                remapped_comp.insert((
+                                    find(&mut uf, *s),
+                                    r.clone(),
+                                    find(&mut uf, *t),
+                                ));
+                            }
+                        }
+                        let pre_comp = remapped_comp.clone();
+                        if crate::engine::close_edges_under_rbox_rows(
+                            &comp_rbox_rows,
+                            0,
+                            &mut remapped_comp,
+                        )
+                        .is_err()
+                        {
+                            return PairVerdict::Undecided;
+                        }
+                        if remapped_comp.len() > pre_comp.len() {
+                            for e in remapped_comp {
+                                if !pre_comp.contains(&e) {
+                                    if extra_edges.insert(e.clone()) {
+                                        record_edge_bits(e.0, &e.1, e.2, &mut cur_in, &mut cur_out);
+                                    }
+                                    all_dirty_elems.insert(e.0);
+                                    all_dirty_elems.insert(e.2);
                                 }
-                                all_dirty_elems.insert(e.0);
-                                all_dirty_elems.insert(e.2);
-                                dirty_elems.insert(e.0);
-                                dirty_elems.insert(e.2);
                             }
                         }
                     }
@@ -4316,11 +4590,15 @@ pub(super) fn from_exported_model(
                             &mut all_dirty_elems,
                         );
                     }
-                    for orig in 0..n_elems {
-                        if find(&mut uf, orig) == z {
-                            for nc in &elem_neg_classes[orig] {
-                                if z_set.contains(nc) {
-                                    return horn_clash!();
+                    if has_any_neg_class {
+                        let single = [z];
+                        let members = class_members.get(&z).map(Vec::as_slice).unwrap_or(&single);
+                        for &orig in members {
+                            if orig < n_elems {
+                                for nc in &elem_neg_classes[orig] {
+                                    if z_set.contains(nc) {
+                                        return horn_clash!();
+                                    }
                                 }
                             }
                         }
@@ -4355,7 +4633,11 @@ pub(super) fn from_exported_model(
                                     } else {
                                         (z, hv.role.clone(), rt)
                                     };
-                                    if extra_edges.insert(edge.clone()) {
+                                    if !seen_e.contains(&edge)
+                                        && !base_e.contains(&edge)
+                                        && extra_edges.insert(edge.clone())
+                                    {
+                                        seen_e.insert(edge.clone());
                                         active_edges.push(edge.clone());
                                         step_new_extra.push(edge.clone());
                                         all_dirty_elems.insert(edge.0);
@@ -4372,7 +4654,11 @@ pub(super) fn from_exported_model(
                             for (body, r_short) in &class_has_self {
                                 if body.iter().all(|b| z_cur.contains(b)) {
                                     let edge = (z, r_short.clone(), z);
-                                    if extra_edges.insert(edge.clone()) {
+                                    if !seen_e.contains(&edge)
+                                        && !base_e.contains(&edge)
+                                        && extra_edges.insert(edge.clone())
+                                    {
+                                        seen_e.insert(edge.clone());
                                         active_edges.push(edge.clone());
                                         step_new_extra.push(edge);
                                         changed = true;
@@ -4488,7 +4774,11 @@ pub(super) fn from_exported_model(
                                 } else {
                                     (u, s.clone(), v)
                                 };
-                                if extra_edges.insert(edge.clone()) {
+                                if !seen_e.contains(&edge)
+                                    && !base_e.contains(&edge)
+                                    && extra_edges.insert(edge.clone())
+                                {
+                                    seen_e.insert(edge.clone());
                                     step_new_extra.push(edge.clone());
                                     all_dirty_elems.insert(edge.0);
                                     all_dirty_elems.insert(edge.2);
@@ -4636,8 +4926,11 @@ pub(super) fn from_exported_model(
                                 // functional or at-most merge may have joined
                                 // them, so the merge proves nothing either way.
                                 let mut witnessed = false;
-                                for orig in 0..n_elems {
-                                    if find(&mut uf, orig) == z {
+                                let single = [z];
+                                let members =
+                                    class_members.get(&z).map(Vec::as_slice).unwrap_or(&single);
+                                for &orig in members {
+                                    if orig < n_elems {
                                         if let (Some(&w1), Some(&w2)) = (
                                             skolem_witness_of.get(&(orig, f1.clone())),
                                             skolem_witness_of.get(&(orig, f2.clone())),
@@ -4662,10 +4955,11 @@ pub(super) fn from_exported_model(
                 }
 
                 if !step_new_extra.is_empty() {
-                    let mut closed_new: HashSet<(usize, String, usize)> = step_new_extra
+                    let step_seeds: HashSet<(usize, String, usize)> = step_new_extra
                         .drain(..)
                         .map(|(s, r, t)| (find(&mut uf, s), r, find(&mut uf, t)))
                         .collect();
+                    let mut closed_new = step_seeds.clone();
                     if !one_step_rbox_rows.is_empty()
                         && crate::engine::close_edges_under_rbox_rows(
                             &one_step_rbox_rows,
@@ -4678,18 +4972,69 @@ pub(super) fn from_exported_model(
                     }
                     for e in closed_new {
                         let norm = (find(&mut uf, e.0), e.1, find(&mut uf, e.2));
-                        record_edge_bits(norm.0, &norm.1, norm.2, &mut cur_in, &mut cur_out);
-                        if !comp_rbox_rows.is_empty()
-                            && comp_body_roles.contains(norm.1.as_str())
-                        {
-                            pending_comp_close = true;
-                        }
-                        if extra_edges.insert(norm.clone()) {
+                        let newly_added = !seen_e.contains(&norm)
+                            && !base_e.contains(&norm)
+                            && extra_edges.insert(norm.clone());
+                        if newly_added {
+                            seen_e.insert(norm.clone());
                             all_dirty_elems.insert(norm.0);
                             all_dirty_elems.insert(norm.2);
-                            dirty_elems.insert(norm.0);
-                            dirty_elems.insert(norm.2);
                             changed = true;
+                        }
+                        if newly_added || step_seeds.contains(&norm) {
+                            record_edge_bits(norm.0, &norm.1, norm.2, &mut cur_in, &mut cur_out);
+                            if use_delta_trans && trans_role_set.contains(norm.1.as_str()) {
+                                extra_trans_in
+                                    .entry((norm.2, norm.1.clone()))
+                                    .or_default()
+                                    .push(norm.0);
+                                extra_trans_out
+                                    .entry((norm.0, norm.1.clone()))
+                                    .or_default()
+                                    .push(norm.2);
+                                let s0 = [norm.0];
+                                let m0 = class_members
+                                    .get(&norm.0)
+                                    .map(Vec::as_slice)
+                                    .unwrap_or(&s0);
+                                for &m in m0 {
+                                    if let Some(vs) = base_trans_in[m].get(&norm.1) {
+                                        for &x in vs {
+                                            delta_trans_queue.push((x, norm.1.clone(), norm.2));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                    if let Some(vs) = extra_trans_in.get(&(m, norm.1.clone())) {
+                                        for &x in vs {
+                                            delta_trans_queue.push((x, norm.1.clone(), norm.2));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                }
+                                let s2 = [norm.2];
+                                let m2 = class_members
+                                    .get(&norm.2)
+                                    .map(Vec::as_slice)
+                                    .unwrap_or(&s2);
+                                for &m in m2 {
+                                    if let Some(vs) = base_trans_out[m].get(&norm.1) {
+                                        for &y in vs {
+                                            delta_trans_queue.push((norm.0, norm.1.clone(), y));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                    if let Some(vs) = extra_trans_out.get(&(m, norm.1.clone())) {
+                                        for &y in vs {
+                                            delta_trans_queue.push((norm.0, norm.1.clone(), y));
+                                            pending_comp_close = true;
+                                        }
+                                    }
+                                }
+                            } else if !comp_rbox_rows.is_empty()
+                                && comp_body_roles.contains(norm.1.as_str())
+                            {
+                                pending_comp_close = true;
+                            }
                         }
                     }
                 }
@@ -8376,6 +8721,124 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             assert!(
                 plan.residual_different_pairs.contains(&(2, 3)),
                 "M08: 4-step chain re-closure must dirty blocked endpoint x (0) so (b, b2) goes to residual probes: {plan:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn v8_delta_trans_and_blocked_oneof_values_fast_path() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // Part 1: `use_delta_trans` chains a newly derived `has_value_rules` transitive
+        // edge `(b=b2, t, d)` with base edge `(a, t, b)` to derive `(a, t, d)`, and closes
+        // it under `InverseObjectProperties(:t :tinv)` so `d` derives `∃tinv.A ⊑ E ⊥ F`,
+        // proving `DIFFERENT(:b, :b2)` directly.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v8_dt>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B1)) Declaration(Class(:B2)) \
+                 Declaration(Class(:E)) Declaration(Class(:F))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:tinv))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:d))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 InverseObjectProperties(:t :tinv)\n\
+                 SubClassOf(ObjectIntersectionOf(:B1 :B2) ObjectHasValue(:t :d))\n\
+                 SubClassOf(ObjectSomeValuesFrom(:tinv :A) :E)\n\
+                 DisjointClasses(:E :F)\n\
+                 ClassAssertion(:A :a)\n\
+                 ClassAssertion(:B1 :b)\n\
+                 ClassAssertion(:B2 :b2)\n\
+                 ClassAssertion(:F :d)\n\
+                 ObjectPropertyAssertion(:t :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/B1".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B2".into()],
+                vec!["__nom__http://ex.org/d".into(), "http://ex.org/F".into()],
+            ];
+            raw.edges = vec![(0, t_short, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":tinv".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":d".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v8_dt plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "v8 delta_trans + inverse must prove DIFFERENT(b, b2): {plan:?}"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "v8 delta_trans should prove (b, b2) directly without leaving residual: {plan:?}"
+            );
+        }
+
+        // Part 2 (R4_M08): On a genuine exported model (`!reconstructed`) with `ObjectOneOf`,
+        // `TransitiveObjectProperty`, and a blocked anonymous node whose blocker reaches a named
+        // individual, `blocked_nom_comp_hazard` must prevent the `--values` fast path from
+        // skipping `saturate_horn_in_place` and dropping `t(a, b)`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v8_blk_oneof>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(:A ObjectSomeValuesFrom(:t :B))\n\
+                 SubClassOf(:B ObjectSomeValuesFrom(:t ObjectOneOf(:b)))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["http://ex.org/B".into()],
+                vec!["http://ex.org/B".into()],
+            ];
+            raw.edges = vec![(0, t_short.clone(), 3), (2, t_short, 1)];
+            raw.blocked = vec![(3, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v8_blk_oneof plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/t".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/b".into(),
+                ]),
+                "R4_M08: blocked_nom_comp_hazard must preserve t(a, b) via saturate_horn_in_place: {plan:?}"
             );
         }
     }
