@@ -1287,29 +1287,180 @@ pub(super) fn from_exported_model(
     }
     let fresh_inds: Vec<usize> = if (values_requested && !bound_disabled) || !stand_ins.is_empty() {
         let mut mentioned: HashSet<String> = HashSet::new();
-        fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
+        // Walk ONLY OWL 2 DL individual positions (failing closed on unknown
+        // heads or parse errors). Under OWL 2 DL punning, an IRI declared as
+        // both `Class` and `NamedIndividual` whose only logical occurrences are
+        // in class/property/annotation positions (e.g. `SubClassOf(:C :D)`) is
+        // unconstrained as an individual; counting class positions as individual
+        // mentions falsely aborted `from_exported_model` on `stand_ins` (MRO,
+        // ons) and dropped bare punned individuals from `fresh_inds`.
+        fn record_atom(
+            node: &Node<'_>,
+            resolve_ind: &dyn Fn(&str) -> Option<String>,
+            out: &mut HashSet<String>,
+        ) {
+            if let Some(tok) = node.as_atom() {
+                if let Some(p) = resolve_ind(tok) {
+                    out.insert(p);
+                }
+            } else {
+                record_all_atoms(node, resolve_ind, out);
+            }
+        }
+        fn record_all_atoms(
+            node: &Node<'_>,
+            resolve_ind: &dyn Fn(&str) -> Option<String>,
+            out: &mut HashSet<String>,
+        ) {
             match node {
-                Node::Atom(a) => out.push(a),
+                Node::Atom(tok) => {
+                    if let Some(p) = resolve_ind(tok) {
+                        out.insert(p);
+                    }
+                }
+                Node::List("Annotation", _) => {}
                 Node::List(_, args) => {
                     for a in args {
-                        atoms(a, out);
+                        record_all_atoms(a, resolve_ind, out);
                     }
                 }
             }
         }
-        let _ = crate::frontend::parse::for_each_ontology_child(text, |node| {
-            if matches!(node.head(), Some("Declaration" | "AnnotationAssertion")) {
-                return Ok(());
-            }
-            let mut out = Vec::new();
-            atoms(node, &mut out);
-            for t in out {
-                if let Some(p) = resolve_source_ind(t) {
-                    mentioned.insert(p);
+        fn walk_class_expr(
+            node: &Node<'_>,
+            resolve_ind: &dyn Fn(&str) -> Option<String>,
+            out: &mut HashSet<String>,
+        ) {
+            let Node::List(head, args) = node else {
+                return;
+            };
+            let plain: Vec<&Node<'_>> = args
+                .iter()
+                .filter(|a| a.head() != Some("Annotation"))
+                .collect();
+            match *head {
+                "ObjectOneOf" => {
+                    for a in plain {
+                        record_atom(a, resolve_ind, out);
+                    }
                 }
+                "ObjectHasValue" if plain.len() == 2 => {
+                    record_atom(plain[1], resolve_ind, out);
+                }
+                "ObjectIntersectionOf" | "ObjectUnionOf" => {
+                    for a in plain {
+                        walk_class_expr(a, resolve_ind, out);
+                    }
+                }
+                "ObjectComplementOf" if plain.len() == 1 => {
+                    walk_class_expr(plain[0], resolve_ind, out);
+                }
+                "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" if plain.len() == 2 => {
+                    walk_class_expr(plain[1], resolve_ind, out);
+                }
+                "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality"
+                    if plain.len() == 2 || plain.len() == 3 =>
+                {
+                    if let Some(filler) = plain.get(2) {
+                        walk_class_expr(filler, resolve_ind, out);
+                    }
+                }
+                "ObjectHasSelf"
+                | "DataSomeValuesFrom"
+                | "DataAllValuesFrom"
+                | "DataHasValue"
+                | "DataMinCardinality"
+                | "DataMaxCardinality"
+                | "DataExactCardinality" => {}
+                _ => record_all_atoms(node, resolve_ind, out),
             }
+        }
+        fn collect_individual_mentions(
+            node: &Node<'_>,
+            resolve_ind: &dyn Fn(&str) -> Option<String>,
+            out: &mut HashSet<String>,
+        ) {
+            let Node::List(head, args) = node else {
+                return;
+            };
+            if matches!(
+                *head,
+                "Declaration"
+                    | "AnnotationAssertion"
+                    | "Annotation"
+                    | "Import"
+                    | "SubAnnotationPropertyOf"
+                    | "AnnotationPropertyDomain"
+                    | "AnnotationPropertyRange"
+                    | "SubObjectPropertyOf"
+                    | "EquivalentObjectProperties"
+                    | "DisjointObjectProperties"
+                    | "InverseObjectProperties"
+                    | "FunctionalObjectProperty"
+                    | "InverseFunctionalObjectProperty"
+                    | "ReflexiveObjectProperty"
+                    | "IrreflexiveObjectProperty"
+                    | "SymmetricObjectProperty"
+                    | "AsymmetricObjectProperty"
+                    | "TransitiveObjectProperty"
+                    | "SubDataPropertyOf"
+                    | "EquivalentDataProperties"
+                    | "DisjointDataProperties"
+                    | "DataPropertyRange"
+                    | "FunctionalDataProperty"
+                    | "DatatypeDefinition"
+            ) {
+                return;
+            }
+            let plain: Vec<&Node<'_>> = args
+                .iter()
+                .filter(|a| a.head() != Some("Annotation"))
+                .collect();
+            match *head {
+                "ClassAssertion" if plain.len() == 2 => {
+                    walk_class_expr(plain[0], resolve_ind, out);
+                    record_atom(plain[1], resolve_ind, out);
+                }
+                "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion"
+                    if plain.len() == 3 =>
+                {
+                    record_atom(plain[1], resolve_ind, out);
+                    record_atom(plain[2], resolve_ind, out);
+                }
+                "DataPropertyAssertion" | "NegativeDataPropertyAssertion"
+                    if plain.len() >= 3 =>
+                {
+                    record_atom(plain[1], resolve_ind, out);
+                }
+                "SameIndividual" | "DifferentIndividuals" => {
+                    for a in plain {
+                        record_atom(a, resolve_ind, out);
+                    }
+                }
+                "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "DisjointUnion" => {
+                    for a in plain {
+                        walk_class_expr(a, resolve_ind, out);
+                    }
+                }
+                "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain"
+                    if plain.len() == 2 =>
+                {
+                    walk_class_expr(plain[1], resolve_ind, out);
+                }
+                "HasKey" if !plain.is_empty() => {
+                    walk_class_expr(plain[0], resolve_ind, out);
+                }
+                _ => record_all_atoms(node, resolve_ind, out),
+            }
+        }
+        if crate::frontend::parse::for_each_ontology_child(text, |node| {
+            collect_individual_mentions(node, &resolve_source_ind, &mut mentioned);
             Ok(())
-        });
+        })
+        .is_err()
+        {
+            return None;
+        }
         // A mentioned individual missing from the model has no reliable
         // edges or classes: let the exact probes answer.
         if stand_ins.iter().any(|p| mentioned.contains(p)) {
@@ -4736,22 +4887,68 @@ pub(super) fn from_exported_model(
             mark_nom(&mut special_ind, &canon_concept(&card.marker));
             mark_nom(&mut special_ind, &canon_concept(&card.filler));
         }
-        for &(a, b) in &diff {
-            if a < n_elems {
-                special_ind[a] = true;
+        // `test_pure_concept_merge` never merges a third element and never
+        // reads `diff` or `func_data_conflict_pairs` (the outer loop already
+        // skips pairs `(u, v)` in `diff ∪ func_data_conflict_pairs`), so
+        // `pure_sig_id` does not depend on `diff`.
+        // `test_graph_merge` reads `cur_diff` / `func_data_conflict_pairs`
+        // beyond the initial pair `(u_init, v_init)` ONLY when a secondary
+        // merge can be pushed to `merge_queue` or `qual_func_rules` performs a
+        // pigeonhole check. When `has_secondary_merge_or_pigeonhole` holds, two
+        // non-special elements `u, u'` with identical class/edge signatures and
+        // identical `(diff_nbrs, fdc_nbrs)` neighbor sets are related by an
+        // exact transposition automorphism `u <-> u'` of the graph, rules, and
+        // `base_diff`/`func_data_conflict_pairs` (and `(u, u') ∉ diff` because
+        // `u' ∈ diff_nbrs[u]` while `u' ∉ diff_nbrs[u']`). Keying `GraphSigKey`
+        // and `mixed_memo` on `diff_sig_id[u]` preserves soundness while
+        // keeping deduplication intact on disjoint-class and star-diff graphs.
+        let has_secondary_merge_or_pigeonhole = !func_obj_roles.is_empty()
+            || !inv_func_obj_roles.is_empty()
+            || !qual_func_rules.is_empty()
+            || !singleton_concepts.is_empty()
+            || concept_rules.iter().any(|cr| {
+                cr.nom_merge.is_some() || cr.heads.iter().any(|h| h.starts_with("__nom__"))
+            })
+            || role_rules.iter().any(|rr| match &rr.action {
+                RoleHeadAction::MergeXY
+                | RoleHeadAction::MergeXElem(_)
+                | RoleHeadAction::MergeYElem(_) => true,
+                RoleHeadAction::AddX(c) | RoleHeadAction::AddY(c) => c.starts_with("__nom__"),
+                _ => false,
+            });
+        let diff_sig_id: Vec<usize> = if has_secondary_merge_or_pigeonhole
+            && (!diff.is_empty() || !func_data_conflict_pairs.is_empty())
+        {
+            let mut diff_adj: Vec<Vec<usize>> = vec![Vec::new(); n_elems];
+            for &(a, b) in &diff {
+                if a < n_elems && b < n_elems && a != b {
+                    diff_adj[a].push(b);
+                    diff_adj[b].push(a);
+                }
             }
-            if b < n_elems {
-                special_ind[b] = true;
+            let mut fdc_adj: Vec<Vec<usize>> = vec![Vec::new(); n_elems];
+            for &(a, b) in &func_data_conflict_pairs {
+                if a < n_elems && b < n_elems && a != b {
+                    fdc_adj[a].push(b);
+                    fdc_adj[b].push(a);
+                }
             }
-        }
-        for &(a, b) in &func_data_conflict_pairs {
-            if a < n_elems {
-                special_ind[a] = true;
+            let mut ids = vec![0usize; n_elems];
+            let mut map: HashMap<(Vec<usize>, Vec<usize>), usize> = HashMap::new();
+            for u in 0..n_elems {
+                let mut dn = std::mem::take(&mut diff_adj[u]);
+                dn.sort_unstable();
+                dn.dedup();
+                let mut fn_ = std::mem::take(&mut fdc_adj[u]);
+                fn_.sort_unstable();
+                fn_.dedup();
+                let next_id = map.len();
+                ids[u] = *map.entry((dn, fn_)).or_insert(next_id);
             }
-            if b < n_elems {
-                special_ind[b] = true;
-            }
-        }
+            ids
+        } else {
+            vec![0usize; n_elems]
+        };
         let mut blocked_elems: HashSet<usize> = HashSet::new();
         for &(b, blk) in &raw.blocked {
             blocked_elems.insert(b);
@@ -4783,6 +4980,7 @@ pub(super) fn from_exported_model(
             && skolem_ineqs.is_empty();
         type GraphSigKey = (
             Option<usize>,
+            usize,
             Vec<String>,
             Vec<String>,
             Vec<String>,
@@ -4875,6 +5073,7 @@ pub(super) fn from_exported_model(
                     h_sk_e.sort();
                     let gkey = (
                         special_ind[u].then_some(u),
+                        diff_sig_id[u],
                         m_c,
                         h_c,
                         n_c,
@@ -4891,7 +5090,7 @@ pub(super) fn from_exported_model(
         }
         let mut pure_memo: HashMap<(usize, usize), (PairVerdict, PairVerdict)> = HashMap::new();
         let mut graph_memo: HashMap<(usize, usize), (PairVerdict, PairVerdict)> = HashMap::new();
-        let mut mixed_memo: HashMap<(usize, usize, bool), (PairVerdict, PairVerdict)> =
+        let mut mixed_memo: HashMap<(usize, usize, usize, bool), (PairVerdict, PairVerdict)> =
             HashMap::new();
         let base_diff = diff.clone();
         let diff_trace = std::env::var_os("KM_DIFF_TRACE").is_some();
@@ -5006,7 +5205,7 @@ pub(super) fn from_exported_model(
                                 && pure_sig_id[v].is_some()
                                 && !special_ind[v]
                             {
-                                let mk = (u, pure_sig_id[v].unwrap(), u < v);
+                                let mk = (u, pure_sig_id[v].unwrap(), diff_sig_id[v], u < v);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
                                     cached
                                 } else {
@@ -5023,7 +5222,7 @@ pub(super) fn from_exported_model(
                                 && pure_sig_id[u].is_some()
                                 && !special_ind[u]
                             {
-                                let mk = (v, pure_sig_id[u].unwrap(), v < u);
+                                let mk = (v, pure_sig_id[u].unwrap(), diff_sig_id[u], v < u);
                                 if let Some(&cached) = mixed_memo.get(&mk) {
                                     cached
                                 } else {
