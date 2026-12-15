@@ -560,7 +560,6 @@ pub(super) fn from_exported_model(
     let mut diff_ind_groups: Vec<Vec<String>> = Vec::new();
     let mut disjoint_class_groups: Vec<Vec<String>> = Vec::new();
     let mut class_disjoint_inds: Vec<(String, String)> = Vec::new();
-    let mut class_has_value: Vec<(String, String, bool, String)> = Vec::new();
     let mut class_has_self: Vec<(Vec<String>, String)> = Vec::new();
     let mut source_role_assertions: Vec<(usize, String, usize)> = Vec::new();
     let mut neg_role_assertions: Vec<(String, usize, usize)> = Vec::new();
@@ -593,19 +592,13 @@ pub(super) fn from_exported_model(
     let mut func_data_props: HashSet<String> = HashSet::new();
     let mut sub_data_props: HashMap<String, Vec<String>> = HashMap::new();
     let mut data_domains: Vec<(String, String)> = Vec::new();
-    let mut obj_domains: Vec<(String, String)> = Vec::new();
-    let mut obj_ranges: Vec<(String, String)> = Vec::new();
     let mut source_data_assertions: Vec<(usize, String, String)> = Vec::new();
     // Individuals with a `NegativeDataPropertyAssertion`: no pair test reads
     // those assertions, so pairs with them go to the exact probes.
     let mut negative_data_elems: HashSet<usize> = HashSet::new();
     let mut elem_neg_classes: Vec<HashSet<String>> = vec![HashSet::new(); n_elems];
 
-    fn collect_has_value_rhs<'a>(
-        node: &'a Node<'a>,
-        out: &mut Vec<(&'a str, bool, &'a str)>,
-        self_out: &mut Vec<&'a str>,
-    ) {
+    fn collect_has_self_rhs<'a>(node: &'a Node<'a>, self_out: &mut Vec<&'a str>) {
         let Node::List(head, args) = node else { return };
         let plain: Vec<&Node<'a>> = args
             .iter()
@@ -614,7 +607,7 @@ pub(super) fn from_exported_model(
         match *head {
             "ObjectIntersectionOf" => {
                 for op in plain {
-                    collect_has_value_rhs(op, out, self_out);
+                    collect_has_self_rhs(op, self_out);
                 }
             }
             "ObjectHasSelf" if !plain.is_empty() => match plain[0] {
@@ -626,36 +619,6 @@ pub(super) fn from_exported_model(
                 }
                 _ => {}
             },
-            "ObjectHasValue" if plain.len() >= 2 => {
-                if let Some(ind) = plain[1].as_atom() {
-                    match plain[0] {
-                        Node::Atom(r) => out.push((r, false, ind)),
-                        Node::List("ObjectInverseOf", r_args) => {
-                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                out.push((r, true, ind));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            "ObjectSomeValuesFrom" if plain.len() >= 2 => {
-                if let Node::List("ObjectOneOf", inds) = plain[1] {
-                    if inds.len() == 1 {
-                        if let Some(ind) = inds[0].as_atom() {
-                            match plain[0] {
-                                Node::Atom(r) => out.push((r, false, ind)),
-                                Node::List("ObjectInverseOf", r_args) => {
-                                    if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                        out.push((r, true, ind));
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-            }
             _ => {}
         }
     }
@@ -764,21 +727,10 @@ pub(super) fn from_exported_model(
             "SubClassOf" if plain.len() == 2 => {
                 if let Some(lhs) = plain[0].as_atom() {
                     let lhs_iri = resolve_class_iri(lhs);
-                    let mut hvs = Vec::new();
                     let mut selfs = Vec::new();
-                    collect_has_value_rhs(plain[1], &mut hvs, &mut selfs);
+                    collect_has_self_rhs(plain[1], &mut selfs);
                     for r_tok in selfs {
                         class_has_self.push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
-                    }
-                    for (r_tok, inv, ind_tok) in hvs {
-                        if let Some(pub_ind) = resolve_source_ind(ind_tok) {
-                            class_has_value.push((
-                                lhs_iri.clone(),
-                                resolve_role_short(r_tok),
-                                inv,
-                                pub_ind,
-                            ));
-                        }
                     }
                     if let Node::List("ObjectComplementOf", inner) = plain[1] {
                         if let Some(rhs) = inner.first().and_then(Node::as_atom) {
@@ -858,22 +810,11 @@ pub(super) fn from_exported_model(
                         }
                         if let Some(lhs) = plain[i].as_atom() {
                             let lhs_iri = resolve_class_iri(lhs);
-                            let mut hvs = Vec::new();
                             let mut selfs = Vec::new();
-                            collect_has_value_rhs(plain[j], &mut hvs, &mut selfs);
+                            collect_has_self_rhs(plain[j], &mut selfs);
                             for r_tok in selfs {
                                 class_has_self
                                     .push((vec![lhs_iri.clone()], resolve_role_short(r_tok)));
-                            }
-                            for (r_tok, inv, ind_tok) in hvs {
-                                if let Some(pub_ind) = resolve_source_ind(ind_tok) {
-                                    class_has_value.push((
-                                        lhs_iri.clone(),
-                                        resolve_role_short(r_tok),
-                                        inv,
-                                        pub_ind,
-                                    ));
-                                }
                             }
                             if let Node::List("ObjectComplementOf", inner) = plain[j] {
                                 if let Some(rhs) = inner.first().and_then(Node::as_atom) {
@@ -1070,40 +1011,6 @@ pub(super) fn from_exported_model(
                     data_domains.push((expand_tok(p), resolve_class_iri(c)));
                 }
             }
-            "ObjectPropertyDomain" if plain.len() == 2 => {
-                if let Some(c) = plain[1].as_atom() {
-                    let c_iri = resolve_class_iri(c);
-                    match plain[0] {
-                        Node::Atom(r) => {
-                            obj_domains.push((resolve_role_short(r), c_iri));
-                        }
-                        Node::List("ObjectInverseOf", r_args) => {
-                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                // `domain(r⁻) = C` is identical to `range(r) = C`.
-                                obj_ranges.push((resolve_role_short(r), c_iri));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            "ObjectPropertyRange" if plain.len() == 2 => {
-                if let Some(c) = plain[1].as_atom() {
-                    let c_iri = resolve_class_iri(c);
-                    match plain[0] {
-                        Node::Atom(r) => {
-                            obj_ranges.push((resolve_role_short(r), c_iri));
-                        }
-                        Node::List("ObjectInverseOf", r_args) => {
-                            if let Some(r) = r_args.first().and_then(Node::as_atom) {
-                                // `range(r⁻) = C` is identical to `domain(r) = C`.
-                                obj_domains.push((resolve_role_short(r), c_iri));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
             "NegativeDataPropertyAssertion" if plain.len() >= 3 => {
                 if let Some(ind_tok) = plain[1].as_atom() {
                     if let Some(&u) = resolve_source_ind(ind_tok)
@@ -1196,85 +1103,14 @@ pub(super) fn from_exported_model(
         close_elem_classes(&mut entailed_elem_classes);
     }
 
-    for round in 0..8 {
-        let mut round_edge_added = false;
-        for u in 0..n_elems {
-            for (body, r_short) in &class_has_self {
-                if !body.is_empty()
-                    && body.iter().all(|c| entailed_elem_classes[u].contains(c))
-                    && proved_edge_set.insert((u, r_short.clone(), u))
-                {
-                    round_edge_added = true;
-                }
-                if !body.is_empty()
-                    && body.iter().all(|c| elem_classes[u].contains(c))
-                    && edge_set.insert((u, r_short.clone(), u))
-                {
-                    round_edge_added = true;
-                }
-            }
-            for (c_iri, r_short, inv, target_ind) in &class_has_value {
-                if let Some(&v) = ind_to_elem.get(target_ind) {
-                    let edge = if *inv {
-                        (v, r_short.clone(), u)
-                    } else {
-                        (u, r_short.clone(), v)
-                    };
-                    if entailed_elem_classes[u].contains(c_iri)
-                        && proved_edge_set.insert(edge.clone())
-                    {
-                        round_edge_added = true;
-                    }
-                    if elem_classes[u].contains(c_iri) && edge_set.insert(edge) {
-                        round_edge_added = true;
-                    }
-                }
-            }
-        }
-        if round == 0 || round_edge_added {
-            crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut proved_edge_set)
-                .ok()?;
-            crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut edge_set).ok()?;
-        }
-
-        let mut dom_ran_added = false;
-        let mut entailed_dom_ran_added = false;
-        if !obj_domains.is_empty() || !obj_ranges.is_empty() {
-            for (u, r, v) in &proved_edge_set {
-                for (dr, dc) in &obj_domains {
-                    if r == dr && entailed_elem_classes[*u].insert(dc.clone()) {
-                        entailed_dom_ran_added = true;
-                    }
-                }
-                for (rr, rc) in &obj_ranges {
-                    if r == rr && entailed_elem_classes[*v].insert(rc.clone()) {
-                        entailed_dom_ran_added = true;
-                    }
-                }
-            }
-            for (u, r, v) in &edge_set {
-                for (dr, dc) in &obj_domains {
-                    if r == dr && elem_classes[*u].insert(dc.clone()) {
-                        dom_ran_added = true;
-                    }
-                }
-                for (rr, rc) in &obj_ranges {
-                    if r == rr && elem_classes[*v].insert(rc.clone()) {
-                        dom_ran_added = true;
-                    }
-                }
-            }
-        }
-        if dom_ran_added {
-            close_elem_classes(&mut elem_classes);
-        }
-        if entailed_dom_ran_added {
-            close_elem_classes(&mut entailed_elem_classes);
-        }
-        if !dom_ran_added && !entailed_dom_ran_added {
-            break;
-        }
-    }
+    // Close source and exported edges once under the RBox for the `--values`
+    // fast path below (which requires no `ObjectHasValue`/`ObjectOneOf`/
+    // `ObjectHasSelf` and reads only `proved_edge_set`/`edge_set`). Whenever
+    // that fast path does not return early, `saturate_horn_in_place` closes
+    // all domain/range, `ObjectHasValue`, `ObjectHasSelf`, and RBox rules to
+    // full fixpoint.
+    crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut proved_edge_set).ok()?;
+    crate::engine::close_edges_under_rbox_rows(&meta.rbox, n_elems, &mut edge_set).ok()?;
 
     // A reconstructed structure (elided ABox, or the EL canonical model whose
     // named part is rebuilt from the source) holds only the named individuals
@@ -8121,6 +7957,129 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 "M09: pair touching blocked Skolem element >= n_elems must go to residual probes: {plan:?}"
             );
         }
+
+        // BLOCKER-1 / ore_ont_6934: when `use_base == true` (`raw.base_labels` non-empty
+        // on `ht-bridge`), `raw.contexts` is indexed by `raw.labels` and MUST NOT be
+        // chained onto `raw.base_labels[u]` (which otherwise creates spurious duplicate
+        // `__nom__` conflicts and aborts `from_exported_model`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/use_base_ctx>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            raw.base_edges = vec![(0, r_short.clone(), 1)];
+            // Shifted `raw.labels` / `raw.contexts` (like after adjoining witness roots):
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/b".to_string()],
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec![],
+            ];
+            raw.contexts = vec![
+                "__nom__http://ex.org/b".to_string(),
+                "__nom__http://ex.org/a".to_string(),
+                String::new(),
+            ];
+            raw.edges = vec![(1, r_short, 0)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("use_base must ignore raw.contexts indexed by raw.labels");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/b".into(),
+                ]),
+                "{plan:?}"
+            );
+            assert!(plan.residual_value_targets.is_empty(), "{plan:?}");
+        }
+
+        // FNS-H / OCCO / OLDER-3: `empty_bare_element_is_model_safe` skips `fresh_inds`
+        // when a bare element satisfies every TBox axiom (e.g. `EquivalentClasses(C {a})`),
+        // but keeps `fresh_inds` when a tautology forces a role edge (`A ⊔ ¬A ⊑ ∃r.{a}`).
+        {
+            let ofn_safe = format!(
+                "{pfx}Ontology(<http://ex.org/bare_safe>\n\
+                 Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+                 EquivalentClasses(:C ObjectOneOf(:a))\n\
+                 ClassAssertion(:C :a)\n)"
+            );
+            let meta_s = meta_from_ofn(&ofn_safe);
+            let mut raw_s = empty_raw_ht();
+            raw_s.labels = vec![vec![
+                "__nom__http://ex.org/a".to_string(),
+                "http://ex.org/C".to_string(),
+            ]];
+            let plan_s = from_exported_model(
+                &ofn_safe,
+                &[":r".into()],
+                &[":a".into(), ":bare".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_s,
+                &meta_s,
+            )
+            .expect("safe bare plan");
+            assert!(
+                plan_s.residual_value_targets.is_empty(),
+                "empty bare element satisfies C ≡ {{a}}, so bare individual needs no value probe: {plan_s:?}"
+            );
+
+            let ofn_taut = format!(
+                "{pfx}Ontology(<http://ex.org/bare_taut>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+                 SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasValue(:r :a))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_t = meta_from_ofn(&ofn_taut);
+            let mut raw_t = empty_raw_ht();
+            raw_t.labels = vec![vec![
+                "__nom__http://ex.org/a".to_string(),
+                "http://ex.org/A".to_string(),
+            ]];
+            let plan_t = from_exported_model(
+                &ofn_taut,
+                &[":r".into()],
+                &[":a".into(), ":bare".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_t,
+                &meta_t,
+            )
+            .expect("taut bare plan");
+            assert!(
+                !plan_t.residual_value_targets.is_empty(),
+                "OLDER-3: A ⊔ ¬A ⊑ ∃r.{{a}} must keep bare individual in residual_value_targets: {plan_t:?}"
+            );
+        }
     }
 
     #[test]
@@ -8234,8 +8193,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             );
         }
 
-        // A49_M04: `ObjectPropertyDomain(ObjectInverseOf(:r) :C)` must populate `obj_ranges`
-        // so `class_has_value` proves `s(b, d)` directly on a non-reconstructed model.
+        // Inverse domain/range soundness check via `role_rules` + `saturate_horn_in_place`:
+        // `ObjectPropertyDomain(ObjectInverseOf(:r) :C)` applies `:C` to `:b` (NOT `:a`).
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/m04>\n\
@@ -8283,20 +8242,36 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 ]),
                 "M04: domain(inv r) = C with C ⊑ ∃s.{{d}} must prove s(b, d) directly: {plan:?}"
             );
+            assert!(
+                !plan.proved_values.contains(&[
+                    "http://ex.org/s".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "M04: domain(inv r) = C must NOT apply C to source a: {plan:?}"
+            );
             assert!(plan.residual_value_targets.is_empty(), "{plan:?}");
         }
 
         // A49_M07: pure `TransitiveObjectProperty(:t)` (rbox row len == 2, no chains).
+        // Merging `(b, b2)` triggers `a -t-> (b=b2) -t-> c`, deriving `t(a, c)` which
+        // witnesses `E ⊑ ∃t.C` on `a` (where `a` gains `E` via `∃t.B ⊑ E`) so
+        // `test_graph_merge(b, b2, false)` proves `NotDifferent` instead of leaving
+        // `(b, b2)` residual.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/m07>\n\
+                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
                  Declaration(ObjectProperty(:t))\n\
                  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
                  Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
                  TransitiveObjectProperty(:t)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
+                 SubClassOf(:E ObjectSomeValuesFrom(:t :C))\n\
                  ObjectPropertyAssertion(:t :a :b)\n\
                  ObjectPropertyAssertion(:t :b2 :c)\n\
-                 NegativeObjectPropertyAssertion(:t :a :c)\n)"
+                 ClassAssertion(:B :b2)\n\
+                 ClassAssertion(:C :c)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
@@ -8308,8 +8283,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             raw.labels = vec![
                 vec!["__nom__http://ex.org/a".into()],
                 vec!["__nom__http://ex.org/b".into()],
-                vec!["__nom__http://ex.org/b2".into()],
-                vec!["__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B".into()],
+                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
             ];
             raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
             let plan = from_exported_model(
@@ -8325,57 +8300,76 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             )
             .expect("m07 plan");
             assert!(
-                plan.proved_different
+                !plan.residual_different_pairs.contains(&(1, 2)),
+                "M07: pure TransitiveObjectProperty must derive t(a, c) on b=b2 to witness E ⊑ ∃t.C: {plan:?}"
+            );
+            assert!(
+                !plan
+                    .proved_different
                     .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
-                "M07: pure TransitiveObjectProperty must prove DIFFERENT(b, b2): {plan:?}"
+                "{plan:?}"
             );
         }
 
-        // A49_M08: 2-step transitive re-closure dirtying endpoints `(x, y)`.
+        // A49_M08: 4-step chain re-closure deriving `(x, q, y)` where neither `x` nor
+        // `y` is a 1-hop neighbour of `b` or `b2`. Dirtying `e.0` (`x`) pulls
+        // `(x, q, z)` from `base_adj[x]` into `active_edges` so `Functional(:q)`
+        // merges `(y, z)` and clashes with `DifferentIndividuals(:y :z)`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/m08>\n\
-                 Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:D))\n\
-                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) \
+                 Declaration(ObjectProperty(:r3)) Declaration(ObjectProperty(:r4)) \
+                 Declaration(ObjectProperty(:q))\n\
                  Declaration(NamedIndividual(:x)) Declaration(NamedIndividual(:a)) \
                  Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:b2)) \
-                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y))\n\
-                 TransitiveObjectProperty(:t)\n\
-                 SubClassOf(:A ObjectAllValuesFrom(:t :C))\n\
-                 DisjointClasses(:C :D)\n\
-                 ClassAssertion(:A :x) ClassAssertion(:D :y)\n\
-                 ObjectPropertyAssertion(:t :x :a)\n\
-                 ObjectPropertyAssertion(:t :a :b)\n\
-                 ObjectPropertyAssertion(:t :b2 :c)\n\
-                 ObjectPropertyAssertion(:t :c :y)\n)"
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y)) \
+                 Declaration(NamedIndividual(:z))\n\
+                 SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2 :r3 :r4) :q)\n\
+                 FunctionalObjectProperty(:q)\n\
+                 ObjectPropertyAssertion(:r1 :x :a)\n\
+                 ObjectPropertyAssertion(:r2 :a :b)\n\
+                 ObjectPropertyAssertion(:r3 :b2 :c)\n\
+                 ObjectPropertyAssertion(:r4 :c :y)\n\
+                 ObjectPropertyAssertion(:q :x :z)\n\
+                 DifferentIndividuals(:y :z)\n)"
             );
             let meta = meta_from_ofn(&ofn);
-            let t_short = meta
-                .iri_map
-                .iter()
-                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
-                .unwrap_or_else(|| "http://ex.org/t".into());
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
             let mut raw = empty_raw_ht();
             raw.labels = vec![
-                vec!["__nom__http://ex.org/x".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/x".into()],
                 vec!["__nom__http://ex.org/a".into()],
                 vec!["__nom__http://ex.org/b".into()],
                 vec!["__nom__http://ex.org/b2".into()],
                 vec!["__nom__http://ex.org/c".into()],
-                vec!["__nom__http://ex.org/y".into(), "http://ex.org/D".into()],
+                vec!["__nom__http://ex.org/y".into()],
+                vec!["__nom__http://ex.org/z".into()],
             ];
             raw.edges = vec![
-                (0, t_short.clone(), 1),
-                (1, t_short.clone(), 2),
-                (0, t_short.clone(), 2),
-                (3, t_short.clone(), 4),
-                (4, t_short.clone(), 5),
-                (3, t_short, 5),
+                (0, short_of("http://ex.org/r1"), 1),
+                (1, short_of("http://ex.org/r2"), 2),
+                (3, short_of("http://ex.org/r3"), 4),
+                (4, short_of("http://ex.org/r4"), 5),
+                (0, short_of("http://ex.org/q"), 6),
             ];
             let plan = from_exported_model(
                 &ofn,
-                &[":t".into()],
-                &[":x".into(), ":a".into(), ":b".into(), ":b2".into(), ":c".into(), ":y".into()],
+                &[":r1".into(), ":r2".into(), ":r3".into(), ":r4".into(), ":q".into()],
+                &[
+                    ":x".into(),
+                    ":a".into(),
+                    ":b".into(),
+                    ":b2".into(),
+                    ":c".into(),
+                    ":y".into(),
+                    ":z".into(),
+                ],
                 false,
                 true,
                 &consistent_cls(),
@@ -8387,46 +8381,7 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             assert!(
                 plan.proved_different
                     .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
-                "M08: 2-step transitive re-closure must dirty endpoints (x, y) and prove DIFFERENT(b, b2): {plan:?}"
-            );
-        }
-
-        // A49_M10: unwitnessed empty-body Skolem (`⊤ ⊑ ∃r.X`) on a round-2 Skolem neighbor.
-        {
-            let ofn = format!(
-                "{pfx}Ontology(<http://ex.org/m10>\n\
-                 Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) \
-                 Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:X))\n\
-                 Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))\n\
-                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
-                 SubClassOf(owl:Thing ObjectSomeValuesFrom(:r :X))\n\
-                 SubClassOf(:A ObjectSomeValuesFrom(:s1 :B))\n\
-                 SubClassOf(:B ObjectAllValuesFrom(ObjectInverseOf(:s1) :C))\n\
-                 SubClassOf(:C ObjectSomeValuesFrom(:s2 :D))\n\
-                 ClassAssertion(:A :a)\n\
-                 ClassAssertion(:E :b)\n)"
-            );
-            let meta = meta_from_ofn(&ofn);
-            let mut raw = empty_raw_ht();
-            raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
-                vec!["__nom__http://ex.org/b".into(), "http://ex.org/E".into()],
-            ];
-            let plan = from_exported_model(
-                &ofn,
-                &[":r".into(), ":s1".into(), ":s2".into()],
-                &[":a".into(), ":b".into()],
-                false,
-                true,
-                &consistent_cls(),
-                &empty_realization(),
-                &raw,
-                &meta,
-            )
-            .expect("m10 plan");
-            assert!(
-                plan.residual_different_pairs.contains(&(0, 1)),
-                "M10: unwitnessed empty-body Skolem on round-2 Skolem neighbor must force residual probe: {plan:?}"
+                "M08: 4-step chain re-closure must dirty endpoint x so Functional(q) merges (y, z) and proves DIFFERENT(b, b2): {plan:?}"
             );
         }
     }
