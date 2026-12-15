@@ -529,30 +529,6 @@ pub(super) fn from_exported_model(
         }
     }
 
-    let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
-    for [sub, sup] in &classification.subsumptions {
-        if !meta.synthetic.classes.contains(sub.as_str())
-            && !meta.synthetic.classes.contains(sup.as_str())
-        {
-            subs_map.entry(sub.clone()).or_default().push(sup.clone());
-        }
-    }
-    let close_elem_classes = |classes: &mut [HashSet<String>]| {
-        for set in classes.iter_mut() {
-            let mut stack: Vec<String> = set.iter().cloned().collect();
-            while let Some(c) = stack.pop() {
-                if let Some(sups) = subs_map.get(&c) {
-                    for sup in sups {
-                        if set.insert(sup.clone()) {
-                            stack.push(sup.clone());
-                        }
-                    }
-                }
-            }
-        }
-    };
-    close_elem_classes(&mut elem_classes);
-
     let mut same_pairs: Vec<(String, String)> = Vec::new();
     for [a, b] in &realization.same {
         same_pairs.push((a.clone(), b.clone()));
@@ -1052,8 +1028,6 @@ pub(super) fn from_exported_model(
         Ok(())
     });
 
-    close_elem_classes(&mut entailed_elem_classes);
-
     let mut proved_edge_set: HashSet<(usize, String, usize)> = source_role_assertions
         .iter()
         .cloned()
@@ -1072,8 +1046,6 @@ pub(super) fn from_exported_model(
         }
     }
     let mut closed_data_assertions: Vec<(usize, String, String)> = Vec::new();
-    let mut init_data_dom_added = false;
-    let mut init_entailed_data_dom_added = false;
     for (u, p, lit) in source_data_assertions {
         let mut stack = vec![p];
         let mut seen = HashSet::new();
@@ -1081,12 +1053,8 @@ pub(super) fn from_exported_model(
             if seen.insert(cur.clone()) {
                 for (dp, dc) in &data_domains {
                     if &cur == dp {
-                        if elem_classes[u].insert(dc.clone()) {
-                            init_data_dom_added = true;
-                        }
-                        if entailed_elem_classes[u].insert(dc.clone()) {
-                            init_entailed_data_dom_added = true;
-                        }
+                        elem_classes[u].insert(dc.clone());
+                        entailed_elem_classes[u].insert(dc.clone());
                     }
                 }
                 closed_data_assertions.push((u, cur.clone(), lit.clone()));
@@ -1095,12 +1063,6 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-    }
-    if init_data_dom_added {
-        close_elem_classes(&mut elem_classes);
-    }
-    if init_entailed_data_dom_added {
-        close_elem_classes(&mut entailed_elem_classes);
     }
 
     // Close source and exported edges once under the RBox for the `--values`
@@ -1315,23 +1277,32 @@ pub(super) fn from_exported_model(
                 }
             }
         }
-        // If any exported model element merges individuals whose equality is
-        // not proved in `same_comp` (e.g., functional/inverse-functional merge
-        // without `--realize`, or a non-entailed disjunctive / max-cardinality
-        // choice), do not take the fast path: emitting `elem_inds[u] x
-        // elem_inds[v]` would be unsound on unproved merges, while skipping
-        // `a != b` on `u == v` without residual probes is incomplete. Fall
-        // through to Horn saturation + `has_non_horn_elem_merge` + residual
-        // probes instead.
-        let has_unproved_elem_merge = (0..n_elems).any(|u| {
+        // If any named role edge touches an exported model element that merges
+        // individuals whose equality is not proved in `same_comp` (e.g.,
+        // functional/inverse-functional merge without `--realize`, or a
+        // non-entailed disjunctive / max-cardinality choice), do not take the
+        // fast path: emitting `elem_inds[u] x elem_inds[v]` would be unsound on
+        // unproved merges, while skipping `a != b` on `u == v` without residual
+        // probes is incomplete. An unproved merge on an element with NO named
+        // edges in `edge_set`/`proved_edge_set` (e.g., `FNS-H` `ObjectOneOf`
+        // disjunctions) cannot produce or hide any entailed `--values` row.
+        let unproved_merged_elem = |u: usize| -> bool {
             elem_inds[u].len() > 1 && {
                 let c0 = same_comp.get(elem_inds[u][0].as_str());
                 elem_inds[u][1..]
                     .iter()
                     .any(|ind| same_comp.get(ind.as_str()) != c0)
             }
-        });
-        if !has_unproved_elem_merge {
+        };
+        let has_unproved_edge_merge = edge_set
+            .iter()
+            .chain(proved_edge_set.iter())
+            .any(|&(u, _, v)| {
+                u < n_elems
+                    && v < n_elems
+                    && (unproved_merged_elem(u) || unproved_merged_elem(v))
+            });
+        if !has_unproved_edge_merge {
             let mut plan = ModelAboxPlan::default();
             if values_requested {
                 for (u, r, v) in &proved_edge_set {
@@ -1352,6 +1323,29 @@ pub(super) fn from_exported_model(
             return Some(plan);
         }
     }
+
+    let mut subs_map: HashMap<String, Vec<String>> = HashMap::new();
+    for [sub, sup] in &classification.subsumptions {
+        if !meta.synthetic.classes.contains(sub.as_str())
+            && !meta.synthetic.classes.contains(sup.as_str())
+        {
+            subs_map.entry(sub.clone()).or_default().push(sup.clone());
+        }
+    }
+    let close_elem_classes = |classes: &mut [HashSet<String>]| {
+        for set in classes.iter_mut() {
+            let mut stack: Vec<String> = set.iter().cloned().collect();
+            while let Some(c) = stack.pop() {
+                if let Some(sups) = subs_map.get(&c) {
+                    for sup in sups {
+                        if set.insert(sup.clone()) {
+                            stack.push(sup.clone());
+                        }
+                    }
+                }
+            }
+        }
+    };
 
     // Parse normalized DL-clauses of `text` to run Horn saturation on merged
     // individual pairs `M_0 / (u = v)`.
@@ -8839,6 +8833,64 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                     "http://ex.org/b".into(),
                 ]),
                 "R4_M08: blocked_nom_comp_hazard must preserve t(a, b) via saturate_horn_in_place: {plan:?}"
+            );
+        }
+
+        // Part 3: `has_unproved_edge_merge` rejects the `--values` fast path when a named
+        // edge touches an unproved-merged element (preventing unsound `r(c, d)`), while
+        // allowing the fast path when no named edge touches the unproved-merged element (FNS-H).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/v9_unproved_edge_merge>\n\
+                 Declaration(Class(:E))\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:d))\n\
+                 EquivalentClasses(:E ObjectOneOf(:a :b))\n\
+                 EquivalentClasses(:E ObjectOneOf(:a :b :c))\n\
+                 ObjectPropertyAssertion(:r :a :d)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            // Exported model merges `:a` and `:c` on element 0 (unproved disjunctive merge).
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/d".into()],
+            ];
+            raw.edges = vec![(0, r_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":c".into(), ":d".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("v9_unproved_edge_merge plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/a".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "r(a, d) must be proved: {plan:?}"
+            );
+            assert!(
+                !plan.proved_values.contains(&[
+                    "http://ex.org/r".into(),
+                    "http://ex.org/c".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "r(c, d) must NOT be proved from unproved disjunctive merge a=c: {plan:?}"
             );
         }
     }
