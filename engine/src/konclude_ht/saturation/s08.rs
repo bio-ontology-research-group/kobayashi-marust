@@ -707,6 +707,193 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     /// extension link `(inv_creation_role, succ_node, req_count)` triggered by
     /// `origin_sat_node`'s active `(inv_role, succ_node)` edge.
     ///
+    /// Read `(has_label_set, concept_count, descriptor_chain_head)` for `node` in O(1).
+    #[inline]
+    pub(super) fn sat_node_label_count_and_head(
+        node: SatNodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> (bool, Cint64, ConceptSaturationDescriptorId) {
+        if node.is_none() {
+            return (false, 0, ConceptSaturationDescriptorId::NONE);
+        }
+        let pc = calc_alg_context.process_context();
+        let ls = pc.sat_node(node).reapply_con_sat_label_set;
+        if ls.is_none() {
+            (false, 0, ConceptSaturationDescriptorId::NONE)
+        } else {
+            let ls_ref = pc.reapply_con_sat_label_set(ls);
+            (
+                true,
+                ls_ref.get_concept_count(),
+                ls_ref.get_concept_saturation_description_linker(),
+            )
+        }
+    }
+
+    /// Record an exact monotonicity certificate `(src, dep) -> (c_src, head_src)`
+    /// certifying that `is_individual_node_label_merging_subset(src, dep, true)`
+    /// holds right now with `dep` having an allocated label set.
+    pub(super) fn record_predecessor_merged_extension_dep_verified(
+        &mut self,
+        src: SatNodeId,
+        dep: SatNodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if src.is_none() || dep.is_none() || src == dep {
+            return;
+        }
+        let (_, src_count, src_head) = Self::sat_node_label_count_and_head(src, calc_alg_context);
+        let (dep_has, dep_count, _) = Self::sat_node_label_count_and_head(dep, calc_alg_context);
+        if !dep_has || src_count > dep_count {
+            return;
+        }
+        #[cfg(debug_assertions)]
+        debug_assert!(
+            self.is_individual_node_label_merging_subset(src, dep, true, calc_alg_context),
+            "extra_dep_verified_src_count invariant violated at registration ({:?} -> {:?})",
+            src,
+            dep
+        );
+        self.predecessor_merged_extension_dep_verified_src_count
+            .entry((src, dep))
+            .and_modify(|entry| {
+                if src_count >= entry.0 {
+                    *entry = (src_count, src_head);
+                }
+            })
+            .or_insert((src_count, src_head));
+    }
+
+    /// Exact check for `is_individual_node_label_merging_subset(src, dep, true)` on
+    /// an `extra_dep_edges` entry using an optional monotonicity certificate
+    /// `(ver_count, ver_head)` recorded when `L(src) <= L(dep)` was proven.
+    ///
+    /// Returns `(is_subset, path_kind)` where `path_kind` is:
+    /// - `0`: exact O(1) skip (`count_now == ver_count && head_now == ver_head`)
+    /// - `1`: incremental prefix scan (`count_now > ver_count`, scanned only newly prepended concepts)
+    /// - `2`: full `is_individual_node_label_merging_subset` scan.
+    fn is_extra_dep_label_subset_with_verified(
+        &mut self,
+        src: SatNodeId,
+        dep: SatNodeId,
+        verified: Option<(Cint64, ConceptSaturationDescriptorId)>,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> (bool, u8) {
+        if let Some((ver_count, ver_head)) = verified {
+            let (_, src_count, src_head) =
+                Self::sat_node_label_count_and_head(src, calc_alg_context);
+            let (dep_has, dep_count, _) =
+                Self::sat_node_label_count_and_head(dep, calc_alg_context);
+            if dep_has {
+                debug_assert!(
+                    src_count >= ver_count,
+                    "saturation label concept_count decreased on {:?}: {} < {}",
+                    src,
+                    src_count,
+                    ver_count
+                );
+                if src_count == ver_count && src_head == ver_head {
+                    #[cfg(debug_assertions)]
+                    debug_assert!(
+                        self.is_individual_node_label_merging_subset(
+                            src,
+                            dep,
+                            true,
+                            calc_alg_context
+                        ),
+                        "DP-3 extra_dep_edges exact O(1) skip mismatch on ({:?} -> {:?}): ver=({}, {:?})",
+                        src,
+                        dep,
+                        ver_count,
+                        ver_head
+                    );
+                    return (true, 0);
+                }
+                if src_count > ver_count {
+                    let fast_opt = if src_count > dep_count {
+                        Some(false)
+                    } else {
+                        let dep_con_set = calc_alg_context
+                            .process_context()
+                            .sat_node(dep)
+                            .reapply_con_sat_label_set;
+                        let delta = src_count - ver_count;
+                        let mut cur = src_head;
+                        let mut steps: Cint64 = 0;
+                        let mut prefix_ok = true;
+                        while cur.is_some() && cur != ver_head && steps < delta {
+                            let (concept, negation, con_code, next_des) = {
+                                let pc = calc_alg_context.process_context();
+                                let con_des_ref = pc.con_sat_desc(cur);
+                                let concept = con_des_ref.get_concept();
+                                let negation = con_des_ref.get_negation();
+                                let con_code = calc_alg_context
+                                    .ontology_arenas()
+                                    .concept(concept)
+                                    .get_operator_code();
+                                (
+                                    concept,
+                                    negation,
+                                    con_code,
+                                    con_des_ref.get_next_concept_desciptor(),
+                                )
+                            };
+                            let check_containment = (!negation
+                                && con_code != CCAND
+                                && con_code != CCAQAND
+                                && con_code != CCIMPLAQAND
+                                && con_code != CCBRANCHAQAND)
+                                || (negation && con_code != CCOR);
+                            if check_containment
+                                && Self::sat_label_set_contains_concept_get_negation(
+                                    dep_con_set,
+                                    concept,
+                                    calc_alg_context,
+                                ) != Some(negation)
+                            {
+                                prefix_ok = false;
+                                break;
+                            }
+                            cur = next_des;
+                            steps += 1;
+                        }
+                        if !prefix_ok {
+                            Some(false)
+                        } else if cur == ver_head && steps == delta {
+                            Some(true)
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(fast_res) = fast_opt {
+                        #[cfg(debug_assertions)]
+                        debug_assert_eq!(
+                            fast_res,
+                            self.is_individual_node_label_merging_subset(
+                                src,
+                                dep,
+                                true,
+                                calc_alg_context
+                            ),
+                            "DP-3 extra_dep_edges incremental prefix scan mismatch on ({:?} -> {:?}): ver=({}, {:?}), now=({}, {:?})",
+                            src,
+                            dep,
+                            ver_count,
+                            ver_head,
+                            src_count,
+                            src_head
+                        );
+                        return (fast_res, 1);
+                    }
+                }
+            }
+        }
+        (
+            self.is_individual_node_label_merging_subset(src, dep, true, calc_alg_context),
+            2,
+        )
+    }
+
     /// Sets `has_predecessor_merged_extension_link` immediately so merge/exemption
     /// rules treat `origin_sat_node` conservatively during saturation, and queues
     /// `(origin_sat_node, inv_role, inv_creation_role, succ_node, req_count)` for
@@ -1044,6 +1231,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
         let mut records = std::mem::take(&mut self.predecessor_merged_extension_records);
         let raw_extra_deps = std::mem::take(&mut self.predecessor_merged_extension_dependents);
+        let raw_extra_dep_verified =
+            std::mem::take(&mut self.predecessor_merged_extension_dep_verified_src_count);
 
         let mut shuffle_rng: Option<u64> = shuffle_seed;
         let trace_level: u8 = std::env::var("KM_SAT_PRED_TRACE")
@@ -1086,15 +1275,24 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // Order-independent check on extra_deps: if `src` gained concepts after an s06
         // merge or DP-4 exemption such that `L(src) <= L(dep)` no longer holds, mark `dep`.
         let mut initial_direct_marks: Vec<SatNodeId> = Vec::new();
+        let mut st_ex_eq: usize = 0;
+        let mut st_ex_inc: usize = 0;
+        let mut st_ex_full: usize = 0;
         for &src in &extra_srcs {
             if let Some(deps) = extra_dep_edges.get(&src) {
                 for &dep in deps {
-                    if !self.is_individual_node_label_merging_subset(
+                    let (is_sub, kind) = self.is_extra_dep_label_subset_with_verified(
                         src,
                         dep,
-                        true,
+                        raw_extra_dep_verified.get(&(src, dep)).copied(),
                         calc_alg_context,
-                    ) {
+                    );
+                    match kind {
+                        0 => st_ex_eq += 1,
+                        1 => st_ex_inc += 1,
+                        _ => st_ex_full += 1,
+                    }
+                    if !is_sub {
                         initial_direct_marks.push(dep);
                     }
                 }
@@ -2822,7 +3020,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .map(|t| t.elapsed().as_secs_f64() * 1000.0)
                 .unwrap_or(0.0);
             eprintln!(
-                "SAT-PRED-VERIFY pairs={} marked={} exact={} sup={} chain={} no_hash={} stale={} nonuniq={} no_cand={} unclean={} ms={:.1}",
+                "SAT-PRED-VERIFY pairs={} marked={} exact={} sup={} chain={} no_hash={} stale={} nonuniq={} no_cand={} unclean={} ex_eq={} ex_inc={} ex_full={} ms={:.1}",
                 pairs.len(),
                 marked_deps,
                 st_exact,
@@ -2833,6 +3031,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 st_nonuniq,
                 st_no_cand,
                 st_unclean,
+                st_ex_eq,
+                st_ex_inc,
+                st_ex_full,
                 ms
             );
         }
@@ -3032,19 +3233,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return false;
         }
         if subset_con_set.is_some() && super_con_set.is_some() {
-            let (subset_count, super_count, mut subset_iterator) = {
+            let (subset_count, super_count) = {
                 let process_context = calc_alg_context.process_context();
                 let subset_ref = process_context.reapply_con_sat_label_set(subset_con_set);
                 let super_ref = process_context.reapply_con_sat_label_set(super_con_set);
-                (
-                    subset_ref.get_concept_count(),
-                    super_ref.get_concept_count(),
-                    subset_ref.get_iterator(true, false),
-                )
+                (subset_ref.get_concept_count(), super_ref.get_concept_count())
             };
             if subset_count > super_count {
                 return false;
             }
+            let mut subset_iterator = calc_alg_context
+                .process_context()
+                .reapply_con_sat_label_set(subset_con_set)
+                .get_iterator(true, false);
             while subset_iterator.has_next() {
                 let con_des = subset_iterator.get_concept_saturation_descriptor();
                 if con_des.is_some() {
@@ -3462,6 +3663,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     } else {
                                         Id::NONE
                                     };
+                                    let mut label_subset_verified_now = false;
                                     let label_covered = can_exempt_ancestor
                                         && (source_indi == functionally_restricted_successor_node
                                             || (func_con_ext_data.is_some()
@@ -3473,12 +3675,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                                     .has_individual_node_forwarding_predecessor_merged_node(
                                                         source_indi,
                                                     ))
-                                            || self.is_individual_node_label_merging_subset(
-                                                functionally_restricted_successor_node,
-                                                source_indi,
-                                                true,
-                                                calc_alg_context,
-                                            ));
+                                            || {
+                                                let ok = self
+                                                    .is_individual_node_label_merging_subset(
+                                                        functionally_restricted_successor_node,
+                                                        source_indi,
+                                                        true,
+                                                        calc_alg_context,
+                                                    );
+                                                label_subset_verified_now = ok;
+                                                ok
+                                            });
                                     if label_covered {
                                         let mut roles_covered = true;
                                         let mut strict_ext_roles: Vec<RoleId> = Vec::new();
@@ -3540,10 +3747,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                             }
                                             if source_indi != functionally_restricted_successor_node
                                             {
-                                                self.predecessor_merged_extension_dependents
+                                                let entry = self
+                                                    .predecessor_merged_extension_dependents
                                                     .entry(functionally_restricted_successor_node)
-                                                    .or_default()
-                                                    .push(source_indi);
+                                                    .or_default();
+                                                if entry.last() != Some(&source_indi) {
+                                                    entry.push(source_indi);
+                                                }
+                                                if label_subset_verified_now {
+                                                    self.record_predecessor_merged_extension_dep_verified(
+                                                        functionally_restricted_successor_node,
+                                                        source_indi,
+                                                        calc_alg_context,
+                                                    );
+                                                }
                                             }
                                         }
                                     }

@@ -980,6 +980,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     } else {
                         SatNodeId::NONE
                     };
+                    let orig_copy_base = copy_indi_proc_sat_node;
+                    let mut merge_walked_sources: Vec<SatNodeId> = Vec::new();
+                    if orig_copy_base.is_some() {
+                        merge_walked_sources.push(orig_copy_base);
+                    }
                     let mut merging_succ_data_linker_it = merging_succ_data_linker;
                     while merging_succ_data_linker_it.is_some() {
                         let (linked_succ_data, next_linker) = {
@@ -993,6 +998,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 .process_context()
                                 .sat_succ_data(linked_succ_data)
                                 .succ_indi_node;
+                            merge_walked_sources.push(succ_node);
                             self.collect_resolve_individual_extendable_concept_map(
                                 copy_indi_proc_sat_node,
                                 succ_node,
@@ -1035,25 +1041,110 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         let mut resolve_data = calc_alg_context
                             .process_context_mut()
                             .sat_successor_extension_base_extension_resolve_data(succ_ext, true);
-                        resolve_data = self.get_resolved_individual_node_extension_for_con_map(
-                            resolve_data,
-                            con_ext_map,
-                            &mut copy_indi_proc_sat_node,
-                            calc_alg_context,
-                        );
+                        let mut new_node_created = false;
+                        resolve_data = self
+                            .get_resolved_individual_node_extension_for_con_map_created(
+                                resolve_data,
+                                con_ext_map,
+                                &mut copy_indi_proc_sat_node,
+                                Some(&mut new_node_created),
+                                calc_alg_context,
+                            );
                         let resolved_indi_node = calc_alg_context
                             .process_context()
                             .sat_indi_node_ext_resolve_data(resolve_data)
                             .get_processing_individual_node();
+                        // Exact O(1) / O(|con_ext_map|) monotonicity certificate:
+                        // every walked source satisfies `L(src) <= L(resolved_indi_node)`
+                        // right now if either `con_ext_map` is empty (so every descriptor of
+                        // every source was already present in `orig_copy_base == resolved_indi_node`)
+                        // or `resolved_indi_node` was copied verbatim from `orig_copy_base`
+                        // while `orig_copy_base` did not grow since that copy AND every
+                        // `(concept, negation)` in `con_ext_map` is present in `resolved_indi_node`
+                        // with identical polarity.
+                        let needs_cert_check = merged_sources.iter().any(|&src| {
+                            src != resolved_indi_node
+                                && merge_walked_sources.contains(&src)
+                                && {
+                                    let (_, src_cnt, _) = Self::sat_node_label_count_and_head(
+                                        src,
+                                        calc_alg_context,
+                                    );
+                                    self.predecessor_merged_extension_dep_verified_src_count
+                                        .get(&(src, resolved_indi_node))
+                                        .map_or(true, |&(ver_cnt, _)| ver_cnt < src_cnt)
+                                }
+                        });
+                        let all_walked_sources_subset_of_resolved = if needs_cert_check {
+                            let (resolved_con_set, resolved_clashed) = {
+                                let sn = calc_alg_context
+                                    .process_context()
+                                    .sat_node(resolved_indi_node);
+                                (
+                                    sn.reapply_con_sat_label_set,
+                                    sn.direct_status_flags.has_clashed_flag(),
+                                )
+                            };
+                            if resolved_con_set.is_none() {
+                                false
+                            } else if con_ext_map.is_none() {
+                                resolved_indi_node == orig_copy_base
+                            } else {
+                                let (_, orig_base_count, _) = Self::sat_node_label_count_and_head(
+                                    orig_copy_base,
+                                    calc_alg_context,
+                                );
+                                let base_in_resolved = self
+                                    .resolved_copy_base_snapshot
+                                    .get(&resolved_indi_node)
+                                    .is_some_and(|&(snap_base, snap_count)| {
+                                        snap_base == orig_copy_base && snap_count == orig_base_count
+                                    });
+                                if !base_in_resolved {
+                                    false
+                                } else if new_node_created
+                                    && self.conf_force_all_concept_insertion
+                                    && !resolved_clashed
+                                {
+                                    true
+                                } else {
+                                    calc_alg_context
+                                        .process_context()
+                                        .sat_concept_extension_map(con_ext_map)
+                                        .iter()
+                                        .all(|(_, pair)| {
+                                            Self::sat_label_set_contains_concept_get_negation(
+                                                resolved_con_set,
+                                                pair.concept,
+                                                calc_alg_context,
+                                            ) == Some(pair.negation)
+                                        })
+                                }
+                            }
+                        } else {
+                            false
+                        };
                         // Defer predecessor-merge extension verification to the
                         // linear post-fixpoint pass (order-independent: catches
                         // links added either before or after this s06 merge).
                         for src in merged_sources {
                             if src != resolved_indi_node {
-                                self.predecessor_merged_extension_dependents
+                                let entry = self
+                                    .predecessor_merged_extension_dependents
                                     .entry(src)
-                                    .or_default()
-                                    .push(resolved_indi_node);
+                                    .or_default();
+                                if entry.last() != Some(&resolved_indi_node) {
+                                    entry.push(resolved_indi_node);
+                                }
+                                if all_walked_sources_subset_of_resolved
+                                    && merge_walked_sources.contains(&src)
+                                {
+                                    self.record_predecessor_merged_extension_dep_verified(
+                                        src,
+                                        resolved_indi_node,
+                                        calc_alg_context,
+                                    );
+                                }
                             }
                         }
                         calc_alg_context
