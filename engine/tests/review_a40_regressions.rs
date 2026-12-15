@@ -2041,3 +2041,128 @@ fn round4_blocker1_minor1_2_older1_2_3_regressions() {
         "A49_M08 end-to-end"
     );
 }
+
+/// Integration tests for the merge with `v2.1.0-gaps` (`0f030775b`):
+/// - a44's `consistency_guard` vs inert-role ABox probes (no false refusals, no probe leaks)
+/// - a44's `idle_data_properties::encode_vacuous` vs inert-role precondition ("no data properties")
+///   and `KM_RULES_ROUTE_FIRST`
+/// - a44's `cb_emelim` on inert-role fast-path CB ontologies
+#[test]
+fn round4_v210_gaps_integration_interactions() {
+    let ns = "http://example.org/a40reg#";
+    // 1. Consistent inert-role ABox ontology with an unasserted unsatisfiable class `:U`,
+    // plus an active universal/disjunction TBox exercising CB + `cb_emelim`.
+    // Must succeed (not refused by `consistency_guard`), report `:U` unsat, and leak no probe names.
+    let inert_cons_with_unsat = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_int_cons>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:U)) Declaration(Class(:V))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         InverseObjectProperties(:r :s)\n\
+         SubClassOf(:U :A) SubClassOf(:U :B) DisjointClasses(:A :B)\n\
+         SubClassOf(:V ObjectAllValuesFrom(:s :A))\n\
+         ClassAssertion(:A :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n\
+         DifferentIndividuals(:a :b)\n)"
+    );
+    let out_c = run_km(&inert_cons_with_unsat, &["--iris", "full"], &[]);
+    assert!(
+        out_c.status.success(),
+        "consistency_guard must not refuse consistent inert-role ontology: {}",
+        String::from_utf8_lossy(&out_c.stderr)
+    );
+    let stdout_c = String::from_utf8_lossy(&out_c.stdout);
+    let stderr_c = String::from_utf8_lossy(&out_c.stderr);
+    assert!(!stdout_c.contains("__km_abox_probe_"), "{stdout_c}");
+    assert!(!stderr_c.contains("__km_abox_probe_"), "{stderr_c}");
+    let vc: serde_json::Value = serde_json::from_slice(&out_c.stdout).unwrap();
+    assert_eq!(vc["consistent"], true);
+    let unsats: Vec<&str> = vc["unsatisfiable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|x| x.as_str())
+        .collect();
+    assert!(unsats.contains(&format!("{ns}U").as_str()), "{unsats:?}");
+
+    // 2. Inconsistent inert-role ABox ontology (joint-class clash on `:a`, plus forced CB route):
+    // must report `consistent: false`, not be refused by `consistency_guard`, and leak no probe names.
+    let inert_incons = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_int_incons>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:U))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         InverseObjectProperties(:r :s)\n\
+         DisjointClasses(:A :B)\n\
+         SubClassOf(:U owl:Nothing)\n\
+         ClassAssertion(:A :a) ClassAssertion(:B :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n\
+         DifferentIndividuals(:a :b)\n)"
+    );
+    for extra in [&[][..], &[("KM_ROUTE", "cb")][..]] {
+        let out_i = run_km(&inert_incons, &["--iris", "full"], extra);
+        assert!(
+            out_i.status.success(),
+            "inconsistent inert-role ontology must exit 0 (extra={extra:?}): {}",
+            String::from_utf8_lossy(&out_i.stderr)
+        );
+        let stdout_i = String::from_utf8_lossy(&out_i.stdout);
+        let stderr_i = String::from_utf8_lossy(&out_i.stderr);
+        assert!(!stdout_i.contains("__km_abox_probe_"), "{stdout_i}");
+        assert!(!stderr_i.contains("__km_abox_probe_"), "{stderr_i}");
+        let vi: serde_json::Value = serde_json::from_slice(&out_i.stdout).unwrap();
+        assert_eq!(vi["consistent"], false, "extra={extra:?}: {vi}");
+    }
+
+    // 3. Vacuous idle data property (`encode_vacuous`) + inert object property + ABox:
+    // `Declaration(DataProperty(:dp))` remains in the rewritten source, so `inert_role_abox_probes`
+    // conservatively declines ("no data properties"), while both consistent and inconsistent
+    // ontologies return exact answers and `KM_RULES_ROUTE_FIRST=1` skips `encode_vacuous`.
+    let vacuous_incons = format!(
+        "{PFX}Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+         Ontology(<http://example.org/a40reg/r4_int_vac_incons>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) DisjointClasses(:A :B)\n\
+         Declaration(ObjectProperty(:r)) Declaration(DataProperty(:dp))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubClassOf(:A DataAllValuesFrom(:dp xsd:integer))\n\
+         ClassAssertion(:A :a) ClassAssertion(:B :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n)"
+    );
+    let out_vi = run_km(
+        &vacuous_incons,
+        &["--iris", "full"],
+        &[("KM_DEBUG_INERT_ABOX", "1")],
+    );
+    assert!(out_vi.status.success());
+    let err_vi = String::from_utf8_lossy(&out_vi.stderr);
+    assert!(
+        !err_vi.contains("KM_DEBUG_INERT_ABOX accept"),
+        "vacuous data property ontology with declared DataProperty must not claim inert-role probe path: {err_vi}"
+    );
+    let vvi: serde_json::Value = serde_json::from_slice(&out_vi.stdout).unwrap();
+    assert_eq!(vvi["consistent"], false);
+
+    let vacuous_cons = format!(
+        "{PFX}Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+         Ontology(<http://example.org/a40reg/r4_int_vac_cons>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) DisjointClasses(:A :B)\n\
+         Declaration(ObjectProperty(:r)) Declaration(DataProperty(:dp))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubClassOf(:A DataAllValuesFrom(:dp xsd:integer))\n\
+         ClassAssertion(:A :a)\n\
+         ObjectPropertyAssertion(:r :a :b)\n)"
+    );
+    let out_vc = run_km(
+        &vacuous_cons,
+        &["--iris", "full"],
+        &[("KM_TIMING", "1"), ("KM_RULES_ROUTE_FIRST", "1")],
+    );
+    assert!(out_vc.status.success());
+    let err_vc = String::from_utf8_lossy(&out_vc.stderr);
+    assert!(
+        !err_vc.contains("idle data properties removed"),
+        "KM_RULES_ROUTE_FIRST=1 must skip encode_vacuous: {err_vc}"
+    );
+    let vvc: serde_json::Value = serde_json::from_slice(&out_vc.stdout).unwrap();
+    assert_eq!(vvc["consistent"], true);
+}
