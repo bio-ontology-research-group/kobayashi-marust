@@ -7458,4 +7458,584 @@ ClassAssertion(ObjectHasValue(:s2 :a0) :a5)
 ObjectPropertyAssertion(:p0 :z0 :z1)
 )
 "#;
+
+    fn meta_from_ofn(ofn: &str) -> super::super::frontend_run::Meta {
+        let _guard = crate::routing::EnvironmentGuard::capture();
+        std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
+        std::env::set_var("KM_NO_FAST_SEPARABLE_ABOX_PARSE", "1");
+        std::env::set_var("KM_NOMINALS", "1");
+        std::env::set_var("KM_CARDS", "1");
+        std::env::set_var("KM_DATATYPES", "1");
+        std::env::set_var("KM_ROUTE", "auto");
+        let f_res = crate::frontend::ofn_to_clauses_for_classifier(ofn).unwrap();
+        let mut meta = super::super::frontend_run::Meta::default();
+        meta.iri_map = f_res.iri_map;
+        meta.named = f_res.named;
+        meta.declared = f_res.declared;
+        meta.rbox = f_res.rbox;
+        meta.data_roles = f_res.data_roles;
+        meta
+    }
+
+    fn empty_raw_ht() -> super::super::model_export::RawModel {
+        super::super::model_export::RawModel {
+            route: "ht-bridge",
+            contexts: Vec::new(),
+            labels: Vec::new(),
+            edges: Vec::new(),
+            blocked: Vec::new(),
+            witness_exact: false,
+            witness_exact_by_class: BTreeMap::new(),
+            witnesses: BTreeMap::new(),
+            extra_witnesses: Vec::new(),
+            closure: "closed",
+            partial_reason: None,
+            extra_values: Vec::new(),
+            base_labels: Vec::new(),
+            base_edges: Vec::new(),
+            abox_elided: false,
+        }
+    }
+
+    fn consistent_cls() -> Classification {
+        Classification {
+            consistent: true,
+            subsumptions: Vec::new(),
+            unsatisfiable: Vec::new(),
+            dropped: 0,
+            approximate: None,
+        }
+    }
+
+    fn empty_realization() -> Realization {
+        Realization {
+            classification: consistent_cls(),
+            types: Vec::new(),
+            same: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn round4_excursion_spec_tautological_vs_nontaut_builtin_props_and_older3() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\nPrefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)\n";
+        let prefixes = prefix_bindings(&format!("{pfx}Ontology(<http://ex.org/o>)")).unwrap();
+        let expand = |tok: &str| resolved_name(tok, &prefixes);
+        let role_short = |tok: &str| resolved_name(tok, &prefixes);
+
+        // Tautological uses MUST NOT abort the fast plan (BLOCKER-1: ore_ont_6934, RO).
+        for (label, body) in [
+            ("sub_top", "SubObjectPropertyOf(:r owl:topObjectProperty)"),
+            ("sub_inv_top", "SubObjectPropertyOf(ObjectInverseOf(:r) owl:topObjectProperty)"),
+            ("sub_chain_top", "SubObjectPropertyOf(ObjectPropertyChain(:r :s) owl:topObjectProperty)"),
+            ("bot_sub_r", "SubObjectPropertyOf(owl:bottomObjectProperty :r)"),
+            ("chain_bot_sub_r", "SubObjectPropertyOf(ObjectPropertyChain(:r owl:bottomObjectProperty) :s)"),
+            ("refl_top", "ReflexiveObjectProperty(owl:topObjectProperty)"),
+            ("sym_bot", "SymmetricObjectProperty(owl:bottomObjectProperty)"),
+            ("assert_top", "ObjectPropertyAssertion(owl:topObjectProperty :a :b)"),
+            ("neg_assert_bot", "NegativeObjectPropertyAssertion(owl:bottomObjectProperty :a :b)"),
+            ("dom_bot", "ObjectPropertyDomain(owl:bottomObjectProperty :A)"),
+            ("dom_top_thing", "ObjectPropertyDomain(owl:topObjectProperty owl:Thing)"),
+            ("decl_top", "Declaration(ObjectProperty(owl:topObjectProperty))"),
+            ("annot_substr", "AnnotationAssertion(rdfs:comment :a \"topObjectProperty\")"),
+        ] {
+            let ofn = format!("{pfx}Ontology(<http://ex.org/o>\nDeclaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:A)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n{body}\n)");
+            let spec = ExcursionSpec::collect(&ofn, &[], &role_short, &expand);
+            assert!(spec.is_some(), "tautological case {label} must keep ExcursionSpec");
+        }
+
+        // Non-tautological uses and anonymous ABox links MUST decline even without composite/merging roles (A49_M11).
+        for (label, extra_pfx, body) in [
+            ("top_sub_r", "", "SubObjectPropertyOf(owl:topObjectProperty :r)"),
+            ("r_sub_bot", "", "SubObjectPropertyOf(:r owl:bottomObjectProperty)"),
+            ("exists_top", "", "SubClassOf(:A ObjectSomeValuesFrom(owl:topObjectProperty :A))"),
+            ("func_top", "", "FunctionalObjectProperty(owl:topObjectProperty)"),
+            ("irrefl_top", "", "IrreflexiveObjectProperty(owl:topObjectProperty)"),
+            ("refl_bot", "", "ReflexiveObjectProperty(owl:bottomObjectProperty)"),
+            ("dom_top_cls", "", "ObjectPropertyDomain(owl:topObjectProperty :A)"),
+            ("custom_pfx_top", "Prefix(u:=<http://www.w3.org/2002/07/owl#>)\n", "SubObjectPropertyOf(u:topObjectProperty :r)"),
+            ("anon_link", "", "ObjectPropertyAssertion(:r _:b0 :a)"),
+        ] {
+            let full_pfx = format!("{pfx}{extra_pfx}");
+            let ofn = format!("{full_pfx}Ontology(<http://ex.org/o>\nDeclaration(ObjectProperty(:r)) Declaration(Class(:A)) Declaration(NamedIndividual(:a))\n{body}\n)");
+            let pf = prefix_bindings(&ofn).unwrap();
+            let exp = |tok: &str| resolved_name(tok, &pf);
+            let rs = |tok: &str| resolved_name(tok, &pf);
+            let spec = ExcursionSpec::collect(&ofn, &[], &rs, &exp);
+            assert!(spec.is_none(), "non-tautological/anon case {label} must decline ExcursionSpec");
+        }
+
+        // OLDER-3: without composite or merging roles, ExcursionSpec MUST still preserve
+        // `nominal_roles`, `self_roles`, and `merge_into_named` for bare declared individuals.
+        let has_val = format!(
+            "{pfx}Ontology(<http://ex.org/o>\n\
+             Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+             SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasValue(:r :a))\n\
+             ClassAssertion(:A :a)\n)"
+        );
+        let spec_hv = ExcursionSpec::collect(&has_val, &[], &role_short, &expand).unwrap();
+        assert!(spec_hv.input.nominal_roles.contains("http://ex.org/r"), "{spec_hv:?}");
+
+        let has_self = format!(
+            "{pfx}Ontology(<http://ex.org/o>\n\
+             Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:bare))\n\
+             SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasSelf(:r))\n)"
+        );
+        let spec_hs = ExcursionSpec::collect(&has_self, &[], &role_short, &expand).unwrap();
+        assert!(spec_hs.input.self_roles.contains("http://ex.org/r"), "{spec_hs:?}");
+    }
+
+    #[test]
+    fn round4_synthetic_model_guards_kill_m01_m05_m06_m09() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A49_M01: duplicate nominal across distinct model elements must fail closed (`None`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m01>\n\
+                 Declaration(Class(:A)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ClassAssertion(:A :a) ClassAssertion(:A :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/a".to_string(), "__nom__http://ex.org/b".to_string()],
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M01: duplicate nominal across two elements must return None");
+        }
+
+        // A49_M05: `SameIndividual(:a :b)` mapped to distinct model elements must fail closed (`None`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m05>\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SameIndividual(:a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M05: unmerged SameIndividual pair must return None");
+        }
+
+        // A49_M06: mentioned stand-in individual missing from model must fail closed on `--different` alone,
+        // while a punned Class+NamedIndividual occurring ONLY in class position keeps the plan (MINOR-2).
+        {
+            let ofn_mentioned = format!(
+                "{pfx}Ontology(<http://ex.org/m06>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B)) DisjointClasses(:A :B)\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 ClassAssertion(:A :a) ClassAssertion(:B :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn_mentioned);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![vec!["__nom__http://ex.org/a".to_string()]];
+            let plan = from_exported_model(
+                &ofn_mentioned,
+                &[],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            );
+            assert!(plan.is_none(), "M06: mentioned stand-in must return None for --different");
+
+            let ofn_punned = format!(
+                "{pfx}Ontology(<http://ex.org/m06_pun>\n\
+                 Declaration(Class(:A)) Declaration(Class(:Radar))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:Radar))\n\
+                 SubClassOf(:Radar :A)\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_p = meta_from_ofn(&ofn_punned);
+            let mut raw_p = empty_raw_ht();
+            raw_p.labels = vec![vec!["__nom__http://ex.org/a".to_string()]];
+            let plan_p = from_exported_model(
+                &ofn_punned,
+                &[],
+                &[":a".into(), ":Radar".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_p,
+                &meta_p,
+            );
+            assert!(
+                plan_p.is_some(),
+                "MINOR-2: bare punned NamedIndividual occurring only as Class must keep model_plan"
+            );
+        }
+
+        // A49_M09: `touches_blocked` must catch a blocked Skolem element (`b >= n_elems`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m09>\n\
+                 Declaration(Class(:A)) Declaration(Class(:C)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SubClassOf(:A ObjectSomeValuesFrom(:r :C))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".to_string(), "http://ex.org/A".to_string()],
+                vec!["__nom__http://ex.org/b".to_string()],
+            ];
+            raw.blocked = vec![(2, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("plan should be built");
+            assert!(
+                plan.residual_different_pairs.contains(&(0, 1)),
+                "M09: pair touching blocked Skolem element >= n_elems must go to residual probes: {plan:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn round4_direct_model_plan_kills_m02_m03_m04_m07_m08_m10() {
+        let _test_env = crate::test_env::write();
+        let pfx = "Prefix(:=<http://ex.org/>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\n";
+
+        // A49_M02: `DisjointObjectProperties(:r ObjectInverseOf(:r))` must populate `asym_roles`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m02>\n\
+                 Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 DisjointObjectProperties(:r ObjectInverseOf(:r))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+            ];
+            raw.edges = vec![(0, r_short, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m02 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/a".into(), "http://ex.org/b".into()]),
+                "M02: Disjoint(r, inv r) must prove DIFFERENT(a, b): {plan:?}"
+            );
+            assert!(plan.residual_different_pairs.is_empty(), "{plan:?}");
+        }
+
+        // A49_M03: `SubClassOf(owl:Thing ObjectMaxCardinality(1 ObjectInverseOf(:r)))` must populate
+        // `inv_func_obj_roles` so `(D5)` propagates `DIFFERENT` across a >32-hop chain.
+        {
+            let hops = 35usize;
+            let mut body = String::from(
+                "Declaration(ObjectProperty(:r))\n\
+                 SubClassOf(owl:Thing ObjectMaxCardinality(1 ObjectInverseOf(:r)))\n\
+                 DifferentIndividuals(:a0 :b0)\n",
+            );
+            let mut inds = Vec::new();
+            let mut labels = Vec::new();
+            for i in 0..=hops {
+                body.push_str(&format!(
+                    "Declaration(NamedIndividual(:a{i})) Declaration(NamedIndividual(:b{i}))\n"
+                ));
+                inds.push(format!(":a{i}"));
+                inds.push(format!(":b{i}"));
+                labels.push(vec![format!("__nom__http://ex.org/a{i}")]);
+                labels.push(vec![format!("__nom__http://ex.org/b{i}")]);
+            }
+            for i in 0..hops {
+                body.push_str(&format!(
+                    "ObjectPropertyAssertion(:r :a{i} :a{})\nObjectPropertyAssertion(:r :b{i} :b{})\n",
+                    i + 1,
+                    i + 1
+                ));
+            }
+            let ofn = format!("{pfx}Ontology(<http://ex.org/m03>\n{body})");
+            let meta = meta_from_ofn(&ofn);
+            let r_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = labels;
+            for i in 0..hops {
+                raw.edges.push((2 * i, r_short.clone(), 2 * (i + 1)));
+                raw.edges.push((2 * i + 1, r_short.clone(), 2 * (i + 1) + 1));
+            }
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into()],
+                &inds,
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m03 plan");
+            assert!(
+                plan.proved_different.contains(&[
+                    format!("http://ex.org/a{hops}"),
+                    format!("http://ex.org/b{hops}"),
+                ]),
+                "M03: max-1 on ObjectInverseOf(:r) must propagate DIFFERENT over 35 hops via (D5)"
+            );
+            assert!(
+                !plan.residual_different_pairs.contains(&(2 * hops, 2 * hops + 1)),
+                "M03: (a{hops}, b{hops}) should be proved directly by (D5), not left residual"
+            );
+        }
+
+        // A49_M04: `ObjectPropertyDomain(ObjectInverseOf(:r) :C)` must populate `obj_ranges`
+        // so `class_has_value` proves `s(b, d)` directly on a non-reconstructed model.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m04>\n\
+                 Declaration(Class(:C)) Declaration(Class(:X)) Declaration(Class(:Y))\n\
+                 Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:d))\n\
+                 DisjointClasses(:X :Y)\n\
+                 ObjectPropertyDomain(ObjectInverseOf(:r) :C)\n\
+                 SubClassOf(:C ObjectHasValue(:s :d))\n\
+                 ObjectPropertyAssertion(:r :a :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let r_short = short_of("http://ex.org/r");
+            let s_short = short_of("http://ex.org/s");
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/d".into()],
+            ];
+            raw.edges = vec![(0, r_short, 1), (1, s_short, 2)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into(), ":s".into()],
+                &[":a".into(), ":b".into(), ":d".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m04 plan");
+            assert!(
+                plan.proved_values.contains(&[
+                    "http://ex.org/s".into(),
+                    "http://ex.org/b".into(),
+                    "http://ex.org/d".into(),
+                ]),
+                "M04: domain(inv r) = C with C ⊑ ∃s.{{d}} must prove s(b, d) directly: {plan:?}"
+            );
+            assert!(plan.residual_value_targets.is_empty(), "{plan:?}");
+        }
+
+        // A49_M07: pure `TransitiveObjectProperty(:t)` (rbox row len == 2, no chains).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m07>\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 ObjectPropertyAssertion(:t :a :b)\n\
+                 ObjectPropertyAssertion(:t :b2 :c)\n\
+                 NegativeObjectPropertyAssertion(:t :a :c)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into()],
+            ];
+            raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":a".into(), ":b".into(), ":b2".into(), ":c".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m07 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "M07: pure TransitiveObjectProperty must prove DIFFERENT(b, b2): {plan:?}"
+            );
+        }
+
+        // A49_M08: 2-step transitive re-closure dirtying endpoints `(x, y)`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m08>\n\
+                 Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:D))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:x)) Declaration(NamedIndividual(:a)) \
+                 Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:b2)) \
+                 Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(:A ObjectAllValuesFrom(:t :C))\n\
+                 DisjointClasses(:C :D)\n\
+                 ClassAssertion(:A :x) ClassAssertion(:D :y)\n\
+                 ObjectPropertyAssertion(:t :x :a)\n\
+                 ObjectPropertyAssertion(:t :a :b)\n\
+                 ObjectPropertyAssertion(:t :b2 :c)\n\
+                 ObjectPropertyAssertion(:t :c :y)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_short = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/x".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/b2".into()],
+                vec!["__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/y".into(), "http://ex.org/D".into()],
+            ];
+            raw.edges = vec![
+                (0, t_short.clone(), 1),
+                (1, t_short.clone(), 2),
+                (0, t_short.clone(), 2),
+                (3, t_short.clone(), 4),
+                (4, t_short.clone(), 5),
+                (3, t_short, 5),
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":x".into(), ":a".into(), ":b".into(), ":b2".into(), ":c".into(), ":y".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m08 plan");
+            assert!(
+                plan.proved_different
+                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
+                "M08: 2-step transitive re-closure must dirty endpoints (x, y) and prove DIFFERENT(b, b2): {plan:?}"
+            );
+        }
+
+        // A49_M10: unwitnessed empty-body Skolem (`⊤ ⊑ ∃r.X`) on a round-2 Skolem neighbor.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/m10>\n\
+                 Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) \
+                 Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:X))\n\
+                 Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+                 SubClassOf(owl:Thing ObjectSomeValuesFrom(:r :X))\n\
+                 SubClassOf(:A ObjectSomeValuesFrom(:s1 :B))\n\
+                 SubClassOf(:B ObjectAllValuesFrom(ObjectInverseOf(:s1) :C))\n\
+                 SubClassOf(:C ObjectSomeValuesFrom(:s2 :D))\n\
+                 ClassAssertion(:A :a)\n\
+                 ClassAssertion(:E :b)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/E".into()],
+            ];
+            let plan = from_exported_model(
+                &ofn,
+                &[":r".into(), ":s1".into(), ":s2".into()],
+                &[":a".into(), ":b".into()],
+                false,
+                true,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("m10 plan");
+            assert!(
+                plan.residual_different_pairs.contains(&(0, 1)),
+                "M10: unwitnessed empty-body Skolem on round-2 Skolem neighbor must force residual probe: {plan:?}"
+            );
+        }
+    }
 }

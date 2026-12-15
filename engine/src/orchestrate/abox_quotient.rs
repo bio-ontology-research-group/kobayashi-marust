@@ -2147,6 +2147,8 @@ mod tests {
         assert_eq!(classes(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n")), 20);
         // `Functional(r⁻)` is `InverseFunctional(r)`, which also breaks the copy construction.
         assert_eq!(classes(&base("FunctionalObjectProperty(ObjectInverseOf(:r))\n")), 20);
+        // `DataMinCardinality` records `:f` in `cardinality_data`, disabling value abstraction (A49_M13).
+        assert_eq!(classes(&base("SubClassOf(:A DataMinCardinality(1 :f xsd:integer))\n")), 20);
         // A TBox literal names one value.
         assert_eq!(classes(&base("SubClassOf(:B DataHasValue(:f \"3\"^^xsd:integer))\n")), 20);
         // Two asserted successors of a functional role may coincide.

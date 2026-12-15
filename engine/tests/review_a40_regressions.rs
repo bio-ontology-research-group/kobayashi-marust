@@ -1727,3 +1727,317 @@ fn round3_older2_and_abox_rows_audit_regressions() {
         assert_eq!(got, expected, "{label} values mismatch");
     }
 }
+
+/// Round-4 regressions (a49 review): BLOCKER-1, MINOR-1, MINOR-2, OLDER-1, OLDER-2, OLDER-3,
+/// plus end-to-end mutant-kill checks (M02, M07, M08).
+#[test]
+fn round4_blocker1_minor1_2_older1_2_3_regressions() {
+    let ns = "http://example.org/a40reg#";
+    let pair = |a: &str, b: &str| {
+        let fa = format!("{ns}{a}");
+        let fb = format!("{ns}{b}");
+        if fa < fb { [fa, fb] } else { [fb, fa] }
+    };
+    let get_diffs = |v: &serde_json::Value| -> std::collections::BTreeSet<[String; 2]> {
+        v["different"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let a = row.as_array().unwrap();
+                [a[0].as_str().unwrap().to_string(), a[1].as_str().unwrap().to_string()]
+            })
+            .collect()
+    };
+    let get_vals = |v: &serde_json::Value| -> std::collections::BTreeSet<[String; 3]> {
+        v["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let a = row.as_array().unwrap();
+                [
+                    a[0].as_str().unwrap().to_string(),
+                    a[1].as_str().unwrap().to_string(),
+                    a[2].as_str().unwrap().to_string(),
+                ]
+            })
+            .collect()
+    };
+
+    // 1. BLOCKER-1: tautological `SubObjectPropertyOf(:r owl:topObjectProperty)` MUST keep `model_plan ok`,
+    // while non-tautological `SubObjectPropertyOf(owl:topObjectProperty :r)` MUST emit all pairs.
+    let taut_top = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_taut_top>\n\
+         Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:bare))\n\
+         SubObjectPropertyOf(:r owl:topObjectProperty)\n\
+         ObjectPropertyAssertion(:r :a :b)\n)"
+    );
+    let out_taut = run_km(&taut_top, &["--values", "--iris", "full"], &[("KM_TIMING", "1")]);
+    assert!(out_taut.status.success());
+    let err_taut = String::from_utf8_lossy(&out_taut.stderr);
+    assert!(
+        err_taut.contains("model_plan ok"),
+        "BLOCKER-1: tautological SubObjectPropertyOf(:r owl:topObjectProperty) must keep model_plan: {err_taut}"
+    );
+    let v_taut: serde_json::Value = serde_json::from_slice(&out_taut.stdout).unwrap();
+    assert_eq!(
+        get_vals(&v_taut),
+        [[format!("{ns}r"), format!("{ns}a"), format!("{ns}b")]]
+            .into_iter()
+            .collect()
+    );
+
+    let nontaut_top = format!(
+        "{PFX}Prefix(u:=<http://www.w3.org/2002/07/owl#>)\n\
+         Ontology(<http://example.org/a40reg/r4_nontaut_top>\n\
+         Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+         SubObjectPropertyOf(u:topObjectProperty :r)\n\
+         ClassAssertion(:D :a)\n)"
+    );
+    let v_nt = classify_json(&nontaut_top, &["--values", "--iris", "full"], &[]);
+    assert_eq!(
+        get_vals(&v_nt),
+        [
+            [format!("{ns}r"), format!("{ns}a"), format!("{ns}a")],
+            [format!("{ns}r"), format!("{ns}a"), format!("{ns}bare")],
+            [format!("{ns}r"), format!("{ns}bare"), format!("{ns}a")],
+            [format!("{ns}r"), format!("{ns}bare"), format!("{ns}bare")],
+        ]
+        .into_iter()
+        .collect(),
+        "non-tautological SubObjectPropertyOf(u:topObjectProperty :r) must relate all individuals"
+    );
+
+    // 2. MINOR-1: star-diff graph with FunctionalObjectProperty preserves graph_sig deduplication.
+    let mut star_body = String::from(
+        "Declaration(Class(:Scheme)) Declaration(Class(:Concept)) DisjointClasses(:Scheme :Concept)\n\
+         Declaration(ObjectProperty(:inScheme)) Declaration(ObjectProperty(:funcP))\n\
+         FunctionalObjectProperty(:funcP)\n\
+         Declaration(NamedIndividual(:hub)) ClassAssertion(:Scheme :hub)\n",
+    );
+    for i in 0..12 {
+        star_body.push_str(&format!(
+            "Declaration(NamedIndividual(:c{i})) ClassAssertion(:Concept :c{i}) ObjectPropertyAssertion(:inScheme :c{i} :hub)\n"
+        ));
+    }
+    let star_src = format!("{PFX}Ontology(<http://example.org/a40reg/r4_minor1_star>\n{star_body})");
+    let out_star = run_km(&star_src, &["--different", "--iris", "full"], &[("KM_TIMING", "1")]);
+    assert!(out_star.status.success());
+    let err_star = String::from_utf8_lossy(&out_star.stderr);
+    assert!(
+        err_star.contains("graph_sig=13/2"),
+        "MINOR-1: 12 identical Concept nodes differing only from :hub must collapse to 2 graph_sigs: {err_star}"
+    );
+    let v_star: serde_json::Value = serde_json::from_slice(&out_star.stdout).unwrap();
+    assert_eq!(get_diffs(&v_star).len(), 12);
+
+    // 3. MINOR-2: bare punned Class+NamedIndividual occurring only in SubClassOf keeps model_plan on --different.
+    let pun_src = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_minor2_pun>\n\
+         Declaration(Class(:Radar)) Declaration(Class(:Sensor)) Declaration(Class(:Other)) DisjointClasses(:Sensor :Other)\n\
+         Declaration(NamedIndividual(:Radar)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubClassOf(:Radar :Sensor)\n\
+         ClassAssertion(:Sensor :a) ClassAssertion(:Other :b)\n)"
+    );
+    let out_pun = run_km(&pun_src, &["--different", "--iris", "full"], &[("KM_TIMING", "1")]);
+    assert!(out_pun.status.success());
+    let err_pun = String::from_utf8_lossy(&out_pun.stderr);
+    assert!(
+        err_pun.contains("model_plan ok"),
+        "MINOR-2: punned Class+NamedIndividual in SubClassOf must keep model_plan: {err_pun}"
+    );
+    let v_pun: serde_json::Value = serde_json::from_slice(&out_pun.stdout).unwrap();
+    assert_eq!(get_diffs(&v_pun), [pair("a", "b")].into_iter().collect());
+
+    // 4. OLDER-1: qualified DataMaxCardinality(1 :p xsd:integer) and DataExactCardinality(1 :p xsd:integer)
+    // must NOT make distinct xsd:string values entail DIFFERENT, while distinct xsd:integer values MUST.
+    for kw in ["DataMaxCardinality", "DataExactCardinality"] {
+        let str_src = format!(
+            "{PFX}Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+             Ontology(<http://example.org/a40reg/r4_older1_{kw}_str>\n\
+             Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+             Declaration(DataProperty(:p))\n\
+             Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+             SubClassOf(owl:Thing {kw}(1 :p xsd:integer))\n\
+             DataPropertyAssertion(:p :a \"foo\"^^xsd:string)\n\
+             DataPropertyAssertion(:p :b \"bar\"^^xsd:string)\n)"
+        );
+        let v_str = classify_json(&str_src, &["--different", "--iris", "full"], &[]);
+        assert!(
+            get_diffs(&v_str).is_empty(),
+            "OLDER-1: {kw}(1 :p xsd:integer) must NOT entail DIFFERENT for string values: {v_str}"
+        );
+
+        let int_src = format!(
+            "{PFX}Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+             Ontology(<http://example.org/a40reg/r4_older1_{kw}_int>\n\
+             Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+             Declaration(DataProperty(:p))\n\
+             Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+             SubClassOf(owl:Thing {kw}(1 :p xsd:integer))\n\
+             DataPropertyAssertion(:p :a \"1\"^^xsd:integer)\n\
+             DataPropertyAssertion(:p :b \"2\"^^xsd:integer)\n)"
+        );
+        let v_int = classify_json(&int_src, &["--different", "--iris", "full"], &[]);
+        assert_eq!(
+            get_diffs(&v_int),
+            [pair("a", "b")].into_iter().collect(),
+            "OLDER-1: {kw}(1 :p xsd:integer) MUST entail DIFFERENT for distinct integer values"
+        );
+    }
+
+    // 5. OLDER-2: 2-hop and 3-hop `∀ + <=1 r.C` (and `<=2 r.C`) in `test_graph_merge` must entail DIFFERENT
+    // deterministically under both KM_THREADS=1 and KM_THREADS=4.
+    let older2_2hop = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_older2_2hop>\n\
+         Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+         Declaration(NamedIndividual(:z)) Declaration(NamedIndividual(:b1)) \
+         Declaration(NamedIndividual(:y)) Declaration(NamedIndividual(:b3)) Declaration(NamedIndividual(:e))\n\
+         SubClassOf(:A ObjectMaxCardinality(1 :r :C))\n\
+         SubClassOf(:E ObjectAllValuesFrom(:s :C))\n\
+         ClassAssertion(:A :z) ClassAssertion(:C :b1) ClassAssertion(:E :e)\n\
+         ObjectPropertyAssertion(:r :z :b1) ObjectPropertyAssertion(:r :z :y)\n\
+         ObjectPropertyAssertion(:s :b3 :y)\n\
+         DifferentIndividuals(:b1 :y)\n)"
+    );
+    for thr in ["1", "4"] {
+        let v2 = classify_json(
+            &older2_2hop,
+            &["--different", "--iris", "full"],
+            &[("KM_THREADS", thr)],
+        );
+        let diffs = get_diffs(&v2);
+        assert!(
+            diffs.contains(&pair("b3", "e")),
+            "OLDER-2 (T={thr}): 2-hop ∀ + <=1 r.C must entail DIFFERENT(b3, e): {diffs:?}"
+        );
+    }
+
+    let older2_3hop_max2 = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_older2_3hop_max2>\n\
+         Declaration(Class(:A)) Declaration(Class(:C1)) Declaration(Class(:C)) Declaration(Class(:E))\n\
+         Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s1)) Declaration(ObjectProperty(:s2))\n\
+         Declaration(NamedIndividual(:z)) Declaration(NamedIndividual(:b1)) Declaration(NamedIndividual(:b2)) \
+         Declaration(NamedIndividual(:y)) Declaration(NamedIndividual(:m)) \
+         Declaration(NamedIndividual(:b3)) Declaration(NamedIndividual(:e))\n\
+         SubClassOf(:A ObjectMaxCardinality(2 :r :C))\n\
+         SubClassOf(:E ObjectAllValuesFrom(:s1 :C1))\n\
+         SubClassOf(:C1 ObjectAllValuesFrom(:s2 :C))\n\
+         ClassAssertion(:A :z) ClassAssertion(:C :b1) ClassAssertion(:C :b2) ClassAssertion(:E :e)\n\
+         ObjectPropertyAssertion(:r :z :b1) ObjectPropertyAssertion(:r :z :b2) ObjectPropertyAssertion(:r :z :y)\n\
+         ObjectPropertyAssertion(:s1 :b3 :m) ObjectPropertyAssertion(:s2 :m :y)\n\
+         DifferentIndividuals(:b1 :b2 :y)\n)"
+    );
+    let v3 = classify_json(&older2_3hop_max2, &["--different", "--iris", "full"], &[]);
+    assert!(
+        get_diffs(&v3).contains(&pair("b3", "e")),
+        "OLDER-2: 3-hop ∀ + <=2 r.C must entail DIFFERENT(b3, e): {v3}"
+    );
+
+    // 6. OLDER-3: bare declared individuals with tautological HasValue, HasSelf, and ObjectOneOf
+    // MUST emit entailed rows in standalone `--values`.
+    let older3_hv = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_older3_hv>\n\
+         Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+         SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasValue(:r :a))\n\
+         ClassAssertion(:A :a)\n)"
+    );
+    let v_hv = classify_json(&older3_hv, &["--values", "--iris", "full"], &[]);
+    assert_eq!(
+        get_vals(&v_hv),
+        [
+            [format!("{ns}r"), format!("{ns}a"), format!("{ns}a")],
+            [format!("{ns}r"), format!("{ns}bare"), format!("{ns}a")],
+        ]
+        .into_iter()
+        .collect(),
+        "OLDER-3: standalone --values must emit r(bare, a)"
+    );
+
+    let older3_hs = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_older3_hs>\n\
+         Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:bare))\n\
+         SubClassOf(ObjectUnionOf(:A ObjectComplementOf(:A)) ObjectHasSelf(:r))\n\
+         ClassAssertion(:A :a)\n)"
+    );
+    let v_hs = classify_json(&older3_hs, &["--values", "--iris", "full"], &[]);
+    assert_eq!(
+        get_vals(&v_hs),
+        [
+            [format!("{ns}r"), format!("{ns}a"), format!("{ns}a")],
+            [format!("{ns}r"), format!("{ns}bare"), format!("{ns}bare")],
+        ]
+        .into_iter()
+        .collect(),
+        "OLDER-3: standalone --values must emit r(bare, bare)"
+    );
+
+    let older3_oneof = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_older3_oneof>\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:bare))\n\
+         SubClassOf(owl:Thing ObjectOneOf(:a))\n\
+         ObjectPropertyAssertion(:r :a :b)\n)"
+    );
+    let v_oo = classify_json(&older3_oneof, &["--values", "--iris", "full"], &[]);
+    assert!(
+        get_vals(&v_oo).contains(&[format!("{ns}r"), format!("{ns}bare"), format!("{ns}b")]),
+        "OLDER-3: bare individual forced equal via ObjectOneOf(:a) must inherit r(bare, b): {v_oo}"
+    );
+
+    // 7. End-to-end mutant kills for A49_M02, A49_M07, A49_M08.
+    let m02_e2e = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_m02>\n\
+         Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+         Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         DisjointObjectProperties(:r ObjectInverseOf(:r))\n\
+         ObjectPropertyAssertion(:r :a :b)\n)"
+    );
+    assert_eq!(
+        get_diffs(&classify_json(&m02_e2e, &["--different", "--iris", "full"], &[])),
+        [pair("a", "b")].into_iter().collect(),
+        "A49_M02 end-to-end"
+    );
+
+    let m07_e2e = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_m07>\n\
+         Declaration(Class(:D)) Declaration(Class(:E)) DisjointClasses(:D :E)\n\
+         Declaration(ObjectProperty(:t)) TransitiveObjectProperty(:t)\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+         Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
+         ObjectPropertyAssertion(:t :a :b) ObjectPropertyAssertion(:t :b2 :c)\n\
+         NegativeObjectPropertyAssertion(:t :a :c)\n)"
+    );
+    assert!(
+        get_diffs(&classify_json(&m07_e2e, &["--different", "--iris", "full"], &[]))
+            .contains(&pair("b", "b2")),
+        "A49_M07 end-to-end"
+    );
+
+    let m08_e2e = format!(
+        "{PFX}Ontology(<http://example.org/a40reg/r4_m08>\n\
+         Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:D))\n\
+         Declaration(ObjectProperty(:t)) TransitiveObjectProperty(:t)\n\
+         Declaration(NamedIndividual(:x)) Declaration(NamedIndividual(:a)) \
+         Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:b2)) \
+         Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:y))\n\
+         SubClassOf(:A ObjectAllValuesFrom(:t :C)) DisjointClasses(:C :D)\n\
+         ClassAssertion(:A :x) ClassAssertion(:D :y)\n\
+         ObjectPropertyAssertion(:t :x :a) ObjectPropertyAssertion(:t :a :b)\n\
+         ObjectPropertyAssertion(:t :b2 :c) ObjectPropertyAssertion(:t :c :y)\n)"
+    );
+    assert!(
+        get_diffs(&classify_json(&m08_e2e, &["--different", "--iris", "full"], &[]))
+            .contains(&pair("b", "b2")),
+        "A49_M08 end-to-end"
+    );
+}
