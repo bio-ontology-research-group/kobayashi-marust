@@ -5504,6 +5504,9 @@ pub(super) fn from_exported_model(
             );
         }
 
+        let mut graph_merge_calls: usize = 0;
+        let mut graph_merge_residual: usize = 0;
+        let mut res_diff_src_elems: HashSet<usize> = HashSet::new();
         for i in 0..ind_elems.len() {
             let u = ind_elems[i];
             for &v in &ind_elems[(i + 1)..] {
@@ -5526,6 +5529,7 @@ pub(super) fn from_exported_model(
                     }
                     continue;
                 }
+                let mut ran_graph_merge = false;
                 let (model_v, horn_v) = match (pure_sig_id[u], pure_sig_id[v]) {
                     (Some(su), Some(sv)) => {
                         let sk = (su.min(sv), su.max(sv));
@@ -5552,6 +5556,7 @@ pub(super) fn from_exported_model(
                                 if let Some(&cached) = graph_memo.get(&gk) {
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -5569,6 +5574,7 @@ pub(super) fn from_exported_model(
                                 if let Some(&cached) = mixed_memo.get(&mk) {
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -5586,6 +5592,7 @@ pub(super) fn from_exported_model(
                                 if let Some(&cached) = mixed_memo.get(&mk) {
                                     cached
                                 } else {
+                                    ran_graph_merge = true;
                                     let mv = test_graph_merge(u, v, false, &base_diff);
                                     let hv = if mv == PairVerdict::NotDifferent {
                                         PairVerdict::NotDifferent
@@ -5596,6 +5603,7 @@ pub(super) fn from_exported_model(
                                     (mv, hv)
                                 }
                             } else {
+                                ran_graph_merge = true;
                                 let mv = test_graph_merge(u, v, false, &diff);
                                 let hv = if mv == PairVerdict::NotDifferent {
                                     PairVerdict::NotDifferent
@@ -5605,6 +5613,7 @@ pub(super) fn from_exported_model(
                                 (mv, hv)
                             }
                         } else {
+                            ran_graph_merge = true;
                             let mv = test_graph_merge(u, v, false, &diff);
                             let hv = if mv == PairVerdict::NotDifferent {
                                 PairVerdict::NotDifferent
@@ -5615,6 +5624,9 @@ pub(super) fn from_exported_model(
                         }
                     }
                 };
+                if ran_graph_merge {
+                    graph_merge_calls += 1;
+                }
                 if diff_trace {
                     eprintln!(
                         "KM_DIFF_TRACE pair {:?} {:?}: model={:?} horn={:?}",
@@ -5627,6 +5639,10 @@ pub(super) fn from_exported_model(
                         diff.insert(pk);
                     }
                     _ => {
+                        if ran_graph_merge {
+                            graph_merge_residual += 1;
+                            res_diff_src_elems.insert(u);
+                        }
                         for a in &elem_inds[u] {
                             for b in &elem_inds[v] {
                                 if let (Some(&ai), Some(&bi)) =
@@ -5638,6 +5654,22 @@ pub(super) fn from_exported_model(
                                     }
                                 }
                             }
+                        }
+                        if !values_requested
+                            && ind_elems.len() >= 128
+                            && graph_merge_calls >= 512
+                            && res_diff_src_elems.len() >= 8
+                            && graph_merge_residual * 4 >= graph_merge_calls * 3
+                        {
+                            if std::env::var_os("KM_TIMING").is_some() {
+                                eprintln!(
+                                    "KM_TIMING abox_rows: declining --different plan after {}/{} undecided graph-merge tests ({} residual sources); falling back to exact probes",
+                                    graph_merge_residual,
+                                    graph_merge_calls,
+                                    res_diff_src_elems.len()
+                                );
+                            }
+                            return None;
                         }
                     }
                 }
