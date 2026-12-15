@@ -1368,8 +1368,8 @@ Ontology(<http://example.org/a48l2#v2_01_687_max1_dx0_dp1>
     );
 
     let unsat_ofn = subs_ofn.replace(
-        ")\n",
-        "  DisjointClasses(:B :Win)\n)\n",
+        "\n)\n",
+        "\n  DisjointClasses(:B :Win)\n)\n",
     );
     let ans_u = assert_modes_match("a48_laser2_v2_02", &unsat_ofn);
     assert!(ans_u.consistent);
