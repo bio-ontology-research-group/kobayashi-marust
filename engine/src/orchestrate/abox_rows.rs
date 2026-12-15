@@ -3215,14 +3215,19 @@ pub(super) fn from_exported_model(
         // 3. Otherwise (every blocked node and blocker is an internal anonymous
         //    element), any named-to-named pair `(a, r, c)` in the unravelled
         //    model `U(M)` that is absent from `edge_set` must arise from a
-        //    composite RBox derivation (`transitive`/`chain`/`chain-n`), which
-        //    projects to an undirected walk in `G_comp` (all edges of
-        //    `comp_closure_roles`, closed both ways under `subrole`/`inverse`,
+        //    composite RBox derivation (`transitive`/`chain`/`chain-n`), whose
+        //    leaf premises lie in `comp_body_roles` (composite LHS roles closed
+        //    downward along `subrole` and both ways along `inverse`) and whose
+        //    conclusions lie in `comp_derived_roles` (composite heads reachable
+        //    from roles present in that blocked component, closed upward along
+        //    `subrole` and both ways along `inverse`). Any such derivation
+        //    projects to an undirected walk in `G_comp` (`comp_body_roles` edges
         //    plus undirected `{b, blk}` blocking edges) connecting `a`, `c`, and
         //    at least one blocked node. Queue every unproved `(a, r, c)` with
-        //    `r ∈ comp_closure_roles` inside every blocked connected component
+        //    `r ∈ comp_derived_roles` inside every blocked connected component
         //    of `G_comp` for exact residual probes (covers arbitrary hop depth
-        //    and both incoming/outgoing directions).
+        //    and both incoming/outgoing directions without pulling in unrelated
+        //    siblings under a shared non-composite super-property).
         if !reconstructed && !bound_disabled {
             if has_nontaut_builtin_obj_prop || has_fenced_rbox {
                 return None;
@@ -3240,60 +3245,67 @@ pub(super) fn from_exported_model(
                 fn strip_inv(r: &str) -> &str {
                     r.strip_prefix("__inv__").unwrap_or(r)
                 }
-                let mut comp_closure_roles: HashSet<String> = HashSet::new();
+                let mut comp_body_roles: HashSet<String> = HashSet::new();
                 for row in &meta.rbox {
                     match row.first().map(String::as_str) {
                         Some("transitive") if row.len() >= 2 => {
-                            comp_closure_roles.insert(strip_inv(&row[1]).to_string());
+                            comp_body_roles.insert(strip_inv(&row[1]).to_string());
                         }
                         Some("chain") if row.len() >= 4 => {
-                            comp_closure_roles.insert(strip_inv(&row[1]).to_string());
-                            comp_closure_roles.insert(strip_inv(&row[2]).to_string());
-                            comp_closure_roles.insert(strip_inv(&row[3]).to_string());
+                            comp_body_roles.insert(strip_inv(&row[1]).to_string());
+                            comp_body_roles.insert(strip_inv(&row[2]).to_string());
                         }
-                        Some("chain-n") if row.len() >= 4 => {
-                            for tok in &row[1..] {
-                                comp_closure_roles.insert(strip_inv(tok).to_string());
+                        Some("chain-n") if row.len() >= 3 => {
+                            for tok in &row[2..] {
+                                comp_body_roles.insert(strip_inv(tok).to_string());
                             }
                         }
                         _ => {}
                     }
                 }
-                if !comp_closure_roles.is_empty() {
+                if !comp_body_roles.is_empty() {
                     loop {
-                        let before = comp_closure_roles.len();
+                        let before = comp_body_roles.len();
                         for row in &meta.rbox {
                             match row.first().map(String::as_str) {
-                                Some("subrole" | "sub-role" | "inverse") if row.len() >= 3 => {
+                                Some("subrole" | "sub-role") if row.len() >= 3 => {
+                                    let sub = strip_inv(&row[1]);
+                                    let sup = strip_inv(&row[2]);
+                                    if comp_body_roles.contains(sup) {
+                                        comp_body_roles.insert(sub.to_string());
+                                    }
+                                }
+                                Some("inverse") if row.len() >= 3 => {
                                     let r1 = strip_inv(&row[1]);
                                     let r2 = strip_inv(&row[2]);
-                                    if comp_closure_roles.contains(r1)
-                                        || comp_closure_roles.contains(r2)
+                                    if comp_body_roles.contains(r1)
+                                        || comp_body_roles.contains(r2)
                                     {
-                                        comp_closure_roles.insert(r1.to_string());
-                                        comp_closure_roles.insert(r2.to_string());
+                                        comp_body_roles.insert(r1.to_string());
+                                        comp_body_roles.insert(r2.to_string());
                                     }
                                 }
                                 _ => {}
                             }
                         }
-                        if comp_closure_roles.len() == before {
+                        if comp_body_roles.len() == before {
                             break;
                         }
                     }
-                    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n_total_elems];
+                    let mut adj: Vec<Vec<(usize, &str)>> = vec![Vec::new(); n_total_elems];
                     for &(u, ref r, v) in &edge_set {
+                        let base_r = strip_inv(r.as_str());
                         if u < n_total_elems
                             && v < n_total_elems
-                            && comp_closure_roles.contains(strip_inv(r.as_str()))
+                            && comp_body_roles.contains(base_r)
                         {
-                            adj[u].push(v);
-                            adj[v].push(u);
+                            adj[u].push((v, base_r));
+                            adj[v].push((u, base_r));
                         }
                     }
                     for &(b, blk) in active_blocked {
-                        adj[b].push(blk);
-                        adj[blk].push(b);
+                        adj[b].push((blk, ""));
+                        adj[blk].push((b, ""));
                     }
                     let mut seen = vec![false; n_total_elems];
                     for &(b_start, _) in active_blocked {
@@ -3301,6 +3313,7 @@ pub(super) fn from_exported_model(
                             continue;
                         }
                         let mut comp_named: Vec<usize> = Vec::new();
+                        let mut comp_active_roles: HashSet<String> = HashSet::new();
                         let mut stack = vec![b_start];
                         seen[b_start] = true;
                         while let Some(cur) = stack.pop() {
@@ -3311,19 +3324,93 @@ pub(super) fn from_exported_model(
                                     }
                                 }
                             }
-                            for &nb in &adj[cur] {
+                            for &(nb, r_tok) in &adj[cur] {
+                                if !r_tok.is_empty() {
+                                    comp_active_roles.insert(r_tok.to_string());
+                                }
                                 if !seen[nb] {
                                     seen[nb] = true;
                                     stack.push(nb);
                                 }
                             }
                         }
-                        if comp_named.is_empty() {
+                        if comp_named.is_empty() || comp_active_roles.is_empty() {
+                            continue;
+                        }
+                        let mut comp_derived_roles: HashSet<String> = HashSet::new();
+                        loop {
+                            let before_a = comp_active_roles.len();
+                            let before_d = comp_derived_roles.len();
+                            for row in &meta.rbox {
+                                match row.first().map(String::as_str) {
+                                    Some("subrole" | "sub-role") if row.len() >= 3 => {
+                                        let sub = strip_inv(&row[1]);
+                                        let sup = strip_inv(&row[2]);
+                                        if comp_active_roles.contains(sub) {
+                                            comp_active_roles.insert(sup.to_string());
+                                        }
+                                        if comp_derived_roles.contains(sub) {
+                                            comp_derived_roles.insert(sup.to_string());
+                                        }
+                                    }
+                                    Some("inverse") if row.len() >= 3 => {
+                                        let r1 = strip_inv(&row[1]);
+                                        let r2 = strip_inv(&row[2]);
+                                        if comp_active_roles.contains(r1)
+                                            || comp_active_roles.contains(r2)
+                                        {
+                                            comp_active_roles.insert(r1.to_string());
+                                            comp_active_roles.insert(r2.to_string());
+                                        }
+                                        if comp_derived_roles.contains(r1)
+                                            || comp_derived_roles.contains(r2)
+                                        {
+                                            comp_derived_roles.insert(r1.to_string());
+                                            comp_derived_roles.insert(r2.to_string());
+                                        }
+                                    }
+                                    Some("transitive") if row.len() >= 2 => {
+                                        let t = strip_inv(&row[1]);
+                                        if comp_active_roles.contains(t) {
+                                            comp_derived_roles.insert(t.to_string());
+                                        }
+                                    }
+                                    Some("chain") if row.len() >= 4 => {
+                                        let r1 = strip_inv(&row[1]);
+                                        let r2 = strip_inv(&row[2]);
+                                        let head = strip_inv(&row[3]);
+                                        if comp_active_roles.contains(r1)
+                                            || comp_active_roles.contains(r2)
+                                        {
+                                            comp_active_roles.insert(head.to_string());
+                                            comp_derived_roles.insert(head.to_string());
+                                        }
+                                    }
+                                    Some("chain-n") if row.len() >= 3 => {
+                                        let head = strip_inv(&row[1]);
+                                        if row[2..]
+                                            .iter()
+                                            .any(|tok| comp_active_roles.contains(strip_inv(tok)))
+                                        {
+                                            comp_active_roles.insert(head.to_string());
+                                            comp_derived_roles.insert(head.to_string());
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            if comp_active_roles.len() == before_a
+                                && comp_derived_roles.len() == before_d
+                            {
+                                break;
+                            }
+                        }
+                        if comp_derived_roles.is_empty() {
                             continue;
                         }
                         comp_named.sort_unstable();
                         comp_named.dedup();
-                        for r_short in &comp_closure_roles {
+                        for r_short in &comp_derived_roles {
                             let Some(pub_r) = resolve_internal_role_pub(r_short) else {
                                 continue;
                             };
@@ -9425,19 +9512,23 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
         }
 
         // A53_M02 (MINOR-01): `use_delta_trans` second direction (`in_d & bit != 0 && out_k & bit != 0`).
-        // `keep = 1 (:b)` has outgoing `(1, t, 3)` (`out_k`); `drop_el = 2 (:b2)` has incoming
-        // `(0, t, 2)` (`in_d`). Merging `(1, 2)` must derive `(0, t, 3)` and clash with
-        // `NegativeObjectPropertyAssertion(:t :a :c)`, proving `DIFFERENT(:b, :b2)`.
+        // Uses existential `∃t.C ⊑ E` with `E ⊥ F` (no universal `∀t` encoding) so `a` derives
+        // `E` and clashes with `F` ONLY when `(a, t, c)` is derived via `drop_el(2)` incoming
+        // `(0, t, 2)` composed with `keep(1)` outgoing `(1, t, 3)`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/r5_m02>\n\
+                 Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:F))\n\
                  Declaration(ObjectProperty(:t))\n\
                  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
                  Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
                  TransitiveObjectProperty(:t)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :C) :E)\n\
+                 DisjointClasses(:E :F)\n\
+                 ClassAssertion(:F :a)\n\
+                 ClassAssertion(:C :c)\n\
                  ObjectPropertyAssertion(:t :b :c)\n\
-                 ObjectPropertyAssertion(:t :a :b2)\n\
-                 NegativeObjectPropertyAssertion(:t :a :c)\n)"
+                 ObjectPropertyAssertion(:t :a :b2)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
@@ -9447,10 +9538,10 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 .unwrap_or_else(|| "http://ex.org/t".into());
             let mut raw = empty_raw_ht();
             raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into()],
-                vec!["__nom__http://ex.org/b".into()],
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/F".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/E".into()],
                 vec!["__nom__http://ex.org/b2".into()],
-                vec!["__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
             ];
             raw.edges = vec![(1, t_short.clone(), 3), (0, t_short, 2)];
             let plan = from_exported_model(
@@ -9478,17 +9569,23 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
 
         // A53_M03 (MINOR-02): `use_delta_trans` unary closure (`one_step_rbox_rows`) lifting
         // newly derived transitive edge `(a, t, c)` to non-transitive super-role `(a, sup, c)`.
+        // Uses existential `∃sup.C ⊑ E` with `E ⊥ F` so `a` clashes ONLY when `(a, t, c)` is
+        // lifted to `(a, sup, c)` by `one_step_rbox_rows`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/r5_m03>\n\
+                 Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:F))\n\
                  Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n\
                  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
                  Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
                  TransitiveObjectProperty(:t)\n\
                  SubObjectPropertyOf(:t :sup)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:sup :C) :E)\n\
+                 DisjointClasses(:E :F)\n\
+                 ClassAssertion(:F :a)\n\
+                 ClassAssertion(:C :c)\n\
                  ObjectPropertyAssertion(:t :a :b)\n\
-                 ObjectPropertyAssertion(:t :b2 :c)\n\
-                 NegativeObjectPropertyAssertion(:sup :a :c)\n)"
+                 ObjectPropertyAssertion(:t :b2 :c)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
@@ -9498,10 +9595,10 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 .unwrap_or_else(|| "http://ex.org/t".into());
             let mut raw = empty_raw_ht();
             raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/F".into()],
                 vec!["__nom__http://ex.org/b".into()],
-                vec!["__nom__http://ex.org/b2".into()],
-                vec!["__nom__http://ex.org/c".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/E".into()],
+                vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
             ];
             raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
             let plan = from_exported_model(
@@ -9633,6 +9730,43 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 plan.is_none(),
                 "A53_M06: stand-in individual mentioned in ObjectHasValue target must decline: {plan:?}"
             );
+            // Punned property `:r` appearing ONLY in property position of `ObjectHasValue(:r :b)`
+            // must NOT be recorded as an individual mention.
+            let ofn_pun = format!(
+                "{pfx}Ontology(<http://ex.org/r5_m06_pun>\n\
+                 Declaration(Class(:A)) Declaration(ObjectProperty(:r))\n\
+                 Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+                 Declaration(NamedIndividual(:r))\n\
+                 SubClassOf(:A ObjectHasValue(:r :b))\n\
+                 ClassAssertion(:A :a)\n)"
+            );
+            let meta_pun = meta_from_ofn(&ofn_pun);
+            let r_s = meta_pun
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/r").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/r".into());
+            let mut raw_pun = empty_raw_ht();
+            raw_pun.labels = vec![
+                vec!["__nom__http://ex.org/a".into(), "http://ex.org/A".into()],
+                vec!["__nom__http://ex.org/b".into()],
+            ];
+            raw_pun.edges = vec![(0, r_s, 1)];
+            let plan_pun = from_exported_model(
+                &ofn_pun,
+                &[":r".into()],
+                &[":a".into(), ":b".into(), ":r".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw_pun,
+                &meta_pun,
+            );
+            assert!(
+                plan_pun.is_some(),
+                "A53_M06: punned ObjectHasValue property name must not be treated as individual mention"
+            );
         }
 
         // BLOCKER-01 + BLOCKER-02 + A53_M07 (MINOR-05):
@@ -9710,6 +9844,104 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             assert!(
                 plan.residual_value_sources.contains(&0) && plan.residual_value_sources.contains(&1),
                 "{plan:?}"
+            );
+        }
+
+        // (a2) Incoming edge `(b0, t, blocker)` with pure `TransitiveObjectProperty(:t)` and
+        //      NO `InverseObjectProperties` (kills R5_M12 dropping incoming `adj[v].push(...)`).
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_b12_no_inv>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t))\n\
+                 Declaration(NamedIndividual(:z0)) Declaration(NamedIndividual(:b0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:t :B2))\n\
+                 ClassAssertion(:B1 :z0)\n\
+                 ClassAssertion(:B1 :b0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let t_s = meta
+                .iri_map
+                .iter()
+                .find_map(|(k, v)| (v == "http://ex.org/t").then(|| k.clone()))
+                .unwrap_or_else(|| "http://ex.org/t".into());
+            let mut raw = empty_raw_ht();
+            raw.base_labels = vec![
+                vec!["__nom__http://ex.org/z0".into()],
+                vec!["__nom__http://ex.org/b0".into()],
+                vec!["http://ex.org/B1".into()],
+                vec!["http://ex.org/B1".into()],
+            ];
+            raw.base_edges = vec![(2, t_s.clone(), 0), (1, t_s, 3)];
+            raw.base_blocked = vec![(2, 3)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into()],
+                &[":z0".into(), ":b0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_b12_no_inv plan");
+            assert!(
+                plan.residual_value_targets.contains(&(0, 1))
+                    && plan.residual_value_sources.contains(&1),
+                "R5_M12: incoming edge (b0, t, blocker) without inverse must reach b0 in G_comp: {plan:?}"
+            );
+        }
+
+        // (c) MIAPA regression: unrelated sibling `:sib ⊑ :top_r` under shared super-property
+        //     of `:t` (`Transitive(:t)`, `:t ⊑ :top_r`) must NOT pull `:sib` into
+        //     `comp_body_roles` or `comp_derived_roles`.
+        {
+            let ofn = format!(
+                "{pfx}Ontology(<http://ex.org/r5_miapa_sib>\n\
+                 Declaration(Class(:B1)) Declaration(Class(:B2))\n\
+                 Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:top_r)) \
+                 Declaration(ObjectProperty(:sib))\n\
+                 Declaration(NamedIndividual(:z0))\n\
+                 TransitiveObjectProperty(:t)\n\
+                 SubObjectPropertyOf(:t :top_r)\n\
+                 SubObjectPropertyOf(:sib :top_r)\n\
+                 SubClassOf(:B1 ObjectSomeValuesFrom(:sib :B2))\n\
+                 ClassAssertion(:B1 :z0)\n)"
+            );
+            let meta = meta_from_ofn(&ofn);
+            let short_of = |iri: &str| {
+                meta.iri_map
+                    .iter()
+                    .find_map(|(k, v)| (v == iri).then(|| k.clone()))
+                    .unwrap_or_else(|| iri.into())
+            };
+            let sib_s = short_of("http://ex.org/sib");
+            let top_s = short_of("http://ex.org/top_r");
+            let mut raw = empty_raw_ht();
+            raw.labels = vec![
+                vec!["__nom__http://ex.org/z0".into(), "http://ex.org/B1".into()],
+                vec!["http://ex.org/B2".into()],
+                vec!["http://ex.org/B2".into()],
+            ];
+            raw.edges = vec![(0, sib_s, 1), (0, top_s, 1), (1, short_of("http://ex.org/sib"), 2)];
+            raw.blocked = vec![(2, 1)];
+            let plan = from_exported_model(
+                &ofn,
+                &[":t".into(), ":top_r".into(), ":sib".into()],
+                &[":z0".into()],
+                true,
+                false,
+                &consistent_cls(),
+                &empty_realization(),
+                &raw,
+                &meta,
+            )
+            .expect("r5_miapa_sib plan");
+            assert!(
+                plan.residual_value_targets.is_empty(),
+                "MIAPA: blocked component with only non-composite sibling/super roles must queue 0 probes: {plan:?}"
             );
         }
 
