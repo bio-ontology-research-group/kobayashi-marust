@@ -9512,23 +9512,24 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
         }
 
         // A53_M02 (MINOR-01): `use_delta_trans` second direction (`in_d & bit != 0 && out_k & bit != 0`).
-        // Uses existential `∃t.C ⊑ E` with `E ⊥ F` (no universal `∀t` encoding) so `a` derives
-        // `E` and clashes with `F` ONLY when `(a, t, c)` is derived via `drop_el(2)` incoming
-        // `(0, t, 2)` composed with `keep(1)` outgoing `(1, t, 3)`.
+        // Mirror of `A49_M07`: `keep = 1 (:b)` has outgoing `(1, t, 3)` (`out_k`) and `B`;
+        // `drop_el = 2 (:b2)` has incoming `(0, t, 2)` (`in_d`). Merging `(1, 2)` gives `a`
+        // class `E` (`∃t.B ⊑ E`), which requires a physical `(0, t, 3)` edge in `active_edges`
+        // to witness `E ⊑ ∃t.C` and prove `NotDifferent` instead of leaving `(1, 2)` residual.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/r5_m02>\n\
-                 Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:F))\n\
+                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
                  Declaration(ObjectProperty(:t))\n\
                  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
                  Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
                  TransitiveObjectProperty(:t)\n\
-                 SubClassOf(ObjectSomeValuesFrom(:t :C) :E)\n\
-                 DisjointClasses(:E :F)\n\
-                 ClassAssertion(:F :a)\n\
-                 ClassAssertion(:C :c)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
+                 SubClassOf(:E ObjectSomeValuesFrom(:t :C))\n\
                  ObjectPropertyAssertion(:t :b :c)\n\
-                 ObjectPropertyAssertion(:t :a :b2)\n)"
+                 ObjectPropertyAssertion(:t :a :b2)\n\
+                 ClassAssertion(:B :b)\n\
+                 ClassAssertion(:C :c)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
@@ -9538,8 +9539,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 .unwrap_or_else(|| "http://ex.org/t".into());
             let mut raw = empty_raw_ht();
             raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into(), "http://ex.org/F".into()],
-                vec!["__nom__http://ex.org/b".into(), "http://ex.org/E".into()],
+                vec!["__nom__http://ex.org/a".into()],
+                vec!["__nom__http://ex.org/b".into(), "http://ex.org/B".into()],
                 vec!["__nom__http://ex.org/b2".into()],
                 vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
             ];
@@ -9557,35 +9558,30 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             )
             .expect("r5_m02 plan");
             assert!(
-                plan.proved_different
-                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
-                "A53_M02: drop->keep transitive direction must prove DIFFERENT(b, b2): {plan:?}"
-            );
-            assert!(
                 !plan.residual_different_pairs.contains(&(1, 2)),
-                "A53_M02: (b, b2) must not remain residual: {plan:?}"
+                "A53_M02: drop->keep transitive direction must derive t(a, c) to witness E ⊑ ∃t.C: {plan:?}"
             );
         }
 
         // A53_M03 (MINOR-02): `use_delta_trans` unary closure (`one_step_rbox_rows`) lifting
         // newly derived transitive edge `(a, t, c)` to non-transitive super-role `(a, sup, c)`.
-        // Uses existential `∃sup.C ⊑ E` with `E ⊥ F` so `a` clashes ONLY when `(a, t, c)` is
-        // lifted to `(a, sup, c)` by `one_step_rbox_rows`.
+        // Merging `(1, 2)` gives `a` class `E` (`∃t.B ⊑ E`), which requires a physical
+        // `(0, sup, 3)` edge in `active_edges` to witness `E ⊑ ∃sup.C` and prove `NotDifferent`.
         {
             let ofn = format!(
                 "{pfx}Ontology(<http://ex.org/r5_m03>\n\
-                 Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:F))\n\
+                 Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E))\n\
                  Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:sup))\n\
                  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
                  Declaration(NamedIndividual(:b2)) Declaration(NamedIndividual(:c))\n\
                  TransitiveObjectProperty(:t)\n\
                  SubObjectPropertyOf(:t :sup)\n\
-                 SubClassOf(ObjectSomeValuesFrom(:sup :C) :E)\n\
-                 DisjointClasses(:E :F)\n\
-                 ClassAssertion(:F :a)\n\
-                 ClassAssertion(:C :c)\n\
+                 SubClassOf(ObjectSomeValuesFrom(:t :B) :E)\n\
+                 SubClassOf(:E ObjectSomeValuesFrom(:sup :C))\n\
                  ObjectPropertyAssertion(:t :a :b)\n\
-                 ObjectPropertyAssertion(:t :b2 :c)\n)"
+                 ObjectPropertyAssertion(:t :b2 :c)\n\
+                 ClassAssertion(:B :b2)\n\
+                 ClassAssertion(:C :c)\n)"
             );
             let meta = meta_from_ofn(&ofn);
             let t_short = meta
@@ -9595,9 +9591,9 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
                 .unwrap_or_else(|| "http://ex.org/t".into());
             let mut raw = empty_raw_ht();
             raw.labels = vec![
-                vec!["__nom__http://ex.org/a".into(), "http://ex.org/F".into()],
+                vec!["__nom__http://ex.org/a".into()],
                 vec!["__nom__http://ex.org/b".into()],
-                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/E".into()],
+                vec!["__nom__http://ex.org/b2".into(), "http://ex.org/B".into()],
                 vec!["__nom__http://ex.org/c".into(), "http://ex.org/C".into()],
             ];
             raw.edges = vec![(0, t_short.clone(), 1), (2, t_short, 3)];
@@ -9614,13 +9610,8 @@ ObjectPropertyAssertion(:p0 :z0 :z1)
             )
             .expect("r5_m03 plan");
             assert!(
-                plan.proved_different
-                    .contains(&["http://ex.org/b".into(), "http://ex.org/b2".into()]),
-                "A53_M03: use_delta_trans must close (a, t, c) under SubObjectPropertyOf(t, sup): {plan:?}"
-            );
-            assert!(
                 !plan.residual_different_pairs.contains(&(1, 2)),
-                "A53_M03: (b, b2) must not remain residual: {plan:?}"
+                "A53_M03: use_delta_trans must close (a, t, c) under SubObjectPropertyOf(t, sup) to witness E ⊑ ∃sup.C: {plan:?}"
             );
         }
 
