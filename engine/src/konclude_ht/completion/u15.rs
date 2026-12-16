@@ -2970,11 +2970,13 @@ mod tests {
         use super::super::super::model::concept::Concept;
         use super::super::super::model::op::{CCATLEAST, CCATMOST};
         use super::super::super::model::role::Role;
+        use super::super::super::model::RoleId;
         use super::super::super::model::substrate::{NegLink, INVALID};
-        use super::super::super::process::concept_descriptor::ConceptDescriptor;
         use super::super::super::process::edge::IndividualLinkEdge;
-        use super::super::super::process::label_set::ReapplyConceptLabelSet;
         use super::super::super::process::node::IndividualType;
+        use super::super::super::process::descriptor::ConceptDescriptor;
+        use super::super::super::process::satellites::ReapplyConceptLabelSet;
+        use super::super::super::process::{ConDescId, NodeId};
 
         let make_card_desc =
             |ctx: &mut CalculationAlgorithmContextBase,

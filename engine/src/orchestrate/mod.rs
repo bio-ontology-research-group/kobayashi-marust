@@ -3409,7 +3409,7 @@ fn classify_with_evidence_inner(
             && (source.contains("DataPropertyAtom") || source.contains("BuiltInAtom"))
         {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
-            std::fs::write(rewritten.path(), source)?;
+            std::fs::write(rewritten.path(), &source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             let evidence = classify_with_evidence_mode(
                 initial_cfg,
@@ -3760,16 +3760,18 @@ fn classify_with_evidence_inner(
                     std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 }
                 match weak_attempt {
-                    Ok(weak_evidence)
-                        if weak_evidence.classification.dropped == 0
-                            && weak_evidence.classification.approximate.is_none()
+                    Ok(mut weak_evidence)
+                        if weak_evidence.classification.approximate.is_none()
                             && PublicationCounters::capture().omitted()
-                                == weak_counters.omitted() =>
+                                == weak_counters.omitted()
+                            && (!weak_evidence.classification.consistent
+                                || weak_evidence.classification.dropped == 0) =>
                     {
                         if !weak_evidence.classification.consistent
                             && (!weak_only_inconsistency_probe
                                 || weak_evidence.consistency_certified)
                         {
+                            weak_evidence.classification.dropped = 0;
                             crate::frontend::lenient::record_published_notes(weak_dt_notes);
                             timing_mark("idle rules sandwich: rule-free subset inconsistent");
                             if export_was_active {
@@ -3893,7 +3895,7 @@ fn classify_with_evidence_inner(
         }
         let main_result = if source_rewritten {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
-            std::fs::write(rewritten.path(), source)?;
+            std::fs::write(rewritten.path(), &source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             classify_after_source_rewrites(
                 initial_cfg,
@@ -3904,7 +3906,16 @@ fn classify_with_evidence_inner(
         } else {
             classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
         };
-        if matches!(main_result, Err(OrchestrateError::OutOfFragment(_))) {
+        // Do not run the automatic O \ R fallback on attempt 1 when the outer
+        // lenient retry ladder is about to drop SWRL built-in rules and re-run
+        // O through `ht_rules` (e.g. SITBAC, where O \ R is consistent and hits
+        // CB cardinality blowup while O without built-ins solves in ~0.1s).
+        let will_retry_builtin = crate::frontend::conformance::tolerate::full_repair()
+            && crate::frontend::lenient::enabled()
+            && std::env::var_os(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
+                .is_none()
+            && (source.contains("BuiltInAtom") || source.contains("DataPropertyAtom"));
+        if matches!(main_result, Err(OrchestrateError::OutOfFragment(_))) && !will_retry_builtin {
             if let Some((weak_file, weak_closed_removed, weak_dt_notes)) =
                 deferred_weak_inconsistency_fallback
             {
@@ -3924,13 +3935,13 @@ fn classify_with_evidence_inner(
                 if export_was_active {
                     std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 }
-                if let Ok(weak_evidence) = fallback_attempt {
+                if let Ok(mut weak_evidence) = fallback_attempt {
                     if !weak_evidence.classification.consistent
-                        && weak_evidence.classification.dropped == 0
                         && weak_evidence.classification.approximate.is_none()
                         && weak_evidence.consistency_certified
                         && PublicationCounters::capture().omitted() == fallback_counters.omitted()
                     {
+                        weak_evidence.classification.dropped = 0;
                         crate::frontend::lenient::record_published_notes(weak_dt_notes);
                         timing_mark("idle rules fallback: rule-free subset inconsistent");
                         if export_was_active {

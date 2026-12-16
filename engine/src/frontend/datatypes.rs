@@ -4936,6 +4936,21 @@ fn range_cover(an: &str, ar: &DRange, cap: usize) -> Option<Vec<String>> {
     cover.filter(|vals| vals.len() <= cap || matches!(ar, DRange::OneOf(_)))
 }
 
+/// For a value concept `__dt__val__"..."^^<D>` whose datatype `D` is outside
+/// the built-in datatype map (free/unknown datatype), return the canonical
+/// `__dt__...` concept name of `D` itself. Every literal `"l"^^D` denotes a
+/// value of `D`, so `__dt__val__"l"^^D(x) -> __dt__<D>(x)` holds in every model.
+fn opaque_literal_own_range_name(val_concept_name: &str) -> Option<String> {
+    let tok = val_concept_name.strip_prefix("__dt__val__")?;
+    let close = tok.rfind('"')?;
+    let dt = tok[close + 1..].strip_prefix("^^")?;
+    let abs = super::iri::resolve_token_or_self(dt, &super::iri::standard_prefixes());
+    if builtin_datatype_key_abs(abs.as_ref()).is_some() {
+        return None;
+    }
+    Some(format!("__dt__{}", datatype_concept_key_abs(abs.as_ref())))
+}
+
 /// Identity key of a value: for two values that are not opaque,
 /// `val_eq` is `Some(true)` exactly when their keys are equal and
 /// `Some(false)` otherwise. `None` for an opaque value, whose relation to
@@ -5150,6 +5165,22 @@ fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: Singleto
                 Some(true) => out.push(clause([cx(&carrier)], [cx(rn)])),
                 Some(false) => out.push(clause([cx(&carrier), cx(rn)], [])),
                 None => {}
+            }
+        }
+    }
+    let unknown_range_names: BTreeSet<&str> = ranges
+        .iter()
+        .filter(|(_, r)| matches!(r, DRange::Unknown))
+        .map(|(rn, _)| *rn)
+        .collect();
+    if !unknown_range_names.is_empty() {
+        for (n, v) in &values {
+            if matches!(v, Val::Opaque(_)) {
+                if let Some(own) = opaque_literal_own_range_name(n) {
+                    if unknown_range_names.contains(own.as_str()) {
+                        out.push(clause([cx(n)], [cx(&own)]));
+                    }
+                }
             }
         }
     }
@@ -5436,7 +5467,14 @@ pub fn datatype_relation_clauses_mode(
                         DtEntry::Range(bn, br) => match val_in_range(av, br) {
                             Some(true) => out.push(clause([cx(an)], [cx(bn)])),
                             Some(false) => out.push(clause([cx(an), cx(bn)], [])),
-                            None => {}
+                            None => {
+                                if matches!((av, br), (Val::Opaque(_), DRange::Unknown))
+                                    && opaque_literal_own_range_name(an).as_deref()
+                                        == Some(bn.as_str())
+                                {
+                                    out.push(clause([cx(an)], [cx(bn)]));
+                                }
+                            }
                         },
                     }
                 }
@@ -5447,7 +5485,14 @@ pub fn datatype_relation_clauses_mode(
                         DtEntry::Value(bn, bv) => match val_in_range(bv, ar) {
                             Some(true) => out.push(clause([cx(bn)], [cx(an)])),
                             Some(false) => out.push(clause([cx(an), cx(bn)], [])),
-                            None => {}
+                            None => {
+                                if matches!((bv, ar), (Val::Opaque(_), DRange::Unknown))
+                                    && opaque_literal_own_range_name(bn).as_deref()
+                                        == Some(an.as_str())
+                                {
+                                    out.push(clause([cx(bn)], [cx(an)]));
+                                }
+                            }
                         },
                         DtEntry::Range(bn, br) => {
                             match range_subsumed(ar, br) {
@@ -5540,7 +5585,14 @@ pub fn datatype_relation_clauses_mode(
                     DtEntry::Range(en, er) => match val_in_range(fval, er) {
                         Some(true) => out.push(clause([cx(fname)], [cx(en)])),
                         Some(false) => out.push(clause([cx(fname), cx(en)], [])),
-                        None => {}
+                        None => {
+                            if matches!((fval, er), (Val::Opaque(_), DRange::Unknown))
+                                && opaque_literal_own_range_name(fname).as_deref()
+                                    == Some(en.as_str())
+                            {
+                                out.push(clause([cx(fname)], [cx(en)]));
+                            }
+                        }
                     },
                 }
             }
@@ -6967,6 +7019,20 @@ mod decimal_cell_cover_tests {
         assert_eq!(
             range_size(&wide_int),
             Some(200_000_000_000_000_000_000_000_000_000_000_000_001u128)
+        );
+    }
+
+    #[test]
+    fn opaque_free_datatype_literal_implies_its_own_datatype_concept() {
+        use super::*;
+        let _test_env = crate::test_env::read();
+        let val = "__dt__val__\"v1\"^^<http://example.org/custom#myDt>";
+        let dt_range = format!("__dt__{}", datatype_concept_key_abs("http://example.org/custom#myDt"));
+        let names: BTreeSet<String> = [val.to_string(), dt_range.clone()].into_iter().collect();
+        let clauses = datatype_relation_clauses(&names, 8);
+        assert!(
+            clauses.contains(&clause([cx(val)], [cx(&dt_range)])),
+            "literal of unknown datatype must imply its own datatype concept: {clauses:?}"
         );
     }
 }

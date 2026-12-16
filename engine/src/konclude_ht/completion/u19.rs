@@ -2528,17 +2528,19 @@ mod tests {
     use super::super::super::model::op::{CCALL, CCATOM, CCATMOST, CCSOME};
     use super::super::super::model::role::Role;
     use super::super::super::model::substrate::{Id, INVALID};
-    use super::super::super::process::concept_descriptor::ConceptDescriptor;
     use super::super::super::process::edge::IndividualLinkEdge;
-    use super::super::super::process::label_set::ReapplyConceptLabelSet;
     use super::super::super::process::node::{IndividualProcessNode, IndividualType};
     use super::super::super::process::reapply_sat::IndividualNodeBlockingTestData;
+    use super::super::super::process::descriptor::ConceptDescriptor;
+    use super::super::super::process::satellites::ReapplyConceptLabelSet;
     use super::super::super::process::{ConDescId, LabelSetId, NodeId, TrackPointId};
     use super::BlockingAlternativeDataHandle;
 
     fn make_label_set(ctx: &mut CalculationAlgorithmContextBase, descs: &[ConDescId]) -> LabelSetId {
         let mut set = ReapplyConceptLabelSet::new(INVALID);
+        let mut prev = ConDescId::NONE;
         for &d in descs {
+            ctx.process_context_mut().con_desc_mut(d).set_next(prev);
             set.insert_concept_get_clash_in_context(
                 ctx.process_context(),
                 ctx.ontology_arenas(),
@@ -2548,6 +2550,7 @@ mod tests {
                 None,
                 None,
             );
+            prev = d;
         }
         ctx.process_context_mut().alloc_label_set(set)
     }
@@ -2614,7 +2617,7 @@ mod tests {
         ctx.process_context_mut().node_mut(test_indi).use_reapply_con_label_set = ls_with_a;
         ctx.process_context_mut().node_mut(blocking_indi).use_reapply_con_label_set = ls_empty;
 
-        let mut alt = BlockingAlternativeDataHandle::default();
+        let mut alt: BlockingAlternativeDataHandle = Id::NONE;
         assert!(
             !algo.is_label_concept_sub_set_blocking(
                 test_indi,
@@ -2642,7 +2645,7 @@ mod tests {
         let _test_env = crate::test_env::read();
         let mut algo = CompletionTaskHandleAlgorithm::new();
         algo.conf_sub_set_blocking = true;
-        algo.conf_optimized_blocking = false;
+        algo.conf_optimized_sub_set_blocking = false;
         let mut ctx = CalculationAlgorithmContextBase::new();
 
         let mut c_a = Concept::new();
@@ -2685,7 +2688,7 @@ mod tests {
         bdata.set_blocking_individual_node(desc);
         let bdata_id = ctx.process_context_mut().alloc_blocking_test_data(bdata);
         let mut out_blocker: NodeId = Id::NONE;
-        let mut alt = BlockingAlternativeDataHandle::default();
+        let mut alt: BlockingAlternativeDataHandle = Id::NONE;
         assert!(
             !algo.continue_individual_node_block(indi, bdata_id, &mut out_blocker, &mut alt, &mut ctx),
             "M6: continue_individual_node_block must refuse blocking indi by its own descendant"

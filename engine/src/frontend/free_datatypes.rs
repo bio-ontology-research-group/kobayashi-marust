@@ -50,7 +50,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::parse::{glue_literal_resolved, strip_annotations};
+use super::parse::{glue_literal, glue_literal_resolved, strip_annotations};
 use super::sexpr::{tokens, Node, Parser};
 
 pub(super) fn is_owl2_datatype(iri: &str) -> bool {
@@ -573,6 +573,16 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             }
         }
     }
+    // A datatype is replaced only when all its range occurrences weaken.
+    // Compute this before rewriting assertions: when `D` has a non-weakening
+    // range occurrence (e.g., `DataSomeValuesFrom(p D) <= B` or
+    // `DataAllValuesFrom(p DataComplementOf(D))`), rewriting
+    // `DataPropertyAssertion(p a "l"^^D)` to `rdfs:Literal` would lose the
+    // entailment `a : DataSomeValuesFrom(p D)`.
+    let mut all_weakening: BTreeMap<String, bool> = BTreeMap::new();
+    for occurrence in &walk.occurrences {
+        *all_weakening.entry(occurrence.iri.clone()).or_insert(true) &= occurrence.weakening;
+    }
     for axiom in &axioms {
         let Node::List(kind @ ("DataPropertyAssertion" | "NegativeDataPropertyAssertion"), raw) = axiom else { continue };
         let args = strip_annotations(raw);
@@ -595,16 +605,30 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             walk.fix(args.first());
             continue;
         }
-        if *kind == "NegativeDataPropertyAssertion" && top_super_props.contains(&prop_iri) {
+        let dt_non_weakening = all_weakening.get(&iri) == Some(&false);
+        if *kind == "NegativeDataPropertyAssertion"
+            && (top_super_props.contains(&prop_iri) || dt_non_weakening)
+        {
             walk.fix(args.first());
             continue;
         }
         let start = walk.offset(kind);
         let Some(end) = walk.list_end(start, kind) else { walk.fix(args.first()); continue };
+        let raw_datatype = glue_literal(&args, 2)
+            .and_then(|(raw_lit, _)| {
+                let c = raw_lit.rfind('"')?;
+                raw_lit[c + 1..].strip_prefix("^^").map(|s| s.to_string())
+            })
+            .unwrap_or_else(|| datatype.to_string());
         values += 1;
-        value_types.insert(datatype.to_string());
+        value_types.insert(raw_datatype);
         let replacement = if *kind == "DataPropertyAssertion" {
-            format!("ClassAssertion(DataSomeValuesFrom({property} rdfs:Literal) {individual})")
+            if dt_non_weakening {
+                walk.fix(args.first());
+                format!("ClassAssertion(DataSomeValuesFrom({property} <{iri}>) {individual})")
+            } else {
+                format!("ClassAssertion(DataSomeValuesFrom({property} rdfs:Literal) {individual})")
+            }
         } else if individual.starts_with("_:") {
             String::new()
         } else {
@@ -614,11 +638,6 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     if walk.bail {
         return None;
-    }
-    // A datatype is replaced only when all its range occurrences weaken.
-    let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
-    for occurrence in &walk.occurrences {
-        *all_weakening.entry(occurrence.iri.as_str()).or_insert(true) &= occurrence.weakening;
     }
     let mut ranges = 0usize;
     for occurrence in &walk.occurrences {
@@ -921,5 +940,34 @@ mod tests {
             let (out, _) = rewritten(source);
             assert!(out.is_none(), "must not relax {source}: {out:?}");
         }
+    }
+
+    #[test]
+    fn non_weakening_unknown_datatype_assertion_keeps_datatype_membership() {
+        let (out, _) = rewritten(
+            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             SubClassOf(DataSomeValuesFrom(:p xsd:date) :B) \
+             ClassAssertion(ObjectComplementOf(:B) :a)",
+        );
+        let out = out.expect("unique assertion on non-weakening unknown datatype rewrites to existential over that datatype");
+        assert!(
+            out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2001/XMLSchema#date>) :a)"),
+            "must preserve xsd:date membership instead of weakening to rdfs:Literal: {out}"
+        );
+        assert!(
+            !out.contains("DataSomeValuesFrom(:p rdfs:Literal)"),
+            "must not weaken non-weakening unknown datatype assertion to rdfs:Literal: {out}"
+        );
+
+        let (out_c, _) = rewritten(
+            "ClassAssertion(:A :a) \
+             SubClassOf(:A DataAllValuesFrom(:p DataComplementOf(xsd:date))) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)",
+        );
+        let out_c = out_c.expect("complement of unknown datatype is non-weakening");
+        assert!(
+            out_c.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2001/XMLSchema#date>) :a)"),
+            "{out_c}"
+        );
     }
 }
