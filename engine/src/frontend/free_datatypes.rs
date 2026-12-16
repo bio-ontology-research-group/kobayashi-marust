@@ -14,10 +14,11 @@
 //!
 //! Values. `DataPropertyAssertion(p a "l"^^D)` says that `a` has the unknown
 //! value of the literal as a `p`-value. Where the literal occurs in no other
-//! axiom this is exactly `a : DataSomeValuesFrom(p rdfs:Literal)`, and a
-//! negative assertion says nothing. Where the literal occurs in several
-//! assertions, the rewrite is the same and a note says that the shared value
-//! is not used; this can only lose consequences. Literals inside class
+//! axiom (matching by resolved datatype IRI, not spelling) this is exactly
+//! `a : DataSomeValuesFrom(p rdfs:Literal)`, and a negative assertion says
+//! nothing unless `p` transitively contains `owl:topDataProperty`. Where the
+//! literal occurs in more than one axiom, all of its occurrences stay untouched
+//! so value equalities and clashes are preserved exactly. Literals inside class
 //! expressions, keys and rules are left alone, and so is every assertion of a
 //! source with a key or with a rule that reads data values.
 //!
@@ -49,10 +50,10 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::parse::{glue_literal, strip_annotations};
+use super::parse::{glue_literal_resolved, strip_annotations};
 use super::sexpr::{tokens, Node, Parser};
 
-fn owl2_datatype(iri: &str) -> bool {
+pub(super) fn is_owl2_datatype(iri: &str) -> bool {
     if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
         return matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN"
             | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger" | "positiveInteger"
@@ -65,6 +66,10 @@ fn owl2_datatype(iri: &str) -> bool {
         | "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral"
         | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
         | "http://www.w3.org/2000/01/rdf-schema#Literal")
+}
+
+fn owl2_datatype(iri: &str) -> bool {
+    is_owl2_datatype(iri)
 }
 
 pub(super) struct Names {
@@ -512,19 +517,24 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         Node::List("DLSafeRule", _) => reads(axiom),
         _ => false,
     });
-    // Literals of unknown datatypes: how often each occurs, outside annotations.
+    // Literals of unknown datatypes: how often each occurs, outside annotations,
+    // keyed by resolved literal spelling so prefix and full-IRI spellings unify.
     let mut literal_uses: HashMap<String, usize> = HashMap::new();
-    fn count<'a>(node: &Node<'a>, uses: &mut HashMap<String, usize>) {
+    fn count<'a>(
+        node: &Node<'a>,
+        prefixes: &BTreeMap<String, String>,
+        uses: &mut HashMap<String, usize>,
+    ) {
         let Node::List(kind, raw) = node else { return };
         if matches!(*kind, "Annotation" | "AnnotationAssertion") { return; }
         let args = strip_annotations(raw);
         let mut i = 0;
         while i < args.len() {
-            if let Some((literal, used)) = glue_literal(&args, i) {
+            if let Some((literal, used)) = glue_literal_resolved(&args, i, prefixes) {
                 *uses.entry(literal).or_default() += 1;
                 i += used;
             } else {
-                count(args[i], uses);
+                count(args[i], prefixes, uses);
                 i += 1;
             }
         }
@@ -534,14 +544,12 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut above: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut values = 0usize;
     let mut value_types: BTreeSet<String> = BTreeSet::new();
-    let mut shared = 0usize;
     for axiom in &axioms {
-        count(axiom, &mut literal_uses);
+        count(axiom, &walk.names.prefixes, &mut literal_uses);
     }
     for axiom in &axioms {
         walk.axiom(axiom);
         if let Node::List(kind @ ("SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"), raw) = axiom {
-            let _ = kind;
             let members: Vec<String> = strip_annotations(raw).iter()
                 .filter_map(|n| n.as_atom()).filter_map(|t| walk.names.full(t)).collect();
             for pair in members.windows(2) {
@@ -552,26 +560,55 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
                 if *kind == "EquivalentDataProperties" { above.entry(pair[1].clone()).or_default().push(pair[0].clone()); }
             }
         }
+    }
+    // Data properties that transitively contain `owl:topDataProperty`: every
+    // negative assertion on them is unsatisfiable regardless of literal sharing.
+    const TOP_DATA_PROP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+    let mut top_super_props: BTreeSet<String> = BTreeSet::from([TOP_DATA_PROP.to_string()]);
+    let mut todo_top: Vec<String> = vec![TOP_DATA_PROP.to_string()];
+    while let Some(prop) = todo_top.pop() {
+        for sup in above.get(&prop).into_iter().flatten() {
+            if top_super_props.insert(sup.clone()) {
+                todo_top.push(sup.clone());
+            }
+        }
+    }
+    for axiom in &axioms {
         let Node::List(kind @ ("DataPropertyAssertion" | "NegativeDataPropertyAssertion"), raw) = axiom else { continue };
         let args = strip_annotations(raw);
         if reads_values { walk.fix(args.first()); continue; }
         let (Some(property), Some(individual)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
             else { walk.fix(args.first()); continue };
-        let Some((literal, used)) = glue_literal(&args, 2) else { walk.fix(args.first()); continue };
+        let Some(prop_iri) = walk.names.full(property) else { walk.fix(args.first()); continue };
+        let Some((literal, used)) = glue_literal_resolved(&args, 2, &walk.names.prefixes)
+            else { walk.fix(args.first()); continue };
         if args.len() != 2 + used { walk.fix(args.first()); continue; }
         let Some(close) = literal.rfind('"') else { walk.fix(args.first()); continue };
         let Some(datatype) = literal[close + 1..].strip_prefix("^^") else { walk.fix(args.first()); continue };
         let Some(iri) = walk.names.full(datatype) else { walk.fix(args.first()); continue };
         if owl2_datatype(&iri) || walk.defined.contains(&iri) { walk.fix(args.first()); continue; }
+        // Never rewrite a shared literal: two occurrences denote the same
+        // value, so replacing assertions with existential/empty axioms can
+        // lose clashes (e.g., positive vs negative assertion or disjoint
+        // data properties on the same literal).
+        if literal_uses.get(&literal).copied().unwrap_or(0) > 1 {
+            walk.fix(args.first());
+            continue;
+        }
+        if *kind == "NegativeDataPropertyAssertion" && top_super_props.contains(&prop_iri) {
+            walk.fix(args.first());
+            continue;
+        }
         let start = walk.offset(kind);
         let Some(end) = walk.list_end(start, kind) else { walk.fix(args.first()); continue };
         values += 1;
         value_types.insert(datatype.to_string());
-        if literal_uses.get(&literal).copied().unwrap_or(0) > 1 { shared += 1; }
         let replacement = if *kind == "DataPropertyAssertion" {
             format!("ClassAssertion(DataSomeValuesFrom({property} rdfs:Literal) {individual})")
-        } else {
+        } else if individual.starts_with("_:") {
             String::new()
+        } else {
+            format!("Declaration(NamedIndividual({individual}))")
         };
         edits.push((start, end, replacement));
     }
@@ -699,12 +736,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     out.push_str(&text[copied..]);
     if values > 0 {
         let types: Vec<String> = value_types.into_iter().take(4).collect();
-        let mut note = format!(
+        let note = format!(
             "read {values} data property assertion(s) with a value of a datatype outside OWL 2 ({}) as an unknown value",
             types.join(", "));
-        if shared > 0 {
-            note.push_str(&format!("; {shared} of them share their value with another axiom, which is not used"));
-        }
         notes.push(note);
     }
     if std::env::var_os("KM_TIMING").is_some() {
@@ -768,9 +802,21 @@ mod tests {
         assert!(!out.contains(":mine"), "{out}");
         assert_eq!(notes.len(), 1);
         assert!(!notes[0].contains("share"), "{notes:?}");
-        let (_, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+        // Shared literals (same spelling or prefix vs full-IRI spelling) stay untouched.
+        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)");
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+        assert!(out.is_none(), "shared same-spelling literal must stay: {out:?}");
+        assert!(notes.is_empty(), "{notes:?}");
+        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+            NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)");
+        assert!(out.is_none(), "shared mixed-spelling literal must stay: {out:?}");
+        assert!(notes.is_empty(), "{notes:?}");
+        // Unique NegativeDataPropertyAssertion on owl:topDataProperty or a super-property stays.
+        let (out, _) = rewritten("NegativeDataPropertyAssertion(owl:topDataProperty :a \"x\"^^:mine)");
+        assert!(out.is_none(), "negative assertion on topDataProperty must stay: {out:?}");
+        let (out, _) = rewritten("SubDataPropertyOf(owl:topDataProperty :p) \
+            NegativeDataPropertyAssertion(:p :a \"x\"^^:mine)");
+        assert!(out.is_none(), "negative assertion on super-property of topDataProperty must stay: {out:?}");
     }
 
     #[test]

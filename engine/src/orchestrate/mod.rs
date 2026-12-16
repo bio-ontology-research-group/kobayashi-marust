@@ -3465,14 +3465,12 @@ fn classify_with_evidence_inner(
                     if let Some(plain) =
                         crate::frontend::free_datatypes::encode(&src, &mut notes)
                     {
-                        if !notes.iter().any(|n| n.contains("share their value")) {
-                            src = plain;
-                            removed = true;
-                            dt_notes = notes;
-                            if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
-                                if let Some(plain) = crate::frontend::idle_data_properties::value_blind(&src) {
-                                    src = plain;
-                                }
+                        src = plain;
+                        removed = true;
+                        dt_notes = notes;
+                        if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                            if let Some(plain) = crate::frontend::idle_data_properties::value_blind(&src) {
+                                src = plain;
                             }
                         }
                     }
@@ -3688,16 +3686,14 @@ fn classify_with_evidence_inner(
                         if let Some(plain) =
                             crate::frontend::free_datatypes::encode(&src, &mut notes)
                         {
-                            if !notes.iter().any(|n| n.contains("share their value")) {
-                                src = plain;
-                                removed = true;
-                                dt_notes = notes;
-                                if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
-                                    if let Some(plain) =
-                                        crate::frontend::idle_data_properties::value_blind(&src)
-                                    {
-                                        src = plain;
-                                    }
+                            src = plain;
+                            removed = true;
+                            dt_notes = notes;
+                            if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                                if let Some(plain) =
+                                    crate::frontend::idle_data_properties::value_blind(&src)
+                                {
+                                    src = plain;
                                 }
                             }
                         }

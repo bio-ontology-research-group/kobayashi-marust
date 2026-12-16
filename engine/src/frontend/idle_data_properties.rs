@@ -498,9 +498,11 @@ pub fn value_blind(text: &str) -> Option<String> {
     }
     let base = text.as_ptr() as usize;
     let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
+    let mut defined_datatypes: BTreeSet<String> = BTreeSet::new();
     let mut linked: Vec<Vec<String>> = Vec::new();
-    // (start, property IRI, replacement)
-    let mut assertions: Vec<(usize, String, String)> = Vec::new();
+    let allow_free_datatypes = super::conformance::unknown_datatypes_free();
+    // (start, property IRI, replacement, optional unknown-datatype IRI to verify not defined)
+    let mut assertions: Vec<(usize, String, String, Option<String>)> = Vec::new();
     fn walk(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) {
         let is_literal = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t)).as_deref() == Some(LITERAL);
         match node {
@@ -525,23 +527,49 @@ pub fn value_blind(text: &str) -> Option<String> {
                     "Import" => return None,
                     "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
                     | "AnnotationPropertyRange" | "Annotation" => continue,
+                    "DatatypeDefinition" => {
+                        if let Some(dt) = name(0) {
+                            defined_datatypes.insert(dt);
+                        }
+                    }
                     "DataPropertyAssertion" => {
                         if let (Some(p), Some(property), Some(individual)) =
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
                         {
                             if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
-                                let string = literal.rfind('"').is_some_and(|close| {
+                                let (admitted, free_dt) = literal.rfind('"').map_or((false, None), |close| {
                                     let rest = &literal[close + 1..];
-                                    rest.is_empty()
+                                    if rest.is_empty()
                                         || (rest.len() > 1 && rest.starts_with('@')
                                             && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-                                        || rest.strip_prefix("^^").and_then(|d| names.full(d)).is_some_and(|d| matches!(d.as_str(),
-                                            "http://www.w3.org/2001/XMLSchema#string" | "http://www.w3.org/2001/XMLSchema#anyURI"))
+                                    {
+                                        (true, None)
+                                    } else if let Some(d) = rest.strip_prefix("^^").and_then(|d| names.full(d)) {
+                                        if matches!(
+                                            d.as_str(),
+                                            "http://www.w3.org/2001/XMLSchema#string"
+                                                | "http://www.w3.org/2001/XMLSchema#anyURI"
+                                        ) {
+                                            (true, None)
+                                        } else if allow_free_datatypes
+                                            && !super::free_datatypes::is_owl2_datatype(&d)
+                                        {
+                                            (true, Some(d))
+                                        } else {
+                                            (false, None)
+                                        }
+                                    } else {
+                                        (false, None)
+                                    }
                                 });
                                 if args.len() == 2 + used {
-                                    if string && raw.len() == args.len() {
-                                        assertions.push((kind.as_ptr() as usize - base, p,
-                                            format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
+                                    if admitted && raw.len() == args.len() {
+                                        assertions.push((
+                                            kind.as_ptr() as usize - base,
+                                            p,
+                                            format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})"),
+                                            free_dt,
+                                        ));
                                     }
                                     continue;
                                 }
@@ -590,8 +618,9 @@ pub fn value_blind(text: &str) -> Option<String> {
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut count = 0usize;
-    for (start, property, replacement) in &assertions {
+    for (start, property, replacement, free_dt) in &assertions {
         if killed.contains(property) { continue; }
+        if free_dt.as_ref().is_some_and(|dt| defined_datatypes.contains(dt)) { continue; }
         let mut depth = 0usize;
         let mut end = None;
         for token in tokens(&text[start + "DataPropertyAssertion".len()..]) {
@@ -1201,6 +1230,32 @@ mod tests {
             "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x))))",
         ] {
             assert!(blind(&format!("DataPropertyAssertion(:p :a \"x\") {rest}")).is_none(), "{rest}");
+        }
+    }
+
+    #[test]
+    fn value_blind_rewrites_unknown_datatypes_only_in_free_mode() {
+        let shared = "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+                      DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)";
+        {
+            let _free = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
+            assert!(blind(shared).is_none(), "strict mode must not rewrite xsd:date");
+        }
+        {
+            let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
+            let out = blind(shared).expect("free mode rewrites shared xsd:date on value-blind property");
+            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
+            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
+            // Negative assertion kills `:p` so clashes remain untouched.
+            assert!(
+                blind(&format!("{shared} NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)")).is_none(),
+                "negative assertion must kill value-blind rewrite"
+            );
+            // Defined datatype is not a free unknown datatype.
+            assert!(
+                blind("DatatypeDefinition(:myDt xsd:integer) DataPropertyAssertion(:p :a \"1\"^^:myDt)").is_none(),
+                "defined datatype must not be rewritten by value_blind"
+            );
         }
     }
 

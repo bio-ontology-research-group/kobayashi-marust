@@ -863,6 +863,14 @@ fn rewrite_source_uncached(
         }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
+            if !skip_opt {
+                if let Some(blind) = super::idle_data_properties::value_blind(&working) {
+                    working = Cow::Owned(blind);
+                    removed_data_or_enums = true;
+                    opt_rewrites_applied = true;
+                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                }
+            }
         }
         if !skip_opt {
             if let Some(cleaned) = drop_top_object_property_tautologies(&working, &prefixes) {
