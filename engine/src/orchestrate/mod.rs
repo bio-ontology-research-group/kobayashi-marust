@@ -3443,6 +3443,36 @@ fn classify_with_evidence_inner(
                 break;
             }
             tried = Some(rule_free.clone());
+            let apply_rule_free_data = crate::frontend::lenient::enabled()
+                && crate::frontend::conformance::tolerate::full_repair();
+            let (rule_free, rule_free_removed) = if apply_rule_free_data {
+                let mut src = rule_free;
+                let mut removed = false;
+                if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                    if let Some(plain) = crate::frontend::idle_data_properties::encode(&src) {
+                        src = plain;
+                        removed = true;
+                    }
+                    if let Some(plain) = crate::frontend::idle_data_properties::value_blind(&src) {
+                        src = plain;
+                        removed = true;
+                    }
+                }
+                if crate::frontend::conformance::unknown_datatypes_free() {
+                    let mut dt_notes = Vec::new();
+                    if let Some(plain) =
+                        crate::frontend::free_datatypes::encode(&src, &mut dt_notes)
+                    {
+                        if !dt_notes.iter().any(|n| n.contains("share their value")) {
+                            src = plain;
+                            removed = true;
+                        }
+                    }
+                }
+                (src, removed)
+            } else {
+                (rule_free, false)
+            };
             let rewritten = tmpfile::TempPath::new("-idle-rules.ofn");
             if let Some(copy) = std::env::var_os("KM_IDLE_RULE_DUMP") {
                 std::fs::write(copy, &rule_free)?;
@@ -3458,6 +3488,9 @@ fn classify_with_evidence_inner(
             let attempt = {
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
                 std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+                if rule_free_removed {
+                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                }
                 classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
             };
             if export_was_active {
@@ -3599,14 +3632,41 @@ fn classify_with_evidence_inner(
                 let zero_named_individuals = weak_src == strong0_src;
                 let apply_closed_enums = crate::frontend::lenient::enabled()
                     && crate::frontend::conformance::tolerate::full_repair();
-                let (weak_src, weak_closed_removed) = if apply_closed_enums {
-                    match crate::frontend::closed_enumerations::encode(&weak_src) {
-                        Some(plain) => (plain, true),
-                        None => (weak_src, false),
+                let apply_rule_free_lenient = |mut src: String| -> (String, bool) {
+                    if !apply_closed_enums {
+                        return (src, false);
                     }
-                } else {
-                    (weak_src, false)
+                    let mut removed = false;
+                    if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                        if let Some(plain) = crate::frontend::idle_data_properties::encode(&src) {
+                            src = plain;
+                            removed = true;
+                        }
+                        if let Some(plain) =
+                            crate::frontend::idle_data_properties::value_blind(&src)
+                        {
+                            src = plain;
+                            removed = true;
+                        }
+                        if let Some(plain) = crate::frontend::closed_enumerations::encode(&src) {
+                            src = plain;
+                            removed = true;
+                        }
+                    }
+                    if crate::frontend::conformance::unknown_datatypes_free() {
+                        let mut dt_notes = Vec::new();
+                        if let Some(plain) =
+                            crate::frontend::free_datatypes::encode(&src, &mut dt_notes)
+                        {
+                            if !dt_notes.iter().any(|n| n.contains("share their value")) {
+                                src = plain;
+                                removed = true;
+                            }
+                        }
+                    }
+                    (src, removed)
                 };
+                let (weak_src, weak_closed_removed) = apply_rule_free_lenient(weak_src);
                 let weak_counters = PublicationCounters::capture();
                 let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
                 std::fs::write(weak_file.path(), &weak_src)?;
@@ -3660,14 +3720,8 @@ fn classify_with_evidence_inner(
                                 break;
                             }
                             tried_strong = Some(strong_src.clone());
-                            let (strong_src, strong_closed_removed) = if apply_closed_enums {
-                                match crate::frontend::closed_enumerations::encode(&strong_src) {
-                                    Some(plain) => (plain, true),
-                                    None => (strong_src, false),
-                                }
-                            } else {
-                                (strong_src, false)
-                            };
+                            let (strong_src, strong_closed_removed) =
+                                apply_rule_free_lenient(strong_src);
                             let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
                             std::fs::write(strong_file.path(), &strong_src)?;
                             let _trusted_strong = TrustedRewrite::register(strong_file.path());

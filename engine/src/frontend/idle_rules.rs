@@ -87,15 +87,16 @@ fn record_named_individual(
     token: &str,
     key: &impl Fn(&str) -> String,
     individuals: &mut BTreeMap<String, String>,
-) {
+) -> bool {
     if token.starts_with("_:") || token.starts_with('"') {
-        return;
+        return false;
     }
     let full = key(token);
     if super::lenient::is_tracked_skolem_anon_iri(&full) {
-        return;
+        return false;
     }
     individuals.entry(full).or_insert_with(|| token.to_string());
+    true
 }
 
 fn is_valid_rule_ind_term(
@@ -364,6 +365,7 @@ fn encode_impl(
     let mut rules: Vec<(usize, usize)> = Vec::new();
     let mut candidates: Vec<Vec<Candidate>> = Vec::new();
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
+    let mut named_asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
     let mut self_loop_properties: BTreeSet<String> = BTreeSet::new();
     let mut symmetric_properties: BTreeSet<String> = BTreeSet::new();
@@ -372,6 +374,7 @@ fn encode_impl(
     let mut unary_inclusions: Vec<(String, String)> = Vec::new();
     let mut oriented_chains: Vec<(Vec<(String, bool)>, String)> = Vec::new();
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
+    let mut named_asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut enumerated_classes: Vec<(String, Vec<String>)> = Vec::new();
     let end = loop {
@@ -612,6 +615,7 @@ fn encode_impl(
                     if !allow_general_nominals { return None; }
                     let sup = property_key(args[1])?;
                     asserted_properties.insert(sup.clone());
+                    named_asserted_properties.insert(sup.clone());
                     self_loop_properties.insert(sup);
                 } else {
                     let sup = property_key(args[1])?;
@@ -653,6 +657,7 @@ fn encode_impl(
                 for sup in &keys {
                     if has_top && sup != TOP {
                         asserted_properties.insert(sup.clone());
+                        named_asserted_properties.insert(sup.clone());
                         self_loop_properties.insert(sup.clone());
                     }
                     inclusions.push((keys.clone(), sup.clone()));
@@ -671,6 +676,7 @@ fn encode_impl(
                 if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 let p = property_key(args[0])?;
                 asserted_properties.insert(p.clone());
+                named_asserted_properties.insert(p.clone());
                 self_loop_properties.insert(p);
             }
             "SymmetricObjectProperty" => {
@@ -735,19 +741,31 @@ fn encode_impl(
                     return None;
                 }
                 let tok = args[1].as_atom()?;
-                record_named_individual(tok, &key, &mut individuals);
-                asserted_classes.extend(args[0].as_atom().map(key));
+                let is_named = record_named_individual(tok, &key, &mut individuals);
+                if let Some(cls_key) = args[0].as_atom().map(key) {
+                    if is_named {
+                        named_asserted_classes.insert(cls_key.clone());
+                    }
+                    asserted_classes.insert(cls_key);
+                }
             }
             "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
                 if args.len() != 3 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
                     return None;
                 }
+                let mut all_named = true;
                 for a in &args[1..] {
                     let tok = a.as_atom()?;
-                    record_named_individual(tok, &key, &mut individuals);
+                    if !record_named_individual(tok, &key, &mut individuals) {
+                        all_named = false;
+                    }
                 }
                 if *kind == "ObjectPropertyAssertion" {
-                    asserted_properties.insert(property_key(args[0])?);
+                    let pk = property_key(args[0])?;
+                    if all_named {
+                        named_asserted_properties.insert(pk.clone());
+                    }
+                    asserted_properties.insert(pk);
                 }
             }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
@@ -813,9 +831,33 @@ fn encode_impl(
         }
         if asserted_properties.len() == before { break; }
     }
+    // Exact closure of properties provably entailed between named individuals
+    // in `N_I(O)` via unary role inclusions, equivalences, inverses,
+    // reflexivity, or `owl:topObjectProperty` (never multi-step chains, which
+    // need not connect). Any choice of a class in `named_asserted_classes` or
+    // property in `named_asserted_properties` when `N_I(O)` is non-empty makes
+    // `S` trivially inconsistent (`N(a) ∧ C(a) ∧ N ⊑ ¬C` or
+    // `N(a) ∧ p(a,b) ∧ N(b) ∧ N ⊑ ∀p.¬N`).
+    loop {
+        let before = named_asserted_properties.len();
+        for (sub, sup) in &unary_inclusions {
+            if named_asserted_properties.contains(sub) {
+                named_asserted_properties.insert(sup.clone());
+            }
+        }
+        if named_asserted_properties.len() == before { break; }
+    }
     let mut properties: BTreeSet<String> = BTreeSet::new();
     let mut classes: BTreeSet<String> = BTreeSet::new();
     for of_rule in &candidates {
+        let trivially_contradicted = |c: &Candidate| {
+            !individuals.is_empty()
+                && if c.property {
+                    named_asserted_properties.contains(&c.key)
+                } else {
+                    named_asserted_classes.contains(&c.key)
+                }
+        };
         let clean_property = || {
             of_rule.iter().find(|c| {
                 c.property
@@ -825,12 +867,13 @@ fn encode_impl(
         };
         let free_property = || of_rule.iter().find(|c| c.property && !asserted_properties.contains(&c.key));
         let free_class = || of_rule.iter().find(|c| !c.property && !asserted_classes.contains(&c.key));
+        let viable = || of_rule.iter().find(|c| !trivially_contradicted(c));
         let chosen = if prefer_classes {
             free_class().or_else(clean_property).or_else(free_property)
         } else {
             clean_property().or_else(free_class).or_else(free_property)
         }
-        .unwrap_or(&of_rule[0]);
+        .or_else(viable)?;
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
     }
     let mut strong = String::with_capacity(text.len());
@@ -1038,5 +1081,56 @@ mod tests {
         assert_eq!(fresh.as_deref(), Some("urn:km:internal:idle-rules-1#Unrelated"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules#Unrelated>))"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules-1#Unrelated>))"));
+    }
+
+    #[test]
+    fn declines_when_all_rule_body_predicates_are_asserted_on_named_individuals() {
+        // Every body predicate of the rule is asserted on named individuals,
+        // so any blocking axiom on `N` would make `S` trivially inconsistent.
+        let asserted_cls = ontology(
+            "ClassAssertion(:C :a)\n\
+             SubClassOf(:X ObjectHasValue(:h :a))\n\
+             DLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
+        );
+        assert!(encode_sandwich(&asserted_cls, false).is_none());
+        assert!(encode_sandwich(&asserted_cls, true).is_none());
+
+        // Same via unary super-property closure of an asserted named-individual
+        // object property assertion.
+        let asserted_prop = ontology(
+            "ObjectPropertyAssertion(:r :a :b)\n\
+             SubObjectPropertyOf(:r :s)\n\
+             SubClassOf(:X ObjectHasValue(:h :a))\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:s Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
+        );
+        assert!(encode_sandwich(&asserted_prop, false).is_none());
+
+        // Reflexive property with a named individual also guarantees `p(a,a)`.
+        let refl_only = ontology(
+            "ReflexiveObjectProperty(:p)\n\
+             ClassAssertion(:E :a)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
+        );
+        assert!(encode(&refl_only).is_none());
+        assert!(encode_sandwich(&refl_only, false).is_none());
+
+        // Anonymous-individual assertions do NOT force a contradiction on `N`,
+        // so the encoding still succeeds.
+        let anon_only = ontology(
+            "Declaration(NamedIndividual(:a))\n\
+             ClassAssertion(:C _:b1)\n\
+             DLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
+        );
+        assert!(encode(&anon_only).is_some());
+
+        // Multi-step property chains need not connect named endpoints, so
+        // `p o q <= r` with `p(a,b)` and `q(c,d)` must NOT cause a decline.
+        let chain_prop = ontology(
+            "ObjectPropertyAssertion(:p :a :b)\n\
+             ObjectPropertyAssertion(:q :c :d)\n\
+             SubObjectPropertyOf(ObjectPropertyChain(:p :q) :r)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
+        );
+        assert!(encode(&chain_prop).is_some());
     }
 }
