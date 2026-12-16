@@ -795,4 +795,227 @@ Ontology(
             "w3_soundness_control [{label}] UNSOUND Q_u <= Q_t1: {subs3:?}"
         );
     }
+
+    // Equivalent recursive sub-role under a symmetric super-role (`w3_equiv_subrole`):
+    // `t0 ≡ t0_eq`, `t0 ∘ r0 ⊑ t0`, `t0_eq ⊑ t1`, `Symmetric(t1)` (valid OWL 2 DL
+    // regular hierarchy). `Q_eq ≡ ∃t0_eq.∃r0.∃r0.C` must be subsumed by
+    // `Q_t1 ≡ ∃t1⁻.C`, while `Q_u ≡ ∃u.∃r0.C` with `u ⊑ t1` must NOT be subsumed
+    // by `Q_t1`. (Unit test `automata_test::struct_equiv_subrole_chain_is_recursive_traversal_critical`
+    // directly exercises non-identical equivalent roles inside the chain head/tail.)
+    let w3_equiv_subrole = format!(
+        "{p}Ontology(
+  Declaration(Class(:C))
+  Declaration(Class(:Q_eq))
+  Declaration(Class(:Q_u))
+  Declaration(Class(:Q_t1))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:t0))
+  Declaration(ObjectProperty(:t0_eq))
+  Declaration(ObjectProperty(:u))
+  Declaration(ObjectProperty(:t1))
+  EquivalentObjectProperties(:t0 :t0_eq)
+  SubObjectPropertyOf(ObjectPropertyChain(:t0 :r0) :t0)
+  SymmetricObjectProperty(:t1)
+  SubObjectPropertyOf(:t0_eq :t1)
+  SubObjectPropertyOf(:u :t1)
+  EquivalentClasses(:Q_eq ObjectSomeValuesFrom(:t0_eq ObjectSomeValuesFrom(:r0 ObjectSomeValuesFrom(:r0 :C))))
+  EquivalentClasses(:Q_u ObjectSomeValuesFrom(:u ObjectSomeValuesFrom(:r0 :C)))
+  EquivalentClasses(:Q_t1 ObjectSomeValuesFrom(ObjectInverseOf(:t1) :C))
+)"
+    );
+    for (label, args, env) in mode_configs {
+        let out = run_km_src("w3_equiv_subrole", &w3_equiv_subrole, args, env);
+        assert_eq!(out["consistent"], true, "w3_equiv_subrole [{label}]");
+        assert_eq!(out["dropped"], 0, "w3_equiv_subrole [{label}]");
+        let subs = sub_set(&out);
+        assert!(
+            subs.contains(&(
+                "http://example.org/a55/Q_eq".to_string(),
+                "http://example.org/a55/Q_t1".to_string(),
+            )),
+            "w3_equiv_subrole [{label}] missing Q_eq <= Q_t1: {subs:?}"
+        );
+        assert!(
+            !subs.contains(&(
+                "http://example.org/a55/Q_u".to_string(),
+                "http://example.org/a55/Q_t1".to_string(),
+            )),
+            "w3_equiv_subrole [{label}] UNSOUND Q_u <= Q_t1: {subs:?}"
+        );
+    }
+}
+
+#[test]
+fn older_01_02_and_phantom_neighbour_regression() {
+    // OLDER-1: 11-axiom pure OWL 2 DL witness (`older_01_08648_noret_self_unsound.ofn`).
+    // Previously unsoundly inferred `a0 : Q1` (despite explicit `r1(a0, a0)`) under
+    // `KM_BRIDGE_NO_RETAINED_BASE=1` because anonymous saturation node IDs leaked into
+    // `neighbour_role_combinations`, creating phantom temporary nominal `-15`.
+    let older_01 = r#"Prefix(:=<http://example.org/a56/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a56/older01>
+  Declaration(Class(:A))
+  Declaration(Class(:Q1))
+  Declaration(Class(:Q2))
+  Declaration(Class(:Q3))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:r3))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a3))
+  FunctionalObjectProperty(:r1)
+  AsymmetricObjectProperty(:r2)
+  ObjectPropertyAssertion(:r1 :a0 :a0)
+  ObjectPropertyAssertion(:r2 :a3 :a0)
+  ObjectPropertyAssertion(:r1 :a1 :a3)
+  ObjectPropertyAssertion(:r3 :a0 :a1)
+  ClassAssertion(:A :a3)
+  ClassAssertion(:A :a0)
+  EquivalentClasses(:Q1 ObjectComplementOf(ObjectHasSelf(ObjectInverseOf(:r1))))
+  EquivalentClasses(:Q2 ObjectComplementOf(ObjectAllValuesFrom(:r1 ObjectComplementOf(:A))))
+  EquivalentClasses(:Q3 ObjectMaxCardinality(1 :r3 ObjectOneOf(:a2)))
+)"#;
+
+    let modes_01: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("default", &["--realize"], &[("KM_THREADS", "1")]),
+        ("noret", &["--realize"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")]),
+        ("t4", &["--realize"], &[("KM_THREADS", "4")]),
+        ("values", &["--realize", "--values"], &[("KM_THREADS", "1")]),
+        ("nosrc", &["--realize"], &[("KM_THREADS", "1"), ("KM_NO_SOURCE_TBOX", "1")]),
+    ];
+    let mut baseline_01: Option<BTreeSet<(String, String)>> = None;
+    for (label, args, env) in modes_01 {
+        let out = run_km_src("older_01", older_01, args, env);
+        assert_eq!(out["consistent"], true, "older_01 [{label}] consistent");
+        assert_eq!(out["dropped"], 0, "older_01 [{label}] dropped");
+        let types = pair_set(&out, "types");
+        assert!(
+            !types.contains(&(
+                "http://example.org/a56/a0".to_string(),
+                "http://example.org/a56/Q1".to_string(),
+            )),
+            "older_01 [{label}] UNSOUND a0 : Q1 inferred: {types:?}"
+        );
+        if let Some(ref base) = baseline_01 {
+            assert_eq!(&types, base, "older_01 [{label}] diverges from default");
+        } else {
+            baseline_01 = Some(types);
+        }
+    }
+
+    // OLDER-2: 11-axiom witness (`older_02_31648_noret_maxcard_unsound.ofn`).
+    // Previously unsoundly inferred `a1 : Q1` under `KM_BRIDGE_NO_RETAINED_BASE=1`
+    // because anonymous saturation node ID `35` leaked into `neighbour_role_combinations`.
+    let older_02 = r#"Prefix(:=<http://example.org/a56/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a56/older02>
+  Declaration(Class(:D))
+  Declaration(Class(:Q0))
+  Declaration(Class(:Q1))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a3))
+  Declaration(NamedIndividual(:a4))
+  IrreflexiveObjectProperty(:r1)
+  InverseFunctionalObjectProperty(:r2)
+  ObjectPropertyAssertion(:r2 :a0 :a1)
+  ObjectPropertyAssertion(:r1 :a1 :a0)
+  ObjectPropertyAssertion(:r2 :a4 :a2)
+  ObjectPropertyAssertion(:r2 :a2 :a3)
+  ObjectPropertyAssertion(:r0 :a0 :a3)
+  DLSafeRule(Body(ObjectPropertyAtom(:r0 Variable(:x) Variable(:x))) Head(ClassAtom(:D Variable(:x))))
+  SubClassOf(ObjectMinCardinality(1 ObjectInverseOf(:r2)) :Q0)
+  SubClassOf(:Q0 ObjectMinCardinality(1 ObjectInverseOf(:r2)))
+  EquivalentClasses(:Q1 ObjectMaxCardinality(0 :r2 ObjectOneOf(:a1 :a0)))
+)"#;
+
+    let modes_02: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("default", &["--realize"], &[("KM_THREADS", "1")]),
+        ("noret", &["--realize"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")]),
+        ("t4", &["--realize"], &[("KM_THREADS", "4")]),
+        ("values", &["--realize", "--values"], &[("KM_THREADS", "1")]),
+    ];
+    let mut baseline_02: Option<BTreeSet<(String, String)>> = None;
+    for (label, args, env) in modes_02 {
+        let out = run_km_src("older_02", older_02, args, env);
+        assert_eq!(out["consistent"], true, "older_02 [{label}] consistent");
+        assert_eq!(out["dropped"], 0, "older_02 [{label}] dropped");
+        let types = pair_set(&out, "types");
+        assert!(
+            !types.contains(&(
+                "http://example.org/a56/a1".to_string(),
+                "http://example.org/a56/Q1".to_string(),
+            )),
+            "older_02 [{label}] UNSOUND a1 : Q1 inferred: {types:?}"
+        );
+        if let Some(ref base) = baseline_02 {
+            assert_eq!(&types, base, "older_02 [{label}] diverges from default");
+        } else {
+            baseline_02 = Some(types);
+        }
+    }
+
+    // Pure OWL 2 DL (no ObjectHasSelf, no SWRL) phantom-neighbour witness (`wit_zs1`).
+    // Previously unsoundly declared satisfiable `P` unsatisfiable under
+    // `KM_BRIDGE_NO_RETAINED_BASE=1` across 2.0.2j, 482d86a74, and 9c1304d4e.
+    let wit_zs1 = r#"Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/zs1>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:K))
+  Declaration(Class(:P))
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  Declaration(ObjectProperty(:q))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  DifferentIndividuals(:a0 :a1)
+  ClassAssertion(:A :a0)
+  ClassAssertion(:A :a1)
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:K ObjectMaxCardinality(1 :q owl:Thing))
+  SubClassOf(:P ObjectIntersectionOf(
+    ObjectOneOf(:a0)
+    ObjectAllValuesFrom(:r ObjectMaxCardinality(1 ObjectInverseOf(:r) owl:Thing))
+    ObjectSomeValuesFrom(:s ObjectIntersectionOf(ObjectOneOf(:a1) ObjectAllValuesFrom(:r :C)))
+  ))
+)"#;
+    let export_path = std::env::temp_dir().join(format!(
+        "km-rel210-export-{}.jsonl",
+        std::process::id()
+    ));
+    let export_arg = format!("--export-model={}", export_path.display());
+    for (label, args, env) in [
+        ("default", &[][..], &[("KM_THREADS", "1")][..]),
+        ("noret", &[][..], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")][..]),
+        ("realize-noret", &["--realize"][..], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")][..]),
+        ("export", &[export_arg.as_str()][..], &[("KM_THREADS", "1")][..]),
+        ("export-noret", &[export_arg.as_str()][..], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")][..]),
+    ] {
+        let out = run_km_src("wit_zs1", wit_zs1, args, env);
+        let _ = std::fs::remove_file(&export_path);
+        assert_eq!(out["consistent"], true, "wit_zs1 [{label}] consistent");
+        assert_eq!(out["dropped"], 0, "wit_zs1 [{label}] dropped");
+        assert!(
+            out["unsatisfiable"].as_array().unwrap().is_empty(),
+            "wit_zs1 [{label}] UNSOUND unsatisfiable classes: {:?}",
+            out["unsatisfiable"]
+        );
+        let subs = sub_set(&out);
+        assert!(
+            subs.contains(&(
+                "http://ex.org/P".to_string(),
+                "http://ex.org/A".to_string(),
+            )),
+            "wit_zs1 [{label}] missing P <= A: {subs:?}"
+        );
+    }
 }
