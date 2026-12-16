@@ -2519,3 +2519,185 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         blocker_node
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::algorithm::CompletionTaskHandleAlgorithm;
+    use super::super::context::CalculationAlgorithmContextBase;
+    use super::super::super::model::concept::Concept;
+    use super::super::super::model::op::{CCALL, CCATOM, CCATMOST, CCSOME};
+    use super::super::super::model::role::Role;
+    use super::super::super::model::substrate::{Id, INVALID};
+    use super::super::super::process::concept_descriptor::ConceptDescriptor;
+    use super::super::super::process::edge::IndividualLinkEdge;
+    use super::super::super::process::label_set::ReapplyConceptLabelSet;
+    use super::super::super::process::node::{IndividualProcessNode, IndividualType};
+    use super::super::super::process::reapply_sat::IndividualNodeBlockingTestData;
+    use super::super::super::process::{ConDescId, LabelSetId, NodeId, TrackPointId};
+    use super::BlockingAlternativeDataHandle;
+
+    fn make_label_set(ctx: &mut CalculationAlgorithmContextBase, descs: &[ConDescId]) -> LabelSetId {
+        let mut set = ReapplyConceptLabelSet::new(INVALID);
+        for &d in descs {
+            set.insert_concept_get_clash_in_context(
+                ctx.process_context(),
+                ctx.ontology_arenas(),
+                d,
+                TrackPointId::NONE,
+                None,
+                None,
+                None,
+            );
+        }
+        ctx.process_context_mut().alloc_label_set(set)
+    }
+
+    #[test]
+    fn u19_optimized_blocking_role_restrictions_keeps_ccatmost_and_drops_positive_ccsome() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let role = ctx.ontology_arenas_mut().alloc_role(Role::new());
+        let alloc_desc = |ctx: &mut CalculationAlgorithmContextBase, tag: i64, op: i64, neg: bool| {
+            let mut c = Concept::new();
+            c.set_concept_tag(tag);
+            c.set_operator_code(op);
+            c.set_role(role);
+            let cid = ctx.ontology_arenas_mut().alloc_concept(c);
+            let mut d = ConceptDescriptor::new();
+            d.concept = cid;
+            d.negated = neg;
+            ctx.process_context_mut().alloc_con_desc(d)
+        };
+        let d_atmost = alloc_desc(&mut ctx, 3001, CCATMOST, false);
+        let d_all = alloc_desc(&mut ctx, 3002, CCALL, false);
+        let d_some_pos = alloc_desc(&mut ctx, 3003, CCSOME, false);
+        let d_some_neg = alloc_desc(&mut ctx, 3004, CCSOME, true);
+
+        let ls = make_label_set(&mut ctx, &[d_atmost, d_all, d_some_pos, d_some_neg]);
+        let node = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut().node_mut(node).use_reapply_con_label_set = ls;
+
+        let kept = algo.optimized_blocking_blocker_role_restrictions(node, role, &mut ctx);
+        assert!(kept.contains(&d_atmost), "M4: positive CCATMOST must be retained");
+        assert!(kept.contains(&d_all), "positive CCALL must be retained");
+        assert!(kept.contains(&d_some_neg), "negated CCSOME must be retained");
+        assert!(!kept.contains(&d_some_pos), "positive CCSOME must be filtered out");
+    }
+
+    #[test]
+    fn u19_subset_blocking_verifies_containment_when_continue_blocking_is_true() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let mut c_a = Concept::new();
+        c_a.set_concept_tag(3101);
+        c_a.set_operator_code(CCATOM);
+        let cid_a = ctx.ontology_arenas_mut().alloc_concept(c_a);
+        let mut d_a = ConceptDescriptor::new();
+        d_a.concept = cid_a;
+        let d_a = ctx.process_context_mut().alloc_con_desc(d_a);
+
+        let ls_with_a = make_label_set(&mut ctx, &[d_a]);
+        let ls_empty = make_label_set(&mut ctx, &[]);
+
+        let test_indi = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let blocking_indi = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut().node_mut(test_indi).use_reapply_con_label_set = ls_with_a;
+        ctx.process_context_mut().node_mut(blocking_indi).use_reapply_con_label_set = ls_empty;
+
+        let mut alt = BlockingAlternativeDataHandle::default();
+        assert!(
+            !algo.is_label_concept_sub_set_blocking(
+                test_indi,
+                blocking_indi,
+                Id::NONE,
+                true,
+                &mut alt,
+                &mut ctx,
+            ),
+            "M5: continue-blocking retest must still reject non-subset labels"
+        );
+        ctx.process_context_mut().node_mut(blocking_indi).use_reapply_con_label_set = ls_with_a;
+        assert!(algo.is_label_concept_sub_set_blocking(
+            test_indi,
+            blocking_indi,
+            Id::NONE,
+            true,
+            &mut alt,
+            &mut ctx,
+        ));
+    }
+
+    #[test]
+    fn u19_continue_blocking_refuses_self_and_descendant_cycle() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        algo.conf_sub_set_blocking = true;
+        algo.conf_optimized_blocking = false;
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let mut c_a = Concept::new();
+        c_a.set_concept_tag(3201);
+        c_a.set_operator_code(CCATOM);
+        let cid_a = ctx.ontology_arenas_mut().alloc_concept(c_a);
+        let mut d_a = ConceptDescriptor::new();
+        d_a.concept = cid_a;
+        let d_a = ctx.process_context_mut().alloc_con_desc(d_a);
+        let ls = make_label_set(&mut ctx, &[d_a]);
+
+        let indi = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let desc = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut()
+            .node_mut(indi)
+            .set_individual_node_id(1)
+            .set_individual_type(IndividualType::Blockable)
+            .use_reapply_con_label_set = ls;
+        ctx.process_context_mut()
+            .node_mut(desc)
+            .set_individual_node_id(2)
+            .set_individual_type(IndividualType::Blockable)
+            .use_reapply_con_label_set = ls;
+
+        let mut anc_edge = IndividualLinkEdge::new();
+        anc_edge
+            .set_source_individual(indi)
+            .set_destination_individual(desc);
+        let anc_edge_id = ctx.process_context_mut().alloc_edge(anc_edge);
+        ctx.process_context_mut()
+            .node_mut(desc)
+            .set_ancestor_link(anc_edge_id);
+
+        // Descendant cycle: cached blocker is `desc` (child of `indi`).
+        let mut bdata = IndividualNodeBlockingTestData::new();
+        bdata.set_blocking_individual_node(desc);
+        let bdata_id = ctx.process_context_mut().alloc_blocking_test_data(bdata);
+        let mut out_blocker: NodeId = Id::NONE;
+        let mut alt = BlockingAlternativeDataHandle::default();
+        assert!(
+            !algo.continue_individual_node_block(indi, bdata_id, &mut out_blocker, &mut alt, &mut ctx),
+            "M6: continue_individual_node_block must refuse blocking indi by its own descendant"
+        );
+
+        // Self cycle: cached blocker is `indi` itself.
+        ctx.process_context_mut()
+            .blocking_test_data_mut(bdata_id)
+            .set_blocking_individual_node(indi);
+        assert!(
+            !algo.continue_individual_node_block(indi, bdata_id, &mut out_blocker, &mut alt, &mut ctx),
+            "M6: continue_individual_node_block must refuse self-blocking"
+        );
+    }
+}
