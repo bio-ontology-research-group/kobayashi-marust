@@ -606,6 +606,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         indi: &mut NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        self.propagate_individual_node_modified_ex(indi, true, calc_alg_context);
+    }
+
+    pub fn propagate_individual_node_modified_ex(
+        &mut self,
+        indi: &mut NodeId,
+        eliminate_blocked: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
         // A bridge-local representative association is a snapshot, exactly
         // like Konclude's backend synchronization data. Any genuine concept,
         // link, or merge modification must revoke its skip-expansion
@@ -661,7 +670,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
             add_individual_to_processing_queue_due_to_modification = true;
         }
-        self.eliminiate_blocked_individuals(*indi, calc_alg_context);
+        if eliminate_blocked {
+            self.eliminiate_blocked_individuals(*indi, calc_alg_context);
+        }
         if calc_alg_context
             .process_context()
             .node(*indi)

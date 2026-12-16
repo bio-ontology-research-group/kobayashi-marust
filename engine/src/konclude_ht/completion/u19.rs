@@ -334,6 +334,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if label.is_none() {
             return out;
         }
+        let mut seen_set: Option<crate::fxhash::FxHashSet<(ConceptId, bool)>> = None;
         let mut label_it = calc_alg_context
             .process_context()
             .label_set(label)
@@ -343,16 +344,49 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if con_des.is_none() {
                 continue;
             }
-            let concept = calc_alg_context.process_context().con_desc(con_des).get_concept();
-            if calc_alg_context.ontology_arenas().concept(concept).get_role() != role {
+            let (concept, con_neg) = {
+                let d = calc_alg_context.process_context().con_desc(con_des);
+                (d.get_concept(), d.is_negated())
+            };
+            let (c_role, op_code, op) = {
+                let c = calc_alg_context.ontology_arenas().concept(concept);
+                (c.get_role(), c.get_operator_code(), c.get_concept_operator())
+            };
+            if c_role != role {
                 continue;
             }
-            let duplicate = out.iter().any(|&known| {
-                let d = calc_alg_context.process_context().con_desc(known);
-                d.get_concept() == concept
-                    && d.is_negated()
-                        == calc_alg_context.process_context().con_desc(con_des).is_negated()
-            });
+            // Only restrictions inspected by B2 (universals / negated-some / AQAND)
+            // and B3/B5 (at-most / negated-at-least) can ever affect optimized
+            // blocking. Skipping positive CCSOME (e.g. hundreds of ObjectHasValue
+            // axioms on one role) avoids quadratic O(K^2) dedup on irrelevant entries.
+            let relevant = (!con_neg
+                && (op.has_partial_operator_code_flag(CCFS_ALL_AQALL_TYPE | CCFS_AQAND_TYPE)
+                    || op_code == CCATMOST))
+                || (con_neg && (op_code == CCSOME || op_code == CCATLEAST));
+            if !relevant {
+                continue;
+            }
+            let duplicate = if let Some(set) = seen_set.as_mut() {
+                !set.insert((concept, con_neg))
+            } else {
+                let dup = out.iter().any(|&known| {
+                    let d = calc_alg_context.process_context().con_desc(known);
+                    d.get_concept() == concept && d.is_negated() == con_neg
+                });
+                if !dup && out.len() >= 16 {
+                    let pc = calc_alg_context.process_context();
+                    let mut set: crate::fxhash::FxHashSet<(ConceptId, bool)> = out
+                        .iter()
+                        .map(|&known| {
+                            let d = pc.con_desc(known);
+                            (d.get_concept(), d.is_negated())
+                        })
+                        .collect();
+                    set.insert((concept, con_neg));
+                    seen_set = Some(set);
+                }
+                dup
+            };
             if !duplicate {
                 out.push(con_des);
             }
@@ -437,6 +471,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context()
             .node(v_node)
             .individual_node_id();
+        let mut role_restrictions: Vec<(RoleId, Vec<ConDescId>)> = Vec::new();
         let mut anc_role_it1 = calc_alg_context
             .process_context()
             .node_successor_role_iterator(w_node, v_node_individual_id);
@@ -536,6 +571,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 }
             }
+            if blocked {
+                role_restrictions.push((role, blocker_restrictions));
+            }
         }
 
         if super::block_test_trace_enabled() {
@@ -550,20 +588,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // test c-blocked and a-blocked specific parts (B3, B5)
             let mut c_blocked = true;
             let _a_blocked = true;
-            let mut anc_role_it2 = calc_alg_context
-                .process_context()
-                .node_successor_role_iterator(w_node, v_node_individual_id);
-            while anc_role_it2.has_next() && blocked {
-                let link = anc_role_it2.next(true);
-                if link.is_none() {
-                    continue;
+            for (role, blocker_restrictions) in role_restrictions {
+                if !blocked {
+                    break;
                 }
-                let role = calc_alg_context
-                    .process_context()
-                    .edge(link)
-                    .get_link_role();
-                let blocker_restrictions =
-                    self.optimized_blocking_blocker_role_restrictions(w_pred_node, role, calc_alg_context);
                 for &con_des in &blocker_restrictions {
                     if !blocked {
                         break;
@@ -1201,15 +1229,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         test_indi: NodeId,
         blocking_indi: NodeId,
         block_data: IndiBlockDataId,
-        test_continue_blocking: bool,
+        _test_continue_blocking: bool,
         block_alt_data: &mut BlockingAlternativeDataHandle,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         // W6-DEFER[api]: STATINC(SUBSETBLOCKINGTESTCOUNT,calcAlgContext);
-        if test_continue_blocking {
-            // is still sub set when added something to blocker individual node
-            return true;
-        }
+        // Always verify subset containment even on continue-blocking retests:
+        // `test_indi` may have gained concepts since the cached block was
+        // recorded (e.g. via `PRF_BLOCKINGRETESTDUEDIRECTMODIFIED` or universal
+        // propagation), in which case skipping the check would be unsound.
         let sub_con_set = calc_alg_context
             .process_context()
             .node(test_indi)
@@ -1917,6 +1945,53 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         blocking_indi
     }
 
+    /// Return `true` if `candidate` is `test_indi` itself or a tree descendant
+    /// of `test_indi`. Neither may ever block `test_indi` (doing so would
+    /// introduce a blocking cycle or self-block).
+    fn is_same_or_descendant_of(
+        &mut self,
+        candidate: NodeId,
+        test_indi: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let (cand_id, cand_depth, test_id, test_depth) = {
+            let pc = calc_alg_context.process_context();
+            let c = pc.node(candidate);
+            let t = pc.node(test_indi);
+            (
+                c.individual_node_id(),
+                c.individual_ancestor_depth(),
+                t.individual_node_id(),
+                t.individual_ancestor_depth(),
+            )
+        };
+        if cand_id == test_id {
+            return true;
+        }
+        if cand_depth < test_depth {
+            return false;
+        }
+        let mut anc = candidate;
+        while !anc.is_none()
+            && calc_alg_context
+                .process_context()
+                .node(anc)
+                .individual_ancestor_depth()
+                >= test_depth
+        {
+            if calc_alg_context
+                .process_context()
+                .node(anc)
+                .individual_node_id()
+                == test_id
+            {
+                return true;
+            }
+            anc = self.get_ancestor_individual(&mut anc, calc_alg_context);
+        }
+        false
+    }
+
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::continueIndividualNodeBlock`.
     ///
     /// KONCLUDE-PORT-NOTE[ownership]: the C++ `CIndividualProcessNode*& blockerIndiNode`
@@ -1949,6 +2024,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .node(blocking_indi_node)
                     .is_blockable_individual()
                     && self.is_individual_node_valid_blocker(blocking_indi_node, calc_alg_context)
+                    && !self.is_same_or_descendant_of(blocking_indi_node, indi, calc_alg_context)
                 {
                     if self.is_individual_node_blocking(
                         indi,
@@ -1974,35 +2050,47 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         .individual_block_data(false);
                     if !candidate_block_data.is_none() {
                         // candidateBlockingIndiNode = candidateBlockData->getBlockingIndividualNode();
-                        let candidate_blocking_indi_node: NodeId = calc_alg_context
+                        let raw_candidate: NodeId = calc_alg_context
                             .process_context()
                             .blocking_test_data(candidate_block_data)
                             .get_blocking_individual_node();
-                        if !candidate_blocking_indi_node.is_none()
-                            && calc_alg_context
+                        if !raw_candidate.is_none() {
+                            let candidate_blocking_indi_node =
+                                self.get_up_to_date_individual(raw_candidate, calc_alg_context);
+                            if candidate_blocking_indi_node.is_none() {
+                                calc_alg_context.raise_stop(false);
+                                return false;
+                            }
+                            if calc_alg_context
                                 .process_context()
                                 .node(candidate_blocking_indi_node)
                                 .is_blockable_individual()
-                            && self.is_individual_node_valid_blocker(
-                                candidate_blocking_indi_node,
-                                calc_alg_context,
-                            )
-                        {
-                            if self.is_individual_node_blocking(
-                                indi,
-                                candidate_blocking_indi_node,
-                                block_data,
-                                true,
-                                block_alt_data,
-                                calc_alg_context,
-                            ) {
-                                *blocker_indi_node = candidate_blocking_indi_node;
-                                // blockData->setBlockingIndividualNode(candidateBlockingIndiNode);
-                                calc_alg_context
-                                    .process_context_mut()
-                                    .blocking_test_data_mut(block_data)
-                                    .set_blocking_individual_node(candidate_blocking_indi_node);
-                                return true;
+                                && self.is_individual_node_valid_blocker(
+                                    candidate_blocking_indi_node,
+                                    calc_alg_context,
+                                )
+                                && !self.is_same_or_descendant_of(
+                                    candidate_blocking_indi_node,
+                                    indi,
+                                    calc_alg_context,
+                                )
+                            {
+                                if self.is_individual_node_blocking(
+                                    indi,
+                                    candidate_blocking_indi_node,
+                                    block_data,
+                                    false,
+                                    block_alt_data,
+                                    calc_alg_context,
+                                ) {
+                                    *blocker_indi_node = candidate_blocking_indi_node;
+                                    // blockData->setBlockingIndividualNode(candidateBlockingIndiNode);
+                                    calc_alg_context
+                                        .process_context_mut()
+                                        .blocking_test_data_mut(block_data)
+                                        .set_blocking_individual_node(candidate_blocking_indi_node);
+                                    return true;
+                                }
                             }
                         }
                     }
@@ -2051,6 +2139,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         .is_blockable_individual()
                         && self
                             .is_individual_node_valid_blocker(blocking_indi_node, calc_alg_context)
+                        && !self.is_same_or_descendant_of(
+                            blocking_indi_node,
+                            indi,
+                            calc_alg_context,
+                        )
                     {
                         if self.is_individual_node_blocking(
                             indi,
@@ -2419,8 +2512,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
-        // W6-DEFER[api]: locBlockData->setBlockingIndividualNode(blockerNode);
-        let _ = loc_block_data;
+        calc_alg_context
+            .process_context_mut()
+            .blocking_test_data_mut(loc_block_data)
+            .set_blocking_individual_node(blocker_node);
         blocker_node
     }
 }
