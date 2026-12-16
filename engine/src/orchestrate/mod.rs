@@ -3429,6 +3429,7 @@ fn classify_with_evidence_inner(
         let skip_idle_rules = skip_idle_rewrites;
         let mut tried: Option<String> = None;
         let mut single_run_idle_attempted = false;
+        let mut single_run_inconsistent = false;
         for prefer_classes in [false, true] {
             if !schedule_is_automatic || skip_idle_rules {
                 break;
@@ -3445,9 +3446,10 @@ fn classify_with_evidence_inner(
             tried = Some(rule_free.clone());
             let apply_rule_free_data = crate::frontend::lenient::enabled()
                 && crate::frontend::conformance::tolerate::full_repair();
-            let (rule_free, rule_free_removed) = if apply_rule_free_data {
+            let (rule_free, rule_free_removed, rule_free_dt_notes) = if apply_rule_free_data {
                 let mut src = rule_free;
                 let mut removed = false;
+                let mut dt_notes = Vec::new();
                 if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
                     if let Some(plain) = crate::frontend::idle_data_properties::encode(&src) {
                         src = plain;
@@ -3459,19 +3461,25 @@ fn classify_with_evidence_inner(
                     }
                 }
                 if crate::frontend::conformance::unknown_datatypes_free() {
-                    let mut dt_notes = Vec::new();
+                    let mut notes = Vec::new();
                     if let Some(plain) =
-                        crate::frontend::free_datatypes::encode(&src, &mut dt_notes)
+                        crate::frontend::free_datatypes::encode(&src, &mut notes)
                     {
-                        if !dt_notes.iter().any(|n| n.contains("share their value")) {
+                        if !notes.iter().any(|n| n.contains("share their value")) {
                             src = plain;
                             removed = true;
+                            dt_notes = notes;
+                            if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                                if let Some(plain) = crate::frontend::idle_data_properties::value_blind(&src) {
+                                    src = plain;
+                                }
+                            }
                         }
                     }
                 }
-                (src, removed)
+                (src, removed, dt_notes)
             } else {
-                (rule_free, false)
+                (rule_free, false, Vec::new())
             };
             let rewritten = tmpfile::TempPath::new("-idle-rules.ofn");
             if let Some(copy) = std::env::var_os("KM_IDLE_RULE_DUMP") {
@@ -3503,6 +3511,7 @@ fn classify_with_evidence_inner(
                         && evidence.classification.approximate.is_none()
                         && PublicationCounters::capture().omitted() == counters.omitted() =>
                 {
+                    crate::frontend::lenient::record_published_notes(rule_free_dt_notes);
                     timing_mark("idle rules: rule-free source classified");
                     if export_was_active {
                         model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
@@ -3513,7 +3522,10 @@ fn classify_with_evidence_inner(
                     evidence.grouped_subsumptions = None;
                     return Ok(finish_with_existence_strip(evidence));
                 }
-                Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                Ok(evidence) if !evidence.classification.consistent => {
+                    single_run_inconsistent = true;
+                    counters.restore();
+                }
                 _ => {
                     counters.restore();
                     break;
@@ -3612,31 +3624,49 @@ fn classify_with_evidence_inner(
             }
         }
         // Nominal / `SameIndividual` / `topObjectProperty` sandwich check for
-        // idle rules (`frontend::idle_rules::encode_sandwich`):
+        // idle rules (`frontend::idle_rules::encode_sandwich_plan`):
         //   Mod(S) <= Mod(O) <= Mod(O \ R).
-        // If `O \ R` is inconsistent then `O` is inconsistent. Otherwise, when
-        // both `O \ R` and `S` are consistent and exact and agree on every
-        // unsatisfiable class and subsumption closure (after removing N), the
-        // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
+        // If `O \ R` is inconsistent then `O` is inconsistent (even when `S`
+        // would be trivially inconsistent because every body predicate of a
+        // rule is already asserted on named individuals; in that weak-only
+        // mode we first run a fast bounded consistency-only bridge check on
+        // `O \ R` so a consistent `O \ R` never stalls in CB before falling
+        // through to `ht_rules`, and only fall back to automatic `O \ R`
+        // inconsistency checking if `O` itself is refused with OutOfFragment).
+        // Otherwise, when both `O \ R` and `S` are consistent and exact and
+        // agree on every unsatisfiable class and subsumption closure (after
+        // removing N), the taxonomy of `O \ R` is provably the exact taxonomy
+        // of `O`.
+        let mut deferred_weak_inconsistency_fallback: Option<(
+            tmpfile::TempPath,
+            bool,
+            Vec<String>,
+        )> = None;
         if schedule_is_automatic
-            && !single_run_idle_attempted
+            && (!single_run_idle_attempted || single_run_inconsistent)
             && !skip_idle_rules
         {
-            if let Some((weak_src, strong0_src, fresh0_class)) =
-                crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
+            if let Some(plan) =
+                crate::frontend::idle_rules::encode_sandwich_plan(&source, false)
             {
+                let weak_src = plan.weak;
+                let strong_plan = if single_run_idle_attempted {
+                    None
+                } else {
+                    plan.strong
+                };
                 let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
                 if export_was_active {
                     std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
                 }
-                let zero_named_individuals = weak_src == strong0_src;
                 let apply_closed_enums = crate::frontend::lenient::enabled()
                     && crate::frontend::conformance::tolerate::full_repair();
-                let apply_rule_free_lenient = |mut src: String| -> (String, bool) {
+                let apply_rule_free_lenient = |mut src: String| -> (String, bool, Vec<String>) {
                     if !apply_closed_enums {
-                        return (src, false);
+                        return (src, false, Vec::new());
                     }
                     let mut removed = false;
+                    let mut dt_notes = Vec::new();
                     if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
                         if let Some(plain) = crate::frontend::idle_data_properties::encode(&src) {
                             src = plain;
@@ -3654,31 +3684,82 @@ fn classify_with_evidence_inner(
                         }
                     }
                     if crate::frontend::conformance::unknown_datatypes_free() {
-                        let mut dt_notes = Vec::new();
+                        let mut notes = Vec::new();
                         if let Some(plain) =
-                            crate::frontend::free_datatypes::encode(&src, &mut dt_notes)
+                            crate::frontend::free_datatypes::encode(&src, &mut notes)
                         {
-                            if !dt_notes.iter().any(|n| n.contains("share their value")) {
+                            if !notes.iter().any(|n| n.contains("share their value")) {
                                 src = plain;
                                 removed = true;
+                                dt_notes = notes;
+                                if std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none() {
+                                    if let Some(plain) =
+                                        crate::frontend::idle_data_properties::value_blind(&src)
+                                    {
+                                        src = plain;
+                                    }
+                                }
                             }
                         }
                     }
-                    (src, removed)
+                    (src, removed, dt_notes)
                 };
-                let (weak_src, weak_closed_removed) = apply_rule_free_lenient(weak_src);
+                let zero_named_individuals = strong_plan
+                    .as_ref()
+                    .is_some_and(|(strong0_src, _)| weak_src == *strong0_src);
+                let weak_only_inconsistency_probe = strong_plan.is_none();
+                let (weak_src, weak_closed_removed, weak_dt_notes) =
+                    apply_rule_free_lenient(weak_src);
                 let weak_counters = PublicationCounters::capture();
                 let weak_file = tmpfile::TempPath::new("-idle-rules-weak.ofn");
                 std::fs::write(weak_file.path(), &weak_src)?;
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
+                let empty_subjects_file = if weak_only_inconsistency_probe {
+                    let f = tmpfile::TempPath::new("-idle-rules-weak-subjects.json");
+                    std::fs::write(f.path(), b"[]")?;
+                    Some(f)
+                } else {
+                    None
+                };
+                let weak_probe_budget = std::time::Duration::from_secs(5);
+                let weak_probe_t0 = std::time::Instant::now();
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
-                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+                    if !weak_only_inconsistency_probe {
+                        std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+                    }
                     if weak_closed_removed {
                         std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     }
-                    classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
+                    if weak_only_inconsistency_probe {
+                        // Bounded consistency-only bridge probe on `O \ R`: proves
+                        // `O \ R` inconsistent fast (DMDSONT, BOF, OGDI) without
+                        // classifying all classes or stalling in CB on consistent
+                        // `O \ R` (SITBAC) before `ht_rules` runs.
+                        let _deadline = BridgeAttemptDeadline::install(weak_probe_budget);
+                        crate::routing::Route::HtBridge.apply_environment();
+                        std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
+                        std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
+                        std::env::remove_var("KM_PUBLIC_SUBJECT_IRIS_FILE");
+                        if let Some(ref f) = empty_subjects_file {
+                            std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", f.path());
+                        }
+                        if weak_src.contains("DataPropertyAssertion")
+                            || weak_src.contains("NegativeDataPropertyAssertion")
+                        {
+                            std::env::set_var("KM_DATA_ASSERTION_AS_CLASS", "1");
+                        }
+                        let weak_cfg = initial_cfg.refresh_from_env();
+                        classify_with_evidence_mode(&weak_cfg, weak_file.path(), false)
+                    } else {
+                        classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
+                    }
                 };
+                let weak_probe_exhausted = weak_only_inconsistency_probe
+                    && weak_probe_t0
+                        .elapsed()
+                        .saturating_add(std::time::Duration::from_millis(250))
+                        >= weak_probe_budget;
                 if export_was_active {
                     std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 }
@@ -3689,118 +3770,183 @@ fn classify_with_evidence_inner(
                             && PublicationCounters::capture().omitted()
                                 == weak_counters.omitted() =>
                     {
-                        if !weak_evidence.classification.consistent {
+                        if !weak_evidence.classification.consistent
+                            && (!weak_only_inconsistency_probe
+                                || weak_evidence.consistency_certified)
+                        {
+                            crate::frontend::lenient::record_published_notes(weak_dt_notes);
                             timing_mark("idle rules sandwich: rule-free subset inconsistent");
                             if export_was_active {
                                 model_export::record_inconsistent();
                             }
                             return Ok(finish_with_existence_strip(weak_evidence));
                         }
-                        if zero_named_individuals {
-                            timing_mark("idle rules sandwich: zero named individuals");
-                            if export_was_active {
-                                model_export::record_declined(
-                                    "DL-safe SWRL rules are outside the model export fragment"
-                                        .into(),
-                                );
-                            }
-                            return Ok(finish_with_existence_strip(weak_evidence));
-                        }
-                        let mut tried_strong: Option<String> = None;
-                        for prefer_classes in [false, true] {
-                            let (strong_src, fresh_class) = if !prefer_classes {
-                                (strong0_src.clone(), fresh0_class.clone())
-                            } else {
-                                match crate::frontend::idle_rules::encode_sandwich_tracked(&source, true) {
-                                    Some((_, s, f)) => (s, f),
-                                    None => break,
+                        if let Some((strong0_src, fresh0_class)) = strong_plan {
+                            if zero_named_individuals {
+                                crate::frontend::lenient::record_published_notes(weak_dt_notes);
+                                timing_mark("idle rules sandwich: zero named individuals");
+                                if export_was_active {
+                                    model_export::record_declined(
+                                        "DL-safe SWRL rules are outside the model export fragment"
+                                            .into(),
+                                    );
                                 }
-                            };
-                            if tried_strong.as_deref() == Some(strong_src.as_str()) {
-                                break;
+                                return Ok(finish_with_existence_strip(weak_evidence));
                             }
-                            tried_strong = Some(strong_src.clone());
-                            let (strong_src, strong_closed_removed) =
-                                apply_rule_free_lenient(strong_src);
-                            let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
-                            std::fs::write(strong_file.path(), &strong_src)?;
-                            let _trusted_strong = TrustedRewrite::register(strong_file.path());
-                            let _fresh_guard =
-                                crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-                            if export_was_active {
-                                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                            }
-                            let strong_counters = PublicationCounters::capture();
-                            let strong_attempt = {
-                                let _probe_environment =
-                                    crate::routing::EnvironmentGuard::capture();
-                                std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
-                                if strong_closed_removed {
-                                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
-                                }
-                                classify_with_evidence_mode(
-                                    initial_cfg,
-                                    strong_file.path(),
-                                    false,
-                                )
-                            };
-                            if export_was_active {
-                                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                            }
-                            match strong_attempt {
-                                Ok(mut strong_evidence)
-                                    if strong_evidence.classification.consistent
-                                        && strong_evidence.classification.dropped == 0
-                                        && strong_evidence.classification.approximate.is_none()
-                                        && PublicationCounters::capture().omitted()
-                                            == strong_counters.omitted() =>
-                                {
-                                    debug_assert!(strong_evidence.grouped_subsumptions.is_none());
-                                    let fresh = |name: &str| fresh_class.as_deref() == Some(name);
-                                    strip_fresh_classes(&mut strong_evidence.classification, fresh);
-                                    if same_taxonomy_closure(
-                                        &weak_evidence.classification,
-                                        &strong_evidence.classification,
-                                    ) {
-                                        timing_mark(
-                                            "idle rules sandwich: exact taxonomy verified",
-                                        );
-                                        if export_was_active {
-                                            model_export::record_declined(
-                                                "DL-safe SWRL rules are outside the model export fragment"
-                                                    .into(),
-                                            );
-                                        }
-                                        return Ok(finish_with_existence_strip(weak_evidence));
+                            let mut tried_strong: Option<String> = None;
+                            for prefer_classes in [false, true] {
+                                let (strong_src, fresh_class) = if !prefer_classes {
+                                    (strong0_src.clone(), fresh0_class.clone())
+                                } else {
+                                    match crate::frontend::idle_rules::encode_sandwich_tracked(&source, true) {
+                                        Some((_, s, f)) => (s, f),
+                                        None => break,
                                     }
-                                    strong_counters.restore();
-                                }
-                                Ok(strong_evidence) if !strong_evidence.classification.consistent => {
-                                    strong_counters.restore();
-                                }
-                                _ => {
-                                    strong_counters.restore();
+                                };
+                                if tried_strong.as_deref() == Some(strong_src.as_str()) {
                                     break;
                                 }
+                                tried_strong = Some(strong_src.clone());
+                                let (strong_src, strong_closed_removed, _) =
+                                    apply_rule_free_lenient(strong_src);
+                                let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
+                                std::fs::write(strong_file.path(), &strong_src)?;
+                                let _trusted_strong = TrustedRewrite::register(strong_file.path());
+                                let _fresh_guard =
+                                    crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
+                                if export_was_active {
+                                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                                }
+                                let strong_counters = PublicationCounters::capture();
+                                let strong_attempt = {
+                                    let _probe_environment =
+                                        crate::routing::EnvironmentGuard::capture();
+                                    std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+                                    if strong_closed_removed {
+                                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                                    }
+                                    classify_with_evidence_mode(
+                                        initial_cfg,
+                                        strong_file.path(),
+                                        false,
+                                    )
+                                };
+                                if export_was_active {
+                                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                                }
+                                match strong_attempt {
+                                    Ok(mut strong_evidence)
+                                        if strong_evidence.classification.consistent
+                                            && strong_evidence.classification.dropped == 0
+                                            && strong_evidence.classification.approximate.is_none()
+                                            && PublicationCounters::capture().omitted()
+                                                == strong_counters.omitted() =>
+                                    {
+                                        debug_assert!(strong_evidence.grouped_subsumptions.is_none());
+                                        let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                                        strip_fresh_classes(&mut strong_evidence.classification, fresh);
+                                        if same_taxonomy_closure(
+                                            &weak_evidence.classification,
+                                            &strong_evidence.classification,
+                                        ) {
+                                            crate::frontend::lenient::record_published_notes(
+                                                weak_dt_notes,
+                                            );
+                                            timing_mark(
+                                                "idle rules sandwich: exact taxonomy verified",
+                                            );
+                                            if export_was_active {
+                                                model_export::record_declined(
+                                                    "DL-safe SWRL rules are outside the model export fragment"
+                                                        .into(),
+                                                );
+                                            }
+                                            return Ok(finish_with_existence_strip(weak_evidence));
+                                        }
+                                        strong_counters.restore();
+                                    }
+                                    Ok(strong_evidence) if !strong_evidence.classification.consistent => {
+                                        strong_counters.restore();
+                                    }
+                                    _ => {
+                                        strong_counters.restore();
+                                        break;
+                                    }
+                                }
+                            }
+                            weak_counters.restore();
+                        } else {
+                            weak_counters.restore();
+                            if !weak_evidence.consistency_certified {
+                                drop(_trusted_weak);
+                                deferred_weak_inconsistency_fallback =
+                                    Some((weak_file, weak_closed_removed, weak_dt_notes));
                             }
                         }
-                        weak_counters.restore();
                     }
-                    _ => weak_counters.restore(),
+                    _ => {
+                        weak_counters.restore();
+                        if weak_only_inconsistency_probe && !weak_probe_exhausted {
+                            drop(_trusted_weak);
+                            deferred_weak_inconsistency_fallback =
+                                Some((weak_file, weak_closed_removed, weak_dt_notes));
+                        }
+                    }
                 }
             }
         }
-        if source_rewritten {
+        let main_result = if source_rewritten {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
             std::fs::write(rewritten.path(), source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
-            let evidence = classify_after_source_rewrites(
+            classify_after_source_rewrites(
                 initial_cfg,
                 rewritten.path(),
                 retain_grouped_output && existence_fresh_classes.is_empty(),
-            )?;
-            return Ok(finish_with_existence_strip(evidence));
+            )
+            .map(&finish_with_existence_strip)
+        } else {
+            classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
+        };
+        if matches!(main_result, Err(OrchestrateError::OutOfFragment(_))) {
+            if let Some((weak_file, weak_closed_removed, weak_dt_notes)) =
+                deferred_weak_inconsistency_fallback
+            {
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
+                let _trusted_weak = TrustedRewrite::register(weak_file.path());
+                let fallback_counters = PublicationCounters::capture();
+                let fallback_attempt = {
+                    let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    if weak_closed_removed {
+                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    }
+                    classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
+                };
+                if export_was_active {
+                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                }
+                if let Ok(weak_evidence) = fallback_attempt {
+                    if !weak_evidence.classification.consistent
+                        && weak_evidence.classification.dropped == 0
+                        && weak_evidence.classification.approximate.is_none()
+                        && weak_evidence.consistency_certified
+                        && PublicationCounters::capture().omitted() == fallback_counters.omitted()
+                    {
+                        crate::frontend::lenient::record_published_notes(weak_dt_notes);
+                        timing_mark("idle rules fallback: rule-free subset inconsistent");
+                        if export_was_active {
+                            model_export::record_inconsistent();
+                        }
+                        return Ok(finish_with_existence_strip(weak_evidence));
+                    }
+                }
+                fallback_counters.restore();
+            }
         }
+        return main_result;
     }
     classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
 }

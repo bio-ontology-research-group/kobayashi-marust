@@ -282,10 +282,22 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
     encode_with_tracked(text, prefer_classes).map(|(strong, _)| strong)
 }
 
+/// Result of [`encode_sandwich_plan`]: the exact rule-free subset `weak = O \ R`
+/// (satisfying `Mod(O) <= Mod(O \ R)`, so `weak` inconsistent implies `O`
+/// inconsistent), together with `strong = Some((S, fresh))` whenever every rule
+/// has a body predicate not already asserted on named individuals. When `strong`
+/// is `None`, `S` would be trivially inconsistent so only the `O \ R`
+/// inconsistency check is viable.
+pub struct SandwichPlan {
+    pub weak: String,
+    pub strong: Option<(String, Option<String>)>,
+}
+
 /// [`encode_with`], also returning the exact fresh class full IRI (without
 /// `<...>`) introduced in this run when `N_I(O)` is non-empty.
 pub fn encode_with_tracked(text: &str, prefer_classes: bool) -> Option<(String, Option<String>)> {
-    encode_impl(text, prefer_classes, NominalMode::None).map(|(_, strong, fresh)| (strong, fresh))
+    let plan = encode_impl(text, prefer_classes, NominalMode::None)?;
+    plan.strong
 }
 
 /// [`encode_with_tracked`] allowing `ObjectOneOf` axioms (for caller-verified
@@ -295,8 +307,8 @@ pub fn encode_with_closed_enums_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, Option<String>)> {
-    encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)
-        .map(|(_, strong, fresh)| (strong, fresh))
+    let plan = encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)?;
+    plan.strong
 }
 
 /// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
@@ -314,6 +326,16 @@ pub fn encode_sandwich_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, String, Option<String>)> {
+    let plan = encode_sandwich_plan(text, prefer_classes)?;
+    let (strong, fresh) = plan.strong?;
+    Some((plan.weak, strong, fresh))
+}
+
+/// Like [`encode_sandwich_tracked`], retaining the sound rule-free subset
+/// `weak = O \ R` (`strong: None`) even when every body predicate of some rule
+/// is already asserted on named individuals, so callers can still run a bounded
+/// inconsistency check on `O \ R` (`Mod(O) <= Mod(O \ R) = empty`).
+pub fn encode_sandwich_plan(text: &str, prefer_classes: bool) -> Option<SandwichPlan> {
     encode_impl(text, prefer_classes, NominalMode::All)
 }
 
@@ -321,7 +343,7 @@ fn encode_impl(
     text: &str,
     prefer_classes: bool,
     mode: NominalMode,
-) -> Option<(String, String, Option<String>)> {
+) -> Option<SandwichPlan> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
     }
@@ -849,6 +871,7 @@ fn encode_impl(
     }
     let mut properties: BTreeSet<String> = BTreeSet::new();
     let mut classes: BTreeSet<String> = BTreeSet::new();
+    let mut strong_viable = true;
     for of_rule in &candidates {
         let trivially_contradicted = |c: &Candidate| {
             !individuals.is_empty()
@@ -868,13 +891,19 @@ fn encode_impl(
         let free_property = || of_rule.iter().find(|c| c.property && !asserted_properties.contains(&c.key));
         let free_class = || of_rule.iter().find(|c| !c.property && !asserted_classes.contains(&c.key));
         let viable = || of_rule.iter().find(|c| !trivially_contradicted(c));
-        let chosen = if prefer_classes {
+        let Some(chosen) = (if prefer_classes {
             free_class().or_else(clean_property).or_else(free_property)
         } else {
             clean_property().or_else(free_class).or_else(free_property)
         }
-        .or_else(viable)?;
+        .or_else(viable)) else {
+            strong_viable = false;
+            break;
+        };
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
+    }
+    if !strong_viable && mode != NominalMode::All {
+        return None;
     }
     let mut strong = String::with_capacity(text.len());
     let mut copied = 0;
@@ -890,6 +919,16 @@ fn encode_impl(
     } else {
         String::new()
     };
+    if !strong_viable {
+        if std::env::var_os("KM_TIMING").is_some() {
+            eprintln!(
+                "KM_TIMING idle rules (weak-only): {} rule(s) removed, {} individual(s)",
+                rules.len(),
+                individuals.len()
+            );
+        }
+        return Some(SandwichPlan { weak, strong: None });
+    }
     let tracked_fresh = if !individuals.is_empty() {
         let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
         let class_iri = format!("{ns}Unrelated");
@@ -932,7 +971,10 @@ fn encode_impl(
             individuals.len()
         );
     }
-    Some((weak, strong, tracked_fresh))
+    Some(SandwichPlan {
+        weak,
+        strong: Some((strong, tracked_fresh)),
+    })
 }
 
 #[cfg(test)]
@@ -1094,6 +1136,9 @@ mod tests {
         );
         assert!(encode_sandwich(&asserted_cls, false).is_none());
         assert!(encode_sandwich(&asserted_cls, true).is_none());
+        let plan_cls = super::encode_sandwich_plan(&asserted_cls, false).unwrap();
+        assert!(plan_cls.strong.is_none());
+        assert!(!plan_cls.weak.contains("DLSafeRule"));
 
         // Same via unary super-property closure of an asserted named-individual
         // object property assertion.
@@ -1104,6 +1149,9 @@ mod tests {
              DLSafeRule(Body(ObjectPropertyAtom(:s Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
         );
         assert!(encode_sandwich(&asserted_prop, false).is_none());
+        let plan_prop = super::encode_sandwich_plan(&asserted_prop, false).unwrap();
+        assert!(plan_prop.strong.is_none());
+        assert!(!plan_prop.weak.contains("DLSafeRule"));
 
         // Reflexive property with a named individual also guarantees `p(a,a)`.
         let refl_only = ontology(
@@ -1113,6 +1161,9 @@ mod tests {
         );
         assert!(encode(&refl_only).is_none());
         assert!(encode_sandwich(&refl_only, false).is_none());
+        let plan_refl = super::encode_sandwich_plan(&refl_only, false).unwrap();
+        assert!(plan_refl.strong.is_none());
+        assert!(!plan_refl.weak.contains("DLSafeRule"));
 
         // Anonymous-individual assertions do NOT force a contradiction on `N`,
         // so the encoding still succeeds.

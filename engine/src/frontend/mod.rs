@@ -1579,8 +1579,9 @@ fn ofn_to_clauses_representation_with(
     // Keep unsupported-rule counts intact: this is inconsistency evidence,
     // never evidence that a missing rule implementation is complete.
     let rule_independent_abox_inconsistent = profile.source.rule_axioms > 0
-        && abox_consistency::collect(&ontology)
-            .is_some_and(|data| data.is_inconsistent(&[]));
+        && (abox_consistency::collect(&ontology)
+            .is_some_and(|data| data.is_inconsistent(&[]))
+            || data_abox.is_inconsistent());
     if profile.source.imports == 0 {
         profile.vacuous_named_domain_rules = data_rules::empty_named_domain_rules(
             &ontology, &rule_individual_names, profile.source.rule_axioms
