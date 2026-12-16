@@ -727,7 +727,9 @@ impl RoleChainAutomataTransformationPreProcess {
             .role_chain(chain_data.role_chain)
             .get_role_chain_linker();
         if let (Some(&first), Some(&last)) = (chain.first(), chain.last()) {
-            if first == chain_super_role || last == chain_super_role {
+            if self.same_or_equivalent_role(arenas, first, chain_super_role)
+                || self.same_or_equivalent_role(arenas, last, chain_super_role)
+            {
                 return true;
             }
         }
@@ -735,49 +737,52 @@ impl RoleChainAutomataTransformationPreProcess {
     }
 
     /// Port of `collectRecursiveTraversalCriticalRoles`.
+    ///
+    /// Tracks oriented pairs `(role, inverse)` rather than a single `bool` per
+    /// `RoleId` so a role appearing in both orientations below a super-role
+    /// (for example `t0 ⊑ t1` with `SymmetricObjectProperty(t1)`, or explicit
+    /// `t0 ⊑ t1` and `t0⁻ ⊑ t1`) never overwrites one orientation with the other.
     pub fn collect_recursive_traversal_critical_roles(
         &self,
         arenas: &OntologyArenas,
         role: RoleId,
         chain_data: &RoleSubRoleChainData,
-        critical_role_negation_hash: &mut HashMap<RoleId, bool>,
+        critical_role_negation_set: &mut HashSet<(RoleId, bool)>,
     ) -> bool {
         if self.is_chain_data_recursive_traversal_critical(arenas, role, chain_data) {
-            critical_role_negation_hash.insert(chain_data.role, chain_data.inverse);
+            critical_role_negation_set.insert((chain_data.role, chain_data.inverse));
             return true;
         }
         false
     }
 
     /// Port of `getRelevantRecursiveTraversalCriticalRoles`: keep only the
-    /// most general critical roles (those with no critical strict super role).
+    /// most general oriented critical roles `(role, inverse)` (those with no
+    /// other oriented critical super-role covering the same orientation via
+    /// `has_super_role3(role, role2, inv ^ inv2)`).
     pub fn get_relevant_recursive_traversal_critical_roles(
         &self,
         arenas: &OntologyArenas,
-        critical_role_negation_hash: &HashMap<RoleId, bool>,
-    ) -> HashMap<RoleId, bool> {
-        // deterministic iteration (QHash order is arbitrary; result depends
-        // only on the SET of survivors, but sort for reproducible builds).
-        let mut entries: Vec<(RoleId, bool)> = critical_role_negation_hash
-            .iter()
-            .map(|(k, v)| (*k, *v))
-            .collect();
-        entries.sort_by_key(|(r, _)| r.index());
-        let mut critical_general: HashMap<RoleId, bool> = HashMap::default();
+        critical_role_negation_set: &HashSet<(RoleId, bool)>,
+    ) -> HashSet<(RoleId, bool)> {
+        let mut entries: Vec<(RoleId, bool)> =
+            critical_role_negation_set.iter().copied().collect();
+        entries.sort_by_key(|&(r, inv)| (r.index(), inv));
+        let mut critical_general: HashSet<(RoleId, bool)> = HashSet::default();
         for (i, &(role, role_inversed)) in entries.iter().enumerate() {
             let mut has_critical_super_role = false;
-            for &(role2, _) in entries.iter().skip(i + 1) {
-                if role != role2
-                    && self.has_inversed_or_non_inversed_super_role(arenas, role, role2)
+            for &(role2, role2_inversed) in entries.iter().skip(i + 1) {
+                if (role != role2 || role_inversed != role2_inversed)
+                    && self.has_super_role3(arenas, role, role2, role_inversed ^ role2_inversed)
                 {
                     has_critical_super_role = true;
                     break;
                 }
             }
             if !has_critical_super_role {
-                for (&role2, _) in critical_general.iter() {
-                    if role != role2
-                        && self.has_inversed_or_non_inversed_super_role(arenas, role, role2)
+                for &(role2, role2_inversed) in critical_general.iter() {
+                    if (role != role2 || role_inversed != role2_inversed)
+                        && self.has_super_role3(arenas, role, role2, role_inversed ^ role2_inversed)
                     {
                         has_critical_super_role = true;
                         break;
@@ -785,24 +790,27 @@ impl RoleChainAutomataTransformationPreProcess {
                 }
             }
             if !has_critical_super_role {
-                critical_general.insert(role, role_inversed);
+                critical_general.insert((role, role_inversed));
             }
         }
         critical_general
     }
 
-    /// Port of `requiresRecursiveTraversalForRole`: the chain's super role has
-    /// an (indirect) super role in the critical set.
+    /// Port of `requiresRecursiveTraversalForRole`: the chain's oriented super
+    /// role `(chain_data.role, chain_data.inverse)` has an (indirect) super
+    /// role in the oriented critical set matching the same orientation.
     pub fn requires_recursive_traversal_for_role(
         &self,
         arenas: &OntologyArenas,
         _role: RoleId,
         chain_data: &RoleSubRoleChainData,
-        critical_role_negation_hash: &HashMap<RoleId, bool>,
+        critical_role_negation_set: &HashSet<(RoleId, bool)>,
     ) -> bool {
         let chain_super_role = chain_data.role;
         for link in &arenas.role(chain_super_role).indirect_super_roles {
-            if critical_role_negation_hash.contains_key(&link.target) {
+            if critical_role_negation_set
+                .contains(&(link.target, link.negated ^ chain_data.inverse))
+            {
                 return true;
             }
         }
@@ -821,14 +829,14 @@ impl RoleChainAutomataTransformationPreProcess {
             role,
             ..Default::default()
         };
-        let mut critical_role_negation_hash: HashMap<RoleId, bool> = HashMap::default();
+        let mut critical_role_negation_set: HashSet<(RoleId, bool)> = HashSet::default();
         let mut critical = false;
         for chain_data in &relevant {
             critical |= self.collect_recursive_traversal_critical_roles(
                 arenas,
                 role,
                 chain_data,
-                &mut critical_role_negation_hash,
+                &mut critical_role_negation_set,
             );
         }
         if !critical {
@@ -836,7 +844,7 @@ impl RoleChainAutomataTransformationPreProcess {
         } else {
             let relevant_critical = self.get_relevant_recursive_traversal_critical_roles(
                 arenas,
-                &critical_role_negation_hash,
+                &critical_role_negation_set,
             );
             for chain_data in &relevant {
                 if !self.requires_recursive_traversal_for_role(
@@ -850,15 +858,39 @@ impl RoleChainAutomataTransformationPreProcess {
             }
             // deterministic order for the recursion list too.
             let mut crit_entries: Vec<(RoleId, bool)> =
-                relevant_critical.iter().map(|(k, v)| (*k, *v)).collect();
-            crit_entries.sort_by_key(|(r, _)| r.index());
-            for (crit_role, inversed) in crit_entries {
-                let outer = arenas.role(item.role);
-                if outer.is_symmetric() && outer.get_inverse_role() == item.role {
+                relevant_critical.iter().copied().collect();
+            crit_entries.sort_by_key(|&(r, inv)| (r.index(), inv));
+            let outer_symmetric = arenas.role(item.role).is_symmetric();
+            for &(crit_role, inversed) in &crit_entries {
+                if outer_symmetric
+                    && !crit_entries.iter().any(|&(r2, inv2)| {
+                        self.has_super_role3(arenas, crit_role, r2, (!inversed) ^ inv2)
+                    })
+                    && !item.rec_traversal_sub_role_list.contains(&(crit_role, !inversed))
+                {
                     item.rec_traversal_sub_role_list
                         .push((crit_role, !inversed));
                 }
-                item.rec_traversal_sub_role_list.push((crit_role, inversed));
+                if !item.rec_traversal_sub_role_list.contains(&(crit_role, inversed)) {
+                    item.rec_traversal_sub_role_list.push((crit_role, inversed));
+                }
+            }
+            #[cfg(debug_assertions)]
+            for chain_data in &relevant {
+                if !item.direct_sub_role_chain_data_list.contains(chain_data) {
+                    debug_assert!(
+                        item.rec_traversal_sub_role_list.iter().any(|&(r2, inv2)| {
+                            self.has_super_role3(
+                                arenas,
+                                chain_data.role,
+                                r2,
+                                chain_data.inverse ^ inv2,
+                            )
+                        }),
+                        "critical sub-role chain orientation dropped from recursive traversal for outer role {}",
+                        role.raw
+                    );
+                }
             }
         }
         self.role_rec_trav_sub_role_chain_data_hash
@@ -1058,9 +1090,6 @@ impl RoleChainAutomataTransformationPreProcess {
         );
 
         for &(rec_trav_sub_role0, inversed) in &rec_trav_item.rec_traversal_sub_role_list {
-            if already_unfold_role_set.contains(&rec_trav_sub_role0) {
-                continue;
-            }
             let rec_trav_sub_role = if inversed {
                 match self.get_inverse_role(arenas, rec_trav_sub_role0, true) {
                     Some(r) => r,
@@ -1071,6 +1100,9 @@ impl RoleChainAutomataTransformationPreProcess {
             } else {
                 rec_trav_sub_role0
             };
+            if already_unfold_role_set.contains(&rec_trav_sub_role) {
+                continue;
+            }
 
             let mut loc_unfold: HashSet<RoleId> = already_unfold_role_set.clone();
             loc_unfold.insert(rec_trav_sub_role);
