@@ -346,12 +346,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             // The clash traced to branching level 0: independent
                             // of every open alternative ⇒ INCONSISTENT.
                             self.ht_dump_final_clash(clash, "ddb-root-cancel", calc_alg_context);
+                            #[cfg(debug_assertions)]
+                            if !self.native_nominal_backend_replay.is_empty() {
+                                self.debug_assert_native_backend_no_phantom_nominals(
+                                    calc_alg_context,
+                                );
+                            }
                             return false;
                         }
                         if self.try_backtrack_or_branch_ddb(clash, calc_alg_context) {
                             continue;
                         }
                         self.ht_dump_final_clash(clash, "ddb-exhausted", calc_alg_context);
+                        #[cfg(debug_assertions)]
+                        if !self.native_nominal_backend_replay.is_empty() {
+                            self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
+                        }
                         return false;
                     }
                     if self.try_backtrack_or_branch(calc_alg_context) {
@@ -361,6 +371,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     // no open branch point with a remaining alternative ⇒ the clash is
                     // unrecoverable: the completion graph is INCONSISTENT.
                     self.ht_dump_final_clash(clash, "chrono-exhausted", calc_alg_context);
+                    #[cfg(debug_assertions)]
+                    if !self.native_nominal_backend_replay.is_empty() {
+                        self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
+                    }
                     return false;
                 }
                 // a stop is the C++ `CCalculationStopProcessingException` (task forked
@@ -3865,11 +3879,47 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///    deterministic cached self-edge or asserted ABox self-edge on `r`
     ///    exists for that nominal (otherwise neighbour-expansion blocking hid
     ///    a self-loop clash).
+    /// Debug-only invariant checked on BOTH final clash and clash-free fixpoint
+    /// whenever a native-nominal backend replay table is installed:
+    /// 1. No temporary nominal individual may have been fabricated in
+    ///    `ontology_arenas` (catching false clashes caused by phantom anonymous
+    ///    saturation-node IDs leaking into `cached_neighbour_roles`).
+    /// 2. Every `neighbour_tag` in `native_nominal_backend_replay` must name an
+    ///    existing, non-temporary ontology individual.
+    #[cfg(debug_assertions)]
+    fn debug_assert_native_backend_no_phantom_nominals(
+        &self,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) {
+        let onto = calc_alg_context.ontology_arenas();
+        for ind in onto.individual_iter() {
+            debug_assert!(
+                !ind.is_temporary_individual(),
+                "native-nominal completion fabricated temporary phantom nominal individual tag {}",
+                ind.get_individual_id()
+            );
+        }
+        for (&owner_tag, replay) in self.native_nominal_backend_replay.iter() {
+            for &(neighbour_tag, role, inversed, deterministic) in &replay.cached_neighbour_roles {
+                debug_assert!(
+                    self.native_ontology_individual_exists(neighbour_tag, calc_alg_context),
+                    "native_nominal_backend_replay[{}] holds non-ontology phantom neighbour_tag {} (role={}, inv={}, det={})",
+                    owner_tag,
+                    neighbour_tag,
+                    role.raw,
+                    inversed,
+                    deterministic
+                );
+            }
+        }
+    }
+
     #[cfg(debug_assertions)]
     fn debug_assert_native_backend_fixpoint_invariants(
         &self,
         calc_alg_context: &CalculationAlgorithmContextBase,
     ) {
+        self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
         let indi_vec = calc_alg_context
             .processing_data_box()
             .individual_process_node_vector();

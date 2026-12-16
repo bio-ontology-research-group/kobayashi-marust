@@ -425,6 +425,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let Some(indi_assoc_tag) = self.native_association_tag(indi_node, calc_alg_context) else {
             return false;
         };
+        if !self.native_ontology_individual_exists(neighbour_node_id, calc_alg_context) {
+            debug_assert!(
+                false,
+                "cached neighbour expansion saw non-ontology phantom neighbour_tag {}",
+                neighbour_node_id
+            );
+            self.native_selective_neighbour_expansion_declined = true;
+            return false;
+        }
         // neighbourLabel = indiNodeAssocData->getNeighbourRoleSetHash()
         //                     ->getNeighbourRoleSetLabel(neighbourNodeId);
         let forward_roles =
@@ -787,6 +796,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let Some(indi_tag) = self.native_nominal_tag_for_node(indi_node, calc_alg_context) else {
             return true;
         };
+        if !self.native_ontology_individual_exists(neighbour_tag, calc_alg_context) {
+            debug_assert!(
+                false,
+                "cached remaining neighbour expansion saw non-ontology phantom neighbour_tag {}",
+                neighbour_tag
+            );
+            return false;
+        }
         let values: Vec<(RoleId, bool, bool)> = self
             .native_nominal_backend_replay
             .get(&assoc_tag)

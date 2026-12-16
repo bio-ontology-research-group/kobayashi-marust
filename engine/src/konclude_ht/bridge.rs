@@ -11095,8 +11095,16 @@ fn install_native_nominal_backend_replay(
     // the callers that only re-install the replay.
     algo.native_reuse_activated_individuals.clear();
     let cache = bridged.native_representative_cache.borrow();
-    let saturation_labels_replayable = cache.as_ref()
-        .is_some_and(NativeAboxRepresentativeCache::saturation_labels_replayable)
+    let all_neighbours_known = cache.as_ref().is_some_and(|c| {
+        !c.association_write_aborted
+            && c.entries
+                .values()
+                .all(|entry| native_cache_entry_neighbours_known(bridged, entry))
+    });
+    let saturation_labels_replayable = all_neighbours_known
+        && cache
+            .as_ref()
+            .is_some_and(NativeAboxRepresentativeCache::saturation_labels_replayable)
         && !precomputation_replay_disabled(bridged);
     let empty_det_arc = std::sync::Arc::new(Vec::new());
     let empty_val_arc = std::sync::Arc::new(Vec::new());
@@ -11117,8 +11125,11 @@ fn install_native_nominal_backend_replay(
         // so its labels cannot drive blocking. The task still consumed that
         // association header and version, however, and writeback must compare
         // against it exactly.
-        let replay_entry = association_entry.filter(|entry|
-            native_cache_entry_covers_seed_cached(entry, seed, Some(&mut well_formed_cache)));
+        let replay_entry = association_entry.filter(|entry| {
+            all_neighbours_known
+                && native_cache_entry_neighbours_known(bridged, entry)
+                && native_cache_entry_covers_seed_cached(entry, seed, Some(&mut well_formed_cache))
+        });
         // Positive nominal concepts are not cache values, so the deterministic
         // labels below are a closure only together with the nominal concepts of
         // the deterministic same individuals. When that set is unknown, or one
@@ -12670,6 +12681,20 @@ fn native_completion_role_metadata(
     let mut neighbour_alias_determinism: BTreeMap<Cint64, bool> = BTreeMap::new();
     if let Some(entry) = previous_entry.as_ref() {
         for combination in &entry.neighbour_role_combinations {
+            // Only declared ABox nominals may ever be carried in
+            // `neighbour_role_combinations`. Reject any unknown tag
+            // conservatively instead of copying a phantom id into a
+            // `CompletionWriteback` association.
+            if combination.neighbour_tag < 0
+                || nominal_seed_by_tag(bridged, combination.neighbour_tag).is_none()
+            {
+                debug_assert!(
+                    false,
+                    "previous native association carried non-nominal neighbour_tag {} into CompletionWriteback",
+                    combination.neighbour_tag
+                );
+                continue;
+            }
             if native_exact_nominal_process_node(ctx, combination.neighbour_tag).is_some() {
                 // Konclude reuses the previous neighbour-role-set label only
                 // when that neighbour was not collected in the current
@@ -12868,6 +12893,11 @@ fn native_completion_role_metadata(
     let neighbour_role_combinations = neighbour_values
         .into_iter()
         .map(|(neighbour_tag, roles)| {
+            debug_assert!(
+                neighbour_tag >= 0 && nominal_seed_by_tag(bridged, neighbour_tag).is_some(),
+                "CompletionWriteback emitted non-nominal neighbour_tag {}",
+                neighbour_tag
+            );
             let role_values: Vec<NativeAboxRoleValue> = roles
                 .into_iter()
                 .map(|((role, inversed), deterministic)| NativeAboxRoleValue {
@@ -15571,7 +15601,9 @@ fn write_native_abox_representative_cache(
                         continue;
                     }
                     role_instantiated = true;
-                    let mut neighbour_tag = if successor_data.value_nominal_connection {
+                    let mut neighbour_tag = if successor_data.value_nominal_connection
+                        && nominal_seed_by_tag(bridged, successor_data.value_nominal_id).is_some()
+                    {
                         indirect_nominals.insert(successor_data.value_nominal_id);
                         Some(successor_data.value_nominal_id)
                     } else {
@@ -15589,11 +15621,11 @@ fn write_native_abox_representative_cache(
                         neighbour_tag = if nominal.is_some()
                             && nominal.index() < ctx.ontology_arenas().individual_count() as usize
                         {
-                            Some(
-                                ctx.ontology_arenas()
-                                    .individual(nominal)
-                                    .get_individual_id(),
-                            )
+                            let tag = ctx
+                                .ontology_arenas()
+                                .individual(nominal)
+                                .get_individual_id();
+                            nominal_seed_by_tag(bridged, tag).map(|_| tag)
                         } else {
                             // An existential whose filler is `{a}` points at a
                             // concept-saturation node rather than the ABox
@@ -15648,15 +15680,29 @@ fn write_native_abox_representative_cache(
                                     walked += 1;
                                 }
                             }
-                            if let Some(nominal_tag) = inferred_nominal {
+                            if let Some(nominal_tag) = inferred_nominal
+                                .filter(|&tag| nominal_seed_by_tag(bridged, tag).is_some())
+                            {
                                 indirect_nominals.insert(nominal_tag);
                                 Some(nominal_tag)
                             } else {
-                                Some(successor_node.get_individual_id())
+                                // Konclude's `CSaturationNodeBackendAssociationCacheHandler`
+                                // records only genuine nominal connections in
+                                // `nominalIndiIdRoleConnectionDataHash`. An anonymous
+                                // concept-saturation node's internal `individual_id` is NOT
+                                // an ontology individual and must NEVER enter
+                                // `neighbour_role_combinations` (it still marks `role`
+                                // instantiated via `role_instantiated = true`).
+                                None
                             }
                         };
                     }
                     if let Some(neighbour_tag) = neighbour_tag {
+                        debug_assert!(
+                            neighbour_tag >= 0 && nominal_seed_by_tag(bridged, neighbour_tag).is_some(),
+                            "saturation association writer emitted non-nominal neighbour_tag {}",
+                            neighbour_tag
+                        );
                         neighbour_roles
                             .entry(neighbour_tag)
                             .or_default()
@@ -15869,6 +15915,20 @@ fn write_native_abox_representative_cache(
         cache.entries.insert(individual_tag, entry);
     }
     Some(cache)
+}
+
+/// Every `neighbour_tag` in `entry.neighbour_role_combinations` must name a
+/// declared ABox nominal in `bridged.nominal_seeds`. If any entry carries an
+/// unknown tag (such as an anonymous saturation-node id), replay cannot be
+/// proven exact and must decline conservatively to fresh assertions.
+fn native_cache_entry_neighbours_known(
+    bridged: &Bridged,
+    entry: &NativeAboxRepresentativeEntry,
+) -> bool {
+    entry.neighbour_role_combinations.iter().all(|combination| {
+        combination.neighbour_tag >= 0
+            && nominal_seed_by_tag(bridged, combination.neighbour_tag).is_some()
+    })
 }
 
 fn native_cache_entry_covers_seed(
@@ -16185,7 +16245,9 @@ fn try_establish_native_backend_expansion_blocking_cached(
         {
             return false;
         }
-        if !native_cache_entry_covers_seed_cached(entry, seed, well_formed_cache) {
+        if !native_cache_entry_neighbours_known(bridged, entry)
+            || !native_cache_entry_covers_seed_cached(entry, seed, well_formed_cache)
+        {
             return false;
         }
         if entry.reusable_for_full_completion()
@@ -16240,6 +16302,9 @@ fn replay_native_representative_cache(
     node: NodeId,
     dependency_track_point: super::process::TrackPointId,
 ) -> bool {
+    if precomputation_replay_disabled(bridged) {
+        return true;
+    }
     {
         let cache = bridged.native_representative_cache.borrow();
         let Some(cache) = cache.as_ref() else {
@@ -16251,6 +16316,9 @@ fn replay_native_representative_cache(
         let Some(entry) = cache.entries.get(&seed.individual_tag) else {
             return false;
         };
+        if !native_cache_entry_neighbours_known(bridged, entry) {
+            return true;
+        }
         if !native_cache_entry_covers_seed(entry, seed) {
             return false;
         }
@@ -19079,6 +19147,34 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let mut retained_consistency_branch_node = super::process::BranchNodeId::NONE;
     let mut retained_consistency_databox: Option<super::process::databox::ProcessingDataBox> = None;
     let mut prebuilt_leaf: Option<RetainedConsistencyLeaf> = None;
+    let cnt_timing = std::env::var_os("KM_TIMING").is_some();
+    let mut cnt_sat_ok: usize = 0;
+    let mut cnt_sat_phantom: usize = 0;
+    let mut cnt_sat_all_comp_phantom: usize = 0;
+    let mut cnt_wb_ran: usize = 0;
+    let mut cnt_wb_phantom: usize = 0;
+    let mut cnt_fork_resumed: usize = 0;
+    let mut cnt_drain_failed: usize = 0;
+    let mut cnt_retained_declined: usize = 0;
+    let cnt_nonret_reset_wb = std::cell::Cell::new(0usize);
+    let cnt_nonret_reset_any = std::cell::Cell::new(0usize);
+    let cnt_retry_hit = std::cell::Cell::new(0usize);
+    let cnt_export_reset_wb = std::cell::Cell::new(0usize);
+    let count_phantom_tags = |b: &Bridged| -> (usize, bool) {
+        let cache = b.native_representative_cache.borrow();
+        let Some(cache) = cache.as_ref() else {
+            return (0, false);
+        };
+        let mut ph = 0usize;
+        for entry in cache.entries.values() {
+            for comb in &entry.neighbour_role_combinations {
+                if comb.neighbour_tag < 0 || nominal_seed_by_tag(b, comb.neighbour_tag).is_none() {
+                    ph += 1;
+                }
+            }
+        }
+        (ph, ph > 0 && cache.saturation_labels_replayable())
+    };
     if bridged.has_native_nominals() {
         if independent_abox_elided && !export_active {
             // Role-free duplicate assertion signatures need one root each.
@@ -19179,6 +19275,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     }
                 }
                 if saturation_ok {
+                    cnt_sat_ok = 1;
+                    if cnt_timing {
+                        let (ph, all_comp_ph) = count_phantom_tags(&bridged);
+                        cnt_sat_phantom = ph;
+                        if all_comp_ph {
+                            cnt_sat_all_comp_phantom = 1;
+                        }
+                    }
                     // `CTotallyPrecomputationThread` schedules these phases in this
                     // exact default conditional-full order: saturation first, then
                     // one all-root consistency completion. At 198 individuals the
@@ -19355,6 +19459,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                         used_association_update_ids: &used_association_update_ids,
                                     },
                                 )?;
+                                cnt_wb_ran = 1;
+                                if cnt_timing {
+                                    let (ph, _) = count_phantom_tags(&bridged);
+                                    cnt_wb_phantom = ph;
+                                }
                             }
                         }
                         None => {
@@ -19645,10 +19754,22 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         algo.retained_singleton_base = algo.build_retained_singleton_base(&ctx);
                         ctx.push_branch_epoch();
                         retained_consistency_base = true;
-                    } else if progress {
-                        eprintln!("BRIDGE-RETAINED-BASE declined: nondeterministic consistency completion (fork-kind-resumable={} fork-captured={} fork-node-match={})",
-                            first_fork_resume.is_some(), algo.first_fork_databox.is_some(),
-                            first_fork_resume.is_some_and(|(node, _)| node == algo.first_fork_node));
+                        if resume_fork {
+                            cnt_fork_resumed = 1;
+                        }
+                        if drain_failed {
+                            cnt_drain_failed = 1;
+                        }
+                    } else {
+                        cnt_retained_declined = 1;
+                        if drain_failed {
+                            cnt_drain_failed = 1;
+                        }
+                        if progress {
+                            eprintln!("BRIDGE-RETAINED-BASE declined: nondeterministic consistency completion (fork-kind-resumable={} fork-captured={} fork-node-match={})",
+                                first_fork_resume.is_some(), algo.first_fork_databox.is_some(),
+                                first_fork_resume.is_some_and(|(node, _)| node == algo.first_fork_node));
+                        }
                     }
                 } else {
                     // Preserve the exact nominal-only schedule from efbcbbc. Its
@@ -19779,6 +19900,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                 break;
                             }
                             None if round < retry_rounds => {
+                                cnt_retry_hit.set(cnt_retry_hit.get() + 1);
                                 reset_probe_env(&mut algo, &mut ctx, &bridged, false);
                             }
                             None => {}
@@ -19789,6 +19911,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
         }
         if !retained_consistency_base && prebuilt_leaf.is_none() {
+            cnt_nonret_reset_any.set(cnt_nonret_reset_any.get() + 1);
+            if cnt_wb_ran > 0 {
+                cnt_nonret_reset_wb.set(cnt_nonret_reset_wb.get() + 1);
+            }
             reset_classification_probe_env(
                 &mut algo,
                 &mut ctx,
@@ -20602,6 +20728,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 // is discarded with it.
                 if leaf_state.borrow_mut().take().is_some() {
                     leaf_update(&|c| c.drops += 1);
+                }
+                if bridged.has_native_nominals() {
+                    cnt_nonret_reset_any.set(cnt_nonret_reset_any.get() + 1);
+                    if cnt_wb_ran > 0 {
+                        cnt_nonret_reset_wb.set(cnt_nonret_reset_wb.get() + 1);
+                    }
                 }
                 reset_classification_probe_env(
                     algo,
@@ -21818,6 +21950,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let last_budget = base_budget.saturating_mul(4u64.saturating_pow(retry_rounds));
     let grace_round = std::env::var_os("KM_BRIDGE_NO_GRACE_ROUND").is_none() && last_budget < GRACE_BUDGET_S;
     for round in 0..=retry_rounds + u32::from(grace_round) {
+        if round > 0 {
+            cnt_retry_hit.set(cnt_retry_hit.get() + 1);
+        }
         let budget = if round > retry_rounds {
             if pending.len() > GRACE_SUBJECTS {
                 break;
@@ -21906,6 +22041,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let t_verify = std::time::Instant::now();
     permanent_defer = 0;
     for round in 0..=retry_rounds {
+        if round > 0 {
+            cnt_retry_hit.set(cnt_retry_hit.get() + 1);
+        }
         algo.probe_budget = Some(std::time::Duration::from_secs(
             base_budget.saturating_mul(4u64.saturating_pow(round)),
         ));
@@ -22160,9 +22298,16 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     None
                 };
                 if restored.is_none() {
-                    bridged
-                        .precomputation_replay_disabled
-                        .set(force_reset_base || base_abbreviated);
+                    if cnt_wb_ran > 0 {
+                        cnt_export_reset_wb.set(cnt_export_reset_wb.get() + 1);
+                    }
+                    // Never clear `precomputation_replay_disabled` when falling
+                    // back from a non-retained nondeterministic consistency base.
+                    bridged.precomputation_replay_disabled.set(
+                        bridged.precomputation_replay_disabled.get()
+                            || force_reset_base
+                            || base_abbreviated,
+                    );
                     reset_classification_probe_env(
                         algo,
                         ctx,
@@ -22196,6 +22341,24 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             },
         );
         store_last_bridge_export_model(model_res);
+    }
+    if cnt_timing && bridged.has_native_nominals() {
+        eprintln!(
+            "BRIDGE-REPLAY-COUNTERS: nat_nom=1 sat_ok={} sat_phantom={} sat_all_comp_phantom={} wb_ran={} wb_phantom={} precomp_disabled={} fork_resumed={} drain_failed={} retained_declined={} nonret_reset_wb={} nonret_reset_any={} retry_hit={} export_reset_wb={}",
+            cnt_sat_ok,
+            cnt_sat_phantom,
+            cnt_sat_all_comp_phantom,
+            cnt_wb_ran,
+            cnt_wb_phantom,
+            usize::from(bridged.precomputation_replay_disabled.get()),
+            cnt_fork_resumed,
+            cnt_drain_failed,
+            cnt_retained_declined,
+            cnt_nonret_reset_wb.get(),
+            cnt_nonret_reset_any.get(),
+            cnt_retry_hit.get(),
+            cnt_export_reset_wb.get(),
+        );
     }
     Some(out)
 }
@@ -37290,6 +37453,185 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod bridge_older_phantom_neighbour_tests {
+    //! Root-cause tests for OLDER-1 / OLDER-2: anonymous concept-saturation
+    //! successors must never leak their internal `individual_id` into
+    //! `neighbour_role_combinations`, and any malformed cache entry carrying an
+    //! unknown `neighbour_tag` must be conservatively declined at replay time.
+    use super::*;
+
+    fn build_existential_nominal_tin() -> TInput {
+        let ofn = r#"Prefix(:=<http://ex.org/older/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/older/unit>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:NomTouch))
+  Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  FunctionalObjectProperty(:r)
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:NomTouch ObjectHasValue(:r :a0))
+  ClassAssertion(:A :a0)
+  ClassAssertion(:A :a1)
+)"#;
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(true));
+        let out = crate::frontend::ofn_to_clauses(ofn);
+        crate::frontend::normalise::TEST_TRIGGER_ABSORB.with(|flag| flag.set(false));
+        let out = out.expect("parse ofn");
+        let named: std::collections::HashSet<String> = out.named.iter().cloned().collect();
+        let projected = crate::orchestrate::race::native_nominal_bridge_clauses(
+            &out.clauses,
+            &out.nominal_abox,
+            &out.definers,
+            true,
+            false,
+        );
+        let mut tin = crate::orchestrate::cb_to_ht::convert(
+            &projected,
+            Some(&out.rbox),
+            &named,
+            &out.cardinalities,
+            &out.definers,
+            &out.source_axioms,
+            true,
+            &out.rules,
+            false,
+        );
+        assert!(
+            crate::orchestrate::cb_to_ht::install_nominal_abox_with_same(
+                &mut tin,
+                &out.nominal_abox,
+                true,
+            ),
+            "native nominal ABox installation must succeed"
+        );
+        tin
+    }
+
+    #[test]
+    fn saturation_association_writer_omits_anonymous_successor_ids_from_neighbours() {
+        let _test_env = crate::test_env::read();
+        let tin = build_existential_nominal_tin();
+        let (mut algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&tin, true);
+        assert!(
+            bridged.saturates_abox(),
+            "non-independent nominal ABox must enter ABox saturation"
+        );
+        assert!(run_bridged_saturation(&mut ctx, &bridged));
+
+        {
+            let cache = bridged.native_representative_cache.borrow();
+            let cache = cache.as_ref().expect("saturation representative cache");
+            assert!(!cache.association_write_aborted);
+            assert_eq!(bridged.nominal_seeds.len(), 2);
+            for seed in &bridged.nominal_seeds {
+                let entry = cache
+                    .entries
+                    .get(&seed.individual_tag)
+                    .expect("nominal association entry");
+                assert!(
+                    entry.instantiated_roles.contains(&bridged.roles[0]),
+                    "anonymous existential successor must still mark role instantiated"
+                );
+                assert!(
+                    entry.neighbour_role_combinations.is_empty(),
+                    "anonymous existential successor must NEVER appear in neighbour_role_combinations: {:?}",
+                    entry.neighbour_role_combinations
+                );
+                assert!(native_cache_entry_neighbours_known(&bridged, entry));
+            }
+        }
+
+        // Also ensure resetting with the clean cache produces zero temporary individuals.
+        reset_probe_env(&mut algo, &mut ctx, &bridged, true);
+        assert!(ctx
+            .ontology_arenas()
+            .individual_iter()
+            .all(|ind| !ind.is_temporary_individual()));
+    }
+
+    #[test]
+    fn poisoned_phantom_neighbour_tag_is_declined_conservatively_at_replay() {
+        let _test_env = crate::test_env::read();
+        let tin = build_existential_nominal_tin();
+        let (mut algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&tin, true);
+        assert!(run_bridged_saturation(&mut ctx, &bridged));
+
+        // Simulate a corrupted cache entry carrying a phantom non-seed neighbour_tag (999)
+        // and force complete status on all entries.
+        let role = bridged.roles[0];
+        let tag0 = bridged.nominal_seeds[0].individual_tag;
+        {
+            let mut cache = bridged.native_representative_cache.borrow_mut();
+            let cache = cache.as_mut().expect("cache");
+            for entry in cache.entries.values_mut() {
+                entry.completely_saturated = true;
+                entry.completely_handled = true;
+                entry.completely_propagated = true;
+                entry.insufficient = false;
+                if let Some(values) = entry.concept_values.as_mut() {
+                    for v in std::sync::Arc::make_mut(values) {
+                        v.deterministic = true;
+                    }
+                }
+            }
+            cache
+                .entries
+                .get_mut(&tag0)
+                .expect("tag0 entry")
+                .neighbour_role_combinations
+                .push(NativeAboxNeighbourRoleSet {
+                    neighbour_tag: 999,
+                    roles: vec![(role, false)],
+                    role_values: Some(vec![NativeAboxRoleValue {
+                        role,
+                        inversed: false,
+                        deterministic: true,
+                    }]),
+                    merged_alias_deterministic: Some(true),
+                });
+            assert!(!native_cache_entry_neighbours_known(
+                &bridged,
+                &cache.entries[&tag0]
+            ));
+        }
+
+        // Replay must conservatively decline blocking and omit the phantom cached neighbour.
+        reset_probe_env(&mut algo, &mut ctx, &bridged, true);
+        let rep0 = algo
+            .native_nominal_backend_replay
+            .get(&tag0)
+            .expect("replay slot for tag0");
+        assert!(
+            rep0.cached_neighbour_roles.is_empty(),
+            "poisoned entry must not populate cached_neighbour_roles"
+        );
+        assert!(
+            !rep0.neighbour_expansion_blocking_candidate,
+            "poisoned cache must disable neighbour expansion blocking"
+        );
+        let node0 = ctx.get_up_to_date_individual_by_id(-tag0);
+        assert!(node0.is_some());
+        assert!(
+            !ctx.process_context()
+                .node(node0)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
+                ),
+            "poisoned cache must not set PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED"
+        );
+        assert!(
+            ctx.ontology_arenas()
+                .individual_iter()
+                .all(|ind| !ind.is_temporary_individual()),
+            "declined replay must not fabricate temporary nominals"
+        );
+    }
+}
 
 #[cfg(test)]
 mod bridge_role_disjointness_tests {
