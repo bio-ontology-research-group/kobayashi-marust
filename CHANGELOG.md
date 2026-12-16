@@ -2,7 +2,19 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-16
+
+This release corrects wrong answers of 2.0.2 and earlier, answers two
+reported issues, and classifies more ontologies, faster. On the 213 OBO
+ontologies (`km classify --lenient`, 30 minutes, 64 GB, one thread) KM
+classifies 200 (2.0.2: 181; Konclude 0.7.0: 194) and is at least as fast
+as Konclude on 109 to 127 of the 194 that Konclude classifies, depending
+on the run (2.0.2: 51 of 178). On the 194 ontologies that both classify,
+the answers are equal on 192; the two differences (AGRO, LABO) come from
+axioms outside OWL 2 DL that tolerant input ignores with a warning.
+
 ### Added
+
 
 - **Text patterns and length limits.** `xsd:pattern`, `xsd:length`,
   `xsd:minLength` and `xsd:maxLength` over `xsd:string` are reasoned with
@@ -14,6 +26,82 @@
 - **Property chains that end in the property they define.** Chains of
   three or more properties such as `S∘T∘R ⊑ R` are handled in every axiom
   that uses `R`. 2.0.2 refused ontologies with such chains (HSO, 59 axioms).
+- **Data ranges in strict mode.** Unions, intersections and complements of
+  OWL 2 datatypes and enumerations of literals are simplified exactly
+  before reasoning, in strict mode as well as with `--lenient`.
+  `owl:real`, `owl:rational`, `xsd:decimal` and the integer types are
+  compared exactly, and a `DatatypeDefinition` is expanded wherever its
+  name is used. Data ranges that KM cannot decide exactly (pattern facets
+  on types other than `xsd:string`, facet intervals over `xsd:dateTime`,
+  some overlaps between an existential and a range) are refused with
+  exit 3, as before.
+- **DL-safe rules** may use class expressions and equality in their
+  atoms. Rules that reach classes through a named individual (AGRO, GENO,
+  OHPI, SWO) and rules with a complex class atom (PSDO, STATO) are
+  handled; 2.0.2 refused these ontologies.
+- **Tolerant input for the query modes.** With `--lenient`, `--realize`,
+  `--values`, `--different`, `--properties`, `--data-properties` and
+  `--top` declare missing entities the way `classify --lenient` does.
+
+### Changed
+
+- **Strict mode checks the lexical form of literals** of 35 datatypes.
+  A literal that is not in the lexical space of its datatype (for example
+  an integer with surrounding spaces) is refused with exit 3; 2.0.2
+  accepted it. `--lenient` is unchanged.
+- Runs on inputs of up to 4 MiB keep their temporary files in memory
+  (`/dev/shm`) when it exists. `KM_NO_MEMORY_RUN_DIR=1` restores the
+  former place under `TMPDIR`.
+- The saturation stage has a memory cap of its own (56% of the limit) and
+  leaves the rest of the work to the tableau when it reaches it.
+- The Protégé plugin is unchanged apart from the bundled `km`.
+
+### Fixed
+
+- **Classification that did not end on a small input with a number
+  restriction** ([#12]). With many required successors and a small
+  "at most" bound, every mergeable pair was tried as an alternative. The
+  rule now decides one successor at a time.
+- **Classification that did not end on a union of two date-time types**
+  ([#13]). `DataUnionOf(xsd:dateTime xsd:dateTimeStamp)` is now simplified
+  exactly, and the consequence-based engine no longer loops on the helper
+  classes of such axioms.
+- **Missing subsumptions and unsatisfiable classes reported as
+  satisfiable** when functional or "at most" restrictions merge
+  successors (2.0.2 and earlier, more often with inverse or
+  inverse-functional properties and property hierarchies). The fast
+  engine's saturation stage could accept its own result where it was
+  incomplete; it now hands every case it cannot prove complete to the
+  tableau. One case affected OBO `ado` (130 of 18,338 subsumptions
+  missing, depending on timing).
+- **An "at most" restriction was not tested again after a choice added
+  successors** (2.0.2 only), which could report an unsatisfiable class as
+  satisfiable.
+- **Wrong answers on ontologies with individuals** whose property
+  assertions the class axioms do not read: an inconsistent ontology could
+  be reported as consistent (2.0.x).
+- **Keys over data properties** (`HasKey` with data properties): an
+  inconsistent ontology could be reported as consistent.
+- **`--values` and `--different`**: role values were missed, or values
+  that do not follow were listed, with merged individuals, reflexive,
+  transitive or inverse properties, property chains, `HasSelf`, and
+  number restrictions of 1 on data properties (2.0.2 and earlier).
+- Number facets that overflowed 64 bits, datatype definitions inside
+  complements and unions, and entity names containing `/__` gave wrong
+  answers (2.0.2 and earlier).
+- A forced consequence-based route (`--route cb_*`) could report an
+  inconsistent ontology as consistent.
+
+### Known limits
+
+- 13 of the 213 OBO ontologies are not classified within 30 minutes and
+  64 GB: aism, cl, ecao, flopo, ovae, pato, prefer, rbo (time), fovt,
+  oba, uberon, upheno (memory) and ecocore (refused).
+- `--values` on a few ontologies with many anonymous successors is slower
+  than before, because cases that were skipped are now checked.
+
+[#12]: https://github.com/bio-ontology-research-group/kobayashi-marust/issues/12
+[#13]: https://github.com/bio-ontology-research-group/kobayashi-marust/issues/13
 
 ## [2.0.2] - 2026-12-09
 
