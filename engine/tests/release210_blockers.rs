@@ -1,0 +1,798 @@
+//! Regression tests for the release 2.1.0 blockers:
+//!
+//! 1. Realizing named classes defined by `EquivalentClasses` over
+//!    `ObjectHasSelf` (W3C `New-Feature-SelfRestriction-002`, reduced to `s1`
+//!    and `s6`, plus sub-role, inverse, `SameIndividual`, and trigger
+//!    siblings). Root cause: `u20.rs` and `u27.rs` omitted `CCF_SELF` (and
+//!    `u27.rs:339` omitted `CCF_VALUE`) from backend neighbour-expansion
+//!    blocking criticality and selective neighbour expansion, leaving asserted
+//!    self-edges unmaterialized when negated `CCSELF` arrived during pair
+//!    probing.
+//! 2. Disjoint/asymmetric/negation role link conflict checks on backend-cached
+//!    nominals (`u35.rs` / `u36.rs`): materializing raw assertions before
+//!    checking `successor_role_hash`, exercised under both default and
+//!    `KM_BRIDGE_NO_RETAINED_BASE=1`.
+//! 3. W3C `New-Feature-SelfRestriction-001` and `New-Feature-SelfRestriction-002`
+//!    end-to-end CLI checks.
+//! 4. `HasKey` over data properties under `--unknown-datatypes=free`
+//!    (matching `ReductionsTest.keysRulesAndDatatypeDefinitionsAreCheckedByRefutation`).
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn run_km_file(path: &Path, args: &[&str], env: &[(&str, &str)]) -> serde_json::Value {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KM_") {
+            command.env_remove(key);
+        }
+    }
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    let output = command
+        .arg("classify")
+        .arg("--iris")
+        .arg("full")
+        .args(args)
+        .arg(path)
+        .output()
+        .expect("run km classify");
+    assert!(
+        output.status.success(),
+        "km classify {:?} {:?} failed: {}",
+        args,
+        env,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("parse km JSON output")
+}
+
+fn run_km_src(name: &str, src: &str, args: &[&str], env: &[(&str, &str)]) -> serde_json::Value {
+    let dir = std::env::temp_dir().join(format!("km-rel210-blockers-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let path = dir.join(format!("{name}-{seq}.ofn"));
+    std::fs::write(&path, src).unwrap();
+    let res = run_km_file(&path, args, env);
+    let _ = std::fs::remove_file(&path);
+    res
+}
+
+fn pair_set(val: &serde_json::Value, key: &str) -> BTreeSet<(String, String)> {
+    val[key]
+        .as_array()
+        .expect("expected array")
+        .iter()
+        .map(|row| {
+            let arr = row.as_array().unwrap();
+            (
+                arr[0].as_str().unwrap().to_string(),
+                arr[1].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn triple_set(val: &serde_json::Value, key: &str) -> BTreeSet<(String, String, String)> {
+    val[key]
+        .as_array()
+        .expect("expected array")
+        .iter()
+        .map(|row| {
+            let arr = row.as_array().unwrap();
+            (
+                arr[0].as_str().unwrap().to_string(),
+                arr[1].as_str().unwrap().to_string(),
+                arr[2].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn check_types_all_modes(name: &str, src: &str, expected: &[(&str, &str)]) {
+    let want: BTreeSet<(String, String)> = expected
+        .iter()
+        .map(|(i, c)| ((*i).to_string(), (*c).to_string()))
+        .collect();
+    let configs: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("realize-default", &["--realize"], &[]),
+        ("realize-direct", &["--realize=direct"], &[]),
+        ("realize-values", &["--realize", "--values"], &[]),
+        ("realize-lenient", &["--realize", "--lenient"], &[]),
+        ("realize-t1", &["--realize"], &[("KM_THREADS", "1")]),
+        ("realize-t4", &["--realize"], &[("KM_THREADS", "4")]),
+        ("realize-nosrc", &["--realize"], &[("KM_NO_SOURCE_TBOX", "1")]),
+        (
+            "realize-noretained",
+            &["--realize"],
+            &[("KM_BRIDGE_NO_RETAINED_BASE", "1")],
+        ),
+    ];
+    for (label, args, env) in configs {
+        let out = run_km_src(name, src, args, env);
+        assert_eq!(out["consistent"], true, "{name} [{label}] consistent");
+        assert_eq!(out["dropped"], 0, "{name} [{label}] dropped");
+        if *label != "realize-direct" {
+            let got = pair_set(&out, "types");
+            assert_eq!(got, want, "{name} [{label}] types mismatch");
+        }
+    }
+    // Also verify plain classify and --different succeed consistently.
+    for (label, args) in [("plain", &[][..]), ("different", &["--different"][..])] {
+        let out = run_km_src(name, src, args, &[("KM_THREADS", "1")]);
+        assert_eq!(out["consistent"], true, "{name} [{label}] consistent");
+        assert_eq!(out["dropped"], 0, "{name} [{label}] dropped");
+    }
+}
+
+#[test]
+fn self_restriction_equivalence_s1_s5_s6() {
+    let s1 = r#"Prefix( : = <http://example.org/> )
+Ontology(
+  Declaration( ObjectProperty( :likes ) )
+  Declaration( Class( :Q ) )
+  ObjectPropertyAssertion( :likes :Peter :Peter )
+  EquivalentClasses( :Q ObjectHasSelf( :likes ) )
+)"#;
+    let s5 = r#"Prefix( : = <http://example.org/> )
+Ontology(
+  Declaration( ObjectProperty( :likes ) ) Declaration( Class( :Q ) ) Declaration( Class( :P ) )
+  ObjectPropertyAssertion( :likes :Peter :Peter )
+  SubClassOf( ObjectHasSelf( :likes ) :Q )
+)"#;
+    let s6 = r#"Prefix( : = <http://example.org/> )
+Ontology(
+  Declaration( ObjectProperty( :likes ) ) Declaration( Class( :Q ) ) Declaration( Class( :P ) )
+  ObjectPropertyAssertion( :likes :Peter :Peter )
+  ObjectPropertyAssertion( :likes :Mary :Peter )
+  EquivalentClasses( :Q ObjectHasSelf( :likes ) )
+  SubClassOf( :P :Q )
+)"#;
+    let want = &[("http://example.org/Peter", "http://example.org/Q")];
+    check_types_all_modes("s1", s1, want);
+    check_types_all_modes("s5", s5, want);
+    check_types_all_modes("s6", s6, want);
+    // Direct types on s1/s5/s6 must also include (:Peter, :Q).
+    for (name, src) in [("s1", s1), ("s5", s5), ("s6", s6)] {
+        let out = run_km_src(name, src, &["--realize=direct"], &[("KM_THREADS", "1")]);
+        assert_eq!(
+            pair_set(&out, "types"),
+            BTreeSet::from([(
+                "http://example.org/Peter".to_string(),
+                "http://example.org/Q".to_string()
+            )]),
+            "{name} direct types"
+        );
+    }
+}
+
+#[test]
+fn self_restriction_equivalence_siblings() {
+    let p = "Prefix(:=<http://example.org/>)\n";
+    let h6_subrole = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  SubObjectPropertyOf(:r :s)
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectHasSelf(:s))
+)"
+    );
+    let h7_inv = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  InverseObjectProperties(:r :s)
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectHasSelf(:s))
+)"
+    );
+    let h7_inv_expr = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:Q))
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectHasSelf(ObjectInverseOf(:r)))
+)"
+    );
+    let h9_same = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:Q))
+  SameIndividual(:a :b)
+  ObjectPropertyAssertion(:r :a :b)
+  EquivalentClasses(:Q ObjectHasSelf(:r))
+)"
+    );
+    let h13_trigger = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:Q))
+  SubClassOf(:A :B)
+  ClassAssertion(:A :a)
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectHasSelf(:r))
+)"
+    );
+    let h16_func_countermodel = format!(
+        "{p}Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:C)) Declaration(Class(:Q))
+  FunctionalObjectProperty(:r)
+  ObjectPropertyAssertion(:r :a :b)
+  ClassAssertion(:C :b)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectIntersectionOf(ObjectHasSelf(:r) ObjectComplementOf(:C))))
+)"
+    );
+    check_types_all_modes(
+        "h6_subrole",
+        &h6_subrole,
+        &[("http://example.org/a", "http://example.org/Q")],
+    );
+    check_types_all_modes(
+        "h7_inv",
+        &h7_inv,
+        &[("http://example.org/a", "http://example.org/Q")],
+    );
+    check_types_all_modes(
+        "h7_inv_expr",
+        &h7_inv_expr,
+        &[("http://example.org/a", "http://example.org/Q")],
+    );
+    check_types_all_modes(
+        "h9_same",
+        &h9_same,
+        &[
+            ("http://example.org/a", "http://example.org/Q"),
+            ("http://example.org/b", "http://example.org/Q"),
+        ],
+    );
+    check_types_all_modes(
+        "h13_trigger",
+        &h13_trigger,
+        &[
+            ("http://example.org/a", "http://example.org/A"),
+            ("http://example.org/a", "http://example.org/B"),
+            ("http://example.org/a", "http://example.org/Q"),
+        ],
+    );
+    // Soundness check: in I = ({a,b}, r={(a,b)}, C={b}), C(a) does not hold,
+    // while Q(a), Q(b), C(b) are entailed.
+    check_types_all_modes(
+        "h16_func",
+        &h16_func_countermodel,
+        &[
+            ("http://example.org/a", "http://example.org/Q"),
+            ("http://example.org/b", "http://example.org/C"),
+            ("http://example.org/b", "http://example.org/Q"),
+        ],
+    );
+}
+
+#[test]
+fn disjoint_and_asymmetric_cached_role_assertion_witnesses() {
+    let p = "Prefix(:=<http://example.org/>)\n";
+    let cases: &[(&str, &str, &[(&str, &str)])] = &[
+        (
+            "n1_self_disjoint",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  DisjointObjectProperties(:r :s)
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasSelf(:s)))
+)",
+            &[("http://example.org/a", "http://example.org/Q")],
+        ),
+        (
+            "n2_val_disjoint",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  DisjointObjectProperties(:r :s)
+  ObjectPropertyAssertion(:r :a :b)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasValue(:s :b)))
+)",
+            &[("http://example.org/a", "http://example.org/Q")],
+        ),
+        (
+            "n3_asym_val",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:Q))
+  AsymmetricObjectProperty(:r)
+  ObjectPropertyAssertion(:r :a :b)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasValue(:r :a)))
+)",
+            &[
+                ("http://example.org/a", "http://example.org/Q"),
+                ("http://example.org/b", "http://example.org/Q"),
+            ],
+        ),
+        (
+            "n4_merge_diff_disjoint",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  DisjointObjectProperties(:r :s)
+  ObjectPropertyAssertion(:r :a :b)
+  ObjectPropertyAssertion(:s :c :b)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectOneOf(:c)))
+)",
+            &[("http://example.org/a", "http://example.org/Q")],
+        ),
+        (
+            "n5_merge_same_attr",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(Class(:Q))
+  DisjointObjectProperties(:r :s)
+  ObjectPropertyAssertion(:r :a :b)
+  ObjectPropertyAssertion(:s :a :c)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectOneOf(:c)))
+)",
+            &[("http://example.org/b", "http://example.org/Q")],
+        ),
+        (
+            "n7_asym_merge",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(Class(:Q))
+  AsymmetricObjectProperty(:r)
+  ObjectPropertyAssertion(:r :a :b)
+  ObjectPropertyAssertion(:r :b :c)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectOneOf(:c)))
+)",
+            &[
+                ("http://example.org/a", "http://example.org/Q"),
+                ("http://example.org/b", "http://example.org/Q"),
+            ],
+        ),
+        (
+            "n8_self_neg_disjoint_sub",
+            "Ontology(
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) Declaration(Class(:Q))
+  SubObjectPropertyOf(:r :t)
+  DisjointObjectProperties(:t :s)
+  ObjectPropertyAssertion(:r :a :a)
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasSelf(:s)))
+)",
+            &[("http://example.org/a", "http://example.org/Q")],
+        ),
+    ];
+    for (name, body, want) in cases {
+        let src = format!("{p}{body}");
+        check_types_all_modes(name, &src, want);
+    }
+}
+
+#[test]
+fn w3c_self_restriction_cases_cli() {
+    let cases_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../conformance/owl2/cases");
+
+    // New-Feature-SelfRestriction-001:
+    // Premise: ClassAssertion(ObjectHasSelf(:likes) :Peter)
+    // Conclusion: ObjectPropertyAssertion(:likes :Peter :Peter)
+    let p1 = cases_dir.join("New-Feature-SelfRestriction-001/premise.ofn");
+    assert!(p1.is_file(), "missing {}", p1.display());
+    for env in [&[][..], &[("KM_THREADS", "1")][..], &[("KM_NO_SOURCE_TBOX", "1")][..]] {
+        let out = run_km_file(&p1, &["--realize", "--values"], env);
+        assert_eq!(out["consistent"], true);
+        assert_eq!(out["dropped"], 0);
+        let vals = triple_set(&out, "values");
+        assert!(
+            vals.contains(&(
+                "http://example.org/likes".to_string(),
+                "http://example.org/Peter".to_string(),
+                "http://example.org/Peter".to_string(),
+            )),
+            "001 values missing likes(Peter, Peter): {vals:?}"
+        );
+    }
+
+    // New-Feature-SelfRestriction-002:
+    // Premise: ObjectPropertyAssertion(:likes :Peter :Peter)
+    // Conclusion: ClassAssertion(ObjectHasSelf(:likes) :Peter)
+    // Check both the plugin's realization reduction (EquivalentClasses(:Q ObjectHasSelf(:likes)))
+    // and direct refutation (ClassAssertion(ObjectComplementOf(ObjectHasSelf(:likes)) :Peter)).
+    let p2 = cases_dir.join("New-Feature-SelfRestriction-002/premise.ofn");
+    assert!(p2.is_file(), "missing {}", p2.display());
+    let premise2 = std::fs::read_to_string(&p2).unwrap();
+    let idx = premise2.rfind(')').expect("closing paren in premise.ofn");
+    let realized2 = format!(
+        "{}\n  Declaration(Class(:Q))\n  EquivalentClasses(:Q ObjectHasSelf(:likes))\n)",
+        &premise2[..idx]
+    );
+    check_types_all_modes(
+        "w3c_self_002_realize",
+        &realized2,
+        &[("http://example.org/Peter", "http://example.org/Q")],
+    );
+
+    let refuted2 = format!(
+        "{}\n  ClassAssertion(ObjectComplementOf(ObjectHasSelf(:likes)) :Peter)\n)",
+        &premise2[..idx]
+    );
+    for env in [&[][..], &[("KM_THREADS", "1")][..], &[("KM_NO_SOURCE_TBOX", "1")][..]] {
+        let out = run_km_src("w3c_self_002_refute", &refuted2, &[], env);
+        assert_eq!(out["consistent"], false, "002 refutation must be inconsistent");
+        assert_eq!(out["dropped"], 0);
+    }
+}
+
+#[test]
+fn has_key_data_property_matches_hermit() {
+    let non_entailed = r#"Prefix(:=<http://example.org/red#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/red-goal5>
+Declaration(Class(:Person)) Declaration(Class(:Employee)) Declaration(Class(:Parent))
+Declaration(ObjectProperty(:hasSSN)) Declaration(ObjectProperty(:hasChild)) Declaration(ObjectProperty(:hasParent))
+Declaration(DataProperty(:empId)) Declaration(Datatype(:ShortCode))
+SubClassOf(:Employee :Person)
+HasKey(:Person (:hasSSN) ())
+DatatypeDefinition(:ShortCode xsd:integer)
+DLSafeRule(Body(ObjectPropertyAtom(:hasParent Variable(:x) Variable(:y))) Head(ClassAtom(:Parent Variable(:y))))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+ClassAssertion(:Employee :a) ClassAssertion(:Employee :b)
+DifferentIndividuals(:a :b)
+DataPropertyAssertion(:empId :a "v"^^:keydt0)
+DataPropertyAssertion(:empId :b "v"^^:keydt0)
+)"#;
+    let out_non = run_km_src(
+        "haskey_data_non_entailed",
+        non_entailed,
+        &["--unknown-datatypes=free"],
+        &[("KM_THREADS", "1")],
+    );
+    assert_eq!(out_non["consistent"], true);
+    assert_eq!(out_non["dropped"], 0);
+
+    let entailed = non_entailed.replace(
+        "HasKey(:Person (:hasSSN) ())",
+        "HasKey(:Person (:hasSSN) ())\nHasKey(:Person () (:empId))",
+    );
+    let out_ent = run_km_src(
+        "haskey_data_entailed",
+        &entailed,
+        &["--unknown-datatypes=free"],
+        &[("KM_THREADS", "1")],
+    );
+    assert_eq!(out_ent["consistent"], false);
+    assert_eq!(out_ent["dropped"], 0);
+}
+
+fn sub_set(val: &serde_json::Value) -> BTreeSet<(String, String)> {
+    let mut pairs = BTreeSet::new();
+    for row in val["subsumptions"].as_array().expect("subsumptions array") {
+        let arr = row.as_array().unwrap();
+        if arr.len() == 2 {
+            let a = arr[0].as_str().unwrap().to_string();
+            let b = arr[1].as_str().unwrap().to_string();
+            if a != b {
+                pairs.insert((a, b));
+            }
+        } else if arr.len() > 2 {
+            let a = arr[0].as_str().unwrap().to_string();
+            for sup in &arr[1..] {
+                let b = sup.as_str().unwrap().to_string();
+                if a != b {
+                    pairs.insert((a.clone(), b));
+                }
+            }
+        }
+    }
+    pairs
+}
+
+#[test]
+fn merged_saturated_model_equivalent_pruner_witnesses() {
+    let p = "Prefix(:=<http://example.org/>)\n";
+
+    // Witness w2a (from 20k hunt ontology 11432): symmetric role backward
+    // universal propagation through nested EquivalentClasses(∀r. …).
+    // Root cause: `prepare_multiple_saturated_successor_merge_triggers` checked
+    // `link_linker` instead of `reapply_linker || link_linker`.
+    let w2a_all = format!(
+        "{p}Ontology(
+  Declaration(Class(:B)) Declaration(Class(:H0)) Declaration(Class(:H1)) Declaration(Class(:Q1))
+  Declaration(ObjectProperty(:r0))
+  SymmetricObjectProperty(:r0)
+  EquivalentClasses(:H0 ObjectAllValuesFrom(:r0 :B))
+  EquivalentClasses(:H1 ObjectAllValuesFrom(:r0 :H0))
+  EquivalentClasses(:Q1 ObjectAllValuesFrom(:r0 :H1))
+)"
+    );
+    let w2a_exact0 = format!(
+        "{p}Ontology(
+  Declaration(Class(:B)) Declaration(Class(:H0)) Declaration(Class(:H1)) Declaration(Class(:Q1))
+  Declaration(ObjectProperty(:r0)) Declaration(ObjectProperty(:r2))
+  InverseObjectProperties(:r2 :r0)
+  SymmetricObjectProperty(:r0)
+  SymmetricObjectProperty(:r2)
+  EquivalentClasses(:H0 ObjectExactCardinality(0 ObjectInverseOf(:r2) ObjectComplementOf(:B)))
+  EquivalentClasses(:H1 ObjectAllValuesFrom(:r0 :H0))
+  EquivalentClasses(:Q1 ObjectAllValuesFrom(:r2 :H1))
+)"
+    );
+    // Witness w2b: `test_role_successors_with_saturated_model_mergable` computed
+    // `con_sat_des.get_negation() ^ negation` (always false) instead of
+    // `op_con.negated ^ negation`, accepting `+C` as satisfying `∀r.¬C`.
+    let w2b_op_neg = format!(
+        "{p}Ontology(
+  Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :C))
+  ObjectPropertyDomain(:s ObjectAllValuesFrom(:r ObjectComplementOf(:C)))
+  EquivalentClasses(:Q ObjectAllValuesFrom(:s :E))
+)"
+    );
+    // Witness w2i: `collect_successor_merging_nodes_and_concepts_for_saturation_node`
+    // checked `*hash_role == role` instead of `*hash_role == super_role` (and
+    // assumed adjacent keys in a Vec), dropping super-role ∀r2.¬C influences.
+    let w2i_subrole = format!(
+        "{p}Ontology(
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2)) Declaration(ObjectProperty(:s))
+  SubObjectPropertyOf(:r1 :r2)
+  SubClassOf(:A ObjectAllValuesFrom(:s ObjectAllValuesFrom(:r2 ObjectComplementOf(:C))))
+  SubClassOf(:B ObjectSomeValuesFrom(:r1 :C))
+  EquivalentClasses(:Q ObjectAllValuesFrom(:s ObjectComplementOf(:B)))
+)"
+    );
+
+    let tbox_cases: &[(&str, &str, (&str, &str))] = &[
+        ("w2a_all", &w2a_all, ("http://example.org/Q1", "http://example.org/H0")),
+        ("w2a_exact0", &w2a_exact0, ("http://example.org/Q1", "http://example.org/H0")),
+        ("w2b_op_neg", &w2b_op_neg, ("http://example.org/A", "http://example.org/Q")),
+        ("w2i_subrole", &w2i_subrole, ("http://example.org/A", "http://example.org/Q")),
+    ];
+    let mode_configs: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("plain-t1", &[], &[("KM_THREADS", "1")]),
+        ("realize-t1", &["--realize"], &[("KM_THREADS", "1")]),
+        ("realize-t4", &["--realize"], &[("KM_THREADS", "4")]),
+        ("realize-nosrc", &["--realize"], &[("KM_NO_SOURCE_TBOX", "1")]),
+        ("realize-noret", &["--realize"], &[("KM_BRIDGE_NO_RETAINED_BASE", "1")]),
+    ];
+    for (name, src, want_sub) in tbox_cases {
+        for (label, args, env) in mode_configs {
+            let out = run_km_src(name, src, args, env);
+            assert_eq!(out["consistent"], true, "{name} [{label}] consistent");
+            assert_eq!(out["dropped"], 0, "{name} [{label}] dropped");
+            let subs = sub_set(&out);
+            assert!(
+                subs.contains(&(want_sub.0.to_string(), want_sub.1.to_string())),
+                "{name} [{label}] missing {want_sub:?} in {subs:?}"
+            );
+        }
+    }
+
+    // Witness w2e (negated and positive filler variants): backend-cached ABox
+    // nominal with unmaterialized `r(a, b)` must not allow the merged-saturated
+    // shortcut to assume `a` has no `r`-neighbours.
+    let w2e_neg = format!(
+        "{p}Ontology(
+  Declaration(Class(:C)) Declaration(Class(:E)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  ObjectPropertyAssertion(:r :a :b)
+  ClassAssertion(:C :b)
+  ObjectPropertyDomain(:s ObjectAllValuesFrom(:r ObjectComplementOf(:C)))
+  EquivalentClasses(:Q ObjectAllValuesFrom(:s :E))
+)"
+    );
+    check_types_all_modes(
+        "w2e_cached_abox_neg",
+        &w2e_neg,
+        &[
+            ("http://example.org/a", "http://example.org/Q"),
+            ("http://example.org/b", "http://example.org/C"),
+        ],
+    );
+    let w2e_pos = format!(
+        "{p}Ontology(
+  Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  ObjectPropertyAssertion(:r :a :b)
+  ClassAssertion(ObjectComplementOf(:D) :b)
+  ObjectPropertyDomain(:s ObjectAllValuesFrom(:r :D))
+  EquivalentClasses(:Q ObjectAllValuesFrom(:s :E))
+)"
+    );
+    check_types_all_modes(
+        "w2e_cached_abox_pos",
+        &w2e_pos,
+        &[("http://example.org/a", "http://example.org/Q")],
+    );
+}
+
+#[test]
+fn role_chain_automata_dual_orientation_and_equiv_witnesses() {
+    let p = "Prefix(:=<http://example.org/a55/>)\n";
+
+    // Witness w3_09207_min (from 20k hunt ontology 09207):
+    // `t0 ∘ r0 ⊑ t0`, `t0 ⊑ t1`, `Symmetric(t1)` makes `t0` critical under
+    // `t1` (and `t1⁻`) in BOTH orientations (`(t0, false)` and `(t0, true)`).
+    // Previously `collect_recursive_traversal_critical_roles` keyed a HashMap
+    // only by `RoleId` (overwriting one orientation) and
+    // `get_relevant_recursive_traversal_critical_roles` /
+    // `requires_recursive_traversal_for_role` ignored orientation, dropping the
+    // forward `t0 ∘ r0*` branch from `t1⁻`'s automaton and missing `Q3 ⊑ Q1`.
+    let w3_09207_min = format!(
+        "{p}Ontology(
+  Declaration(Class(:Q1))
+  Declaration(Class(:Q3))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:t0))
+  Declaration(ObjectProperty(:t1))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a4))
+  InverseObjectProperties(:r1 :r0)
+  SubObjectPropertyOf(ObjectPropertyChain(:t0 :r0) :t0)
+  SymmetricObjectProperty(:t1)
+  SubObjectPropertyOf(:t0 :t1)
+  ObjectPropertyAssertion(:r0 :a2 :a1)
+  ObjectPropertyAssertion(:r1 :a2 :a4)
+  EquivalentClasses(:Q1 ObjectHasValue(ObjectInverseOf(:t1) :a1))
+  EquivalentClasses(:Q3 ObjectHasValue(:t0 :a4))
+)"
+    );
+
+    // Non-symmetric outer super-role with explicit dual orientation:
+    // `t0 ⊑ t1` AND `t0⁻ ⊑ t1` (without `Symmetric(t1)`).
+    let w3_explicit_dual = format!(
+        "{p}Ontology(
+  Declaration(Class(:Q1))
+  Declaration(Class(:Q3))
+  Declaration(Class(:Q4))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:t0))
+  Declaration(ObjectProperty(:t1))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a4))
+  InverseObjectProperties(:r1 :r0)
+  SubObjectPropertyOf(ObjectPropertyChain(:t0 :r0) :t0)
+  SubObjectPropertyOf(:t0 :t1)
+  SubObjectPropertyOf(ObjectInverseOf(:t0) :t1)
+  ObjectPropertyAssertion(:r0 :a2 :a1)
+  ObjectPropertyAssertion(:r1 :a2 :a4)
+  EquivalentClasses(:Q1 ObjectHasValue(:t1 :a1))
+  EquivalentClasses(:Q3 ObjectHasValue(:t0 :a4))
+  EquivalentClasses(:Q4 ObjectHasValue(ObjectInverseOf(:t0) :a1))
+)"
+    );
+
+    // Full 20k hunt ontology 09207 (must entail both Q0 <= Q1 and Q3 <= Q1).
+    let w3_09207_full = r#"Prefix(:=<http://example.org/a55/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:Q0))
+  Declaration(Class(:Q1))
+  Declaration(Class(:Q2))
+  Declaration(Class(:Q3))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:t0))
+  Declaration(ObjectProperty(:t1))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a3))
+  Declaration(NamedIndividual(:a4))
+  InverseObjectProperties(:r1 :r0)
+  IrreflexiveObjectProperty(:r0)
+  IrreflexiveObjectProperty(:r1)
+  SubObjectPropertyOf(ObjectPropertyChain(:t0 :r0) :t0)
+  SymmetricObjectProperty(:t1)
+  SubObjectPropertyOf(:r1 :t1)
+  SubObjectPropertyOf(ObjectPropertyChain(:r0 :r1) :t1)
+  SubObjectPropertyOf(:t0 :t1)
+  ObjectPropertyAssertion(:r0 :a2 :a1)
+  ObjectPropertyAssertion(:r1 :a2 :a4)
+  ObjectPropertyAssertion(:r0 :a2 :a0)
+  ObjectPropertyAssertion(:r1 :a2 :a4)
+  ObjectPropertyAssertion(:r1 :a0 :a1)
+  ClassAssertion(:A :a1)
+  SubClassOf(:Q0 ObjectSomeValuesFrom(:t0 ObjectOneOf(:a2 :a1)))
+  EquivalentClasses(:Q1 ObjectHasValue(ObjectInverseOf(:t1) :a1))
+  SubClassOf(:Q2 ObjectHasValue(:t1 :a3))
+  EquivalentClasses(:Q3 ObjectHasValue(:t0 :a4))
+)"#;
+
+    // Soundness + completeness control for dual-orientation recursive sub-role:
+    // `t0 ∘ r0 ⊑ t0`, `t0 ⊑ t1`, `u ⊑ t1`, `Symmetric(t1)`.
+    // Must entail `Q_t0 ⊑ Q_t1`, and must NOT entail `Q_u ⊑ Q_t1`.
+    let w3_soundness_control = format!(
+        "{p}Ontology(
+  Declaration(Class(:C))
+  Declaration(Class(:Q_t0))
+  Declaration(Class(:Q_u))
+  Declaration(Class(:Q_t1))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:t0))
+  Declaration(ObjectProperty(:u))
+  Declaration(ObjectProperty(:t1))
+  SubObjectPropertyOf(ObjectPropertyChain(:t0 :r0) :t0)
+  SymmetricObjectProperty(:t1)
+  SubObjectPropertyOf(:t0 :t1)
+  SubObjectPropertyOf(:u :t1)
+  EquivalentClasses(:Q_t0 ObjectSomeValuesFrom(:t0 ObjectSomeValuesFrom(:r0 :C)))
+  EquivalentClasses(:Q_u ObjectSomeValuesFrom(:u ObjectSomeValuesFrom(:r0 :C)))
+  EquivalentClasses(:Q_t1 ObjectSomeValuesFrom(ObjectInverseOf(:t1) :C))
+)"
+    );
+
+    let mode_configs: &[(&str, &[&str], &[(&str, &str)])] = &[
+        ("plain-t1", &[], &[("KM_THREADS", "1")]),
+        ("realize-t1", &["--realize"], &[("KM_THREADS", "1")]),
+        ("realize-t4", &["--realize"], &[("KM_THREADS", "4")]),
+        ("realize-nosrc", &["--realize"], &[("KM_NO_SOURCE_TBOX", "1")]),
+        ("realize-noret", &["--realize"], &[("KM_BRIDGE_NO_RETAINED_BASE", "1")]),
+    ];
+
+    for (label, args, env) in mode_configs {
+        let out = run_km_src("w3_09207_min", &w3_09207_min, args, env);
+        assert_eq!(out["consistent"], true, "w3_09207_min [{label}]");
+        assert_eq!(out["dropped"], 0, "w3_09207_min [{label}]");
+        let subs = sub_set(&out);
+        assert!(
+            subs.contains(&(
+                "http://example.org/a55/Q3".to_string(),
+                "http://example.org/a55/Q1".to_string(),
+            )),
+            "w3_09207_min [{label}] missing Q3 <= Q1: {subs:?}"
+        );
+
+        let out_full = run_km_src("w3_09207_full", w3_09207_full, args, env);
+        assert_eq!(out_full["consistent"], true, "w3_09207_full [{label}]");
+        assert_eq!(out_full["dropped"], 0, "w3_09207_full [{label}]");
+        let subs_full = sub_set(&out_full);
+        for sub_cls in ["http://example.org/a55/Q0", "http://example.org/a55/Q3"] {
+            assert!(
+                subs_full.contains(&(sub_cls.to_string(), "http://example.org/a55/Q1".to_string())),
+                "w3_09207_full [{label}] missing {sub_cls} <= Q1: {subs_full:?}"
+            );
+        }
+
+        let out2 = run_km_src("w3_explicit_dual", &w3_explicit_dual, args, env);
+        assert_eq!(out2["consistent"], true, "w3_explicit_dual [{label}]");
+        assert_eq!(out2["dropped"], 0, "w3_explicit_dual [{label}]");
+        let subs2 = sub_set(&out2);
+        assert!(
+            subs2.contains(&(
+                "http://example.org/a55/Q3".to_string(),
+                "http://example.org/a55/Q1".to_string(),
+            )),
+            "w3_explicit_dual [{label}] missing Q3 <= Q1: {subs2:?}"
+        );
+        assert!(
+            subs2.contains(&(
+                "http://example.org/a55/Q4".to_string(),
+                "http://example.org/a55/Q1".to_string(),
+            )),
+            "w3_explicit_dual [{label}] missing Q4 <= Q1: {subs2:?}"
+        );
+
+        let out3 = run_km_src("w3_soundness_control", &w3_soundness_control, args, env);
+        assert_eq!(out3["consistent"], true, "w3_soundness_control [{label}]");
+        assert_eq!(out3["dropped"], 0, "w3_soundness_control [{label}]");
+        let subs3 = sub_set(&out3);
+        assert!(
+            subs3.contains(&(
+                "http://example.org/a55/Q_t0".to_string(),
+                "http://example.org/a55/Q_t1".to_string(),
+            )),
+            "w3_soundness_control [{label}] missing Q_t0 <= Q_t1: {subs3:?}"
+        );
+        assert!(
+            !subs3.contains(&(
+                "http://example.org/a55/Q_u".to_string(),
+                "http://example.org/a55/Q_t1".to_string(),
+            )),
+            "w3_soundness_control [{label}] UNSOUND Q_u <= Q_t1: {subs3:?}"
+        );
+    }
+}
