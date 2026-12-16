@@ -321,21 +321,38 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         {
             return false;
         }
-        let asserted_on_node = calc_alg_context
-            .process_context()
-            .node(indi_node)
-            .assertion_role_assertions()
+        let onto = calc_alg_context.ontology_arenas();
+        let role_implies = |asserted_role: RoleId, target_negated: bool| -> bool {
+            if asserted_role.is_none() || asserted_role.index() >= onto.role_count() as usize {
+                return false;
+            }
+            (!target_negated && asserted_role == role)
+                || onto
+                    .role(asserted_role)
+                    .get_indirect_super_role_list()
+                    .iter()
+                    .any(|link| link.target == role && link.negated == target_negated)
+        };
+        let node_ref = calc_alg_context.process_context().node(indi_node);
+        let asserted_on_node = node_ref.assertion_role_assertions().iter().any(|assertion| {
+            assertion.individual.is_some()
+                && assertion.individual.index() < onto.individual_count() as usize
+                && onto
+                    .individual(assertion.individual)
+                    .get_individual_id()
+                    == neighbour_tag
+                && role_implies(assertion.role, false)
+        }) || node_ref
+            .reverse_assertion_role_assertions()
             .iter()
             .any(|assertion| {
-                assertion.role == role
-                    && assertion.individual.is_some()
-                    && assertion.individual.index()
-                        < calc_alg_context.ontology_arenas().individual_count() as usize
-                    && calc_alg_context
-                        .ontology_arenas()
+                assertion.individual.is_some()
+                    && assertion.individual.index() < onto.individual_count() as usize
+                    && onto
                         .individual(assertion.individual)
                         .get_individual_id()
                         == neighbour_tag
+                    && role_implies(assertion.role, true)
             });
         if asserted_on_node {
             return true;
@@ -345,7 +362,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // `direct_native_role_assertions` owns the edges.
         self.native_nominal_tag_for_node(indi_node, calc_alg_context)
             .and_then(|tag| self.native_nominal_backend_replay.get(&tag))
-            .is_some_and(|replay| replay.role_assertions.contains(&(role, neighbour_tag)))
+            .is_some_and(|replay| {
+                replay
+                    .role_assertions
+                    .iter()
+                    .any(|&(asserted_role, target)| {
+                        target == neighbour_tag && role_implies(asserted_role, false)
+                    })
+            })
     }
 
     /// May a NON-deterministic cached neighbour-role value be installed on the
@@ -529,6 +553,76 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
         true
+    }
+
+    /// True iff `node` is a native nominal with a backend replay association
+    /// whose raw forward or reverse ABox role assertions have not all been
+    /// materialized into the completion graph yet.
+    pub(crate) fn has_unmaterialized_native_role_assertions(
+        &self,
+        node: NodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        if node.is_none() || node.index() >= calc_alg_context.process_context().node_count() {
+            return false;
+        }
+        if self.native_association_tag(node, calc_alg_context).is_none() {
+            return false;
+        }
+        let n = calc_alg_context.process_context().node(node);
+        (!n.has_role_assertions_initialized() && !n.assertion_role_assertions().is_empty())
+            || (!n.has_reverse_role_assertions_initialized()
+                && !n.reverse_assertion_role_assertions().is_empty())
+    }
+
+    /// Decline backend neighbour-expansion blocking on `node` and materialize
+    /// its raw forward and reverse ABox role assertions before an edge-level
+    /// conflict check (disjoint/asymmetric/negation role links) inspects
+    /// `successor_role_hash`. No-op when all native assertions of `node` are
+    /// already materialized or when `node` carries no backend replay entry.
+    pub(crate) fn ensure_native_role_assertions_materialized(
+        &mut self,
+        node: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if !self.has_unmaterialized_native_role_assertions(node, calc_alg_context) {
+            return;
+        }
+        let native_blocking_flags = IndividualProcessNode::PRF_SYNCHRONIZEDBACKEND
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDSUCCESSOREXPANSIONBLOCKED
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENNEIGHBOURDPARTIALEXPANSION
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDINDIRECTNOMINALEXPANSIONBLOCKED
+            | IndividualProcessNode::PRF_RETESTBACKENDSYNCHRONIZATIONDUEDIRECTMODIFIED;
+        calc_alg_context
+            .process_context_mut()
+            .node_mut(node)
+            .clear_processing_restriction_flags(native_blocking_flags);
+        calc_alg_context
+            .process_context_mut()
+            .node_mut(node)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_SYNCHRONIZEDBACKENNEIGHBOURDFULLEXPANSION
+                    | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+            );
+        let dependency_track_point = {
+            let point = calc_alg_context
+                .process_context()
+                .node(node)
+                .dependency_track_point();
+            if point.is_some() {
+                point
+            } else {
+                calc_alg_context.get_or_create_base_dependency_track_point()
+            }
+        };
+        if !self.materialize_native_role_assertion_vectors(
+            node,
+            dependency_track_point,
+            calc_alg_context,
+        ) {
+            calc_alg_context.raise_stop(false);
+        }
     }
 
     /// Schedule Konclude's backend-synchronisation retest without consuming

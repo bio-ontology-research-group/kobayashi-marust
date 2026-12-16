@@ -260,7 +260,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let nondeterministic =
                 self.has_nondeterministic_dependency(dep_track_point, calc_alg_context);
             if concept.is_some() {
-                self.expand_directly_influenced_neighbours_with_propagation(
+                let handled = self.expand_directly_influenced_neighbours_with_propagation(
                     concept,
                     con_negation,
                     nondeterministic,
@@ -270,6 +270,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     loc_backend_sync_data.raw,
                     dep_track_point,
                     calc_alg_context,
+                );
+                debug_assert!(
+                    handled
+                        || !self
+                            .test_individual_node_concept_backend_cache_neighbour_expansion_blocking_critical(
+                                concept,
+                                con_negation,
+                                nondeterministic,
+                                assoc_tag,
+                                calc_alg_context,
+                            ),
+                    "neighbour-blocking-critical concept was not handled by selective neighbour expansion"
                 );
             }
             if calc_alg_context.has_pending_signal() {

@@ -265,6 +265,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     let replay = std::sync::Arc::clone(&self.native_nominal_backend_replay);
                     super::super::bridge::ht_cert_write_fixpoint(calc_alg_context, &replay);
                 }
+                #[cfg(debug_assertions)]
+                if !self.defer_or_branching
+                    && !self.completeness_poisoned
+                    && !self.native_nominal_backend_replay.is_empty()
+                {
+                    self.debug_assert_native_backend_fixpoint_invariants(calc_alg_context);
+                }
                 return true;
             }
             match calc_alg_context.pending_signal() {
@@ -3846,5 +3853,95 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         self.indi_node_count_map.insert(indi_count, prev_count + 1);
         // mIndiNodeCountList.append(indiCount);
         self.indi_node_count_list.push(indi_count);
+    }
+
+    /// Debug-only fixpoint invariant check for backend-cached native nominals.
+    ///
+    /// At a clash-free completion fixpoint:
+    /// 1. Every live nominal node carrying disjoint-role connections must have
+    ///    all its native ABox role assertions materialized (otherwise a cached
+    ///    assertion could violate a disjoint/asymmetric/negation link).
+    /// 2. No live nominal node may hold a negated `CCSELF(r)` concept while a
+    ///    deterministic cached self-edge or asserted ABox self-edge on `r`
+    ///    exists for that nominal (otherwise neighbour-expansion blocking hid
+    ///    a self-loop clash).
+    #[cfg(debug_assertions)]
+    fn debug_assert_native_backend_fixpoint_invariants(
+        &self,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) {
+        let indi_vec = calc_alg_context
+            .processing_data_box()
+            .individual_process_node_vector();
+        let indi_start = indi_vec.get_item_min_index();
+        let indi_count = indi_vec.get_item_count();
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        for indi_idx in indi_start..indi_count {
+            let node = indi_vec.get_data(indi_idx);
+            if node.is_none() || node.index() >= pc.node_count() {
+                continue;
+            }
+            let n = pc.node(node);
+            if n.has_merged_into_individual_node_id()
+                || n.has_purged_blocked_processing_restriction_flags()
+            {
+                continue;
+            }
+            let Some(tag) = self.native_association_tag(node, calc_alg_context) else {
+                continue;
+            };
+            if n.has_disjoint_role_connections() {
+                debug_assert!(
+                    !self.has_unmaterialized_native_role_assertions(node, calc_alg_context),
+                    "fixpoint reached with disjoint-role connections and unmaterialized native assertions on nominal tag {}",
+                    tag
+                );
+            }
+            let Some(replay) = self.native_nominal_backend_replay.get(&tag) else {
+                continue;
+            };
+            let con_set = n.use_reapply_con_label_set;
+            if con_set.is_none() {
+                continue;
+            }
+            let mut con_des_it = pc
+                .label_set(con_set)
+                .get_adding_sorted_concept_description_linker();
+            let mut walked = 0usize;
+            while con_des_it.is_some()
+                && con_des_it.index() < pc.con_desc_count()
+                && walked <= pc.con_desc_count()
+            {
+                let des = pc.con_desc(con_des_it);
+                let concept = des.get_concept();
+                if des.is_negated()
+                    && concept.is_some()
+                    && concept.index() < onto.concept_count() as usize
+                    && onto.concept(concept).get_operator_code()
+                        == super::super::model::op::CCSELF
+                {
+                    let role = onto.concept(concept).get_role();
+                    debug_assert!(
+                        !replay.cached_neighbour_roles.iter().any(
+                            |&(nb, cached_role, inversed, deterministic)| {
+                                nb == tag && cached_role == role && !inversed && deterministic
+                            }
+                        ),
+                        "fixpoint reached with negated CCSELF(role={}) on nominal tag {} despite deterministic cached self-edge",
+                        role.raw,
+                        tag
+                    );
+                    debug_assert!(
+                        !self.native_asserted_role_edge(node, role, tag, calc_alg_context),
+                        "fixpoint reached with negated CCSELF(role={}) on nominal tag {} despite asserted self-edge",
+                        role.raw,
+                        tag
+                    );
+                }
+                con_des_it = des.get_next_concept_descriptor();
+                walked += 1;
+            }
+        }
     }
 }

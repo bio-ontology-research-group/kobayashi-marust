@@ -1475,6 +1475,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context.raise_stop(false);
                     return;
                 }
+                if calc_alg_context.has_pending_signal() {
+                    return;
+                }
             }
             if assertion_owner_tag < 0 {
                 calc_alg_context.raise_stop(false);
@@ -1525,6 +1528,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 ) {
                     calc_alg_context.raise_stop(false);
+                    return;
+                }
+                if calc_alg_context.has_pending_signal() {
                     return;
                 }
             }

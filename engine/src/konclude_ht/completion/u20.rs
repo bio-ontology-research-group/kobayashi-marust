@@ -82,7 +82,7 @@
 
 use super::super::model::op::{
     CCALL, CCAND, CCAQAND, CCAQSOME, CCATLEAST, CCATMOST, CCBRANCHAQAND, CCEQ, CCFS_ALL_AQALL_TYPE,
-    CCFS_SOME_TYPE, CCF_ATLEAST, CCF_ATMOST, CCF_VALUE, CCIMPLAQAND, CCOR, CCSOME,
+    CCFS_SOME_TYPE, CCF_ATLEAST, CCF_ATMOST, CCF_SELF, CCF_VALUE, CCIMPLAQAND, CCOR, CCSOME,
 };
 use super::super::model::substrate::{Cint64, Id, NegLink, INVALID};
 use super::super::model::{ConceptId, ConceptProcessDataId, RoleId};
@@ -1914,8 +1914,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         } else if !con_negation
             && con_operator.has_partial_operator_code_flag(CCFS_ALL_AQALL_TYPE | CCF_ATMOST)
             || con_negation
-                && con_operator
-                    .has_partial_operator_code_flag(CCFS_SOME_TYPE | CCF_ATLEAST | CCF_VALUE)
+                && con_operator.has_partial_operator_code_flag(
+                    CCFS_SOME_TYPE | CCF_ATLEAST | CCF_VALUE | CCF_SELF,
+                )
         {
             let role: RoleId = calc_alg_context
                 .ontology_arenas()
