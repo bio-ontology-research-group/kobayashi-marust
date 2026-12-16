@@ -1406,6 +1406,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if !disjoint_role_linker.is_empty() {
+            self.ensure_native_role_assertions_materialized(*source_indi, calc_alg_context);
+            if calc_alg_context.has_pending_signal() {
+                return;
+            }
+            if *destination_indi != *source_indi {
+                self.ensure_native_role_assertions_materialized(
+                    *destination_indi,
+                    calc_alg_context,
+                );
+                if calc_alg_context.has_pending_signal() {
+                    return;
+                }
+            }
+            *source_indi = calc_alg_context.get_localized_individual(*source_indi, false);
+            *destination_indi = calc_alg_context.get_localized_individual(*destination_indi, false);
+            debug_assert!(
+                !self.has_unmaterialized_native_role_assertions(*source_indi, calc_alg_context)
+                    && !self.has_unmaterialized_native_role_assertions(
+                        *destination_indi,
+                        calc_alg_context,
+                    ),
+                "disjoint-role link check ran with unmaterialized backend-cached native assertions"
+            );
+        }
         for nl in disjoint_role_linker {
             let disjoint_role = nl.target;
             let mut edge = DisjointEdge::new();
@@ -1474,6 +1499,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        self.ensure_native_role_assertions_materialized(*source_indi, calc_alg_context);
+        if calc_alg_context.has_pending_signal() {
+            return;
+        }
+        if *destination_indi != *source_indi {
+            self.ensure_native_role_assertions_materialized(*destination_indi, calc_alg_context);
+            if calc_alg_context.has_pending_signal() {
+                return;
+            }
+        }
+        *source_indi = calc_alg_context.get_localized_individual(*source_indi, false);
+        *destination_indi = calc_alg_context.get_localized_individual(*destination_indi, false);
+        debug_assert!(
+            !self.has_unmaterialized_native_role_assertions(*source_indi, calc_alg_context)
+                && !self.has_unmaterialized_native_role_assertions(
+                    *destination_indi,
+                    calc_alg_context,
+                ),
+            "negation-role link check ran with unmaterialized backend-cached native assertions"
+        );
         let mut edge = DisjointEdge::new();
         edge.init_negation_disjoint_edge(
             *source_indi,
