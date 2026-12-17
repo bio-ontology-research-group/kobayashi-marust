@@ -97,7 +97,7 @@
 
 use super::super::model::op::{
     CCAQAND, CCBRANCHAQAND, CCFS_ALL_AQALL_TYPE, CCFS_SOME_TYPE, CCF_ATLEAST, CCF_ATMOST,
-    CCF_VALUE, CCIMPLAQAND,
+    CCF_SELF, CCF_VALUE, CCIMPLAQAND,
 };
 use super::super::model::substrate::{Cint64, Id, INVALID};
 use super::super::model::{ConceptId, RoleId};
@@ -336,7 +336,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         } else if !con_negation
             && con_operator.has_partial_operator_code_flag(CCFS_ALL_AQALL_TYPE | CCF_ATMOST)
             || con_negation
-                && con_operator.has_partial_operator_code_flag(CCFS_SOME_TYPE | CCF_ATLEAST)
+                && con_operator.has_partial_operator_code_flag(
+                    CCFS_SOME_TYPE | CCF_ATLEAST | CCF_VALUE | CCF_SELF,
+                )
         {
             // TODO (Konclude): verify cardinality is indeed critical
             //
@@ -981,9 +983,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .concept(concept)
                     .get_operand_list()
                     .to_vec();
-                // if (conNegation && conOperator->hasPartialOperatorCodeFlag(CCF_VALUE))
+                // if (conNegation && conOperator->hasPartialOperatorCodeFlag(CCF_VALUE | CCF_SELF))
                 //   neighbourPotentiallyInfluenced = true;
-                if con_negation && con_operator.has_partial_operator_code_flag(CCF_VALUE) {
+                if con_negation
+                    && con_operator.has_partial_operator_code_flag(CCF_VALUE | CCF_SELF)
+                {
                     neighbour_potentially_influenced = true;
                 }
                 // if (!influenced && !opConLinker && hasFlag(CCF_ATMOST|CCF_ATLEAST))
@@ -1097,7 +1101,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .concept(concept)
                     .get_operand_list()
                     .to_vec();
-                if con_negation && con_operator.has_partial_operator_code_flag(CCF_VALUE) {
+                if con_negation
+                    && con_operator.has_partial_operator_code_flag(CCF_VALUE | CCF_SELF)
+                {
                     neighbour_potentially_influenced = true;
                 }
                 if !neighbour_potentially_influenced

@@ -3749,29 +3749,22 @@ impl SatisfiableTaskClassificationMessageAnalyser {
             let super_role_inversed = super_role_link.negated;
 
             if !super_role_inversed {
-                if let Some(start_index) = successor_influence_concepts
-                    .iter()
-                    .position(|(hash_role, _)| *hash_role == super_role)
+                for (hash_role, (reapply_operand_con, reapply_operand_con_neg)) in
+                    successor_influence_concepts.iter()
                 {
-                    for (hash_role, (reapply_operand_con, reapply_operand_con_neg)) in
-                        successor_influence_concepts[start_index..].iter()
-                    {
-                        if *hash_role == role {
-                            if !self.collect_successor_merging_operand(
-                                *reapply_operand_con,
-                                *reapply_operand_con_neg,
-                                concepts,
-                                concept_process_datas,
-                                concept_reference_linking_datas,
-                                saturation_concept_reference_linkings,
-                                process_context,
-                                next_successor_list,
-                                next_trivial_successor_propagated_concept_list,
-                            ) {
-                                return false;
-                            }
-                        } else {
-                            break;
+                    if *hash_role == super_role {
+                        if !self.collect_successor_merging_operand(
+                            *reapply_operand_con,
+                            *reapply_operand_con_neg,
+                            concepts,
+                            concept_process_datas,
+                            concept_reference_linking_datas,
+                            saturation_concept_reference_linkings,
+                            process_context,
+                            next_successor_list,
+                            next_trivial_successor_propagated_concept_list,
+                        ) {
+                            return false;
                         }
                     }
                 }
@@ -3926,7 +3919,9 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                     for backward_role in backward_role_set.iter().copied() {
                         if role_backward_prop_data_hash
                             .get(&backward_role)
-                            .is_some_and(|data| data.link_linker.is_some())
+                            .is_some_and(|data| {
+                                data.reapply_linker.is_some() || data.link_linker.is_some()
+                            })
                         {
                             return None;
                         }
@@ -4158,6 +4153,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                 }
 
                 if !next_successor_list.is_empty()
+                    || !next_trivial_successor_propagated_concept_list.is_empty()
                     || !trivial_successor_propagated_concept_list.is_empty()
                 {
                     let ext_sat_indi_node = self
@@ -4696,6 +4692,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                 }
 
                 if !next_successor_list.is_empty()
+                    || !next_trivial_successor_propagated_concept_list.is_empty()
                     || !trivial_successor_propagated_concept_list.is_empty()
                 {
                     let ext_sat_indi_node = self
@@ -4827,6 +4824,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                         }
 
                         if !next_successor_list.is_empty()
+                            || !next_trivial_successor_propagated_concept_list.is_empty()
                             || !trivial_successor_propagated_concept_list.is_empty()
                         {
                             let ext_sat_indi_node = succ_data_ref.get_successor_individual_node();
@@ -5804,6 +5802,37 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         }
     }
 
+    /// True iff `indi_node`'s completion graph and role-successor reapply state
+    /// are fully materialized so the heuristic saturated-model merge test can
+    /// inspect `use_reapply_role_succ_hash` soundly. Blocked, sat-cached, or
+    /// backend-expansion-blocked nodes may omit edges or reapply queues and
+    /// must decline the shortcut (falling back to exact completion probing).
+    pub fn is_completion_node_merge_test_eligible(
+        process_context: &ProcessContext,
+        indi_node: NodeId,
+    ) -> bool {
+        if indi_node.is_none() || indi_node.index() >= process_context.node_count() {
+            return false;
+        }
+        let node_ref = process_context.node(indi_node);
+        let incomplete_flags = IndividualProcessNode::PRF_INVALIDATEBLOCKERFLAGSCOMPINATION
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKEND
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDSUCCESSOREXPANSIONBLOCKED
+            | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDINDIRECTNOMINALEXPANSIONBLOCKED;
+        if node_ref.has_partial_processing_restriction_flags(incomplete_flags) {
+            return false;
+        }
+        if (!node_ref.has_role_assertions_initialized()
+            && !node_ref.assertion_role_assertions().is_empty())
+            || (!node_ref.has_reverse_role_assertions_initialized()
+                && !node_ref.reverse_assertion_role_assertions().is_empty())
+        {
+            return false;
+        }
+        true
+    }
+
     /// Port of
     /// `CSatisfiableTaskClassificationMessageAnalyser::testRoleSuccessorsWithSaturatedModelMergable`.
     pub fn test_role_successors_with_saturated_model_mergable(
@@ -5826,14 +5855,46 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         let role_back_prop_hash = process_context
             .sat_node(saturation_indi_node)
             .role_back_prop_hash;
+        let node_complete = Self::is_completion_node_merge_test_eligible(process_context, indi_node);
 
-        if role_succ_hash.is_some() && role_back_prop_hash.is_some() {
+        if role_back_prop_hash.is_some() {
             for (role, back_prop_data) in process_context
                 .role_backward_sat_prop_hash(role_back_prop_hash)
                 .get_role_backward_propagation_data_hash()
             {
                 let mut reapply_linker = back_prop_data.reapply_linker;
                 if reapply_linker.is_some() {
+                    if !node_complete {
+                        while reapply_linker.is_some() {
+                            let con_sat_des = process_context
+                                .backward_sat_prop_reapply_desc(reapply_linker)
+                                .get_reapply_concept_saturation_descriptor();
+                            if con_sat_des.is_none() {
+                                return false;
+                            }
+                            let con_sat_des_ref = process_context.con_sat_desc(con_sat_des);
+                            let concept = con_sat_des_ref.get_concept();
+                            let negation = con_sat_des_ref.get_negation();
+                            if con_set.is_none()
+                                || !Self::label_set_contains_concept_resolved(
+                                    process_context,
+                                    concepts,
+                                    con_set,
+                                    concept,
+                                    negation,
+                                )
+                            {
+                                return false;
+                            }
+                            reapply_linker = process_context
+                                .backward_sat_prop_reapply_desc(reapply_linker)
+                                .get_next();
+                        }
+                        continue;
+                    }
+                    if role_succ_hash.is_none() {
+                        continue;
+                    }
                     let role_succ_it = process_context
                         .role_succ_hash_role_successor_link_iterator_count(
                             role_succ_hash,
@@ -5860,6 +5921,25 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                                     negation,
                                 )
                             {
+                                if concept.is_none() || concept.index() >= concepts.len() {
+                                    return false;
+                                }
+                                let concept_ref = concepts.get(concept);
+                                let op_code = concept_ref.get_operator_code();
+                                let is_universal = (negation && op_code == CCSOME)
+                                    || (!negation
+                                        && matches!(
+                                            op_code,
+                                            CCALL
+                                                | CCIMPLALL
+                                                | CCBRANCHALL
+                                                | CCAQALL
+                                                | CCIMPLAQALL
+                                                | CCBRANCHAQALL
+                                        ));
+                                if !is_universal {
+                                    return false;
+                                }
                                 let mut role_succ2_it = role_succ_it.clone();
                                 while role_succ2_it.has_next() {
                                     let succ_link = role_succ2_it.next(true);
@@ -5873,12 +5953,9 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                                     };
                                     let succ_con_set =
                                         process_context.node(succ_indi).use_reapply_con_label_set;
-                                    if concept.is_none() || concept.index() >= concepts.len() {
-                                        return false;
-                                    }
-                                    for op_con in concepts.get(concept).get_operand_list() {
+                                    for op_con in concept_ref.get_operand_list() {
                                         let op_concept = op_con.target;
-                                        let op_negation = con_sat_des_ref.get_negation() ^ negation;
+                                        let op_negation = op_con.negated ^ negation;
                                         if succ_con_set.is_none()
                                             || !Self::label_set_contains_concept_resolved(
                                                 process_context,
@@ -5925,6 +6002,9 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         ontology_top_concept: Option<ConceptId>,
         dispatches: &mut Vec<SaturatedSuccessorMergeDispatch>,
     ) -> bool {
+        if !Self::is_completion_node_merge_test_eligible(process_context, indi_node) {
+            return false;
+        }
         let Some(saturation_indi_node) = self.get_saturated_individual_node_for_concept(
             test_concept,
             negation,
@@ -6001,6 +6081,9 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         process_context: &mut ProcessContext,
         ontology_top_concept: Option<ConceptId>,
     ) -> bool {
+        if !Self::is_completion_node_merge_test_eligible(process_context, indi_node) {
+            return false;
+        }
         let Some(saturation_indi_node) = self.get_saturated_individual_node_for_concept(
             test_concept,
             negation,
@@ -6056,6 +6139,10 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         }
 
         *merge_satisfiable_flag = true;
+        debug_assert!(
+            Self::is_completion_node_merge_test_eligible(process_context, indi_node),
+            "merged-saturated-model shortcut accepted an incomplete/blocked completion node"
+        );
         true
     }
 
@@ -12255,7 +12342,7 @@ mod tests {
     }
 
     #[test]
-    fn classification_message_analyser_recursive_successor_merging_preserves_influence_role_key_guard(
+    fn classification_message_analyser_recursive_successor_merging_collects_super_role_and_nonadjacent_influences(
     ) {
         let _test_env = crate::test_env::read();
         let analyser = SatisfiableTaskClassificationMessageAnalyser;
@@ -12266,13 +12353,16 @@ mod tests {
         let concept_reference_linking_datas = Arena::<ConceptSaturationReferenceLinkingData>::new();
         let saturation_reference_linkings = Arena::<SaturationConceptReferenceLinking>::new();
         let super_role = roles.push(role_with_tag(3, false));
+        let other_role = roles.push(role_with_tag(5, false));
         let mut role_data = role_with_tag(7, false);
         role_data.add_indirect_super_role_linker(NegLink {
             target: super_role,
             negated: false,
         });
         let role = roles.push(role_data);
-        let sub = concepts.push(concept_with_tag(CCSUB, 31, true));
+        let sub1 = concepts.push(concept_with_tag(CCSUB, 31, true));
+        let sub2 = concepts.push(concept_with_tag(CCSUB, 33, true));
+        let other = concepts.push(concept_with_tag(CCSUB, 35, true));
         let mut next_successors = Vec::new();
         let mut next_trivial = Vec::new();
         let mut next_backward_roles = crate::fxhash::FxHashSet::default();
@@ -12291,11 +12381,15 @@ mod tests {
                 &mut next_successors,
                 &mut next_trivial,
                 &mut next_backward_roles,
-                &[(super_role, (sub, true))],
+                &[
+                    (super_role, (sub1, true)),
+                    (other_role, (other, true)),
+                    (super_role, (sub2, true)),
+                ],
             )
         );
         assert!(next_successors.is_empty());
-        assert!(next_trivial.is_empty());
+        assert_eq!(next_trivial, vec![(sub1, true), (sub2, true)]);
         assert!(next_backward_roles.is_empty());
     }
 
@@ -12522,6 +12616,28 @@ mod tests {
                 &backward_roles,
                 &concepts,
                 &process_context,
+            )
+            .is_none());
+
+        // A backward universal (`reapply_linker`) on a merged successor over a
+        // backward role can propagate back to the parent even with no linked
+        // predecessor in saturation (`link_linker == NONE`).
+        let mut process_context2 = ProcessContext::new();
+        let existential2 =
+            process_context2.alloc_sat_node(IndividualSaturationProcessNode::new(21));
+        let successor2 = process_context2.alloc_sat_node(IndividualSaturationProcessNode::new(23));
+        let mut concepts2 = Arena::new();
+        let all = concepts2.push(concept_with_tag(CCALL, 41, true));
+        let con_sat_des = add_saturation_concept_descriptor(&mut process_context2, all, false);
+        add_backward_reapply_for_role(&mut process_context2, successor2, role, con_sat_des);
+        assert!(analyser
+            .prepare_multiple_saturated_successor_merge_triggers(
+                existential2,
+                &[successor2],
+                &[],
+                &backward_roles,
+                &concepts2,
+                &process_context2,
             )
             .is_none());
     }
@@ -12962,7 +13078,7 @@ mod tests {
     }
 
     #[test]
-    fn classification_message_analyser_multiple_successor_recursive_jobs_preserve_original_trivial_condition(
+    fn classification_message_analyser_multiple_successor_recursive_jobs_gate_on_next_trivial_concepts(
     ) {
         let _test_env = crate::test_env::read();
         let analyser = SatisfiableTaskClassificationMessageAnalyser;
@@ -12976,6 +13092,10 @@ mod tests {
             Arena::<ConceptSaturationReferenceLinkingData>::new();
         let mut saturation_reference_linkings = Arena::<SaturationConceptReferenceLinking>::new();
         let role = roles.push(role_with_tag(7, false));
+        roles.get_mut(role).add_indirect_super_role_linker(NegLink {
+            target: role,
+            negated: false,
+        });
         let trivial = concepts.push(concept_with_tag(CCSUB, 31, true));
         let mut some = concept_with_tag(CCSOME, 41, true);
         some.set_role(role);
@@ -13000,7 +13120,7 @@ mod tests {
             },
         );
 
-        let mut empty_original_jobs = Vec::new();
+        let mut empty_next_jobs = Vec::new();
         assert!(
             analyser.collect_multiple_successor_recursive_merge_jobs_from_triggers(
                 &trigger_hash,
@@ -13015,19 +13135,19 @@ mod tests {
                 &saturation_reference_linkings,
                 &process_context,
                 None,
-                &mut empty_original_jobs,
+                &mut empty_next_jobs,
             )
         );
-        assert!(empty_original_jobs.is_empty());
+        assert!(empty_next_jobs.is_empty());
 
         let mut jobs = Vec::new();
         assert!(
             analyser.collect_multiple_successor_recursive_merge_jobs_from_triggers(
                 &trigger_hash,
                 &[],
-                &[(trivial, true)],
-                &crate::fxhash::FxHashSet::default(),
                 &[],
+                &crate::fxhash::FxHashSet::default(),
+                &[(role, (trivial, true))],
                 &concepts,
                 &roles,
                 &concept_process_datas,
@@ -13040,7 +13160,10 @@ mod tests {
         );
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].successor_list, vec![ext_sat]);
-        assert!(jobs[0].trivial_successor_propagated_concept_list.is_empty());
+        assert_eq!(
+            jobs[0].trivial_successor_propagated_concept_list,
+            vec![(trivial, true)]
+        );
     }
 
     #[test]
@@ -13654,7 +13777,7 @@ mod tests {
     }
 
     #[test]
-    fn classification_message_analyser_single_successor_non_extension_jobs_preserve_original_trivial_gate(
+    fn classification_message_analyser_single_successor_non_extension_jobs_gate_on_next_trivial_concepts(
     ) {
         let _test_env = crate::test_env::read();
         let analyser = SatisfiableTaskClassificationMessageAnalyser;
@@ -13668,6 +13791,10 @@ mod tests {
         let (existential, sat_label_set) = add_saturation_label_set_node(&mut process_context);
         let ext_sat = process_context.alloc_sat_node(IndividualSaturationProcessNode::new(13));
         let role = roles.push(role_with_tag(7, false));
+        roles.get_mut(role).add_indirect_super_role_linker(NegLink {
+            target: role,
+            negated: false,
+        });
         let trivial = concepts.push(concept_with_tag(CCSUB, 31, true));
         let mut some = concept_with_tag(CCSOME, 41, true);
         some.set_role(role);
@@ -13691,7 +13818,7 @@ mod tests {
             INVALID,
         );
         set_saturation_label_descriptor_linker(&mut process_context, sat_label_set, &[con_sat_des]);
-        let state = SingleSaturatedSuccessorMergeState {
+        let empty_state = SingleSaturatedSuccessorMergeState {
             sub_resolved_existential_sat_node: existential,
             saturation_label_set: sat_label_set,
             successor_influence_concepts: Vec::new(),
@@ -13703,7 +13830,7 @@ mod tests {
                 existential,
                 &[],
                 &[],
-                &state,
+                &empty_state,
                 &concepts,
                 &roles,
                 &concept_process_datas,
@@ -13716,12 +13843,17 @@ mod tests {
         );
         assert!(jobs.is_empty());
 
+        let influenced_state = SingleSaturatedSuccessorMergeState {
+            sub_resolved_existential_sat_node: existential,
+            saturation_label_set: sat_label_set,
+            successor_influence_concepts: vec![(role, (trivial, true))],
+        };
         assert!(
             analyser.collect_single_successor_non_extension_recursive_merge_jobs(
                 existential,
                 &[],
-                &[(trivial, true)],
-                &state,
+                &[],
+                &influenced_state,
                 &concepts,
                 &roles,
                 &concept_process_datas,
@@ -13734,6 +13866,10 @@ mod tests {
         );
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].successor_list, vec![ext_sat]);
+        assert_eq!(
+            jobs[0].trivial_successor_propagated_concept_list,
+            vec![(trivial, true)]
+        );
     }
 
     #[test]
@@ -15852,6 +15988,8 @@ mod tests {
         let role = RoleId::new(5);
         let (node, _) = add_completion_label_set_node(&mut process_context);
         let (succ_node, succ_label_set) = add_completion_label_set_node(&mut process_context);
+        // `trigger` is `∀role. ¬operand`; opposite-polarity `+operand` on
+        // `succ_node` must be rejected, while matching `¬operand` is accepted.
         add_label_descriptor(
             &mut process_context,
             succ_label_set,
@@ -15871,12 +16009,56 @@ mod tests {
         let con_sat_des = add_saturation_concept_descriptor(&mut process_context, trigger, false);
         add_backward_reapply_for_role(&mut process_context, sat_node, role, con_sat_des);
 
+        assert!(
+            !analyser.test_role_successors_with_saturated_model_mergable(
+                &process_context,
+                &concepts,
+                node,
+                sat_node
+            )
+        );
+
+        let (node_ok, _) = add_completion_label_set_node(&mut process_context);
+        let (succ_ok, succ_ok_label_set) = add_completion_label_set_node(&mut process_context);
+        add_label_descriptor(
+            &mut process_context,
+            succ_ok_label_set,
+            &concepts,
+            operand,
+            true,
+            TrackPointId::NONE,
+        );
+        add_role_link(
+            &mut process_context,
+            node_ok,
+            succ_ok,
+            role,
+            TrackPointId::NONE,
+        );
         assert!(analyser.test_role_successors_with_saturated_model_mergable(
             &process_context,
             &concepts,
-            node,
+            node_ok,
             sat_node
         ));
+
+        // A backend-neighbour-blocked node may hide unmaterialized role
+        // assertions, so an unapplied `∀role` on `sat_node` must be rejected
+        // even when `role_succ_hash` currently has no links.
+        let (blocked_node, _) = add_completion_label_set_node(&mut process_context);
+        process_context
+            .node_mut(blocked_node)
+            .add_processing_restriction_flags(
+                IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED,
+            );
+        assert!(
+            !analyser.test_role_successors_with_saturated_model_mergable(
+                &process_context,
+                &concepts,
+                blocked_node,
+                sat_node
+            )
+        );
     }
 
     #[test]
