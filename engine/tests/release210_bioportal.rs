@@ -1203,3 +1203,178 @@ fn older1_r3_owl2_datatype_value_identity_and_datetime_spec() {
         assert!(v["approximate"].is_null(), "{name}: {v}");
     }
 }
+
+/// Round-4 BLOCKER #1 regression (`a62` `blocker_01a/c/d`): deterministic
+/// binary existential tree + asserted-body `DLSafeRule` must follow base's
+/// direct `KM_GROUND_RULE_SOURCE` route order with zero weak-only Stage-1
+/// `HtBridge` blowup, for both inconsistent and consistent `O` (1-atom and
+/// 2-atom rules, strict and lenient).
+#[test]
+fn blocker1_r4_tree_plus_asserted_rule_follows_base_route_without_weak_probe_blowup() {
+    let build_tree = |depth: usize, clash: bool, two_atom: bool| -> String {
+        let mut lines = vec![
+            "Prefix(:=<http://example.org/a62b1#>)".to_string(),
+            "Prefix(owl:=<http://www.w3.org/2002/07/owl#>)".to_string(),
+            "Ontology(<http://example.org/a62b1>".to_string(),
+            "Declaration(Class(:AAA_Trig))".to_string(),
+            "Declaration(Class(:AAA_Hit))".to_string(),
+            "Declaration(Class(:AAA_Anti))".to_string(),
+            "Declaration(ObjectProperty(:p_rule))".to_string(),
+            "Declaration(NamedIndividual(:aaa_t0))".to_string(),
+            "Declaration(NamedIndividual(:aaa_t1))".to_string(),
+            "ClassAssertion(:AAA_Trig :aaa_t0)".to_string(),
+        ];
+        if two_atom {
+            lines.push("ObjectPropertyAssertion(:p_rule :aaa_t0 :aaa_t1)".to_string());
+            lines.push(
+                "DLSafeRule(Body(ClassAtom(:AAA_Trig Variable(:x)) ObjectPropertyAtom(:p_rule Variable(:x) Variable(:y))) Head(ClassAtom(:AAA_Hit Variable(:x))))"
+                    .to_string(),
+            );
+        } else {
+            lines.push(
+                "DLSafeRule(Body(ClassAtom(:AAA_Trig Variable(:x))) Head(ClassAtom(:AAA_Hit Variable(:x))))"
+                    .to_string(),
+            );
+        }
+        if clash {
+            lines.push("ClassAssertion(:AAA_Anti :aaa_t0)".to_string());
+            lines.push("DisjointClasses(:AAA_Hit :AAA_Anti)".to_string());
+        }
+        lines.push("Declaration(ObjectProperty(:r0))".to_string());
+        lines.push("Declaration(ObjectProperty(:r1))".to_string());
+        lines.push("Declaration(Class(:ZZZ_Root))".to_string());
+        lines.push("Declaration(NamedIndividual(:zzz_0))".to_string());
+        lines.push("ClassAssertion(:ZZZ_Root :zzz_0)".to_string());
+        for i in 0..=depth {
+            lines.push(format!("Declaration(Class(:D{i}))"));
+            lines.push(format!("Declaration(Class(:X{i}))"));
+            lines.push(format!("Declaration(Class(:Y{i}))"));
+            lines.push(format!("DisjointClasses(:X{i} :Y{i})"));
+        }
+        lines.push("SubClassOf(:ZZZ_Root :D0)".to_string());
+        for i in 0..depth {
+            let next = i + 1;
+            lines.push(format!(
+                "SubClassOf(:D{i} ObjectSomeValuesFrom(:r0 ObjectIntersectionOf(:D{next} :X{i})))"
+            ));
+            lines.push(format!(
+                "SubClassOf(:D{i} ObjectSomeValuesFrom(:r1 ObjectIntersectionOf(:D{next} :Y{i})))"
+            ));
+            lines.push(format!("SubClassOf(:X{i} ObjectAllValuesFrom(:r0 :X{i}))"));
+            lines.push(format!("SubClassOf(:X{i} ObjectAllValuesFrom(:r1 :X{i}))"));
+            lines.push(format!("SubClassOf(:Y{i} ObjectAllValuesFrom(:r0 :Y{i}))"));
+            lines.push(format!("SubClassOf(:Y{i} ObjectAllValuesFrom(:r1 :Y{i}))"));
+        }
+        lines.push(")".to_string());
+        lines.join("\n") + "\n"
+    };
+
+    for (name, clash, two_atom, extra_args) in [
+        ("r4_b1_clash_1atom_str", true, false, &[][..]),
+        ("r4_b1_sat_1atom_str", false, false, &[][..]),
+        ("r4_b1_clash_2atom_len", true, true, &["--lenient", "--unknown-datatypes=free"][..]),
+    ] {
+        let ofn = build_tree(11, clash, two_atom);
+        let out = run_km_classify_with_env(name, &ofn, extra_args, &[("KM_TIMING", "1")], 20);
+        assert!(
+            out.status.success(),
+            "{name} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, name);
+        assert_eq!(v["consistent"].as_bool(), Some(!clash), "{name}: {v}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !stderr.contains("idle rules (weak-only)"),
+            "{name} must not run Stage-1 weak-only probe before O: {stderr}"
+        );
+    }
+}
+
+/// Round-4 functional pure-free-datatype value-blind exactness & guard check:
+/// shared `xsd:date` literals on a pure-free functional property stay exact
+/// without approximation, while a shared free literal coupled to OWL 2 integer
+/// values across two functional properties preserves its inconsistency clash.
+#[test]
+fn sitbac_r4_functional_free_datatype_exact_and_counterexample_guard() {
+    let consistent_shared = r#"Prefix(:=<http://example.org/r4func#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/r4func>
+  Declaration(DataProperty(:f))
+  FunctionalDataProperty(:f)
+  DataPropertyRange(:f xsd:date)
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyAssertion(:f :a "2008-03-26"^^xsd:date)
+  DataPropertyAssertion(:f :b "2008-03-26"^^xsd:date)
+  DataPropertyAssertion(:f :a "2008-03-27"^^xsd:date)
+)"#;
+    let out = run_km_classify(
+        "r4_func_free_cons",
+        consistent_shared,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let v = parse_json(&out, "r4_func_free_cons");
+    assert_eq!(v["consistent"].as_bool(), Some(true), "{v}");
+    assert!(v["approximate"].is_null(), "{v}");
+
+    // Counterexample guard: `:p` forces `"v"^^:myDt = 1` and `:q` forces
+    // `"v"^^:myDt = 2`, so the ontology is genuinely inconsistent under
+    // `--unknown-datatypes=free` and must NOT be weakened to consistent.
+    let inconsistent_coupled = r#"Prefix(:=<http://example.org/r4funccx#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/r4funccx>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  FunctionalDataProperty(:p)
+  FunctionalDataProperty(:q)
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyAssertion(:p :a "v"^^:myDt)
+  DataPropertyAssertion(:p :a "1"^^xsd:integer)
+  DataPropertyAssertion(:q :b "v"^^:myDt)
+  DataPropertyAssertion(:q :b "2"^^xsd:integer)
+)"#;
+    let out2 = run_km_classify(
+        "r4_func_free_cx",
+        inconsistent_coupled,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    if out2.status.success() {
+        let v2 = parse_json(&out2, "r4_func_free_cx");
+        assert_eq!(
+            v2["consistent"].as_bool(),
+            Some(false),
+            "coupled functional integer/free-dt clash must never be called consistent: {v2}"
+        );
+    } else {
+        assert_eq!(
+            out2.status.code(),
+            Some(3),
+            "must answer false or honestly refuse rc=3, stderr={}",
+            String::from_utf8_lossy(&out2.stderr)
+        );
+    }
+}
+
+/// Round-4 M4 regression: BCP 47 case-insensitive language-tag clash (`@en` vs `@EN`).
+#[test]
+fn mutant_m4_r4_lang_tag_case_folding_clash() {
+    let ofn = r#"Prefix(:=<http://example.org/r4m4#>)
+Ontology(<http://example.org/r4m4>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  DisjointDataProperties(:p :q)
+  Declaration(NamedIndividual(:a))
+  DataPropertyAssertion(:p :a "hello"@en)
+  DataPropertyAssertion(:q :a "hello"@EN)
+)"#;
+    let out = run_km_classify("r4_m4_lang", ofn, &[], 20);
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let v = parse_json(&out, "r4_m4_lang");
+    assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
+}
