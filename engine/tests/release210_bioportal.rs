@@ -815,3 +815,350 @@ ClassAssertion(DataMinCardinality(2 :p DataOneOf("x"^^:u "y"^^:u)) :a)
         }
     }
 }
+
+/// Round-3 BLOCKER #1 regression: `DisjointDataProperties` has set semantics
+/// (OWL 2 §9.3.3), so duplicate operands (`(:p :p)`, `(:p :q :p)`, mixed
+/// prefix/full IRI) must collapse and stay consistent across all 7 modes.
+#[test]
+fn blocker1_r3_disjoint_dp_duplicate_operands_consistent() {
+    let b1a = r#"Prefix(:=<http://example.org/b1a#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1a>
+Declaration(DataProperty(:p))
+Declaration(DataProperty(:q))
+Declaration(NamedIndividual(:a))
+DisjointDataProperties(:p :q :p)
+ClassAssertion(DataHasValue(:p "1"^^xsd:integer) :a)
+)
+"#;
+    let b1b = r#"Prefix(:=<http://example.org/b1b#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1b>
+Declaration(DataProperty(:p))
+Declaration(NamedIndividual(:a))
+DisjointDataProperties(:p <http://example.org/b1b#p>)
+DataPropertyAssertion(:p :a "1"^^xsd:integer)
+)
+"#;
+    let b1c = r#"Prefix(:=<http://example.org/b1c#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1c>
+Declaration(DataProperty(:p))
+Declaration(DataProperty(:q))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+DisjointDataProperties(:p :q <http://example.org/b1c#p>)
+DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)
+"#;
+    let all_modes: &[(&str, &[&str])] = &[
+        ("str_cls", &[]),
+        ("str_real", &["--realize"]),
+        ("free_cls", &["--unknown-datatypes=free"]),
+        ("len_cls", &["--lenient", "--unknown-datatypes=free"]),
+        ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"]),
+        ("len_vals", &["--lenient", "--unknown-datatypes=free", "--values"]),
+        ("len_diff", &["--lenient", "--unknown-datatypes=free", "--different"]),
+    ];
+    for (name, ofn) in [("b1a", b1a), ("b1b", b1b)] {
+        for &(mname, args) in all_modes {
+            let label = format!("r3_{name}_{mname}");
+            let out = run_km_classify(&label, ofn, args, 30);
+            assert!(
+                out.status.success(),
+                "{label} failed: status={:?} stderr={}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let v = parse_json(&out, &label);
+            assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
+            assert!(v["approximate"].is_null(), "{label}: {v}");
+        }
+    }
+    for &(mname, args) in &all_modes[2..] {
+        let label = format!("r3_b1c_{mname}");
+        let out = run_km_classify(&label, b1c, args, 30);
+        assert!(
+            out.status.success(),
+            "{label} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, &label);
+        assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
+        assert!(v["approximate"].is_null(), "{label}: {v}");
+    }
+
+    // Genuine distinct disjoint properties with SubDataPropertyOf / SameIndividual still clash.
+    let genuine_clash = r#"Prefix(:=<http://example.org/b1g#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1g>
+Declaration(DataProperty(:p))
+Declaration(DataProperty(:q))
+Declaration(DataProperty(:r))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+DisjointDataProperties(:p :q :p)
+SubDataPropertyOf(:r :p)
+SameIndividual(:a :b)
+DataPropertyAssertion(:r :a "2020-01-01"^^xsd:date)
+DataPropertyAssertion(:q :b "2020-01-01"^^<http://www.w3.org/2001/XMLSchema#date>)
+)
+"#;
+    for &(mname, args) in &all_modes[2..] {
+        let label = format!("r3_b1g_{mname}");
+        let out = run_km_classify(&label, genuine_clash, args, 30);
+        assert!(
+            out.status.success(),
+            "{label} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, &label);
+        assert_eq!(v["consistent"].as_bool(), Some(false), "{label}: {v}");
+        assert!(v["approximate"].is_null(), "{label}: {v}");
+    }
+}
+
+/// Round-3 BLOCKER #2 regression: weak-only O\R inconsistency check must run
+/// without any wall-clock cutoff and prove O\R inconsistent across all modes
+/// with no lossy rule-drop note.
+#[test]
+fn blocker2_r3_weak_probe_no_wall_clock_cutoff() {
+    // PHP(6,5) + SWRL BuiltInAtom whose body predicate is asserted on :seed.
+    let ofn = r#"Prefix(:=<http://example.org/b2r3#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/b2r3>
+Declaration(Class(:Seed))
+Declaration(Class(:Out))
+Declaration(Class(:Pigeon))
+Declaration(ObjectProperty(:inHole))
+Declaration(ObjectProperty(:hasPigeon))
+InverseObjectProperties(:inHole :hasPigeon)
+Declaration(NamedIndividual(:seed))
+ClassAssertion(:Seed :seed)
+Declaration(NamedIndividual(:h0))
+ClassAssertion(ObjectMaxCardinality(1 :hasPigeon :Pigeon) :h0)
+Declaration(NamedIndividual(:h1))
+ClassAssertion(ObjectMaxCardinality(1 :hasPigeon :Pigeon) :h1)
+Declaration(NamedIndividual(:h2))
+ClassAssertion(ObjectMaxCardinality(1 :hasPigeon :Pigeon) :h2)
+Declaration(NamedIndividual(:h3))
+ClassAssertion(ObjectMaxCardinality(1 :hasPigeon :Pigeon) :h3)
+Declaration(NamedIndividual(:h4))
+ClassAssertion(ObjectMaxCardinality(1 :hasPigeon :Pigeon) :h4)
+SubClassOf(:Pigeon ObjectSomeValuesFrom(:inHole ObjectOneOf(:h0 :h1 :h2 :h3 :h4)))
+Declaration(NamedIndividual(:p0)) ClassAssertion(:Pigeon :p0)
+Declaration(NamedIndividual(:p1)) ClassAssertion(:Pigeon :p1)
+Declaration(NamedIndividual(:p2)) ClassAssertion(:Pigeon :p2)
+Declaration(NamedIndividual(:p3)) ClassAssertion(:Pigeon :p3)
+Declaration(NamedIndividual(:p4)) ClassAssertion(:Pigeon :p4)
+Declaration(NamedIndividual(:p5)) ClassAssertion(:Pigeon :p5)
+DifferentIndividuals(:p0 :p1 :p2 :p3 :p4 :p5)
+DLSafeRule(Body(ClassAtom(:Seed Variable(:x)) BuiltInAtom(<http://example.org/bi#eval> Variable(:x))) Head(ClassAtom(:Out Variable(:x))))
+)
+"#;
+    let modes: &[(&str, &[&str])] = &[
+        ("str_cls", &[]),
+        ("str_real", &["--realize"]),
+        ("len_cls", &["--lenient", "--unknown-datatypes=free"]),
+        ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"]),
+        ("len_vals", &["--lenient", "--unknown-datatypes=free", "--values"]),
+        ("len_diff", &["--lenient", "--unknown-datatypes=free", "--different"]),
+    ];
+    for &(mname, args) in modes {
+        let label = format!("r3_b2_{mname}");
+        let out = run_km_classify(&label, ofn, args, 30);
+        assert!(
+            out.status.success(),
+            "{label} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, &label);
+        assert_eq!(v["consistent"].as_bool(), Some(false), "{label}: {v}");
+        assert!(v["approximate"].is_null(), "{label}: {v}");
+        assert!(
+            v["notes"].is_null() || v["notes"].as_array().is_some_and(|a| a.is_empty()),
+            "{label} must emit no lossy rule-drop note: {v}"
+        );
+    }
+}
+
+/// Round-3 MINOR #1 regression: mentioning "BuiltInAtom" inside an annotation
+/// must NOT fool `will_retry_builtin` into skipping Stage 2's O\R fallback.
+#[test]
+fn minor1_r3_annotation_builtin_substring_does_not_suppress_fallback() {
+    let ofn = r#"Prefix(:=<http://example.org/m1r3#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/m1r3>
+Annotation(rdfs:comment "BuiltInAtom mention in ontology annotation")
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(DataProperty(:dp))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+ClassAssertion(:A :a)
+SubClassOf(DataSomeValuesFrom(:dp xsd:date) :B)
+ClassAssertion(ObjectComplementOf(:B) :a)
+DataPropertyAssertion(:dp :a "2020-01-01"^^xsd:date)
+DataPropertyAssertion(:dp :b "2020-01-01"^^xsd:date)
+DLSafeRule(
+  Annotation(rdfs:comment "BuiltInAtom inside rule annotation")
+  Body(ClassAtom(:A Variable(:x)) DataRangeAtom(xsd:date Variable(:d)))
+  Head(ClassAtom(:C Variable(:x)))
+)
+)
+"#;
+    let out = run_km_classify(
+        "r3_minor1_ann",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        30,
+    );
+    assert!(
+        out.status.success(),
+        "r3_minor1_ann failed: status={:?} stderr={}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = parse_json(&out, "r3_minor1_ann");
+    assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
+    assert!(v["approximate"].is_null(), "{v}");
+    let notes = v["notes"].as_array().cloned().unwrap_or_default();
+    assert!(
+        !notes.iter().any(|n| n.as_str().is_some_and(|s| s.contains("ignored"))),
+        "must prove O\\R inconsistent without dropping axioms: {v}"
+    );
+}
+
+/// Round-3 W3C OWL 2 (2012) §4.1-§4.8 datatype identity & equality tests,
+/// including §4.7 `xsd:dateTime` / `xsd:dateTimeStamp` timezone identity.
+#[test]
+fn older1_r3_owl2_datatype_value_identity_and_datetime_spec() {
+    let cases: &[(&str, &str, bool)] = &[
+        // W3C OWL 2 (2012) §4.7: different timezone offsets on the same instant
+        // are EQUAL (for facets) but NOT IDENTICAL (for assertions / functionality).
+        (
+            "dt_diff_tz_neg_consistent",
+            r#"DataPropertyAssertion(:p :a "2020-01-01T00:00:00Z"^^xsd:dateTimeStamp)
+               NegativeDataPropertyAssertion(:p :a "2020-01-01T01:00:00+01:00"^^xsd:dateTimeStamp)"#,
+            true,
+        ),
+        (
+            "dt_diff_tz_func_inconsistent",
+            r#"FunctionalDataProperty(:p)
+               DataPropertyAssertion(:p :a "1956-06-25T04:00:00-05:00"^^xsd:dateTime)
+               DataPropertyAssertion(:p :a "1956-06-25T10:00:00+01:00"^^xsd:dateTime)"#,
+            false,
+        ),
+        // Same offset forms (Z == +00:00 == -00:00, 24:00:00 == next day 00:00:00,
+        // trailing fractional zeros, dateTime == dateTimeStamp) ARE identical.
+        (
+            "dt_z_vs_plus00_neg_inconsistent",
+            r#"DataPropertyAssertion(:p :a "2020-01-01T00:00:00Z"^^xsd:dateTimeStamp)
+               NegativeDataPropertyAssertion(:p :a "2020-01-01T00:00:00+00:00"^^xsd:dateTimeStamp)"#,
+            false,
+        ),
+        (
+            "dt_z_vs_minus00_neg_inconsistent",
+            r#"DataPropertyAssertion(:p :a "2020-01-01T00:00:00Z"^^xsd:dateTimeStamp)
+               NegativeDataPropertyAssertion(:p :a "2020-01-01T00:00:00-00:00"^^xsd:dateTimeStamp)"#,
+            false,
+        ),
+        (
+            "dt_midnight24_neg_inconsistent",
+            r#"DataPropertyAssertion(:p :a "1999-12-31T24:00:00.000Z"^^xsd:dateTime)
+               NegativeDataPropertyAssertion(:p :a "2000-01-01T00:00:00+00:00"^^xsd:dateTimeStamp)"#,
+            false,
+        ),
+        (
+            "dt_untz_vs_z_neg_consistent",
+            r#"DataPropertyAssertion(:p :a "2020-01-01T00:00:00"^^xsd:dateTime)
+               NegativeDataPropertyAssertion(:p :a "2020-01-01T00:00:00Z"^^xsd:dateTime)"#,
+            true,
+        ),
+        // Numbers (§4.1): integer, decimal, rational share one value space.
+        (
+            "num_int_dec_rat_inconsistent",
+            r#"DataPropertyAssertion(:p :a "01"^^xsd:int)
+               NegativeDataPropertyAssertion(:p :a "1.0"^^xsd:decimal)"#,
+            false,
+        ),
+        (
+            "num_rat_dec_inconsistent",
+            r#"DataPropertyAssertion(:p :a "2/4"^^owl:rational)
+               NegativeDataPropertyAssertion(:p :a "0.50"^^xsd:decimal)"#,
+            false,
+        ),
+        // Floating-point (§4.2): +0.0 vs -0.0 are distinct; NaN is identical to NaN.
+        (
+            "float_pos0_neg0_consistent",
+            r#"DataPropertyAssertion(:p :a "0.0"^^xsd:float)
+               NegativeDataPropertyAssertion(:p :a "-0.0"^^xsd:float)"#,
+            true,
+        ),
+        (
+            "double_nan_identical_inconsistent",
+            r#"DataPropertyAssertion(:p :a "NaN"^^xsd:double)
+               NegativeDataPropertyAssertion(:p :a "NaN"^^xsd:double)"#,
+            false,
+        ),
+        // Strings (§4.3), booleans (§4.4), binary (§4.5), anyURI (§4.6), XMLLiteral (§4.8).
+        (
+            "plain_lang_case_inconsistent",
+            r#"DataPropertyAssertion(:p :a "hi"@en-US)
+               NegativeDataPropertyAssertion(:p :a "hi@EN-us"^^rdf:PlainLiteral)"#,
+            false,
+        ),
+        (
+            "bool_1_true_inconsistent",
+            r#"DataPropertyAssertion(:p :a "1"^^xsd:boolean)
+               NegativeDataPropertyAssertion(:p :a "true"^^xsd:boolean)"#,
+            false,
+        ),
+        (
+            "hex_case_inconsistent",
+            r#"DataPropertyAssertion(:p :a "0aFF"^^xsd:hexBinary)
+               NegativeDataPropertyAssertion(:p :a "0Aff"^^xsd:hexBinary)"#,
+            false,
+        ),
+        (
+            "b64_ws_inconsistent",
+            r#"DataPropertyAssertion(:p :a "AQID"^^xsd:base64Binary)
+               NegativeDataPropertyAssertion(:p :a " AQ ID "^^xsd:base64Binary)"#,
+            false,
+        ),
+        (
+            "anyuri_vs_string_consistent",
+            r#"DataPropertyAssertion(:p :a "http://example.org/x"^^xsd:anyURI)
+               NegativeDataPropertyAssertion(:p :a "http://example.org/x"^^xsd:string)"#,
+            true,
+        ),
+    ];
+    for &(name, body, expected) in cases {
+        let ofn = format!(
+            "Prefix(:=<http://example.org/dt_{name}#>)\n\
+             Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+             Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)\n\
+             Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+             Ontology(<http://example.org/dt_{name}>\n\
+             Declaration(DataProperty(:p))\n\
+             Declaration(NamedIndividual(:a))\n\
+             {body}\n)\n"
+        );
+        let out = run_km_classify(name, &ofn, &[], 30);
+        assert!(
+            out.status.success(),
+            "{name} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, name);
+        assert_eq!(v["consistent"].as_bool(), Some(expected), "{name}: {v}");
+        assert!(v["approximate"].is_null(), "{name}: {v}");
+    }
+}

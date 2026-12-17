@@ -1,5 +1,21 @@
-//! Exact XML Schema dateTime identity for supported Gregorian lexical forms.
-//! Keep the timezone component: equal instants need not be identical OWL values.
+//! Exact XML Schema 1.1 / OWL 2 `xsd:dateTime` and `xsd:dateTimeStamp` value
+//! identity for supported Gregorian lexical forms.
+//!
+//! Per W3C OWL 2 Structural Specification (Second Edition, 11 Dec 2012) §4.7
+//! (*Time Instants*) and W3C XML Schema 1.1 Part 2 §3.3.7.2 & §3.4.28:
+//! - Two `xsd:dateTime` / `xsd:dateTimeStamp` values representing the same
+//!   physical instant with *different* time zone offsets (e.g.,
+//!   `"2020-01-01T00:00:00Z"` vs `"2020-01-01T01:00:00+01:00"`, or the §4.7
+//!   normative example `"1956-06-25T04:00:00-05:00"` vs
+//!   `"1956-06-25T10:00:00+01:00"`) are **equal** on `timeOnTimeline` (used
+//!   only by ordering facets `minInclusive`/`maxInclusive`/`minExclusive`/
+//!   `maxExclusive`), **not identical** in the value space. OWL 2 Direct
+//!   Semantics uses value identity for assertions, negative assertions,
+//!   `DataHasValue`, `DataOneOf`, functionality, keys, and cardinalities.
+//! - `Z`, `+00:00`, and `-00:00` all map to `timezoneOffset = 0` (identical);
+//!   `24:00:00` normalizes to `00:00:00` of the next day with the same offset;
+//!   trailing fractional zeros normalize away; values without a time zone
+//!   offset (`offset = None`) are never identical to any timezoned value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct DateTimeValue {
     pub(super) day: i128,
@@ -76,6 +92,9 @@ mod tests {
     fn identity_normalizes_clock_but_retains_timezone() {
         let _test_env = crate::test_env::read();
         assert_eq!(parse("2000-02-29T24:00:00.000Z", false), parse("2000-03-01T00:00:00+00:00", false));
+        assert_eq!(parse("2020-01-01T00:00:00Z", true), parse("2020-01-01T00:00:00+00:00", true));
+        assert_eq!(parse("2020-01-01T00:00:00Z", true), parse("2020-01-01T00:00:00-00:00", true));
+        assert_ne!(parse("2020-01-01T00:00:00Z", true), parse("2020-01-01T01:00:00+01:00", true));
         let a = parse("1956-06-25T04:00:00-05:00", false).unwrap();
         let b = parse("1956-06-25T10:00:00+01:00", false).unwrap();
         assert_ne!(a, b);
