@@ -3781,7 +3781,11 @@ fn classify_with_evidence_inner(
                         // classifying all classes or stalling in CB on consistent
                         // `O \ R` (SITBAC) before `ht_rules` runs.
                         crate::routing::Route::HtBridge.apply_environment();
-                        std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
+                        // Freeze this explicit native bundle in manual mode so
+                        // `selected_route.apply_environment()` below does not
+                        // overwrite `KM_BRIDGE_PROBE_BUDGET_S=none` back to
+                        // `Route::HtBridge`'s 30 s default.
+                        std::env::set_var("KM_ROUTE", "manual");
                         std::env::set_var("KM_BRIDGE_PROBE_BUDGET_S", "none");
                         std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
                         std::env::remove_var("KM_PUBLIC_SUBJECT_IRIS_FILE");
