@@ -2294,10 +2294,11 @@ Ontology(<http://ex.org/d05>
             "DisjointDataProperties(:p <http://example.org/u#p>)",
             "DisjointDataProperties(:p :q <http://example.org/u#p>)",
         ] {
-            let consistent = build(&[
+            let axioms = [
                 dup,
                 "DataPropertyAssertion(:p :a \"v\"^^:myDt)",
-            ]);
+            ];
+            let consistent = build(&axioms);
             assert!(
                 !consistent.is_inconsistent_with_prefixes(&prefixes),
                 "duplicate DisjointDataProperties operand must stay consistent: {dup}"

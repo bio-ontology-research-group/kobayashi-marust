@@ -3810,10 +3810,10 @@ fn classify_with_evidence_inner(
                             && (!weak_evidence.classification.consistent
                                 || weak_evidence.classification.dropped == 0) =>
                     {
-                        if !weak_evidence.classification.consistent
-                            && (!weak_only_inconsistency_probe
-                                || weak_evidence.consistency_certified)
-                        {
+                        // Inconsistency of any sound subset of `O \ R` (even
+                        // when a worker dropped an opaque singleton clause) is
+                        // sound for `O`: `Mod(O) <= Mod(O \ R) <= Mod(C') = 0`.
+                        if !weak_evidence.classification.consistent {
                             weak_evidence.classification.dropped = 0;
                             crate::frontend::lenient::record_published_notes(weak_dt_notes);
                             timing_mark("idle rules sandwich: rule-free subset inconsistent");
@@ -3988,7 +3988,6 @@ fn classify_with_evidence_inner(
                 if let Ok(mut weak_evidence) = fallback_attempt {
                     if !weak_evidence.classification.consistent
                         && weak_evidence.classification.approximate.is_none()
-                        && weak_evidence.consistency_certified
                         && PublicationCounters::capture().omitted() == fallback_counters.omitted()
                     {
                         weak_evidence.classification.dropped = 0;

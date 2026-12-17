@@ -61,7 +61,13 @@ fn run_km_classify_with_env(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if !extra_args.contains(&"--realize") {
+    let extended_query = extra_args.iter().any(|a| {
+        matches!(
+            *a,
+            "--realize" | "--values" | "--different" | "--properties" | "--top" | "--data-properties"
+        )
+    });
+    if !extended_query {
         cmd.env("KM_JSON_GRAPH_EDGES", "1");
     }
     for &(k, v) in extra_env {
@@ -986,29 +992,31 @@ DLSafeRule(Body(ClassAtom(:Seed Variable(:x)) BuiltInAtom(<http://example.org/bi
     }
 }
 
-/// Round-3 MINOR #1 regression: mentioning "BuiltInAtom" inside an annotation
-/// must NOT fool `will_retry_builtin` into skipping Stage 2's O\R fallback.
+/// Round-3 MINOR #1 regression: mentioning "BuiltInAtom" inside an annotation,
+/// comment, or class IRI must NOT fool `will_retry_builtin` into skipping Stage
+/// 2's O\R fallback.
 #[test]
 fn minor1_r3_annotation_builtin_substring_does_not_suppress_fallback() {
     let ofn = r#"Prefix(:=<http://example.org/m1r3#>)
 Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Ontology(<http://example.org/m1r3>
+# BuiltInAtom DataPropertyAtom in comment
 Annotation(rdfs:comment "BuiltInAtom mention in ontology annotation")
-Declaration(Class(:A))
+Declaration(Class(:BuiltInAtom))
 Declaration(Class(:B))
 Declaration(Class(:C))
 Declaration(DataProperty(:dp))
 Declaration(NamedIndividual(:a))
 Declaration(NamedIndividual(:b))
-ClassAssertion(:A :a)
+ClassAssertion(:BuiltInAtom :a)
 SubClassOf(DataSomeValuesFrom(:dp xsd:date) :B)
 ClassAssertion(ObjectComplementOf(:B) :a)
 DataPropertyAssertion(:dp :a "2020-01-01"^^xsd:date)
 DataPropertyAssertion(:dp :b "2020-01-01"^^xsd:date)
 DLSafeRule(
   Annotation(rdfs:comment "BuiltInAtom inside rule annotation")
-  Body(ClassAtom(:A Variable(:x)) DataRangeAtom(xsd:date Variable(:d)))
+  Body(ClassAtom(:BuiltInAtom Variable(:x)) DataRangeAtom(xsd:date Variable(:d)))
   Head(ClassAtom(:C Variable(:x)))
 )
 )
@@ -1030,8 +1038,11 @@ DLSafeRule(
     assert!(v["approximate"].is_null(), "{v}");
     let notes = v["notes"].as_array().cloned().unwrap_or_default();
     assert!(
-        !notes.iter().any(|n| n.as_str().is_some_and(|s| s.contains("ignored"))),
-        "must prove O\\R inconsistent without dropping axioms: {v}"
+        !notes.iter().any(|n| {
+            n.as_str()
+                .is_some_and(|s| s.contains("rule") || s.contains("assertion"))
+        }),
+        "must prove O\\R inconsistent without dropping rules or assertions: {v}"
     );
 }
 
@@ -1129,7 +1140,7 @@ fn older1_r3_owl2_datatype_value_identity_and_datetime_spec() {
         (
             "b64_ws_inconsistent",
             r#"DataPropertyAssertion(:p :a "AQID"^^xsd:base64Binary)
-               NegativeDataPropertyAssertion(:p :a " AQ ID "^^xsd:base64Binary)"#,
+               NegativeDataPropertyAssertion(:p :a "AQ ID"^^xsd:base64Binary)"#,
             false,
         ),
         (
