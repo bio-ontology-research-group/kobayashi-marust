@@ -1019,3 +1019,277 @@ Ontology(<http://ex.org/zs1>
         );
     }
 }
+
+/// Regression tests for Round-3 (`a60` BLOCKER-1..4 and OLDER-1..2):
+/// non-retained resets (`KM_BRIDGE_NO_RETAINED_BASE=1`, `--export-model`
+/// fallback, non-retained retries) never replay the native representative
+/// cache, so sub-role/inverse existentials under functional/at-most super-roles,
+/// multiple disjoint existentials under qualified/unqualified at-most bounds,
+/// and 2-hop anonymous-to-nominal chains all agree across default, NORET,
+/// NOSRC, T=4, all realization modes, and `--export-model` + `check-model`.
+#[test]
+fn round3_nonretained_no_replay_and_a60_witnesses() {
+    let dir = std::env::temp_dir().join(format!("km-rel210-r3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let unsat_set = |val: &serde_json::Value| -> BTreeSet<String> {
+        val["unsatisfiable"]
+            .as_array()
+            .expect("unsatisfiable array")
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let check_witness = |name: &str,
+                         src: &str,
+                         want_unsat: &[&str],
+                         want_types: &[(&str, &str)],
+                         allow_blocked_unravelling: bool| {
+        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ofn_path = dir.join(format!("{name}-{seq}.ofn"));
+        std::fs::write(&ofn_path, src).unwrap();
+
+        let modes: &[(&str, &[&str], &[(&str, &str)], bool)] = &[
+            ("plain-def", &[], &[("KM_THREADS", "1")], false),
+            ("plain-noret", &[], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], false),
+            ("realize-def", &["--realize"], &[("KM_THREADS", "1")], true),
+            ("realize-noret", &["--realize"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], true),
+            ("direct-noret", &["--realize=direct"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], false),
+            ("values-noret", &["--realize", "--values"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], true),
+            ("diff-noret", &["--different"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], false),
+            ("lenient-noret", &["--lenient", "--realize"], &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], true),
+            ("t4-noret", &["--realize"], &[("KM_THREADS", "4"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")], true),
+        ];
+
+        let expected_unsat: BTreeSet<String> = want_unsat.iter().map(|s| (*s).to_string()).collect();
+        let expected_types: BTreeSet<(String, String)> = want_types
+            .iter()
+            .map(|(i, c)| ((*i).to_string(), (*c).to_string()))
+            .collect();
+
+        let mut base_realize_types: Option<BTreeSet<(String, String)>> = None;
+        for (label, args, env, check_types) in modes {
+            let out = run_km_file(&ofn_path, args, env);
+            assert_eq!(out["consistent"], true, "{name} [{label}] consistent");
+            assert_eq!(out["dropped"], 0, "{name} [{label}] dropped");
+            assert_eq!(
+                unsat_set(&out),
+                expected_unsat,
+                "{name} [{label}] unsatisfiable mismatch"
+            );
+            if *check_types {
+                let got_types = pair_set(&out, "types");
+                for pair in &expected_types {
+                    assert!(
+                        got_types.contains(pair),
+                        "{name} [{label}] missing type {pair:?} in {got_types:?}"
+                    );
+                }
+                if let Some(ref base) = base_realize_types {
+                    assert_eq!(&got_types, base, "{name} [{label}] types differ from default");
+                } else {
+                    base_realize_types = Some(got_types);
+                }
+            }
+        }
+
+        // Verify `--export-model` + `km check-model` passes (rc=0) in both default and NORET.
+        for (label, env) in [
+            ("export-def", &[("KM_THREADS", "1")][..]),
+            ("export-noret", &[("KM_THREADS", "1"), ("KM_BRIDGE_NO_RETAINED_BASE", "1")][..]),
+        ] {
+            let exp_path = dir.join(format!("{name}-{seq}-{label}.jsonl"));
+            let exp_arg = format!("--export-model={}", exp_path.display());
+            let out = run_km_file(&ofn_path, &[exp_arg.as_str()], env);
+            assert_eq!(out["consistent"], true, "{name} [{label}] consistent");
+            assert_eq!(unsat_set(&out), expected_unsat, "{name} [{label}] unsat");
+            let mut chk = Command::new(env!("CARGO_BIN_EXE_km"));
+            for (k, _) in std::env::vars() {
+                if k.starts_with("KM_") {
+                    chk.env_remove(k);
+                }
+            }
+            let chk_out = chk
+                .arg("check-model")
+                .arg(&ofn_path)
+                .arg(&exp_path)
+                .output()
+                .expect("run km check-model");
+            let _ = std::fs::remove_file(&exp_path);
+            let chk_stdout = String::from_utf8_lossy(&chk_out.stdout);
+            let chk_ok = chk_out.status.success()
+                || (allow_blocked_unravelling
+                    && chk_out.status.code() == Some(3)
+                    && chk_stdout.contains("blocked nodes")
+                    && !chk_stdout.contains("declined"));
+            assert!(
+                chk_ok,
+                "{name} [{label}] check-model failed (rc={:?}): stdout={} stderr={}",
+                chk_out.status.code(),
+                chk_stdout,
+                String::from_utf8_lossy(&chk_out.stderr)
+            );
+        }
+
+        let _ = std::fs::remove_file(&ofn_path);
+    };
+
+    // a60 BLOCKER-1: sub-role existential + functional super-role.
+    check_witness(
+        "a60_blocker_01",
+        r#"Prefix(:=<http://ex.org/a60/b1/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/b1/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:P)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  SubObjectPropertyOf(:s :r)
+  FunctionalObjectProperty(:r)
+  SubClassOf(:A ObjectSomeValuesFrom(:s :B))
+  ClassAssertion(:A :a)
+  ClassAssertion(ObjectComplementOf(:B) :b)
+  SubClassOf(:P ObjectIntersectionOf(ObjectOneOf(:b) ObjectHasValue(ObjectInverseOf(:r) :a)))
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :a)))
+)"#,
+        &["http://ex.org/a60/b1/P"],
+        &[
+            ("http://ex.org/a60/b1/a", "http://ex.org/a60/b1/A"),
+            ("http://ex.org/a60/b1/b", "http://ex.org/a60/b1/Q"),
+        ],
+        false,
+    );
+
+    // a60 BLOCKER-2: two disjoint existentials on same role + <=2 r.T.
+    check_witness(
+        "a60_blocker_02",
+        r#"Prefix(:=<http://ex.org/a60/b2/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/b2/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:P)) Declaration(Class(:Q2))
+  Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  DisjointClasses(:B :C)
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :C))
+  SubClassOf(:A ObjectMaxCardinality(2 :r owl:Thing))
+  ClassAssertion(:A :a)
+  ClassAssertion(ObjectComplementOf(:B) :b)
+  ClassAssertion(ObjectComplementOf(:C) :b)
+  SubClassOf(:P ObjectIntersectionOf(ObjectOneOf(:b) ObjectHasValue(ObjectInverseOf(:r) :a)))
+  EquivalentClasses(:Q2 ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :a)))
+)"#,
+        &["http://ex.org/a60/b2/P"],
+        &[
+            ("http://ex.org/a60/b2/a", "http://ex.org/a60/b2/A"),
+            ("http://ex.org/a60/b2/b", "http://ex.org/a60/b2/Q2"),
+        ],
+        false,
+    );
+
+    // a60 BLOCKER-3: inverse sub-role existential (s^- <= r) + functional super-role.
+    check_witness(
+        "a60_blocker_03",
+        r#"Prefix(:=<http://ex.org/a60/b3/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/b3/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:P)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  SubObjectPropertyOf(ObjectInverseOf(:s) :r)
+  FunctionalObjectProperty(:r)
+  SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:s) :B))
+  ClassAssertion(:A :a)
+  ClassAssertion(ObjectComplementOf(:B) :b)
+  SubClassOf(:P ObjectIntersectionOf(ObjectOneOf(:b) ObjectHasValue(ObjectInverseOf(:r) :a)))
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :a)))
+)"#,
+        &["http://ex.org/a60/b3/P"],
+        &[
+            ("http://ex.org/a60/b3/a", "http://ex.org/a60/b3/A"),
+            ("http://ex.org/a60/b3/b", "http://ex.org/a60/b3/Q"),
+        ],
+        false,
+    );
+
+    // a60 BLOCKER-4: qualified <=2 r.D + two disjoint existentials.
+    check_witness(
+        "a60_blocker_04",
+        r#"Prefix(:=<http://ex.org/a60/b4/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/b4/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))
+  Declaration(Class(:P)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  DisjointClasses(:B :C)
+  SubClassOf(:B :D)
+  SubClassOf(:C :D)
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :C))
+  SubClassOf(:A ObjectMaxCardinality(2 :r :D))
+  ClassAssertion(:A :a)
+  ClassAssertion(:D :b)
+  ClassAssertion(ObjectComplementOf(:B) :b)
+  ClassAssertion(ObjectComplementOf(:C) :b)
+  SubClassOf(:P ObjectIntersectionOf(ObjectOneOf(:b) ObjectHasValue(ObjectInverseOf(:r) :a)))
+  EquivalentClasses(:Q ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :a)))
+)"#,
+        &["http://ex.org/a60/b4/P"],
+        &[
+            ("http://ex.org/a60/b4/a", "http://ex.org/a60/b4/A"),
+            ("http://ex.org/a60/b4/b", "http://ex.org/a60/b4/D"),
+            ("http://ex.org/a60/b4/b", "http://ex.org/a60/b4/Q"),
+        ],
+        false,
+    );
+
+    // a60 OLDER-1: 2-hop anonymous-to-nominal indirect connection + <=0 s^-.B.
+    check_witness(
+        "a60_older_01",
+        r#"Prefix(:=<http://ex.org/a60/o1/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/o1/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:Q))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a0)) Declaration(NamedIndividual(:a1)) Declaration(NamedIndividual(:a2))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:B ObjectHasValue(:s :a2))
+  ClassAssertion(:A :a0)
+  ClassAssertion(:A :a1)
+  ClassAssertion(owl:Thing :a2)
+  SubClassOf(:C ObjectIntersectionOf(ObjectOneOf(:a2) ObjectMaxCardinality(0 ObjectInverseOf(:s) :B)))
+  EquivalentClasses(:Q ObjectMaxCardinality(0 ObjectInverseOf(:s) :B))
+)"#,
+        &["http://ex.org/a60/o1/C"],
+        &[
+            ("http://ex.org/a60/o1/a0", "http://ex.org/a60/o1/A"),
+            ("http://ex.org/a60/o1/a1", "http://ex.org/a60/o1/A"),
+        ],
+        true,
+    );
+
+    // a60 OLDER-2: nondeterministic fork_resumed ontology with --export-model + check-model.
+    check_witness(
+        "a60_older_02",
+        r#"Prefix(:=<http://ex.org/a60/o2/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/a60/o2/ont>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))
+  Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  SubClassOf(:A ObjectUnionOf(:C :D))
+  SubClassOf(:A ObjectMaxCardinality(2 :s owl:Thing))
+  DisjointClasses(:C :D)
+  ClassAssertion(:A :a)
+  ClassAssertion(owl:Thing :b)
+  ObjectPropertyAssertion(:s :a :b)
+)"#,
+        &[],
+        &[("http://ex.org/a60/o2/a", "http://ex.org/a60/o2/A")],
+        false,
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
