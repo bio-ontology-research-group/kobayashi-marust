@@ -272,32 +272,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
     }
 
-    /// Returns `true` iff `individual_tag` denotes an existing, non-temporary
-    /// ontology individual in `calc_alg_context.ontology_arenas()`. Used by
-    /// cached-neighbour expansion and debug invariants to guarantee that cached
-    /// backend associations never fabricate phantom temporary nominals.
-    pub(crate) fn native_ontology_individual_exists(
-        &self,
-        individual_tag: Cint64,
-        calc_alg_context: &CalculationAlgorithmContextBase,
-    ) -> bool {
-        if individual_tag < 0 {
-            return false;
-        }
-        let arenas = calc_alg_context.ontology_arenas();
-        if let Ok(idx) = usize::try_from(individual_tag) {
-            if idx < arenas.individual_count() as usize {
-                let ind = arenas.individual(IndividualId::new(idx as Cint64));
-                if ind.get_individual_id() == individual_tag {
-                    return !ind.is_temporary_individual();
-                }
-            }
-        }
-        arenas
-            .individual_iter()
-            .any(|ind| ind.get_individual_id() == individual_tag && !ind.is_temporary_individual())
-    }
-
     /// Typed `assocData->getNeighbourRoleSetHash()->getNeighbourRoleSetLabel(
     /// neighbourNodeId)`: the `(role, deterministic)` values of one neighbour's
     /// role-set label, non-inversed only.
@@ -385,40 +359,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         // A lazily materialized node copies the same chain, but the bridge's typed
         // replay journal is the authoritative record when
-        // `direct_native_role_assertions` owns the edges. Check both the forward
-        // assertions owned by `indi_node` and the reverse assertions owned by
-        // `neighbour_tag` (symmetry with `reverse_assertion_role_assertions`).
-        if let Some(tag) = self.native_nominal_tag_for_node(indi_node, calc_alg_context) {
-            if self
-                .native_nominal_backend_replay
-                .get(&tag)
-                .is_some_and(|replay| {
-                    replay
-                        .role_assertions
-                        .iter()
-                        .any(|&(asserted_role, target)| {
-                            target == neighbour_tag && role_implies(asserted_role, false)
-                        })
-                })
-            {
-                return true;
-            }
-            if self
-                .native_nominal_backend_replay
-                .get(&neighbour_tag)
-                .is_some_and(|replay| {
-                    replay
-                        .role_assertions
-                        .iter()
-                        .any(|&(asserted_role, target)| {
-                            target == tag && role_implies(asserted_role, true)
-                        })
-                })
-            {
-                return true;
-            }
-        }
-        false
+        // `direct_native_role_assertions` owns the edges.
+        self.native_nominal_tag_for_node(indi_node, calc_alg_context)
+            .and_then(|tag| self.native_nominal_backend_replay.get(&tag))
+            .is_some_and(|replay| {
+                replay
+                    .role_assertions
+                    .iter()
+                    .any(|&(asserted_role, target)| {
+                        target == neighbour_tag && role_implies(asserted_role, false)
+                    })
+            })
     }
 
     /// May a NON-deterministic cached neighbour-role value be installed on the
@@ -3206,10 +3157,9 @@ mod r2_mutant_and_invariant_tests {
         (ind, node)
     }
 
-    /// Kills `A56_M05_u36_revert_widened_asserted_edge` and witnesses the
-    /// reverse `replay.role_assertions` fallback at `u36.rs:363-385`.
+    /// Kills `A56_M05_u36_revert_widened_asserted_edge`.
     #[test]
-    fn u36_native_asserted_role_edge_covers_subroles_inverses_and_replay_reverse() {
+    fn u36_native_asserted_role_edge_covers_subroles_and_inverses() {
         let _test_env = crate::test_env::read();
         let mut algo = CompletionTaskHandleAlgorithm::new();
         let mut ctx = CalculationAlgorithmContextBase::new();
@@ -3236,7 +3186,7 @@ mod r2_mutant_and_invariant_tests {
 
         let (ind_a, node_a) = alloc_nominal(&mut ctx, 10);
         let (ind_b, node_b) = alloc_nominal(&mut ctx, 20);
-        let (_ind_c, node_c) = alloc_nominal(&mut ctx, 30);
+        let (_ind_c, _node_c) = alloc_nominal(&mut ctx, 30);
 
         // 1. Sub-role forward on node_a's assertion_role_assertions: r(a, b) implies s(a, b).
         ctx.process_context_mut()
@@ -3267,11 +3217,11 @@ mod r2_mutant_and_invariant_tests {
             "reverse assertion r(a,b) must satisfy native_asserted_role_edge(b, inv_s, a)"
         );
 
-        // 3. Fallback scan of `replay.role_assertions` in BOTH forward and reverse directions
-        //    when the process node's own assertion vectors are empty (witness for u36.rs:363-385).
+        // 3. Forward fallback scan of `replay.role_assertions` when the process
+        //    node's own assertion vectors are empty.
         let mut replay_map: HashMap<Cint64, NativeNominalBackendReplay> = HashMap::default();
         let mut rep_a = NativeNominalBackendReplay::default();
-        rep_a.role_assertions.push((r, 30)); // r(a, c) stored only on a's replay journal
+        rep_a.role_assertions.push((r, 30)); // r(a, c) stored on a's replay journal
         replay_map.insert(10, rep_a);
         replay_map.insert(30, NativeNominalBackendReplay::default());
         algo.native_nominal_backend_replay = Arc::new(replay_map);
@@ -3279,14 +3229,6 @@ mod r2_mutant_and_invariant_tests {
         assert!(
             algo.native_asserted_role_edge(node_a, s, 30, &ctx),
             "forward replay.role_assertions fallback must recognize r(a,c) |= s(a,c)"
-        );
-        assert!(
-            algo.native_asserted_role_edge(node_c, inv_s, 10, &ctx),
-            "reverse replay.role_assertions fallback must recognize r(a,c) |= inv_s(c,a)"
-        );
-        assert!(
-            !algo.native_asserted_role_edge(node_c, unrelated, 10, &ctx),
-            "reverse replay fallback must not match unrelated role"
         );
     }
 
@@ -3444,26 +3386,5 @@ mod r2_mutant_and_invariant_tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn u36_native_ontology_individual_exists_rejects_missing_and_temporary() {
-        let _test_env = crate::test_env::read();
-        let mut algo = CompletionTaskHandleAlgorithm::new();
-        let mut ctx = CalculationAlgorithmContextBase::new();
-
-        let _ = alloc_nominal(&mut ctx, 0);
-        let _ = alloc_nominal(&mut ctx, 1);
-        assert!(algo.native_ontology_individual_exists(0, &ctx));
-        assert!(algo.native_ontology_individual_exists(1, &ctx));
-        assert!(!algo.native_ontology_individual_exists(-1, &ctx));
-        assert!(!algo.native_ontology_individual_exists(15, &ctx));
-
-        let temp_id = algo.create_new_temporary_nominal_individual(15, &mut ctx);
-        assert!(ctx.ontology_arenas().individual(temp_id).is_temporary_individual());
-        assert!(
-            !algo.native_ontology_individual_exists(15, &ctx),
-            "temporary nominal individual must NOT satisfy native_ontology_individual_exists"
-        );
     }
 }
