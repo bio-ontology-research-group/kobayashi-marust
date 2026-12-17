@@ -868,11 +868,18 @@ fn rewrite_source_uncached(
             } else {
                 false
             };
-        if !skip_opt && (free_changed || super::conformance::unknown_datatypes_free()) {
-            if let Some(blind) = super::idle_data_properties::value_blind_after_free(&working) {
+        if free_changed || super::conformance::unknown_datatypes_free() {
+            let blind = if !skip_opt {
+                super::idle_data_properties::value_blind_after_free(&working)
+            } else {
+                super::idle_data_properties::value_blind_free_only(&working)
+            };
+            if let Some(blind) = blind {
                 working = Cow::Owned(blind);
                 removed_data_or_enums = true;
-                opt_rewrites_applied = true;
+                if !skip_opt {
+                    opt_rewrites_applied = true;
+                }
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
         }

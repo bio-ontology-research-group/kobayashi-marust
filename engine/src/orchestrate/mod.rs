@@ -3495,7 +3495,7 @@ fn classify_with_evidence_inner(
                     removed = true;
                 }
             }
-            if include_closed_enums {
+            if run_opt && include_closed_enums {
                 if let Some(plain) = crate::frontend::closed_enumerations::encode(&src) {
                     src = plain;
                     removed = true;
@@ -3508,13 +3508,14 @@ fn classify_with_evidence_inner(
                     removed = true;
                     dt_notes = notes;
                 }
-                if run_opt {
-                    if let Some(plain) =
-                        crate::frontend::idle_data_properties::value_blind_after_free(&src)
-                    {
-                        src = plain;
-                        removed = true;
-                    }
+                let blind = if run_opt {
+                    crate::frontend::idle_data_properties::value_blind_after_free(&src)
+                } else {
+                    crate::frontend::idle_data_properties::value_blind_free_only(&src)
+                };
+                if let Some(plain) = blind {
+                    src = plain;
+                    removed = true;
                 }
             }
             (src, removed, dt_notes)

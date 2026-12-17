@@ -1321,6 +1321,30 @@ Ontology(<http://example.org/r4func>
     assert_eq!(v["consistent"].as_bool(), Some(true), "{v}");
     assert!(v["approximate"].is_null(), "{v}");
 
+    // Even under `KM_LENIENT_SKIP_OPT_REWRITES=1` (Attempt 1b retry ladder),
+    // pure-free functional assertions still rewrite cleanly via
+    // `value_blind_free_only` so `ht_bridge` does not defer on raw `xsd:date`.
+    let out_skip = run_km_classify_with_env(
+        "r4_func_free_cons_skip_opt",
+        consistent_shared,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_LENIENT_SKIP_OPT_REWRITES", "1"), ("KM_TIMING", "1")],
+        20,
+    );
+    assert!(
+        out_skip.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&out_skip.stderr)
+    );
+    let v_skip = parse_json(&out_skip, "r4_func_free_cons_skip_opt");
+    assert_eq!(v_skip["consistent"].as_bool(), Some(true), "{v_skip}");
+    assert!(v_skip["approximate"].is_null(), "{v_skip}");
+    let stderr_skip = String::from_utf8_lossy(&out_skip.stderr);
+    assert!(
+        !stderr_skip.contains("BRIDGE-DATATYPE-GATE: admitted=false"),
+        "Attempt-1b skip-opt must not defer at datatype gate on pure-free functional xsd:date: {stderr_skip}"
+    );
+
     // Counterexample guard: `:p` forces `"v"^^:myDt = 1` and `:q` forces
     // `"v"^^:myDt = 2`, so the ontology is genuinely inconsistent under
     // `--unknown-datatypes=free` and must NOT be weakened to consistent.

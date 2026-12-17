@@ -488,18 +488,30 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
 pub fn value_blind(text: &str) -> Option<String> {
-    value_blind_impl(text, false)
+    value_blind_impl(text, false, false)
 }
 
 /// Like [`value_blind`], run AFTER `free_datatypes::encode` so unique unknown-datatype
 /// assertions preserve `free_datatypes`'s note while remaining shared assertions on
 /// pure-free-datatype `FunctionalDataProperty` hierarchies are rewritten exactly.
 pub fn value_blind_after_free(text: &str) -> Option<String> {
-    value_blind_impl(text, true)
+    value_blind_impl(text, true, false)
 }
 
-fn value_blind_impl(text: &str, allow_functional_free: bool) -> Option<String> {
-    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
+/// Free-datatype-only variant of [`value_blind_after_free`]: rewrites ONLY
+/// unconstrained unknown-datatype assertions (never OWL 2 strings or plain
+/// literals), so it is a guaranteed no-op on strict-valid OWL 2 DL inputs even
+/// when `KM_LENIENT_SKIP_OPT_REWRITES=1` disables optional optimization passes.
+pub fn value_blind_free_only(text: &str) -> Option<String> {
+    value_blind_impl(text, true, true)
+}
+
+fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool) -> Option<String> {
+    let allow_free_datatypes = super::conformance::unknown_datatypes_free();
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
+        || !text.contains("DataPropertyAssertion")
+        || (free_dt_only && !allow_free_datatypes)
+    {
         return None;
     }
     let mut parser = Parser::new(text);
@@ -515,7 +527,6 @@ fn value_blind_impl(text: &str, allow_functional_free: bool) -> Option<String> {
     let mut non_assertion_iris: BTreeSet<String> = BTreeSet::new();
     let mut other_literals: BTreeSet<String> = BTreeSet::new();
     let mut linked: Vec<Vec<String>> = Vec::new();
-    let allow_free_datatypes = super::conformance::unknown_datatypes_free();
     // (start, property IRI, replacement, optional unknown-datatype IRI, resolved literal key)
     let mut assertions: Vec<(usize, String, String, Option<String>, Option<String>)> = Vec::new();
     fn walk(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) {
@@ -602,17 +613,20 @@ fn value_blind_impl(text: &str, allow_functional_free: bool) -> Option<String> {
                                         .map(|(l, _)| l);
                                 let (admitted, free_dt) = literal.rfind('"').map_or((false, None), |close| {
                                     let rest = &literal[close + 1..];
-                                    if rest.is_empty()
-                                        || (rest.len() > 1 && rest.starts_with('@')
-                                            && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                                    if !free_dt_only
+                                        && (rest.is_empty()
+                                            || (rest.len() > 1 && rest.starts_with('@')
+                                                && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-')))
                                     {
                                         (true, None)
                                     } else if let Some(d) = rest.strip_prefix("^^").and_then(|d| names.full(d)) {
-                                        if matches!(
-                                            d.as_str(),
-                                            "http://www.w3.org/2001/XMLSchema#string"
-                                                | "http://www.w3.org/2001/XMLSchema#anyURI"
-                                        ) {
+                                        if !free_dt_only
+                                            && matches!(
+                                                d.as_str(),
+                                                "http://www.w3.org/2001/XMLSchema#string"
+                                                    | "http://www.w3.org/2001/XMLSchema#anyURI"
+                                            )
+                                        {
                                             (true, None)
                                         } else if allow_free_datatypes
                                             && !super::free_datatypes::is_owl2_datatype(&d)
@@ -1509,6 +1523,36 @@ mod tests {
                     "guard failed for {label}: {res:?}"
                 );
             }
+
+            // `value_blind_free_only` rewrites unknown-datatype assertions
+            // (functional and non-functional) while leaving OWL 2 strings and
+            // plain literals untouched.
+            let free_only = |body: &str| {
+                value_blind_free_only(&format!(
+                    "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
+                ))
+            };
+            assert!(
+                free_only(
+                    "DataPropertyAssertion(:s :a \"plain\") \
+                     DataPropertyAssertion(:s :b \"hi\"@en) \
+                     DataPropertyAssertion(:s :c \"str\"^^xsd:string)"
+                )
+                .is_none(),
+                "value_blind_free_only must never touch OWL 2 strings/plain literals"
+            );
+            let mixed_out = free_only(&format!(
+                "{func_shared} DataPropertyAssertion(:s :a \"keep\"^^xsd:string)"
+            ))
+            .expect("value_blind_free_only rewrites shared functional xsd:date");
+            assert!(
+                mixed_out.contains("DataPropertyAssertion(:s :a \"keep\"^^xsd:string)"),
+                "OWL 2 string assertion must remain untouched: {mixed_out}"
+            );
+            assert!(
+                !mixed_out.contains("xsd:date"),
+                "pure-free functional xsd:date assertions must be rewritten: {mixed_out}"
+            );
         }
     }
 
