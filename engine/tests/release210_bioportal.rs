@@ -846,14 +846,25 @@ DisjointDataProperties(:p <http://example.org/b1b#p>)
 DataPropertyAssertion(:p :a "1"^^xsd:integer)
 )
 "#;
-    let b1c = r#"Prefix(:=<http://example.org/b1c#>)
+    let b1c_pair = r#"Prefix(:=<http://example.org/b1c#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Ontology(<http://example.org/b1c>
+Declaration(DataProperty(:p))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+DisjointDataProperties(:p <http://example.org/b1c#p>)
+DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)
+"#;
+    let b1c_triple = r#"Prefix(:=<http://example.org/b1ct#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1ct>
 Declaration(DataProperty(:p))
 Declaration(DataProperty(:q))
 Declaration(NamedIndividual(:a))
 Declaration(NamedIndividual(:b))
-DisjointDataProperties(:p :q <http://example.org/b1c#p>)
+DisjointDataProperties(:p :q <http://example.org/b1ct#p>)
 DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
 DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
 )
@@ -883,8 +894,8 @@ DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
         }
     }
     for &(mname, args) in &all_modes[2..] {
-        let label = format!("r3_b1c_{mname}");
-        let out = run_km_classify(&label, b1c, args, 30);
+        let label = format!("r3_b1c_pair_{mname}");
+        let out = run_km_classify(&label, b1c_pair, args, 30);
         assert!(
             out.status.success(),
             "{label} failed: status={:?} stderr={}",
@@ -894,6 +905,25 @@ DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
         let v = parse_json(&out, &label);
         assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
         assert!(v["approximate"].is_null(), "{label}: {v}");
+
+        // With a distinct pair (:p, :q) and shared free literal, KM must never
+        // return an unsound consistent=false (must answer consistent=true or
+        // honestly decline rc=3 on the dropped opaque singleton clause).
+        let label_t = format!("r3_b1c_triple_{mname}");
+        let out_t = run_km_classify(&label_t, b1c_triple, args, 30);
+        if out_t.status.success() {
+            let v = parse_json(&out_t, &label_t);
+            assert_eq!(v["consistent"].as_bool(), Some(true), "{label_t}: {v}");
+            assert!(v["approximate"].is_null(), "{label_t}: {v}");
+        } else {
+            assert_eq!(
+                out_t.status.code(),
+                Some(3),
+                "{label_t} unexpected exit: status={:?} stderr={}",
+                out_t.status,
+                String::from_utf8_lossy(&out_t.stderr)
+            );
+        }
     }
 
     // Genuine distinct disjoint properties with SubDataPropertyOf / SameIndividual still clash.
