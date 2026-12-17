@@ -3470,11 +3470,13 @@ fn classify_with_evidence_inner(
             )?;
             return Ok(finish_with_existence_strip(evidence));
         }
-        // Exact rule-free lenient data passes: removing `DLSafeRule`s unlocks
-        // exact data-property and free-datatype rewrites that outer
-        // `lenient::rewrite` had to defer while data-reading rules were still
-        // present (preventing `ht_bridge` from deferring at the datatype gate
-        // on raw unknown-datatype literals in `O \ R`, e.g. BioPortal SITBAC).
+        // Case (b) exact rule-free free-datatype passes: removing `DLSafeRule`s
+        // unlocks exact `free_datatypes` + `value_blind_free_only` rewrites on
+        // raw non-OWL-2 typed literals that outer `lenient::rewrite` had to
+        // defer while data-reading rules were present (preventing `ht_bridge`
+        // from deferring at the datatype gate on `O \ R`, e.g. BioPortal SITBAC).
+        // Also preserves base `4303e380c`'s `closed_enumerations` pass on
+        // sandwich probes while staying a zero-cost no-op on OWL 2 DL inputs.
         let apply_rule_free_lenient = |mut src: String, include_closed_enums: bool| {
             if !(crate::frontend::lenient::enabled()
                 && crate::frontend::conformance::tolerate::full_repair())
@@ -3483,37 +3485,24 @@ fn classify_with_evidence_inner(
             }
             let mut removed = false;
             let mut dt_notes = Vec::new();
-            let run_opt =
-                std::env::var_os(crate::frontend::lenient::SKIP_OPT_REWRITES_ENV).is_none();
-            if run_opt {
-                if let Some(plain) = crate::frontend::idle_data_properties::encode(&src) {
-                    src = plain;
-                    removed = true;
-                }
-                if let Some(plain) = crate::frontend::idle_data_properties::value_blind(&src) {
-                    src = plain;
-                    removed = true;
-                }
-            }
-            if run_opt && include_closed_enums {
+            if include_closed_enums {
                 if let Some(plain) = crate::frontend::closed_enumerations::encode(&src) {
                     src = plain;
                     removed = true;
                 }
             }
-            if crate::frontend::conformance::unknown_datatypes_free() {
+            if crate::frontend::conformance::unknown_datatypes_free()
+                && crate::frontend::idle_data_properties::has_non_owl2_typed_literal(&src)
+            {
                 let mut notes = Vec::new();
                 if let Some(plain) = crate::frontend::free_datatypes::encode(&src, &mut notes) {
                     src = plain;
                     removed = true;
                     dt_notes = notes;
                 }
-                let blind = if run_opt {
-                    crate::frontend::idle_data_properties::value_blind_after_free(&src)
-                } else {
+                if let Some(plain) =
                     crate::frontend::idle_data_properties::value_blind_free_only(&src)
-                };
-                if let Some(plain) = blind {
+                {
                     src = plain;
                     removed = true;
                 }
@@ -8945,6 +8934,7 @@ Ontology(<http://example.org/a62o1>
   Declaration(DataProperty(:idleDp))
   Declaration(NamedIndividual(:t0))
   DataPropertyRange(:idleDp xsd:date)
+  DataPropertyAssertion(:idleDp :t0 "2020-01-01"^^xsd:date)
   ClassAssertion(:Trig :t0)
   SubClassOf(:Hit ObjectOneOf(:t0))
   DLSafeRule(Body(ClassAtom(:Trig Variable(:x)) DataPropertyAtom(:idleDp Variable(:x) Variable(:v))) Head(ClassAtom(:Hit Variable(:x))))

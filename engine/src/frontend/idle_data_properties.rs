@@ -498,6 +498,94 @@ pub fn value_blind_after_free(text: &str) -> Option<String> {
     value_blind_impl(text, true, false)
 }
 
+/// Fast, zero-allocation conservative prefilter: returns `false` ONLY when
+/// every `^^` typed literal in `text` is provably a built-in OWL 2 datatype.
+/// Any non-OWL-2 datatype, unknown full IRI, or non-standard/rebound prefix
+/// conservatively returns `true`.
+pub(crate) fn has_non_owl2_typed_literal(text: &str) -> bool {
+    if !text.contains("^^") {
+        return false;
+    }
+    let header = &text[..text.find("Ontology(").unwrap_or(0)];
+    let standard_prefix = |name: &str, expected_ns: &str| -> bool {
+        let bind = format!("{name}:=");
+        if header.matches(&bind).count() != 1 {
+            return false;
+        }
+        let full = format!("Prefix({name}:={expected_ns})");
+        header.contains(&full)
+    };
+    let xsd_std = standard_prefix("xsd", "<http://www.w3.org/2001/XMLSchema#>");
+    let rdf_std = standard_prefix("rdf", "<http://www.w3.org/1999/02/22-rdf-syntax-ns#>");
+    let rdfs_std = standard_prefix("rdfs", "<http://www.w3.org/2000/01/rdf-schema#>");
+    let owl_std = standard_prefix("owl", "<http://www.w3.org/2002/07/owl#>");
+
+    for (pos, _) in text.match_indices("^^") {
+        let rest = text[pos + 2..].trim_start();
+        if let Some(after_lt) = rest.strip_prefix('<') {
+            let Some(end) = after_lt.find('>') else {
+                return true;
+            };
+            if !super::free_datatypes::is_owl2_datatype(&after_lt[..end]) {
+                return true;
+            }
+            continue;
+        }
+        let tok_len = rest
+            .bytes()
+            .take_while(|b| !b.is_ascii_whitespace() && !matches!(b, b'(' | b')' | b'"' | b'<'))
+            .count();
+        let tok = &rest[..tok_len];
+        let known = if let Some(local) = tok.strip_prefix("xsd:") {
+            xsd_std
+                && matches!(
+                    local,
+                    "string"
+                        | "normalizedString"
+                        | "token"
+                        | "language"
+                        | "Name"
+                        | "NCName"
+                        | "NMTOKEN"
+                        | "boolean"
+                        | "decimal"
+                        | "integer"
+                        | "nonNegativeInteger"
+                        | "nonPositiveInteger"
+                        | "positiveInteger"
+                        | "negativeInteger"
+                        | "long"
+                        | "int"
+                        | "short"
+                        | "byte"
+                        | "unsignedLong"
+                        | "unsignedInt"
+                        | "unsignedShort"
+                        | "unsignedByte"
+                        | "double"
+                        | "float"
+                        | "hexBinary"
+                        | "base64Binary"
+                        | "anyURI"
+                        | "dateTime"
+                        | "dateTimeStamp"
+                )
+        } else if let Some(local) = tok.strip_prefix("rdf:") {
+            rdf_std && matches!(local, "PlainLiteral" | "XMLLiteral" | "langString")
+        } else if let Some(local) = tok.strip_prefix("rdfs:") {
+            rdfs_std && local == "Literal"
+        } else if let Some(local) = tok.strip_prefix("owl:") {
+            owl_std && matches!(local, "real" | "rational")
+        } else {
+            false
+        };
+        if !known {
+            return true;
+        }
+    }
+    false
+}
+
 /// Free-datatype-only variant of [`value_blind_after_free`]: rewrites ONLY
 /// unconstrained unknown-datatype assertions (never OWL 2 strings or plain
 /// literals), so it is a guaranteed no-op on strict-valid OWL 2 DL inputs even
@@ -510,10 +598,14 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
     let allow_free_datatypes = super::conformance::unknown_datatypes_free();
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
         || !text.contains("DataPropertyAssertion")
-        || (free_dt_only && !allow_free_datatypes)
+        || (free_dt_only && (!allow_free_datatypes || !has_non_owl2_typed_literal(text)))
     {
         return None;
     }
+    let track_functional_free = allow_functional_free
+        && allow_free_datatypes
+        && text.contains("FunctionalDataProperty")
+        && has_non_owl2_typed_literal(text);
     let mut parser = Parser::new(text);
     let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
@@ -595,9 +687,7 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                             defined_datatypes.insert(dt);
                         }
                     }
-                    "FunctionalDataProperty"
-                        if allow_functional_free && allow_free_datatypes && args.len() == 1 =>
-                    {
+                    "FunctionalDataProperty" if track_functional_free && args.len() == 1 => {
                         if let Some(p) = name(0) {
                             functional_props.insert(p);
                             continue;
@@ -608,9 +698,12 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
                         {
                             if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
-                                let resolved_lit =
+                                let resolved_lit = if track_functional_free {
                                     super::parse::glue_literal_resolved(&args, 2, &names.prefixes)
-                                        .map(|(l, _)| l);
+                                        .map(|(l, _)| l)
+                                } else {
+                                    None
+                                };
                                 let (admitted, free_dt) = literal.rfind('"').map_or((false, None), |close| {
                                     let rest = &literal[close + 1..];
                                     if !free_dt_only
@@ -652,16 +745,18 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                                             resolved_lit,
                                         ));
                                     } else {
-                                        has_non_free_assertion.insert(p);
-                                        if let Some(lit) = resolved_lit {
-                                            if let Some(close) = lit.rfind('"') {
-                                                if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
-                                                    if let Some(dt_iri) = names.full(dt) {
-                                                        non_assertion_iris.insert(dt_iri);
+                                        if track_functional_free {
+                                            has_non_free_assertion.insert(p);
+                                            if let Some(lit) = resolved_lit {
+                                                if let Some(close) = lit.rfind('"') {
+                                                    if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
+                                                        if let Some(dt_iri) = names.full(dt) {
+                                                            non_assertion_iris.insert(dt_iri);
+                                                        }
                                                     }
                                                 }
+                                                other_literals.insert(lit);
                                             }
-                                            other_literals.insert(lit);
                                         }
                                     }
                                     continue;
@@ -671,7 +766,9 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                     }
                     "DataPropertyDomain" => if args.len() == 2 && name(0).is_some() {
                         walk(args[1], &names, &mut killed);
-                        collect_refs(args[1], &names, &mut non_assertion_iris, &mut other_literals);
+                        if track_functional_free {
+                            collect_refs(args[1], &names, &mut non_assertion_iris, &mut other_literals);
+                        }
                         continue;
                     },
                     "DataPropertyRange" => if name(0).is_some()
@@ -696,7 +793,9 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                     _ => {}
                 }
                 walk(&node, &names, &mut killed);
-                collect_refs(&node, &names, &mut non_assertion_iris, &mut other_literals);
+                if track_functional_free {
+                    collect_refs(&node, &names, &mut non_assertion_iris, &mut other_literals);
+                }
             }
         }
     }
@@ -1553,6 +1652,16 @@ mod tests {
                 !mixed_out.contains("xsd:date"),
                 "pure-free functional xsd:date assertions must be rewritten: {mixed_out}"
             );
+            // Prefilter fast-skips OWL 2 datatypes and preserves rebound prefixes.
+            assert!(!has_non_owl2_typed_literal(
+                "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"1\"^^xsd:integer) DataPropertyAssertion(:p :b \"true\"^^xsd:boolean))"
+            ));
+            assert!(has_non_owl2_typed_literal(
+                "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date))"
+            ));
+            assert!(has_non_owl2_typed_literal(
+                "Prefix(xsd:=<http://example.org/custom#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"1\"^^xsd:integer))"
+            ));
         }
     }
 
