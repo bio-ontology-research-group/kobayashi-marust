@@ -3106,3 +3106,285 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         cd.dep_track_point = dependency_track_point; // initDependencyTracker
     }
 }
+
+#[cfg(test)]
+mod r2_mutant_and_invariant_tests {
+    use std::sync::Arc;
+
+    use super::super::super::model::individual::{Individual, ReverseRoleAssertion, RoleAssertion};
+    use super::super::super::model::role::Role;
+    use super::super::super::model::substrate::{Cint64, Id, NegLink};
+    use super::super::super::model::{IndividualId, RoleId};
+    use super::super::super::process::node::{IndividualProcessNode, IndividualType};
+    use super::super::super::process::NodeId;
+    use super::super::algorithm::{CompletionTaskHandleAlgorithm, NativeNominalBackendReplay};
+    use super::super::context::CalculationAlgorithmContextBase;
+    use crate::fxhash::FxHashMap as HashMap;
+
+    fn mk_role(ctx: &mut CalculationAlgorithmContextBase) -> RoleId {
+        let mut r = Role::new();
+        let tag = ctx.ontology_arenas().role_count() as Cint64 + 2;
+        r.set_role_tag(tag);
+        let id = ctx.ontology_arenas_mut().alloc_role(r);
+        ctx.ontology_arenas_mut()
+            .role_mut(id)
+            .indirect_super_roles
+            .push(NegLink {
+                target: id,
+                negated: false,
+            });
+        id
+    }
+
+    fn alloc_nominal(
+        ctx: &mut CalculationAlgorithmContextBase,
+        tag: Cint64,
+    ) -> (IndividualId, NodeId) {
+        let ind = ctx
+            .ontology_arenas_mut()
+            .alloc_individual(Individual::new(tag));
+        let node = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut()
+            .node_mut(node)
+            .set_individual_node_id(-tag)
+            .set_individual_type(IndividualType::Nominal)
+            .set_nominal_individual(ind);
+        ctx.processing_data_box_mut()
+            .individual_process_node_vector_mut()
+            .set_data(-tag, node);
+        (ind, node)
+    }
+
+    /// Kills `A56_M05_u36_revert_widened_asserted_edge`.
+    #[test]
+    fn u36_native_asserted_role_edge_covers_subroles_and_inverses() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let r = mk_role(&mut ctx);
+        let s = mk_role(&mut ctx);
+        let inv_s = mk_role(&mut ctx);
+        let unrelated = mk_role(&mut ctx);
+        // r ⊑ s and r⁻ ⊑ inv_s (so indirect_super_roles of r carries (s, false) and (inv_s, true)).
+        ctx.ontology_arenas_mut()
+            .role_mut(r)
+            .indirect_super_roles
+            .push(NegLink {
+                target: s,
+                negated: false,
+            });
+        ctx.ontology_arenas_mut()
+            .role_mut(r)
+            .indirect_super_roles
+            .push(NegLink {
+                target: inv_s,
+                negated: true,
+            });
+
+        let (ind_a, node_a) = alloc_nominal(&mut ctx, 10);
+        let (ind_b, node_b) = alloc_nominal(&mut ctx, 20);
+        let (_ind_c, _node_c) = alloc_nominal(&mut ctx, 30);
+
+        // 1. Sub-role forward on node_a's assertion_role_assertions: r(a, b) implies s(a, b).
+        ctx.process_context_mut()
+            .node_mut(node_a)
+            .set_assertion_role_assertions(vec![RoleAssertion {
+                role: r,
+                individual: ind_b,
+            }]);
+        assert!(
+            algo.native_asserted_role_edge(node_a, s, 20, &ctx),
+            "forward sub-role r(a,b) must satisfy native_asserted_role_edge(a, s, b)"
+        );
+        assert!(
+            !algo.native_asserted_role_edge(node_a, unrelated, 20, &ctx),
+            "unrelated role must return false"
+        );
+
+        // 2. Inverse reverse on node_b's reverse_assertion_role_assertions: r(a, b) implies inv_s(b, a).
+        ctx.process_context_mut()
+            .node_mut(node_b)
+            .set_reverse_assertion_role_assertions(vec![ReverseRoleAssertion {
+                individual: ind_a,
+                role: r,
+                role_assertion: r.raw,
+            }]);
+        assert!(
+            algo.native_asserted_role_edge(node_b, inv_s, 10, &ctx),
+            "reverse assertion r(a,b) must satisfy native_asserted_role_edge(b, inv_s, a)"
+        );
+
+        // 3. Forward fallback scan of `replay.role_assertions` when the process
+        //    node's own assertion vectors are empty.
+        let mut replay_map: HashMap<Cint64, NativeNominalBackendReplay> = HashMap::default();
+        let mut rep_a = NativeNominalBackendReplay::default();
+        rep_a.role_assertions.push((r, 30)); // r(a, c) stored on a's replay journal
+        replay_map.insert(10, rep_a);
+        replay_map.insert(30, NativeNominalBackendReplay::default());
+        algo.native_nominal_backend_replay = Arc::new(replay_map);
+
+        assert!(
+            algo.native_asserted_role_edge(node_a, s, 30, &ctx),
+            "forward replay.role_assertions fallback must recognize r(a,c) |= s(a,c)"
+        );
+    }
+
+    /// Kills `A56_M04_u35_skip_dest_materialize` for BOTH
+    /// `create_individual_node_disjoint_roles_links` and
+    /// `create_individual_node_negation_link`.
+    /// Source has no unmaterialized assertions; only `destination_indi` carries
+    /// an unmaterialized reverse role assertion `r(source, dest)` behind backend
+    /// blocking. Skipping destination materialization misses the clash.
+    #[test]
+    fn u35_disjoint_and_negation_link_checks_materialize_destination_assertions() {
+        let _test_env = crate::test_env::read();
+        for use_negation_link in [false, true] {
+            let mut algo = CompletionTaskHandleAlgorithm::new();
+            let mut ctx = CalculationAlgorithmContextBase::new();
+
+            let r = mk_role(&mut ctx);
+            let (ind_src, mut node_src) = alloc_nominal(&mut ctx, 10);
+            let (_ind_dst, mut node_dst) = alloc_nominal(&mut ctx, 20);
+
+            // Mark source already materialized (no pending assertions on source),
+            // while destination still has an unmaterialized reverse assertion r(src, dst)
+            // behind backend neighbour blocking.
+            ctx.process_context_mut()
+                .node_mut(node_src)
+                .set_role_assertions_initialized(true)
+                .set_reverse_role_assertions_initialized(true);
+            ctx.process_context_mut()
+                .node_mut(node_dst)
+                .set_role_assertions_initialized(false)
+                .set_reverse_role_assertions_initialized(false)
+                .set_reverse_assertion_role_assertions(vec![ReverseRoleAssertion {
+                    individual: ind_src,
+                    role: r,
+                    role_assertion: r.raw,
+                }]);
+
+            let mut replay_map: HashMap<Cint64, NativeNominalBackendReplay> = HashMap::default();
+            let mut rep_src = NativeNominalBackendReplay::default();
+            rep_src.association_present = true;
+            let mut rep_dst = NativeNominalBackendReplay::default();
+            rep_dst.association_present = true;
+            replay_map.insert(10, rep_src);
+            replay_map.insert(20, rep_dst);
+            algo.native_nominal_backend_replay = Arc::new(replay_map);
+
+            let tp = ctx.get_or_create_base_dependency_track_point();
+            if use_negation_link {
+                algo.create_individual_node_negation_link(&mut node_src, &mut node_dst, r, tp, &mut ctx);
+            } else {
+                algo.create_individual_node_disjoint_roles_links(
+                    &mut node_src,
+                    &mut node_dst,
+                    &[NegLink {
+                        target: r,
+                        negated: false,
+                    }],
+                    tp,
+                    &mut ctx,
+                );
+            }
+            assert!(
+                matches!(ctx.pending_signal(), super::super::clash::CalcSignal::Clash(_)),
+                "expected clash when destination carries unmaterialized reverse assertion (negation_link={use_negation_link})"
+            );
+        }
+    }
+
+    /// Kills `A56_M06_u15_drop_pending_signal_guard` in BOTH the forward and
+    /// reverse transferred-assertion loops of `u15::merge_individual_node_into`.
+    /// When the first transferred assertion triggers a clash against an existing
+    /// negation link on the merge survivor, the pending-signal guard must abort
+    /// immediately without installing the second assertion.
+    #[test]
+    fn u15_merge_aborts_transferred_role_assertions_after_first_clash() {
+        let _test_env = crate::test_env::read();
+        for reverse_loop in [false, true] {
+            let mut algo = CompletionTaskHandleAlgorithm::new();
+            let mut ctx = CalculationAlgorithmContextBase::new();
+
+            let r = mk_role(&mut ctx);
+            let s = mk_role(&mut ctx);
+            let (_ind_into, mut merge_into) = alloc_nominal(&mut ctx, 10);
+            let (_ind_merged, merged) = alloc_nominal(&mut ctx, 20);
+            let (ind_c, mut node_c) = alloc_nominal(&mut ctx, 30);
+            let (ind_d, mut node_d) = alloc_nominal(&mut ctx, 40);
+
+            let tp = ctx.get_or_create_base_dependency_track_point();
+            if !reverse_loop {
+                // Install ¬r(merge_into, c) so transferring r(merged, c) clashes first;
+                // s(merged, d) must NOT be installed afterwards.
+                algo.create_individual_node_negation_link(
+                    &mut merge_into,
+                    &mut node_c,
+                    r,
+                    tp,
+                    &mut ctx,
+                );
+                assert!(!ctx.has_pending_signal());
+                ctx.process_context_mut()
+                    .node_mut(merged)
+                    .set_assertion_role_assertions(vec![
+                        RoleAssertion {
+                            role: r,
+                            individual: ind_c,
+                        },
+                        RoleAssertion {
+                            role: s,
+                            individual: ind_d,
+                        },
+                    ]);
+            } else {
+                // Install ¬r(c, merge_into) so transferring reverse r(c, merged) clashes first;
+                // reverse s(d, merged) must NOT be installed afterwards.
+                algo.create_individual_node_negation_link(
+                    &mut node_c,
+                    &mut merge_into,
+                    r,
+                    tp,
+                    &mut ctx,
+                );
+                assert!(!ctx.has_pending_signal());
+                ctx.process_context_mut()
+                    .node_mut(merged)
+                    .set_reverse_assertion_role_assertions(vec![
+                        ReverseRoleAssertion {
+                            individual: ind_c,
+                            role: r,
+                            role_assertion: r.raw,
+                        },
+                        ReverseRoleAssertion {
+                            individual: ind_d,
+                            role: s,
+                            role_assertion: s.raw,
+                        },
+                    ]);
+            }
+
+            algo.merge_individual_node_into(merge_into, merged, tp, &mut ctx);
+            assert!(
+                matches!(ctx.pending_signal(), super::super::clash::CalcSignal::Clash(_)),
+                "first transferred assertion must raise a clash (reverse_loop={reverse_loop})"
+            );
+            if !reverse_loop {
+                assert!(
+                    algo.get_individual_node_link(&mut merge_into, &mut node_d, s, &mut ctx)
+                        .is_none(),
+                    "second forward assertion must NOT be installed after clash"
+                );
+            } else {
+                assert!(
+                    algo.get_individual_node_link(&mut node_d, &mut merge_into, s, &mut ctx)
+                        .is_none(),
+                    "second reverse assertion must NOT be installed after clash"
+                );
+            }
+        }
+    }
+}

@@ -266,11 +266,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     super::super::bridge::ht_cert_write_fixpoint(calc_alg_context, &replay);
                 }
                 #[cfg(debug_assertions)]
-                if !self.defer_or_branching
-                    && !self.completeness_poisoned
-                    && !self.native_nominal_backend_replay.is_empty()
-                {
-                    self.debug_assert_native_backend_fixpoint_invariants(calc_alg_context);
+                if !self.defer_or_branching && !self.completeness_poisoned {
+                    self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
+                    if !self.native_nominal_backend_replay.is_empty() {
+                        self.debug_assert_native_backend_fixpoint_invariants(calc_alg_context);
+                    }
                 }
                 return true;
             }
@@ -346,12 +346,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             // The clash traced to branching level 0: independent
                             // of every open alternative ⇒ INCONSISTENT.
                             self.ht_dump_final_clash(clash, "ddb-root-cancel", calc_alg_context);
+                            #[cfg(debug_assertions)]
+                            self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
                             return false;
                         }
                         if self.try_backtrack_or_branch_ddb(clash, calc_alg_context) {
                             continue;
                         }
                         self.ht_dump_final_clash(clash, "ddb-exhausted", calc_alg_context);
+                        #[cfg(debug_assertions)]
+                        self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
                         return false;
                     }
                     if self.try_backtrack_or_branch(calc_alg_context) {
@@ -361,6 +365,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     // no open branch point with a remaining alternative ⇒ the clash is
                     // unrecoverable: the completion graph is INCONSISTENT.
                     self.ht_dump_final_clash(clash, "chrono-exhausted", calc_alg_context);
+                    #[cfg(debug_assertions)]
+                    self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
                     return false;
                 }
                 // a stop is the C++ `CCalculationStopProcessingException` (task forked
@@ -3865,6 +3871,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///    deterministic cached self-edge or asserted ABox self-edge on `r`
     ///    exists for that nominal (otherwise neighbour-expansion blocking hid
     ///    a self-loop clash).
+    /// Debug-only invariant checked on BOTH all three final-clash exits and
+    /// clash-free fixpoints: no non-fake temporary nominal individual may have
+    /// been fabricated in `ontology_arenas` (catching false clashes caused by
+    /// phantom anonymous saturation-node IDs being expanded as nominals).
+    #[cfg(debug_assertions)]
+    fn debug_assert_native_backend_no_phantom_nominals(
+        &self,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) {
+        let onto = calc_alg_context.ontology_arenas();
+        for ind in onto.individual_iter() {
+            debug_assert!(
+                !ind.is_temporary_individual() || ind.is_fake_individual(),
+                "native-nominal completion fabricated temporary phantom nominal individual tag {}",
+                ind.get_individual_id()
+            );
+        }
+    }
+
     #[cfg(debug_assertions)]
     fn debug_assert_native_backend_fixpoint_invariants(
         &self,
@@ -3943,5 +3968,107 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 walked += 1;
             }
         }
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod r3_phantom_clash_assert_tests {
+    use super::super::super::model::concept::Concept;
+    use super::super::super::model::individual::Individual;
+    use super::super::super::model::op::CCATOM;
+    use super::super::super::model::substrate::Id;
+    use super::super::super::process::node::{IndividualProcessNode, IndividualType};
+    use super::super::algorithm::CompletionTaskHandleAlgorithm;
+    use super::super::context::CalculationAlgorithmContextBase;
+
+    fn setup_clashing_nominal(
+        ddb_backjumping: bool,
+        build_dependencies: bool,
+        inject_phantom: bool,
+    ) -> (CompletionTaskHandleAlgorithm, CalculationAlgorithmContextBase) {
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        algo.conf_dependency_backjumping = ddb_backjumping;
+        algo.conf_dependency_backtracking = ddb_backjumping;
+        algo.conf_build_dependencies = build_dependencies;
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        let mut c = Concept::new();
+        c.set_concept_tag(10).set_operator_code(CCATOM);
+        let con_a = ctx.ontology_arenas_mut().alloc_concept(c);
+
+        let ind = ctx
+            .ontology_arenas_mut()
+            .alloc_individual(Individual::new(0));
+        let mut node = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut()
+            .node_mut(node)
+            .set_individual_node_id(0)
+            .set_individual_type(IndividualType::Nominal)
+            .set_nominal_individual(ind);
+        ctx.processing_data_box_mut()
+            .individual_process_node_vector_mut()
+            .set_data(0, node);
+
+        if inject_phantom {
+            let _ = algo.create_new_temporary_nominal_individual(15, &mut ctx);
+        }
+
+        let tp = if build_dependencies {
+            ctx.get_or_create_base_dependency_track_point()
+        } else {
+            Id::NONE
+        };
+        algo.add_concept_to_individual(con_a, false, &mut node, tp, false, true, &mut ctx);
+        algo.add_concept_to_individual(con_a, true, &mut node, tp, false, true, &mut ctx);
+        assert!(ctx.has_pending_signal(), "A and ¬A must raise a clash");
+        (algo, ctx)
+    }
+
+    /// Kills `A60_M08` on the `chrono-exhausted` final-clash exit.
+    #[test]
+    #[should_panic(expected = "temporary phantom nominal")]
+    fn final_clash_chrono_exhausted_panics_on_temporary_phantom_nominal() {
+        let _test_env = crate::test_env::read();
+        let (mut algo, mut ctx) = setup_clashing_nominal(false, false, true);
+        let _ = algo.run_completion_on(&mut ctx);
+    }
+
+    /// Kills `A60_M08` on the `ddb-root-cancel` final-clash exit.
+    #[test]
+    #[should_panic(expected = "temporary phantom nominal")]
+    fn final_clash_ddb_root_cancel_panics_on_temporary_phantom_nominal() {
+        let _test_env = crate::test_env::read();
+        let (mut algo, mut ctx) = setup_clashing_nominal(true, true, true);
+        let _ = algo.run_completion_on(&mut ctx);
+    }
+
+    /// Kills `A60_M08` on the `ddb-exhausted` final-clash exit.
+    #[test]
+    #[should_panic(expected = "temporary phantom nominal")]
+    fn final_clash_ddb_exhausted_panics_on_temporary_phantom_nominal() {
+        let _test_env = crate::test_env::read();
+        // Verify first without phantom that this configuration reaches `ddb-exhausted`
+        // (clash with `ddb_root_cancelled == false`), not `ddb-root-cancel`.
+        let (mut clean_algo, mut clean_ctx) = setup_clashing_nominal(true, false, false);
+        assert!(!clean_algo.run_completion_on(&mut clean_ctx));
+        assert!(
+            !clean_algo.ddb_root_cancelled,
+            "ddb-exhausted control must not set ddb_root_cancelled"
+        );
+        let (mut algo, mut ctx) = setup_clashing_nominal(true, false, true);
+        let _ = algo.run_completion_on(&mut ctx);
+    }
+
+    /// Verifies that a clash-free fixpoint also catches a fabricated temporary nominal.
+    #[test]
+    #[should_panic(expected = "temporary phantom nominal")]
+    fn fixpoint_panics_on_temporary_phantom_nominal() {
+        let _test_env = crate::test_env::read();
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+        let _ = algo.create_new_temporary_nominal_individual(15, &mut ctx);
+        let _ = algo.run_completion_on(&mut ctx);
     }
 }

@@ -869,3 +869,106 @@ fn e2e_automaton_over_preexisting_successors() {
         "adding ∀R.¬C after the R-path exists must still CLASH via the AQALL successor walk"
     );
 }
+
+/// Kills `A56_M09_automata_revert_equiv_recursive`:
+/// When `t0 ≡ t0_eq` and `t0_eq ∘ r ⊑ t0` with `t0 ⊑ t1`, the chain starts with
+/// a role equivalent to (not pointer-equal to) `chain_super_role = t0`.
+/// `is_chain_data_recursive_traversal_critical` must classify it as recursive-
+/// critical for outer role `t1`.
+#[test]
+fn struct_equiv_subrole_chain_is_recursive_traversal_critical() {
+    let _test_env = crate::test_env::read();
+    let mut arenas = OntologyArenas::new();
+    let _top = seed_arenas(&mut arenas);
+    let r = mk_role(&mut arenas);
+    let t0 = mk_role(&mut arenas);
+    let t0_eq = mk_role(&mut arenas);
+    let t1 = mk_role(&mut arenas);
+    // t0 ≡ t0_eq and t0, t0_eq ⊑ t1
+    add_super_role(&mut arenas, t0, t0_eq);
+    add_super_role(&mut arenas, t0_eq, t0);
+    add_super_role(&mut arenas, t0, t1);
+    add_super_role(&mut arenas, t0_eq, t1);
+    let chain_id = add_chain(&mut arenas, &[t0_eq, r], t0);
+
+    let pre = RoleChainAutomataTransformationPreProcess::new();
+    let chain_data = super::role_chain_automata::RoleSubRoleChainData {
+        role: t0,
+        role_chain: chain_id,
+        inverse: false,
+    };
+    assert!(
+        pre.is_chain_data_recursive_traversal_critical(&arenas, t1, &chain_data),
+        "chain t0_eq ∘ r ⊑ t0 with t0 ≡ t0_eq must be recursive-traversal critical for t1"
+    );
+    // Also verify suffix position (`r ∘ t0_eq ⊑ t0`).
+    let chain_suffix = add_chain(&mut arenas, &[r, t0_eq], t0);
+    let chain_data_suffix = super::role_chain_automata::RoleSubRoleChainData {
+        role: t0,
+        role_chain: chain_suffix,
+        inverse: false,
+    };
+    assert!(
+        pre.is_chain_data_recursive_traversal_critical(&arenas, t1, &chain_data_suffix),
+        "chain r ∘ t0_eq ⊑ t0 with t0 ≡ t0_eq must be recursive-traversal critical for t1"
+    );
+}
+
+/// Kills `A56_M10_automata_revert_unfold_order`:
+/// When `already_unfold_role_set` contains `r` (not `r_inv`) and
+/// `rec_traversal_sub_role_list` contains `(r, inversed=true)`,
+/// `generate_role_chain_automat_concept_rec` must resolve `r_inv` BEFORE
+/// checking `already_unfold_role_set` so the inverse orientation is still
+/// unfolded into the automaton.
+#[test]
+fn struct_unfold_order_resolves_inverse_before_already_unfolded_check() {
+    use super::role_chain_automata::{RecTravSubRoleChainDataItem, TranslationType};
+    use crate::fxhash::FxHashSet as HashSet;
+
+    let _test_env = crate::test_env::read();
+    let mut arenas = OntologyArenas::new();
+    let _top = seed_arenas(&mut arenas);
+    let r = mk_role(&mut arenas);
+    let r_inv = mk_role(&mut arenas);
+    let outer = mk_role(&mut arenas);
+    arenas.role_mut(r).set_inverse_role(r_inv);
+    arenas.role_mut(r_inv).set_inverse_role(r);
+    add_super_role(&mut arenas, r, outer);
+    add_super_role(&mut arenas, r_inv, outer);
+
+    let mut pre = RoleChainAutomataTransformationPreProcess::new();
+    pre.begin(&mut arenas);
+    let begin_state = alloc_con(&mut arenas, op::CCAQAND);
+    let end_state = alloc_con(&mut arenas, op::CCAQAND);
+
+    let item = RecTravSubRoleChainDataItem {
+        role: outer,
+        direct_sub_role_chain_data_list: Vec::new(),
+        rec_traversal_sub_role_list: vec![(r, true)],
+    };
+    let mut already_unfolded = HashSet::default();
+    already_unfolded.insert(r); // forward `r` already unfolded, but `r_inv` is NOT
+
+    pre.generate_role_chain_automat_concept_rec(
+        &mut arenas,
+        outer,
+        &item,
+        &mut already_unfolded,
+        begin_state,
+        end_state,
+        TranslationType::Normal,
+    );
+
+    let begin_ops = ops_of(&arenas, begin_state);
+    assert!(
+        !begin_ops.is_empty(),
+        "resolving (r, inversed=true) to r_inv must emit an inverse transition even when r is in already_unfold_role_set"
+    );
+    let rec_begin = begin_ops[0].0;
+    let rec_prop = ops_of(&arenas, rec_begin)[0].0;
+    assert_eq!(
+        arenas.concept(rec_prop).get_role(),
+        r_inv,
+        "emitted recursive transition must use r_inv, not skip due to r being unfolded"
+    );
+}
