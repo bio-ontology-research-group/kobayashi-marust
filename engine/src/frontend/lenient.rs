@@ -861,22 +861,14 @@ fn rewrite_source_uncached(
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
         }
-        let free_changed =
-            if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
-                working = Cow::Owned(plain);
-                true
-            } else {
-                false
-            };
-        let blind_after = if free_changed {
-            if !skip_opt {
-                super::idle_data_properties::value_blind_after_free(&working)
-            } else {
-                super::idle_data_properties::value_blind_free_only(&working)
-            }
-        } else if super::conformance::unknown_datatypes_free()
+        if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
+            working = Cow::Owned(plain);
+        }
+        let data_reading_rules = working.contains("DLSafeRule")
+            && (working.contains("DataPropertyAtom") || working.contains("BuiltInAtom"));
+        let blind_after = if super::conformance::unknown_datatypes_free()
             && super::idle_data_properties::has_non_owl2_typed_literal(&working)
-            && (skip_opt || working.contains("FunctionalDataProperty"))
+            && (!data_reading_rules || working.contains("FunctionalDataProperty"))
         {
             super::idle_data_properties::value_blind_free_only(&working)
         } else {

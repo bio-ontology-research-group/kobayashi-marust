@@ -3492,6 +3492,7 @@ fn classify_with_evidence_inner(
                 }
             }
             if crate::frontend::conformance::unknown_datatypes_free()
+                && src.contains("FunctionalDataProperty")
                 && crate::frontend::idle_data_properties::has_non_owl2_typed_literal(&src)
             {
                 let mut notes = Vec::new();
@@ -8932,6 +8933,7 @@ Ontology(<http://example.org/a62o1>
   Declaration(Class(:Trig))
   Declaration(Class(:Hit))
   Declaration(DataProperty(:idleDp))
+  FunctionalDataProperty(:idleDp)
   Declaration(NamedIndividual(:t0))
   DataPropertyRange(:idleDp xsd:date)
   DataPropertyAssertion(:idleDp :t0 "2020-01-01"^^xsd:date)

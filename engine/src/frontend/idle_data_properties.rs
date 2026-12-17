@@ -488,14 +488,7 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
 pub fn value_blind(text: &str) -> Option<String> {
-    value_blind_impl(text, false, false)
-}
-
-/// Like [`value_blind`], run AFTER `free_datatypes::encode` so unique unknown-datatype
-/// assertions preserve `free_datatypes`'s note while remaining shared assertions on
-/// pure-free-datatype `FunctionalDataProperty` hierarchies are rewritten exactly.
-pub fn value_blind_after_free(text: &str) -> Option<String> {
-    value_blind_impl(text, true, false)
+    value_blind_impl(text, false)
 }
 
 /// Fast, zero-allocation conservative prefilter: returns `false` ONLY when
@@ -586,15 +579,16 @@ pub(crate) fn has_non_owl2_typed_literal(text: &str) -> bool {
     false
 }
 
-/// Free-datatype-only variant of [`value_blind_after_free`]: rewrites ONLY
-/// unconstrained unknown-datatype assertions (never OWL 2 strings or plain
+/// Post-`free_datatypes` value-blind rewrite for unknown datatypes: rewrites
+/// ONLY unconstrained unknown-datatype assertions (including pure-free
+/// `FunctionalDataProperty` hierarchies; never OWL 2 strings or plain
 /// literals), so it is a guaranteed no-op on strict-valid OWL 2 DL inputs even
 /// when `KM_LENIENT_SKIP_OPT_REWRITES=1` disables optional optimization passes.
 pub fn value_blind_free_only(text: &str) -> Option<String> {
-    value_blind_impl(text, true, true)
+    value_blind_impl(text, true)
 }
 
-fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool) -> Option<String> {
+fn value_blind_impl(text: &str, free_dt_only: bool) -> Option<String> {
     let allow_free_datatypes = super::conformance::unknown_datatypes_free();
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
         || !text.contains("DataPropertyAssertion")
@@ -602,7 +596,7 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
     {
         return None;
     }
-    let track_functional_free = allow_functional_free
+    let track_functional_free = free_dt_only
         && allow_free_datatypes
         && text.contains("FunctionalDataProperty")
         && has_non_owl2_typed_literal(text);
@@ -721,7 +715,8 @@ fn value_blind_impl(text: &str, allow_functional_free: bool, free_dt_only: bool)
                                             )
                                         {
                                             (true, None)
-                                        } else if allow_free_datatypes
+                                        } else if free_dt_only
+                                            && allow_free_datatypes
                                             && !super::free_datatypes::is_owl2_datatype(&d)
                                         {
                                             (true, Some(d))
@@ -1508,17 +1503,28 @@ mod tests {
         }
         {
             let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
-            let out = blind(shared).expect("free mode rewrites shared xsd:date on value-blind property");
+            // Pre-free `value_blind` must leave non-OWL-2 typed literals for
+            // `free_datatypes::encode` so free-datatype notes stay identical to base.
+            assert!(
+                blind(shared).is_none(),
+                "pre-free value_blind must not steal xsd:date before free_datatypes::encode"
+            );
+            let blind_post = |body: &str| {
+                value_blind_free_only(&format!(
+                    "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
+                ))
+            };
+            let out = blind_post(shared).expect("free mode post-free rewrites shared xsd:date on value-blind property");
             assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
             assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
             // Negative assertion kills `:p` so clashes remain untouched.
             assert!(
-                blind(&format!("{shared} NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)")).is_none(),
+                blind_post(&format!("{shared} NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)")).is_none(),
                 "negative assertion must kill value-blind rewrite"
             );
             // Defined datatype is not a free unknown datatype.
             assert!(
-                blind("DatatypeDefinition(:myDt xsd:integer) DataPropertyAssertion(:p :a \"1\"^^:myDt)").is_none(),
+                blind_post("DatatypeDefinition(:myDt xsd:integer) DataPropertyAssertion(:p :a \"1\"^^:myDt)").is_none(),
                 "defined datatype must not be rewritten by value_blind"
             );
         }
@@ -1528,7 +1534,7 @@ mod tests {
     fn value_blind_rewrites_functional_pure_free_datatype_only_when_exact() {
         let _lock = crate::test_env::write();
         let blind_post = |body: &str| {
-            value_blind_after_free(&format!(
+            value_blind_free_only(&format!(
                 "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
             ))
         };
