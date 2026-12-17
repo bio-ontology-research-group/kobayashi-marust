@@ -861,15 +861,19 @@ fn rewrite_source_uncached(
                 std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
         }
-        if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
-            working = Cow::Owned(plain);
-            if !skip_opt {
-                if let Some(blind) = super::idle_data_properties::value_blind(&working) {
-                    working = Cow::Owned(blind);
-                    removed_data_or_enums = true;
-                    opt_rewrites_applied = true;
-                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
-                }
+        let free_changed =
+            if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
+                working = Cow::Owned(plain);
+                true
+            } else {
+                false
+            };
+        if !skip_opt && (free_changed || super::conformance::unknown_datatypes_free()) {
+            if let Some(blind) = super::idle_data_properties::value_blind_after_free(&working) {
+                working = Cow::Owned(blind);
+                removed_data_or_enums = true;
+                opt_rewrites_applied = true;
+                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
             }
         }
         if !skip_opt {

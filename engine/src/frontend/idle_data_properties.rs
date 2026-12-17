@@ -488,6 +488,17 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
 pub fn value_blind(text: &str) -> Option<String> {
+    value_blind_impl(text, false)
+}
+
+/// Like [`value_blind`], run AFTER `free_datatypes::encode` so unique unknown-datatype
+/// assertions preserve `free_datatypes`'s note while remaining shared assertions on
+/// pure-free-datatype `FunctionalDataProperty` hierarchies are rewritten exactly.
+pub fn value_blind_after_free(text: &str) -> Option<String> {
+    value_blind_impl(text, true)
+}
+
+fn value_blind_impl(text: &str, allow_functional_free: bool) -> Option<String> {
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
         return None;
     }
@@ -573,7 +584,9 @@ pub fn value_blind(text: &str) -> Option<String> {
                             defined_datatypes.insert(dt);
                         }
                     }
-                    "FunctionalDataProperty" if allow_free_datatypes && args.len() == 1 => {
+                    "FunctionalDataProperty"
+                        if allow_functional_free && allow_free_datatypes && args.len() == 1 =>
+                    {
                         if let Some(p) = name(0) {
                             functional_props.insert(p);
                             continue;
@@ -1401,6 +1414,11 @@ mod tests {
     #[test]
     fn value_blind_rewrites_functional_pure_free_datatype_only_when_exact() {
         let _lock = crate::test_env::write();
+        let blind_post = |body: &str| {
+            value_blind_after_free(&format!(
+                "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
+            ))
+        };
         let func_shared = "FunctionalDataProperty(:p) \
             DataPropertyRange(:p rdfs:Literal) \
             DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
@@ -1408,12 +1426,16 @@ mod tests {
             DataPropertyAssertion(:p :c \"2008-03-28\"^^xsd:date)";
         {
             let _strict = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
-            assert!(blind(func_shared).is_none(), "strict mode must not rewrite functional xsd:date");
+            assert!(blind_post(func_shared).is_none(), "strict mode must not rewrite functional xsd:date");
         }
         {
             let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
-            let out = blind(func_shared)
-                .expect("free mode rewrites pure-free functional property with shared xsd:date");
+            assert!(
+                blind(func_shared).is_none(),
+                "pre-free value_blind leaves functional properties for free_datatypes first"
+            );
+            let out = blind_post(func_shared)
+                .expect("free mode post-free rewrites pure-free functional property with shared xsd:date");
             assert!(!out.contains("DataPropertyAssertion"), "{out}");
             assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
             assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
@@ -1481,7 +1503,7 @@ mod tests {
                      DLSafeRule(Body(DataRangeAtom(xsd:date Variable(:v))) Head(ClassAtom(:A :a)))",
                 ),
             ] {
-                let res = blind(body);
+                let res = blind_post(body);
                 assert!(
                     res.is_none() || !res.as_ref().unwrap().contains("DataSomeValuesFrom(:p "),
                     "guard failed for {label}: {res:?}"

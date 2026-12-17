@@ -3507,12 +3507,13 @@ fn classify_with_evidence_inner(
                     src = plain;
                     removed = true;
                     dt_notes = notes;
-                    if run_opt {
-                        if let Some(plain) =
-                            crate::frontend::idle_data_properties::value_blind(&src)
-                        {
-                            src = plain;
-                        }
+                }
+                if run_opt {
+                    if let Some(plain) =
+                        crate::frontend::idle_data_properties::value_blind_after_free(&src)
+                    {
+                        src = plain;
+                        removed = true;
                     }
                 }
             }
