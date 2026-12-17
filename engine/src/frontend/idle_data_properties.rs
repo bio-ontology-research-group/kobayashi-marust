@@ -499,10 +499,14 @@ pub fn value_blind(text: &str) -> Option<String> {
     let base = text.as_ptr() as usize;
     let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
     let mut defined_datatypes: BTreeSet<String> = BTreeSet::new();
+    let mut functional_props: BTreeSet<String> = BTreeSet::new();
+    let mut has_non_free_assertion: BTreeSet<String> = BTreeSet::new();
+    let mut non_assertion_iris: BTreeSet<String> = BTreeSet::new();
+    let mut other_literals: BTreeSet<String> = BTreeSet::new();
     let mut linked: Vec<Vec<String>> = Vec::new();
     let allow_free_datatypes = super::conformance::unknown_datatypes_free();
-    // (start, property IRI, replacement, optional unknown-datatype IRI to verify not defined)
-    let mut assertions: Vec<(usize, String, String, Option<String>)> = Vec::new();
+    // (start, property IRI, replacement, optional unknown-datatype IRI, resolved literal key)
+    let mut assertions: Vec<(usize, String, String, Option<String>, Option<String>)> = Vec::new();
     fn walk(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) {
         let is_literal = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t)).as_deref() == Some(LITERAL);
         match node {
@@ -512,6 +516,43 @@ pub fn value_blind(text: &str) -> Option<String> {
             Node::List("DataMinCardinality", args) if (args.len() == 2 || (args.len() == 3 && is_literal(&args[2])))
                 && args[0].as_atom() == Some("1") && args[1].as_atom().is_some() => {}
             Node::List(_, args) => for arg in args { walk(arg, names, killed); },
+        }
+    }
+    fn collect_refs(
+        node: &Node<'_>,
+        names: &Names,
+        iris: &mut BTreeSet<String>,
+        lits: &mut BTreeSet<String>,
+    ) {
+        match node {
+            Node::Atom(token) => {
+                if let Some(iri) = names.full(token) {
+                    iris.insert(iri);
+                }
+            }
+            Node::List("Annotation", _) => {}
+            Node::List(_, raw) => {
+                let args = strip_annotations(raw);
+                let mut i = 0;
+                while i < args.len() {
+                    if let Some((lit, used)) =
+                        super::parse::glue_literal_resolved(&args, i, &names.prefixes)
+                    {
+                        if let Some(close) = lit.rfind('"') {
+                            if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
+                                if let Some(dt_iri) = names.full(dt) {
+                                    iris.insert(dt_iri);
+                                }
+                            }
+                        }
+                        lits.insert(lit);
+                        i += used;
+                    } else {
+                        collect_refs(args[i], names, iris, lits);
+                        i += 1;
+                    }
+                }
+            }
         }
     }
     loop {
@@ -532,11 +573,20 @@ pub fn value_blind(text: &str) -> Option<String> {
                             defined_datatypes.insert(dt);
                         }
                     }
+                    "FunctionalDataProperty" if allow_free_datatypes && args.len() == 1 => {
+                        if let Some(p) = name(0) {
+                            functional_props.insert(p);
+                            continue;
+                        }
+                    }
                     "DataPropertyAssertion" => {
                         if let (Some(p), Some(property), Some(individual)) =
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
                         {
                             if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
+                                let resolved_lit =
+                                    super::parse::glue_literal_resolved(&args, 2, &names.prefixes)
+                                        .map(|(l, _)| l);
                                 let (admitted, free_dt) = literal.rfind('"').map_or((false, None), |close| {
                                     let rest = &literal[close + 1..];
                                     if rest.is_empty()
@@ -564,12 +614,28 @@ pub fn value_blind(text: &str) -> Option<String> {
                                 });
                                 if args.len() == 2 + used {
                                     if admitted && raw.len() == args.len() {
+                                        if free_dt.is_none() {
+                                            has_non_free_assertion.insert(p.clone());
+                                        }
                                         assertions.push((
                                             kind.as_ptr() as usize - base,
                                             p,
                                             format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})"),
                                             free_dt,
+                                            resolved_lit,
                                         ));
+                                    } else {
+                                        has_non_free_assertion.insert(p);
+                                        if let Some(lit) = resolved_lit {
+                                            if let Some(close) = lit.rfind('"') {
+                                                if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
+                                                    if let Some(dt_iri) = names.full(dt) {
+                                                        non_assertion_iris.insert(dt_iri);
+                                                    }
+                                                }
+                                            }
+                                            other_literals.insert(lit);
+                                        }
                                     }
                                     continue;
                                 }
@@ -578,6 +644,7 @@ pub fn value_blind(text: &str) -> Option<String> {
                     }
                     "DataPropertyDomain" => if args.len() == 2 && name(0).is_some() {
                         walk(args[1], &names, &mut killed);
+                        collect_refs(args[1], &names, &mut non_assertion_iris, &mut other_literals);
                         continue;
                     },
                     "DataPropertyRange" => if name(0).is_some()
@@ -602,6 +669,7 @@ pub fn value_blind(text: &str) -> Option<String> {
                     _ => {}
                 }
                 walk(&node, &names, &mut killed);
+                collect_refs(&node, &names, &mut non_assertion_iris, &mut other_literals);
             }
         }
     }
@@ -615,10 +683,80 @@ pub fn value_blind(text: &str) -> Option<String> {
         }
         if !changed { break; }
     }
+    // Under `--unknown-datatypes=free`, a `FunctionalDataProperty` whose
+    // hierarchy component carries ONLY positive assertions of unconstrained
+    // free datatypes (not mentioned outside `Declaration` and rewritten
+    // positive assertions, and sharing no literal with any unrewritten
+    // assertion or other axiom) is exact under the singleton interpretation
+    // `D^J = Delta_D`, `L^J = v_0`, `p^J = {(x, v_0) | exists v. (x, v) in p^I}`:
+    // every individual gets at most one value `v_0`, so `FunctionalDataProperty`
+    // holds automatically while class extensions, individuals, object
+    // properties, and `DataSomeValuesFrom(p rdfs:Literal)` remain identical.
+    if !functional_props.is_empty() {
+        loop {
+            let mut changed = false;
+            for members in &linked {
+                if members.iter().any(|m| functional_props.contains(m)) {
+                    for m in members {
+                        changed |= functional_props.insert(m.clone());
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut func_killed = killed.clone();
+        func_killed.extend(has_non_free_assertion.into_iter());
+        for (_, property, _, free_dt, resolved_lit) in &assertions {
+            let dt_ok = free_dt.as_ref().is_some_and(|dt| {
+                !defined_datatypes.contains(dt) && !non_assertion_iris.contains(dt)
+            });
+            let lit_ok = resolved_lit
+                .as_ref()
+                .is_some_and(|lit| !other_literals.contains(lit));
+            if !dt_ok || !lit_ok {
+                func_killed.insert(property.clone());
+            }
+        }
+        loop {
+            let before = func_killed.len();
+            for members in &linked {
+                if members.iter().any(|m| func_killed.contains(m)) {
+                    for m in members {
+                        func_killed.insert(m.clone());
+                    }
+                }
+            }
+            let mut bad_lits: BTreeSet<&str> = BTreeSet::new();
+            for (_, property, _, _, resolved_lit) in &assertions {
+                if func_killed.contains(property) {
+                    if let Some(lit) = resolved_lit.as_deref() {
+                        bad_lits.insert(lit);
+                    }
+                }
+            }
+            if !bad_lits.is_empty() {
+                for (_, property, _, _, resolved_lit) in &assertions {
+                    if resolved_lit.as_deref().is_some_and(|lit| bad_lits.contains(lit)) {
+                        func_killed.insert(property.clone());
+                    }
+                }
+            }
+            if func_killed.len() == before {
+                break;
+            }
+        }
+        for p in &functional_props {
+            if func_killed.contains(p) {
+                killed.insert(p.clone());
+            }
+        }
+    }
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut count = 0usize;
-    for (start, property, replacement, free_dt) in &assertions {
+    for (start, property, replacement, free_dt, _) in &assertions {
         if killed.contains(property) { continue; }
         if free_dt.as_ref().is_some_and(|dt| defined_datatypes.contains(dt)) { continue; }
         let mut depth = 0usize;
@@ -1235,6 +1373,7 @@ mod tests {
 
     #[test]
     fn value_blind_rewrites_unknown_datatypes_only_in_free_mode() {
+        let _lock = crate::test_env::write();
         let shared = "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
                       DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)";
         {
@@ -1256,6 +1395,98 @@ mod tests {
                 blind("DatatypeDefinition(:myDt xsd:integer) DataPropertyAssertion(:p :a \"1\"^^:myDt)").is_none(),
                 "defined datatype must not be rewritten by value_blind"
             );
+        }
+    }
+
+    #[test]
+    fn value_blind_rewrites_functional_pure_free_datatype_only_when_exact() {
+        let _lock = crate::test_env::write();
+        let func_shared = "FunctionalDataProperty(:p) \
+            DataPropertyRange(:p rdfs:Literal) \
+            DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+            DataPropertyAssertion(:p :b \"2008-03-26\"^^xsd:date) \
+            DataPropertyAssertion(:p :c \"2008-03-28\"^^xsd:date)";
+        {
+            let _strict = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
+            assert!(blind(func_shared).is_none(), "strict mode must not rewrite functional xsd:date");
+        }
+        {
+            let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
+            let out = blind(func_shared)
+                .expect("free mode rewrites pure-free functional property with shared xsd:date");
+            assert!(!out.contains("DataPropertyAssertion"), "{out}");
+            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
+            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
+            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :c)"), "{out}");
+
+            // Every negative soundness guard must decline rewriting `:p`.
+            for (label, body) in [
+                (
+                    "owl2_string_literal_on_functional",
+                    "FunctionalDataProperty(:p) DataPropertyAssertion(:p :a \"x\"^^xsd:string)",
+                ),
+                (
+                    "mixed_free_and_int_on_functional",
+                    "FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     DataPropertyAssertion(:p :a \"1\"^^xsd:integer)",
+                ),
+                (
+                    "shared_literal_with_killed_int_range_prop",
+                    "FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     DataPropertyRange(:q xsd:integer) \
+                     DataPropertyAssertion(:q :b \"2008-03-26\"^^xsd:date)",
+                ),
+                (
+                    "shared_literal_with_functional_int_prop",
+                    "FunctionalDataProperty(:p) FunctionalDataProperty(:q) \
+                     DataPropertyAssertion(:p :a \"v\"^^:myDt) \
+                     DataPropertyAssertion(:q :b \"v\"^^:myDt) \
+                     DataPropertyAssertion(:q :b \"1\"^^xsd:integer)",
+                ),
+                (
+                    "shared_literal_mixed_prefix_negative_assertion",
+                    "FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     NegativeDataPropertyAssertion(:q :b \"2008-03-26\"^^<http://www.w3.org/2001/XMLSchema#date>)",
+                ),
+                (
+                    "datatype_used_in_non_weakening_some",
+                    "FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     SubClassOf(DataSomeValuesFrom(:q xsd:date) :B)",
+                ),
+                (
+                    "datatype_defined",
+                    "DatatypeDefinition(:myDt xsd:integer) \
+                     FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"1\"^^:myDt)",
+                ),
+                (
+                    "disjoint_data_properties",
+                    "FunctionalDataProperty(:p) DisjointDataProperties(:p :q) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date)",
+                ),
+                (
+                    "subproperty_has_owl2_literal",
+                    "SubDataPropertyOf(:r :p) FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     DataPropertyAssertion(:r :b \"1\"^^xsd:integer)",
+                ),
+                (
+                    "rule_mentions_datatype",
+                    "FunctionalDataProperty(:p) \
+                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
+                     DLSafeRule(Body(DataRangeAtom(xsd:date Variable(:v))) Head(ClassAtom(:A :a)))",
+                ),
+            ] {
+                let res = blind(body);
+                assert!(
+                    res.is_none() || !res.as_ref().unwrap().contains("DataSomeValuesFrom(:p "),
+                    "guard failed for {label}: {res:?}"
+                );
+            }
         }
     }
 

@@ -2353,5 +2353,34 @@ Ontology(<http://ex.org/d05>
             "DataPropertyAssertion(:p :a \"2020-01-02\"^^xsd:date)",
         ]);
         assert!(!diff_lex.is_inconsistent_with_prefixes(&prefixes));
+
+        // Language tags are case-insensitive (BCP 47 / OWL 2 §4.3): `@en` and `@EN`
+        // must match directly inside `exact_identical_literal_clash`.
+        let lang_neg = build(&[
+            "DataPropertyAssertion(:p :a \"hi\"@en)",
+            "NegativeDataPropertyAssertion(:p :a \"hi\"@EN)",
+        ]);
+        assert!(lang_neg.exact_identical_literal_clash(&prefixes));
+        let lang_disj = build(&[
+            "DisjointDataProperties(:p :q)",
+            "DataPropertyAssertion(:p :a \"hi\"@en-US)",
+            "DataPropertyAssertion(:q :a \"hi\"@EN-us)",
+        ]);
+        assert!(lang_disj.exact_identical_literal_clash(&prefixes));
+
+        // `parse_trailing_literal` must reject trailing garbage (>3 tokens or 3
+        // tokens without `^^`), never silently truncating to a plain literal.
+        for bad in [
+            "DataPropertyAssertion(:p :a \"x\" :bad :extra)",
+            "DataPropertyAssertion(:p :a \"x\" ^^ xsd:string :extra)",
+        ] {
+            let node = Parser::new(bad).parse().unwrap();
+            let Node::List(_, raw) = &node else { panic!("expected list") };
+            let args: Vec<&Node<'_>> = raw.iter().collect();
+            assert!(
+                parse_trailing_literal(&args, 2).is_none(),
+                "trailing malformed tokens must be rejected: {bad}"
+            );
+        }
     }
 }

@@ -87,16 +87,15 @@ fn record_named_individual(
     token: &str,
     key: &impl Fn(&str) -> String,
     individuals: &mut BTreeMap<String, String>,
-) -> bool {
+) {
     if token.starts_with("_:") || token.starts_with('"') {
-        return false;
+        return;
     }
     let full = key(token);
     if super::lenient::is_tracked_skolem_anon_iri(&full) {
-        return false;
+        return;
     }
     individuals.entry(full).or_insert_with(|| token.to_string());
-    true
 }
 
 fn is_valid_rule_ind_term(
@@ -282,22 +281,10 @@ pub fn encode_with(text: &str, prefer_classes: bool) -> Option<String> {
     encode_with_tracked(text, prefer_classes).map(|(strong, _)| strong)
 }
 
-/// Result of [`encode_sandwich_plan`]: the exact rule-free subset `weak = O \ R`
-/// (satisfying `Mod(O) <= Mod(O \ R)`, so `weak` inconsistent implies `O`
-/// inconsistent), together with `strong = Some((S, fresh))` whenever every rule
-/// has a body predicate not already asserted on named individuals. When `strong`
-/// is `None`, `S` would be trivially inconsistent so only the `O \ R`
-/// inconsistency check is viable.
-pub struct SandwichPlan {
-    pub weak: String,
-    pub strong: Option<(String, Option<String>)>,
-}
-
 /// [`encode_with`], also returning the exact fresh class full IRI (without
 /// `<...>`) introduced in this run when `N_I(O)` is non-empty.
 pub fn encode_with_tracked(text: &str, prefer_classes: bool) -> Option<(String, Option<String>)> {
-    let plan = encode_impl(text, prefer_classes, NominalMode::None)?;
-    plan.strong
+    encode_impl(text, prefer_classes, NominalMode::None).map(|(_, strong, fresh)| (strong, fresh))
 }
 
 /// [`encode_with_tracked`] allowing `ObjectOneOf` axioms (for caller-verified
@@ -307,8 +294,8 @@ pub fn encode_with_closed_enums_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, Option<String>)> {
-    let plan = encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)?;
-    plan.strong
+    encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)
+        .map(|(_, strong, fresh)| (strong, fresh))
 }
 
 /// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
@@ -326,16 +313,6 @@ pub fn encode_sandwich_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, String, Option<String>)> {
-    let plan = encode_sandwich_plan(text, prefer_classes)?;
-    let (strong, fresh) = plan.strong?;
-    Some((plan.weak, strong, fresh))
-}
-
-/// Like [`encode_sandwich_tracked`], retaining the sound rule-free subset
-/// `weak = O \ R` (`strong: None`) even when every body predicate of some rule
-/// is already asserted on named individuals, so callers can still run a bounded
-/// inconsistency check on `O \ R` (`Mod(O) <= Mod(O \ R) = empty`).
-pub fn encode_sandwich_plan(text: &str, prefer_classes: bool) -> Option<SandwichPlan> {
     encode_impl(text, prefer_classes, NominalMode::All)
 }
 
@@ -343,7 +320,7 @@ fn encode_impl(
     text: &str,
     prefer_classes: bool,
     mode: NominalMode,
-) -> Option<SandwichPlan> {
+) -> Option<(String, String, Option<String>)> {
     if std::env::var_os("KM_NO_IDLE_RULES").is_some() || !text.contains("DLSafeRule") {
         return None;
     }
@@ -387,7 +364,6 @@ fn encode_impl(
     let mut rules: Vec<(usize, usize)> = Vec::new();
     let mut candidates: Vec<Vec<Candidate>> = Vec::new();
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
-    let mut named_asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
     let mut self_loop_properties: BTreeSet<String> = BTreeSet::new();
     let mut symmetric_properties: BTreeSet<String> = BTreeSet::new();
@@ -396,7 +372,6 @@ fn encode_impl(
     let mut unary_inclusions: Vec<(String, String)> = Vec::new();
     let mut oriented_chains: Vec<(Vec<(String, bool)>, String)> = Vec::new();
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
-    let mut named_asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut enumerated_classes: Vec<(String, Vec<String>)> = Vec::new();
     let end = loop {
@@ -637,7 +612,6 @@ fn encode_impl(
                     if !allow_general_nominals { return None; }
                     let sup = property_key(args[1])?;
                     asserted_properties.insert(sup.clone());
-                    named_asserted_properties.insert(sup.clone());
                     self_loop_properties.insert(sup);
                 } else {
                     let sup = property_key(args[1])?;
@@ -679,7 +653,6 @@ fn encode_impl(
                 for sup in &keys {
                     if has_top && sup != TOP {
                         asserted_properties.insert(sup.clone());
-                        named_asserted_properties.insert(sup.clone());
                         self_loop_properties.insert(sup.clone());
                     }
                     inclusions.push((keys.clone(), sup.clone()));
@@ -698,7 +671,6 @@ fn encode_impl(
                 if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 let p = property_key(args[0])?;
                 asserted_properties.insert(p.clone());
-                named_asserted_properties.insert(p.clone());
                 self_loop_properties.insert(p);
             }
             "SymmetricObjectProperty" => {
@@ -763,31 +735,19 @@ fn encode_impl(
                     return None;
                 }
                 let tok = args[1].as_atom()?;
-                let is_named = record_named_individual(tok, &key, &mut individuals);
-                if let Some(cls_key) = args[0].as_atom().map(key) {
-                    if is_named {
-                        named_asserted_classes.insert(cls_key.clone());
-                    }
-                    asserted_classes.insert(cls_key);
-                }
+                record_named_individual(tok, &key, &mut individuals);
+                asserted_classes.extend(args[0].as_atom().map(key));
             }
             "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" => {
                 if args.len() != 3 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
                     return None;
                 }
-                let mut all_named = true;
                 for a in &args[1..] {
                     let tok = a.as_atom()?;
-                    if !record_named_individual(tok, &key, &mut individuals) {
-                        all_named = false;
-                    }
+                    record_named_individual(tok, &key, &mut individuals);
                 }
                 if *kind == "ObjectPropertyAssertion" {
-                    let pk = property_key(args[0])?;
-                    if all_named {
-                        named_asserted_properties.insert(pk.clone());
-                    }
-                    asserted_properties.insert(pk);
+                    asserted_properties.insert(property_key(args[0])?);
                 }
             }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
@@ -853,34 +813,9 @@ fn encode_impl(
         }
         if asserted_properties.len() == before { break; }
     }
-    // Exact closure of properties provably entailed between named individuals
-    // in `N_I(O)` via unary role inclusions, equivalences, inverses,
-    // reflexivity, or `owl:topObjectProperty` (never multi-step chains, which
-    // need not connect). Any choice of a class in `named_asserted_classes` or
-    // property in `named_asserted_properties` when `N_I(O)` is non-empty makes
-    // `S` trivially inconsistent (`N(a) ∧ C(a) ∧ N ⊑ ¬C` or
-    // `N(a) ∧ p(a,b) ∧ N(b) ∧ N ⊑ ∀p.¬N`).
-    loop {
-        let before = named_asserted_properties.len();
-        for (sub, sup) in &unary_inclusions {
-            if named_asserted_properties.contains(sub) {
-                named_asserted_properties.insert(sup.clone());
-            }
-        }
-        if named_asserted_properties.len() == before { break; }
-    }
     let mut properties: BTreeSet<String> = BTreeSet::new();
     let mut classes: BTreeSet<String> = BTreeSet::new();
-    let mut strong_viable = true;
     for of_rule in &candidates {
-        let trivially_contradicted = |c: &Candidate| {
-            !individuals.is_empty()
-                && if c.property {
-                    named_asserted_properties.contains(&c.key)
-                } else {
-                    named_asserted_classes.contains(&c.key)
-                }
-        };
         let clean_property = || {
             of_rule.iter().find(|c| {
                 c.property
@@ -890,20 +825,13 @@ fn encode_impl(
         };
         let free_property = || of_rule.iter().find(|c| c.property && !asserted_properties.contains(&c.key));
         let free_class = || of_rule.iter().find(|c| !c.property && !asserted_classes.contains(&c.key));
-        let viable = || of_rule.iter().find(|c| !trivially_contradicted(c));
-        let Some(chosen) = (if prefer_classes {
+        let chosen = if prefer_classes {
             free_class().or_else(clean_property).or_else(free_property)
         } else {
             clean_property().or_else(free_class).or_else(free_property)
         }
-        .or_else(viable)) else {
-            strong_viable = false;
-            break;
-        };
+        .unwrap_or(&of_rule[0]);
         if chosen.property { properties.insert(chosen.text.clone()); } else { classes.insert(chosen.text.clone()); }
-    }
-    if !strong_viable && mode != NominalMode::All {
-        return None;
     }
     let mut strong = String::with_capacity(text.len());
     let mut copied = 0;
@@ -919,16 +847,6 @@ fn encode_impl(
     } else {
         String::new()
     };
-    if !strong_viable {
-        if std::env::var_os("KM_TIMING").is_some() {
-            eprintln!(
-                "KM_TIMING idle rules (weak-only): {} rule(s) removed, {} individual(s)",
-                rules.len(),
-                individuals.len()
-            );
-        }
-        return Some(SandwichPlan { weak, strong: None });
-    }
     let tracked_fresh = if !individuals.is_empty() {
         let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
         let class_iri = format!("{ns}Unrelated");
@@ -971,10 +889,7 @@ fn encode_impl(
             individuals.len()
         );
     }
-    Some(SandwichPlan {
-        weak,
-        strong: Some((strong, tracked_fresh)),
-    })
+    Some((weak, strong, tracked_fresh))
 }
 
 #[cfg(test)]
@@ -1123,65 +1038,5 @@ mod tests {
         assert_eq!(fresh.as_deref(), Some("urn:km:internal:idle-rules-1#Unrelated"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules#Unrelated>))"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules-1#Unrelated>))"));
-    }
-
-    #[test]
-    fn declines_when_all_rule_body_predicates_are_asserted_on_named_individuals() {
-        // Every body predicate of the rule is asserted on named individuals,
-        // so any blocking axiom on `N` would make `S` trivially inconsistent.
-        let asserted_cls = ontology(
-            "ClassAssertion(:C :a)\n\
-             SubClassOf(:X ObjectHasValue(:h :a))\n\
-             DLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
-        );
-        assert!(encode_sandwich(&asserted_cls, false).is_none());
-        assert!(encode_sandwich(&asserted_cls, true).is_none());
-        let plan_cls = super::encode_sandwich_plan(&asserted_cls, false).unwrap();
-        assert!(plan_cls.strong.is_none());
-        assert!(!plan_cls.weak.contains("DLSafeRule"));
-
-        // Same via unary super-property closure of an asserted named-individual
-        // object property assertion.
-        let asserted_prop = ontology(
-            "ObjectPropertyAssertion(:r :a :b)\n\
-             SubObjectPropertyOf(:r :s)\n\
-             SubClassOf(:X ObjectHasValue(:h :a))\n\
-             DLSafeRule(Body(ObjectPropertyAtom(:s Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
-        );
-        assert!(encode_sandwich(&asserted_prop, false).is_none());
-        let plan_prop = super::encode_sandwich_plan(&asserted_prop, false).unwrap();
-        assert!(plan_prop.strong.is_none());
-        assert!(!plan_prop.weak.contains("DLSafeRule"));
-
-        // Reflexive property with a named individual also guarantees `p(a,a)`.
-        let refl_only = ontology(
-            "ReflexiveObjectProperty(:p)\n\
-             ClassAssertion(:E :a)\n\
-             DLSafeRule(Body(ObjectPropertyAtom(:p Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
-        );
-        assert!(encode(&refl_only).is_none());
-        assert!(encode_sandwich(&refl_only, false).is_none());
-        let plan_refl = super::encode_sandwich_plan(&refl_only, false).unwrap();
-        assert!(plan_refl.strong.is_none());
-        assert!(!plan_refl.weak.contains("DLSafeRule"));
-
-        // Anonymous-individual assertions do NOT force a contradiction on `N`,
-        // so the encoding still succeeds.
-        let anon_only = ontology(
-            "Declaration(NamedIndividual(:a))\n\
-             ClassAssertion(:C _:b1)\n\
-             DLSafeRule(Body(ClassAtom(:C Variable(:x))) Head(ClassAtom(:D Variable(:x))))",
-        );
-        assert!(encode(&anon_only).is_some());
-
-        // Multi-step property chains need not connect named endpoints, so
-        // `p o q <= r` with `p(a,b)` and `q(c,d)` must NOT cause a decline.
-        let chain_prop = ontology(
-            "ObjectPropertyAssertion(:p :a :b)\n\
-             ObjectPropertyAssertion(:q :c :d)\n\
-             SubObjectPropertyOf(ObjectPropertyChain(:p :q) :r)\n\
-             DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:D Variable(:x))))",
-        );
-        assert!(encode(&chain_prop).is_some());
     }
 }

@@ -2924,6 +2924,8 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_DATA_ASSERTION_AS_CLASS"))
             .chain(std::iter::once("KM_BRIDGE_OBJECT_GUARD"))
             .chain(std::iter::once("KM_CB_FIRST_TYPED_NOMINAL_S"))
+            .chain(std::iter::once("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED"))
+            .chain(std::iter::once("KM_EXPORT_MODEL_ACTIVE"))
             .chain(ROUTE_KEYS.iter().copied())
             .map(|key| (key, std::env::var_os(key)))
             .collect();
@@ -7124,5 +7126,28 @@ mod tests {
         if let Some(out) = std::env::var_os("KM_ELC_CTX_PROJECTION_OUT") {
             std::fs::write(out, rows.join("\n") + "\n").expect("ledger written");
         }
+    }
+
+    #[test]
+    fn environment_guard_restores_source_data_removed_and_export_model_active() {
+        let _lock = crate::test_env::write();
+        let _clear_removed = crate::test_env::EnvVar::remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+        let _set_export = crate::test_env::EnvVar::set("KM_EXPORT_MODEL_ACTIVE", "1");
+        {
+            let _guard = super::EnvironmentGuard::capture();
+            std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+            std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+            assert!(std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_some());
+            assert!(std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none());
+        }
+        assert!(
+            std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
+            "KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED leaked out of EnvironmentGuard"
+        );
+        assert_eq!(
+            std::env::var_os("KM_EXPORT_MODEL_ACTIVE").as_deref(),
+            Some(std::ffi::OsStr::new("1")),
+            "KM_EXPORT_MODEL_ACTIVE was not restored by EnvironmentGuard"
+        );
     }
 }
