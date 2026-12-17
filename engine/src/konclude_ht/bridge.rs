@@ -9719,6 +9719,20 @@ fn concept_signature(
 /// overrun yields no witness.
 const EMPTY_ALTERNATIVE_WITNESS_BUDGET_S: u64 = 5;
 
+/// Parse `KM_BRIDGE_PROBE_BUDGET_S`: `"none"` (or `"0"`) explicitly disables
+/// per-probe wall-clock deadlines (`Some(None)`); a positive integer sets the
+/// budget in seconds (`Some(Some(secs))`); unset or unparseable falls back to
+/// the caller's default (`None`).
+fn env_bridge_probe_budget_s() -> Option<Option<u64>> {
+    let raw = std::env::var("KM_BRIDGE_PROBE_BUDGET_S").ok()?;
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("none") || trimmed == "0" {
+        Some(None)
+    } else {
+        trimmed.parse::<u64>().ok().map(Some)
+    }
+}
+
 /// `bridged_unsat` that also hands back the root of the clash-free model on
 /// a satisfiable (`Some(false)`) verdict, so the caller can read its label.
 fn bridged_unsat_rooted(
@@ -9800,9 +9814,8 @@ fn bridged_unsat_rooted(
     // `algo.probe_budget` (set by `bridged_classify`'s retry rounds) takes
     // precedence over the env so escalation needs no env mutation.
     let budget: Option<std::time::Duration> = algo.probe_budget.or_else(|| {
-        std::env::var("KM_BRIDGE_PROBE_BUDGET_S")
-            .ok()
-            .and_then(|s| s.parse::<u64>().ok())
+        env_bridge_probe_budget_s()
+            .flatten()
             .map(std::time::Duration::from_secs)
     });
     let probe_t0 = std::time::Instant::now();
@@ -10296,9 +10309,8 @@ fn bridged_classify_subject_with_root(
     algo.drive_deadline = algo
         .probe_budget
         .or_else(|| {
-            std::env::var("KM_BRIDGE_PROBE_BUDGET_S")
-                .ok()
-                .and_then(|s| s.parse::<u64>().ok())
+            env_bridge_probe_budget_s()
+                .flatten()
                 .map(std::time::Duration::from_secs)
         })
         .map(|b| std::time::Instant::now() + b);
@@ -10520,9 +10532,8 @@ fn bridged_top_satisfiable(
     algo.drive_deadline = algo
         .probe_budget
         .or_else(|| {
-            std::env::var("KM_BRIDGE_PROBE_BUDGET_S")
-                .ok()
-                .and_then(|s| s.parse::<u64>().ok())
+            env_bridge_probe_budget_s()
+                .flatten()
                 .map(std::time::Duration::from_secs)
         })
         .map(|b| std::time::Instant::now() + b);
@@ -19028,10 +19039,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // Milestone: later exits that record no reason of their own report the
     // phase they left from.
     note_bridge_defer("consistency or classification phase (no specific reason recorded)");
-    let base_budget = std::env::var("KM_BRIDGE_PROBE_BUDGET_S")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(10);
+    let base_budget: Option<u64> = match env_bridge_probe_budget_s() {
+        Some(explicit) => explicit,
+        None => Some(10),
+    };
     let retry_rounds = std::env::var("KM_BRIDGE_RETRY_ROUNDS")
         .ok()
         .and_then(|s| s.parse::<u32>().ok())
@@ -19115,9 +19126,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 ) {
                     return None;
                 }
-                algo.probe_budget = Some(std::time::Duration::from_secs(
-                    base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
-                ));
+                algo.probe_budget = base_budget.map(|b| {
+                    std::time::Duration::from_secs(
+                        b.saturating_mul(4u64.saturating_pow(retry_rounds)),
+                    )
+                });
                 configure_production_search(&mut algo);
                 match native_nominal_consistency(&mut algo, &mut ctx, &bridged) {
                     Some(false) => {
@@ -19260,9 +19273,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     // at the databox default zero.
                     ctx.processing_data_box_mut()
                         .set_first_possible_individual_node_id(retained_consistency_next_id);
-                    algo.probe_budget = Some(std::time::Duration::from_secs(
-                        base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
-                    ));
+                    algo.probe_budget = base_budget.map(|b| {
+                        std::time::Duration::from_secs(
+                            b.saturating_mul(4u64.saturating_pow(retry_rounds)),
+                        )
+                    });
                     configure_production_search(&mut algo);
                     // The all-root consistency completion is a
                     // `CCalculationTableauCompletionTaskHandleAlgorithm` like every
@@ -19674,16 +19689,20 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     // all-root fallback the same 180 s floor used by
                     // `ground_rule_source` (`orchestrate/mod.rs`) without
                     // disturbing explicit sub-30 s test budgets.
-                    let consistency_base_budget = if saturation_aborted && base_budget >= 30 {
-                        base_budget.max(180)
-                    } else {
-                        base_budget
-                    };
+                    let consistency_base_budget = base_budget.map(|b| {
+                        if saturation_aborted && b >= 30 {
+                            b.max(180)
+                        } else {
+                            b
+                        }
+                    });
                     let mut decided = None;
                     for round in 0..=retry_rounds {
-                        algo.probe_budget = Some(std::time::Duration::from_secs(
-                            consistency_base_budget.saturating_mul(4u64.saturating_pow(round)),
-                        ));
+                        algo.probe_budget = consistency_base_budget.map(|b| {
+                            std::time::Duration::from_secs(
+                                b.saturating_mul(4u64.saturating_pow(round)),
+                            )
+                        });
                         configure_production_search(&mut algo);
                         let leaf_epoch_pushed = round == 0
                             && prebuild_leaf_candidate
@@ -21815,18 +21834,21 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // (OBO nbo: 3 of 4,546). `KM_BRIDGE_NO_GRACE_ROUND` turns it off.
     const GRACE_SUBJECTS: usize = 8;
     const GRACE_BUDGET_S: u64 = 120;
-    let last_budget = base_budget.saturating_mul(4u64.saturating_pow(retry_rounds));
-    let grace_round = std::env::var_os("KM_BRIDGE_NO_GRACE_ROUND").is_none() && last_budget < GRACE_BUDGET_S;
+    let last_budget =
+        base_budget.map(|b| b.saturating_mul(4u64.saturating_pow(retry_rounds)));
+    let grace_round = std::env::var_os("KM_BRIDGE_NO_GRACE_ROUND").is_none()
+        && last_budget.is_some_and(|b| b < GRACE_BUDGET_S);
     for round in 0..=retry_rounds + u32::from(grace_round) {
-        let budget = if round > retry_rounds {
+        algo.probe_budget = if round > retry_rounds {
             if pending.len() > GRACE_SUBJECTS {
                 break;
             }
-            GRACE_BUDGET_S
+            Some(std::time::Duration::from_secs(GRACE_BUDGET_S))
         } else {
-            base_budget.saturating_mul(4u64.saturating_pow(round))
+            base_budget.map(|b| {
+                std::time::Duration::from_secs(b.saturating_mul(4u64.saturating_pow(round)))
+            })
         };
-        algo.probe_budget = Some(std::time::Duration::from_secs(budget));
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
@@ -21906,9 +21928,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let t_verify = std::time::Instant::now();
     permanent_defer = 0;
     for round in 0..=retry_rounds {
-        algo.probe_budget = Some(std::time::Duration::from_secs(
-            base_budget.saturating_mul(4u64.saturating_pow(round)),
-        ));
+        algo.probe_budget = base_budget.map(|b| {
+            std::time::Duration::from_secs(b.saturating_mul(4u64.saturating_pow(round)))
+        });
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
@@ -22050,7 +22072,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 drop((algo, ctx, bridged));
                 let (mut top_algo, mut top_ctx, top_bridged) =
                     fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
-                top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
+                top_algo.probe_budget = base_budget.map(std::time::Duration::from_secs);
                 configure_production_search(&mut top_algo);
                 let mut next_id = 1_000i64;
                 match bridged_top_satisfiable(&mut top_algo, &mut top_ctx, &top_bridged, &mut next_id) {
@@ -22077,7 +22099,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             let (mut top_algo, mut top_ctx, top_bridged) =
                 fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
-            top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
+            top_algo.probe_budget = base_budget.map(std::time::Duration::from_secs);
             configure_production_search(&mut top_algo);
             let mut next_id = 1_000i64;
             match bridged_top_satisfiable(&mut top_algo, &mut top_ctx, &top_bridged, &mut next_id) {

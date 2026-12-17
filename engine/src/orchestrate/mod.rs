@@ -1761,9 +1761,58 @@ pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, Orch
     Ok(classification)
 }
 
+/// Returns `true` iff `text` is an OWL 2 functional-syntax ontology containing
+/// a top-level `DLSafeRule` whose `Body` or `Head` contains a `BuiltInAtom`
+/// or `DataPropertyAtom` (ignoring annotations, comments, string literals, and
+/// IRIs).
+fn has_builtin_or_data_rule_atom(text: &str) -> bool {
+    if !text.contains("DLSafeRule")
+        || (!text.contains("BuiltInAtom") && !text.contains("DataPropertyAtom"))
+    {
+        return false;
+    }
+    use crate::frontend::sexpr::{Node, Parser};
+    fn rule_has_target_atom(node: &Node<'_>) -> bool {
+        let Node::List(head, args) = node else {
+            return false;
+        };
+        if matches!(*head, "Annotation" | "AnnotationAssertion") {
+            return false;
+        }
+        if matches!(*head, "BuiltInAtom" | "DataPropertyAtom") {
+            return true;
+        }
+        args.iter().any(rule_has_target_atom)
+    }
+    let mut parser = Parser::new(text);
+    while parser.peek() == Some("Prefix") {
+        if parser.parse().is_err() {
+            return false;
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return false;
+    }
+    while let Some(tok) = parser.peek() {
+        if tok == ")" {
+            break;
+        }
+        let Ok(node) = parser.parse() else {
+            return false;
+        };
+        if let Node::List("DLSafeRule", args) = &node {
+            if args.iter().any(rule_has_target_atom) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Tolerant mode: the rules of `ont` were refused by every route and some of
-/// them have SWRL built-in atoms. The caller then classifies once more with
-/// those rules left out (a warning and a note in the answer say so).
+/// them have SWRL built-in or data-property atoms. The caller then classifies
+/// once more with those rules left out (a warning and a note in the answer say
+/// so).
 fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
     if !(crate::frontend::conformance::tolerate::full_repair()
@@ -1773,16 +1822,14 @@ fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     {
         return false;
     }
-    if std::fs::read_to_string(ont)
-        .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
-    {
+    if std::fs::read_to_string(ont).is_ok_and(|text| has_builtin_or_data_rule_atom(&text)) {
         return true;
     }
     // Non-OFN syntaxes (RDF/XML, Turtle, OWL/XML) use XML/RDF SWRL tags rather
     // than functional-syntax atom names; inspect the prepared OFN conversion.
     input::prepare(ont).is_ok_and(|prepared| {
         std::fs::read_to_string(prepared.path())
-            .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+            .is_ok_and(|text| has_builtin_or_data_rule_atom(&text))
     })
 }
 
@@ -3404,10 +3451,7 @@ fn classify_with_evidence_inner(
         // on the rewritten source (removing an `ObjectHasValue` or rewriting an
         // unrelated existence-only data property can make `data_rule_tables`
         // applicable).
-        if source_rewritten
-            && source.contains("DLSafeRule")
-            && (source.contains("DataPropertyAtom") || source.contains("BuiltInAtom"))
-        {
+        if source_rewritten && has_builtin_or_data_rule_atom(&source) {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
             std::fs::write(rewritten.path(), &source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
@@ -3627,10 +3671,13 @@ fn classify_with_evidence_inner(
         // If `O \ R` is inconsistent then `O` is inconsistent (even when `S`
         // would be trivially inconsistent because every body predicate of a
         // rule is already asserted on named individuals; in that weak-only
-        // mode we first run a fast bounded consistency-only bridge check on
-        // `O \ R` so a consistent `O \ R` never stalls in CB before falling
-        // through to `ht_rules`, and only fall back to automatic `O \ R`
-        // inconsistency checking if `O` itself is refused with OutOfFragment).
+        // mode we first run an unbounded consistency-only bridge check on
+        // `O \ R` with no wall-clock probe cutoff, so a consistent `O \ R`
+        // never stalls in CB before `ht_rules` runs and an inconsistent `O \ R`
+        // is decided deterministically regardless of CPU load or build mode; if
+        // the bridge declines structurally we fall back to automatic `O \ R`
+        // inconsistency checking whenever `O` itself is refused with
+        // OutOfFragment).
         // Otherwise, when both `O \ R` and `S` are consistent and exact and
         // agree on every unsatisfiable class and subsumption closure (after
         // removing N), the taxonomy of `O \ R` is provably the exact taxonomy
@@ -3717,8 +3764,6 @@ fn classify_with_evidence_inner(
                 } else {
                     None
                 };
-                let weak_probe_budget = std::time::Duration::from_secs(5);
-                let weak_probe_t0 = std::time::Instant::now();
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
                     if !weak_only_inconsistency_probe {
@@ -3728,13 +3773,16 @@ fn classify_with_evidence_inner(
                         std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     }
                     if weak_only_inconsistency_probe {
-                        // Bounded consistency-only bridge probe on `O \ R`: proves
-                        // `O \ R` inconsistent fast (DMDSONT, BOF, OGDI) without
+                        // Deterministic, unbounded consistency-only bridge check
+                        // on `O \ R`: no wall-clock deadline (`KM_BRIDGE_PROBE_BUDGET_S=none`)
+                        // so route decisions never depend on machine load or
+                        // release vs debug speed. Proves `O \ R` inconsistent
+                        // directly (DMDSONT, BOF, OGDI, PHP+BuiltInAtom) without
                         // classifying all classes or stalling in CB on consistent
                         // `O \ R` (SITBAC) before `ht_rules` runs.
-                        let _deadline = BridgeAttemptDeadline::install(weak_probe_budget);
                         crate::routing::Route::HtBridge.apply_environment();
                         std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
+                        std::env::set_var("KM_BRIDGE_PROBE_BUDGET_S", "none");
                         std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
                         std::env::remove_var("KM_PUBLIC_SUBJECT_IRIS_FILE");
                         if let Some(ref f) = empty_subjects_file {
@@ -3751,11 +3799,6 @@ fn classify_with_evidence_inner(
                         classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
                     }
                 };
-                let weak_probe_exhausted = weak_only_inconsistency_probe
-                    && weak_probe_t0
-                        .elapsed()
-                        .saturating_add(std::time::Duration::from_millis(250))
-                        >= weak_probe_budget;
                 if export_was_active {
                     std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 }
@@ -3884,7 +3927,7 @@ fn classify_with_evidence_inner(
                     }
                     _ => {
                         weak_counters.restore();
-                        if weak_only_inconsistency_probe && !weak_probe_exhausted {
+                        if weak_only_inconsistency_probe {
                             drop(_trusted_weak);
                             deferred_weak_inconsistency_fallback =
                                 Some((weak_file, weak_closed_removed, weak_dt_notes));
@@ -3910,11 +3953,18 @@ fn classify_with_evidence_inner(
         // lenient retry ladder is about to drop SWRL built-in rules and re-run
         // O through `ht_rules` (e.g. SITBAC, where O \ R is consistent and hits
         // CB cardinality blowup while O without built-ins solves in ~0.1s).
+        // Match `retry_without_builtin_rules` exactly: require a rule-related
+        // OutOfFragment refusal and an actual BuiltInAtom / DataPropertyAtom
+        // inside a top-level DLSafeRule AST (never raw comments/annotations).
         let will_retry_builtin = crate::frontend::conformance::tolerate::full_repair()
             && crate::frontend::lenient::enabled()
             && std::env::var_os(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
                 .is_none()
-            && (source.contains("BuiltInAtom") || source.contains("DataPropertyAtom"));
+            && matches!(
+                &main_result,
+                Err(OrchestrateError::OutOfFragment(reason)) if reason.contains("rule")
+            )
+            && has_builtin_or_data_rule_atom(&source);
         if matches!(main_result, Err(OrchestrateError::OutOfFragment(_))) && !will_retry_builtin {
             if let Some((weak_file, weak_closed_removed, weak_dt_notes)) =
                 deferred_weak_inconsistency_fallback
@@ -8903,5 +8953,44 @@ mod finite_cover_gate_tests {
             &told,
             None
         ));
+    }
+
+    #[test]
+    fn has_builtin_or_data_rule_atom_ignores_comments_annotations_and_iris() {
+        let ann_only = r#"
+Prefix(:=<http://ex.org/t#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/t>
+  # BuiltInAtom DataPropertyAtom in comment
+  Annotation(rdfs:comment "BuiltInAtom and DataPropertyAtom")
+  AnnotationAssertion(rdfs:label :BuiltInAtom "DataPropertyAtom")
+  Declaration(Class(:BuiltInAtom))
+  DLSafeRule(
+    Annotation(rdfs:comment "BuiltInAtom")
+    Body(ClassAtom(:BuiltInAtom Variable(:x)))
+    Head(ClassAtom(:DataPropertyAtom Variable(:x)))
+  )
+)"#;
+        assert!(!super::has_builtin_or_data_rule_atom(ann_only));
+
+        let real_builtin = r#"
+Prefix(:=<http://ex.org/t#>)
+Ontology(<http://ex.org/t>
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://ex.org/bi#f> Variable(:x)))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+)"#;
+        assert!(super::has_builtin_or_data_rule_atom(real_builtin));
+
+        let real_data_prop = r#"
+Prefix(:=<http://ex.org/t#>)
+Ontology(<http://ex.org/t>
+  DLSafeRule(
+    Body(DataPropertyAtom(:dp Variable(:x) Variable(:v)))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+)"#;
+        assert!(super::has_builtin_or_data_rule_atom(real_data_prop));
     }
 }
