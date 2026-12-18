@@ -1724,35 +1724,13 @@ pub(crate) fn classify_with_evidence_and_retries_detailed(
         return Err(err);
     }
     let err = if retry_without_lenient_opt_rewrites(&err) {
-        let attempt1_source = input::prepare_for_reasoning(ont).ok().and_then(|prep| {
-            let raw = std::fs::read_to_string(prep.path()).ok()?;
-            let _env_guard = crate::routing::EnvironmentGuard::capture();
-            crate::frontend::lenient::rewrite_source(&raw)
-                .ok()
-                .map(|(cow, _)| cow.into_owned())
-        });
         let _skip_opt = LenientOptRewritesSkipped::set();
-        let same_as_attempt1 = attempt1_source.as_deref().is_some_and(|prev| {
-            input::prepare_for_reasoning(ont).ok().is_some_and(|prep| {
-                let Ok(raw) = std::fs::read_to_string(prep.path()) else {
-                    return false;
-                };
-                let _env_guard = crate::routing::EnvironmentGuard::capture();
-                crate::frontend::lenient::rewrite_source(&raw)
-                    .ok()
-                    .is_some_and(|(cow, _)| cow.as_ref() == prev)
-            })
-        });
-        if same_as_attempt1 {
-            err
-        } else {
-            if let Some(slot) = abbrev.as_deref_mut() {
-                *slot = validate_user_input(ont)?;
-            }
-            match classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output) {
-                Ok(evidence) => return Ok((evidence, false)),
-                Err(retry_err) => retry_err,
-            }
+        if let Some(slot) = abbrev.as_deref_mut() {
+            *slot = validate_user_input(ont)?;
+        }
+        match classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output) {
+            Ok(evidence) => return Ok((evidence, false)),
+            Err(retry_err) => retry_err,
         }
     } else {
         err
@@ -1827,17 +1805,6 @@ fn has_builtin_or_data_rule_atom(text: &str) -> bool {
         }
     }
     false
-}
-
-/// True iff the outer lenient retry ladder (`retry_without_builtin_rules`) will
-/// retry `source` with `DROP_BUILTIN_RULES_ENV` after `error`.
-fn should_defer_to_builtin_retry(error: &OrchestrateError, source: &str) -> bool {
-    crate::frontend::conformance::tolerate::full_repair()
-        && crate::frontend::lenient::enabled()
-        && std::env::var_os(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV)
-            .is_none()
-        && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
-        && has_builtin_or_data_rule_atom(source)
 }
 
 /// Tolerant mode: the rules of `ont` were refused by every route and some of
@@ -3658,7 +3625,6 @@ fn classify_with_evidence_inner(
         // both `O \ R` and `S` are consistent and exact and agree on every
         // unsatisfiable class and subsumption closure (after removing N), the
         // taxonomy of `O \ R` is provably the exact taxonomy of `O`.
-        let mut weak_inconsistent_subset: Option<ClassificationEvidence> = None;
         if schedule_is_automatic
             && !single_run_idle_attempted
             && !skip_idle_rules
@@ -3800,101 +3766,21 @@ fn classify_with_evidence_inner(
                         }
                         weak_counters.restore();
                     }
-                    Ok(weak_evidence)
-                        if !weak_evidence.classification.consistent
-                            && weak_evidence.classification.approximate.is_none()
-                            && PublicationCounters::capture().omitted()
-                                == weak_counters.omitted() =>
-                    {
-                        weak_inconsistent_subset = Some(weak_evidence);
-                        weak_counters.restore();
-                    }
                     _ => weak_counters.restore(),
                 }
             }
         }
-        let main_result = if source_rewritten {
+        if source_rewritten {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
-            std::fs::write(rewritten.path(), &source)?;
+            std::fs::write(rewritten.path(), source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
-            classify_after_source_rewrites(
+            let evidence = classify_after_source_rewrites(
                 initial_cfg,
                 rewritten.path(),
                 retain_grouped_output && existence_fresh_classes.is_empty(),
-            )
-            .map(&finish_with_existence_strip)
-        } else {
-            classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
-        };
-        // Case (a) post-refusal only: runs strictly AFTER `main_result` returns
-        // `OutOfFragment` and only when the outer retry ladder will not retry
-        // (i.e. strictly where base would have exited 3). If the rule-free
-        // subset `O \ R` (or any sound clause subset of it) is inconsistent,
-        // `Mod(O) <= Mod(O \ R) = empty` proves `O` inconsistent soundly.
-        if let Err(ref err) = main_result {
-            if schedule_is_automatic
-                && !skip_idle_rules
-                && matches!(err, OrchestrateError::OutOfFragment(_))
-                && !retry_without_lenient_opt_rewrites(err)
-                && !should_defer_to_builtin_retry(err, &source)
-            {
-                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-                if let Some(mut weak_evidence) = weak_inconsistent_subset {
-                    weak_evidence.classification.dropped = 0;
-                    timing_mark("idle rules fallback: rule-free subset inconsistent");
-                    if export_was_active {
-                        model_export::record_inconsistent();
-                    }
-                    return Ok(finish_with_existence_strip(weak_evidence));
-                }
-                if single_run_idle_attempted {
-                    if let Some((weak_src, _, _)) =
-                        crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
-                    {
-                        let apply_closed_enums = crate::frontend::lenient::enabled()
-                            && crate::frontend::conformance::tolerate::full_repair();
-                        let (weak_src, weak_removed) = if apply_closed_enums {
-                            match crate::frontend::closed_enumerations::encode(&weak_src) {
-                                Some(plain) => (plain, true),
-                                None => (weak_src, false),
-                            }
-                        } else {
-                            (weak_src, false)
-                        };
-                        let weak_file = tmpfile::TempPath::new("-idle-rules-weak-fallback.ofn");
-                        std::fs::write(weak_file.path(), &weak_src)?;
-                        let _trusted_weak = TrustedRewrite::register(weak_file.path());
-                        let fallback_counters = PublicationCounters::capture();
-                        let fallback_attempt = {
-                            let _probe_environment = crate::routing::EnvironmentGuard::capture();
-                            if export_was_active {
-                                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                            }
-                            if weak_removed {
-                                std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
-                            }
-                            classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
-                        };
-                        if let Ok(mut weak_evidence) = fallback_attempt {
-                            if !weak_evidence.classification.consistent
-                                && weak_evidence.classification.approximate.is_none()
-                                && PublicationCounters::capture().omitted()
-                                    == fallback_counters.omitted()
-                            {
-                                weak_evidence.classification.dropped = 0;
-                                timing_mark("idle rules fallback: rule-free subset inconsistent");
-                                if export_was_active {
-                                    model_export::record_inconsistent();
-                                }
-                                return Ok(finish_with_existence_strip(weak_evidence));
-                            }
-                        }
-                        fallback_counters.restore();
-                    }
-                }
-            }
+            )?;
+            return Ok(finish_with_existence_strip(evidence));
         }
-        return main_result;
     }
     classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output)
 }
@@ -8883,26 +8769,6 @@ Ontology(<http://ex.org/t>
   )
 )"#;
         assert!(super::has_builtin_or_data_rule_atom(real_data_prop));
-
-        // Kills M8: non-rule OutOfFragment reasons must NOT defer to builtin retry.
-        let _lock = crate::test_env::write();
-        let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
-        let _full = crate::test_env::EnvVar::set(
-            crate::frontend::conformance::tolerate::FULL_REPAIR_ENV,
-            "1",
-        );
-        let _drop = crate::test_env::EnvVar::remove(
-            crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV,
-        );
-        let rule_err = super::OrchestrateError::OutOfFragment(
-            "DL-safe rules: built-in atom unsupported".to_string(),
-        );
-        let non_rule_err = super::OrchestrateError::OutOfFragment(
-            "datatype facet unsupported".to_string(),
-        );
-        assert!(super::should_defer_to_builtin_retry(&rule_err, real_builtin));
-        assert!(!super::should_defer_to_builtin_retry(&non_rule_err, real_builtin));
-        assert!(!super::should_defer_to_builtin_retry(&rule_err, ann_only));
     }
 
     #[test]

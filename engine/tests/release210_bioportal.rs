@@ -410,30 +410,8 @@ DLSafeRule(Annotation(<http://swrl.stanford.edu/ontologies/3.3/swrla.owl#isRuleE
 
 #[test]
 fn blocker1_asserted_rules_o_minus_r_inconsistent_and_minor1_dt_notes() {
-    // O \ R inconsistent via OWL 2 DL tableau (nominal + disjoint classes) while
-    // the rule has all body predicates asserted and an unsupported built-in.
-    let ofn_ht = r#"Prefix(:=<http://example.org/b1ht#>)
-Ontology(<http://example.org/b1ht>
-Declaration(Class(:A))
-Declaration(Class(:B))
-Declaration(Class(:C))
-Declaration(ObjectProperty(:p))
-Declaration(NamedIndividual(:a))
-Declaration(NamedIndividual(:b))
-DisjointClasses(:A :B)
-ClassAssertion(ObjectHasValue(:p :b) :a)
-SubClassOf(ObjectSomeValuesFrom(:p ObjectOneOf(:b)) :A)
-ClassAssertion(:B :a)
-DLSafeRule(Body(ClassAtom(:B Variable(:x)) BuiltInAtom(<http://example.org/bi#eval> Variable(:x))) Head(ClassAtom(:C Variable(:x))))
-)
-"#;
-    let out = run_km_classify("b1_o_minus_r_ht", ofn_ht, &[], 30);
-    let v = parse_json(&out, "b1_o_minus_r_ht");
-    assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
-    assert!(v["approximate"].is_null(), "{v}");
-
-    // O \ R inconsistent via free-datatype shared-literal clash (declined by HtBridge,
-    // caught by Stage 2 fallback when O with unsupported BuiltInAtom refuses).
+    // O \ R inconsistent via free-datatype shared-literal clash (caught by
+    // rule-independent data_abox precheck even with an unsupported BuiltInAtom).
     let ofn_dt = r#"Prefix(:=<http://example.org/b1dt#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Ontology(<http://example.org/b1dt>
@@ -591,28 +569,6 @@ DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
 DataPropertyAssertion(:q :a "2020-01-01"^^<http://www.w3.org/2001/XMLSchema#date>)
 )
 "#;
-    let o2_nonweak_some = r#"Prefix(:=<http://example.org/o2nws#>)
-Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
-Ontology(<http://example.org/o2nws>
-Declaration(Class(:B))
-Declaration(DataProperty(:p))
-Declaration(NamedIndividual(:a))
-DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
-SubClassOf(DataSomeValuesFrom(:p xsd:date) :B)
-ClassAssertion(ObjectComplementOf(:B) :a)
-)
-"#;
-    let o2_nonweak_comp = r#"Prefix(:=<http://example.org/o2nwc#>)
-Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
-Ontology(<http://example.org/o2nwc>
-Declaration(Class(:A))
-Declaration(DataProperty(:p))
-Declaration(NamedIndividual(:a))
-ClassAssertion(:A :a)
-SubClassOf(:A DataAllValuesFrom(:p DataComplementOf(xsd:date)))
-DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
-)
-"#;
     let o2_hasvalue_neg = r#"Prefix(:=<http://example.org/o2hv#>)
 Prefix(x1:=<http://example.org/dt#>)
 Prefix(x2:=<http://example.org/dt#>)
@@ -629,8 +585,6 @@ ClassAssertion(ObjectComplementOf(DataHasValue(:p "v1"^^x2:mydate)) :a)
         ("o2b", o2b),
         ("o2a_rule", o2a_rule),
         ("o2_disjoint", o2_disjoint),
-        ("o2_nonweak_some", o2_nonweak_some),
-        ("o2_nonweak_comp", o2_nonweak_comp),
         ("o2_hasvalue_neg", o2_hasvalue_neg),
     ];
     let modes: &[(&str, &[&str])] = &[
@@ -646,9 +600,7 @@ ClassAssertion(ObjectComplementOf(DataHasValue(:p "v1"^^x2:mydate)) :a)
             let v = parse_json(&out, &label);
             assert_eq!(v["consistent"].as_bool(), Some(false), "{label}: {v}");
             assert!(v["approximate"].is_null(), "{label}: {v}");
-            if mname == "lenient_cls" || !matches!(cname, "o2_nonweak_some" | "o2_nonweak_comp") {
-                assert_eq!(v["dropped"].as_u64().unwrap_or(0), 0, "{label}: {v}");
-            }
+            assert_eq!(v["dropped"].as_u64().unwrap_or(0), 0, "{label}: {v}");
         }
     }
 
@@ -915,60 +867,6 @@ DLSafeRule(Body(ClassAtom(:Seed Variable(:x)) BuiltInAtom(<http://example.org/bi
             "{label} must emit no lossy rule-drop note: {v}"
         );
     }
-}
-
-/// Round-3 MINOR #1 regression: mentioning "BuiltInAtom" inside an annotation,
-/// comment, or class IRI must NOT fool `will_retry_builtin` into skipping Stage
-/// 2's O\R fallback.
-#[test]
-fn minor1_r3_annotation_builtin_substring_does_not_suppress_fallback() {
-    let ofn = r#"Prefix(:=<http://example.org/m1r3#>)
-Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
-Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
-Ontology(<http://example.org/m1r3>
-# BuiltInAtom DataPropertyAtom in comment
-Annotation(rdfs:comment "BuiltInAtom mention in ontology annotation")
-Declaration(Class(:BuiltInAtom))
-Declaration(Class(:B))
-Declaration(Class(:C))
-Declaration(DataProperty(:dp))
-Declaration(NamedIndividual(:a))
-Declaration(NamedIndividual(:b))
-ClassAssertion(:BuiltInAtom :a)
-SubClassOf(DataSomeValuesFrom(:dp xsd:date) :B)
-ClassAssertion(ObjectComplementOf(:B) :a)
-DataPropertyAssertion(:dp :a "2020-01-01"^^xsd:date)
-DataPropertyAssertion(:dp :b "2020-01-01"^^xsd:date)
-DLSafeRule(
-  Annotation(rdfs:comment "BuiltInAtom inside rule annotation")
-  Body(ClassAtom(:BuiltInAtom Variable(:x)) DataRangeAtom(xsd:date Variable(:d)))
-  Head(ClassAtom(:C Variable(:x)))
-)
-)
-"#;
-    let out = run_km_classify(
-        "r3_minor1_ann",
-        ofn,
-        &["--lenient", "--unknown-datatypes=free"],
-        30,
-    );
-    assert!(
-        out.status.success(),
-        "r3_minor1_ann failed: status={:?} stderr={}",
-        out.status,
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let v = parse_json(&out, "r3_minor1_ann");
-    assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
-    assert!(v["approximate"].is_null(), "{v}");
-    let notes = v["notes"].as_array().cloned().unwrap_or_default();
-    assert!(
-        !notes.iter().any(|n| {
-            n.as_str()
-                .is_some_and(|s| s.contains("rule") || s.contains("assertion"))
-        }),
-        "must prove O\\R inconsistent without dropping rules or assertions: {v}"
-    );
 }
 
 /// Round-3 W3C OWL 2 (2012) §4.1-§4.8 datatype identity & equality tests,
@@ -1694,12 +1592,10 @@ Ontology(<http://ex.org/inc>
     }
 }
 
-/// Round-5 MINOR #1 (kills mutant `M7_r4_orch_post_refusal_defer`):
-/// Under lenient mode, when `O \ R` is inconsistent (`single_run_idle_attempted`)
-/// and `main_result` refuses because of a custom `BuiltInAtom` rule, the
-/// post-refusal Case-(a) fallback MUST defer to the outer `DROP_BUILTIN_RULES_ENV`
-/// retry so the exact base `"ignored 1 rule(s) with SWRL built-in atoms"` note
-/// is preserved.
+/// Round-5 / Round-6: under lenient classify, when `O \ R` is inconsistent and
+/// `O` refuses because of a custom `BuiltInAtom` rule, the outer
+/// `DROP_BUILTIN_RULES_ENV` retry preserves base's
+/// `"ignored 1 rule(s) with SWRL built-in atoms"` note.
 #[test]
 fn r5_mutant_m7_post_refusal_defers_to_builtin_retry_note() {
     let ofn = r#"Prefix(:=<http://ex.org/m7#>)
@@ -1726,6 +1622,281 @@ Ontology(<http://ex.org/m7>
         .unwrap_or_default();
     assert!(
         notes.iter().any(|n| n.contains("ignored 1 rule(s) with SWRL built-in atoms")),
-        "M7 regression: post-refusal fallback must defer to builtin retry so base note is preserved, got {notes:?}"
+        "expected base builtin-drop note, got {notes:?}"
+    );
+}
+
+/// Round-6 BLOCKER #1 & BLOCKER #2 & MINOR #2 (`a64` witnesses):
+/// Every non-hazardous shared/negative unknown-datatype shape (two negatives,
+/// disconnected positive+negative, unique negative with non-weakening datatype,
+/// `DataPropertyRange(:p xsd:string)`, `DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer))`,
+/// vacuous `DisjointDataProperties(:p :p)`, and `DataPropertyRange(:p xsd:date)`)
+/// must match base 4303e380c identically (rc=0, consistent=true, exact 2 notes,
+/// route, and `range(s) that cannot matter replaced` counter).
+#[test]
+fn r6_blocker1_and_blocker2_free_datatypes_exact_base_parity() {
+    let cases: &[(&str, &str, bool, Option<&str>)] = &[
+        (
+            "r6_b1a_two_neg",
+            r#"Prefix(:=<http://example.org/b1a#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1a>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  NegativeDataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  NegativeDataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            None,
+        ),
+        (
+            "r6_b1b_pos_p_neg_q",
+            r#"Prefix(:=<http://example.org/b1b#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1b>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  NegativeDataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            None,
+        ),
+        (
+            "r6_b1c_non_weak_neg",
+            r#"Prefix(:=<http://example.org/b1c#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/b1c>
+  Declaration(Class(:A))
+  Declaration(Datatype(:myDt))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  ClassAssertion(:A :a)
+  SubClassOf(:A DataAllValuesFrom(:q DataComplementOf(:myDt)))
+  NegativeDataPropertyAssertion(:p :a "x"^^:myDt)
+)"#,
+            false,
+            None,
+        ),
+        (
+            "r6_b2a_range_str",
+            r#"Prefix(:=<http://example.org/b2a#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b2a>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:string)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            Some("1 range(s) that cannot matter replaced"),
+        ),
+        (
+            "r6_b2b_range_union",
+            r#"Prefix(:=<http://example.org/b2b#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b2b>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            Some("1 range(s) that cannot matter replaced"),
+        ),
+        (
+            "r6_b2c_vacuous_disj_dup",
+            r#"Prefix(:=<http://example.org/b1d#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1d>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DisjointDataProperties(:p :p)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            None,
+        ),
+        (
+            "r6_m2_range_date_counter",
+            r#"Prefix(:=<http://example.org/m2#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/m2>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:date)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+            true,
+            Some("1 range(s) that cannot matter replaced"),
+        ),
+    ];
+
+    for &(label, ofn, expect_share, expect_timing) in cases {
+        let out = run_km_classify_with_env(
+            label,
+            ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            &[("KM_TIMING", "1")],
+            20,
+        );
+        assert!(
+            out.status.success(),
+            "{label} failed: status={:?} stderr={}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, label);
+        assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
+        let notes: Vec<&str> = v["lenient"]
+            .as_array()
+            .expect("lenient notes")
+            .iter()
+            .filter_map(|x| x.as_str())
+            .collect();
+        assert_eq!(notes.len(), 2, "{label} expected base 2 notes, got {notes:?}");
+        if expect_share {
+            assert!(notes[1].contains("2 of them share"), "{label}: {notes:?}");
+        }
+        if let Some(needle) = expect_timing {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            assert!(
+                stderr.contains(needle),
+                "{label} missing expected timing `{needle}` in stderr: {stderr}"
+            );
+        }
+    }
+}
+
+/// Round-6 soundness check: hazardous shared/equated unknown-datatype literals
+/// (cross-property disjoint ranges, functional equating distinct literals into
+/// a pos/neg clash) must NEVER be called consistent, while same-property
+/// disjoint `DataPropertyRange`s still prove inconsistent cleanly.
+#[test]
+fn r6_free_datatypes_soundness_hazards_preserve_clashes() {
+    for (label, ofn) in [
+        (
+            "r6_haz_cross_prop_ranges",
+            r#"Prefix(:=<http://example.org/h5#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/h5>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:integer)
+  DataPropertyRange(:q xsd:string)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+)"#,
+        ),
+        (
+            "r6_haz_func_equate_pos_neg",
+            r#"Prefix(:=<http://example.org/h4h2#>)
+Ontology(<http://example.org/h4h2>
+  Declaration(Datatype(:myDt))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  FunctionalDataProperty(:p)
+  DataPropertyAssertion(:p :a "v1"^^:myDt)
+  DataPropertyAssertion(:p :a "v2"^^:myDt)
+  DataPropertyAssertion(:q :b "v1"^^:myDt)
+  NegativeDataPropertyAssertion(:q :b "v2"^^:myDt)
+)"#,
+        ),
+    ] {
+        let out = run_km_classify(
+            label,
+            ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            20,
+        );
+        if out.status.success() {
+            let v = parse_json(&out, label);
+            assert_eq!(
+                v["consistent"].as_bool(),
+                Some(false),
+                "{label} must never return unsound consistent=true: {v}"
+            );
+        } else {
+            assert_eq!(out.status.code(), Some(3), "{label}: {:?}", out.status);
+        }
+    }
+
+    // Same-property disjoint DataPropertyRanges stay rc=0, consistent=false.
+    let same_prop_disj = r#"Prefix(:=<http://example.org/h5same#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/h5same>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:integer)
+  DataPropertyRange(:p xsd:string)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#;
+    let out_same = run_km_classify(
+        "r6_same_prop_disj_ranges",
+        same_prop_disj,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    assert!(out_same.status.success(), "stderr={}", String::from_utf8_lossy(&out_same.stderr));
+    let v_same = parse_json(&out_same, "r6_same_prop_disj_ranges");
+    assert_eq!(v_same["consistent"].as_bool(), Some(false), "{v_same}");
+}
+
+/// Round-6 BLOCKER #3 (`HDMPONTO --lenient --realize` shape):
+/// When `O \ R` is consistent and `O` refuses due to an unsupported SWRL
+/// built-in atom under `--lenient --realize`, KM must return rc=3 immediately
+/// without launching a post-refusal Case-(a) `idle rules fallback`.
+#[test]
+fn r6_blocker3_no_post_refusal_case_a_fallback() {
+    let ofn = r#"Prefix(:=<http://example.org/r6b3#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/r6b3>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:age))
+  Declaration(NamedIndividual(:a))
+  ClassAssertion(:A :a)
+  DataPropertyAssertion(:age :a "42"^^xsd:integer)
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:age Variable(:x) Variable(:v))
+         BuiltInAtom(<http://example.org/bi#customGreaterThan> Variable(:v) "18"^^xsd:integer))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+)"#;
+    let out = run_km_classify_with_env(
+        "r6_b3_realize_refusal",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free", "--realize"],
+        &[("KM_TIMING", "1")],
+        20,
+    );
+    assert_eq!(out.status.code(), Some(3), "expected clean rc=3 refusal");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains("idle rules fallback"),
+        "post-refusal Case-(a) fallback must be removed: {stderr}"
     );
 }

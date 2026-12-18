@@ -488,163 +488,9 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
 pub fn value_blind(text: &str) -> Option<String> {
-    value_blind_impl(
-        text,
-        false,
-        false,
-        false,
-        true,
-        false,
-        &format!("<{LITERAL}>"),
-    )
-    .map(|(out, _, _)| out)
-}
-
-/// Fast conservative prefilter: returns `false` ONLY when every `^^` typed
-/// literal in `text` is provably a built-in OWL 2 datatype under the parsed
-/// `Prefix(...)` bindings. Any non-OWL-2 datatype, unknown full IRI, or
-/// non-standard/rebound prefix conservatively returns `true`.
-pub(crate) fn has_non_owl2_typed_literal(text: &str) -> bool {
-    if !text.contains("^^") {
-        return false;
-    }
-    let mut parser = Parser::new(text.trim_start_matches('\u{feff}'));
-    let Some(names) = Names::parse(&mut parser) else {
-        return true;
-    };
-    let standard_prefix = |name: &str, expected_ns: &str| -> bool {
-        names.prefixes.get(name).map(String::as_str) == Some(expected_ns)
-    };
-    let xsd_std = standard_prefix("xsd", "http://www.w3.org/2001/XMLSchema#");
-    let rdf_std = standard_prefix("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#");
-    let rdfs_std = standard_prefix("rdfs", "http://www.w3.org/2000/01/rdf-schema#");
-    let owl_std = standard_prefix("owl", "http://www.w3.org/2002/07/owl#");
-
-    for (pos, _) in text.match_indices("^^") {
-        let rest = text[pos + 2..].trim_start();
-        if let Some(after_lt) = rest.strip_prefix('<') {
-            let Some(end) = after_lt.find('>') else {
-                return true;
-            };
-            if !super::free_datatypes::is_owl2_datatype(&after_lt[..end]) {
-                return true;
-            }
-            continue;
-        }
-        let tok_len = rest
-            .bytes()
-            .take_while(|b| !b.is_ascii_whitespace() && !matches!(b, b'(' | b')' | b'"' | b'<'))
-            .count();
-        let tok = &rest[..tok_len];
-        let known = if let Some(local) = tok.strip_prefix("xsd:") {
-            xsd_std
-                && matches!(
-                    local,
-                    "string"
-                        | "normalizedString"
-                        | "token"
-                        | "language"
-                        | "Name"
-                        | "NCName"
-                        | "NMTOKEN"
-                        | "boolean"
-                        | "decimal"
-                        | "integer"
-                        | "nonNegativeInteger"
-                        | "nonPositiveInteger"
-                        | "positiveInteger"
-                        | "negativeInteger"
-                        | "long"
-                        | "int"
-                        | "short"
-                        | "byte"
-                        | "unsignedLong"
-                        | "unsignedInt"
-                        | "unsignedShort"
-                        | "unsignedByte"
-                        | "double"
-                        | "float"
-                        | "hexBinary"
-                        | "base64Binary"
-                        | "anyURI"
-                        | "dateTime"
-                        | "dateTimeStamp"
-                )
-        } else if let Some(local) = tok.strip_prefix("rdf:") {
-            rdf_std && matches!(local, "PlainLiteral" | "XMLLiteral" | "langString")
-        } else if let Some(local) = tok.strip_prefix("rdfs:") {
-            rdfs_std && local == "Literal"
-        } else if let Some(local) = tok.strip_prefix("owl:") {
-            owl_std && matches!(local, "real" | "rational")
-        } else {
-            false
-        };
-        if !known {
-            return true;
-        }
-    }
-    false
-}
-
-/// Post-`free_datatypes` value-blind rewrite for unknown datatypes: rewrites
-/// ONLY unconstrained unknown-datatype assertions (including pure-free
-/// `FunctionalDataProperty` hierarchies; never OWL 2 strings or plain
-/// literals), so it is a guaranteed no-op on strict-valid OWL 2 DL inputs.
-pub fn value_blind_free_only(text: &str) -> Option<String> {
-    let allow_free = super::conformance::unknown_datatypes_free();
-    if !allow_free {
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
         return None;
     }
-    value_blind_impl(
-        text,
-        true,
-        true,
-        true,
-        true,
-        false,
-        &format!("<{LITERAL}>"),
-    )
-    .map(|(out, _, _)| out)
-}
-
-/// Internal helper invoked by [`super::free_datatypes::encode`] (when
-/// `!reads_values` and shared positive unknown-datatype assertions remain
-/// after Stage 1): rewrites only provably value-blind (or pure-free
-/// functional) unknown-datatype assertions, returning `(rewritten, count,
-/// raw_datatype_tokens)` without setting env vars or emitting a separate
-/// `KM_TIMING value-blind` line.
-pub(crate) fn value_blind_free_only_for_free_datatypes(
-    text: &str,
-    rdfs_spelling: &str,
-    has_functional_dp: bool,
-) -> Option<(String, usize, BTreeSet<String>)> {
-    value_blind_impl(
-        text,
-        true,
-        true,
-        has_functional_dp,
-        false,
-        true,
-        rdfs_spelling,
-    )
-}
-
-fn value_blind_impl(
-    text: &str,
-    free_dt_only: bool,
-    allow_free_datatypes: bool,
-    track_functional_free: bool,
-    emit_timing: bool,
-    for_free_datatypes: bool,
-    rdfs_spelling: &str,
-) -> Option<(String, usize, BTreeSet<String>)> {
-    if (!for_free_datatypes && std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some())
-        || !text.contains("DataPropertyAssertion")
-        || (free_dt_only && (!allow_free_datatypes || !has_non_owl2_typed_literal(text)))
-    {
-        return None;
-    }
-    let track_functional_free = free_dt_only && allow_free_datatypes && track_functional_free;
     let mut parser = Parser::new(text);
     let names = Names::parse(&mut parser)?;
     if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
@@ -652,15 +498,9 @@ fn value_blind_impl(
     }
     let base = text.as_ptr() as usize;
     let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
-    let mut defined_datatypes: BTreeSet<String> = BTreeSet::new();
-    let mut functional_props: BTreeSet<String> = BTreeSet::new();
-    let mut has_non_free_assertion: BTreeSet<String> = BTreeSet::new();
-    let mut non_assertion_iris: BTreeSet<String> = BTreeSet::new();
-    let mut other_literals: BTreeSet<String> = BTreeSet::new();
     let mut linked: Vec<Vec<String>> = Vec::new();
-    // (start, property IRI, replacement, optional unknown-datatype IRI, resolved literal key, raw datatype token)
-    let mut assertions: Vec<(usize, String, String, Option<String>, Option<String>, Option<String>)> =
-        Vec::new();
+    // (start, property IRI, replacement)
+    let mut assertions: Vec<(usize, String, String)> = Vec::new();
     fn walk(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) {
         let is_literal = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t)).as_deref() == Some(LITERAL);
         match node {
@@ -670,43 +510,6 @@ fn value_blind_impl(
             Node::List("DataMinCardinality", args) if (args.len() == 2 || (args.len() == 3 && is_literal(&args[2])))
                 && args[0].as_atom() == Some("1") && args[1].as_atom().is_some() => {}
             Node::List(_, args) => for arg in args { walk(arg, names, killed); },
-        }
-    }
-    fn collect_refs(
-        node: &Node<'_>,
-        names: &Names,
-        iris: &mut BTreeSet<String>,
-        lits: &mut BTreeSet<String>,
-    ) {
-        match node {
-            Node::Atom(token) => {
-                if let Some(iri) = names.full(token) {
-                    iris.insert(iri);
-                }
-            }
-            Node::List("Annotation", _) => {}
-            Node::List(_, raw) => {
-                let args = strip_annotations(raw);
-                let mut i = 0;
-                while i < args.len() {
-                    if let Some((lit, used)) =
-                        super::parse::glue_literal_resolved(&args, i, &names.prefixes)
-                    {
-                        if let Some(close) = lit.rfind('"') {
-                            if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
-                                if let Some(dt_iri) = names.full(dt) {
-                                    iris.insert(dt_iri);
-                                }
-                            }
-                        }
-                        lits.insert(lit);
-                        i += used;
-                    } else {
-                        collect_refs(args[i], names, iris, lits);
-                        i += 1;
-                    }
-                }
-            }
         }
     }
     loop {
@@ -722,88 +525,23 @@ fn value_blind_impl(
                     "Import" => return None,
                     "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
                     | "AnnotationPropertyRange" | "Annotation" => continue,
-                    "DatatypeDefinition" => {
-                        if let Some(dt) = name(0) {
-                            defined_datatypes.insert(dt);
-                        }
-                    }
-                    "FunctionalDataProperty" if track_functional_free && args.len() == 1 => {
-                        if let Some(p) = name(0) {
-                            functional_props.insert(p);
-                            continue;
-                        }
-                    }
                     "DataPropertyAssertion" => {
                         if let (Some(p), Some(property), Some(individual)) =
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
                         {
                             if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
-                                let resolved_lit = if track_functional_free {
-                                    super::parse::glue_literal_resolved(&args, 2, &names.prefixes)
-                                        .map(|(l, _)| l)
-                                } else {
-                                    None
-                                };
-                                let (admitted, free_dt, raw_dt) = literal.rfind('"').map_or((false, None, None), |close| {
+                                let string = literal.rfind('"').is_some_and(|close| {
                                     let rest = &literal[close + 1..];
-                                    if !free_dt_only
-                                        && (rest.is_empty()
-                                            || (rest.len() > 1 && rest.starts_with('@')
-                                                && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-')))
-                                    {
-                                        (true, None, None)
-                                    } else if let Some(raw_tok) = rest.strip_prefix("^^") {
-                                        if let Some(d) = names.full(raw_tok) {
-                                            if !free_dt_only
-                                                && matches!(
-                                                    d.as_str(),
-                                                    "http://www.w3.org/2001/XMLSchema#string"
-                                                        | "http://www.w3.org/2001/XMLSchema#anyURI"
-                                                )
-                                            {
-                                                (true, None, None)
-                                            } else if free_dt_only
-                                                && allow_free_datatypes
-                                                && !super::free_datatypes::is_owl2_datatype(&d)
-                                            {
-                                                (true, Some(d), Some(raw_tok.to_string()))
-                                            } else {
-                                                (false, None, None)
-                                            }
-                                        } else {
-                                            (false, None, None)
-                                        }
-                                    } else {
-                                        (false, None, None)
-                                    }
+                                    rest.is_empty()
+                                        || (rest.len() > 1 && rest.starts_with('@')
+                                            && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                                        || rest.strip_prefix("^^").and_then(|d| names.full(d)).is_some_and(|d| matches!(d.as_str(),
+                                            "http://www.w3.org/2001/XMLSchema#string" | "http://www.w3.org/2001/XMLSchema#anyURI"))
                                 });
                                 if args.len() == 2 + used {
-                                    if admitted && (for_free_datatypes || raw.len() == args.len()) {
-                                        if free_dt.is_none() {
-                                            has_non_free_assertion.insert(p.clone());
-                                        }
-                                        assertions.push((
-                                            kind.as_ptr() as usize - base,
-                                            p,
-                                            format!("ClassAssertion(DataSomeValuesFrom({property} {rdfs_spelling}) {individual})"),
-                                            free_dt,
-                                            resolved_lit,
-                                            raw_dt,
-                                        ));
-                                    } else {
-                                        if track_functional_free {
-                                            has_non_free_assertion.insert(p);
-                                            if let Some(lit) = resolved_lit {
-                                                if let Some(close) = lit.rfind('"') {
-                                                    if let Some(dt) = lit[close + 1..].strip_prefix("^^") {
-                                                        if let Some(dt_iri) = names.full(dt) {
-                                                            non_assertion_iris.insert(dt_iri);
-                                                        }
-                                                    }
-                                                }
-                                                other_literals.insert(lit);
-                                            }
-                                        }
+                                    if string && raw.len() == args.len() {
+                                        assertions.push((kind.as_ptr() as usize - base, p,
+                                            format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
                                     }
                                     continue;
                                 }
@@ -812,9 +550,6 @@ fn value_blind_impl(
                     }
                     "DataPropertyDomain" => if args.len() == 2 && name(0).is_some() {
                         walk(args[1], &names, &mut killed);
-                        if track_functional_free {
-                            collect_refs(args[1], &names, &mut non_assertion_iris, &mut other_literals);
-                        }
                         continue;
                     },
                     "DataPropertyRange" => if name(0).is_some()
@@ -839,9 +574,6 @@ fn value_blind_impl(
                     _ => {}
                 }
                 walk(&node, &names, &mut killed);
-                if track_functional_free {
-                    collect_refs(&node, &names, &mut non_assertion_iris, &mut other_literals);
-                }
             }
         }
     }
@@ -855,83 +587,11 @@ fn value_blind_impl(
         }
         if !changed { break; }
     }
-    // Under `--unknown-datatypes=free`, a `FunctionalDataProperty` whose
-    // hierarchy component carries ONLY positive assertions of unconstrained
-    // free datatypes (not mentioned outside `Declaration` and rewritten
-    // positive assertions, and sharing no literal with any unrewritten
-    // assertion or other axiom) is exact under the singleton interpretation
-    // `D^J = Delta_D`, `L^J = v_0`, `p^J = {(x, v_0) | exists v. (x, v) in p^I}`:
-    // every individual gets at most one value `v_0`, so `FunctionalDataProperty`
-    // holds automatically while class extensions, individuals, object
-    // properties, and `DataSomeValuesFrom(p rdfs:Literal)` remain identical.
-    if !functional_props.is_empty() {
-        loop {
-            let mut changed = false;
-            for members in &linked {
-                if members.iter().any(|m| functional_props.contains(m)) {
-                    for m in members {
-                        changed |= functional_props.insert(m.clone());
-                    }
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-        let mut func_killed = killed.clone();
-        func_killed.extend(has_non_free_assertion.into_iter());
-        for (_, property, _, free_dt, resolved_lit, _) in &assertions {
-            let dt_ok = free_dt.as_ref().is_some_and(|dt| {
-                !defined_datatypes.contains(dt) && !non_assertion_iris.contains(dt)
-            });
-            let lit_ok = resolved_lit
-                .as_ref()
-                .is_some_and(|lit| !other_literals.contains(lit));
-            if !dt_ok || !lit_ok {
-                func_killed.insert(property.clone());
-            }
-        }
-        loop {
-            let before = func_killed.len();
-            for members in &linked {
-                if members.iter().any(|m| func_killed.contains(m)) {
-                    for m in members {
-                        func_killed.insert(m.clone());
-                    }
-                }
-            }
-            let mut bad_lits: BTreeSet<&str> = BTreeSet::new();
-            for (_, property, _, _, resolved_lit, _) in &assertions {
-                if func_killed.contains(property) {
-                    if let Some(lit) = resolved_lit.as_deref() {
-                        bad_lits.insert(lit);
-                    }
-                }
-            }
-            if !bad_lits.is_empty() {
-                for (_, property, _, _, resolved_lit, _) in &assertions {
-                    if resolved_lit.as_deref().is_some_and(|lit| bad_lits.contains(lit)) {
-                        func_killed.insert(property.clone());
-                    }
-                }
-            }
-            if func_killed.len() == before {
-                break;
-            }
-        }
-        for p in &functional_props {
-            if func_killed.contains(p) {
-                killed.insert(p.clone());
-            }
-        }
-    }
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut count = 0usize;
-    let mut raw_dts: BTreeSet<String> = BTreeSet::new();
-    for (start, property, replacement, free_dt, _, raw_dt) in &assertions {
+    for (start, property, replacement) in &assertions {
         if killed.contains(property) { continue; }
-        if free_dt.as_ref().is_some_and(|dt| defined_datatypes.contains(dt)) { continue; }
         let mut depth = 0usize;
         let mut end = None;
         for token in tokens(&text[start + "DataPropertyAssertion".len()..]) {
@@ -948,16 +608,13 @@ fn value_blind_impl(
         out.push_str(replacement);
         copied = end?;
         count += 1;
-        if let Some(dt) = raw_dt {
-            raw_dts.insert(dt.clone());
-        }
     }
     if count == 0 { return None; }
     out.push_str(&text[copied..]);
-    if emit_timing && std::env::var_os("KM_TIMING").is_some() {
+    if std::env::var_os("KM_TIMING").is_some() {
         eprintln!("KM_TIMING value-blind data properties: {count} assertion(s) read as having some value");
     }
-    Some((out, count, raw_dts))
+    Some(out)
 }
 
 /// Exact rewrite of unconstrained `rdfs:Literal`-only data properties to
@@ -1544,189 +1201,6 @@ mod tests {
             "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x))))",
         ] {
             assert!(blind(&format!("DataPropertyAssertion(:p :a \"x\") {rest}")).is_none(), "{rest}");
-        }
-    }
-
-    #[test]
-    fn value_blind_rewrites_unknown_datatypes_only_in_free_mode() {
-        let _lock = crate::test_env::write();
-        let shared = "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                      DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)";
-        {
-            let _free = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
-            assert!(blind(shared).is_none(), "strict mode must not rewrite xsd:date");
-        }
-        {
-            let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
-            // Pre-free `value_blind` must leave non-OWL-2 typed literals for
-            // `free_datatypes::encode` so free-datatype notes stay identical to base.
-            assert!(
-                blind(shared).is_none(),
-                "pre-free value_blind must not steal xsd:date before free_datatypes::encode"
-            );
-            let blind_post = |body: &str| {
-                value_blind_free_only(&format!(
-                    "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
-                ))
-            };
-            let out = blind_post(shared).expect("free mode post-free rewrites shared xsd:date on value-blind property");
-            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
-            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
-            // Negative assertion kills `:p` so clashes remain untouched.
-            assert!(
-                blind_post(&format!("{shared} NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)")).is_none(),
-                "negative assertion must kill value-blind rewrite"
-            );
-            // Defined datatype is not a free unknown datatype.
-            assert!(
-                blind_post("DatatypeDefinition(:myDt xsd:integer) DataPropertyAssertion(:p :a \"1\"^^:myDt)").is_none(),
-                "defined datatype must not be rewritten by value_blind"
-            );
-        }
-    }
-
-    #[test]
-    fn value_blind_rewrites_functional_pure_free_datatype_only_when_exact() {
-        let _lock = crate::test_env::write();
-        let blind_post = |body: &str| {
-            value_blind_free_only(&format!(
-                "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
-            ))
-        };
-        let func_shared = "FunctionalDataProperty(:p) \
-            DataPropertyRange(:p rdfs:Literal) \
-            DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-            DataPropertyAssertion(:p :b \"2008-03-26\"^^xsd:date) \
-            DataPropertyAssertion(:p :c \"2008-03-28\"^^xsd:date)";
-        {
-            let _strict = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
-            assert!(blind_post(func_shared).is_none(), "strict mode must not rewrite functional xsd:date");
-        }
-        {
-            let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
-            assert!(
-                blind(func_shared).is_none(),
-                "pre-free value_blind leaves functional properties for free_datatypes first"
-            );
-            let out = blind_post(func_shared)
-                .expect("free mode post-free rewrites pure-free functional property with shared xsd:date");
-            assert!(!out.contains("DataPropertyAssertion"), "{out}");
-            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
-            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
-            assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :c)"), "{out}");
-
-            // Every negative soundness guard must decline rewriting `:p`.
-            for (label, body) in [
-                (
-                    "owl2_string_literal_on_functional",
-                    "FunctionalDataProperty(:p) DataPropertyAssertion(:p :a \"x\"^^xsd:string)",
-                ),
-                (
-                    "mixed_free_and_int_on_functional",
-                    "FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     DataPropertyAssertion(:p :a \"1\"^^xsd:integer)",
-                ),
-                (
-                    "shared_literal_with_killed_int_range_prop",
-                    "FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     DataPropertyRange(:q xsd:integer) \
-                     DataPropertyAssertion(:q :b \"2008-03-26\"^^xsd:date)",
-                ),
-                (
-                    "shared_literal_with_functional_int_prop",
-                    "FunctionalDataProperty(:p) FunctionalDataProperty(:q) \
-                     DataPropertyAssertion(:p :a \"v\"^^:myDt) \
-                     DataPropertyAssertion(:q :b \"v\"^^:myDt) \
-                     DataPropertyAssertion(:q :b \"1\"^^xsd:integer)",
-                ),
-                (
-                    "shared_literal_mixed_prefix_negative_assertion",
-                    "FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     NegativeDataPropertyAssertion(:q :b \"2008-03-26\"^^<http://www.w3.org/2001/XMLSchema#date>)",
-                ),
-                (
-                    "datatype_used_in_non_weakening_some",
-                    "FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     SubClassOf(DataSomeValuesFrom(:q xsd:date) :B)",
-                ),
-                (
-                    "datatype_defined",
-                    "DatatypeDefinition(:myDt xsd:integer) \
-                     FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"1\"^^:myDt)",
-                ),
-                (
-                    "disjoint_data_properties",
-                    "FunctionalDataProperty(:p) DisjointDataProperties(:p :q) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date)",
-                ),
-                (
-                    "subproperty_has_owl2_literal",
-                    "SubDataPropertyOf(:r :p) FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     DataPropertyAssertion(:r :b \"1\"^^xsd:integer)",
-                ),
-                (
-                    "rule_mentions_datatype",
-                    "FunctionalDataProperty(:p) \
-                     DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date) \
-                     DLSafeRule(Body(DataRangeAtom(xsd:date Variable(:v))) Head(ClassAtom(:A :a)))",
-                ),
-            ] {
-                let res = blind_post(body);
-                assert!(
-                    res.is_none() || !res.as_ref().unwrap().contains("DataSomeValuesFrom(:p "),
-                    "guard failed for {label}: {res:?}"
-                );
-            }
-
-            // `value_blind_free_only` rewrites unknown-datatype assertions
-            // (functional and non-functional) while leaving OWL 2 strings and
-            // plain literals untouched.
-            let free_only = |body: &str| {
-                value_blind_free_only(&format!(
-                    "Prefix(:=<urn:t#>) Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"
-                ))
-            };
-            assert!(
-                free_only(
-                    "DataPropertyAssertion(:s :a \"plain\") \
-                     DataPropertyAssertion(:s :b \"hi\"@en) \
-                     DataPropertyAssertion(:s :c \"str\"^^xsd:string)"
-                )
-                .is_none(),
-                "value_blind_free_only must never touch OWL 2 strings/plain literals"
-            );
-            let mixed_out = free_only(&format!(
-                "{func_shared} DataPropertyAssertion(:s :a \"keep\"^^xsd:string)"
-            ))
-            .expect("value_blind_free_only rewrites shared functional xsd:date");
-            assert!(
-                mixed_out.contains("DataPropertyAssertion(:s :a \"keep\"^^xsd:string)"),
-                "OWL 2 string assertion must remain untouched: {mixed_out}"
-            );
-            assert!(
-                !mixed_out.contains("xsd:date"),
-                "pure-free functional xsd:date assertions must be rewritten: {mixed_out}"
-            );
-            // Prefilter fast-skips OWL 2 datatypes and preserves rebound prefixes.
-            assert!(!has_non_owl2_typed_literal(
-                "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"1\"^^xsd:integer) DataPropertyAssertion(:p :b \"true\"^^xsd:boolean))"
-            ));
-            assert!(has_non_owl2_typed_literal(
-                "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"2008-03-26\"^^xsd:date))"
-            ));
-            assert!(has_non_owl2_typed_literal(
-                "Prefix(xsd:=<http://example.org/custom#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"1\"^^xsd:integer))"
-            ));
-            // MINOR #2: leading `# Ontology(` comment must not defeat prefix parsing.
-            assert!(!has_non_owl2_typed_literal(
-                "# Ontology( decoy in leading comment\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> DataPropertyAssertion(:p :a \"1\"^^xsd:integer))"
-            ));
         }
     }
 
