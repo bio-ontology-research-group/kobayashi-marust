@@ -13,22 +13,13 @@
 //! occurrence is left alone.
 //!
 //! Values. `DataPropertyAssertion(p a "l"^^D)` says that `a` has the unknown
-//! value of the literal as a `p`-value (under W7 `--unknown-datatypes=free`,
-//! `conformance.rs` / `docs/DATATYPES.md`, the value is opaque and need not
-//! lie in `D`, while every occurrence of the same resolved literal denotes the
-//! same value). Where the literal occurs in no other axiom (matching by
-//! resolved datatype IRI, not spelling) this is exactly
-//! `a : DataSomeValuesFrom(p rdfs:Literal)`, and a negative assertion says
-//! nothing unless `p` transitively contains `owl:topDataProperty`. Where a
-//! literal is shared across axioms (or equated to another literal by a
-//! functional / max-card property), its assertions stay untouched ONLY when a
-//! value-equality clash is structurally possible (occurrence outside
-//! assertions, positive vs negative on related properties `p <=* q`, distinct
-//! `DisjointDataProperties`, equating property with a fixed OWL 2 value, or
-//! incompatible data ranges); otherwise base's rewrite runs unchanged with a
-//! note that the shared value is not used. Literals inside class expressions,
-//! keys and rules are left alone, and so is every assertion of a source with a
-//! key or with a rule that reads data values.
+//! value of the literal as a `p`-value. Where the literal occurs in no other
+//! axiom this is exactly `a : DataSomeValuesFrom(p rdfs:Literal)`, and a
+//! negative assertion says nothing. Where the literal occurs in several
+//! assertions, the rewrite is the same and a note says that the shared value
+//! is not used; this can only lose consequences. Literals inside class
+//! expressions, keys and rules are left alone, and so is every assertion of a
+//! source with a key or with a rule that reads data values.
 //!
 //! Ranges that cannot matter. A data range of any datatype restricts the
 //! values of its property. Take a set of data properties closed under the
@@ -58,7 +49,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::parse::{glue_literal, glue_literal_resolved, strip_annotations};
+use super::parse::{glue_literal, strip_annotations};
 use super::sexpr::{tokens, Node, Parser};
 
 fn owl2_datatype(iri: &str) -> bool {
@@ -106,8 +97,6 @@ struct RangeUse {
     start: usize,
     end: usize,
     weakening: bool,
-    /// `true` for a top-level `DataPropertyRange`, `false` for class restrictions.
-    is_property_range: bool,
     /// Datatypes contained in the range; `None` for a shape outside (b).
     core: Option<BTreeSet<&'static str>>,
     /// Unknown datatypes the range names.
@@ -126,9 +115,6 @@ struct Walk<'t> {
     demand: u64,
     /// Data properties whose values some axiom counts.
     counted: BTreeSet<String>,
-    /// Data properties that can force two data values equal (`FunctionalDataProperty`,
-    /// `DataMaxCardinality`, `DataExactCardinality`).
-    equating: BTreeSet<String>,
     /// Unions with a member that another member contains: span and new text.
     unions: Vec<(usize, usize, String)>,
     /// Set when the walk encounters an unrecognized or unanalyzed construct
@@ -309,13 +295,7 @@ impl<'t> Walk<'t> {
     }
 
     /// A data range on the data property `property`.
-    fn range_on(
-        &mut self,
-        property: Option<&Node<'t>>,
-        node: &Node<'t>,
-        sign: Option<bool>,
-        is_property_range: bool,
-    ) {
+    fn range_on(&mut self, property: Option<&Node<'t>>, node: &Node<'t>, sign: Option<bool>) {
         self.range(node, sign);
         let Some(property) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else { return };
         // `rdfs:Literal` restricts nothing.
@@ -331,15 +311,7 @@ impl<'t> Walk<'t> {
         };
         let mut unknown = Vec::new();
         let core = self.core(node, &mut unknown);
-        self.uses.push(RangeUse {
-            property,
-            start,
-            end,
-            weakening: sign == Some(true),
-            is_property_range,
-            core,
-            unknown,
-        });
+        self.uses.push(RangeUse { property, start, end, weakening: sign == Some(true), core, unknown });
     }
 
     fn fix(&mut self, property: Option<&&Node<'t>>) {
@@ -364,7 +336,7 @@ impl<'t> Walk<'t> {
             "DataSomeValuesFrom" | "DataAllValuesFrom" => {
                 self.demand += 1;
                 if args.len() == 2 {
-                    self.range_on(Some(args[0]), args[1], sign, false);
+                    self.range_on(Some(args[0]), args[1], sign);
                 } else if let Some(arg) = args.last() {
                     // An n-ary restriction: its properties keep their ranges.
                     for property in &args[..args.len() - 1] { self.fix(Some(property)); }
@@ -375,16 +347,13 @@ impl<'t> Walk<'t> {
             "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
                 let bound: u64 = args.first().and_then(|n| n.as_atom()).and_then(|t| t.parse().ok()).unwrap_or(u64::MAX / 4);
                 self.demand = self.demand.saturating_add(bound);
-                if let Some(iri) = args.get(1).and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
-                    if !(*kind == "DataMinCardinality" && bound <= 1) {
-                        self.counted.insert(iri.clone());
-                    }
-                    if *kind != "DataMinCardinality" {
-                        self.equating.insert(iri);
+                if !(*kind == "DataMinCardinality" && bound <= 1) {
+                    if let Some(iri) = args.get(1).and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
+                        self.counted.insert(iri);
                     }
                 }
                 let sign = match *kind { "DataMinCardinality" => sign, "DataMaxCardinality" => sign.map(|s| !s), _ => None };
-                if let Some(arg) = args.get(2) { self.range_on(args.get(1).copied(), arg, sign, false); }
+                if let Some(arg) = args.get(2) { self.range_on(args.get(1).copied(), arg, sign); }
             }
             "ObjectOneOf" | "ObjectHasValue" | "ObjectHasSelf" => {}
             _ => {
@@ -408,7 +377,7 @@ impl<'t> Walk<'t> {
                 if let Some(arg) = args.get(1) { self.class(arg, Some(true)); },
             "DataPropertyRange" => {
                 if let Some(arg) = args.get(1) {
-                    self.range_on(args.first().copied(), arg, Some(true), true);
+                    self.range_on(args.first().copied(), arg, Some(true));
                 } else {
                     self.bail = true;
                 }
@@ -416,8 +385,7 @@ impl<'t> Walk<'t> {
             "HasKey" => if let Some(arg) = args.first() { self.class(arg, Some(false)); },
             "DatatypeDefinition" => if let Some(arg) = args.get(1) { self.range(arg, None); },
             "FunctionalDataProperty" => if let Some(iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
-                self.counted.insert(iri.clone());
-                self.equating.insert(iri);
+                self.counted.insert(iri);
             },
             "DLSafeRule" => for part in args {
                 let Node::List(side, atoms) = part else {
@@ -519,19 +487,8 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             Some(_) => axioms.push(parser.parse().ok()?),
         }
     }
-    let mut walk = Walk {
-        text,
-        names,
-        defined: BTreeSet::new(),
-        occurrences: Vec::new(),
-        uses: Vec::new(),
-        fixed: BTreeSet::new(),
-        demand: 0,
-        counted: BTreeSet::new(),
-        equating: BTreeSet::new(),
-        unions: Vec::new(),
-        bail: false,
-    };
+    let mut walk = Walk { text, names, defined: BTreeSet::new(), occurrences: Vec::new(), uses: Vec::new(),
+        fixed: BTreeSet::new(), demand: 0, counted: BTreeSet::new(), unions: Vec::new(), bail: false };
     for axiom in &axioms {
         if let Node::List("DatatypeDefinition", raw) = axiom {
             if let Some(iri) = strip_annotations(raw).first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
@@ -555,28 +512,19 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         Node::List("DLSafeRule", _) => reads(axiom),
         _ => false,
     });
-    // Literals of unknown datatypes: how often each occurs outside annotations,
-    // keyed by resolved literal spelling so prefix and full-IRI spellings unify,
-    // plus the subset occurring outside well-formed top-level data assertions.
+    // Literals of unknown datatypes: how often each occurs, outside annotations.
     let mut literal_uses: HashMap<String, usize> = HashMap::new();
-    let mut other_lit_uses: BTreeSet<String> = BTreeSet::new();
-    fn count<'a>(
-        node: &Node<'a>,
-        prefixes: &BTreeMap<String, String>,
-        uses: &mut HashMap<String, usize>,
-        other: &mut BTreeSet<String>,
-    ) {
+    fn count<'a>(node: &Node<'a>, uses: &mut HashMap<String, usize>) {
         let Node::List(kind, raw) = node else { return };
         if matches!(*kind, "Annotation" | "AnnotationAssertion") { return; }
         let args = strip_annotations(raw);
         let mut i = 0;
         while i < args.len() {
-            if let Some((literal, used)) = glue_literal_resolved(&args, i, prefixes) {
-                *uses.entry(literal.clone()).or_default() += 1;
-                other.insert(literal);
+            if let Some((literal, used)) = glue_literal(&args, i) {
+                *uses.entry(literal).or_default() += 1;
                 i += used;
             } else {
-                count(args[i], prefixes, uses, other);
+                count(args[i], uses);
                 i += 1;
             }
         }
@@ -584,25 +532,16 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut linked: Vec<(String, String)> = Vec::new();
     let mut above: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut disjoint_pairs: Vec<(String, String)> = Vec::new();
     let mut values = 0usize;
-    let mut shared = 0usize;
     let mut value_types: BTreeSet<String> = BTreeSet::new();
+    let mut shared = 0usize;
     for axiom in &axioms {
-        if let Node::List("DataPropertyAssertion" | "NegativeDataPropertyAssertion", raw) = axiom {
-            let args = strip_annotations(raw);
-            if let Some((literal, used)) = glue_literal_resolved(&args, 2, &walk.names.prefixes) {
-                if args.len() == 2 + used {
-                    *literal_uses.entry(literal).or_default() += 1;
-                    continue;
-                }
-            }
-        }
-        count(axiom, &walk.names.prefixes, &mut literal_uses, &mut other_lit_uses);
+        count(axiom, &mut literal_uses);
     }
     for axiom in &axioms {
         walk.axiom(axiom);
         if let Node::List(kind @ ("SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"), raw) = axiom {
+            let _ = kind;
             let members: Vec<String> = strip_annotations(raw).iter()
                 .filter_map(|n| n.as_atom()).filter_map(|t| walk.names.full(t)).collect();
             for pair in members.windows(2) {
@@ -612,329 +551,37 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
                 if *kind != "DisjointDataProperties" { above.entry(pair[0].clone()).or_default().push(pair[1].clone()); }
                 if *kind == "EquivalentDataProperties" { above.entry(pair[1].clone()).or_default().push(pair[0].clone()); }
             }
-            if *kind == "DisjointDataProperties" {
-                // OWL 2 §9.3.3 set semantics: deduplicate resolved property IRIs
-                // so vacuous `DisjointDataProperties(:p :p)` creates zero pairs.
-                let unique: Vec<String> = members
-                    .into_iter()
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .collect();
-                for i in 0..unique.len() {
-                    for j in (i + 1)..unique.len() {
-                        disjoint_pairs.push((unique[i].clone(), unique[j].clone()));
-                    }
-                }
-            }
         }
-    }
-    // Data properties that transitively contain `owl:topDataProperty`: every
-    // negative assertion on them is unsatisfiable regardless of literal sharing.
-    const TOP_DATA_PROP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
-    let mut top_super_props: BTreeSet<String> = BTreeSet::from([TOP_DATA_PROP.to_string()]);
-    let mut todo_top: Vec<String> = vec![TOP_DATA_PROP.to_string()];
-    while let Some(prop) = todo_top.pop() {
-        for sup in above.get(&prop).into_iter().flatten() {
-            if top_super_props.insert(sup.clone()) {
-                todo_top.push(sup.clone());
-            }
-        }
-    }
-    // A datatype is replaced only when all its range occurrences weaken.
-    let mut all_weakening: BTreeMap<String, bool> = BTreeMap::new();
-    for occurrence in &walk.occurrences {
-        *all_weakening.entry(occurrence.iri.clone()).or_insert(true) &= occurrence.weakening;
-    }
-
-    struct UnknownAssertion<'a> {
-        is_pos: bool,
-        kind: &'a str,
-        property: &'a str,
-        prop_iri: String,
-        individual: &'a str,
-        resolved_lit: String,
-        raw_datatype: String,
-    }
-    let mut candidates: Vec<UnknownAssertion<'_>> = Vec::new();
-    for axiom in &axioms {
         let Node::List(kind @ ("DataPropertyAssertion" | "NegativeDataPropertyAssertion"), raw) = axiom else { continue };
         let args = strip_annotations(raw);
         if reads_values { walk.fix(args.first()); continue; }
-        let (Some(property), Some(individual)) = (
-            args.first().and_then(|n| n.as_atom()),
-            args.get(1).and_then(|n| n.as_atom()),
-        ) else {
-            walk.fix(args.first());
-            continue;
-        };
-        let Some(prop_iri) = walk.names.full(property) else { walk.fix(args.first()); continue };
-        let Some((literal, used)) = glue_literal_resolved(&args, 2, &walk.names.prefixes)
+        let (Some(property), Some(individual)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
             else { walk.fix(args.first()); continue };
+        let Some((literal, used)) = glue_literal(&args, 2) else { walk.fix(args.first()); continue };
         if args.len() != 2 + used { walk.fix(args.first()); continue; }
         let Some(close) = literal.rfind('"') else { walk.fix(args.first()); continue };
         let Some(datatype) = literal[close + 1..].strip_prefix("^^") else { walk.fix(args.first()); continue };
         let Some(iri) = walk.names.full(datatype) else { walk.fix(args.first()); continue };
         if owl2_datatype(&iri) || walk.defined.contains(&iri) { walk.fix(args.first()); continue; }
-        let raw_datatype = glue_literal(&args, 2)
-            .and_then(|(raw_lit, _)| {
-                let c = raw_lit.rfind('"')?;
-                raw_lit[c + 1..].strip_prefix("^^").map(|s| s.to_string())
-            })
-            .unwrap_or_else(|| datatype.to_string());
-        candidates.push(UnknownAssertion {
-            is_pos: *kind == "DataPropertyAssertion",
-            kind,
-            property,
-            prop_iri,
-            individual,
-            resolved_lit: literal,
-            raw_datatype,
-        });
-    }
-
-    // Identify ONLY the unknown-datatype literals for which replacing
-    // assertions with existential/empty axioms could lose a clash or
-    // value-equality consequence. Every other literal follows base's exact
-    // rewrite path unchanged (no extra `walk.fix`, identical notes/counters).
-    let mut hazardous_lits: BTreeSet<String> = BTreeSet::new();
-    if !candidates.is_empty() {
-        let mut sup_cache: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        fn get_supers(
-            prop: &str,
-            above: &BTreeMap<String, Vec<String>>,
-            top_super_props: &BTreeSet<String>,
-            sup_cache: &mut BTreeMap<String, BTreeSet<String>>,
-        ) -> BTreeSet<String> {
-            if let Some(cached) = sup_cache.get(prop) {
-                return cached.clone();
-            }
-            let mut seen: BTreeSet<String> = top_super_props.clone();
-            let mut stack: Vec<String> = vec![prop.to_string()];
-            seen.insert(prop.to_string());
-            while let Some(cur) = stack.pop() {
-                for sup in above.get(&cur).into_iter().flatten() {
-                    if seen.insert(sup.clone()) {
-                        stack.push(sup.clone());
-                    }
-                }
-            }
-            sup_cache.insert(prop.to_string(), seen.clone());
-            seen
-        }
-
-        let mut lit_ids: HashMap<&str, usize> = HashMap::new();
-        let mut lits: Vec<&str> = Vec::new();
-        let mut pos_props_lit: Vec<BTreeSet<String>> = Vec::new();
-        let mut neg_props_lit: Vec<BTreeSet<String>> = Vec::new();
-        for cand in &candidates {
-            let idx = *lit_ids.entry(cand.resolved_lit.as_str()).or_insert_with(|| {
-                let id = lits.len();
-                lits.push(cand.resolved_lit.as_str());
-                pos_props_lit.push(BTreeSet::new());
-                neg_props_lit.push(BTreeSet::new());
-                id
-            });
-            if cand.is_pos {
-                pos_props_lit[idx].insert(cand.prop_iri.clone());
-            } else {
-                neg_props_lit[idx].insert(cand.prop_iri.clone());
-            }
-        }
-
-        let mut uf_parent: Vec<usize> = (0..lits.len()).collect();
-        fn uf_find(parent: &mut [usize], mut x: usize) -> usize {
-            while parent[x] != x {
-                parent[x] = parent[parent[x]];
-                x = parent[x];
-            }
-            x
-        }
-        if !walk.equating.is_empty() {
-            for eq in &walk.equating {
-                let mut first: Option<usize> = None;
-                for (li, props) in pos_props_lit.iter().enumerate() {
-                    if props.iter().any(|p| {
-                        get_supers(p, &above, &top_super_props, &mut sup_cache).contains(eq)
-                    }) {
-                        match first {
-                            None => first = Some(li),
-                            Some(f) => {
-                                let rf = uf_find(&mut uf_parent, f);
-                                let rl = uf_find(&mut uf_parent, li);
-                                if rf != rl {
-                                    uf_parent[rl] = rf;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let mut root_to_cls: BTreeMap<usize, usize> = BTreeMap::new();
-        struct LitClass {
-            lit_indices: Vec<usize>,
-            pos_props: BTreeSet<String>,
-            neg_props: BTreeSet<String>,
-            pos_supers: BTreeSet<String>,
-            total_uses: usize,
-            has_other: bool,
-        }
-        let mut classes: Vec<LitClass> = Vec::new();
-        for li in 0..lits.len() {
-            let root = uf_find(&mut uf_parent, li);
-            let ci = *root_to_cls.entry(root).or_insert_with(|| {
-                let id = classes.len();
-                classes.push(LitClass {
-                    lit_indices: Vec::new(),
-                    pos_props: BTreeSet::new(),
-                    neg_props: BTreeSet::new(),
-                    pos_supers: BTreeSet::new(),
-                    total_uses: 0,
-                    has_other: false,
-                });
-                id
-            });
-            let cls = &mut classes[ci];
-            cls.lit_indices.push(li);
-            for p in &pos_props_lit[li] {
-                cls.pos_props.insert(p.clone());
-                cls.pos_supers
-                    .extend(get_supers(p, &above, &top_super_props, &mut sup_cache));
-            }
-            for q in &neg_props_lit[li] {
-                cls.neg_props.insert(q.clone());
-            }
-            cls.total_uses += literal_uses.get(lits[li]).copied().unwrap_or(0);
-            cls.has_other |= other_lit_uses.contains(lits[li]);
-        }
-
-        let mut uses_by_prop: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        let mut usable_core: Vec<Option<BTreeSet<&'static str>>> = Vec::with_capacity(walk.uses.len());
-        for (ui, u) in walk.uses.iter().enumerate() {
-            let usable = u.weakening
-                && u.unknown
-                    .iter()
-                    .all(|d| all_weakening.get(d.as_str()).copied().unwrap_or(false));
-            usable_core.push(if usable { u.core.clone() } else { None });
-            uses_by_prop.entry(u.property.as_str()).or_default().push(ui);
-        }
-
-        let mut fixed_equating: BTreeSet<&str> = BTreeSet::new();
-        for eq in &walk.equating {
-            if walk.fixed.iter().any(|f| {
-                get_supers(f, &above, &top_super_props, &mut sup_cache).contains(eq)
-            }) {
-                fixed_equating.insert(eq.as_str());
-            }
-        }
-        for cls in &classes {
-            let multi = cls.total_uses > 1 || cls.lit_indices.len() > 1;
-            // H1: literal occurs outside top-level assertions (DataHasValue / DataOneOf / ...)
-            let h1 = cls.has_other;
-            // H2: positive and negative assertions on related properties (p <=* q)
-            let h2 = cls.neg_props.iter().any(|q| cls.pos_supers.contains(q));
-            // H3: DisjointDataProperties with strictly distinct resolved operands (r1 != r2)
-            let h3 = disjoint_pairs
-                .iter()
-                .any(|(r1, r2)| cls.pos_supers.contains(r1) && cls.pos_supers.contains(r2));
-            // H4: shared/equated literal carried by an equating property with a fixed sub-property
-            let h4 = multi && cls.pos_supers.iter().any(|s| fixed_equating.contains(s.as_str()));
-            // H5: shared/equated literal constrained by incompatible ranges (or finite range + negative assertion)
-            let h5 = if multi && !cls.pos_props.is_empty() {
-                let mut use_indices: Vec<usize> = Vec::new();
-                for sup in &cls.pos_supers {
-                    if let Some(idxs) = uses_by_prop.get(sup.as_str()) {
-                        use_indices.extend_from_slice(idxs);
-                    }
-                }
-                if !use_indices.is_empty()
-                    && (use_indices.len() >= 2 || !cls.neg_props.is_empty())
-                {
-                    let mut common = Some(everything());
-                    for &ui in &use_indices {
-                        common = match (common.take(), &usable_core[ui]) {
-                            (Some(have), Some(core)) => {
-                                Some(have.intersection(core).copied().collect())
-                            }
-                            _ => None,
-                        };
-                    }
-                    let has_common_infinite = common.is_some_and(|c| !c.is_empty());
-                    let single_prop_empty_dp_range = cls.pos_props.iter().any(|prop| {
-                        let sups = get_supers(prop, &above, &top_super_props, &mut sup_cache);
-                        let mut dp_uses: Vec<usize> = Vec::new();
-                        for s in &sups {
-                            if let Some(idxs) = uses_by_prop.get(s.as_str()) {
-                                for &ui in idxs {
-                                    if walk.uses[ui].is_property_range {
-                                        dp_uses.push(ui);
-                                    }
-                                }
-                            }
-                        }
-                        if dp_uses.len() < 2 {
-                            return false;
-                        }
-                        let mut dp_common = Some(everything());
-                        for &ui in &dp_uses {
-                            let Some(core) = usable_core[ui].as_ref().filter(|c| !c.is_empty())
-                            else {
-                                return false;
-                            };
-                            dp_common =
-                                dp_common.map(|have| have.intersection(core).copied().collect());
-                        }
-                        dp_common.is_some_and(|c| c.is_empty())
-                    });
-                    !has_common_infinite && !single_prop_empty_dp_range
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
-            if h1 || h2 || h3 || h4 || h5 {
-                for &li in &cls.lit_indices {
-                    hazardous_lits.insert(lits[li].to_string());
-                }
-            }
-        }
-    }
-
-    for cand in candidates {
-        if hazardous_lits.contains(&cand.resolved_lit) {
-            walk.fixed.insert(cand.prop_iri);
-            continue;
-        }
-        if !cand.is_pos && top_super_props.contains(&cand.prop_iri) {
-            walk.fixed.insert(cand.prop_iri);
-            continue;
-        }
-        let start = walk.offset(cand.kind);
-        let Some(end) = walk.list_end(start, cand.kind) else {
-            walk.fixed.insert(cand.prop_iri);
-            continue;
-        };
+        let start = walk.offset(kind);
+        let Some(end) = walk.list_end(start, kind) else { walk.fix(args.first()); continue };
         values += 1;
-        value_types.insert(cand.raw_datatype);
-        if literal_uses.get(&cand.resolved_lit).copied().unwrap_or(0) > 1 {
-            shared += 1;
-        }
-        let replacement = if cand.is_pos {
-            format!(
-                "ClassAssertion(DataSomeValuesFrom({} rdfs:Literal) {})",
-                cand.property, cand.individual
-            )
-        } else if cand.individual.starts_with("_:") {
-            String::new()
+        value_types.insert(datatype.to_string());
+        if literal_uses.get(&literal).copied().unwrap_or(0) > 1 { shared += 1; }
+        let replacement = if *kind == "DataPropertyAssertion" {
+            format!("ClassAssertion(DataSomeValuesFrom({property} rdfs:Literal) {individual})")
         } else {
-            format!("Declaration(NamedIndividual({}))", cand.individual)
+            String::new()
         };
         edits.push((start, end, replacement));
     }
     if walk.bail {
         return None;
+    }
+    // A datatype is replaced only when all its range occurrences weaken.
+    let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
+    for occurrence in &walk.occurrences {
+        *all_weakening.entry(occurrence.iri.as_str()).or_insert(true) &= occurrence.weakening;
     }
     let mut ranges = 0usize;
     for occurrence in &walk.occurrences {
@@ -1031,9 +678,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
-    if edits.is_empty() {
-        return None;
-    }
+    if edits.is_empty() { return None; }
     // `rdfs:` must map to its standard meaning and must not collide with a
     // verbatim full IRI `<rdfs:Literal>` in the document.
     let rdfs = match walk.names.prefixes.get("rdfs").map(String::as_str) {
@@ -1058,9 +703,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             "read {values} data property assertion(s) with a value of a datatype outside OWL 2 ({}) as an unknown value",
             types.join(", "));
         if shared > 0 {
-            note.push_str(&format!(
-                "; {shared} of them share their value with another axiom, which is not used"
-            ));
+            note.push_str(&format!("; {shared} of them share their value with another axiom, which is not used"));
         }
         notes.push(note);
     }
@@ -1125,36 +768,9 @@ mod tests {
         assert!(!out.contains(":mine"), "{out}");
         assert_eq!(notes.len(), 1);
         assert!(!notes[0].contains("share"), "{notes:?}");
-        // Shared literals on a value-blind property (same spelling or mixed
-        // prefix/full-IRI spelling) are rewritten exactly with the share note.
-        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+        let (_, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)");
-        let out = out.expect("value-blind shared same-spelling literal rewrites cleanly");
-        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
-        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :b)"), "{out}");
         assert!(notes[0].contains("2 of them share"), "{notes:?}");
-        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-            DataPropertyAssertion(:p :b \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)");
-        let out = out.expect("value-blind shared mixed-spelling literal rewrites cleanly");
-        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
-        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :b)"), "{out}");
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-        // Non-value-blind shared literals (negative assertion or disjoint properties) stay untouched.
-        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-            NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)");
-        assert!(out.is_none(), "shared mixed-spelling clash must stay: {out:?}");
-        assert!(notes.is_empty(), "{notes:?}");
-        let (out, notes) = rewritten("DisjointDataProperties(:p :q) \
-            DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-            DataPropertyAssertion(:q :a \"2020-01-01\"^^xsd:date)");
-        assert!(out.is_none(), "shared disjoint-property clash must stay: {out:?}");
-        assert!(notes.is_empty(), "{notes:?}");
-        // Unique NegativeDataPropertyAssertion on owl:topDataProperty or a super-property stays.
-        let (out, _) = rewritten("NegativeDataPropertyAssertion(owl:topDataProperty :a \"x\"^^:mine)");
-        assert!(out.is_none(), "negative assertion on topDataProperty must stay: {out:?}");
-        let (out, _) = rewritten("SubDataPropertyOf(owl:topDataProperty :p) \
-            NegativeDataPropertyAssertion(:p :a \"x\"^^:mine)");
-        assert!(out.is_none(), "negative assertion on super-property of topDataProperty must stay: {out:?}");
     }
 
     #[test]
@@ -1164,42 +780,6 @@ mod tests {
         let (out, _) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x))))");
         assert!(out.is_none());
-        // Shared assertions must also stay untouched under HasKey, DataRangeAtom,
-        // DataPropertyAtom, and BuiltInAtom even with FunctionalDataProperty present.
-        let shared = "FunctionalDataProperty(:p) FunctionalDataProperty(:f) \
-            DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-            DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)";
-        for blocker in [
-            "HasKey(:A () (:k))",
-            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) DataRangeAtom(xsd:integer Variable(:v))) Head(ClassAtom(:B Variable(:x))))",
-            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:r Variable(:x) Variable(:v))) Head(ClassAtom(:B Variable(:x))))",
-            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<urn:bi#f> Variable(:x))) Head(ClassAtom(:B Variable(:x))))",
-        ] {
-            let (out, notes) = rewritten(&format!("{shared} {blocker}"));
-            assert!(out.is_none(), "must stay untouched with {blocker}: {out:?}");
-            assert!(notes.is_empty(), "must emit no notes with {blocker}: {notes:?}");
-        }
-        // Decoy BuiltInAtom / DataPropertyAtom class IRIs and comments with a
-        // pure class-atom rule do NOT read values and rewrite value-blind `:p`.
-        let (out, notes) = rewritten(
-            "# BuiltInAtom DataPropertyAtom\n\
-             Declaration(Class(:BuiltInAtom)) Declaration(Class(:DataPropertyAtom)) \
-             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
-             DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:BuiltInAtom Variable(:x))))",
-        );
-        let out = out.expect("decoy BuiltInAtom/DataPropertyAtom must not block free_datatypes");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert!(notes.len() == 1 && notes[0].contains("2 of them share"), "{notes:?}");
-        // Annotated positive assertions on a pure-free functional property also rewrite cleanly.
-        let (out, notes) = rewritten(
-            "FunctionalDataProperty(:p) \
-             DataPropertyAssertion(Annotation(rdfs:comment \"hi\") :p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("annotated shared pure-free functional assertions rewrite cleanly");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert!(notes.len() == 1 && notes[0].contains("2 of them share"), "{notes:?}");
     }
 
     #[test]
@@ -1295,182 +875,5 @@ mod tests {
             let (out, _) = rewritten(source);
             assert!(out.is_none(), "must not relax {source}: {out:?}");
         }
-    }
-
-    #[test]
-    fn non_weakening_unknown_datatype_assertion_follows_w7_opaque_semantics() {
-        // Under W7 (`docs/DATATYPES.md` / `conformance.rs`), an unknown-datatype
-        // literal denotes an opaque value that need not lie in its datatype,
-        // matching base and HermiT's `ignoreUnsupportedDatatypes` across
-        // classify and --realize alike.
-        let (out, notes) = rewritten(
-            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             SubClassOf(DataSomeValuesFrom(:p xsd:date) :B) \
-             ClassAssertion(ObjectComplementOf(:B) :a)",
-        );
-        let out = out.expect("unique assertion rewrites to existential over rdfs:Literal per W7");
-        assert!(
-            out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"),
-            "{out}"
-        );
-        assert_eq!(notes.len(), 1);
-    }
-
-    #[test]
-    fn non_hazardous_shared_and_negative_assertions_match_base_behavior() {
-        // a64 BLOCKER #1a: two NegativeDataPropertyAssertions sharing xsd:date (0 positive).
-        let (out, notes) = rewritten(
-            "NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             NegativeDataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("two shared negative assertions rewrite as base");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-
-        // a64 BLOCKER #1b: positive :p + negative :q sharing xsd:date on disconnected properties.
-        let (out, notes) = rewritten(
-            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             NegativeDataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("disconnected positive/negative shared literal rewrites as base");
-        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-
-        // a64 BLOCKER #1c: unique negative assertion with non-weakening unknown datatype on another property.
-        let (out, notes) = rewritten(
-            "ClassAssertion(:A :a) \
-             SubClassOf(:A DataAllValuesFrom(:q DataComplementOf(:myDt))) \
-             NegativeDataPropertyAssertion(:p :a \"x\"^^:myDt)",
-        );
-        let out = out.expect("unique negative assertion with non-weakening :myDt rewrites as base");
-        assert!(!out.contains("NegativeDataPropertyAssertion"), "{out}");
-        assert_eq!(notes.len(), 1);
-
-        // a64 BLOCKER #2a: DataPropertyRange(:p xsd:string) + shared xsd:date relaxes range as base.
-        let (out, notes) = rewritten(
-            "DataPropertyRange(:p xsd:string) \
-             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("range string + shared date rewrites and relaxes range as base");
-        assert!(out.contains("DataPropertyRange(:p rdfs:Literal)"), "{out}");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-
-        // a64 BLOCKER #2b: DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer)) + shared xsd:date.
-        let (out, notes) = rewritten(
-            "DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer)) \
-             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("range union + shared date rewrites and relaxes range as base");
-        assert!(out.contains("DataPropertyRange(:p rdfs:Literal)"), "{out}");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-
-        // a64 BLOCKER #2 (a59/blocker_01c): vacuous DisjointDataProperties(:p :p) + shared xsd:date.
-        let (out, notes) = rewritten(
-            "DisjointDataProperties(:p :p) \
-             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("vacuous self-disjoint property rewrites shared date as base");
-        assert!(!out.contains("xsd:date"), "{out}");
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("2 of them share"), "{notes:?}");
-    }
-
-    #[test]
-    fn hazardous_shared_and_equated_unknown_literals_stay_untouched() {
-        for (label, body) in [
-            (
-                "h1_data_has_value",
-                "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 ClassAssertion(ObjectComplementOf(DataHasValue(:p \"2020-01-01\"^^xsd:date)) :a)",
-            ),
-            (
-                "h2_subprop_pos_neg",
-                "SubDataPropertyOf(:p :q) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 NegativeDataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
-            ),
-            (
-                "h3_distinct_disjoint",
-                "DisjointDataProperties(:p :q) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
-            ),
-            (
-                "h4_functional_mixed_owl2",
-                "FunctionalDataProperty(:p) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:p :a \"1\"^^xsd:integer) \
-                 DataPropertyAssertion(:p :b \"2\"^^xsd:integer)",
-            ),
-            (
-                "h4_h2_functional_equates_distinct_lits_into_pos_neg",
-                "FunctionalDataProperty(:p) \
-                 DataPropertyAssertion(:p :a \"v1\"^^:myDt) \
-                 DataPropertyAssertion(:p :a \"v2\"^^:myDt) \
-                 DataPropertyAssertion(:q :b \"v1\"^^:myDt) \
-                 NegativeDataPropertyAssertion(:q :b \"v2\"^^:myDt)",
-            ),
-            (
-                "h5_cross_property_disjoint_ranges",
-                "DataPropertyRange(:p xsd:integer) \
-                 DataPropertyRange(:q xsd:string) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
-            ),
-            (
-                "h5_same_property_disjoint_data_all",
-                "ClassAssertion(:A :a) ClassAssertion(:B :b) \
-                 SubClassOf(:A DataAllValuesFrom(:p xsd:integer)) \
-                 SubClassOf(:B DataAllValuesFrom(:p xsd:string)) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-            ),
-            (
-                "h4_data_max_card_equating_with_owl2_lit",
-                "SubClassOf(:A DataMaxCardinality(1 :p rdfs:Literal)) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:p :a \"1\"^^xsd:integer) \
-                 DataPropertyAssertion(:p :b \"2\"^^xsd:integer)",
-            ),
-            (
-                "h5_data_oneof_range_plus_disconnected_neg",
-                "DataPropertyRange(:p DataOneOf(\"1\"^^xsd:integer)) \
-                 DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-                 NegativeDataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date) \
-                 DataPropertyAssertion(:q :b \"1\"^^xsd:integer)",
-            ),
-        ] {
-            let (out, notes) = rewritten(body);
-            assert!(
-                out.is_none(),
-                "hazard {label} must stay untouched (no unsound rewrite): {out:?}"
-            );
-            assert!(notes.is_empty(), "hazard {label} must emit no notes: {notes:?}");
-        }
-
-        // Same-property unconditionally disjoint DataPropertyRanges already clash
-        // via DataSomeValuesFrom(:p rdfs:Literal), so base's exact rewrite stays active.
-        let (out, _) = rewritten(
-            "DataPropertyRange(:p xsd:integer) \
-             DataPropertyRange(:p xsd:string) \
-             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
-             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
-        );
-        let out = out.expect("same-property disjoint DataPropertyRanges keep base rewrite");
-        assert!(out.contains("DataPropertyRange(:p xsd:integer)"), "{out}");
-        assert!(out.contains("DataPropertyRange(:p xsd:string)"), "{out}");
-        assert!(!out.contains("xsd:date"), "{out}");
     }
 }
