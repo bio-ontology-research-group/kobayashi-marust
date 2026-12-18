@@ -543,7 +543,12 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut linked: Vec<(String, String)> = Vec::new();
     let mut above: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut values = 0usize;
+    let mut shared = 0usize;
     let mut value_types: BTreeSet<String> = BTreeSet::new();
+    let mut has_skipped_shared_pos = false;
+    let has_functional_dp = axioms
+        .iter()
+        .any(|axiom| matches!(axiom, Node::List("FunctionalDataProperty", _)));
     for axiom in &axioms {
         count(axiom, &walk.names.prefixes, &mut literal_uses);
     }
@@ -597,11 +602,16 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         let Some(datatype) = literal[close + 1..].strip_prefix("^^") else { walk.fix(args.first()); continue };
         let Some(iri) = walk.names.full(datatype) else { walk.fix(args.first()); continue };
         if owl2_datatype(&iri) || walk.defined.contains(&iri) { walk.fix(args.first()); continue; }
-        // Never rewrite a shared literal: two occurrences denote the same
-        // value, so replacing assertions with existential/empty axioms can
-        // lose clashes (e.g., positive vs negative assertion or disjoint
-        // data properties on the same literal).
+        // Never rewrite a shared literal blindly: two occurrences denote the
+        // same value, so replacing assertions with existential/empty axioms can
+        // lose clashes (e.g., positive vs negative assertion or disjoint data
+        // properties on the same literal). Positive assertions on provably
+        // value-blind (or pure-free functional) properties are rewritten
+        // exactly in Stage 2 below after range weakening runs.
         if literal_uses.get(&literal).copied().unwrap_or(0) > 1 {
+            if *kind == "DataPropertyAssertion" {
+                has_skipped_shared_pos = true;
+            }
             walk.fix(args.first());
             continue;
         }
@@ -734,7 +744,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
-    if edits.is_empty() { return None; }
+    if edits.is_empty() && !has_skipped_shared_pos {
+        return None;
+    }
     // `rdfs:` must map to its standard meaning and must not collide with a
     // verbatim full IRI `<rdfs:Literal>` in the document.
     let rdfs = match walk.names.prefixes.get("rdfs").map(String::as_str) {
@@ -743,21 +755,49 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         }
         _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
     };
-    edits.sort();
-    let mut out = String::with_capacity(text.len());
-    let mut copied = 0;
-    for (start, end, replacement) in edits {
-        if start < copied { continue; }
-        out.push_str(&text[copied..start]);
-        out.push_str(&replacement.replace("rdfs:Literal", rdfs));
-        copied = end;
+    let mut out_opt: Option<String> = if edits.is_empty() {
+        None
+    } else {
+        edits.sort();
+        let mut out = String::with_capacity(text.len());
+        let mut copied = 0;
+        for (start, end, replacement) in edits {
+            if start < copied { continue; }
+            out.push_str(&text[copied..start]);
+            out.push_str(&replacement.replace("rdfs:Literal", rdfs));
+            copied = end;
+        }
+        out.push_str(&text[copied..]);
+        Some(out)
+    };
+    if !reads_values && has_skipped_shared_pos {
+        let current = out_opt.as_deref().unwrap_or(text);
+        if let Some((rewritten, shared_count, shared_types)) =
+            super::idle_data_properties::value_blind_free_only_for_free_datatypes(
+                current,
+                rdfs,
+                has_functional_dp,
+            )
+        {
+            out_opt = Some(rewritten);
+            values += shared_count;
+            shared += shared_count;
+            value_types.extend(shared_types);
+        }
     }
-    out.push_str(&text[copied..]);
+    let Some(out) = out_opt else {
+        return None;
+    };
     if values > 0 {
         let types: Vec<String> = value_types.into_iter().take(4).collect();
-        let note = format!(
+        let mut note = format!(
             "read {values} data property assertion(s) with a value of a datatype outside OWL 2 ({}) as an unknown value",
             types.join(", "));
+        if shared > 0 {
+            note.push_str(&format!(
+                "; {shared} of them share their value with another axiom, which is not used"
+            ));
+        }
         notes.push(note);
     }
     if std::env::var_os("KM_TIMING").is_some() {
@@ -821,14 +861,29 @@ mod tests {
         assert!(!out.contains(":mine"), "{out}");
         assert_eq!(notes.len(), 1);
         assert!(!notes[0].contains("share"), "{notes:?}");
-        // Shared literals (same spelling or prefix vs full-IRI spelling) stay untouched.
+        // Shared literals on a value-blind property (same spelling or mixed
+        // prefix/full-IRI spelling) are rewritten exactly with the share note.
         let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)");
-        assert!(out.is_none(), "shared same-spelling literal must stay: {out:?}");
-        assert!(notes.is_empty(), "{notes:?}");
+        let out = out.expect("value-blind shared same-spelling literal rewrites cleanly");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :b)"), "{out}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+        let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+            DataPropertyAssertion(:p :b \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)");
+        let out = out.expect("value-blind shared mixed-spelling literal rewrites cleanly");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :b)"), "{out}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+        // Non-value-blind shared literals (negative assertion or disjoint properties) stay untouched.
         let (out, notes) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)");
-        assert!(out.is_none(), "shared mixed-spelling literal must stay: {out:?}");
+        assert!(out.is_none(), "shared mixed-spelling clash must stay: {out:?}");
+        assert!(notes.is_empty(), "{notes:?}");
+        let (out, notes) = rewritten("DisjointDataProperties(:p :q) \
+            DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+            DataPropertyAssertion(:q :a \"2020-01-01\"^^xsd:date)");
+        assert!(out.is_none(), "shared disjoint-property clash must stay: {out:?}");
         assert!(notes.is_empty(), "{notes:?}");
         // Unique NegativeDataPropertyAssertion on owl:topDataProperty or a super-property stays.
         let (out, _) = rewritten("NegativeDataPropertyAssertion(owl:topDataProperty :a \"x\"^^:mine)");
@@ -845,6 +900,42 @@ mod tests {
         let (out, _) = rewritten("DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
             DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x))))");
         assert!(out.is_none());
+        // Shared assertions must also stay untouched under HasKey, DataRangeAtom,
+        // DataPropertyAtom, and BuiltInAtom even with FunctionalDataProperty present.
+        let shared = "FunctionalDataProperty(:p) FunctionalDataProperty(:f) \
+            DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+            DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)";
+        for blocker in [
+            "HasKey(:A () (:k))",
+            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) DataRangeAtom(xsd:integer Variable(:v))) Head(ClassAtom(:B Variable(:x))))",
+            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:r Variable(:x) Variable(:v))) Head(ClassAtom(:B Variable(:x))))",
+            "DLSafeRule(Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<urn:bi#f> Variable(:x))) Head(ClassAtom(:B Variable(:x))))",
+        ] {
+            let (out, notes) = rewritten(&format!("{shared} {blocker}"));
+            assert!(out.is_none(), "must stay untouched with {blocker}: {out:?}");
+            assert!(notes.is_empty(), "must emit no notes with {blocker}: {notes:?}");
+        }
+        // Decoy BuiltInAtom / DataPropertyAtom class IRIs and comments with a
+        // pure class-atom rule do NOT read values and rewrite value-blind `:p`.
+        let (out, notes) = rewritten(
+            "# BuiltInAtom DataPropertyAtom\n\
+             Declaration(Class(:BuiltInAtom)) Declaration(Class(:DataPropertyAtom)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
+             DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:BuiltInAtom Variable(:x))))",
+        );
+        let out = out.expect("decoy BuiltInAtom/DataPropertyAtom must not block free_datatypes");
+        assert!(!out.contains("xsd:date"), "{out}");
+        assert!(notes.len() == 1 && notes[0].contains("2 of them share"), "{notes:?}");
+        // Annotated positive assertions on a pure-free functional property also rewrite cleanly.
+        let (out, notes) = rewritten(
+            "FunctionalDataProperty(:p) \
+             DataPropertyAssertion(Annotation(rdfs:comment \"hi\") :p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+        );
+        let out = out.expect("annotated shared pure-free functional assertions rewrite cleanly");
+        assert!(!out.contains("xsd:date"), "{out}");
+        assert!(notes.len() == 1 && notes[0].contains("2 of them share"), "{notes:?}");
     }
 
     #[test]

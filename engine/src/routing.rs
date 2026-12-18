@@ -2890,7 +2890,7 @@ pub(crate) fn automatic_atomic_fallback(
 /// The CLI classifies one ontology per process, but the Rust API can be reused.
 /// Without this guard, its first automatic route would leave `KM_ROUTE=manual`
 /// and its normalized option bundle behind for the next ontology.
-pub(crate) struct EnvironmentGuard {
+pub struct EnvironmentGuard {
     values: Vec<(&'static str, Option<std::ffi::OsString>)>,
 }
 
@@ -2904,7 +2904,7 @@ pub(crate) fn ground_rule_zero_rules_mode() -> bool {
 }
 
 impl EnvironmentGuard {
-    pub(crate) fn capture() -> Self {
+    pub fn capture() -> Self {
         let values = std::iter::once("KM_ROUTE")
             .chain(std::iter::once("KM_COMP_FN_BITS"))
             .chain(std::iter::once("KM_TRANSITIVE_RULE_REDUCE"))

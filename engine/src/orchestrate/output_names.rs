@@ -92,6 +92,7 @@ impl SourceAbbrev {
         let _synth = crate::frontend::synthetic::enter_fresh();
         let raw = std::fs::read_to_string(path)?;
         let source = if crate::frontend::lenient::enabled() {
+            let _env_guard = crate::routing::EnvironmentGuard::capture();
             let (rewritten, _) = crate::frontend::lenient::rewrite_source(&raw)
                 .map_err(OrchestrateError::from_conformance)?;
             rewritten

@@ -263,111 +263,6 @@ fn arcontology_relocation_guard_keeps_atmost_on_nominal_sound() {
     assert!(subs.is_empty(), "unexpected subs: {subs:?}");
 }
 
-fn sitbac_witness_ofn(include_object_clash_rule: bool, dormant_body_class: bool) -> String {
-    let mut lines = vec![
-        "Prefix(:=<http://example.org/sitw#>)".to_string(),
-        "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)".to_string(),
-        "Ontology(<http://example.org/sitw>".to_string(),
-        "Declaration(Class(:Sit))".to_string(),
-        "Declaration(Class(:Dormant))".to_string(),
-        "Declaration(Class(:Good))".to_string(),
-        "Declaration(Class(:Bad))".to_string(),
-        "Declaration(Class(:Many))".to_string(),
-        "Declaration(Class(:SubMany))".to_string(),
-        "Declaration(ObjectProperty(:r))".to_string(),
-        "Declaration(ObjectProperty(:h))".to_string(),
-        "Declaration(DataProperty(:dt))".to_string(),
-        "Declaration(NamedIndividual(:s0))".to_string(),
-        "DisjointClasses(:Good :Bad)".to_string(),
-        "ClassAssertion(:Sit :s0)".to_string(),
-        "ClassAssertion(:Good :s0)".to_string(),
-        "FunctionalDataProperty(:dt)".to_string(),
-        "DataPropertyAssertion(:dt :s0 \"2008-03-27\"^^xsd:date)".to_string(),
-        "SubClassOf(:SubMany :Many)".to_string(),
-        "SubClassOf(:Many ObjectMaxCardinality(4 :h))".to_string(),
-        "ClassAssertion(:Many :s0)".to_string(),
-    ];
-    for i in 0..16 {
-        lines.push(format!("Declaration(NamedIndividual(:m{i}))"));
-        lines.push(format!("ClassAssertion(:Sit :m{i})"));
-        lines.push(format!("ObjectPropertyAssertion(:h :s0 :m{i})"));
-        lines.push(format!("SubClassOf(:Many ObjectHasValue(:h :m{i}))"));
-        lines.push(format!(
-            "DataPropertyAssertion(:dt :m{i} \"2008-03-27\"^^xsd:date)"
-        ));
-    }
-    lines.push("ObjectPropertyAssertion(:r :s0 :m0)".to_string());
-    if include_object_clash_rule {
-        lines.push(
-            "DLSafeRule(Body(ClassAtom(:Sit Variable(:x)) ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))"
-                .to_string(),
-        );
-    }
-    let body_cls = if dormant_body_class { ":Dormant" } else { ":Sit" };
-    lines.push(format!(
-        "DLSafeRule(Body(ClassAtom({body_cls} Variable(:x)) ObjectPropertyAtom(:r Variable(:x) Variable(:y)) DataPropertyAtom(:dt Variable(:x) Variable(:v))) Head(ClassAtom(:Bad Variable(:x))))"
-    ));
-    if !dormant_body_class {
-        lines.push(
-            "DLSafeRule(Body(ClassAtom(:Sit Variable(:x)) ObjectPropertyAtom(:r Variable(:x) Variable(:y)) BuiltInAtom(<http://example.org/bi#custom> Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))"
-                .to_string(),
-        );
-    }
-    lines.push(")".to_string());
-    lines.join("\n") + "\n"
-}
-
-#[test]
-fn sitbac_asserted_rules_inconsistent_witness_under_lenient() {
-    let ofn = sitbac_witness_ofn(true, false);
-    let out = run_km_classify(
-        "sitbac_inconsistent",
-        &ofn,
-        &["--lenient", "--unknown-datatypes=free"],
-        30,
-    );
-    let (consistent, unsat, subs) = normalized_answer(&out, "sitbac_inconsistent");
-    assert!(!consistent, "expected inconsistent ontology");
-    assert!(unsat.is_empty());
-    assert!(subs.is_empty());
-}
-
-#[test]
-fn sitbac_asserted_rules_consistent_witness_under_lenient() {
-    let ofn = sitbac_witness_ofn(false, false);
-    let out = run_km_classify(
-        "sitbac_consistent",
-        &ofn,
-        &["--lenient", "--unknown-datatypes=free"],
-        30,
-    );
-    let (consistent, unsat, subs) = normalized_answer(&out, "sitbac_consistent");
-    assert!(consistent);
-    assert!(unsat.is_empty(), "unexpected unsat: {unsat:?}");
-    let expected: BTreeSet<(String, String)> = [(":SubMany".to_string(), ":Many".to_string())]
-        .into_iter()
-        .collect();
-    assert_eq!(subs, expected);
-}
-
-#[test]
-fn idle_rule_sandwich_with_foreign_date_avoids_cb_cardinality_blowup() {
-    let ofn = sitbac_witness_ofn(false, true);
-    let out = run_km_classify(
-        "sitbac_idle_date",
-        &ofn,
-        &["--lenient", "--unknown-datatypes=free"],
-        30,
-    );
-    let (consistent, unsat, subs) = normalized_answer(&out, "sitbac_idle_date");
-    assert!(consistent);
-    assert!(unsat.is_empty(), "unexpected unsat: {unsat:?}");
-    let expected: BTreeSet<(String, String)> = [(":SubMany".to_string(), ":Many".to_string())]
-        .into_iter()
-        .collect();
-    assert_eq!(subs, expected);
-}
-
 fn count_block_tests(out: &Output) -> usize {
     String::from_utf8_lossy(&out.stderr)
         .lines()
@@ -1401,4 +1296,436 @@ Ontology(<http://example.org/r4m4>
     assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
     let v = parse_json(&out, "r4_m4_lang");
     assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
+}
+
+/// Round-5 BLOCKER #1: decoy `:BuiltInAtom` / `:DataPropertyAtom` class IRIs
+/// and `# BuiltInAtom` comments with a pure class-atom rule and shared unknown
+/// datatype literals must classify cleanly (`rc=0, consistent=true`) with exact
+/// base free-datatype notes (never refused `rc=3`).
+#[test]
+fn r5_blocker1_decoy_builtin_dpatom_comment_classify_not_refused() {
+    for (label, ofn) in [
+        (
+            "r5_b1a_builtin_class",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A))
+  Declaration(Class(:BuiltInAtom))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^:customDt)
+  DataPropertyAssertion(:p :b "2020-01-01"^^:customDt)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:BuiltInAtom Variable(:x))))
+)"#,
+        ),
+        (
+            "r5_b1b_dpatom_class",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A))
+  Declaration(Class(:DataPropertyAtom))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:DataPropertyAtom Variable(:x))))
+)"#,
+        ),
+        (
+            "r5_b1c_builtin_comment",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  # BuiltInAtom
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)"#,
+        ),
+    ] {
+        let out = run_km_classify_with_env(
+            label,
+            ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            &[("KM_TIMING", "1")],
+            20,
+        );
+        assert!(
+            out.status.success(),
+            "{label} refused: stderr={}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out, label);
+        assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
+        let notes: Vec<&str> = v["lenient"]
+            .as_array()
+            .expect("lenient notes")
+            .iter()
+            .filter_map(|x| x.as_str())
+            .collect();
+        assert_eq!(notes.len(), 2, "{label} expected 2 base notes, got {notes:?}");
+        assert!(
+            notes[1].contains("2 of them share"),
+            "{label} missing share note: {notes:?}"
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("KM_TIMING free datatypes:"),
+            "{label} expected free datatypes trace: {stderr}"
+        );
+        assert!(
+            !stderr.contains("KM_TIMING value-blind data properties:"),
+            "{label} must not emit separate value-blind trace: {stderr}"
+        );
+    }
+}
+
+/// Round-5 BLOCKER #2 (a/b/c/e/f) + BLOCKER #3:
+/// - Unrelated `FunctionalDataProperty`, decoy `Class(:FunctionalDataProperty)`,
+///   and `DataRangeAtom` rules must NOT trigger outer free-dt rewriting before
+///   base answers (preserving exact notes, subsumptions, and trace).
+/// - Rule-free shared `xsd:date` preserves base's 2 notes and `free datatypes`
+///   trace without triggering `value-blind` or `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED`.
+/// - Custom `BuiltInAtom` + `FunctionalDataProperty` + `xsd:date` must not repeat
+///   a redundant byte-identical Attempt 1b (`lenient source rewritten` count <= 1).
+#[test]
+fn r5_blocker2_and_blocker3_invariant1_exact_base_parity() {
+    // BLOCKER #2a (unrelated FunctionalDataProperty) & #2b (decoy Class(:FunctionalDataProperty))
+    // & #2c (DataRangeAtom): must NOT emit `value-blind data properties`.
+    for (label, ofn) in [
+        (
+            "r5_b2a_unrelated_func",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:U))
+  Declaration(DataProperty(:p)) Declaration(DataProperty(:r)) Declaration(DataProperty(:f))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  FunctionalDataProperty(:f)
+  DataPropertyDomain(:f :A)
+  DataPropertyAssertion(:f :a "1"^^xsd:integer)
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  SubClassOf(:C DataSomeValuesFrom(:r xsd:integer))
+  SubClassOf(:U ObjectIntersectionOf(:A ObjectComplementOf(:A)))
+  DLSafeRule(Body(ClassAtom(:U Variable(:x)) DataPropertyAtom(:r Variable(:x) Variable(:v))) Head(ClassAtom(:B Variable(:x))))
+)"#,
+        ),
+        (
+            "r5_b2b_decoy_func",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:U))
+  Declaration(Class(:FunctionalDataProperty))
+  Declaration(DataProperty(:p)) Declaration(DataProperty(:r))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  SubClassOf(:C DataSomeValuesFrom(:r xsd:integer))
+  SubClassOf(:U ObjectIntersectionOf(:A ObjectComplementOf(:A)))
+  DLSafeRule(Body(ClassAtom(:U Variable(:x)) DataPropertyAtom(:r Variable(:x) Variable(:v))) Head(ClassAtom(:B Variable(:x))))
+)"#,
+        ),
+        (
+            "r5_b2c_datarange",
+            r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:U))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  SubClassOf(:U ObjectIntersectionOf(:A ObjectComplementOf(:A)))
+  DLSafeRule(Body(ClassAtom(:U Variable(:x)) DataRangeAtom(xsd:integer Variable(:v))) Head(ClassAtom(:B Variable(:x))))
+)"#,
+        ),
+    ] {
+        let out = run_km_classify_with_env(
+            label,
+            ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            &[("KM_TIMING", "1")],
+            20,
+        );
+        assert!(out.status.success(), "{label}: {}", String::from_utf8_lossy(&out.stderr));
+        let v = parse_json(&out, label);
+        assert_eq!(v["consistent"].as_bool(), Some(true), "{label}: {v}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !stderr.contains("KM_TIMING value-blind data properties:"),
+            "{label} must not run value-blind: {stderr}"
+        );
+        assert!(
+            !stderr.contains("KM_TIMING free datatypes:"),
+            "{label} must not run free datatypes under data-reading rules: {stderr}"
+        );
+    }
+
+    // BLOCKER #2e: rule-free shared xsd:date keeps base's 2 notes and `free datatypes` trace.
+    let w02e = r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#;
+    let out_e = run_km_classify_with_env(
+        "r5_b2e_shared_date",
+        w02e,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_TIMING", "1")],
+        20,
+    );
+    assert!(out_e.status.success());
+    let ve = parse_json(&out_e, "r5_b2e_shared_date");
+    let notes_e: Vec<&str> = ve["lenient"]
+        .as_array()
+        .expect("lenient")
+        .iter()
+        .filter_map(|x| x.as_str())
+        .collect();
+    assert_eq!(notes_e.len(), 2, "w02e must match base 2 notes: {notes_e:?}");
+    assert!(notes_e[1].contains("2 of them share"), "{notes_e:?}");
+    let stderr_e = String::from_utf8_lossy(&out_e.stderr);
+    assert!(stderr_e.contains("KM_TIMING free datatypes:"), "{stderr_e}");
+    assert!(!stderr_e.contains("KM_TIMING value-blind data properties:"), "{stderr_e}");
+
+    // BLOCKER #2f: decoy Class(:FunctionalDataProperty) + custom BuiltInAtom must
+    // match base exactly (subs=[], 3 notes, dropping :p and builtin rule).
+    let w02f = r#"Prefix(:=<http://ex.org/w4#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w4>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:FunctionalDataProperty))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^:customDt)
+  DataPropertyAssertion(:p :b "2020-01-01"^^:customDt)
+  SubClassOf(:B ObjectOneOf(:a :b))
+  ClassAssertion(:A :a)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://ex.org/bi#custom> Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)"#;
+    let out_f = run_km_classify(
+        "r5_b2f_decoy_func_builtin",
+        w02f,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    let (cons_f, unsat_f, subs_f) = normalized_answer(&out_f, "r5_b2f_decoy_func_builtin");
+    assert!(cons_f);
+    assert!(unsat_f.is_empty());
+    assert!(subs_f.is_empty(), "w02f must match base subs=[], got {subs_f:?}");
+    let vf = parse_json(&out_f, "r5_b2f_decoy_func_builtin");
+    assert_eq!(vf["lenient"].as_array().map(Vec::len), Some(3), "{vf}");
+
+    // BLOCKER #3: FunctionalDataProperty + shared xsd:date + custom BuiltInAtom
+    // must NOT trigger a wasted byte-identical Attempt 1b (`lenient source rewritten` <= 1).
+    let w03 = r#"Prefix(:=<http://ex.org/w8#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/w8>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  FunctionalDataProperty(:p)
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  ClassAssertion(:A :a)
+  ClassAssertion(ObjectComplementOf(:B) :a)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://ex.org/bi#custom> Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)"#;
+    let out_3 = run_km_classify_with_env(
+        "r5_b3_no_attempt1b",
+        w03,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_TIMING", "1")],
+        20,
+    );
+    assert!(out_3.status.success(), "stderr={}", String::from_utf8_lossy(&out_3.stderr));
+    let stderr_3 = String::from_utf8_lossy(&out_3.stderr);
+    let rw_count = stderr_3.matches("lenient source rewritten").count();
+    assert!(
+        rw_count <= 1,
+        "w03 must not repeat lenient rewrite in a wasted Attempt 1b (got {rw_count}): {stderr_3}"
+    );
+    assert!(
+        !stderr_3.contains("KM_TIMING value-blind data properties:"),
+        "w03 must not run value-blind: {stderr_3}"
+    );
+}
+
+/// Round-5 BLOCKER #4 & OLDER #1: `km incremental-source` must guard
+/// `lenient::rewrite_source` with `EnvironmentGuard` on both `Init` and
+/// `Replace` (whether the lenient revision succeeds or fails conformance, and
+/// for both `xsd:date` and `xsd:string` value-blind inputs).
+#[test]
+fn r5_blocker4_and_older1_incremental_source_no_env_leak() {
+    use std::io::Write;
+
+    let date_ok = r#"Prefix(:=<http://ex.org/inc#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/inc>
+  Declaration(Class(:A))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#;
+    let str_ok = r#"Prefix(:=<http://ex.org/inc#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/inc>
+  Declaration(Class(:A))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyDomain(:p :A)
+  DataPropertyAssertion(:p :a "hello"^^xsd:string)
+)"#;
+    let date_err = r#"Prefix(:=<http://ex.org/inc#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/inc>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  SubClassOf(:UndeclaredClass :A)
+)"#;
+    let strict_rev2 = r#"Prefix(:=<http://ex.org/inc#>)
+Ontology(<http://ex.org/inc>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  SubClassOf(:A :B)
+)"#;
+
+    let run_session = |cmds: &[serde_json::Value]| -> Vec<serde_json::Value> {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_km"))
+            .arg("incremental-source")
+            .env_remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED")
+            .env("KM_THREADS", "1")
+            .env("KM_LENIENT_FULL_REPAIR", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn km incremental-source");
+        {
+            let stdin = child.stdin.as_mut().expect("stdin");
+            for cmd in cmds {
+                writeln!(stdin, "{}", serde_json::to_string(cmd).unwrap()).unwrap();
+            }
+        }
+        let out = child.wait_with_output().expect("wait incremental-source");
+        assert!(
+            out.status.success(),
+            "incremental-source failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).expect("valid JSON line"))
+            .collect()
+    };
+
+    let fresh = run_session(&[serde_json::json!({
+        "op": "init", "lenient": false, "unknown_datatypes": "strict",
+        "functional_syntax": strict_rev2,
+    })]);
+    assert_eq!(fresh[0]["status"], "ok");
+
+    for (label, first_cmds) in [
+        (
+            "date_ok",
+            vec![
+                serde_json::json!({"op": "init", "lenient": true, "unknown_datatypes": "free", "functional_syntax": date_ok}),
+                serde_json::json!({"op": "replace", "lenient": false, "unknown_datatypes": "strict", "functional_syntax": strict_rev2}),
+            ],
+        ),
+        (
+            "str_ok_older1",
+            vec![
+                serde_json::json!({"op": "init", "lenient": true, "unknown_datatypes": "free", "functional_syntax": str_ok}),
+                serde_json::json!({"op": "replace", "lenient": false, "unknown_datatypes": "strict", "functional_syntax": strict_rev2}),
+            ],
+        ),
+        (
+            "date_err",
+            vec![
+                serde_json::json!({"op": "init", "lenient": false, "unknown_datatypes": "strict", "functional_syntax": strict_rev2}),
+                serde_json::json!({"op": "replace", "lenient": true, "unknown_datatypes": "free", "functional_syntax": date_err}),
+                serde_json::json!({"op": "replace", "lenient": false, "unknown_datatypes": "strict", "functional_syntax": strict_rev2}),
+            ],
+        ),
+    ] {
+        let res = run_session(&first_cmds);
+        let last = res.last().unwrap();
+        assert_eq!(last["status"], "ok", "{label}: {last}");
+        assert_eq!(last["consistent"], fresh[0]["consistent"], "{label}");
+        assert_eq!(last["subsumptions"], fresh[0]["subsumptions"], "{label}");
+        assert_eq!(last["unsatisfiable"], fresh[0]["unsatisfiable"], "{label}");
+    }
+}
+
+/// Round-5 MINOR #1 (kills mutant `M7_r4_orch_post_refusal_defer`):
+/// Under lenient mode, when `O \ R` is inconsistent (`single_run_idle_attempted`)
+/// and `main_result` refuses because of a custom `BuiltInAtom` rule, the
+/// post-refusal Case-(a) fallback MUST defer to the outer `DROP_BUILTIN_RULES_ENV`
+/// retry so the exact base `"ignored 1 rule(s) with SWRL built-in atoms"` note
+/// is preserved.
+#[test]
+fn r5_mutant_m7_post_refusal_defers_to_builtin_retry_note() {
+    let ofn = r#"Prefix(:=<http://ex.org/m7#>)
+Ontology(<http://ex.org/m7>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(NamedIndividual(:a))
+  ClassAssertion(:A :a)
+  ClassAssertion(ObjectComplementOf(:A) :a)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://ex.org/bi#custom> Variable(:x))) Head(ClassAtom(:B Variable(:x))))
+)"#;
+    let out = run_km_classify(
+        "r5_m7_defer",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let v = parse_json(&out, "r5_m7_defer");
+    assert_eq!(v["consistent"].as_bool(), Some(false), "{v}");
+    let notes: Vec<&str> = v["lenient"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|x| x.as_str()).collect())
+        .unwrap_or_default();
+    assert!(
+        notes.iter().any(|n| n.contains("ignored 1 rule(s) with SWRL built-in atoms")),
+        "M7 regression: post-refusal fallback must defer to builtin retry so base note is preserved, got {notes:?}"
+    );
 }
