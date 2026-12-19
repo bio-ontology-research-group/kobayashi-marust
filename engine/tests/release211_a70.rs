@@ -167,11 +167,11 @@ Ontology(<http://example.org/bho>
     assert!(cons);
     assert_eq!(
         unsat,
-        BTreeSet::from(["http://example.org/bho#BadScore".to_string()])
+        BTreeSet::from([":BadScore".to_string()])
     );
     assert!(subs.contains(&(
-        "http://example.org/bho#ValidScore".to_string(),
-        "http://example.org/bho#Score".to_string(),
+        ":ValidScore".to_string(),
+        ":Score".to_string(),
     )));
 }
 
@@ -241,15 +241,15 @@ Ontology(<http://example.org/adher>
     assert!(cons);
     assert_eq!(
         unsat,
-        BTreeSet::from(["http://example.org/adher#BadHaynes".to_string()])
+        BTreeSet::from([":BadHaynes".to_string()])
     );
     assert!(subs.contains(&(
-        "http://example.org/adher#SatMAQ".to_string(),
-        "http://example.org/adher#MAQ".to_string(),
+        ":SatMAQ".to_string(),
+        ":MAQ".to_string(),
     )));
     assert!(subs.contains(&(
-        "http://example.org/adher#UnsatBMQ".to_string(),
-        "http://example.org/adher#BMQ".to_string(),
+        ":UnsatBMQ".to_string(),
+        ":BMQ".to_string(),
     )));
 }
 
@@ -301,10 +301,10 @@ Ontology(<http://example.org/sound>
     assert_eq!(
         unsat,
         BTreeSet::from([
-            "http://example.org/sound#OneValCount2".to_string(),
-            "http://example.org/sound#CompOneValCount2".to_string(),
-            "http://example.org/sound#HellyEmpty".to_string(),
-            "http://example.org/sound#DisjPropTight".to_string(),
+            ":OneValCount2".to_string(),
+            ":CompOneValCount2".to_string(),
+            ":HellyEmpty".to_string(),
+            ":DisjPropTight".to_string(),
         ])
     );
 }
