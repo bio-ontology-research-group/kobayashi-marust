@@ -2,16 +2,32 @@
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-12-16
+## [2.1.0] - 2026-12-19
 
 This release corrects wrong answers of 2.0.2 and earlier, answers two
-reported issues, and classifies more ontologies, faster. On the 213 OBO
-ontologies (`km classify --lenient`, 30 minutes, 64 GB, one thread) KM
-classifies 200 (2.0.2: 181; Konclude 0.7.0: 194) and is at least as fast
-as Konclude on 109 to 127 of the 194 that Konclude classifies, depending
-on the run (2.0.2: 51 of 178). On the 194 ontologies that both classify,
-the answers are equal on 192; the two differences (AGRO, LABO) come from
-axioms outside OWL 2 DL that tolerant input ignores with a warning.
+reported issues, and classifies more ontologies, faster. All runs use
+`km classify --lenient --unknown-datatypes=free`, 30 minutes, 64 GB and
+one thread.
+
+| | OBO (213) | BioPortal (1,239) |
+|---|---|---|
+| Classified by KM 2.1.0 | 200 | 1,196 |
+| Classified by KM 2.0.2 | 181 | 1,170 |
+| Classified by Konclude 0.7.0 | 194 | 1,201 |
+| KM at least as fast as Konclude, of those both classify | 120 of 194 | 856 of 1,180 |
+| Same answer as Konclude, of those both classify | 192 of 194 | 1,131 of 1,180 |
+
+The differences in answers come from input outside OWL 2 DL, which
+tolerant input ignores with a warning (OBO: AGRO, LABO; BioPortal: 48
+ontologies), and from one class of CHEMROF (see Known limits). In 2.0.2
+KM was at least as fast as Konclude on 51 of 178 OBO ontologies.
+
+Sabrina 1.4.9, run with one worker under the same limits (it is designed
+for 16), classifies 137 OBO and 1,074 BioPortal ontologies. KM is at
+least as fast on 124 of the 137 and on 946 of the 1,064 that both
+classify. The answers are equal on all 137 OBO ontologies; on BioPortal
+they differ on the same ontologies with input outside OWL 2 DL. Sabrina
+ran out of memory on 8 ontologies.
 
 ### Added
 
@@ -91,14 +107,49 @@ axioms outside OWL 2 DL that tolerant input ignores with a warning.
   answers (2.0.2 and earlier).
 - A forced consequence-based route (`--route cb_*`) could report an
   inconsistent ontology as consistent.
+- **Missing subsumptions with reflexive properties** (2.0.2 and earlier):
+  when an individual or successor was linked to itself by
+  one property, the fast engine treated it as linked to itself by every
+  property.
+- **Wrong answers with symmetric properties and universal
+  restrictions inside nested definitions**, and with property chains whose
+  properties are used in both directions or are equivalent to each other
+  (2.0.2 and earlier).
+- **Unknown datatypes as free values** (`--unknown-datatypes=free`, 2.0.2
+  and earlier): when the same literal of an unknown datatype occurred in several
+  axioms, or was tied to other values by functional properties, number
+  restrictions, negative assertions, keys or disjoint data properties, an
+  inconsistent ontology could be reported as consistent and subsumptions
+  could be missed. KM now keeps the rewrite only where it is exact and
+  refuses the rest with exit 3.
+- **A user name or comment containing the text `rdfs:Literal`** could
+  change the answer or give a parse error with unknown datatypes as free
+  values (2.0.2 and earlier).
+- **Data assertions that clash on the same literal** (a positive and a
+  negative assertion, `DataHasValue`, disjoint data properties listed
+  twice) are now found before the rewrites for unknown datatypes.
 
 ### Known limits
 
 - 13 of the 213 OBO ontologies are not classified within 30 minutes and
   64 GB: aism, cl, ecao, flopo, ovae, pato, prefer, rbo (time), fovt,
   oba, uberon, upheno (memory) and ecocore (refused).
+- OBO ohpi ran out of memory in one of eleven runs; the other ten
+  classified it in 4.5 to 7 minutes with 17 to 26 GB.
 - `--values` on a few ontologies with many anonymous successors is slower
   than before, because cases that were skipped are now checked.
+- With `--unknown-datatypes=free`, an ontology in which literals of
+  unknown datatypes interact (see Fixed) is refused with exit 3 where 2.0.2
+  answered. None of the 1,452 OBO and BioPortal ontologies is affected.
+- XSD patterns are matched as XML Schema defines them: `^` and `$` are
+  ordinary characters. Reasoners that read them as anchors answer
+  differently (one class of BioPortal CHEMROF).
+- BioPortal SITBAC (DL-safe rules over dates with a number restriction)
+  is not classified within 30 minutes.
+- Two rare cases are known and are not wrong answers: classification
+  that does not end on a small input combining the domain of an inverse
+  property, a functional property and `ObjectHasValue`; and
+  `--export-model` refusing an input that `classify` answers.
 
 [#12]: https://github.com/bio-ontology-research-group/kobayashi-marust/issues/12
 [#13]: https://github.com/bio-ontology-research-group/kobayashi-marust/issues/13
