@@ -2616,8 +2616,12 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     // A local `forall(r, D)` without a matching global range intersects D
     // with whatever else labels an r-successor. Admit it only when D's
     // relation to every other datatype symbol (except rdfs:Literal) is decided
-    // by a present relation clause, or both are intervals of one numeric
-    // family, which the IEEE/decimal cell certificates decide.
+    // by a present relation clause, both are intervals of one numeric family
+    // (which the IEEE/decimal cell certificates decide), or one side is a
+    // non-body-sensitive finite enumeration whose exact value cover decides
+    // every member value against the other range (same criterion as
+    // `tbox_extension_evidence_exact`).
+    let mut local_forall_sensitive: Option<std::collections::HashSet<&str>> = None;
     for &(_, local) in &local_foralls {
         use crate::frontend::datatypes as dt;
         let Some(member) = datatype_ids.iter().copied().find(|&c| tin.concepts[c] == local) else {
@@ -2657,7 +2661,34 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 && datatype_ids.iter().any(|&c| dt::bridge_ieee_facet_range(&tin.concepts[c])
                     && parsed_atomic[&c].family == member_p.family);
             let decimal = member_p.is_decimal_range && other_p.is_decimal_range;
-            if !decided && !ieee && !decimal {
+            let finite = !decided
+                && !ieee
+                && !decimal
+                && (member_p.family == "finite" || other_p.family == "finite")
+                && {
+                    let sensitive = local_forall_sensitive
+                        .get_or_insert_with(|| body_sensitive_datatype_names(tin));
+                    exact_finite_overlap(
+                        tin,
+                        &relations,
+                        &parsed_atomic,
+                        sensitive,
+                        member,
+                        member_p,
+                        other,
+                        other_p,
+                    ) || exact_finite_overlap(
+                        tin,
+                        &relations,
+                        &parsed_atomic,
+                        sensitive,
+                        other,
+                        other_p,
+                        member,
+                        member_p,
+                    )
+                };
+            if !decided && !ieee && !decimal && !finite {
                 if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                     eprintln!("BRIDGE-DATATYPE-DEFER: local={left} other={right}");
                 }
@@ -3480,6 +3511,63 @@ fn datatype_role_groups_of(tin: &TInput) -> Vec<std::collections::HashSet<String
     out
 }
 
+/// A non-body-sensitive finite enumeration (`DataOneOf`) carries an exact
+/// value cover `F → v_1 ∨ … ∨ v_k`. Admit its partial overlap with `oth_id`
+/// only when every member literal `v_i` in that cover has its exact inclusion
+/// or disjointness clause against `oth_id`.
+fn exact_finite_overlap(
+    tin: &TInput,
+    relations: &DatatypeRelationIndex,
+    parsed: &crate::fxhash::FxHashMap<usize, crate::frontend::datatypes::ParsedBridgeAtomic>,
+    sensitive: &std::collections::HashSet<&str>,
+    fin_id: usize,
+    fin_p: &crate::frontend::datatypes::ParsedBridgeAtomic,
+    oth_id: usize,
+    oth_p: &crate::frontend::datatypes::ParsedBridgeAtomic,
+) -> bool {
+    use crate::frontend::datatypes as dt;
+    if fin_p.family != "finite"
+        || tin.concepts[oth_id].starts_with("__dt__val__")
+        || sensitive.contains(tin.concepts[fin_id].as_str())
+    {
+        return false;
+    }
+    let Some(cover_ids) = tin.clauses.iter().find_map(|clause| {
+        let ([HAtom::Concept { neg: false, c, t }], head) =
+            (clause.body.as_slice(), clause.head.as_slice())
+        else {
+            return None;
+        };
+        if *c != fin_id {
+            return None;
+        }
+        let ids: Option<Vec<usize>> = head
+            .iter()
+            .map(|atom| match atom {
+                HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
+                _ => None,
+            })
+            .collect();
+        let ids = ids?;
+        let names: Option<Vec<&str>> = ids
+            .iter()
+            .map(|&id| tin.concepts.get(id).map(String::as_str))
+            .collect();
+        names
+            .is_some_and(|names| dt::bridge_tbox_finite_cover(&tin.concepts[fin_id], &names))
+            .then_some(ids)
+    }) else {
+        return false;
+    };
+    cover_ids.iter().all(|&val_id| {
+        let Some(val_p) = parsed.get(&val_id) else {
+            return false;
+        };
+        (val_p.subsumed(oth_p) == Some(true) && relations.includes(val_id, oth_id))
+            || (val_p.disjoint(oth_p) == Some(true) && relations.separated(val_id, oth_id))
+    })
+}
+
 /// Additional evidence for the bridge-TBox datatype members (`anyURI`,
 /// `double` ranges and values, IEEE facet intervals, `rdfs:Literal`); see
 /// `datatypes::bridge_tbox_atomic_family`. Inputs without these members are
@@ -3585,64 +3673,30 @@ fn tbox_extension_evidence_exact(
                     || (oth.family == op_fam
                         && matches!(oth.family, "decimal" | "float" | "double"))
             };
-            // A non-body-sensitive finite enumeration (`DataOneOf`) carries an
-            // exact value cover `F → v_1 ∨ … ∨ v_k` verified above. Admit the
-            // partial overlap with `other` only when every member literal `v_i`
-            // in that cover has its exact inclusion or disjointness clause
-            // against `other`.
-            let finite_overlap = |fin_id: usize,
-                                  fin_p: &dt::ParsedBridgeAtomic,
-                                  oth_id: usize,
-                                  oth_p: &dt::ParsedBridgeAtomic| {
-                if fin_p.family != "finite"
-                    || tin.concepts[oth_id].starts_with("__dt__val__")
-                    || sensitive.contains(tin.concepts[fin_id].as_str())
-                {
-                    return false;
-                }
-                let Some(cover_ids) = tin.clauses.iter().find_map(|clause| {
-                    let ([HAtom::Concept { neg: false, c, t }], head) =
-                        (clause.body.as_slice(), clause.head.as_slice())
-                    else {
-                        return None;
-                    };
-                    if *c != fin_id {
-                        return None;
-                    }
-                    let ids: Option<Vec<usize>> = head
-                        .iter()
-                        .map(|atom| match atom {
-                            HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
-                            _ => None,
-                        })
-                        .collect();
-                    let ids = ids?;
-                    let names: Option<Vec<&str>> = ids
-                        .iter()
-                        .map(|&id| tin.concepts.get(id).map(String::as_str))
-                        .collect();
-                    names
-                        .is_some_and(|names| {
-                            dt::bridge_tbox_finite_cover(&tin.concepts[fin_id], &names)
-                        })
-                        .then_some(ids)
-                }) else {
-                    return false;
-                };
-                cover_ids.iter().all(|&val_id| {
-                    let Some(val_p) = parsed.get(&val_id) else {
-                        return false;
-                    };
-                    (val_p.subsumed(oth_p) == Some(true) && included(val_id, oth_id))
-                        || (val_p.disjoint(oth_p) == Some(true) && separated(val_id, oth_id))
-                })
-            };
             if !decided
                 && !overlapping_intervals
                 && !complement_overlap(left_p, right_p)
                 && !complement_overlap(right_p, left_p)
-                && !finite_overlap(member, left_p, other, right_p)
-                && !finite_overlap(other, right_p, member, left_p)
+                && !exact_finite_overlap(
+                    tin,
+                    relations,
+                    parsed,
+                    &sensitive,
+                    member,
+                    left_p,
+                    other,
+                    right_p,
+                )
+                && !exact_finite_overlap(
+                    tin,
+                    relations,
+                    parsed,
+                    &sensitive,
+                    other,
+                    right_p,
+                    member,
+                    left_p,
+                )
             {
                 defer!("an extension datatype pair has no exact decided relation");
             }
