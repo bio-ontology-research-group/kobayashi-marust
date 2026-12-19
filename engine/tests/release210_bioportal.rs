@@ -1900,3 +1900,202 @@ Ontology(<http://example.org/r6b3>
         "post-refusal Case-(a) fallback must be removed: {stderr}"
     );
 }
+
+/// Agent a66 soundness regression: all `a65/issues/older_0{1,2,3}*.ofn`
+/// witnesses, `owl:topDataProperty` / `owl:bottomDataProperty` guards, and
+/// single-occurrence unknown literals under `FunctionalDataProperty` must
+/// produce zero wrong answers across all free modes (`classify`, `--lenient`,
+/// `--realize`, `--values`).
+#[test]
+fn a66_free_datatypes_older_01_02_03_and_gate_soundness() {
+    let unsat_cases: &[(&str, &str)] = &[
+        (
+            "a66_older_01a",
+            r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/a65>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p DataOneOf("1"^^xsd:integer))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+  NegativeDataPropertyAssertion(:q :b "1"^^xsd:integer)
+)"#,
+        ),
+        (
+            "a66_older_02",
+            r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/a65>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p DataUnionOf(xsd:integer DataOneOf("foo"^^xsd:string)))
+  DataPropertyRange(:p xsd:string)
+  DataPropertyRange(:q DataOneOf("bar"^^xsd:string))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+)"#,
+        ),
+        (
+            "a66_older_03a",
+            r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/a65>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  ClassAssertion(ObjectComplementOf(DataMinCardinality(2 :p rdfs:Literal)) :a)
+  ClassAssertion(ObjectComplementOf(DataMinCardinality(2 :p rdfs:Literal)) :b)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :a "1"^^xsd:integer)
+  DataPropertyAssertion(:p :b "2"^^xsd:integer)
+)"#,
+        ),
+        (
+            "a66_older_03b",
+            r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://example.org/a65>
+  Declaration(Datatype(:myDt))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  ClassAssertion(ObjectComplementOf(DataMinCardinality(2 :p rdfs:Literal)) :a)
+  DataPropertyAssertion(:p :a "v1"^^:myDt)
+  DataPropertyAssertion(:p :a "v2"^^:myDt)
+  DataPropertyAssertion(:q :b "v1"^^:myDt)
+  NegativeDataPropertyAssertion(:q :b "v2"^^:myDt)
+)"#,
+        ),
+        (
+            "a66_bottom_sub_shared",
+            r#"Prefix(:=<http://example.org/a66#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a66>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  SubDataPropertyOf(:p owl:bottomDataProperty)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-01"^^xsd:date)
+)"#,
+        ),
+        (
+            "a66_finite_range_bool_exhaust",
+            r#"Prefix(:=<http://example.org/a66#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a66>
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:boolean)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+  NegativeDataPropertyAssertion(:q :b "true"^^xsd:boolean)
+  NegativeDataPropertyAssertion(:q :b "false"^^xsd:boolean)
+)"#,
+        ),
+    ];
+
+    let modes: &[(&str, &[&str])] = &[
+        ("len_cls", &["--lenient", "--unknown-datatypes=free"]),
+        ("free_cls", &["--unknown-datatypes=free"]),
+        ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"]),
+        ("len_vals", &["--lenient", "--unknown-datatypes=free", "--realize", "--values"]),
+    ];
+
+    for &(cname, ofn) in unsat_cases {
+        for &(mname, args) in modes {
+            let label = format!("{cname}_{mname}");
+            let out = run_km_classify(&label, ofn, args, 20);
+            if out.status.success() {
+                let v = parse_json(&out, &label);
+                assert_eq!(
+                    v["consistent"].as_bool(),
+                    Some(false),
+                    "{label} must never return unsound consistent=true: {v}"
+                );
+                assert!(v["approximate"].is_null(), "{label}: {v}");
+            } else {
+                assert_eq!(
+                    out.status.code(),
+                    Some(3),
+                    "{label} expected rc=3 refusal, got {:?} stderr={}",
+                    out.status,
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+        }
+    }
+
+    // older_01b: entails :B <= :C in every W7 model; must either entail :B <= :C or refuse rc=3.
+    let older_01b = r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a65>
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p DataOneOf("1"^^xsd:integer))
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:q :b "2020-01-01"^^xsd:date)
+  SubClassOf(:B ObjectOneOf(:b))
+  SubClassOf(DataHasValue(:q "1"^^xsd:integer) :C)
+)"#;
+    for &(mname, args) in modes {
+        let label = format!("a66_older_01b_{mname}");
+        let out = run_km_classify(&label, older_01b, args, 20);
+        if out.status.success() {
+            let (cons, _unsat, subs) = normalized_answer(&out, &label);
+            assert!(cons, "{label}: expected consistent");
+            assert!(
+                subs.contains(&(":B".to_string(), ":C".to_string())),
+                "{label}: incomplete answer missing (:B, :C): {subs:?}"
+            );
+        } else {
+            assert_eq!(out.status.code(), Some(3), "{label}: {:?}", out.status);
+        }
+    }
+
+    // Rule A exactness (a65/blocker_01a): distinct single-occurrence unknown
+    // literals under FunctionalDataProperty + OWL 2 literal keep exact base parity.
+    let b01a = r#"Prefix(:=<http://example.org/a65#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a65>
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  Declaration(NamedIndividual(:c))
+  FunctionalDataProperty(:p)
+  DataPropertyAssertion(:p :a "2020-01-01"^^xsd:date)
+  DataPropertyAssertion(:p :b "2020-01-02"^^xsd:date)
+  DataPropertyAssertion(:p :c "1"^^xsd:integer)
+)"#;
+    let out_b01a = run_km_classify(
+        "a66_ruleA_b01a",
+        b01a,
+        &["--lenient", "--unknown-datatypes=free"],
+        20,
+    );
+    assert!(
+        out_b01a.status.success(),
+        "Rule A must preserve base parity: stderr={}",
+        String::from_utf8_lossy(&out_b01a.stderr)
+    );
+    let v_b01a = parse_json(&out_b01a, "a66_ruleA_b01a");
+    assert_eq!(v_b01a["consistent"].as_bool(), Some(true), "{v_b01a}");
+}

@@ -12,14 +12,48 @@
 //! reading, and `D` is replaced by `rdfs:Literal`. A `D` with any other
 //! occurrence is left alone.
 //!
-//! Values. `DataPropertyAssertion(p a "l"^^D)` says that `a` has the unknown
-//! value of the literal as a `p`-value. Where the literal occurs in no other
-//! axiom this is exactly `a : DataSomeValuesFrom(p rdfs:Literal)`, and a
-//! negative assertion says nothing. Where the literal occurs in several
-//! assertions, the rewrite is the same and a note says that the shared value
-//! is not used; this can only lose consequences. Literals inside class
-//! expressions, keys and rules are left alone, and so is every assertion of a
-//! source with a key or with a rule that reads data values.
+//! Values. Under `--unknown-datatypes=free`, a literal `L = "l"^^D` of an
+//! unknown datatype `D` (matched by prefix-resolved datatype IRI) denotes one
+//! fixed data value in `Delta_D` (not required to lie in `D`, and allowed to
+//! equal any other value). Replacing `DataPropertyAssertion(p a L)` with
+//! `ClassAssertion(DataSomeValuesFrom(p rdfs:Literal) a)` and removing
+//! `NegativeDataPropertyAssertion(p a L)` (preserving `Declaration(NamedIndividual(a))`
+//! if `a` is an undeclared named individual) is gated to cases where it is
+//! provably model-conservative (never losing clashes or entailments):
+//!   (0) No `HasKey`, no `DLSafeRule` reading/writing data values, no
+//!       occurrence of `L` outside top-level assertions, and no negative
+//!       assertion of `L` on `owl:topDataProperty` or a super-property of it.
+//!   (A) Single-occurrence `L`: a model of the rewritten ontology already has a
+//!       `p`-value `v` for `a` (positive) or a non-value `v` outside the finite
+//!       set `p^I(a)` (negative); setting `L^J = v` satisfies `O` without
+//!       changing any property or class extension.
+//!   (B) Pure-negative `L`: setting `L^J` outside the finite union of `p^I(a)`
+//!       over its assertions satisfies all of them with no extension changes.
+//!   (C) Shared-positive non-counting `L`: let `S(L)` be the upward closure of
+//!       `L`'s positive properties under `SubDataPropertyOf` and
+//!       `EquivalentDataProperties`. When no `q in S(L)` occurs in a negative
+//!       assertion of `L`, `owl:topDataProperty`/`owl:bottomDataProperty`, a
+//!       non-vacuous `DisjointDataProperties`, any counting construct
+//!       (`FunctionalDataProperty`, `DataMaxCardinality`, `DataExactCardinality`,
+//!       `DataMinCardinality(>=2)`), `DataHasValue`, or an n-ary restriction,
+//!       and every range use on `S(L)` is weakening and shares a common
+//!       infinite OWL 2 datatype `T`, picking one fresh `v* in T` (distinct
+//!       from all finitely many literals and negative-assertion sets) and
+//!       adding `(a_i, v*)` to every `q in S(L)` satisfies `O` without altering
+//!       class extensions.
+//!   (D) Pure-free functional collapse: when the bipartite RBox+literal
+//!       component `B` of `L` contains no `other_uses`, no negative assertions,
+//!       no `owl:topDataProperty`/`owl:bottomDataProperty`, no non-vacuous
+//!       disjointness, no non-functional counting, no fixed OWL 2 values or
+//!       `DataHasValue`/n-ary restrictions, and all range uses on `B` are
+//!       weakening with a common datatype `T`, collapsing `q^J(x) = {v*}` for
+//!       every `x` with `q^I(x) != empty` and setting `L'^J = v*` satisfies `O`.
+//! Any assertion of an unknown literal failing this gate stays untouched in the
+//! source (and its property is marked fixed so range relaxation leaves its
+//! ranges intact), so downstream exact reasoning proves clashes or refuses
+//! honestly with exit code 3. Literals inside class expressions, keys and rules
+//! are left alone, and so is every assertion of a source with a key or with a
+//! rule that reads data values.
 //!
 //! Ranges that cannot matter. A data range of any datatype restricts the
 //! values of its property. Take a set of data properties closed under the
@@ -51,6 +85,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::parse::{glue_literal, strip_annotations};
 use super::sexpr::{tokens, Node, Parser};
+
+const TOP_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+const BOTTOM_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
+const RDFS_LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
 
 fn owl2_datatype(iri: &str) -> bool {
     if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
@@ -111,10 +149,15 @@ struct Walk<'t> {
     uses: Vec<RangeUse>,
     /// Data properties with a named value, and those in n-ary restrictions.
     fixed: BTreeSet<String>,
+    /// Data properties occurring in `DataHasValue` or n-ary data restrictions.
+    has_value_or_nary: BTreeSet<String>,
     /// Sum of the data cardinalities: no individual needs more values.
     demand: u64,
     /// Data properties whose values some axiom counts.
     counted: BTreeSet<String>,
+    /// Data properties in `DataMaxCardinality`, `DataExactCardinality`, or
+    /// `DataMinCardinality(>=2)` (any polarity).
+    non_func_counted: BTreeSet<String>,
     /// Unions with a member that another member contains: span and new text.
     unions: Vec<(usize, usize, String)>,
     /// Set when the walk encounters an unrecognized or unanalyzed construct
@@ -172,6 +215,31 @@ fn everything() -> BTreeSet<&'static str> {
     CONTAINS.iter().map(|(iri, _)| local(iri)).collect()
 }
 
+/// Whether a local datatype name from `CONTAINS` has an infinite OWL 2 value
+/// space (excluding bounded integer subtypes and IEEE floating-point types).
+fn is_infinite_local(name: &str) -> bool {
+    !matches!(
+        name,
+        "unsignedShort"
+            | "unsignedInt"
+            | "unsignedLong"
+            | "short"
+            | "int"
+            | "long"
+            | "float"
+            | "double"
+    )
+}
+
+/// Every infinite datatype listed in `CONTAINS`.
+fn everything_infinite() -> BTreeSet<&'static str> {
+    CONTAINS
+        .iter()
+        .map(|(iri, _)| local(iri))
+        .filter(|name| is_infinite_local(name))
+        .collect()
+}
+
 impl<'t> Walk<'t> {
     fn offset(&self, token: &str) -> usize {
         token.as_ptr() as usize - self.text.as_ptr() as usize
@@ -199,7 +267,7 @@ impl<'t> Walk<'t> {
         match node {
             Node::Atom(token) => {
                 if token.starts_with('"') || token.starts_with("^^") || token.starts_with('@') { return; }
-                let Some(iri) = self.names.full(token) else { return };
+                let Some(iri) = self.names.full(token) else { self.bail = true; return; };
                 if owl2_datatype(&iri) || self.defined.contains(&iri) { return; }
                 let start = self.offset(token);
                 self.occurrences.push(Occurrence { iri, start, end: start + token.len(), weakening: sign == Some(true) });
@@ -297,16 +365,25 @@ impl<'t> Walk<'t> {
     /// A data range on the data property `property`.
     fn range_on(&mut self, property: Option<&Node<'t>>, node: &Node<'t>, sign: Option<bool>) {
         self.range(node, sign);
-        let Some(property) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else { return };
+        let Some(property) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else {
+            self.bail = true;
+            return;
+        };
         // `rdfs:Literal` restricts nothing.
-        if node.as_atom().and_then(|t| self.names.full(t)).as_deref() == Some("http://www.w3.org/2000/01/rdf-schema#Literal") {
+        if node.as_atom().and_then(|t| self.names.full(t)).as_deref() == Some(RDFS_LITERAL) {
             return;
         }
         let (start, end) = match node {
             Node::Atom(token) => { let start = self.offset(token); (start, start + token.len()) }
             Node::List(kind, _) => {
                 let start = self.offset(kind);
-                match self.list_end(start, kind) { Some(end) => (start, end), None => return }
+                match self.list_end(start, kind) {
+                    Some(end) => (start, end),
+                    None => {
+                        self.bail = true;
+                        return;
+                    }
+                }
             }
         };
         let mut unknown = Vec::new();
@@ -317,6 +394,15 @@ impl<'t> Walk<'t> {
     fn fix(&mut self, property: Option<&&Node<'t>>) {
         if let Some(iri) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
             self.fixed.insert(iri);
+        } else {
+            self.bail = true;
+        }
+    }
+
+    fn fix_value_or_nary(&mut self, property: Option<&&Node<'t>>) {
+        if let Some(iri) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
+            self.fixed.insert(iri.clone());
+            self.has_value_or_nary.insert(iri);
         } else {
             self.bail = true;
         }
@@ -337,20 +423,29 @@ impl<'t> Walk<'t> {
                 self.demand += 1;
                 if args.len() == 2 {
                     self.range_on(Some(args[0]), args[1], sign);
-                } else if let Some(arg) = args.last() {
-                    // An n-ary restriction: its properties keep their ranges.
-                    for property in &args[..args.len() - 1] { self.fix(Some(property)); }
-                    self.range(arg, sign);
+                } else if args.len() > 2 {
+                    if let Some(arg) = args.last() {
+                        // An n-ary restriction: its properties keep their ranges.
+                        for property in &args[..args.len() - 1] {
+                            self.fix_value_or_nary(Some(property));
+                        }
+                        self.range(arg, sign);
+                    }
+                } else {
+                    self.bail = true;
                 }
             }
-            "DataHasValue" => self.fix(args.first()),
+            "DataHasValue" => self.fix_value_or_nary(args.first()),
             "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
                 let bound: u64 = args.first().and_then(|n| n.as_atom()).and_then(|t| t.parse().ok()).unwrap_or(u64::MAX / 4);
                 self.demand = self.demand.saturating_add(bound);
+                let Some(prop_iri) = args.get(1).and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else {
+                    self.bail = true;
+                    return;
+                };
                 if !(*kind == "DataMinCardinality" && bound <= 1) {
-                    if let Some(iri) = args.get(1).and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
-                        self.counted.insert(iri);
-                    }
+                    self.counted.insert(prop_iri.clone());
+                    self.non_func_counted.insert(prop_iri);
                 }
                 let sign = match *kind { "DataMinCardinality" => sign, "DataMaxCardinality" => sign.map(|s| !s), _ => None };
                 if let Some(arg) = args.get(2) { self.range_on(args.get(1).copied(), arg, sign); }
@@ -386,6 +481,8 @@ impl<'t> Walk<'t> {
             "DatatypeDefinition" => if let Some(arg) = args.get(1) { self.range(arg, None); },
             "FunctionalDataProperty" => if let Some(iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
                 self.counted.insert(iri);
+            } else {
+                self.bail = true;
             },
             "DLSafeRule" => for part in args {
                 let Node::List(side, atoms) = part else {
@@ -487,13 +584,44 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             Some(_) => axioms.push(parser.parse().ok()?),
         }
     }
-    let mut walk = Walk { text, names, defined: BTreeSet::new(), occurrences: Vec::new(), uses: Vec::new(),
-        fixed: BTreeSet::new(), demand: 0, counted: BTreeSet::new(), unions: Vec::new(), bail: false };
+    let mut walk = Walk {
+        text,
+        names,
+        defined: BTreeSet::new(),
+        occurrences: Vec::new(),
+        uses: Vec::new(),
+        fixed: BTreeSet::new(),
+        has_value_or_nary: BTreeSet::new(),
+        demand: 0,
+        counted: BTreeSet::new(),
+        non_func_counted: BTreeSet::new(),
+        unions: Vec::new(),
+        bail: false,
+    };
+    let mut declared_individuals: BTreeSet<String> = BTreeSet::new();
     for axiom in &axioms {
-        if let Node::List("DatatypeDefinition", raw) = axiom {
-            if let Some(iri) = strip_annotations(raw).first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
-                walk.defined.insert(iri);
+        match axiom {
+            Node::List("DatatypeDefinition", raw) => {
+                if let Some(iri) = strip_annotations(raw)
+                    .first()
+                    .and_then(|n| n.as_atom())
+                    .and_then(|t| walk.names.full(t))
+                {
+                    walk.defined.insert(iri);
+                }
             }
+            Node::List("Declaration", raw) => {
+                if let Some(Node::List("NamedIndividual", inner)) = strip_annotations(raw).first() {
+                    if let Some(iri) = inner
+                        .first()
+                        .and_then(|n| n.as_atom())
+                        .and_then(|t| walk.names.full(t))
+                    {
+                        declared_individuals.insert(iri);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     // A key joins on values. A rule reads or asserts values whenever it contains
@@ -512,68 +640,204 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         Node::List("DLSafeRule", _) => reads(axiom),
         _ => false,
     });
-    // Literals of unknown datatypes: how often each occurs, outside annotations.
-    let mut literal_uses: HashMap<String, usize> = HashMap::new();
-    fn count<'a>(node: &Node<'a>, uses: &mut HashMap<String, usize>) {
+    // Prefix-resolved unknown-datatype literal counts outside annotations:
+    // `total_uses` counts all logical occurrences; `other_uses` counts occurrences
+    // outside top-level `DataPropertyAssertion` / `NegativeDataPropertyAssertion`.
+    fn unknown_literal_key(
+        raw_lit: &str,
+        names: &Names,
+        defined: &BTreeSet<String>,
+        bail: &mut bool,
+    ) -> Option<(String, String)> {
+        let close = raw_lit.rfind('"')?;
+        let datatype = raw_lit[close + 1..].strip_prefix("^^")?;
+        let Some(iri) = names.full(datatype) else {
+            *bail = true;
+            return None;
+        };
+        if owl2_datatype(&iri) || defined.contains(&iri) {
+            return None;
+        }
+        Some((format!("{}^^<{iri}>", &raw_lit[..=close]), datatype.to_string()))
+    }
+    fn count_other<'a>(
+        node: &Node<'a>,
+        names: &Names,
+        defined: &BTreeSet<String>,
+        total_uses: &mut HashMap<String, usize>,
+        other_uses: &mut HashMap<String, usize>,
+        bail: &mut bool,
+    ) {
         let Node::List(kind, raw) = node else { return };
-        if matches!(*kind, "Annotation" | "AnnotationAssertion") { return; }
+        if matches!(*kind, "Annotation" | "AnnotationAssertion") {
+            return;
+        }
         let args = strip_annotations(raw);
         let mut i = 0;
         while i < args.len() {
-            if let Some((literal, used)) = glue_literal(&args, i) {
-                *uses.entry(literal).or_default() += 1;
+            if let Some((raw_lit, used)) = glue_literal(&args, i) {
+                if let Some((key, _)) = unknown_literal_key(&raw_lit, names, defined, bail) {
+                    *total_uses.entry(key.clone()).or_default() += 1;
+                    *other_uses.entry(key).or_default() += 1;
+                }
                 i += used;
             } else {
-                count(args[i], uses);
+                count_other(args[i], names, defined, total_uses, other_uses, bail);
                 i += 1;
             }
         }
     }
+    let mut total_uses: HashMap<String, usize> = HashMap::new();
+    let mut other_uses: HashMap<String, usize> = HashMap::new();
+    for axiom in &axioms {
+        match axiom {
+            Node::List("Annotation" | "AnnotationAssertion", _) => {}
+            Node::List("DataPropertyAssertion" | "NegativeDataPropertyAssertion", raw) => {
+                let args = strip_annotations(raw);
+                if let Some((raw_lit, used)) = glue_literal(&args, 2) {
+                    if args.len() == 2 + used {
+                        if let Some((key, _)) =
+                            unknown_literal_key(&raw_lit, &walk.names, &walk.defined, &mut walk.bail)
+                        {
+                            *total_uses.entry(key).or_default() += 1;
+                        }
+                    } else {
+                        walk.bail = true;
+                    }
+                } else {
+                    walk.bail = true;
+                }
+            }
+            _ => count_other(
+                axiom,
+                &walk.names,
+                &walk.defined,
+                &mut total_uses,
+                &mut other_uses,
+                &mut walk.bail,
+            ),
+        }
+    }
+    struct UnknownAssertion<'t> {
+        is_pos: bool,
+        start: usize,
+        end: usize,
+        property: &'t str,
+        prop_iri: String,
+        individual: &'t str,
+        resolved_lit: String,
+        raw_datatype: String,
+    }
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut linked: Vec<(String, String)> = Vec::new();
     let mut above: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut rbox_undirected: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut disjoint_props: BTreeSet<String> = BTreeSet::new();
+    let mut neg_any_props: BTreeSet<String> = BTreeSet::new();
+    let mut candidates: Vec<UnknownAssertion<'_>> = Vec::new();
     let mut values = 0usize;
     let mut value_types: BTreeSet<String> = BTreeSet::new();
     let mut shared = 0usize;
     for axiom in &axioms {
-        count(axiom, &mut literal_uses);
-    }
-    for axiom in &axioms {
         walk.axiom(axiom);
-        if let Node::List(kind @ ("SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"), raw) = axiom {
-            let _ = kind;
-            let members: Vec<String> = strip_annotations(raw).iter()
-                .filter_map(|n| n.as_atom()).filter_map(|t| walk.names.full(t)).collect();
-            for pair in members.windows(2) {
-                // Every data property is below the top data property.
-                if *kind == "SubDataPropertyOf" && pair[1] == "http://www.w3.org/2002/07/owl#topDataProperty" { continue; }
-                linked.push((pair[0].clone(), pair[1].clone()));
-                if *kind != "DisjointDataProperties" { above.entry(pair[0].clone()).or_default().push(pair[1].clone()); }
-                if *kind == "EquivalentDataProperties" { above.entry(pair[1].clone()).or_default().push(pair[0].clone()); }
+        if let Node::List(
+            kind @ ("SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"),
+            raw,
+        ) = axiom
+        {
+            let raw_args = strip_annotations(raw);
+            let valid_arity = if *kind == "SubDataPropertyOf" {
+                raw_args.len() == 2
+            } else {
+                raw_args.len() >= 2
+            };
+            if !valid_arity {
+                walk.bail = true;
+                continue;
+            }
+            let mut members = Vec::with_capacity(raw_args.len());
+            for a in raw_args {
+                let Some(iri) = a.as_atom().and_then(|t| walk.names.full(t)) else {
+                    walk.bail = true;
+                    break;
+                };
+                members.push(iri);
+            }
+            if walk.bail {
+                continue;
+            }
+            match *kind {
+                "SubDataPropertyOf" => {
+                    // Every data property is below the top data property.
+                    if members[1] != TOP_DATA_PROPERTY {
+                        linked.push((members[0].clone(), members[1].clone()));
+                        above.entry(members[0].clone()).or_default().push(members[1].clone());
+                        rbox_undirected
+                            .entry(members[0].clone())
+                            .or_default()
+                            .push(members[1].clone());
+                        rbox_undirected
+                            .entry(members[1].clone())
+                            .or_default()
+                            .push(members[0].clone());
+                    }
+                }
+                "EquivalentDataProperties" => {
+                    for pair in members.windows(2) {
+                        linked.push((pair[0].clone(), pair[1].clone()));
+                        above.entry(pair[0].clone()).or_default().push(pair[1].clone());
+                        above.entry(pair[1].clone()).or_default().push(pair[0].clone());
+                        rbox_undirected.entry(pair[0].clone()).or_default().push(pair[1].clone());
+                        rbox_undirected.entry(pair[1].clone()).or_default().push(pair[0].clone());
+                    }
+                }
+                "DisjointDataProperties" => {
+                    // OWL 2 §9.3.3 set semantics: duplicate operands collapse.
+                    let unique: BTreeSet<String> = members.into_iter().collect();
+                    if unique.len() >= 2 {
+                        disjoint_props.extend(unique.iter().cloned());
+                        let uniq_vec: Vec<String> = unique.into_iter().collect();
+                        for pair in uniq_vec.windows(2) {
+                            linked.push((pair[0].clone(), pair[1].clone()));
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         let Node::List(kind @ ("DataPropertyAssertion" | "NegativeDataPropertyAssertion"), raw) = axiom else { continue };
         let args = strip_annotations(raw);
+        if *kind == "NegativeDataPropertyAssertion" {
+            if let Some(prop_iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
+                neg_any_props.insert(prop_iri);
+            } else {
+                walk.bail = true;
+            }
+        }
         if reads_values { walk.fix(args.first()); continue; }
         let (Some(property), Some(individual)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
             else { walk.fix(args.first()); continue };
-        let Some((literal, used)) = glue_literal(&args, 2) else { walk.fix(args.first()); continue };
+        let Some(prop_iri) = walk.names.full(property) else { walk.bail = true; continue };
+        let Some((raw_lit, used)) = glue_literal(&args, 2) else { walk.fix(args.first()); continue };
         if args.len() != 2 + used { walk.fix(args.first()); continue; }
-        let Some(close) = literal.rfind('"') else { walk.fix(args.first()); continue };
-        let Some(datatype) = literal[close + 1..].strip_prefix("^^") else { walk.fix(args.first()); continue };
-        let Some(iri) = walk.names.full(datatype) else { walk.fix(args.first()); continue };
-        if owl2_datatype(&iri) || walk.defined.contains(&iri) { walk.fix(args.first()); continue; }
-        let start = walk.offset(kind);
-        let Some(end) = walk.list_end(start, kind) else { walk.fix(args.first()); continue };
-        values += 1;
-        value_types.insert(datatype.to_string());
-        if literal_uses.get(&literal).copied().unwrap_or(0) > 1 { shared += 1; }
-        let replacement = if *kind == "DataPropertyAssertion" {
-            format!("ClassAssertion(DataSomeValuesFrom({property} rdfs:Literal) {individual})")
-        } else {
-            String::new()
+        let Some((resolved_lit, raw_datatype)) =
+            unknown_literal_key(&raw_lit, &walk.names, &walk.defined, &mut walk.bail)
+        else {
+            walk.fix(args.first());
+            continue;
         };
-        edits.push((start, end, replacement));
+        let start = walk.offset(kind);
+        let Some(end) = walk.list_end(start, kind) else { walk.bail = true; continue };
+        candidates.push(UnknownAssertion {
+            is_pos: *kind == "DataPropertyAssertion",
+            start,
+            end,
+            property,
+            prop_iri,
+            individual,
+            resolved_lit,
+            raw_datatype,
+        });
     }
     if walk.bail {
         return None;
@@ -582,6 +846,227 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
     for occurrence in &walk.occurrences {
         *all_weakening.entry(occurrence.iri.as_str()).or_insert(true) &= occurrence.weakening;
+    }
+    // Evaluate the conservative AST gate (Rules A, B, C, D) on candidate
+    // unknown-datatype assertions before rewriting or relaxing ranges.
+    if !candidates.is_empty() {
+        fn upward_closure<'a>(
+            starts: impl IntoIterator<Item = &'a str>,
+            above: &BTreeMap<String, Vec<String>>,
+        ) -> BTreeSet<String> {
+            let mut seen: BTreeSet<String> = BTreeSet::new();
+            let mut stack: Vec<String> = Vec::new();
+            for p in starts {
+                if seen.insert(p.to_string()) {
+                    stack.push(p.to_string());
+                }
+            }
+            while let Some(cur) = stack.pop() {
+                for sup in above.get(&cur).into_iter().flatten() {
+                    if seen.insert(sup.clone()) {
+                        stack.push(sup.clone());
+                    }
+                }
+            }
+            seen
+        }
+        fn usable_core(
+            u: &RangeUse,
+            all_weakening: &BTreeMap<&str, bool>,
+            infinite_only: bool,
+        ) -> Option<BTreeSet<&'static str>> {
+            if !u.weakening
+                || !u
+                    .unknown
+                    .iter()
+                    .all(|d| all_weakening.get(d.as_str()).copied().unwrap_or(false))
+            {
+                return None;
+            }
+            let core = u.core.as_ref()?;
+            if infinite_only {
+                Some(core.iter().copied().filter(|name| is_infinite_local(name)).collect())
+            } else {
+                Some(core.clone())
+            }
+        }
+        let top_super_props = upward_closure([TOP_DATA_PROPERTY], &above);
+        let mut uses_by_prop: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (i, u) in walk.uses.iter().enumerate() {
+            uses_by_prop.entry(u.property.as_str()).or_default().push(i);
+        }
+        struct LitInfo {
+            pos_props: BTreeSet<String>,
+            neg_props: BTreeSet<String>,
+        }
+        let mut lit_info: BTreeMap<&str, LitInfo> = BTreeMap::new();
+        let mut prop_to_lits: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for c in &candidates {
+            let entry = lit_info.entry(c.resolved_lit.as_str()).or_insert_with(|| LitInfo {
+                pos_props: BTreeSet::new(),
+                neg_props: BTreeSet::new(),
+            });
+            if c.is_pos {
+                entry.pos_props.insert(c.prop_iri.clone());
+            } else {
+                entry.neg_props.insert(c.prop_iri.clone());
+            }
+            prop_to_lits
+                .entry(c.prop_iri.as_str())
+                .or_default()
+                .insert(c.resolved_lit.as_str());
+        }
+        let mut can_rewrite: BTreeSet<&str> = BTreeSet::new();
+        for (&lit, info) in &lit_info {
+            let other = other_uses.get(lit).copied().unwrap_or(0);
+            if other > 0 {
+                continue;
+            }
+            if info.neg_props.iter().any(|p| top_super_props.contains(p)) {
+                continue;
+            }
+            let total = total_uses.get(lit).copied().unwrap_or(0);
+            // Rule A (single occurrence) and Rule B (pure negative).
+            if total == 1 || info.pos_props.is_empty() {
+                can_rewrite.insert(lit);
+                continue;
+            }
+            // Rule C (shared-positive non-counting with common infinite range).
+            let supers = upward_closure(info.pos_props.iter().map(String::as_str), &above);
+            let props_ok = supers.iter().all(|q| {
+                !info.neg_props.contains(q)
+                    && !top_super_props.contains(q)
+                    && q != BOTTOM_DATA_PROPERTY
+                    && !disjoint_props.contains(q)
+                    && !walk.counted.contains(q)
+                    && !walk.has_value_or_nary.contains(q)
+            });
+            if props_ok {
+                let mut common = Some(everything_infinite());
+                'ranges_c: for q in &supers {
+                    for &idx in uses_by_prop.get(q.as_str()).into_iter().flatten() {
+                        common = match (
+                            common.take(),
+                            usable_core(&walk.uses[idx], &all_weakening, true),
+                        ) {
+                            (Some(have), Some(c)) => Some(have.intersection(&c).copied().collect()),
+                            _ => None,
+                        };
+                        if common.as_ref().is_none_or(BTreeSet::is_empty) {
+                            break 'ranges_c;
+                        }
+                    }
+                }
+                if common.is_some_and(|c| !c.is_empty()) {
+                    can_rewrite.insert(lit);
+                }
+            }
+        }
+        // Rule D (pure-free functional 1-value collapse) on remaining shared-positive
+        // literals whose bipartite RBox+literal component has no OWL 2 values,
+        // negatives, disjointness, or non-functional counting.
+        let mut rule_d_visited: BTreeSet<&str> = BTreeSet::new();
+        for (&lit, info) in &lit_info {
+            if can_rewrite.contains(lit)
+                || rule_d_visited.contains(lit)
+                || other_uses.get(lit).copied().unwrap_or(0) > 0
+                || !info.neg_props.is_empty()
+                || info.pos_props.is_empty()
+            {
+                continue;
+            }
+            let mut comp_lits: BTreeSet<&str> = BTreeSet::from([lit]);
+            let mut comp_props: BTreeSet<&str> = BTreeSet::new();
+            let mut lit_queue: Vec<&str> = vec![lit];
+            let mut prop_queue: Vec<&str> = Vec::new();
+            while !lit_queue.is_empty() || !prop_queue.is_empty() {
+                while let Some(l) = lit_queue.pop() {
+                    if let Some(li) = lit_info.get(l) {
+                        for p in li.pos_props.iter().chain(li.neg_props.iter()) {
+                            if comp_props.insert(p.as_str()) {
+                                prop_queue.push(p.as_str());
+                            }
+                        }
+                    }
+                }
+                while let Some(p) = prop_queue.pop() {
+                    for nbr in rbox_undirected.get(p).into_iter().flatten() {
+                        if comp_props.insert(nbr.as_str()) {
+                            prop_queue.push(nbr.as_str());
+                        }
+                    }
+                    for &l2 in prop_to_lits.get(p).into_iter().flatten() {
+                        if comp_lits.insert(l2) {
+                            lit_queue.push(l2);
+                        }
+                    }
+                }
+            }
+            rule_d_visited.extend(comp_lits.iter().copied());
+            let lits_ok = comp_lits.iter().all(|&l| {
+                other_uses.get(l).copied().unwrap_or(0) == 0
+                    && lit_info.get(l).is_some_and(|li| li.neg_props.is_empty())
+            });
+            let props_ok = lits_ok
+                && comp_props.iter().all(|&q| {
+                    !top_super_props.contains(q)
+                        && q != BOTTOM_DATA_PROPERTY
+                        && !disjoint_props.contains(q)
+                        && !walk.non_func_counted.contains(q)
+                        && !walk.fixed.contains(q)
+                        && !neg_any_props.contains(q)
+                });
+            if props_ok {
+                let mut common = Some(everything());
+                'ranges_d: for &q in &comp_props {
+                    for &idx in uses_by_prop.get(q).into_iter().flatten() {
+                        common = match (
+                            common.take(),
+                            usable_core(&walk.uses[idx], &all_weakening, false),
+                        ) {
+                            (Some(have), Some(c)) => Some(have.intersection(&c).copied().collect()),
+                            _ => None,
+                        };
+                        if common.as_ref().is_none_or(BTreeSet::is_empty) {
+                            break 'ranges_d;
+                        }
+                    }
+                }
+                if common.is_some_and(|c| !c.is_empty()) {
+                    can_rewrite.extend(comp_lits);
+                }
+            }
+        }
+        for c in &candidates {
+            if can_rewrite.contains(c.resolved_lit.as_str()) {
+                values += 1;
+                value_types.insert(c.raw_datatype.clone());
+                if total_uses.get(&c.resolved_lit).copied().unwrap_or(0) > 1 {
+                    shared += 1;
+                }
+                let replacement = if c.is_pos {
+                    format!(
+                        "ClassAssertion(DataSomeValuesFrom({} rdfs:Literal) {})",
+                        c.property, c.individual
+                    )
+                } else if !c.individual.starts_with("_:") {
+                    if let Some(ind_iri) = walk.names.full(c.individual) {
+                        if declared_individuals.insert(ind_iri) {
+                            format!("Declaration(NamedIndividual({}))", c.individual)
+                        } else {
+                            String::new()
+                        }
+                    } else {
+                        String::new()
+                    }
+                } else {
+                    String::new()
+                };
+                edits.push((c.start, c.end, replacement));
+            } else {
+                walk.fixed.insert(c.prop_iri.clone());
+            }
+        }
     }
     let mut ranges = 0usize;
     for occurrence in &walk.occurrences {
@@ -593,7 +1078,6 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     // Ranges that cannot matter, per linked set of data properties.
     let mut relaxed = 0usize;
     if !reads_values && walk.demand < 30_000 {
-        const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
         let mut group: BTreeMap<String, String> = BTreeMap::new();
         fn find(group: &mut BTreeMap<String, String>, name: &str) -> String {
             let parent = group.entry(name.to_string()).or_insert_with(|| name.to_string()).clone();
@@ -602,8 +1086,10 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             group.insert(name.to_string(), root.clone());
             root
         }
-        let top_involved = linked.iter().any(|(a, b)| a == TOP || b == TOP)
-            || walk.uses.iter().any(|u| u.property == TOP) || walk.fixed.contains(TOP) || walk.counted.contains(TOP);
+        let top_involved = linked.iter().any(|(a, b)| a == TOP_DATA_PROPERTY || b == TOP_DATA_PROPERTY)
+            || walk.uses.iter().any(|u| u.property == TOP_DATA_PROPERTY)
+            || walk.fixed.contains(TOP_DATA_PROPERTY)
+            || walk.counted.contains(TOP_DATA_PROPERTY);
         if !top_involved {
             for (a, b) in &linked {
                 let (ra, rb) = (find(&mut group, a), find(&mut group, b));
@@ -875,5 +1361,191 @@ mod tests {
             let (out, _) = rewritten(source);
             assert!(out.is_none(), "must not relax {source}: {out:?}");
         }
+    }
+
+    fn rewritten_owl(body: &str) -> (Option<String>, Vec<String>) {
+        let mut notes = Vec::new();
+        let out = encode(
+            &format!(
+                "Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+                 Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) \
+                 Prefix(owl:=<http://www.w3.org/2002/07/owl#>) Ontology(<urn:t> {body})"
+            ),
+            &mut notes,
+        );
+        (out, notes)
+    }
+
+    #[test]
+    fn conservative_gate_blocks_unsound_shared_and_top_unknown_literals() {
+        for source in [
+            // a58 OLDER #2a (spelling mismatch) & #2b (same spelling)
+            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)",
+            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)",
+            // Positive on sub-property, negative on super-property
+            "SubDataPropertyOf(:r :p) DataPropertyAssertion(:r :a \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // DisjointDataProperties (distinct operands)
+            "DisjointDataProperties(:p :q) DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)",
+            // Occurrence outside assertions (DataHasValue, DataOneOf)
+            "DataPropertyAssertion(:p :a \"v\"^^:myDt) \
+             ClassAssertion(ObjectComplementOf(DataHasValue(:p \"v\"^^<urn:t#myDt>)) :a)",
+            "DataPropertyAssertion(:p :a \"v\"^^:myDt) \
+             DataPropertyRange(:q DataOneOf(\"v\"^^:myDt))",
+            // Negative assertion on owl:topDataProperty or super-property of it (even unique)
+            "NegativeDataPropertyAssertion(owl:topDataProperty :a \"2020-01-01\"^^xsd:date)",
+            "SubDataPropertyOf(owl:topDataProperty :p) \
+             NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)",
+            // Shared positive on owl:bottomDataProperty / sub-property of it
+            "SubDataPropertyOf(:p owl:bottomDataProperty) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // a65 OLDER #1: singleton DataOneOf / DataAllValuesFrom / singleton facet
+            "DataPropertyRange(:p DataOneOf(\"1\"^^xsd:integer)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:q :b \"1\"^^xsd:integer)",
+            "DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive \"1\"^^xsd:integer xsd:maxInclusive \"1\"^^xsd:integer)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
+            // a65 OLDER #2: union-oneof intersection with string on :p + DataOneOf on :q
+            "DataPropertyRange(:p DataUnionOf(xsd:integer DataOneOf(\"foo\"^^xsd:string))) \
+             DataPropertyRange(:p xsd:string) DataPropertyRange(:q DataOneOf(\"bar\"^^xsd:string)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
+            // a65 OLDER #3: negated DataMinCardinality(2) / SubClassOf(DataMinCardinality(2) Nothing)
+            "ClassAssertion(ObjectComplementOf(DataMinCardinality(2 :p rdfs:Literal)) :a) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :a \"1\"^^xsd:integer) \
+             DataPropertyAssertion(:p :b \"2\"^^xsd:integer)",
+            "SubClassOf(DataMinCardinality(2 :p rdfs:Literal) owl:Nothing) \
+             DataPropertyAssertion(:p :a \"v1\"^^:myDt) DataPropertyAssertion(:p :a \"v2\"^^:myDt) \
+             DataPropertyAssertion(:q :b \"v1\"^^:myDt) NegativeDataPropertyAssertion(:q :b \"v2\"^^:myDt)",
+            // Cross-property disjoint ranges
+            "DataPropertyRange(:p xsd:integer) DataPropertyRange(:q xsd:string) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
+            // Functional equating with OWL 2 literals (r4_func_free_cx)
+            "FunctionalDataProperty(:p) FunctionalDataProperty(:q) \
+             DataPropertyAssertion(:p :a \"v\"^^:myDt) DataPropertyAssertion(:p :a \"1\"^^xsd:integer) \
+             DataPropertyAssertion(:q :b \"v\"^^:myDt) DataPropertyAssertion(:q :b \"2\"^^xsd:integer)",
+            // Functional equating two unknown literals into pos/neg clash
+            "FunctionalDataProperty(:p) \
+             DataPropertyAssertion(:p :a \"v1\"^^:myDt) DataPropertyAssertion(:p :a \"v2\"^^:myDt) \
+             DataPropertyAssertion(:q :b \"v1\"^^:myDt) NegativeDataPropertyAssertion(:q :b \"v2\"^^:myDt)",
+            // Finite datatype (xsd:short) with shared literal + negative OWL 2 assertion
+            "DataPropertyRange(:p xsd:short) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:p :a \"0\"^^xsd:short)",
+            // DataHasValue on property of shared literal
+            "SubClassOf(DataHasValue(:p \"1\"^^xsd:integer) :C) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // Non-weakening range on property of shared literal
+            "DataPropertyRange(:p xsd:integer) SubClassOf(DataSomeValuesFrom(:p xsd:integer) :A) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // Rule D rejects functional component when a sub-property has OWL 2 assertion
+            "FunctionalDataProperty(:p) SubDataPropertyOf(:sub :p) \
+             DataPropertyAssertion(:sub :a \"1\"^^xsd:integer) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // Rule D rejects functional component when ranges across linked literals clash
+            "FunctionalDataProperty(:p) FunctionalDataProperty(:q) \
+             DataPropertyRange(:p xsd:integer) DataPropertyRange(:q xsd:string) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
+            // Rule D rejects pure-unknown component with DataMinCardinality(2) or DataMaxCardinality(0)
+            "ClassAssertion(DataMinCardinality(2 :p rdfs:Literal) :a) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            "ClassAssertion(DataMaxCardinality(0 :p rdfs:Literal) :a) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+        ] {
+            let (out, notes) = rewritten_owl(source);
+            assert!(
+                out.is_none(),
+                "conservative gate must leave unsound/hazardous input untouched:\n  source={source}\n  out={out:?}\n  notes={notes:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn conservative_gate_rewrites_provably_exact_shapes_identically_to_base() {
+        // Rule A: distinct single-occurrence unknown literals even under FunctionalDataProperty + OWL 2 literal
+        let (out, notes) = rewritten_owl(
+            "FunctionalDataProperty(:p) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-02\"^^xsd:date) \
+             DataPropertyAssertion(:p :c \"1\"^^xsd:integer)",
+        );
+        let out = out.expect("single-use literals must rewrite under Rule A");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :a)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p rdfs:Literal) :b)"), "{out}");
+        assert!(out.contains("DataPropertyAssertion(:p :c \"1\"^^xsd:integer)"), "{out}");
+        assert_eq!(notes.len(), 1);
+        assert!(!notes[0].contains("share"), "{notes:?}");
+
+        // Rule B: pure negative shared assertions with declared individuals -> empty replacement, base share note
+        let (out, notes) = rewritten_owl(
+            "Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+             NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+        );
+        let out = out.expect("pure-negative shared literals must rewrite under Rule B");
+        assert!(!out.contains("NegativeDataPropertyAssertion"), "{out}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+
+        // Rule B / A: undeclared named individual preserved on dropped negative assertion, blank node not declared
+        let (out, _) = rewritten_owl(
+            "NegativeDataPropertyAssertion(:p :undecl \"x\"^^:myDt) \
+             NegativeDataPropertyAssertion(:p _:b1 \"y\"^^:myDt)",
+        );
+        let out = out.expect("single-use negatives must rewrite");
+        assert!(out.contains("Declaration(NamedIndividual(:undecl))"), "{out}");
+        assert!(!out.contains("Declaration(NamedIndividual(_:b1))"), "{out}");
+
+        // Rule C: shared positive on non-counting property with infinite range (and vacuous DisjointDP)
+        for source in [
+            "DataPropertyRange(:p xsd:string) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            "DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            "DisjointDataProperties(:p <urn:t#p>) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            "Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             NegativeDataPropertyAssertion(:q :b \"2020-01-01\"^^xsd:date)",
+            "SubDataPropertyOf(:p :date) DataPropertyRange(:p rdfs:Literal) DataPropertyRange(:date rdfs:Literal) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+        ] {
+            let (out, notes) = rewritten_owl(source);
+            let out = out.unwrap_or_else(|| panic!("Rule C must rewrite {source}"));
+            assert!(!out.contains("2020-01-01"), "{source}: {out}");
+            assert!(notes[0].contains("2 of them share"), "{source}: {notes:?}");
+        }
+
+        // Rule D: pure-free functional 1-value collapse (r4_func_free_cons shape)
+        let (out, notes) = rewritten_owl(
+            "FunctionalDataProperty(:f) DataPropertyRange(:f xsd:date) \
+             DataPropertyAssertion(:f :a \"2008-03-26\"^^xsd:date) \
+             DataPropertyAssertion(:f :b \"2008-03-26\"^^xsd:date) \
+             DataPropertyAssertion(:f :a \"2008-03-27\"^^xsd:date)",
+        );
+        let out = out.expect("Rule D must rewrite pure-free functional component");
+        assert!(!out.contains("xsd:date"), "{out}");
+        assert!(out.contains("DataPropertyRange(:f rdfs:Literal)"), "{out}");
+        assert!(notes[0].contains("read 3 data property assertion(s)"), "{notes:?}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
     }
 }
