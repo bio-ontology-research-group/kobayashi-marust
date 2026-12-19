@@ -2099,3 +2099,241 @@ Ontology(<http://example.org/a65>
     let v_b01a = parse_json(&out_b01a, "a66_ruleA_b01a");
     assert_eq!(v_b01a["consistent"].as_bool(), Some(true), "{v_b01a}");
 }
+
+/// Agent a66 round-2 regression (a67 blockers B1, B2 and minor M2):
+/// removing textual `.replace("rdfs:Literal", rdfs)` and raw `text.contains`
+/// keeps `"rdfs:Literal"^^xsd:string`, `# <rdfs:Literal>`, and full IRIs
+/// containing `rdfs:Literal` verbatim across all modes.
+#[test]
+fn a66_r2_rdfs_literal_substrings_and_full_iris() {
+    let exact_cases: &[(&str, &str, bool, &[&str])] = &[
+        (
+            "a67_b01a",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b01a>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string)))
+  DataPropertyAssertion(:p :a "rdfs:Literal"^^xsd:string)
+)"#,
+            true,
+            &[],
+        ),
+        (
+            "a67_b01b",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b01b>
+  # Note: mentions <rdfs:Literal> in a comment!
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string)))
+  DataPropertyAssertion(:p :a "rdfs:Literal"^^xsd:string)
+)"#,
+            true,
+            &[],
+        ),
+        (
+            "a67_b01c",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b01c>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string)))
+  DataPropertyAssertion(:p :a "<http://www.w3.org/2000/01/rdf-schema#Literal>"^^xsd:string)
+)"#,
+            false,
+            &[],
+        ),
+        (
+            "a67_b01d",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b01d>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:p))
+  SubClassOf(:B DataAllValuesFrom(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string))))
+  SubClassOf(:B DataHasValue(:p "rdfs:Literal"^^xsd:string))
+)"#,
+            true,
+            &[],
+        ),
+        (
+            "a67_b01e",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b01e>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(Class(:B))
+  Declaration(DataProperty(:p))
+  SubClassOf(:B DataAllValuesFrom(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string))))
+  SubClassOf(:B DataHasValue(:p "<http://www.w3.org/2000/01/rdf-schema#Literal>"^^xsd:string))
+)"#,
+            true,
+            &[":B"],
+        ),
+        (
+            "a67_omitted_rdfs_and_custom_xsd_union",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(myxsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/myxsd>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:p DataUnionOf(myxsd:integer myxsd:int DataOneOf("rdfs:Literal"^^myxsd:string)))
+  DataPropertyAssertion(:p :a "rdfs:Literal"^^myxsd:string)
+)"#,
+            true,
+            &[],
+        ),
+        (
+            "a67_prefix_aliased_verbatim_rdfs_literal",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(a:=<rdfs:>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/aliased_verbatim>
+  Declaration(Class(a:Literal))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf("rdfs:Literal"^^xsd:string)))
+  DataPropertyAssertion(:p :a "rdfs:Literal"^^xsd:string)
+)"#,
+            true,
+            &[],
+        ),
+    ];
+
+    let all_modes: &[(&str, &[&str])] = &[
+        ("len_cls", &["--lenient", "--unknown-datatypes=free"]),
+        ("free_cls", &["--unknown-datatypes=free"]),
+        ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"]),
+        ("len_vals", &["--lenient", "--unknown-datatypes=free", "--realize", "--values"]),
+    ];
+
+    for &(cname, ofn, exp_cons, exp_unsat) in exact_cases {
+        for &(mname, args) in all_modes {
+            let label = format!("{cname}_{mname}");
+            let out = run_km_classify(&label, ofn, args, 20);
+            assert!(
+                out.status.success(),
+                "{label} failed: status={:?} stderr={}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let (cons, unsat, _) = normalized_answer(&out, &label);
+            assert_eq!(cons, exp_cons, "{label} wrong consistency");
+            let expected: BTreeSet<String> = exp_unsat.iter().map(|s| (*s).to_string()).collect();
+            assert_eq!(unsat, expected, "{label} wrong unsat");
+        }
+    }
+
+    // B2a, B2b, and full-IRI property containing `rdfs:Literal` (both comment
+    // and logical <rdfs:Literal> triggers): must answer exact truth in lenient
+    // mode (never rc=2 parse error) and exact truth or rc=3 in all other modes.
+    let b2_cases: &[(&str, &str, bool)] = &[
+        (
+            "a67_b02a_comment",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b02a>
+  # comment <rdfs:Literal>
+  Declaration(DataProperty(:p))
+  NegativeDataPropertyAssertion(:p <http://example.org/rdfs:Literal> "2020-01-01"^^xsd:date)
+)"#,
+            true,
+        ),
+        (
+            "a67_b02a_decl",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b02ad>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(DataProperty(:p))
+  NegativeDataPropertyAssertion(:p <http://example.org/rdfs:Literal> "2020-01-01"^^xsd:date)
+)"#,
+            true,
+        ),
+        (
+            "a67_b02b_ind",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b02b>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(Class(:C))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(<http://example.org/rdfs:Literal>))
+  SubClassOf(DataSomeValuesFrom(:p rdfs:Literal) :C)
+  ClassAssertion(ObjectComplementOf(:C) <http://example.org/rdfs:Literal>)
+  DataPropertyAssertion(:p <http://example.org/rdfs:Literal> "2020-01-01"^^xsd:date)
+)"#,
+            false,
+        ),
+        (
+            "a67_b02c_prop",
+            r#"Prefix(:=<http://example.org/a67#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a67/b02c>
+  Declaration(Class(<rdfs:Literal>))
+  Declaration(Class(:C))
+  Declaration(DataProperty(<http://example.org/rdfs:Literal>))
+  Declaration(NamedIndividual(:a))
+  SubClassOf(DataSomeValuesFrom(<http://example.org/rdfs:Literal> rdfs:Literal) :C)
+  ClassAssertion(ObjectComplementOf(:C) :a)
+  DataPropertyAssertion(<http://example.org/rdfs:Literal> :a "2020-01-01"^^xsd:date)
+)"#,
+            false,
+        ),
+    ];
+
+    for &(cname, ofn, exp_cons) in b2_cases {
+        for &(mname, args) in all_modes {
+            let label = format!("{cname}_{mname}");
+            let out = run_km_classify(&label, ofn, args, 20);
+            if out.status.success() {
+                let v = parse_json(&out, &label);
+                assert_eq!(v["consistent"].as_bool(), Some(exp_cons), "{label}: {v}");
+                assert!(v["approximate"].is_null(), "{label}: {v}");
+            } else {
+                assert!(
+                    mname != "len_cls" && out.status.code() == Some(3),
+                    "{label} unexpected failure: status={:?} stderr={}",
+                    out.status,
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+        }
+    }
+}

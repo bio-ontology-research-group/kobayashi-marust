@@ -842,6 +842,73 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     if walk.bail {
         return None;
     }
+    // `rdfs:` must map to its standard meaning and must not collide with a
+    // logical IRI resolving to verbatim `rdfs:Literal` (e.g. `<rdfs:Literal>`).
+    fn token_resolves_to_verbatim_rdfs_literal(
+        token: &str,
+        prefixes: &BTreeMap<String, String>,
+    ) -> bool {
+        let body = token.strip_prefix("^^").unwrap_or(token);
+        if let Some(iri) = body.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+            return iri == "rdfs:Literal";
+        }
+        if body.is_empty() || body.starts_with(['"', '@']) || body.starts_with("_:") {
+            return false;
+        }
+        if let Some((prefix, local)) = body.split_once(':') {
+            if !local.starts_with('=') && !local.starts_with("//") {
+                if let Some(base) = prefixes.get(prefix) {
+                    return "rdfs:Literal".strip_prefix(base.as_str()) == Some(local);
+                }
+            }
+        }
+        false
+    }
+    fn has_verbatim_rdfs_literal(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> bool {
+        match node {
+            Node::Atom(token) => token_resolves_to_verbatim_rdfs_literal(token, prefixes),
+            Node::List("Declaration", raw) => {
+                let args = strip_annotations(raw);
+                if matches!(args.first(), Some(Node::List("AnnotationProperty", _))) {
+                    return false;
+                }
+                args.into_iter()
+                    .any(|arg| has_verbatim_rdfs_literal(arg, prefixes))
+            }
+            Node::List(kind, raw) => {
+                if matches!(
+                    *kind,
+                    "Annotation"
+                        | "AnnotationAssertion"
+                        | "SubAnnotationPropertyOf"
+                        | "AnnotationPropertyDomain"
+                        | "AnnotationPropertyRange"
+                        | "Import"
+                ) {
+                    return false;
+                }
+                strip_annotations(raw)
+                    .into_iter()
+                    .any(|arg| has_verbatim_rdfs_literal(arg, prefixes))
+            }
+        }
+    }
+    let mut rdfs_cache: Option<&'static str> = None;
+    let resolve_rdfs = |cache: &mut Option<&'static str>,
+                        axioms: &[Node<'_>],
+                        prefixes: &BTreeMap<String, String>|
+     -> &'static str {
+        *cache.get_or_insert_with(|| match prefixes.get("rdfs").map(String::as_str) {
+            Some("http://www.w3.org/2000/01/rdf-schema#")
+                if !axioms
+                    .iter()
+                    .any(|ax| has_verbatim_rdfs_literal(ax, prefixes)) =>
+            {
+                "rdfs:Literal"
+            }
+            _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
+        })
+    };
     // A datatype is replaced only when all its range occurrences weaken.
     let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
     for occurrence in &walk.occurrences {
@@ -1045,8 +1112,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
                     shared += 1;
                 }
                 let replacement = if c.is_pos {
+                    let rdfs = resolve_rdfs(&mut rdfs_cache, &axioms, &walk.names.prefixes);
                     format!(
-                        "ClassAssertion(DataSomeValuesFrom({} rdfs:Literal) {})",
+                        "ClassAssertion(DataSomeValuesFrom({} {rdfs}) {})",
                         c.property, c.individual
                     )
                 } else if !c.individual.starts_with("_:") {
@@ -1071,7 +1139,8 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut ranges = 0usize;
     for occurrence in &walk.occurrences {
         if all_weakening[occurrence.iri.as_str()] {
-            edits.push((occurrence.start, occurrence.end, "rdfs:Literal".to_string()));
+            let rdfs = resolve_rdfs(&mut rdfs_cache, &axioms, &walk.names.prefixes);
+            edits.push((occurrence.start, occurrence.end, rdfs.to_string()));
             ranges += 1;
         }
     }
@@ -1155,8 +1224,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
                 let root = find(&mut group, &walk.uses[i].property);
                 if state.get(&root).is_some_and(|common| common.as_ref().is_some_and(|c| !c.is_empty())) {
                     let already = &text[walk.uses[i].start..walk.uses[i].end];
-                    if walk.names.full(already).as_deref() == Some("http://www.w3.org/2000/01/rdf-schema#Literal") { continue; }
-                    edits.push((walk.uses[i].start, walk.uses[i].end, "rdfs:Literal".to_string()));
+                    if walk.names.full(already).as_deref() == Some(RDFS_LITERAL) { continue; }
+                    let rdfs = resolve_rdfs(&mut rdfs_cache, &axioms, &walk.names.prefixes);
+                    edits.push((walk.uses[i].start, walk.uses[i].end, rdfs.to_string()));
                     relaxed += 1;
                 }
             }
@@ -1165,21 +1235,31 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
     if edits.is_empty() { return None; }
-    // `rdfs:` must map to its standard meaning and must not collide with a
-    // verbatim full IRI `<rdfs:Literal>` in the document.
-    let rdfs = match walk.names.prefixes.get("rdfs").map(String::as_str) {
-        Some("http://www.w3.org/2000/01/rdf-schema#") if !text.contains("<rdfs:Literal>") => {
-            "rdfs:Literal"
-        }
-        _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
-    };
     edits.sort();
+    let is_atom_byte = |b: u8| {
+        !matches!(
+            b,
+            b' ' | b'\t' | b'\n' | b'\r' | b'(' | b')' | b'<' | b'>' | b'"' | b'#' | b'=' | b'^'
+        )
+    };
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     for (start, end, replacement) in edits {
         if start < copied { continue; }
         out.push_str(&text[copied..start]);
-        out.push_str(&replacement.replace("rdfs:Literal", rdfs));
+        if !replacement.is_empty() {
+            if out.as_bytes().last().copied().is_some_and(is_atom_byte)
+                && replacement.as_bytes().first().copied().is_some_and(is_atom_byte)
+            {
+                out.push(' ');
+            }
+            out.push_str(&replacement);
+            if replacement.as_bytes().last().copied().is_some_and(is_atom_byte)
+                && text.as_bytes().get(end).copied().is_some_and(is_atom_byte)
+            {
+                out.push(' ');
+            }
+        }
         copied = end;
     }
     out.push_str(&text[copied..]);
@@ -1450,6 +1530,11 @@ mod tests {
             "DataPropertyRange(:p xsd:integer) SubClassOf(DataSomeValuesFrom(:p xsd:integer) :A) \
              DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
              DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
+            // Non-weakening unknown datatype range on property of shared literal (kills MA09):
+            // `:u` appears in a non-weakening position elsewhere so it stays unrewritten.
+            "DataPropertyRange(:p :u) SubClassOf(DataSomeValuesFrom(:q :u) :C) \
+             DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)",
             // Rule D rejects functional component when a sub-property has OWL 2 assertion
             "FunctionalDataProperty(:p) SubDataPropertyOf(:sub :p) \
              DataPropertyAssertion(:sub :a \"1\"^^xsd:integer) \
@@ -1547,5 +1632,125 @@ mod tests {
         assert!(out.contains("DataPropertyRange(:f rdfs:Literal)"), "{out}");
         assert!(notes[0].contains("read 3 data property assertion(s)"), "{notes:?}");
         assert!(notes[0].contains("2 of them share"), "{notes:?}");
+    }
+
+    #[test]
+    fn verbatim_source_slices_and_rdfs_literal_substrings_are_not_corrupted() {
+        // B1: DataUnionOf reduction must preserve "rdfs:Literal"^^xsd:string verbatim
+        // even when <rdfs:Literal> is a declared logical class or rdfs: is rebound.
+        let (out, _) = rewritten_owl(
+            "Declaration(Class(<rdfs:Literal>)) \
+             DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf(\"rdfs:Literal\"^^xsd:string))) \
+             DataPropertyAssertion(:p :a \"rdfs:Literal\"^^xsd:string)",
+        );
+        let out = out.expect("DataUnionOf must still reduce xsd:int");
+        assert!(
+            out.contains("DataUnionOf(xsd:integer DataOneOf(\"rdfs:Literal\"^^xsd:string))"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("\"<http://www.w3.org/2000/01/rdf-schema#Literal>\""),
+            "{out}"
+        );
+
+        // Rebound rdfs: prefix uses full IRI only at synthesized sites, never inside DataUnionOf literals
+        // or rebound rdfs:Literal individuals (G13 rm=0).
+        let mut notes = Vec::new();
+        let rebound = encode(
+            "Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+             Prefix(rdfs:=<http://example.org/rebound#>) Ontology(<urn:t> \
+             Declaration(NamedIndividual(rdfs:Literal)) \
+             DataPropertyRange(:p DataUnionOf(xsd:integer xsd:int DataOneOf(\"rdfs:Literal\"^^xsd:string))) \
+             DataPropertyAssertion(:p :a \"rdfs:Literal\"^^xsd:string) \
+             DataPropertyAssertion(:q rdfs:Literal \"2020-01-01\"^^xsd:date))",
+            &mut notes,
+        )
+        .expect("rebound rdfs must rewrite");
+        assert!(
+            rebound.contains("DataUnionOf(xsd:integer DataOneOf(\"rdfs:Literal\"^^xsd:string))"),
+            "{rebound}"
+        );
+        assert!(
+            rebound.contains(
+                "ClassAssertion(DataSomeValuesFrom(:q <http://www.w3.org/2000/01/rdf-schema#Literal>) rdfs:Literal)"
+            ),
+            "{rebound}"
+        );
+
+        // B2: full IRIs containing `rdfs:Literal` in property or individual positions
+        // must never be corrupted, even when <rdfs:Literal> is declared in the document.
+        let (out, _) = rewritten_owl(
+            "Declaration(Class(<rdfs:Literal>)) \
+             NegativeDataPropertyAssertion(:p <http://example.org/rdfs:Literal> \"2020-01-01\"^^xsd:date) \
+             DataPropertyAssertion(<http://example.org/prop/rdfs:Literal> <http://example.org/ind/rdfs:Literal> \"2020-01-02\"^^xsd:date)",
+        );
+        let out = out.expect("B2 witnesses must rewrite cleanly");
+        assert!(
+            out.contains("Declaration(NamedIndividual(<http://example.org/rdfs:Literal>))"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "ClassAssertion(DataSomeValuesFrom(<http://example.org/prop/rdfs:Literal> <http://www.w3.org/2000/01/rdf-schema#Literal>) <http://example.org/ind/rdfs:Literal>)"
+            ),
+            "{out}"
+        );
+
+        // Comments, string literals, and annotations mentioning <rdfs:Literal> must not
+        // alter the synthesized rdfs:Literal spelling (AST-only check, no text.contains).
+        let mut notes = Vec::new();
+        let comment_only = encode(
+            "Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+             Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Ontology(<urn:t> \
+             # comment <rdfs:Literal>\n\
+             Declaration(AnnotationProperty(<rdfs:Literal>)) \
+             AnnotationAssertion(<rdfs:Literal> :a \"<rdfs:Literal>\") \
+             DataPropertyAssertion(:q :b \"<rdfs:Literal>\"^^xsd:string) \
+             DataPropertyRange(:p xsd:date))",
+            &mut notes,
+        )
+        .expect("weakening xsd:date must rewrite");
+        assert!(
+            comment_only.contains("DataPropertyRange(:p rdfs:Literal)"),
+            "{comment_only}"
+        );
+
+        // Logical <rdfs:Literal> (direct or via prefix alias) uses the full IRI spelling
+        // across both Rewrite A (unknown range on fixed :p) and Rewrite C (relaxed OWL 2 range on :q).
+        let (out, _) = rewritten_owl(
+            "Declaration(Class(<rdfs:Literal>)) DataPropertyRange(:p xsd:date) \
+             DataPropertyAssertion(:p :a \"1\"^^xsd:integer) DataPropertyRange(:q xsd:integer)",
+        );
+        let out = out.expect("logical <rdfs:Literal> must rewrite both unknown and relaxed ranges");
+        assert!(
+            out.contains("DataPropertyRange(:p <http://www.w3.org/2000/01/rdf-schema#Literal>)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("DataPropertyRange(:q <http://www.w3.org/2000/01/rdf-schema#Literal>)"),
+            "{out}"
+        );
+        let mut notes = Vec::new();
+        let prefix_verbatim = encode(
+            "Prefix(:=<urn:t#>) Prefix(a:=<rdfs:>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+             Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Ontology(<urn:t> \
+             Declaration(Class(a:Literal)) DataPropertyRange(:p xsd:date))",
+            &mut notes,
+        )
+        .expect("prefix-aliased verbatim rdfs:Literal must use full IRI");
+        assert!(
+            prefix_verbatim.contains("DataPropertyRange(:p <http://www.w3.org/2000/01/rdf-schema#Literal>)"),
+            "{prefix_verbatim}"
+        );
+
+        // Adjacent no-whitespace full IRIs replaced by rdfs:Literal must not glue tokens.
+        let (out, _) = rewritten_owl(
+            "DataPropertyRange(:p<http://example.org/u1>) \
+             DataPropertyRange(:q DataUnionOf(<http://example.org/u1>xsd:integer)) \
+             DataPropertyAssertion(:q :a \"1\"^^xsd:integer)",
+        );
+        let out = out.expect("adjacent full IRI unknown datatype must rewrite");
+        assert!(out.contains("DataPropertyRange(:p rdfs:Literal)"), "{out}");
+        assert!(out.contains("DataUnionOf(rdfs:Literal xsd:integer)"), "{out}");
     }
 }
