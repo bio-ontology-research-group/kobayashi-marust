@@ -13,9 +13,11 @@
 //! occurrence is left alone.
 //!
 //! Values. Under `--unknown-datatypes=free`, a literal `L = "l"^^D` of an
-//! unknown datatype `D` (matched by prefix-resolved datatype IRI) denotes one
-//! fixed data value in `Delta_D` (not required to lie in `D`, and allowed to
-//! equal any other value). Replacing `DataPropertyAssertion(p a L)` with
+//! unknown datatype `D` (or `rdfs:Literal`, which has no lexical-to-value
+//! mapping and carries the same W7 opaque-value semantics; matched by
+//! prefix-resolved datatype IRI) denotes one fixed data value in `Delta_D`
+//! (not required to lie in `D`, and allowed to equal any other value).
+//! Replacing `DataPropertyAssertion(p a L)` with
 //! `ClassAssertion(DataSomeValuesFrom(p rdfs:Literal) a)` and removing
 //! `NegativeDataPropertyAssertion(p a L)` (preserving `Declaration(NamedIndividual(a))`
 //! if `a` is an undeclared named individual) is gated to cases where it is
@@ -29,18 +31,26 @@
 //!       changing any property or class extension.
 //!   (B) Pure-negative `L`: setting `L^J` outside the finite union of `p^I(a)`
 //!       over its assertions satisfies all of them with no extension changes.
-//!   (C) Shared-positive non-counting `L`: let `S(L)` be the upward closure of
+//!   (C) Shared-positive non-functional `L`: let `S(L)` be the upward closure of
 //!       `L`'s positive properties under `SubDataPropertyOf` and
 //!       `EquivalentDataProperties`. When no `q in S(L)` occurs in a negative
 //!       assertion of `L`, `owl:topDataProperty`/`owl:bottomDataProperty`, a
-//!       non-vacuous `DisjointDataProperties`, any counting construct
-//!       (`FunctionalDataProperty`, `DataMaxCardinality`, `DataExactCardinality`,
-//!       `DataMinCardinality(>=2)`), `DataHasValue`, or an n-ary restriction,
-//!       and every range use on `S(L)` is weakening and shares a common
-//!       infinite OWL 2 datatype `T`, picking one fresh `v* in T` (distinct
-//!       from all finitely many literals and negative-assertion sets) and
-//!       adding `(a_i, v*)` to every `q in S(L)` satisfies `O` without altering
-//!       class extensions.
+//!       non-vacuous `DisjointDataProperties`, `FunctionalDataProperty`,
+//!       `DataHasValue`, or an n-ary restriction, and there is a common
+//!       infinite OWL 2 datatype `T` such that on every `q in S(L)`:
+//!       (i) `T` lies inside every `DataPropertyRange` / weakening
+//!           `DataAllValuesFrom` on `q`,
+//!       (ii) `T` is provably disjoint from the filler of every counting
+//!            restriction (`DataMaxCardinality`, `DataExactCardinality`,
+//!            `DataMinCardinality(>=2)`) and every non-weakening
+//!            `DataSomeValuesFrom` / `DataMinCardinality(1)` on `q` (excluding
+//!            unqualified or `rdfs:Literal`-qualified counting), and
+//!       (iii) for every weakening `DataSomeValuesFrom` / `DataMinCardinality(1)`
+//!             on `q`, `T` either lies inside its usable core or is provably
+//!             disjoint from its filler,
+//!       then picking one fresh `v* in T` (distinct from all finitely many
+//!       literals and negative-assertion sets) and adding `(a_i, v*)` to every
+//!       `q in S(L)` satisfies `O` without altering any class extension or count.
 //!   (D) Pure-free functional collapse: when the bipartite RBox+literal
 //!       component `B` of `L` contains no `other_uses`, no negative assertions,
 //!       no `owl:topDataProperty`/`owl:bottomDataProperty`, no non-vacuous
@@ -129,14 +139,32 @@ struct Occurrence {
     weakening: bool,
 }
 
+/// Kind of range constraint recorded for Rule C on a data property.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RangeUseKind {
+    /// `DataPropertyRange(p R)` or `DataAllValuesFrom(p R)`: requires `v* in R`.
+    RangeOrAll,
+    /// `DataSomeValuesFrom(p R)` or `DataMinCardinality(1 p R)`: positive polarity
+    /// allows `v* in R` or `v* not in R`; non-positive polarity requires `v* not in R`.
+    SomeOrMin1,
+    /// `DataMinCardinality(0 p R)`: vacuous (`owl:Thing`).
+    MinZero,
+    /// `DataMinCardinality(>=2 p R)`, `DataMaxCardinality(k p R)`, or
+    /// `DataExactCardinality(k p R)`: requires `v* not in R`.
+    Counting,
+}
+
 /// One data range on a data property.
 struct RangeUse {
     property: String,
     start: usize,
     end: usize,
     weakening: bool,
+    kind: RangeUseKind,
     /// Datatypes contained in the range; `None` for a shape outside (b).
     core: Option<BTreeSet<&'static str>>,
+    /// Infinite OWL 2 datatypes from `CONTAINS` provably disjoint from the range.
+    disjoint_infinite: BTreeSet<&'static str>,
     /// Unknown datatypes the range names.
     unknown: Vec<String>,
 }
@@ -155,9 +183,15 @@ struct Walk<'t> {
     demand: u64,
     /// Data properties whose values some axiom counts.
     counted: BTreeSet<String>,
+    /// Data properties declared in `FunctionalDataProperty`.
+    functional: BTreeSet<String>,
     /// Data properties in `DataMaxCardinality`, `DataExactCardinality`, or
     /// `DataMinCardinality(>=2)` (any polarity).
     non_func_counted: BTreeSet<String>,
+    /// Per-property intersection of infinite OWL 2 datatypes provably disjoint
+    /// from every counting restriction on the property (empty when unqualified
+    /// or `rdfs:Literal`-qualified counting occurs).
+    rule_c_counting_disjoint: BTreeMap<String, BTreeSet<&'static str>>,
     /// Unions with a member that another member contains: span and new text.
     unions: Vec<(usize, usize, String)>,
     /// Set when the walk encounters an unrecognized or unanalyzed construct
@@ -237,6 +271,64 @@ fn everything_infinite() -> BTreeSet<&'static str> {
         .iter()
         .map(|(iri, _)| local(iri))
         .filter(|name| is_infinite_local(name))
+        .collect()
+}
+
+/// Pairwise-disjoint OWL 2 built-in datatype value-space partitions (OWL 2 §4).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ValuePartition {
+    Numeric,
+    Float,
+    Double,
+    String,
+    Boolean,
+    HexBinary,
+    Base64Binary,
+    AnyURI,
+    DateTime,
+    XmlLiteral,
+}
+
+fn owl2_partition(iri: &str) -> Option<ValuePartition> {
+    if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
+        return match local {
+            "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger"
+            | "positiveInteger" | "negativeInteger" | "long" | "int" | "short" | "byte"
+            | "unsignedLong" | "unsignedInt" | "unsignedShort" | "unsignedByte" => {
+                Some(ValuePartition::Numeric)
+            }
+            "float" => Some(ValuePartition::Float),
+            "double" => Some(ValuePartition::Double),
+            "string" | "normalizedString" | "token" | "language" | "Name" | "NCName"
+            | "NMTOKEN" => Some(ValuePartition::String),
+            "boolean" => Some(ValuePartition::Boolean),
+            "hexBinary" => Some(ValuePartition::HexBinary),
+            "base64Binary" => Some(ValuePartition::Base64Binary),
+            "anyURI" => Some(ValuePartition::AnyURI),
+            "dateTime" | "dateTimeStamp" => Some(ValuePartition::DateTime),
+            _ => None,
+        };
+    }
+    match iri {
+        "http://www.w3.org/2002/07/owl#real" | "http://www.w3.org/2002/07/owl#rational" => {
+            Some(ValuePartition::Numeric)
+        }
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
+        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString" => {
+            Some(ValuePartition::String)
+        }
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral" => {
+            Some(ValuePartition::XmlLiteral)
+        }
+        _ => None,
+    }
+}
+
+fn infinite_outside_partition(part: ValuePartition) -> BTreeSet<&'static str> {
+    CONTAINS
+        .iter()
+        .filter(|(iri, _)| is_infinite_local(local(iri)) && owl2_partition(iri) != Some(part))
+        .map(|(iri, _)| local(iri))
         .collect()
 }
 
@@ -362,8 +454,62 @@ impl<'t> Walk<'t> {
         }
     }
 
+    /// Infinite OWL 2 datatypes from `CONTAINS` whose value space is provably
+    /// disjoint from `node` in every OWL 2 model. Conservative: returns empty
+    /// for `rdfs:Literal`, unknown datatypes, defined datatypes, `DataOneOf`,
+    /// `DataComplementOf`, and malformed expressions.
+    fn disjoint_infinite(&self, node: &Node<'t>) -> BTreeSet<&'static str> {
+        match node {
+            Node::Atom(token) => {
+                let Some(iri) = self.names.full(token) else { return BTreeSet::new() };
+                if self.defined.contains(&iri) {
+                    return BTreeSet::new();
+                }
+                owl2_partition(&iri).map(infinite_outside_partition).unwrap_or_default()
+            }
+            Node::List("DatatypeRestriction", args) => {
+                args.first().map(|base| self.disjoint_infinite(base)).unwrap_or_default()
+            }
+            Node::List("DataIntersectionOf", args) => {
+                let mut out = BTreeSet::new();
+                for arg in args {
+                    out.extend(self.disjoint_infinite(arg));
+                }
+                out
+            }
+            Node::List("DataUnionOf", args) => {
+                let mut iter = args.iter();
+                let Some(first) = iter.next() else { return BTreeSet::new() };
+                let mut out = self.disjoint_infinite(first);
+                for arg in iter {
+                    let next = self.disjoint_infinite(arg);
+                    out = out.intersection(&next).copied().collect();
+                    if out.is_empty() {
+                        break;
+                    }
+                }
+                out
+            }
+            _ => BTreeSet::new(),
+        }
+    }
+
+    fn record_counting_disjoint(&mut self, property: &str, filler: Option<&Node<'t>>) {
+        let allowed = filler.map(|node| self.disjoint_infinite(node)).unwrap_or_default();
+        self.rule_c_counting_disjoint
+            .entry(property.to_string())
+            .and_modify(|cur| *cur = cur.intersection(&allowed).copied().collect())
+            .or_insert(allowed);
+    }
+
     /// A data range on the data property `property`.
-    fn range_on(&mut self, property: Option<&Node<'t>>, node: &Node<'t>, sign: Option<bool>) {
+    fn range_on(
+        &mut self,
+        property: Option<&Node<'t>>,
+        node: &Node<'t>,
+        sign: Option<bool>,
+        kind: RangeUseKind,
+    ) {
         self.range(node, sign);
         let Some(property) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else {
             self.bail = true;
@@ -388,7 +534,17 @@ impl<'t> Walk<'t> {
         };
         let mut unknown = Vec::new();
         let core = self.core(node, &mut unknown);
-        self.uses.push(RangeUse { property, start, end, weakening: sign == Some(true), core, unknown });
+        let disjoint_infinite = self.disjoint_infinite(node);
+        self.uses.push(RangeUse {
+            property,
+            start,
+            end,
+            weakening: sign == Some(true),
+            kind,
+            core,
+            disjoint_infinite,
+            unknown,
+        });
     }
 
     fn fix(&mut self, property: Option<&&Node<'t>>) {
@@ -422,7 +578,12 @@ impl<'t> Walk<'t> {
             "DataSomeValuesFrom" | "DataAllValuesFrom" => {
                 self.demand += 1;
                 if args.len() == 2 {
-                    self.range_on(Some(args[0]), args[1], sign);
+                    let use_kind = if *kind == "DataSomeValuesFrom" {
+                        RangeUseKind::SomeOrMin1
+                    } else {
+                        RangeUseKind::RangeOrAll
+                    };
+                    self.range_on(Some(args[0]), args[1], sign, use_kind);
                 } else if args.len() > 2 {
                     if let Some(arg) = args.last() {
                         // An n-ary restriction: its properties keep their ranges.
@@ -437,18 +598,30 @@ impl<'t> Walk<'t> {
             }
             "DataHasValue" => self.fix_value_or_nary(args.first()),
             "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
+                if args.len() < 2 || args.len() > 3 {
+                    self.bail = true;
+                    return;
+                }
                 let bound: u64 = args.first().and_then(|n| n.as_atom()).and_then(|t| t.parse().ok()).unwrap_or(u64::MAX / 4);
                 self.demand = self.demand.saturating_add(bound);
                 let Some(prop_iri) = args.get(1).and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else {
                     self.bail = true;
                     return;
                 };
-                if !(*kind == "DataMinCardinality" && bound <= 1) {
+                let use_kind = if *kind == "DataMinCardinality" && bound == 0 {
+                    RangeUseKind::MinZero
+                } else if *kind == "DataMinCardinality" && bound == 1 {
+                    RangeUseKind::SomeOrMin1
+                } else {
                     self.counted.insert(prop_iri.clone());
-                    self.non_func_counted.insert(prop_iri);
-                }
+                    self.non_func_counted.insert(prop_iri.clone());
+                    self.record_counting_disjoint(&prop_iri, args.get(2).copied());
+                    RangeUseKind::Counting
+                };
                 let sign = match *kind { "DataMinCardinality" => sign, "DataMaxCardinality" => sign.map(|s| !s), _ => None };
-                if let Some(arg) = args.get(2) { self.range_on(args.get(1).copied(), arg, sign); }
+                if let Some(arg) = args.get(2) {
+                    self.range_on(args.get(1).copied(), arg, sign, use_kind);
+                }
             }
             "ObjectOneOf" | "ObjectHasValue" | "ObjectHasSelf" => {}
             _ => {
@@ -472,7 +645,7 @@ impl<'t> Walk<'t> {
                 if let Some(arg) = args.get(1) { self.class(arg, Some(true)); },
             "DataPropertyRange" => {
                 if let Some(arg) = args.get(1) {
-                    self.range_on(args.first().copied(), arg, Some(true));
+                    self.range_on(args.first().copied(), arg, Some(true), RangeUseKind::RangeOrAll);
                 } else {
                     self.bail = true;
                 }
@@ -480,7 +653,8 @@ impl<'t> Walk<'t> {
             "HasKey" => if let Some(arg) = args.first() { self.class(arg, Some(false)); },
             "DatatypeDefinition" => if let Some(arg) = args.get(1) { self.range(arg, None); },
             "FunctionalDataProperty" => if let Some(iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) {
-                self.counted.insert(iri);
+                self.counted.insert(iri.clone());
+                self.functional.insert(iri);
             } else {
                 self.bail = true;
             },
@@ -594,7 +768,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         has_value_or_nary: BTreeSet::new(),
         demand: 0,
         counted: BTreeSet::new(),
+        functional: BTreeSet::new(),
         non_func_counted: BTreeSet::new(),
+        rule_c_counting_disjoint: BTreeMap::new(),
         unions: Vec::new(),
         bail: false,
     };
@@ -640,7 +816,10 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         Node::List("DLSafeRule", _) => reads(axiom),
         _ => false,
     });
-    // Prefix-resolved unknown-datatype literal counts outside annotations:
+    // Prefix-resolved opaque literal counts outside annotations:
+    // literals of datatypes outside OWL 2 (and `rdfs:Literal`, which has no
+    // lexical-to-value mapping and carries the same W7 opaque-value semantics
+    // under `--unknown-datatypes=free`).
     // `total_uses` counts all logical occurrences; `other_uses` counts occurrences
     // outside top-level `DataPropertyAssertion` / `NegativeDataPropertyAssertion`.
     fn unknown_literal_key(
@@ -655,7 +834,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             *bail = true;
             return None;
         };
-        if owl2_datatype(&iri) || defined.contains(&iri) {
+        if (owl2_datatype(&iri) && iri != RDFS_LITERAL) || defined.contains(&iri) {
             return None;
         }
         Some((format!("{}^^<{iri}>", &raw_lit[..=close]), datatype.to_string()))
@@ -998,24 +1177,55 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
                 can_rewrite.insert(lit);
                 continue;
             }
-            // Rule C (shared-positive non-counting with common infinite range).
+            // Rule C (shared-positive non-functional with a common infinite OWL 2
+            // datatype T that lies inside every range/`DataAllValuesFrom` on S(L)
+            // and is provably disjoint from every counting or non-weakening
+            // existential filler on S(L), so adding `(a_i, v*)` with fresh `v* in T`
+            // satisfies every range and leaves every qualified count and negative
+            // existential extension unchanged).
             let supers = upward_closure(info.pos_props.iter().map(String::as_str), &above);
             let props_ok = supers.iter().all(|q| {
                 !info.neg_props.contains(q)
                     && !top_super_props.contains(q)
                     && q != BOTTOM_DATA_PROPERTY
                     && !disjoint_props.contains(q)
-                    && !walk.counted.contains(q)
+                    && !walk.functional.contains(q)
                     && !walk.has_value_or_nary.contains(q)
             });
             if props_ok {
                 let mut common = Some(everything_infinite());
                 'ranges_c: for q in &supers {
+                    if let Some(disjoint) = walk.rule_c_counting_disjoint.get(q.as_str()) {
+                        common = common.take().map(|have| {
+                            have.intersection(disjoint).copied().collect()
+                        });
+                        if common.as_ref().is_none_or(BTreeSet::is_empty) {
+                            break 'ranges_c;
+                        }
+                    }
                     for &idx in uses_by_prop.get(q.as_str()).into_iter().flatten() {
-                        common = match (
-                            common.take(),
-                            usable_core(&walk.uses[idx], &all_weakening, true),
-                        ) {
+                        let u = &walk.uses[idx];
+                        let allowed: Option<BTreeSet<&'static str>> = match u.kind {
+                            RangeUseKind::RangeOrAll => usable_core(u, &all_weakening, true),
+                            RangeUseKind::SomeOrMin1 => {
+                                if u.weakening {
+                                    match usable_core(u, &all_weakening, true) {
+                                        Some(mut c) => {
+                                            c.extend(u.disjoint_infinite.iter().copied());
+                                            Some(c)
+                                        }
+                                        None if !u.disjoint_infinite.is_empty() => {
+                                            Some(u.disjoint_infinite.clone())
+                                        }
+                                        None => None,
+                                    }
+                                } else {
+                                    Some(u.disjoint_infinite.clone())
+                                }
+                            }
+                            RangeUseKind::MinZero | RangeUseKind::Counting => continue,
+                        };
+                        common = match (common.take(), allowed) {
                             (Some(have), Some(c)) => Some(have.intersection(&c).copied().collect()),
                             _ => None,
                         };
@@ -1752,5 +1962,104 @@ mod tests {
         let out = out.expect("adjacent full IRI unknown datatype must rewrite");
         assert!(out.contains("DataPropertyRange(:p rdfs:Literal)"), "{out}");
         assert!(out.contains("DataUnionOf(rdfs:Literal xsd:integer)"), "{out}");
+    }
+
+    #[test]
+    fn rdfs_literal_assertions_and_disjoint_qualified_counting_rule_c() {
+        // PGHDPROV shape: shared ""^^rdfs:Literal across properties with rdfs:Literal
+        // range and DataExactCardinality(1 :dataSource xsd:string) rewrites via Rule C
+        // (fresh v* in xsd:integer, disjoint from xsd:string).
+        let (out, notes) = rewritten_owl(
+            "DataPropertyRange(:dataSource rdfs:Literal) \
+             DataPropertyRange(:name rdfs:Literal) \
+             SubClassOf(:PGHD DataExactCardinality(1 :dataSource xsd:string)) \
+             ClassAssertion(:PGHD :bp1) \
+             DataPropertyAssertion(:dataSource :bp1 \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:name :bp1 \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:name :pat1 \"\")",
+        );
+        let out = out.expect("PGHDPROV shape must rewrite via disjoint-partition Rule C");
+        assert!(
+            out.contains("ClassAssertion(DataSomeValuesFrom(:dataSource rdfs:Literal) :bp1)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("ClassAssertion(DataSomeValuesFrom(:name rdfs:Literal) :bp1)"),
+            "{out}"
+        );
+        assert!(out.contains("DataPropertyAssertion(:name :pat1 \"\")"), "{out}");
+        assert!(!out.contains("\"\"^^rdfs:Literal"), "{out}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+
+        // Same literal spelled with abbreviated and full rdfs:Literal IRI unifies.
+        let (out, notes) = rewritten_owl(
+            "DataPropertyRange(:p rdfs:Literal) \
+             SubClassOf(:A DataExactCardinality(1 :p xsd:string)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^<http://www.w3.org/2000/01/rdf-schema#Literal>)",
+        );
+        let out = out.expect("dual rdfs:Literal spellings must unify and rewrite");
+        assert!(!out.contains("\"\"^^"), "{out}");
+        assert!(notes[0].contains("2 of them share"), "{notes:?}");
+
+        // Sound blocks: range + counting in same partition, unqualified counting,
+        // functional + counting, DataHasValue/other_uses, pos+neg clash on rdfs:Literal.
+        for blocked in [
+            // Range xsd:string + DataExactCardinality(1 :p xsd:string) -> empty T!
+            "DataPropertyRange(:p xsd:string) \
+             SubClassOf(:A DataExactCardinality(1 :p xsd:string)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // Range xsd:string + DataExactCardinality(1 :p rdf:PlainLiteral) -> same String partition!
+            "DataPropertyRange(:p xsd:string) \
+             SubClassOf(:A DataExactCardinality(1 :p <http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral>)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // Unqualified DataExactCardinality(1 :p) -> forbids Rule C!
+            "SubClassOf(:A DataExactCardinality(1 :p)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // rdfs:Literal-qualified DataMaxCardinality(1 :p rdfs:Literal) -> forbids Rule C!
+            "SubClassOf(:A DataMaxCardinality(1 :p rdfs:Literal)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // Super-property with DataExactCardinality(1 :sup xsd:string) + DataPropertyRange(:sup xsd:string)
+            "SubDataPropertyOf(:p :sup) DataPropertyRange(:sup xsd:string) \
+             SubClassOf(:A DataExactCardinality(1 :sup xsd:string)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // Functional + OWL 2 literal blocks both Rule C and Rule D
+            "FunctionalDataProperty(:p) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :a \"1\"^^xsd:integer)",
+            // Positive + negative on same rdfs:Literal
+            "DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             NegativeDataPropertyAssertion(:p :a \"\"^^<http://www.w3.org/2000/01/rdf-schema#Literal>)",
+            // Occurrence in DataHasValue (other_uses > 0)
+            "DataPropertyAssertion(:p :a \"NULL\"^^rdfs:Literal) \
+             SubClassOf(ObjectIntersectionOf(:A DataHasValue(:p \"NULL\"^^rdfs:Literal)) owl:Nothing)",
+            // All 7 infinite OWL 2 partitions excluded by counting fillers
+            "SubClassOf(:A DataMaxCardinality(1 :p xsd:decimal)) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:string)) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:dateTime)) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:anyURI)) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:hexBinary)) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:base64Binary)) \
+             SubClassOf(:A DataMaxCardinality(1 :p <http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral>)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+            // Defined datatype in counting filler stays conservative (blocked when range is string? No, blocked always!)
+            "DatatypeDefinition(:MyStr xsd:string) \
+             SubClassOf(:A DataExactCardinality(1 :p :MyStr)) \
+             DataPropertyAssertion(:p :a \"\"^^rdfs:Literal) \
+             DataPropertyAssertion(:p :b \"\"^^rdfs:Literal)",
+        ] {
+            let (out, notes) = rewritten_owl(blocked);
+            assert!(
+                out.is_none(),
+                "must stay blocked:\n  source={blocked}\n  out={out:?}\n  notes={notes:?}"
+            );
+        }
     }
 }
