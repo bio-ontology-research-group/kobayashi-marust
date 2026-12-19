@@ -2114,9 +2114,37 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             continue;
         };
         for &range in ranges_for_role {
+            let partially_overlapped = !crate::routing::ground_rule_zero_rules_mode()
+                && !datatype.starts_with("__dt__val__")
+                && !range.starts_with("__dt__val__")
+                && concept_index
+                    .get(datatype)
+                    .and_then(|id| parsed_atomic.get(id))
+                    .zip(concept_index.get(range).and_then(|id| parsed_atomic.get(id)))
+                    .is_some_and(|(dt_p, rng_p)| {
+                        if dt_p.disjoint(rng_p) == Some(true) {
+                            return false;
+                        }
+                        let overlapping_intervals = ((dt_p.is_ieee_range && rng_p.is_ieee_range)
+                            || (dt_p.is_decimal_range && rng_p.is_decimal_range))
+                            && dt_p.family == rng_p.family;
+                        let complement_overlap = |comp: &crate::frontend::datatypes::ParsedBridgeAtomic,
+                                                  oth: &crate::frontend::datatypes::ParsedBridgeAtomic| {
+                            let Some(op_fam) = comp.complement_operand_family else {
+                                return false;
+                            };
+                            matches!(oth.family, "finite" | "union" | "complement")
+                                || (oth.family == op_fam
+                                    && matches!(oth.family, "decimal" | "float" | "double"))
+                        };
+                        overlapping_intervals
+                            || complement_overlap(dt_p, rng_p)
+                            || complement_overlap(rng_p, dt_p)
+                    });
             if crate::frontend::datatypes::bridge_exact_atomic_subsumed(datatype, range) != Some(true)
                 && crate::frontend::datatypes::bridge_exact_atomic_subsumed(range, datatype)
                     != Some(true)
+                && !partially_overlapped
                 && !(!crate::routing::ground_rule_zero_rules_mode()
                     && (!datatype.starts_with("__dt__val__")
                         || std::env::var_os("KM_GROUND_RULE_HAS_RULES").is_some())
@@ -3201,7 +3229,11 @@ fn cell_literals_and_requirement<'a>(
             _ => None,
         }).collect();
         let heads = heads?;
-        crate::frontend::datatypes::exact_enumerated_cover(tin.concepts.get(*c)?, &heads).then_some(heads)
+        let range = tin.concepts.get(*c)?;
+        (crate::frontend::datatypes::exact_enumerated_cover(range, &heads)
+            || (heads.iter().all(|h| h.starts_with("__dt__val__"))
+                && crate::frontend::datatypes::bridge_exact_integral_cover(range, &heads)))
+            .then_some(heads)
     }).flatten().filter(|name| !mentioned.contains(name) && !sensitive.contains(name)).collect();
     let has_probe_value = datatype_ids
         .iter()
@@ -3297,13 +3329,57 @@ fn decimal_cells_exact(
     // Per data-role group (see `datatype_role_groups_of`): a data node is only
     // tested by clauses guarded by roles of its group, so only the ranges the
     // group mentions ("relevant") need an exact realization on it.
-    for group in datatype_role_groups_of(tin) {
+    let (distinct, disjoint_data) = forced_distinct_data_successors(tin);
+    let groups = datatype_role_groups_of(tin);
+    let group_finite_vals: Vec<Vec<String>> = groups
+        .iter()
+        .map(|group| {
+            group
+                .iter()
+                .filter(|name| distinct || sensitive.contains(name.as_str()))
+                .filter_map(|name| dt::bridge_tbox_finite_values(name))
+                .flatten()
+                .collect()
+        })
+        .collect();
+    let placed_literals: std::collections::HashSet<&str> = literals
+        .iter()
+        .copied()
+        .filter(|&lit| {
+            groups.iter().any(|g| g.contains(lit))
+                || group_finite_vals.iter().any(|fv| fv.iter().any(|s| s == lit))
+        })
+        .collect();
+    for (group, finite_vals) in groups.iter().zip(&group_finite_vals) {
         let relevant: Vec<usize> = (0..members.len())
             .filter(|&index| group.contains(names[index]))
             .collect();
         if relevant.is_empty() {
             continue;
         }
+        // Without DisjointDataProperties across groups, a data node carrying no
+        // concrete value concept has incoming edges only within this
+        // SubDataPropertyOf-connected role group, so it only needs to avoid
+        // literals of this group (plus any unplaced literal conservatively).
+        let group_literals: Vec<&str> = if disjoint_data {
+            literals.clone()
+        } else {
+            let mut gl: Vec<&str> = literals
+                .iter()
+                .copied()
+                .filter(|&lit| {
+                    group.contains(lit)
+                        || finite_vals.iter().any(|s| s == lit)
+                        || !placed_literals.contains(lit)
+                })
+                .collect();
+            for s in finite_vals {
+                if !gl.contains(&s.as_str()) {
+                    gl.push(s.as_str());
+                }
+            }
+            gl
+        };
         // Cell path. `C` is atomic for the group when the present clauses
         // relate it to every relevant range by inclusion or disjointness.
         // When every non-atomic relevant range has a present cover whose
@@ -3334,7 +3410,7 @@ fn decimal_cells_exact(
                 if covers.iter().any(|(body, heads)| *body == cell && heads.is_empty()) {
                     continue;
                 }
-                if dt::bridge_decimal_free_capacity(names[cell], &literals).is_none_or(|free| free < required) {
+                if dt::bridge_decimal_free_capacity(names[cell], &group_literals).is_none_or(|free| free < required) {
                     note_bridge_defer(format!(
                         "datatype gate: a decimal-tower cell lacks realizing values ({})",
                         names[cell]
@@ -3365,7 +3441,7 @@ fn decimal_cells_exact(
         let local_inclusion = |i: usize, j: usize| inclusion(local[i], local[j]);
         let local_disjoint = |i: usize, j: usize| disjoint(local[i], local[j]);
         if dt::bridge_decimal_cells_realizable(&local_names, &local_flags, &local_inclusion,
-            &local_disjoint, &literals, required, &local_covers) != Some(true)
+            &local_disjoint, &group_literals, required, &local_covers) != Some(true)
         {
             note_bridge_defer(format!(
                 "datatype gate: a decimal-tower vocabulary has a label set without two \
