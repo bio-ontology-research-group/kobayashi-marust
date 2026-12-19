@@ -42,7 +42,9 @@
 #![allow(dead_code, unused_variables, unused_mut)]
 
 use super::super::model::individual::{ReverseRoleAssertion, RoleAssertion};
+use super::super::model::op::{CCATLEAST, CCATMOST};
 use super::super::model::substrate::Cint64;
+use super::super::model::RoleId;
 use super::super::process::distinct::DistinctHashId;
 use super::super::process::edge::DistinctEdge;
 use super::super::process::node::IndividualProcessNode;
@@ -626,6 +628,187 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         relocated
     }
 
+    /// Whether relocating an outgoing tree-child edge `from_ancestor -> child`
+    /// onto `from_ancestor -> merge_into` (with `from_ancestor != merge_into`
+    /// and `L(from_ancestor)` unchanged) is guaranteed to preserve every direct
+    /// block `(w, from_ancestor)`.
+    ///
+    /// - Subset, equal, and pairwise blocking depend only on node labels and
+    ///   incoming ancestor links, none of which change on `from_ancestor`.
+    /// - Optimized blocking (`u19.rs`) B1/B2/B6 do not read `from_ancestor`'s
+    ///   outgoing links; B3/B5 read them only when `from_ancestor` carries an
+    ///   at-most (`CCATMOST` / negated `CCATLEAST`) restriction; B4 reads them
+    ///   for existentials / `>=m` restrictions, and when `from_ancestor` has no
+    ///   `>=2` restriction and nominal `merge_into` has no at-most restriction
+    ///   (`nominal_bound_counts_copy(merge_into, from_ancestor) == false`), the
+    ///   relocated live link `from_ancestor -> merge_into` qualifies under
+    ///   `nn_protected` and inherits `L(child) <= L(merge_into)` from phase 4,
+    ///   preserving every `cardinality == 1` witness.
+    fn ht_ancestor_link_relocation_preserves_blocking(
+        &mut self,
+        from_ancestor: NodeId,
+        merge_into: NodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        if self.opt_analogous_propagation_path_blocking {
+            return false;
+        }
+        if !self.is_individual_node_valid_blocker(from_ancestor, calc_alg_context) {
+            return false;
+        }
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        let anc_node = pc.node(from_ancestor);
+        if !anc_node.has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+        ) {
+            return false;
+        }
+        if pc.node_has_blocking_follower(from_ancestor)
+            || !anc_node.get_processing_blocked_individuals_linker().is_empty()
+        {
+            return false;
+        }
+        let into_node = pc.node(merge_into);
+        if !into_node.is_nominal_individual_node() {
+            return false;
+        }
+        // Scope the cardinality checks to the roles actually connecting
+        // `from_ancestor` and `merge_into` (closed symmetrically under
+        // super-roles and inverses). Cardinality restrictions on unrelated
+        // roles (such as a global `FunctionalDataProperty`) cannot be affected
+        // by relocating this link.
+        let mut out_roles: Vec<RoleId> = Vec::new();
+        let mut in_roles: Vec<RoleId> = Vec::new();
+        let push_with_supers = |r: RoleId, dst: &mut Vec<RoleId>, opp: &mut Vec<RoleId>| {
+            if r.is_some() && !dst.contains(&r) {
+                dst.push(r);
+                let ro = onto.role(r);
+                for sr in ro.get_super_role_list() {
+                    let target = if sr.negated { &mut *opp } else { &mut *dst };
+                    if sr.target.is_some() && !target.contains(&sr.target) {
+                        target.push(sr.target);
+                    }
+                }
+                for sr in ro.get_indirect_super_role_list() {
+                    let target = if sr.negated { &mut *opp } else { &mut *dst };
+                    if sr.target.is_some() && !target.contains(&sr.target) {
+                        target.push(sr.target);
+                    }
+                }
+            }
+        };
+        let into_id = into_node.individual_node_id();
+        let anc_id = anc_node.individual_node_id();
+        let mut out_it = pc.node_successor_role_iterator(from_ancestor, into_id);
+        while out_it.has_next() {
+            let link = out_it.next(true);
+            if link.is_some() {
+                push_with_supers(pc.edge(link).get_link_role(), &mut out_roles, &mut in_roles);
+            }
+        }
+        let mut in_it = pc.node_successor_role_iterator(merge_into, anc_id);
+        while in_it.has_next() {
+            let link = in_it.next(true);
+            if link.is_some() {
+                push_with_supers(pc.edge(link).get_link_role(), &mut in_roles, &mut out_roles);
+            }
+        }
+        let mut oi = 0;
+        let mut ii = 0;
+        while oi < out_roles.len() || ii < in_roles.len() {
+            while oi < out_roles.len() {
+                let ro = onto.role(out_roles[oi]);
+                oi += 1;
+                push_with_supers(ro.get_inverse_role(), &mut in_roles, &mut out_roles);
+                for inv in ro.get_inverse_role_list() {
+                    push_with_supers(inv.target, &mut in_roles, &mut out_roles);
+                }
+            }
+            while ii < in_roles.len() {
+                let ro = onto.role(in_roles[ii]);
+                ii += 1;
+                push_with_supers(ro.get_inverse_role(), &mut out_roles, &mut in_roles);
+                for inv in ro.get_inverse_role_list() {
+                    push_with_supers(inv.target, &mut out_roles, &mut in_roles);
+                }
+            }
+        }
+        // If any affected outgoing or incoming role is functional or
+        // inverse-functional, or if `from_ancestor` is a probe root (so the
+        // NN-rule does not convert it to a nominal) and any affected incoming
+        // role carries an at-most restriction anywhere in the ontology, fall
+        // back to full blocker reactivation.
+        let anc_is_root = anc_node.ancestor_link.is_none();
+        for &r in &out_roles {
+            let ro = onto.role(r);
+            if ro.is_functional() || ro.is_inverse_functional() {
+                return false;
+            }
+        }
+        for &r in &in_roles {
+            let ro = onto.role(r);
+            if ro.is_functional()
+                || ro.is_inverse_functional()
+                || (anc_is_root && self.role_has_any_atmost_in_ontology(onto, r))
+            {
+                return false;
+            }
+        }
+        let anc_labels = [anc_node.use_reapply_con_label_set, anc_node.reapply_con_label_set];
+        for (idx, &anc_label) in anc_labels.iter().enumerate() {
+            if anc_label.is_none() || (idx == 1 && anc_label == anc_labels[0]) {
+                continue;
+            }
+            let mut it = pc
+                .label_set(anc_label)
+                .get_concept_label_set_iterator(false, false, false);
+            while it.has_next() {
+                let cd = it.next(true, pc);
+                if cd.is_none() {
+                    continue;
+                }
+                let d = pc.con_desc(cd);
+                let neg = d.is_negated();
+                let c = onto.concept(d.get_concept());
+                let op = c.get_operator_code();
+                if ((!neg && op == CCATMOST)
+                    || (neg && op == CCATLEAST)
+                    || (!neg && op == CCATLEAST && c.get_parameter() > 1)
+                    || (neg && op == CCATMOST && c.get_parameter() >= 1))
+                    && out_roles.contains(&c.get_role())
+                {
+                    return false;
+                }
+            }
+        }
+        let into_labels = [into_node.use_reapply_con_label_set, into_node.reapply_con_label_set];
+        for (idx, &into_label) in into_labels.iter().enumerate() {
+            if into_label.is_none() || (idx == 1 && into_label == into_labels[0]) {
+                continue;
+            }
+            let mut it = pc
+                .label_set(into_label)
+                .get_concept_label_set_iterator(false, false, false);
+            while it.has_next() {
+                let cd = it.next(true, pc);
+                if cd.is_none() {
+                    continue;
+                }
+                let d = pc.con_desc(cd);
+                let neg = d.is_negated();
+                let c = onto.concept(d.get_concept());
+                let op = c.get_operator_code();
+                if ((!neg && op == CCATMOST) || (neg && op == CCATLEAST))
+                    && in_roles.contains(&c.get_role())
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     pub fn merge_individual_node_into(
         &mut self,
         merge_into_individual_node: NodeId,
@@ -805,7 +988,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 new_links_added |= anc_added;
                 if anc_added && from_ancestor != merge_into_individual_node {
                     let mut anc_mut = from_ancestor;
-                    self.propagate_individual_node_modified(&mut anc_mut, calc_alg_context);
+                    let preserve_blocked = self.ht_ancestor_link_relocation_preserves_blocking(
+                        from_ancestor,
+                        merge_into_individual_node,
+                        calc_alg_context,
+                    );
+                    self.propagate_individual_node_modified_ex(
+                        &mut anc_mut,
+                        !preserve_blocked,
+                        calc_alg_context,
+                    );
                     self.add_individual_to_processing_queue(anc_mut, calc_alg_context);
                 }
             }
@@ -2775,6 +2967,225 @@ mod tests {
                     IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHEDABOLISHED,
                 ),
             "orphaned PRF_ANCESTORSATISFIABLECACHED should be abolished once parent no longer carries PRF_SATISFIABLECACHED"
+        );
+    }
+
+    #[test]
+    fn relocation_preserves_blocking_guards_into_atmost_anc_card_root_onto_and_minor_invariants() {
+        let _test_env = crate::test_env::read();
+        use super::super::super::model::concept::Concept;
+        use super::super::super::model::op::{CCATLEAST, CCATMOST};
+        use super::super::super::model::role::Role;
+        use super::super::super::model::RoleId;
+        use super::super::super::model::substrate::{NegLink, INVALID};
+        use super::super::super::process::edge::IndividualLinkEdge;
+        use super::super::super::process::node::IndividualType;
+        use super::super::super::process::descriptor::ConceptDescriptor;
+        use super::super::super::process::satellites::ReapplyConceptLabelSet;
+        use super::super::super::process::{ConDescId, NodeId};
+
+        let make_card_desc =
+            |ctx: &mut CalculationAlgorithmContextBase,
+             tag: i64,
+             op_code: i64,
+             role: RoleId,
+             param: i64| {
+                let mut c = Concept::new();
+                c.set_concept_tag(tag);
+                c.set_operator_code(op_code);
+                c.set_role(role);
+                c.set_parameter(param);
+                let cid = ctx.ontology_arenas_mut().alloc_concept(c);
+                let mut d = ConceptDescriptor::new();
+                d.concept = cid;
+                d.negated = false;
+                ctx.process_context_mut().alloc_con_desc(d)
+            };
+
+        let set_single_label = |ctx: &mut CalculationAlgorithmContextBase, node: NodeId, desc: ConDescId| {
+            let mut set = ReapplyConceptLabelSet::new(INVALID);
+            set.insert_concept_get_clash_in_context(
+                ctx.process_context(),
+                ctx.ontology_arenas(),
+                desc,
+                TrackPointId::NONE,
+                None,
+                None,
+                None,
+            );
+            let ls = ctx.process_context_mut().alloc_label_set(set);
+            let n = ctx.process_context_mut().node_mut(node);
+            n.use_reapply_con_label_set = ls;
+            n.reapply_con_label_set = ls;
+        };
+
+        let clear_label = |ctx: &mut CalculationAlgorithmContextBase, node: NodeId| {
+            let n = ctx.process_context_mut().node_mut(node);
+            n.use_reapply_con_label_set = Id::NONE;
+            n.reapply_con_label_set = Id::NONE;
+        };
+
+        let add_role_edge =
+            |ctx: &mut CalculationAlgorithmContextBase, src: NodeId, dst: NodeId, role: RoleId| {
+                let dst_id = ctx.process_context().node(dst).individual_node_id();
+                let mut edge = IndividualLinkEdge::new();
+                edge.set_source_individual(src)
+                    .set_destination_individual(dst)
+                    .set_link_role(role);
+                let eid = ctx.process_context_mut().alloc_edge(edge);
+                let hash = ctx.process_context_mut().node_successor_role_hash(src);
+                ctx.process_context_mut()
+                    .succ_role_hash_mut(hash)
+                    .insert_successor_role_link(dst_id, eid);
+            };
+
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+
+        // Roles r <-> inv_r.
+        let r = ctx.ontology_arenas_mut().alloc_role(Role::new());
+        let inv_r = ctx.ontology_arenas_mut().alloc_role(Role::new());
+        ctx.ontology_arenas_mut().role_mut(r).set_inverse_role(inv_r);
+        ctx.ontology_arenas_mut().role_mut(inv_r).set_inverse_role(r);
+
+        // Non-root `from_ancestor` (has `parent` via `ancestor_link`) and nominal `merge_into`.
+        let parent = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let from_ancestor = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        let merge_into = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut()
+            .node_mut(parent)
+            .set_individual_node_id(1);
+        ctx.process_context_mut()
+            .node_mut(from_ancestor)
+            .set_individual_node_id(2)
+            .set_individual_type(IndividualType::Blockable)
+            .add_processing_restriction_flags(IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION);
+        ctx.process_context_mut()
+            .node_mut(merge_into)
+            .set_individual_node_id(3)
+            .set_individual_type(IndividualType::Nominal);
+
+        let mut anc_edge = IndividualLinkEdge::new();
+        anc_edge
+            .set_source_individual(parent)
+            .set_destination_individual(from_ancestor);
+        let anc_edge_id = ctx.process_context_mut().alloc_edge(anc_edge);
+        ctx.process_context_mut()
+            .node_mut(from_ancestor)
+            .set_ancestor_link(anc_edge_id);
+
+        add_role_edge(&mut ctx, from_ancestor, merge_into, r);
+
+        // 1. Baseline invariant relocation returns true.
+        assert!(
+            algo.ht_ancestor_link_relocation_preserves_blocking(from_ancestor, merge_into, &ctx),
+            "clean non-root relocation without affected cardinalities must preserve blocking"
+        );
+
+        // 2. Kills M1: CCATMOST on `in_roles` (`inv_r`) in nominal `merge_into`'s label
+        //    with non-root `from_ancestor` (M3 cannot trigger) and empty `from_ancestor` label (M2 cannot trigger).
+        let into_atmost_inv_r = make_card_desc(&mut ctx, 1001, CCATMOST, inv_r, 1);
+        set_single_label(&mut ctx, merge_into, into_atmost_inv_r);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(from_ancestor, merge_into, &ctx),
+            "M1: CCATMOST on merge_into for incoming role must reject skipping reactivation"
+        );
+        clear_label(&mut ctx, merge_into);
+
+        // 3. Kills M2: CCATMOST / CCATLEAST(>1) on `out_roles` (`r`) in `from_ancestor`'s label.
+        let anc_atmost_r = make_card_desc(&mut ctx, 1002, CCATMOST, r, 1);
+        set_single_label(&mut ctx, from_ancestor, anc_atmost_r);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(from_ancestor, merge_into, &ctx),
+            "M2: CCATMOST on from_ancestor for outgoing role must reject skipping reactivation"
+        );
+        let anc_atleast2_r = make_card_desc(&mut ctx, 1003, CCATLEAST, r, 2);
+        set_single_label(&mut ctx, from_ancestor, anc_atleast2_r);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(from_ancestor, merge_into, &ctx),
+            "M2: CCATLEAST(>1) on from_ancestor for outgoing role must reject skipping reactivation"
+        );
+        clear_label(&mut ctx, from_ancestor);
+
+        // 4. Kills M3: probe-root `from_ancestor` (`ancestor_link = NONE`) with empty node labels
+        //    (neither M1 nor M2 triggers), while `ontology_arenas` contains `into_atmost_inv_r` on `inv_r`.
+        ctx.process_context_mut()
+            .node_mut(from_ancestor)
+            .set_ancestor_link(Id::NONE);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(from_ancestor, merge_into, &ctx),
+            "M3: probe-root relocation with ontology-wide CCATMOST on incoming role must reject skipping"
+        );
+        ctx.process_context_mut()
+            .node_mut(from_ancestor)
+            .set_ancestor_link(anc_edge_id);
+
+        // 5. Verifies MINOR #2 (`sr.negated` flips super-role bucket):
+        //    `sub_r <= inv(opp_s)` puts `opp_s` in `in_roles`, so `CCATMOST` on `opp_s` at `merge_into` rejects.
+        let mut ctx2 = CalculationAlgorithmContextBase::new();
+        let sub_r = ctx2.ontology_arenas_mut().alloc_role(Role::new());
+        let opp_s = ctx2.ontology_arenas_mut().alloc_role(Role::new());
+        ctx2.ontology_arenas_mut()
+            .role_mut(sub_r)
+            .add_super_role_linker(NegLink { target: opp_s, negated: true });
+        let p2 = ctx2.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        let a2 = ctx2.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        let m2 = ctx2.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx2.process_context_mut().node_mut(p2).set_individual_node_id(1);
+        ctx2.process_context_mut()
+            .node_mut(a2)
+            .set_individual_node_id(2)
+            .set_individual_type(IndividualType::Blockable)
+            .add_processing_restriction_flags(IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION);
+        ctx2.process_context_mut()
+            .node_mut(m2)
+            .set_individual_node_id(3)
+            .set_individual_type(IndividualType::Nominal);
+        let mut e2 = IndividualLinkEdge::new();
+        e2.set_source_individual(p2).set_destination_individual(a2);
+        let e2_id = ctx2.process_context_mut().alloc_edge(e2);
+        ctx2.process_context_mut().node_mut(a2).set_ancestor_link(e2_id);
+        add_role_edge(&mut ctx2, a2, m2, sub_r);
+        let opp_atmost = make_card_desc(&mut ctx2, 2001, CCATMOST, opp_s, 1);
+        set_single_label(&mut ctx2, m2, opp_atmost);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(a2, m2, &ctx2),
+            "MINOR #2: negated super-role must flip into opposite role bucket"
+        );
+
+        // 6. Verifies MINOR #3 (`ro.is_inverse_functional()` on `in_roles`):
+        let mut ctx3 = CalculationAlgorithmContextBase::new();
+        let inv_func_in = ctx3.ontology_arenas_mut().alloc_role(Role::new());
+        ctx3.ontology_arenas_mut()
+            .role_mut(inv_func_in)
+            .set_inverse_functional(true);
+        let p3 = ctx3.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        let a3 = ctx3.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        let m3 = ctx3.process_context_mut().alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx3.process_context_mut().node_mut(p3).set_individual_node_id(1);
+        ctx3.process_context_mut()
+            .node_mut(a3)
+            .set_individual_node_id(2)
+            .set_individual_type(IndividualType::Blockable)
+            .add_processing_restriction_flags(IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION);
+        ctx3.process_context_mut()
+            .node_mut(m3)
+            .set_individual_node_id(3)
+            .set_individual_type(IndividualType::Nominal);
+        let mut e3 = IndividualLinkEdge::new();
+        e3.set_source_individual(p3).set_destination_individual(a3);
+        let e3_id = ctx3.process_context_mut().alloc_edge(e3);
+        ctx3.process_context_mut().node_mut(a3).set_ancestor_link(e3_id);
+        add_role_edge(&mut ctx3, m3, a3, inv_func_in);
+        assert!(
+            !algo.ht_ancestor_link_relocation_preserves_blocking(a3, m3, &ctx3),
+            "MINOR #3: inverse-functional incoming role must reject skipping reactivation"
         );
     }
 }

@@ -130,6 +130,7 @@ pub(crate) fn inconsistent_unsatisfiable_classes(
     let prepared = input::prepare_for_reasoning(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
     let text = if crate::frontend::lenient::enabled() {
+        let _env_guard = crate::routing::EnvironmentGuard::capture();
         let (rewritten, _) = crate::frontend::lenient::rewrite_source(&text)
             .map_err(OrchestrateError::from_conformance)?;
         rewritten
@@ -1761,9 +1762,55 @@ pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, Orch
     Ok(classification)
 }
 
+/// Returns `true` iff `text` is an OWL 2 functional-syntax ontology containing
+/// a top-level `DLSafeRule` whose `Body` or `Head` contains a `BuiltInAtom`
+/// or `DataPropertyAtom` (ignoring annotations, comments, string literals, and
+/// IRIs).
+fn has_builtin_or_data_rule_atom(text: &str) -> bool {
+    if !text.contains("DLSafeRule")
+        || (!text.contains("BuiltInAtom") && !text.contains("DataPropertyAtom"))
+    {
+        return false;
+    }
+    use crate::frontend::sexpr::{Node, Parser};
+    let mut parser = Parser::new(text.trim_start_matches('\u{feff}'));
+    while parser.peek() == Some("Prefix") {
+        if parser.parse().is_err() {
+            return false;
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return false;
+    }
+    while let Some(tok) = parser.peek() {
+        if tok == ")" {
+            break;
+        }
+        let Ok(node) = parser.parse() else {
+            return false;
+        };
+        if let Node::List("DLSafeRule", args) = &node {
+            if args.iter().any(|part| {
+                matches!(
+                    part,
+                    Node::List("Body" | "Head", atoms)
+                        if atoms.iter().any(|atom| matches!(
+                            atom,
+                            Node::List("BuiltInAtom" | "DataPropertyAtom", _)
+                        ))
+                )
+            }) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Tolerant mode: the rules of `ont` were refused by every route and some of
-/// them have SWRL built-in atoms. The caller then classifies once more with
-/// those rules left out (a warning and a note in the answer say so).
+/// them have SWRL built-in or data-property atoms. The caller then classifies
+/// once more with those rules left out (a warning and a note in the answer say
+/// so).
 fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
     if !(crate::frontend::conformance::tolerate::full_repair()
@@ -1773,16 +1820,14 @@ fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     {
         return false;
     }
-    if std::fs::read_to_string(ont)
-        .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
-    {
+    if std::fs::read_to_string(ont).is_ok_and(|text| has_builtin_or_data_rule_atom(&text)) {
         return true;
     }
     // Non-OFN syntaxes (RDF/XML, Turtle, OWL/XML) use XML/RDF SWRL tags rather
     // than functional-syntax atom names; inspect the prepared OFN conversion.
     input::prepare(ont).is_ok_and(|prepared| {
         std::fs::read_to_string(prepared.path())
-            .is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
+            .is_ok_and(|text| has_builtin_or_data_rule_atom(&text))
     })
 }
 
@@ -2260,6 +2305,7 @@ fn validate_user_input_impl(
     timing_mark("source read");
     crate::frontend::lenient::clear_published_notes();
     let source = if crate::frontend::lenient::enabled() {
+        let _env_guard = crate::routing::EnvironmentGuard::capture();
         let (rewritten, mut notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
         if prepared.dropped_annotations() > 0 {
@@ -3136,6 +3182,7 @@ fn classify_with_evidence_inner(
         let prepared_input = input::prepare_for_reasoning(ont)?;
         let source = std::fs::read_to_string(prepared_input.path())?;
         if !is_trusted_rewrite(ont) && crate::frontend::lenient::enabled() {
+            let _lenient_env_guard = crate::routing::EnvironmentGuard::capture();
             let (rewritten_text, mut notes) = crate::frontend::lenient::rewrite_source(&source)
                 .map_err(OrchestrateError::from_conformance)?;
             if prepared_input.dropped_annotations() > 0 {
@@ -3162,9 +3209,11 @@ fn classify_with_evidence_inner(
                 std::fs::write(rewritten.path(), rewritten_text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
                 timing_mark("lenient source rewritten");
-                let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
-                std::env::remove_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
-                return evidence;
+                return classify_with_evidence_mode(
+                    initial_cfg,
+                    rewritten.path(),
+                    retain_grouped_output,
+                );
             }
         }
         if is_trusted_rewrite(ont) {
@@ -3404,12 +3453,9 @@ fn classify_with_evidence_inner(
         // on the rewritten source (removing an `ObjectHasValue` or rewriting an
         // unrelated existence-only data property can make `data_rule_tables`
         // applicable).
-        if source_rewritten
-            && source.contains("DLSafeRule")
-            && (source.contains("DataPropertyAtom") || source.contains("BuiltInAtom"))
-        {
+        if source_rewritten && has_builtin_or_data_rule_atom(&source) {
             let rewritten = tmpfile::TempPath::new("-idle-props.ofn");
-            std::fs::write(rewritten.path(), source)?;
+            std::fs::write(rewritten.path(), &source)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             let evidence = classify_with_evidence_mode(
                 initial_cfg,
@@ -3451,18 +3497,15 @@ fn classify_with_evidence_inner(
             let _trusted = TrustedRewrite::register(rewritten.path());
             let _fresh_guard = crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
             let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-            if export_was_active {
-                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-            }
             let counters = PublicationCounters::capture();
             let attempt = {
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                if export_was_active {
+                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                }
                 std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                 classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
             };
-            if export_was_active {
-                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-            }
             match attempt {
                 Ok(mut evidence)
                     if evidence.classification.consistent
@@ -3528,19 +3571,16 @@ fn classify_with_evidence_inner(
                 let _fresh_guard =
                     crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
                 let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-                if export_was_active {
-                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                }
                 let counters = PublicationCounters::capture();
                 let attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    if export_was_active {
+                        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                    }
                     std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
                 };
-                if export_was_active {
-                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                }
                 match attempt {
                     Ok(mut evidence)
                         if evidence.classification.consistent
@@ -3593,9 +3633,6 @@ fn classify_with_evidence_inner(
                 crate::frontend::idle_rules::encode_sandwich_tracked(&source, false)
             {
                 let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-                if export_was_active {
-                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                }
                 let zero_named_individuals = weak_src == strong0_src;
                 let apply_closed_enums = crate::frontend::lenient::enabled()
                     && crate::frontend::conformance::tolerate::full_repair();
@@ -3613,15 +3650,15 @@ fn classify_with_evidence_inner(
                 let _trusted_weak = TrustedRewrite::register(weak_file.path());
                 let weak_attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                    if export_was_active {
+                        std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                    }
                     std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                     if weak_closed_removed {
                         std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
                     }
                     classify_with_evidence_mode(initial_cfg, weak_file.path(), false)
                 };
-                if export_was_active {
-                    std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                }
                 match weak_attempt {
                     Ok(weak_evidence)
                         if weak_evidence.classification.dropped == 0
@@ -3673,13 +3710,13 @@ fn classify_with_evidence_inner(
                             let _trusted_strong = TrustedRewrite::register(strong_file.path());
                             let _fresh_guard =
                                 crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-                            if export_was_active {
-                                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
-                            }
                             let strong_counters = PublicationCounters::capture();
                             let strong_attempt = {
                                 let _probe_environment =
                                     crate::routing::EnvironmentGuard::capture();
+                                if export_was_active {
+                                    std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                                }
                                 std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
                                 if strong_closed_removed {
                                     std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
@@ -3690,9 +3727,6 @@ fn classify_with_evidence_inner(
                                     false,
                                 )
                             };
-                            if export_was_active {
-                                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
-                            }
                             match strong_attempt {
                                 Ok(mut strong_evidence)
                                     if strong_evidence.classification.consistent
@@ -8696,5 +8730,86 @@ mod finite_cover_gate_tests {
             &told,
             None
         ));
+    }
+
+    #[test]
+    fn has_builtin_or_data_rule_atom_ignores_comments_annotations_and_iris() {
+        let ann_only = "\u{feff}\
+Prefix(:=<http://ex.org/t#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://ex.org/t>
+  # BuiltInAtom DataPropertyAtom in comment
+  Annotation(rdfs:comment \"BuiltInAtom and DataPropertyAtom\")
+  AnnotationAssertion(rdfs:label :BuiltInAtom \"DataPropertyAtom\")
+  Declaration(Class(:BuiltInAtom))
+  DLSafeRule(
+    Annotation(rdfs:comment \"BuiltInAtom\")
+    Body(ClassAtom(:BuiltInAtom Variable(:x)))
+    Head(ClassAtom(:DataPropertyAtom Variable(:x)))
+  )
+)";
+        assert!(!super::has_builtin_or_data_rule_atom(ann_only));
+
+        let real_builtin = r#"
+Prefix(:=<http://ex.org/t#>)
+Ontology(<http://ex.org/t>
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://ex.org/bi#f> Variable(:x)))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+)"#;
+        assert!(super::has_builtin_or_data_rule_atom(real_builtin));
+
+        let real_data_prop = r#"
+Prefix(:=<http://ex.org/t#>)
+Ontology(<http://ex.org/t>
+  DLSafeRule(
+    Body(DataPropertyAtom(:dp Variable(:x) Variable(:v)))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+)"#;
+        assert!(super::has_builtin_or_data_rule_atom(real_data_prop));
+    }
+
+    #[test]
+    fn rule_probe_does_not_leak_source_data_or_enumerations_removed() {
+        // Witness for a62 OLDER #1: outer `lenient::rewrite` skips `:idleDp`
+        // while the data-reading `DLSafeRule` is present (so line-3213 outer
+        // cleanup does not run); the rule-free sandwich probe strips `:idleDp`
+        // and sets `KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED=1` inside
+        // `EnvironmentGuard`. After classification finishes (even on refusal),
+        // the process env must remain clean.
+        let _lock = crate::test_env::write();
+        let _len = crate::test_env::EnvVar::set("KM_LENIENT", "1");
+        let _free = crate::test_env::EnvVar::set("KM_UNKNOWN_DATATYPES", "free");
+        let _full = crate::test_env::EnvVar::set(
+            crate::frontend::conformance::tolerate::FULL_REPAIR_ENV,
+            "1",
+        );
+        let _removed = crate::test_env::EnvVar::remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+        let _threads = crate::test_env::EnvVar::set("KM_THREADS", "1");
+
+        let ofn = r#"Prefix(:=<http://example.org/a62o1#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a62o1>
+  Declaration(Class(:Trig))
+  Declaration(Class(:Hit))
+  Declaration(DataProperty(:idleDp))
+  FunctionalDataProperty(:idleDp)
+  Declaration(NamedIndividual(:t0))
+  DataPropertyRange(:idleDp xsd:date)
+  DataPropertyAssertion(:idleDp :t0 "2020-01-01"^^xsd:date)
+  ClassAssertion(:Trig :t0)
+  SubClassOf(:Hit ObjectOneOf(:t0))
+  DLSafeRule(Body(ClassAtom(:Trig Variable(:x)) DataPropertyAtom(:idleDp Variable(:x) Variable(:v))) Head(ClassAtom(:Hit Variable(:x))))
+)"#;
+        let tmp = super::tmpfile::TempPath::new("-r4-older1-leak.ofn");
+        std::fs::write(tmp.path(), ofn).expect("write witness");
+        let cfg = super::Config::from_env();
+        let _ = super::classify(&cfg, tmp.path());
+        assert!(
+            std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
+            "KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED leaked out of rule probe"
+        );
     }
 }

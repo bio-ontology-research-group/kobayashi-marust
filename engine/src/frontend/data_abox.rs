@@ -148,6 +148,33 @@ enum Lit<'a> {
     Typed(&'a str, &'a str), // (lex, datatype token)
 }
 
+/// Parse a trailing literal `(quoted_tok, optional @lang / ^^dt)` starting at
+/// `args[start]`, requiring that no extra tokens follow the literal.
+fn parse_trailing_literal<'a>(
+    args: &[&Node<'a>],
+    start: usize,
+) -> Option<(&'a str, Option<LitSuffix<'a>>)> {
+    let l = args.get(start)?.as_atom()?;
+    match args.len().checked_sub(start)? {
+        1 => Some((l, None)),
+        2 => {
+            let s = args[start + 1].as_atom()?;
+            if let Some(lang) = s.strip_prefix('@').filter(|t| !t.is_empty()) {
+                Some((l, Some(LitSuffix::Lang(lang))))
+            } else if let Some(dt) = s.strip_prefix("^^").filter(|d| !d.is_empty()) {
+                Some((l, Some(LitSuffix::Datatype(dt))))
+            } else {
+                None
+            }
+        }
+        3 if args[start + 1].as_atom() == Some("^^") => args[start + 2]
+            .as_atom()
+            .filter(|d| !d.is_empty())
+            .map(|d| (l, Some(LitSuffix::Datatype(d)))),
+        _ => None,
+    }
+}
+
 fn parse_lit<'b>(tok: &'b str, suffix: Option<LitSuffix<'b>>) -> Option<Lit<'b>> {
     if tok.len() < 2 || !tok.starts_with('"') || !tok.ends_with('"') {
         return None;
@@ -395,6 +422,13 @@ pub struct DataAbox<'a> {
     supers: HashMap<&'a str, Vec<&'a str>>,
     /// (property, individual, literal-token, optional suffix `@lang`/`^^ dt`)
     assertions: Vec<(&'a str, &'a str, &'a str, Option<LitSuffix<'a>>)>,
+    /// positive `ClassAssertion(DataHasValue(p, v), a)` assertions (consulted only
+    /// for datatype-agnostic identical-literal clashes, never for assertion omission).
+    has_value_assertions: Vec<(&'a str, &'a str, &'a str, Option<LitSuffix<'a>>)>,
+    /// negative data assertions: `(property, individual, literal-token, optional suffix)`
+    neg_assertions: Vec<(&'a str, &'a str, &'a str, Option<LitSuffix<'a>>)>,
+    /// `DisjointDataProperties` groups
+    disjoint_data: Vec<Vec<&'a str>>,
     /// data at-most-1 constraints from `C ⊑ ≤1 P` / `C ⊑ =1 P` (class, prop)
     dmax1: Vec<(&'a str, &'a str)>,
     // ---- ground object-level data for ≤1-driven individual merging ----
@@ -661,24 +695,38 @@ impl<'a> DataAbox<'a> {
                     self.overflow = true;
                     return;
                 }
-                if let (Some(Some(p)), Some(Some(i)), Some(Some(l))) = (
-                    args.first().map(|n| n.as_atom()),
-                    args.get(1).map(|n| n.as_atom()),
-                    args.get(2).map(|n| n.as_atom()),
+                if let (Some(p), Some(i), Some((l, suffix))) = (
+                    args.first().and_then(|n| n.as_atom()),
+                    args.get(1).and_then(|n| n.as_atom()),
+                    parse_trailing_literal(&args, 2),
                 ) {
-                    let suffix = match args.get(3).and_then(|n| n.as_atom()) {
-                        Some(s) if s.starts_with('@') => Some(LitSuffix::Lang(&s[1..])),
-                        Some("^^") => args.get(4).and_then(|n| n.as_atom()).map(LitSuffix::Datatype),
-                        Some(s) => s
-                            .strip_prefix("^^")
-                            .filter(|d| !d.is_empty())
-                            .map(LitSuffix::Datatype),
-                        None => None,
-                    };
                     self.assertions.push((p, i, l, suffix));
                 } else {
                     self.global_omission_unsafe = true;
                 }
+            }
+            "NegativeDataPropertyAssertion" => {
+                let args = strip_annotations(args);
+                if self.neg_assertions.len() < ASSERTION_CAP {
+                    if let (Some(p), Some(i), Some((l, suffix))) = (
+                        args.first().and_then(|n| n.as_atom()),
+                        args.get(1).and_then(|n| n.as_atom()),
+                        parse_trailing_literal(&args, 2),
+                    ) {
+                        self.neg_assertions.push((p, i, l, suffix));
+                    }
+                }
+                self.global_omission_unsafe |=
+                    unsupported_data_constraints(node, &mut self.unsupported_properties);
+            }
+            "DisjointDataProperties" => {
+                let args = strip_annotations(args);
+                let props: Vec<&str> = args.iter().filter_map(|n| n.as_atom()).collect();
+                if props.len() >= 2 {
+                    self.disjoint_data.push(props);
+                }
+                self.global_omission_unsafe |=
+                    unsupported_data_constraints(node, &mut self.unsupported_properties);
             }
             "ObjectPropertyAssertion" => {
                 let args = strip_annotations(args);
@@ -877,11 +925,37 @@ impl<'a> DataAbox<'a> {
             }
             "ClassAssertion" => {
                 let args = strip_annotations(args);
-                if let (Some(Some(c)), Some(Some(i))) = (
-                    args.first().map(|n| n.as_atom()),
-                    args.get(1).map(|n| n.as_atom()),
-                ) {
-                    self.cassert.push((c, i));
+                if args.len() == 2 {
+                    if let Some(i) = args[1].as_atom() {
+                        match args[0] {
+                            Node::Atom(c) => self.cassert.push((c, i)),
+                            Node::List("DataHasValue", hv_args)
+                                if self.has_value_assertions.len() < ASSERTION_CAP =>
+                            {
+                                let hv_args = strip_annotations(hv_args);
+                                if let (Some(p), Some((l, suffix))) = (
+                                    hv_args.first().and_then(|n| n.as_atom()),
+                                    parse_trailing_literal(&hv_args, 1),
+                                ) {
+                                    self.has_value_assertions.push((p, i, l, suffix));
+                                }
+                            }
+                            Node::List("ObjectComplementOf", comp_args)
+                                if self.neg_assertions.len() < ASSERTION_CAP =>
+                            {
+                                if let [Node::List("DataHasValue", hv_args)] = comp_args.as_slice() {
+                                    let hv_args = strip_annotations(hv_args);
+                                    if let (Some(p), Some((l, suffix))) = (
+                                        hv_args.first().and_then(|n| n.as_atom()),
+                                        parse_trailing_literal(&hv_args, 1),
+                                    ) {
+                                        self.neg_assertions.push((p, i, l, suffix));
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
                 }
                 self.global_omission_unsafe |=
                     unsupported_data_constraints(node, &mut self.unsupported_properties);
@@ -1359,9 +1433,22 @@ impl<'a> DataAbox<'a> {
     }
 
     /// `true` iff the asserted ABox provably contradicts the declared data
-    /// ranges, at-most-1 constraints, or `DifferentIndividuals`. Sound: every
-    /// reported clash is an OWL 2 entailment; caps degrade to "not detected".
+    /// ranges, at-most-1 constraints, `DifferentIndividuals`, or exact
+    /// identical-literal assertions (`NegativeDataPropertyAssertion`,
+    /// `DisjointDataProperties`). Sound for all OWL 2 and unknown/free
+    /// datatypes (never assumes distinctness of different lexical forms for
+    /// unknown datatypes).
     pub fn is_inconsistent(&self) -> bool {
+        self.is_inconsistent_with_prefixes(&super::iri::standard_prefixes())
+    }
+
+    pub fn is_inconsistent_with_prefixes(
+        &self,
+        prefixes: &std::collections::BTreeMap<String, String>,
+    ) -> bool {
+        if self.exact_identical_literal_clash(prefixes) {
+            return true;
+        }
         // Any data assertion on `owl:bottomDataProperty` (directly or via
         // `SubDataPropertyOf` / `EquivalentDataProperties`), or on a property
         // whose (possibly inherited) domain is `owl:Nothing`, is inconsistent.
@@ -1498,6 +1585,167 @@ impl<'a> DataAbox<'a> {
                 if let Some(prev) = roots.insert(r, x) {
                     if prev != x {
                         return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Datatype-agnostic clashes depending only on identical resolved literals
+    /// `(unescaped_lex, resolved_abs_dt_or_lang)`:
+    /// - `DataPropertyAssertion(p, a, v)` + `NegativeDataPropertyAssertion(q, a, v)`
+    ///   (or their `DataHasValue` / `ObjectComplementOf(DataHasValue)` forms)
+    ///   with `p <=* q` (same individual, up to `SameIndividual` / aliases);
+    /// - `DataPropertyAssertion(p, a, v)` + `DataPropertyAssertion(q, a, v)` with
+    ///   `DisjointDataProperties(r1, r2)` where `r1 != r2` (OWL 2 §9.3.3 set
+    ///   semantics) and `p <=* r1`, `q <=* r2`.
+    fn exact_identical_literal_clash(
+        &self,
+        prefixes: &std::collections::BTreeMap<String, String>,
+    ) -> bool {
+        if (self.neg_assertions.is_empty() && self.disjoint_data.is_empty())
+            || (self.assertions.is_empty() && self.has_value_assertions.is_empty())
+        {
+            return false;
+        }
+        #[derive(Clone, PartialEq, Eq, Hash)]
+        enum ExactLitKey {
+            Typed(String, String),
+            Lang(String, String),
+        }
+        #[derive(Clone, PartialEq, Eq, Hash)]
+        enum ExactIndKey {
+            Iri(String),
+            Anon(String),
+        }
+        let resolve = |tok: &str| -> String {
+            super::iri::resolve_token_or_self(tok, prefixes).into_owned()
+        };
+        let ind_key = |tok: &str| -> ExactIndKey {
+            if tok.starts_with("_:") {
+                ExactIndKey::Anon(tok.to_string())
+            } else {
+                ExactIndKey::Iri(resolve(tok))
+            }
+        };
+        let resolved_lit_key =
+            |ltok: &str, suf: Option<LitSuffix<'_>>| -> Option<ExactLitKey> {
+                if ltok.len() < 2 || !ltok.starts_with('"') || !ltok.ends_with('"') {
+                    return None;
+                }
+                let lex = unescape(&ltok[1..ltok.len() - 1]);
+                Some(match suf {
+                    None => ExactLitKey::Typed(
+                        lex,
+                        "http://www.w3.org/2001/XMLSchema#string".to_string(),
+                    ),
+                    Some(LitSuffix::Lang(lang)) => {
+                        ExactLitKey::Lang(lex, lang.to_ascii_lowercase())
+                    }
+                    Some(LitSuffix::Datatype(dt)) => ExactLitKey::Typed(lex, resolve(dt)),
+                })
+            };
+
+        let mut sup_map: HashMap<String, Vec<String>> = HashMap::default();
+        for (&sub, sups) in &self.supers {
+            let entry = sup_map.entry(resolve(sub)).or_default();
+            for &sup in sups {
+                entry.push(resolve(sup));
+            }
+        }
+        let all_supers_resolved = |prop_iri: &str| -> HashSet<String> {
+            let mut seen: HashSet<String> = HashSet::default();
+            let mut stack: Vec<String> = vec![prop_iri.to_string()];
+            seen.insert(prop_iri.to_string());
+            while let Some(cur) = stack.pop() {
+                if let Some(nexts) = sup_map.get(&cur) {
+                    for nxt in nexts {
+                        if seen.insert(nxt.clone()) {
+                            stack.push(nxt.clone());
+                        }
+                    }
+                }
+            }
+            seen
+        };
+
+        // Resolve individual identities (including SameIndividual pairs and
+        // prefix vs full-IRI aliases, keeping blank nodes distinct from IRIs).
+        let mut ind_ids: HashMap<ExactIndKey, u32> = HashMap::default();
+        let mut intern = |tok: &str| -> u32 {
+            let key = ind_key(tok);
+            let next = ind_ids.len() as u32;
+            *ind_ids.entry(key).or_insert(next)
+        };
+        for &(_, i, ..) in self.assertions.iter().chain(&self.has_value_assertions) {
+            intern(i);
+        }
+        for &(_, i, ..) in &self.neg_assertions {
+            intern(i);
+        }
+        for &(a, b) in &self.sames {
+            intern(a);
+            intern(b);
+        }
+        let mut uf = Uf::new(ind_ids.len());
+        for &(a, b) in &self.sames {
+            let ia = ind_ids[&ind_key(a)];
+            let ib = ind_ids[&ind_key(b)];
+            uf.union(ia, ib);
+        }
+
+        let mut pos_by_ind_lit: HashMap<(u32, ExactLitKey), HashSet<String>> = HashMap::default();
+        let mut sup_cache: HashMap<String, HashSet<String>> = HashMap::default();
+        for &(p, i, ltok, suf) in self.assertions.iter().chain(&self.has_value_assertions) {
+            let Some(lk) = resolved_lit_key(ltok, suf) else { continue };
+            let r_ind = uf.find(ind_ids[&ind_key(i)]);
+            let p_iri = resolve(p);
+            let sups = sup_cache
+                .entry(p_iri.clone())
+                .or_insert_with(|| all_supers_resolved(&p_iri));
+            pos_by_ind_lit
+                .entry((r_ind, lk))
+                .or_default()
+                .extend(sups.iter().cloned());
+        }
+
+        // Positive vs Negative data assertion on identical resolved literal.
+        for &(np, ni, nltok, nsuf) in &self.neg_assertions {
+            let Some(lk) = resolved_lit_key(nltok, nsuf) else { continue };
+            let r_ind = uf.find(ind_ids[&ind_key(ni)]);
+            let np_iri = resolve(np);
+            if pos_by_ind_lit
+                .get(&(r_ind, lk))
+                .is_some_and(|sups| sups.contains(&np_iri))
+            {
+                return true;
+            }
+        }
+
+        // DisjointDataProperties on identical resolved literal.
+        // OWL 2 §9.3.3 defines DisjointDataProperties over a SET of data
+        // property expressions: duplicate operands collapse, so only pairs of
+        // strictly distinct resolved property IRIs constrain the model.
+        if !self.disjoint_data.is_empty() {
+            let mut disj_pairs: Vec<(String, String)> = Vec::new();
+            for group in &self.disjoint_data {
+                let unique: std::collections::BTreeSet<String> =
+                    group.iter().map(|&p| resolve(p)).collect();
+                let resolved: Vec<String> = unique.into_iter().collect();
+                for i in 0..resolved.len() {
+                    for j in (i + 1)..resolved.len() {
+                        debug_assert_ne!(resolved[i], resolved[j]);
+                        disj_pairs.push((resolved[i].clone(), resolved[j].clone()));
+                    }
+                }
+            }
+            if !disj_pairs.is_empty() {
+                for sups in pos_by_ind_lit.values() {
+                    for (r1, r2) in &disj_pairs {
+                        if sups.contains(r1) && sups.contains(r2) {
+                            return true;
+                        }
                     }
                 }
             }
@@ -2014,5 +2262,125 @@ Ontology(<http://ex.org/d05>
 )";
         let fr = crate::frontend::ofn_to_clauses(src).unwrap();
         assert!(fr.abox_inconsistent, "language-tagged literal must clash with xsd:string DataOneOf");
+    }
+
+    #[test]
+    fn exact_identical_literal_clashes_for_free_datatypes() {
+        let _test_env = crate::test_env::read();
+        let mut prefixes = super::super::iri::standard_prefixes();
+        prefixes.insert(String::new(), "http://example.org/u#".to_string());
+
+        // Mixed prefix vs full-IRI spelling of the same unknown datatype literal
+        let pos_neg = build(&[
+            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)",
+            "NegativeDataPropertyAssertion(:p :a \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)",
+        ]);
+        assert!(pos_neg.is_inconsistent_with_prefixes(&prefixes));
+
+        // DisjointDataProperties on identical unknown-datatype literal
+        let disj = build(&[
+            "DisjointDataProperties(:p :q)",
+            "DataPropertyAssertion(:p :a \"v\"^^:myDt)",
+            "DataPropertyAssertion(:q :a \"v\"^^<http://example.org/u#myDt>)",
+        ]);
+        assert!(disj.is_inconsistent_with_prefixes(&prefixes));
+
+        // DisjointDataProperties set semantics (OWL 2 §9.3.3): duplicate
+        // operands (same token or mixed prefix/full-IRI spelling) collapse and
+        // must NEVER cause a self-disjointness clash.
+        for dup in [
+            "DisjointDataProperties(:p :p)",
+            "DisjointDataProperties(:p :q :p)",
+            "DisjointDataProperties(:p <http://example.org/u#p>)",
+            "DisjointDataProperties(:p :q <http://example.org/u#p>)",
+        ] {
+            let axioms = [
+                dup,
+                "DataPropertyAssertion(:p :a \"v\"^^:myDt)",
+            ];
+            let consistent = build(&axioms);
+            assert!(
+                !consistent.is_inconsistent_with_prefixes(&prefixes),
+                "duplicate DisjointDataProperties operand must stay consistent: {dup}"
+            );
+        }
+
+        // Distinct disjoint properties with SubDataPropertyOf or EquivalentDataProperties
+        // DO genuinely clash.
+        let disj_sub = build(&[
+            "DisjointDataProperties(:p :q)",
+            "SubDataPropertyOf(:r :p)",
+            "SubDataPropertyOf(:r :q)",
+            "DataPropertyAssertion(:r :a \"v\"^^:myDt)",
+        ]);
+        assert!(disj_sub.is_inconsistent_with_prefixes(&prefixes));
+
+        let disj_eq = build(&[
+            "DisjointDataProperties(:p :q)",
+            "EquivalentDataProperties(:p <http://example.org/u#q>)",
+            "DataPropertyAssertion(:p :a \"v\"^^:myDt)",
+        ]);
+        assert!(disj_eq.is_inconsistent_with_prefixes(&prefixes));
+
+        // SameIndividual merges across mixed prefix/full-IRI spellings.
+        let disj_same = build(&[
+            "DisjointDataProperties(:p :q)",
+            "SameIndividual(:a <http://example.org/u#b>)",
+            "DataPropertyAssertion(:p :a \"v\"^^:myDt)",
+            "DataPropertyAssertion(:q :b \"v\"^^<http://example.org/u#myDt>)",
+        ]);
+        assert!(disj_same.is_inconsistent_with_prefixes(&prefixes));
+
+        // Blank node _:b1 stays distinct from an IRI token.
+        let anon_vs_iri = build(&[
+            "DataPropertyAssertion(:p _:b1 \"v\"^^:myDt)",
+            "NegativeDataPropertyAssertion(:p <_:b1> \"v\"^^:myDt)",
+        ]);
+        assert!(!anon_vs_iri.is_inconsistent_with_prefixes(&prefixes));
+
+        // DataPropertyAssertion vs ClassAssertion(ObjectComplementOf(DataHasValue))
+        let hv_neg = build(&[
+            "DataPropertyAssertion(:p :a \"v1\"^^:myDt)",
+            "ClassAssertion(ObjectComplementOf(DataHasValue(:p \"v1\"^^<http://example.org/u#myDt>)) :a)",
+        ]);
+        assert!(hv_neg.is_inconsistent_with_prefixes(&prefixes));
+
+        // Two different lexical forms of an unknown datatype under FunctionalDataProperty
+        // must NEVER be assumed distinct.
+        let diff_lex = build(&[
+            "FunctionalDataProperty(:p)",
+            "DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)",
+            "DataPropertyAssertion(:p :a \"2020-01-02\"^^xsd:date)",
+        ]);
+        assert!(!diff_lex.is_inconsistent_with_prefixes(&prefixes));
+
+        // Language tags are case-insensitive (BCP 47 / OWL 2 §4.3): `@en` and `@EN`
+        // must match directly inside `exact_identical_literal_clash`.
+        let lang_neg = build(&[
+            "DataPropertyAssertion(:p :a \"hi\"@en)",
+            "NegativeDataPropertyAssertion(:p :a \"hi\"@EN)",
+        ]);
+        assert!(lang_neg.exact_identical_literal_clash(&prefixes));
+        let lang_disj = build(&[
+            "DisjointDataProperties(:p :q)",
+            "DataPropertyAssertion(:p :a \"hi\"@en-US)",
+            "DataPropertyAssertion(:q :a \"hi\"@EN-us)",
+        ]);
+        assert!(lang_disj.exact_identical_literal_clash(&prefixes));
+
+        // `parse_trailing_literal` must reject trailing garbage (>3 tokens or 3
+        // tokens without `^^`), never silently truncating to a plain literal.
+        for bad in [
+            "DataPropertyAssertion(:p :a \"x\" :bad :extra)",
+            "DataPropertyAssertion(:p :a \"x\" ^^ xsd:string :extra)",
+        ] {
+            let node = Parser::new(bad).parse().unwrap();
+            let Node::List(_, raw) = &node else { panic!("expected list") };
+            let args: Vec<&Node<'_>> = raw.iter().collect();
+            assert!(
+                parse_trailing_literal(&args, 2).is_none(),
+                "trailing malformed tokens must be rejected: {bad}"
+            );
+        }
     }
 }

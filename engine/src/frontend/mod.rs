@@ -1579,8 +1579,9 @@ fn ofn_to_clauses_representation_with(
     // Keep unsupported-rule counts intact: this is inconsistency evidence,
     // never evidence that a missing rule implementation is complete.
     let rule_independent_abox_inconsistent = profile.source.rule_axioms > 0
-        && abox_consistency::collect(&ontology)
-            .is_some_and(|data| data.is_inconsistent(&[]));
+        && (abox_consistency::collect(&ontology)
+            .is_some_and(|data| data.is_inconsistent(&[]))
+            || data_abox.is_inconsistent_with_prefixes(reg.prefixes()));
     if profile.source.imports == 0 {
         profile.vacuous_named_domain_rules = data_rules::empty_named_domain_rules(
             &ontology, &rule_individual_names, profile.source.rule_axioms
@@ -2262,7 +2263,7 @@ fn ofn_to_clauses_representation_with(
     let abox_inconsistent = abox_data.map(|d| d.is_inconsistent(&rbox)).unwrap_or(false)
         || rule_independent_abox_inconsistent
         || nominal_enumeration_inconsistent
-        || data_abox.is_inconsistent()
+        || data_abox.is_inconsistent_with_prefixes(reg.prefixes())
         || rule_abox_inconsistent;
     // Functional string values can be projected only together with their
     // entailed owner inequalities. Keep those inequalities in both the typed

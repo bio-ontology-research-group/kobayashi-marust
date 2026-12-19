@@ -191,6 +191,7 @@ pub(crate) fn check_no_asserted_unsat(
         Err(_) => return Ok(()),
     };
     let text = if crate::frontend::lenient::enabled() {
+        let _env_guard = crate::routing::EnvironmentGuard::capture();
         match crate::frontend::lenient::rewrite_source(&raw) {
             Ok((rewritten, _)) => rewritten,
             Err(_) => std::borrow::Cow::Borrowed(raw.as_str()),

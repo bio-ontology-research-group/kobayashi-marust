@@ -1694,6 +1694,7 @@ impl Session {
     /// Classify one complete revision (init or replace).
     fn update(&mut self, text: String) -> Result<(Arc<Taxonomy>, Receipt), String> {
         let _synth_root = crate::frontend::synthetic::enter_fresh();
+        let _env_guard = crate::routing::EnvironmentGuard::capture();
         let mode = SessionMode::current();
         let (text, lenient_notes) = if mode.lenient {
             let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)?;

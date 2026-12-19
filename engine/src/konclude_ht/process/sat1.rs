@@ -1356,6 +1356,47 @@ mod tests {
     }
 
     #[test]
+    fn sat1_self_connected_link_after_duplicate_head_survives_copy() {
+        let _test_env = crate::test_env::read();
+        let mut ctx = ProcessContext::new();
+        let source = ctx.alloc_sat_node(IndividualSaturationProcessNode::new(INVALID));
+        let target = ctx.alloc_sat_node(IndividualSaturationProcessNode::new(INVALID));
+        let role = RoleId::new(37);
+
+        // Non-self existential loop installs `source` at the head first.
+        assert!(ctx
+            .sat_node_add_backward_propagation_link(source, role, source)
+            .is_none());
+        // Later SELF rule promotes the same `(source, role, source)` entry to self-connected.
+        assert!(ctx
+            .sat_node_add_self_connected_backward_propagation_link(source, role, source)
+            .is_none());
+
+        let source_hash = ctx.sat_node(source).role_back_prop_hash;
+        assert!(ctx.role_backward_sat_prop_hash(source_hash).self_connected);
+        assert!(ctx
+            .role_backward_sat_prop_hash(source_hash)
+            .role_back_prop_data_hash
+            .get(&role)
+            .unwrap()
+            .self_connected);
+
+        // Subclass node copied from `source` must inherit the self edge on `role`.
+        ctx.sat_node_init_coping_individual_saturation_process_node(target, source, false);
+        let target_hash = ctx.sat_node(target).role_back_prop_hash;
+        let target_data = ctx
+            .role_backward_sat_prop_hash(target_hash)
+            .role_back_prop_data_hash
+            .get(&role)
+            .expect("copied node must retain self-connected role entry");
+        assert!(target_data.self_connected);
+        let link = target_data.link_linker;
+        assert!(link.is_some());
+        assert_eq!(ctx.backward_sat_prop_link(link).get_source_individual(), target);
+        assert_eq!(ctx.backward_sat_prop_link(link).get_link_role(), role);
+    }
+
+    #[test]
     fn sat1_coping_context_copies_reapply_concept_saturation_label_set() {
         let _test_env = crate::test_env::read();
         let mut ctx = ProcessContext::new();

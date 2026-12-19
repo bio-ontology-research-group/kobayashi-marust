@@ -2890,7 +2890,7 @@ pub(crate) fn automatic_atomic_fallback(
 /// The CLI classifies one ontology per process, but the Rust API can be reused.
 /// Without this guard, its first automatic route would leave `KM_ROUTE=manual`
 /// and its normalized option bundle behind for the next ontology.
-pub(crate) struct EnvironmentGuard {
+pub struct EnvironmentGuard {
     values: Vec<(&'static str, Option<std::ffi::OsString>)>,
 }
 
@@ -2904,7 +2904,7 @@ pub(crate) fn ground_rule_zero_rules_mode() -> bool {
 }
 
 impl EnvironmentGuard {
-    pub(crate) fn capture() -> Self {
+    pub fn capture() -> Self {
         let values = std::iter::once("KM_ROUTE")
             .chain(std::iter::once("KM_COMP_FN_BITS"))
             .chain(std::iter::once("KM_TRANSITIVE_RULE_REDUCE"))
@@ -2924,6 +2924,8 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_DATA_ASSERTION_AS_CLASS"))
             .chain(std::iter::once("KM_BRIDGE_OBJECT_GUARD"))
             .chain(std::iter::once("KM_CB_FIRST_TYPED_NOMINAL_S"))
+            .chain(std::iter::once("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED"))
+            .chain(std::iter::once("KM_EXPORT_MODEL_ACTIVE"))
             .chain(ROUTE_KEYS.iter().copied())
             .map(|key| (key, std::env::var_os(key)))
             .collect();
@@ -7124,5 +7126,28 @@ mod tests {
         if let Some(out) = std::env::var_os("KM_ELC_CTX_PROJECTION_OUT") {
             std::fs::write(out, rows.join("\n") + "\n").expect("ledger written");
         }
+    }
+
+    #[test]
+    fn environment_guard_restores_source_data_removed_and_export_model_active() {
+        let _lock = crate::test_env::write();
+        let _clear_removed = crate::test_env::EnvVar::remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+        let _set_export = crate::test_env::EnvVar::set("KM_EXPORT_MODEL_ACTIVE", "1");
+        {
+            let _guard = super::EnvironmentGuard::capture();
+            std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+            std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+            assert!(std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_some());
+            assert!(std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none());
+        }
+        assert!(
+            std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
+            "KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED leaked out of EnvironmentGuard"
+        );
+        assert_eq!(
+            std::env::var_os("KM_EXPORT_MODEL_ACTIVE").as_deref(),
+            Some(std::ffi::OsStr::new("1")),
+            "KM_EXPORT_MODEL_ACTIVE was not restored by EnvironmentGuard"
+        );
     }
 }

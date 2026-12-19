@@ -728,6 +728,7 @@ fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
     let prepared = super::input::prepare_for_reasoning(ont).map_err(|e| e.to_string())?;
     let mut text = std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())?;
     if crate::frontend::lenient::enabled() {
+        let _env_guard = crate::routing::EnvironmentGuard::capture();
         let rewritten = match crate::frontend::lenient::rewrite_source(&text) {
             Ok((std::borrow::Cow::Owned(t), _notes)) => Some(t),
             _ => None,

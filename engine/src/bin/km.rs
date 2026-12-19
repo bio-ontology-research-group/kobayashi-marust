@@ -634,6 +634,7 @@ fn lenient_audit_cmd(rest: &[String]) {
         let before = kobayashi_marust::frontend::lenient::logical_axiom_counts_by_type(&strict_text);
 
         let _synth_lenient = kobayashi_marust::frontend::synthetic::enter_fresh();
+        let _env_guard = kobayashi_marust::routing::EnvironmentGuard::capture();
         std::env::set_var("KM_LENIENT", "1");
         std::env::set_var("KM_UNKNOWN_DATATYPES", "free");
         std::env::set_var("KM_LENIENT_FULL_REPAIR", "1");

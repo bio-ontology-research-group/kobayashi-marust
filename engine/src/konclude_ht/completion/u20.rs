@@ -161,6 +161,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         ) {
             blocker_node = continue_blocking_indi_node;
         } else {
+            let mut last_continue_tested_blocking_indi_node_id: Cint64 = -1;
+            let previous_blocking_node = calc_alg_context
+                .process_context()
+                .blocking_test_data(loc_block_data)
+                .get_blocking_individual_node();
+            if previous_blocking_node.is_some() {
+                let up_prev =
+                    self.get_up_to_date_individual(previous_blocking_node, calc_alg_context);
+                if up_prev.is_some()
+                    && calc_alg_context
+                        .process_context()
+                        .node(up_prev)
+                        .is_blockable_individual()
+                {
+                    last_continue_tested_blocking_indi_node_id = calc_alg_context
+                        .process_context()
+                        .node(up_prev)
+                        .individual_node_id();
+                }
+            }
             calc_alg_context
                 .process_context_mut()
                 .blocking_test_data_mut(loc_block_data)
@@ -174,17 +194,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             ) {
                 blocker_node = continue_blocking_indi_node;
             } else {
-                let mut last_continue_tested_blocking_indi_node_id: Cint64 = -1;
-                let previous_blocking_node = calc_alg_context
-                    .process_context()
-                    .blocking_test_data(loc_block_data)
-                    .get_blocking_individual_node();
-                if previous_blocking_node.is_some() {
-                    last_continue_tested_blocking_indi_node_id = calc_alg_context
-                        .process_context()
-                        .node(previous_blocking_node)
-                        .individual_node_id();
-                }
 
                 let blocking_cand_hash =
                     calc_alg_context.blocking_individual_node_linked_candidate_hash(false);
@@ -419,6 +428,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
+
+        calc_alg_context
+            .process_context_mut()
+            .blocking_test_data_mut(loc_block_data)
+            .set_blocking_individual_node(blocker_node);
 
         blocker_node
     }

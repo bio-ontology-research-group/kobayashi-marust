@@ -5956,26 +5956,21 @@ impl ProcessContext {
         if hash.is_none() {
             return BackwardSaturationPropagationReapplyDescriptorId::NONE;
         }
-        // cpp CRoleBackwardSaturationPropagationHash.cpp 82–93: the hash flag
-        // is set unconditionally, the per-role flag only when the link is
-        // appended (the duplicate-head early return leaves it unchanged).
+        // Always mark both the hash and per-role `self_connected` flags.
+        // An earlier non-self existential edge `(node, role, node)` (for
+        // example `SubClassOf(C, exists p.C)` before `apply_self_rule` for
+        // `ReflexiveObjectProperty(p)`) already sits at the head of
+        // `link_linker`, causing `sat_node_add_backward_propagation_link` to
+        // return early without changing the head; leaving per-role
+        // `self_connected` false drops the self edge when a subclass node
+        // copies this hash in `copy_role_backward_saturation_propagation_hash`.
         self.role_backward_sat_prop_hash_mut(hash).self_connected = true;
-        let head = |ctx: &Self| {
-            ctx.role_backward_sat_prop_hash(hash)
-                .role_back_prop_data_hash
-                .get(&role)
-                .map(|data| data.link_linker)
-                .unwrap_or(BackwardSaturationPropagationLinkId::NONE)
-        };
-        let head_before = head(self);
         let reapply = self.sat_node_add_backward_propagation_link(node, role, source_individual);
-        if head(self) != head_before {
-            self.role_backward_sat_prop_hash_mut(hash)
-                .role_back_prop_data_hash
-                .entry(role)
-                .or_insert_with(RoleBackwardSaturationPropagationHashData::new)
-                .self_connected = true;
-        }
+        self.role_backward_sat_prop_hash_mut(hash)
+            .role_back_prop_data_hash
+            .entry(role)
+            .or_insert_with(RoleBackwardSaturationPropagationHashData::new)
+            .self_connected = true;
         reapply
     }
 

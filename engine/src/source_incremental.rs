@@ -2104,6 +2104,7 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
         let response = match serde_json::from_str::<SourceCommand>(&line) {
             Ok(SourceCommand::Init { functional_syntax, unknown_datatypes, lenient }) => {
                 let _synth_root = crate::frontend::synthetic::enter_fresh();
+                let _env_guard = crate::routing::EnvironmentGuard::capture();
                 apply_session_lenient(lenient);
                 match apply_session_unknown_datatypes(unknown_datatypes.as_deref())
                     .and_then(|()| {
@@ -2127,6 +2128,7 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
             Ok(SourceCommand::Replace { functional_syntax, unknown_datatypes, lenient, .. }) => match session.as_mut() {
                 Some(classifier) => {
                     let _synth_root = crate::frontend::synthetic::enter_fresh();
+                    let _env_guard = crate::routing::EnvironmentGuard::capture();
                     apply_session_lenient(lenient);
                     match apply_session_unknown_datatypes(unknown_datatypes.as_deref())
                         .and_then(|()| {
@@ -3321,5 +3323,48 @@ mod strict_serialized_publication_tests {
         assert_eq!(records.len(), 2);
         assert!(records.iter().all(|record| record["status"] == "ok"));
         assert_eq!(records[1]["op"], "classify");
+    }
+
+    #[test]
+    fn jsonl_session_does_not_leak_source_data_or_enumerations_removed() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::remove("KM_CLASSIFICATION_CHECK");
+        let _cover = crate::test_env::EnvVar::remove("KM_FINITE_COVER_CHECK");
+        let _len = crate::test_env::EnvVar::remove("KM_LENIENT");
+        let _unk = crate::test_env::EnvVar::remove("KM_UNKNOWN_DATATYPES");
+        let _full = crate::test_env::EnvVar::set("KM_LENIENT_FULL_REPAIR", "1");
+        let _removed = crate::test_env::EnvVar::remove("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+
+        let str_ont = "Prefix(:=<http://ex.org/inc#>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(<http://ex.org/inc>\n  Declaration(Class(:A))\n  Declaration(DataProperty(:p))\n  Declaration(NamedIndividual(:a))\n  DataPropertyDomain(:p :A)\n  DataPropertyAssertion(:p :a \"hello\"^^xsd:string)\n)\n";
+        let date_ont = "Prefix(:=<http://ex.org/inc#>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(<http://ex.org/inc>\n  Declaration(Class(:A))\n  Declaration(DataProperty(:p))\n  Declaration(NamedIndividual(:a))\n  Declaration(NamedIndividual(:b))\n  DataPropertyDomain(:p :A)\n  DataPropertyAssertion(:p :a \"2020-01-01\"^^xsd:date)\n  DataPropertyAssertion(:p :b \"2020-01-01\"^^xsd:date)\n)\n";
+        let err_ont = "Prefix(:=<http://ex.org/inc#>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(<http://ex.org/inc>\n  Declaration(DataProperty(:p))\n  Declaration(NamedIndividual(:a))\n  DataPropertyAssertion(:p :a \"hello\"^^xsd:string)\n  SubClassOf(:Undeclared :A)\n)\n";
+
+        // Init with lenient xsd:string value_blind must not leave env var set.
+        let mut out = Vec::new();
+        let line1 = format!(
+            "{}\n",
+            serde_json::json!({"op":"init","lenient":true,"unknown_datatypes":"free","functional_syntax":str_ont})
+        );
+        super::run_jsonl_session(line1.as_bytes(), &mut out).unwrap();
+        assert!(
+            std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
+            "Init leaked KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED"
+        );
+
+        // Replace with lenient xsd:string, shared xsd:date, and erroring lenient
+        // revisions must all leave KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED unset.
+        let mut out2 = Vec::new();
+        let script = format!(
+            "{}\n{}\n{}\n{}\n",
+            serde_json::json!({"op":"init","lenient":false,"unknown_datatypes":"strict","functional_syntax":"Ontology()"}),
+            serde_json::json!({"op":"replace","lenient":true,"unknown_datatypes":"free","functional_syntax":str_ont}),
+            serde_json::json!({"op":"replace","lenient":true,"unknown_datatypes":"free","functional_syntax":date_ont}),
+            serde_json::json!({"op":"replace","lenient":true,"unknown_datatypes":"free","functional_syntax":err_ont}),
+        );
+        super::run_jsonl_session(script.as_bytes(), &mut out2).unwrap();
+        assert!(
+            std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
+            "Replace leaked KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED"
+        );
     }
 }
