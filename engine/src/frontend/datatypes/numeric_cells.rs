@@ -162,7 +162,15 @@ pub(crate) fn representatives(kind:Kind,ranges:&[String],literals:&[String],
         profiles.entry(signature).or_insert(p);
         if profiles.len()>limit{return None;}
     }
-    Some(profiles.into_values().map(literal).collect())
+    let mut out = Vec::with_capacity(profiles.len());
+    for p in profiles.into_values() {
+        let lit = literal(p);
+        if point(kind, &lit) != Some(p) {
+            return None;
+        }
+        out.push(lit);
+    }
+    Some(out)
 }
 
 /// A finite partition of the entire data domain for this module's predicates.
@@ -270,6 +278,9 @@ mod tests {
             assert!(representatives(Kind::Float,&[range.into()],&[],32).is_none());
         }
         assert!(representatives(Kind::Integer,&[],&[format!("\"{}\"^^xsd:integer",i128::MAX)],32).is_none());
+        assert!(representatives(Kind::Integer,&[],&[format!("\"{}\"^^xsd:integer",i128::MIN)],32).is_none());
+        let neg_max_reps = representatives(Kind::Integer,&[],&[format!("\"{}\"^^xsd:integer",-i128::MAX)],32).unwrap();
+        assert!(neg_max_reps.iter().any(|lit| point(Kind::Integer, lit) == Some(Point::Integer(i128::MIN))));
         assert!(representatives(Kind::Float,&[],&[],0).is_none());
     }
 }

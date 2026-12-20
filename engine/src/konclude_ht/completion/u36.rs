@@ -2925,6 +2925,72 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .ontology_arenas()
                 .concept(new_concept)
                 .get_operator_code();
+            // Record O(1) presence hints for cardinality concepts on this node
+            // so `ht_atmost_fast_clash_check` / `ht_atleast_fast_clash_check`
+            // skip scanning the label set whenever no opposing quantifier is
+            // present.
+            let card_hint_flags: Cint64 = if (!new_negated
+                && op_code == super::super::model::op::CCATLEAST)
+                || (new_negated && op_code == super::super::model::op::CCATMOST)
+            {
+                IndividualProcessNode::PRF_HAS_ATLEAST_CONCEPT
+            } else if !new_negated && op_code == super::super::model::op::CCATMOST {
+                let p = calc_alg_context
+                    .ontology_arenas()
+                    .concept(new_concept)
+                    .get_parameter();
+                if p <= 0 {
+                    IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                        | IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT
+                } else {
+                    IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                }
+            } else if new_negated && op_code == super::super::model::op::CCATLEAST {
+                let p = calc_alg_context
+                    .ontology_arenas()
+                    .concept(new_concept)
+                    .get_parameter();
+                if p <= 1 {
+                    IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                        | IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT
+                } else {
+                    IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                }
+            } else {
+                0
+            };
+            if card_hint_flags != 0 {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(*process_indi)
+                    .add_processing_restriction_flags(card_hint_flags);
+            }
+            // Value-singleton carriers represent a single global data value
+            // (analogous to nominals): mark the node so it can never block,
+            // be blocked, or be cached, and immediately unblock any node that
+            // was already blocked by it.
+            if !new_negated && self.is_singleton_concept(new_concept) {
+                let loc = self.get_localized_individual(*process_indi, false, calc_alg_context);
+                *process_indi = loc;
+                let already_marked = calc_alg_context
+                    .process_context()
+                    .node(loc)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                    );
+                if !already_marked {
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(loc)
+                        .add_processing_restriction_flags(
+                            IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                        );
+                    self.eliminiate_blocked_individuals(loc, calc_alg_context);
+                }
+                if !self.pending_singleton_concepts.contains(&new_concept) {
+                    self.pending_singleton_concepts.push(new_concept);
+                }
+            }
             // Late reverse at-most arrival on an ancestor-saturation-cached
             // successor: if `≤n S.C` / `¬≥n S.C` is added to a frozen child
             // whose ancestor is an `S`-neighbour, abolish the ancestor

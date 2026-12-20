@@ -3414,6 +3414,22 @@ fn classify_with_evidence_inner(
                 source_rewritten = true;
                 timing_mark("existence-only data properties rewritten as classes");
             }
+            if let Some((rewritten_src, fresh_classes)) =
+                crate::frontend::idle_data_properties::isolated_cardinality_tracked(&source)
+            {
+                source = rewritten_src;
+                existence_fresh_classes.extend(fresh_classes);
+                source_rewritten = true;
+                timing_mark("isolated-cardinality data properties rewritten as threshold classes");
+            }
+            if let Some((rewritten_src, fresh_classes)) =
+                crate::frontend::private_data_expr::encode_tracked(&source)
+            {
+                source = rewritten_src;
+                existence_fresh_classes.extend(fresh_classes);
+                source_rewritten = true;
+                timing_mark("private unknown-datatype expressions rewritten as classes");
+            }
             while let Some((rewritten_src, removed_class_axiom)) =
                 crate::frontend::idle_object_properties::encode_report(&source)
             {
@@ -3429,6 +3445,20 @@ fn classify_with_evidence_inner(
                     source = edp_src;
                     existence_fresh_classes.extend(fresh_classes);
                     timing_mark("existence-only data properties rewritten as classes");
+                }
+                if let Some((ic_src, fresh_classes)) =
+                    crate::frontend::idle_data_properties::isolated_cardinality_tracked(&source)
+                {
+                    source = ic_src;
+                    existence_fresh_classes.extend(fresh_classes);
+                    timing_mark("isolated-cardinality data properties rewritten as threshold classes");
+                }
+                if let Some((pde_src, fresh_classes)) =
+                    crate::frontend::private_data_expr::encode_tracked(&source)
+                {
+                    source = pde_src;
+                    existence_fresh_classes.extend(fresh_classes);
+                    timing_mark("private unknown-datatype expressions rewritten as classes");
                 }
             }
         }

@@ -308,3 +308,360 @@ Ontology(<http://example.org/sound>
         ])
     );
 }
+
+#[test]
+fn value_singleton_carrier_never_blocks_distinct_sibling() {
+    // Witness s0479_f1_dec_overlap: positiveInteger ∩ [0.0, 1.0) = ∅ => :B ≡ ⊥ =>
+    // :A ≡ ⊥ => owl:Thing ⊑ ¬:A ≡ ≥2 :p.decimal[0.5, 1.8), while positiveInteger ∩
+    // [0.5, 1.8) = {1} has cardinality 1. Previously node=1 derived value singleton
+    // "1" and anywhere-blocked distinct sibling node=2 before node=2 derived "1",
+    // hiding the singleton merge clash and returning consistent=true.
+    let inconsistent_ofn = r#"Prefix(:=<http://example.org/a70#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70/s0479>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:D))
+  Declaration(ObjectProperty(:r))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p xsd:positiveInteger)
+  EquivalentClasses(:A DataMaxCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+  SubClassOf(:B ObjectIntersectionOf(
+    DataMaxCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal))
+    DataMinCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.0"^^xsd:decimal xsd:maxExclusive "1.0"^^xsd:decimal))))
+  SubClassOf(:C DataMinCardinality(2 :p DatatypeRestriction(xsd:decimal xsd:minExclusive "1.0"^^xsd:decimal xsd:maxInclusive "2.0"^^xsd:decimal)))
+  SubClassOf(:D ObjectIntersectionOf(:A :C))
+  SubClassOf(:C DataHasValue(:p "255"^^xsd:integer))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  FunctionalObjectProperty(:r)
+)
+"#;
+    for &(label, env) in &[
+        ("s0479_default", &[][..]),
+        ("s0479_ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+    ] {
+        let out = run_km_classify_with_env(
+            label,
+            inconsistent_ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            env,
+            15,
+        );
+        let (cons, _, _) = normalized_answer(&out, label);
+        assert!(!cons, "{label} must be inconsistent");
+    }
+
+    // Two-probe cache-exclusion witness: :OneValue is satisfiable (one carrier of "1"),
+    // while :TwoValues requires two distinct carriers of "1" and must remain unsatisfiable
+    // even after :OneValue has been probed and cached in the same classification run.
+    let cache_ofn = r#"Prefix(:=<http://example.org/a70cache#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70cache>
+  Declaration(Class(:OneValue))
+  Declaration(Class(:TwoValues))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p xsd:positiveInteger)
+  SubClassOf(:OneValue DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+  SubClassOf(:TwoValues DataMinCardinality(2 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+)
+"#;
+    let out = run_km_classify_with_env(
+        "value_singleton_cache_exclusion",
+        cache_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "value_singleton_cache_exclusion");
+    assert!(cons);
+    assert_eq!(unsat, BTreeSet::from([":TwoValues".to_string()]));
+
+    // Termination witness (s0901_f2_comp_dec pattern): a GCI forcing every
+    // individual (including data value nodes) to have DataHasValue(:p "4") must
+    // merge the duplicate "4" carrier eagerly instead of unfolding an infinite chain.
+    let gci_chain_ofn = r#"Prefix(:=<http://example.org/a70chain#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70chain>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:D))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "5"^^xsd:integer))
+  FunctionalDataProperty(:p)
+  SubClassOf(:A DataSomeValuesFrom(:p DataComplementOf(xsd:positiveInteger)))
+  EquivalentClasses(:B DataMaxCardinality(1 :p DataComplementOf(xsd:positiveInteger)))
+  EquivalentClasses(:C ObjectUnionOf(:A :B))
+  SubClassOf(:D ObjectIntersectionOf(:A :B))
+  SubClassOf(:C DataHasValue(:p "4"^^xsd:integer))
+  DisjointClasses(:A :B)
+)
+"#;
+    let out = run_km_classify_with_env(
+        "value_singleton_gci_chain_termination",
+        gci_chain_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "value_singleton_gci_chain_termination");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":A".to_string(), ":D".to_string()])
+    );
+}
+
+#[test]
+fn oce_exact_cardinality_fast_clash_and_subrole_qualifier_soundness() {
+    // Small OCE-like SHQ witness with 8 exact-cardinality periods (=1..=8) and
+    // EquivalentClasses, plus fast-clash soundness checks for role hierarchy,
+    // qualifier asymmetry, and dependency-directed backtracking under branching.
+    let ofn = r#"Prefix(:=<http://example.org/oce#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/oce>
+  Declaration(Class(:Atom))
+  Declaration(Class(:Shell))
+  Declaration(Class(:P1))
+  Declaration(Class(:P2))
+  Declaration(Class(:P3))
+  Declaration(Class(:P4))
+  Declaration(Class(:P5))
+  Declaration(Class(:P6))
+  Declaration(Class(:P7))
+  Declaration(Class(:P8))
+  Declaration(Class(:H))
+  Declaration(Class(:P1AndP8))
+  Declaration(Class(:SubSupUnsat))
+  Declaration(Class(:SupSubSat))
+  Declaration(Class(:QualAtleastUnqualAtmostUnsat))
+  Declaration(Class(:UnqualAtleastQualAtmostSat))
+  Declaration(Class(:BranchBacktrackSat))
+  Declaration(Class(:ZeroVsSomeUnsat))
+  Declaration(Class(:ZeroUnqualVsNegAllUnsat))
+  Declaration(Class(:ZeroQualVsNegAllSat))
+  Declaration(Class(:Ok))
+  Declaration(ObjectProperty(:has_shell))
+  Declaration(ObjectProperty(:sub_r))
+  Declaration(ObjectProperty(:sup_r))
+
+  SubObjectPropertyOf(:sub_r :sup_r)
+  DisjointClasses(:P1 :P2 :P3 :P4 :P5 :P6 :P7 :P8)
+  EquivalentClasses(:P1 ObjectIntersectionOf(:Atom ObjectExactCardinality(1 :has_shell :Shell)))
+  EquivalentClasses(:P2 ObjectIntersectionOf(:Atom ObjectExactCardinality(2 :has_shell :Shell)))
+  EquivalentClasses(:P3 ObjectIntersectionOf(:Atom ObjectExactCardinality(3 :has_shell :Shell)))
+  EquivalentClasses(:P4 ObjectIntersectionOf(:Atom ObjectExactCardinality(4 :has_shell :Shell)))
+  EquivalentClasses(:P5 ObjectIntersectionOf(:Atom ObjectExactCardinality(5 :has_shell :Shell)))
+  EquivalentClasses(:P6 ObjectIntersectionOf(:Atom ObjectExactCardinality(6 :has_shell :Shell)))
+  EquivalentClasses(:P7 ObjectIntersectionOf(:Atom ObjectExactCardinality(7 :has_shell :Shell)))
+  EquivalentClasses(:P8 ObjectIntersectionOf(:Atom ObjectExactCardinality(8 :has_shell :Shell)))
+
+  SubClassOf(:H ObjectIntersectionOf(:Atom ObjectExactCardinality(1 :has_shell :Shell)))
+  SubClassOf(:P1AndP8 ObjectIntersectionOf(:P1 :P8))
+
+  SubClassOf(:SubSupUnsat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :sub_r :Shell)
+    ObjectMaxCardinality(2 :sup_r :Shell)))
+  SubClassOf(:SupSubSat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :sup_r :Shell)
+    ObjectMaxCardinality(2 :sub_r :Shell)))
+
+  SubClassOf(:QualAtleastUnqualAtmostUnsat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :has_shell :Shell)
+    ObjectMaxCardinality(2 :has_shell)))
+  SubClassOf(:UnqualAtleastQualAtmostSat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :has_shell)
+    ObjectMaxCardinality(2 :has_shell :Shell)))
+
+  SubClassOf(:BranchBacktrackSat ObjectIntersectionOf(
+    ObjectMaxCardinality(1 :has_shell :Shell)
+    ObjectUnionOf(ObjectMinCardinality(8 :has_shell :Shell) :Ok)))
+
+  SubClassOf(:ZeroVsSomeUnsat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell :Shell)
+    ObjectSomeValuesFrom(:has_shell :Shell)))
+  SubClassOf(:ZeroUnqualVsNegAllUnsat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell)
+    ObjectComplementOf(ObjectAllValuesFrom(:has_shell :Shell))))
+  SubClassOf(:ZeroQualVsNegAllSat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell :Shell)
+    ObjectComplementOf(ObjectAllValuesFrom(:has_shell :Shell))))
+)
+"#;
+    let out = run_km_classify_with_env(
+        "oce_witness",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, subs) = normalized_answer(&out, "oce_witness");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([
+            ":P1AndP8".to_string(),
+            ":SubSupUnsat".to_string(),
+            ":QualAtleastUnqualAtmostUnsat".to_string(),
+            ":ZeroVsSomeUnsat".to_string(),
+            ":ZeroUnqualVsNegAllUnsat".to_string(),
+        ])
+    );
+    assert!(subs.contains(&(":H".to_string(), ":P1".to_string())));
+}
+
+#[test]
+fn cdmonto_isolated_data_cardinality_threshold_rewrite_and_soundness() {
+    // Witness matching CDMONTO's four isolated data-property patterns:
+    //  - :bmi (xsd:float range, thresholds 18/25/30, domain :BMI)
+    //  - :diastolic (xsd:float range, xsd:int fillers => disjoint from range)
+    //  - :formulations (rdfs:Literal range, xsd:string Exact(500) nested inside
+    //    DataPropertyDomain, multiple string assertions)
+    let cdm_ofn = r#"Prefix(:=<http://example.org/cdm#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm>
+  Declaration(Class(:BMI))
+  Declaration(Class(:NormalWeight))
+  Declaration(Class(:OverWeight))
+  Declaration(Class(:UnderWeight))
+  Declaration(Class(:BloodPressure))
+  Declaration(Class(:HighBP))
+  Declaration(Class(:LowBP))
+  Declaration(Class(:NoBPValue))
+  Declaration(Class(:HasBPAndNoInt))
+  Declaration(Class(:Sulfonylureas))
+  Declaration(DataProperty(:bmi))
+  Declaration(DataProperty(:diastolic))
+  Declaration(DataProperty(:formulations))
+  Declaration(NamedIndividual(:drug1))
+  Declaration(NamedIndividual(:drug2))
+  Declaration(NamedIndividual(:drug3))
+
+  DataPropertyDomain(:bmi :BMI)
+  DataPropertyRange(:bmi xsd:float)
+  SubClassOf(:NormalWeight DataMinCardinality(18 :bmi xsd:float))
+  SubClassOf(:NormalWeight DataMaxCardinality(25 :bmi xsd:float))
+  SubClassOf(:OverWeight DataMinCardinality(25 :bmi xsd:float))
+  SubClassOf(:OverWeight DataMaxCardinality(30 :bmi xsd:float))
+  SubClassOf(:UnderWeight DataMaxCardinality(18 :bmi xsd:float))
+
+  DataPropertyDomain(:diastolic :BloodPressure)
+  DataPropertyRange(:diastolic xsd:float)
+  SubClassOf(:HighBP DataMinCardinality(90 :diastolic xsd:int))
+  SubClassOf(:LowBP DataMaxCardinality(60 :diastolic xsd:int))
+  SubClassOf(:NoBPValue DataAllValuesFrom(:diastolic xsd:int))
+  SubClassOf(:HasBPAndNoInt ObjectIntersectionOf(
+    DataSomeValuesFrom(:diastolic xsd:float)
+    DataAllValuesFrom(:diastolic xsd:int)))
+
+  DataPropertyDomain(:formulations :Sulfonylureas)
+  DataPropertyDomain(:formulations DataExactCardinality(500 :formulations xsd:string))
+  DataPropertyAssertion(:formulations :drug1 "5mg tablets")
+  DataPropertyAssertion(:formulations :drug2 "10mg tablets")
+  DataPropertyAssertion(:formulations :drug3 "20mg tablets")
+)
+"#;
+    let out = run_km_classify(
+        "cdmonto_witness",
+        cdm_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, subs) = normalized_answer(&out, "cdmonto_witness");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":HighBP".to_string(), ":HasBPAndNoInt".to_string()])
+    );
+    assert!(subs.contains(&(":NormalWeight".to_string(), ":BMI".to_string())));
+    assert!(subs.contains(&(":OverWeight".to_string(), ":BMI".to_string())));
+    assert!(!subs.contains(&(":UnderWeight".to_string(), ":BMI".to_string())));
+
+    // Soundness check 1: K=2 distinct asserted values merged via SameIndividual
+    // violate DataMaxCardinality(1 :p xsd:string). The rewrite must refuse
+    // because split point s_2 = 2 <= K = 2.
+    let same_ind_ofn = r#"Prefix(:=<http://example.org/cdm_same#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_same>
+  Declaration(Class(:AtMostOne))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:string)
+  SubClassOf(:AtMostOne DataMaxCardinality(1 :p xsd:string))
+  ClassAssertion(:AtMostOne :a)
+  SameIndividual(:a :b)
+  DataPropertyAssertion(:p :a "v1"^^xsd:string)
+  DataPropertyAssertion(:p :b "v2"^^xsd:string)
+)
+"#;
+    let out = run_km_classify(
+        "cdm_same_ind_unsat",
+        same_ind_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, _, _) = normalized_answer(&out, "cdm_same_ind_unsat");
+    assert!(!cons, "SameIndividual merging 2 distinct strings must violate Max(1)");
+
+    // Soundness check 2: finite datatype xsd:boolean (|A| = 2). Min(3) is UNSAT
+    // and Max(2) is tautological (its complement is UNSAT). Rewrite must refuse
+    // when max split point > |A|.
+    let bool_ofn = r#"Prefix(:=<http://example.org/cdm_bool#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_bool>
+  Declaration(Class(:Min3Bool))
+  Declaration(Class(:NotMax2Bool))
+  Declaration(Class(:Exact2Bool))
+  Declaration(DataProperty(:b))
+  DataPropertyRange(:b xsd:boolean)
+  SubClassOf(:Min3Bool DataMinCardinality(3 :b xsd:boolean))
+  SubClassOf(:NotMax2Bool ObjectComplementOf(DataMaxCardinality(2 :b xsd:boolean)))
+  SubClassOf(:Exact2Bool DataExactCardinality(2 :b xsd:boolean))
+)
+"#;
+    let out = run_km_classify(
+        "cdm_bool_finite",
+        bool_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "cdm_bool_finite");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":Min3Bool".to_string(), ":NotMax2Bool".to_string()])
+    );
+
+    // Soundness check 3: strict sub-range A = xsd:string ⊊ rdfs:Literal = R
+    // with an integer assertion (outside A, inside R): consistent with Max(0 :p xsd:string)
+    // yet triggers DataPropertyDomain(:p :Dom).
+    let subrange_ofn = r#"Prefix(:=<http://example.org/cdm_sub#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_sub>
+  Declaration(Class(:Dom))
+  Declaration(Class(:NoString))
+  Declaration(Class(:BadCombo))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:intInd))
+  DataPropertyDomain(:p :Dom)
+  SubClassOf(:NoString DataMaxCardinality(0 :p xsd:string))
+  SubClassOf(:BadCombo ObjectIntersectionOf(
+    DataExactCardinality(5 :p xsd:string)
+    DataMaxCardinality(0 :p xsd:string)))
+  ClassAssertion(:NoString :intInd)
+  DataPropertyAssertion(:p :intInd "42"^^xsd:integer)
+)
+"#;
+    let out = run_km_classify(
+        "cdm_subrange_non_a_assertion",
+        subrange_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "cdm_subrange_non_a_assertion");
+    assert!(cons);
+    assert_eq!(unsat, BTreeSet::from([":BadCombo".to_string()]));
+}

@@ -567,7 +567,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .node(individual_node)
                     .has_partial_processing_restriction_flags(
                         Node::PRF_COMPLETIONGRAPHCACHINGINVALID
-                            | Node::PRF_INVALIDBLOCKINGORCACHING,
+                            | Node::PRF_INVALIDBLOCKINGORCACHING
+                            | Node::PRF_VALUESINGLETONINDINODE,
                     )
                     && !calc_alg_context
                         .process_context()
@@ -1230,7 +1231,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 ),
                 !n.has_partial_processing_restriction_flags(
                     Node::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
-                        | Node::PRF_INVALIDBLOCKINGORCACHING,
+                        | Node::PRF_INVALIDBLOCKINGORCACHING
+                        | Node::PRF_VALUESINGLETONINDINODE,
                 ) && !n.no_sat_cache_blocking
                     && !n.is_nominal_individual_node()
                     && (self.conf_saturation_caching_with_nominals
@@ -1732,6 +1734,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     || n.has_partial_processing_restriction_flags(
                         Node::PRF_ANCESTORSATISFIABLECACHEDABOLISHED
                             | Node::PRF_INVALIDBLOCKINGORCACHING
+                            | Node::PRF_VALUESINGLETONINDINODE
                             | Node::PRF_SUCCESSORNOMINALCONNECTION,
                     )
             };
@@ -1803,6 +1806,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .has_partial_processing_restriction_flags(
                 Node::PRF_SUCCESSORNOMINALCONNECTION
                     | Node::PRF_INVALIDBLOCKINGORCACHING
+                    | Node::PRF_VALUESINGLETONINDINODE
                     | Node::PRF_SATURATIONBLOCKINGCACHED,
             )
             && !calc_alg_context
@@ -1838,7 +1842,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 .process_context()
                                 .node(individual_node)
                                 .has_partial_processing_restriction_flags(
-                                    Node::PRF_INVALIDBLOCKINGORCACHING,
+                                    Node::PRF_INVALIDBLOCKINGORCACHING
+                                        | Node::PRF_VALUESINGLETONINDINODE,
                                 )
                             && !calc_alg_context
                                 .process_context()

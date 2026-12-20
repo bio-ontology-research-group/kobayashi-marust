@@ -560,6 +560,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
         calc_alg_context.base.used_branch_tree_node = bp.parent_used_branch_node;
+        self.pending_singleton_concepts.clear();
         self.or_backtrack_count += 1;
         self.ht_check_epoch_alignment("discard", calc_alg_context);
     }
@@ -993,6 +994,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // never processed and the drive ended on an incomplete graph
         // (fuzz case 1002: a merged root's `some t.A6` never expanded).
         calc_alg_context.base.set_current_individual_node(NodeId::NONE);
+        self.pending_singleton_concepts.clear();
 
         self.ht_check_epoch_alignment("advance", calc_alg_context);
         // KM_BRIDGE_SEARCH_LOG: post-restore label of the advanced node — the
@@ -1920,6 +1922,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     return false;
                 }
             }
+            // Eagerly merge duplicate carriers of any value-singleton concept
+            // inserted during the node's processing. Because value-singleton
+            // carriers are ineligible for blocking (`PRF_VALUESINGLETONINDINODE`),
+            // deferring their merges until queue emptiness would let a GCI
+            // (`⊤ ⊑ DataHasValue` or `⊤ ⊑ ≥2` on a finite range) unfold an
+            // unbounded chain of copies of the same data value.
+            if !self.pending_singleton_concepts.is_empty() {
+                calc_alg_context.base.current_indi_node = Id::NONE;
+                self.ht_apply_pending_singleton_merges(calc_alg_context);
+                if calc_alg_context.has_pending_signal() {
+                    return false;
+                }
+            }
 
             indi_proc_node = self.take_next_process_individual(calc_alg_context);
             if calc_alg_context.has_pending_signal() {
@@ -2573,6 +2588,158 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// base track point here would repaint branch-dependent merges as
     /// independent: the u08 wrong-root-cancel class). Returns true when a
     /// merge happened (the caller re-drives before claiming fixpoint).
+    fn ht_apply_pending_singleton_merges(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let mut merged_any = false;
+        while !self.pending_singleton_concepts.is_empty() {
+            let pending = std::mem::take(&mut self.pending_singleton_concepts);
+            for concept in pending {
+                loop {
+                    let (first, second) = {
+                        let ctx = calc_alg_context.process_context();
+                        let onto = calc_alg_context.ontology_arenas();
+                        let con_tag = onto.concept(concept).get_concept_tag();
+                        let mut first: Option<(NodeId, TrackPointId)> = None;
+                        let mut second: Option<(NodeId, TrackPointId)> = None;
+                        let mut start_idx = 0usize;
+                        if let Some(base) = self.retained_singleton_base.as_deref() {
+                            if ctx.retained_singleton_base_unmodified(
+                                base.node_count,
+                                base.label_set_count,
+                                base.con_desc_count,
+                                base.base_epoch_depth,
+                                base.base_spine_depth,
+                            ) && self
+                                .phantom_node_intervals
+                                .iter()
+                                .all(|&(a, _)| a >= base.node_count)
+                            {
+                                start_idx = base.node_count;
+                                if let Some(&(base_node, base_tp)) =
+                                    base.first_carrier_by_tag.get(&con_tag)
+                                {
+                                    let bn = ctx.node(base_node);
+                                    if !bn.has_merged_into_individual_node_id()
+                                        && !bn.has_purged_blocked_processing_restriction_flags()
+                                    {
+                                        first = Some((base_node, base_tp));
+                                    }
+                                }
+                            }
+                        }
+                        let n = ctx.node_count();
+                        for i in start_idx..n {
+                            if self
+                                .phantom_node_intervals
+                                .iter()
+                                .any(|&(a, b)| i >= a && i < b)
+                            {
+                                continue;
+                            }
+                            let node_id: NodeId = Id::new(i as Cint64);
+                            let node = ctx.node(node_id);
+                            if node.has_merged_into_individual_node_id()
+                                || node.has_purged_blocked_processing_restriction_flags()
+                                || !node.has_partial_processing_restriction_flags(
+                                    IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                                )
+                            {
+                                continue;
+                            }
+                            let label = node.reapply_con_label_set;
+                            if label.is_none() {
+                                continue;
+                            }
+                            let mut con_des: ConDescId = Id::NONE;
+                            let mut dep_track_point: TrackPointId = Id::NONE;
+                            let found = ctx
+                                .label_set(label)
+                                .get_concept_descriptor_by_tag_in_context(
+                                    ctx,
+                                    con_tag,
+                                    &mut con_des,
+                                    &mut dep_track_point,
+                                );
+                            if !found || ctx.con_desc(con_des).is_negated() {
+                                continue;
+                            }
+                            if first.is_none() {
+                                first = Some((node_id, dep_track_point));
+                            } else if first.unwrap().0 != node_id {
+                                second = Some((node_id, dep_track_point));
+                                break;
+                            }
+                        }
+                        (first, second)
+                    };
+                    let (Some((into, into_tp)), Some((from, from_tp))) = (first, second) else {
+                        break;
+                    };
+                    let mut clash = ClashDescId::NONE;
+                    if !self.ht_individuals_mergeable_with_clashes(
+                        into,
+                        from,
+                        &mut clash,
+                        calc_alg_context,
+                    ) {
+                        if calc_alg_context.has_pending_signal() {
+                            return true;
+                        }
+                        let tag = calc_alg_context
+                            .ontology_arenas()
+                            .concept(concept)
+                            .get_concept_tag();
+                        for (mut node, dependency) in [(into, into_tp), (from, from_tp)] {
+                            let mut descriptor = ConDescId::NONE;
+                            let mut ignored_dependency = TrackPointId::NONE;
+                            let pc = calc_alg_context.process_context();
+                            let label = pc.node(node).reapply_con_label_set;
+                            pc.label_set(label)
+                                .get_concept_descriptor_by_tag_in_context(
+                                    pc,
+                                    tag,
+                                    &mut descriptor,
+                                    &mut ignored_dependency,
+                                );
+                            clash = self.create_clashed_concept_descriptor(
+                                clash,
+                                &mut node,
+                                descriptor,
+                                dependency,
+                                calc_alg_context,
+                            );
+                        }
+                        calc_alg_context.raise_clash(clash);
+                        return true;
+                    }
+                    let mut merge_dep_track_point: TrackPointId = Id::NONE;
+                    let mut into_mut = into;
+                    self.create_same_individual_merge_dependency(
+                        &mut merge_dep_track_point,
+                        &mut into_mut,
+                        into_tp,
+                        from_tp,
+                        calc_alg_context,
+                    );
+                    self.merge_individual_node_into(
+                        into,
+                        from,
+                        merge_dep_track_point,
+                        calc_alg_context,
+                    );
+                    self.applied_singleton_merge_count += 1;
+                    merged_any = true;
+                    if calc_alg_context.has_pending_signal() {
+                        return true;
+                    }
+                }
+            }
+        }
+        merged_any
+    }
+
     fn ht_apply_singleton_merges(
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,

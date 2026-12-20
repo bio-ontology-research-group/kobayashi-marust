@@ -1067,6 +1067,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     || n.no_sat_cache_blocking
                     || n.has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                            | IndividualProcessNode::PRF_VALUESINGLETONINDINODE
                             | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
                     )
                     || (!self.conf_saturation_caching_with_nominals

@@ -3393,7 +3393,15 @@ fn decimal_cells_exact(
         // SubDataPropertyOf-connected role group, so it only needs to avoid
         // literals of this group (plus any unplaced literal conservatively).
         let group_literals: Vec<&str> = if disjoint_data {
-            literals.clone()
+            let mut gl = literals.clone();
+            for fv in &group_finite_vals {
+                for s in fv {
+                    if !gl.contains(&s.as_str()) {
+                        gl.push(s.as_str());
+                    }
+                }
+            }
+            gl
         } else {
             let mut gl: Vec<&str> = literals
                 .iter()
@@ -11174,7 +11182,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     };
     ctx.processing_data_box_mut().ontology_top_concept = top;
     let mut bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
-    algo.singleton_concepts = bridged.singleton_concepts.clone();
+    algo.set_singleton_concepts(bridged.singleton_concepts.clone());
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
     // added OR is immediately lowered from priority 13 to the delayed queue
@@ -11753,7 +11761,7 @@ fn reset_classification_algorithm_on_retained_base(
     if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
         fresh.conf_inprocess_cow = true;
     }
-    fresh.singleton_concepts = bridged.singleton_concepts.clone();
+    fresh.set_singleton_concepts(bridged.singleton_concepts.clone());
     fresh.probe_budget = budget;
     fresh.conf_direct_rule_preprocessing = true;
     fresh.conf_cache_oriented_or_ordering = true;
@@ -12260,7 +12268,7 @@ fn reset_probe_env_impl(
     if bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none() {
         a.conf_inprocess_cow = true;
     }
-    a.singleton_concepts = bridged.singleton_concepts.clone();
+    a.set_singleton_concepts(bridged.singleton_concepts.clone());
     a.probe_budget = budget;
     a.conf_direct_rule_preprocessing = direct_rule_preprocessing;
     a.conf_cache_oriented_or_ordering = cache_oriented_or_ordering;
@@ -34395,7 +34403,7 @@ mod tests {
             };
             ctx.processing_data_box_mut().ontology_top_concept = top;
             let bridged = bridge_tinput(&mut ctx, &self.tin);
-            algo.singleton_concepts = bridged.singleton_concepts.clone();
+            algo.set_singleton_concepts(bridged.singleton_concepts.clone());
             self.unsupported = bridged.unsupported;
             let idx = |s: &str| -> usize {
                 *self
@@ -36482,7 +36490,7 @@ mod tests {
             // the merges cannot close (measured: PathOfLength3 ⊑ Path
             // converged in the probe harness, which threads them, but burned
             // its whole budget in this loop, which did not).
-            algo2.singleton_concepts = bridged2.singleton_concepts.clone();
+            algo2.set_singleton_concepts(bridged2.singleton_concepts.clone());
             let mut n2 = 0i64;
             let t_subj = std::time::Instant::now();
             let verdict =
@@ -36549,7 +36557,7 @@ mod tests {
                         ctx3.processing_data_box_mut().ontology_top_concept = top3;
                         let bridged3 = bridge_tinput(&mut ctx3, &tin);
                         // value-identity singletons (see the subject loop).
-                        algo3.singleton_concepts = bridged3.singleton_concepts.clone();
+                        algo3.set_singleton_concepts(bridged3.singleton_concepts.clone());
                         let mut n3 = 0i64;
                         if bridged_unsat(
                             &mut algo3,

@@ -1208,6 +1208,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // longer admissible on the surviving node.
         let (
             indi_has_invalid_blocking,
+            indi_has_value_singleton,
             indi_has_sat_invalidated,
             indi_no_sat_cache_blocking,
             indi_sat_succ_block_disallowed,
@@ -1217,6 +1218,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             (
                 n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                ),
+                n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                 ),
                 n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED,
@@ -1237,6 +1241,28 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .add_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
                 );
+        }
+        if indi_has_value_singleton {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                );
+            self.eliminiate_blocked_individuals(merge_into_individual_node, calc_alg_context);
+        }
+        let indi_card_hints = calc_alg_context
+            .process_context()
+            .node(individual)
+            .processing_restriction_flags()
+            & (IndividualProcessNode::PRF_HAS_ATLEAST_CONCEPT
+                | IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                | IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT);
+        if indi_card_hints != 0 {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(indi_card_hints);
         }
         if indi_has_sat_invalidated {
             calc_alg_context
@@ -1285,7 +1311,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             (
                 target.is_nominal_individual_node()
                     || target.has_partial_processing_restriction_flags(
-                        IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                        IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                            | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                     ),
                 target.no_sat_cache_blocking,
                 target.has_partial_processing_restriction_flags(

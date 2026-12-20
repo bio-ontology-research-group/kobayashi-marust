@@ -975,6 +975,23 @@ fn derived_string_member(kind: &str, value: &str) -> Option<bool> {
     }
 }
 
+/// Convert `(neg, mag)` into a signed `i128`, supporting the full `i128::MIN..=i128::MAX` range.
+fn u128_to_signed_i128(neg: bool, mag: u128) -> Option<i128> {
+    if neg {
+        if mag == (i128::MAX as u128) + 1 {
+            Some(i128::MIN)
+        } else if mag <= i128::MAX as u128 {
+            Some(-(mag as i128))
+        } else {
+            None
+        }
+    } else if mag <= i128::MAX as u128 {
+        Some(mag as i128)
+    } else {
+        None
+    }
+}
+
 /// owl:rational lexical form `[\-+]?[0-9]+/[0-9]*[1-9][0-9]*` → rational
 /// (`None` on overflow, a zero denominator or any other form).
 fn parse_rational_fraction(s: &str) -> Option<Rat> {
@@ -987,9 +1004,9 @@ fn parse_rational_fraction(s: &str) -> Option<Rat> {
     {
         return None;
     }
-    let mut n: i128 = 0;
+    let mut n: u128 = 0;
     for b in num_digits.bytes() {
-        n = n.checked_mul(10)?.checked_add((b - b'0') as i128)?;
+        n = n.checked_mul(10)?.checked_add((b - b'0') as u128)?;
     }
     let mut d: i128 = 0;
     for b in den.bytes() {
@@ -998,7 +1015,7 @@ fn parse_rational_fraction(s: &str) -> Option<Rat> {
     if d == 0 {
         return None;
     }
-    Rat::new(if neg { -n } else { n }, d)
+    Rat::new(u128_to_signed_i128(neg, n)?, d)
 }
 
 /// Exact decimal/integer lexical → rational (handles sign, fraction, and
@@ -1022,12 +1039,9 @@ fn parse_decimal(s: &str) -> Option<Rat> {
     {
         return None;
     }
-    let mut num: i128 = 0;
+    let mut mag: u128 = 0;
     for c in int_digits.chars().chain(frac_part.chars()) {
-        num = num.checked_mul(10)?.checked_add((c as u8 - b'0') as i128)?;
-    }
-    if neg {
-        num = -num;
+        mag = mag.checked_mul(10)?.checked_add((c as u8 - b'0') as u128)?;
     }
     let mut den: i128 = 1;
     for _ in 0..frac_part.len() {
@@ -1035,14 +1049,22 @@ fn parse_decimal(s: &str) -> Option<Rat> {
     }
     // apply the exponent
     let mut e = exp;
+    if mag == 0 {
+        while e < 0 {
+            den = den.checked_mul(10)?;
+            e += 1;
+        }
+        return Rat::new(0, den);
+    }
     while e > 0 {
-        num = num.checked_mul(10)?;
+        mag = mag.checked_mul(10)?;
         e -= 1;
     }
     while e < 0 {
         den = den.checked_mul(10)?;
         e += 1;
     }
+    let num = u128_to_signed_i128(neg, mag)?;
     Rat::new(num, den)
 }
 
@@ -1902,27 +1924,6 @@ fn val_partition(v: &Val) -> Option<Partition> {
     }
 }
 
-fn numeric_base_subsumed(
-    sub_kind: &str,
-    sub_integral: bool,
-    super_kind: &str,
-    super_integral: bool,
-) -> bool {
-    if sub_kind == super_kind {
-        return true;
-    }
-    if matches!(sub_kind, "float" | "double") || matches!(super_kind, "float" | "double") {
-        return false;
-    }
-    if sub_integral {
-        return super_integral || matches!(super_kind, "decimal" | "rational" | "real");
-    }
-    matches!(
-        (sub_kind, super_kind),
-        ("decimal", "rational" | "real") | ("rational", "real")
-    )
-}
-
 fn in_num_range(v: &Rat, r: &NumRange) -> Option<bool> {
     if r.integral && !v.is_integer() {
         return Some(false);
@@ -2087,17 +2088,18 @@ fn range_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
     if let DRange::Complement(inner) = d2 {
         if let DRange::Complement(x) = inner.as_ref() { return range_subsumed(d1, x); }
     }
+    if let Some(a) = DecimalInterval::from_drange(d1) {
+        if a.is_empty() == Some(true) {
+            return Some(true);
+        }
+        if let Some(b) = DecimalInterval::from_drange(d2) {
+            return a.subsumed(&b);
+        }
+    }
     if matches!(d1, DRange::Lang(_)) || matches!(d2, DRange::Lang(_)) {
         let structured = |d: &DRange| matches!(d, DRange::Union(_) | DRange::Intersection(_) | DRange::Complement(_));
         if !structured(d1) && !structured(d2) {
             return lang_subsumed(d1, d2);
-        }
-    }
-    if matches!(d1, DRange::Intersection(m) if dense_band(m))
-        || matches!(d2, DRange::Intersection(m) if dense_band(m))
-    {
-        if let (Some(a), Some(b)) = (DecimalInterval::from_drange(d1), DecimalInterval::from_drange(d2)) {
-            return a.subsumed(&b);
         }
     }
     match (d1, d2) {
@@ -2242,126 +2244,24 @@ fn range_subsumed(d1: &DRange, d2: &DRange) -> Option<bool> {
                 _ => (a.kind == b.kind).then_some(true),
             }
         }
-        (DRange::Num(r), DRange::Named(b)) => {
+        (DRange::Num(_), DRange::Named(b)) => {
+            // Numeric-tower pairs and empty `Num` ranges are already decided
+            // by `DecimalInterval` above; any remaining named datatype lies in
+            // a disjoint partition (including IEEE `float`/`double`).
             if b.part != Partition::Numeric {
-                return Some(false);
-            }
-            if matches!(b.kind, "float" | "double") {
-                return None;
-            }
-            if !numeric_base_subsumed(r.base_kind, r.integral, b.kind, b.integral) {
-                return None;
-            }
-            if b.integral && !r.integral {
-                return None; // interval may still contain non-integers — and bounds unknown side
-            }
-            let lo_ok = match b.min {
-                None => true,
-                Some(bm) => match &r.min {
-                    Some((m, _)) => Rat::from_int(bm).le(m)?,
-                    None => false,
-                },
-            };
-            let hi_ok = match b.max {
-                None => true,
-                Some(bm) => match &r.max {
-                    Some((m, _)) => m.le(&Rat::from_int(bm))?,
-                    None => false,
-                },
-            };
-            if lo_ok && hi_ok && (!b.integral || r.integral) {
-                Some(true)
+                Some(false)
             } else {
-                None // bounds violated does not refute subsumption of the *value sets* conclusively for exclusive bounds; stay safe
+                None
             }
         }
-        (DRange::Named(a), DRange::Num(r)) => {
+        (DRange::Named(a), DRange::Num(_)) => {
             if a.part != Partition::Numeric {
-                return Some(false);
-            }
-            if matches!(a.kind, "float" | "double") {
-                return None;
-            }
-            if !numeric_base_subsumed(a.kind, a.integral, r.base_kind, r.integral) {
-                return None;
-            }
-            // named ⊑ interval: need the named type's bounds inside r
-            let lo_ok = match &r.min {
-                None => true,
-                Some((m, incl)) => match a.min {
-                    Some(am) => {
-                        let av = Rat::from_int(am);
-                        if *incl {
-                            m.le(&av)?
-                        } else {
-                            m.lt(&av)?
-                        }
-                    }
-                    None => false,
-                },
-            };
-            let hi_ok = match &r.max {
-                None => true,
-                Some((m, incl)) => match a.max {
-                    Some(am) => {
-                        let av = Rat::from_int(am);
-                        if *incl {
-                            av.le(m)?
-                        } else {
-                            av.lt(m)?
-                        }
-                    }
-                    None => false,
-                },
-            };
-            let int_ok = !r.integral || a.integral;
-            if lo_ok && hi_ok && int_ok {
-                Some(true)
+                Some(false)
             } else {
                 None
             }
         }
-        (DRange::Num(a), DRange::Num(b)) => {
-            if !numeric_base_subsumed(a.base_kind, a.integral, b.base_kind, b.integral) {
-                return None;
-            }
-            let lo_ok = match &b.min {
-                None => true,
-                Some((bm, bincl)) => match &a.min {
-                    Some((am, aincl)) => {
-                        if bm.lt(am)? {
-                            true
-                        } else if am == bm {
-                            *bincl || !*aincl
-                        } else {
-                            false
-                        }
-                    }
-                    None => false,
-                },
-            };
-            let hi_ok = match &b.max {
-                None => true,
-                Some((bm, bincl)) => match &a.max {
-                    Some((am, aincl)) => {
-                        if am.lt(bm)? {
-                            true
-                        } else if am == bm {
-                            *bincl || !*aincl
-                        } else {
-                            false
-                        }
-                    }
-                    None => false,
-                },
-            };
-            let int_ok = !b.integral || a.integral;
-            if lo_ok && hi_ok && int_ok {
-                Some(true)
-            } else {
-                None
-            }
-        }
+        (DRange::Num(_), DRange::Num(_)) => None,
         (DRange::Top, _) => None,
         // A language next to a structured range: decided on the operands.
         (DRange::Lang(_), _) | (_, DRange::Lang(_)) => None,
@@ -2377,17 +2277,23 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
     if let DRange::Complement(inner) = d2 {
         if let DRange::Complement(x) = inner.as_ref() { return range_disjoint(d1, x); }
     }
+    if let Some(a) = DecimalInterval::from_drange(d1) {
+        if a.is_empty() == Some(true) {
+            return Some(true);
+        }
+        if let Some(b) = DecimalInterval::from_drange(d2) {
+            return a.disjoint(&b);
+        }
+    }
+    if let Some(b) = DecimalInterval::from_drange(d2) {
+        if b.is_empty() == Some(true) {
+            return Some(true);
+        }
+    }
     if matches!(d1, DRange::Lang(_)) || matches!(d2, DRange::Lang(_)) {
         let structured = |d: &DRange| matches!(d, DRange::Union(_) | DRange::Intersection(_) | DRange::Complement(_));
         if !structured(d1) && !structured(d2) {
             return lang_disjoint(d1, d2);
-        }
-    }
-    if matches!(d1, DRange::Intersection(m) if dense_band(m))
-        || matches!(d2, DRange::Intersection(m) if dense_band(m))
-    {
-        if let (Some(a), Some(b)) = (DecimalInterval::from_drange(d1), DecimalInterval::from_drange(d2)) {
-            return a.disjoint(&b);
         }
     }
     match (d1, d2) {
@@ -2460,58 +2366,36 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
                 _ => Some(false),
             }
         }
-        (DRange::Num(r), DRange::Named(b)) | (DRange::Named(b), DRange::Num(r)) => {
+        (DRange::Num(_), DRange::Named(b)) | (DRange::Named(b), DRange::Num(_)) => {
+            // Numeric-tower pairs and empty `Num` ranges are already decided
+            // by `DecimalInterval` above.
             if b.part != Partition::Numeric {
-                return Some(true);
+                Some(true)
+            } else {
+                None
             }
-            // separated bounds?
-            if let (Some((rmax, rincl)), Some(bmin)) = (&r.max, b.min) {
-                let bv = Rat::from_int(bmin);
-                let sep = if *rincl { rmax.lt(&bv)? } else { rmax.le(&bv)? };
-                if sep {
-                    return Some(true);
-                }
-            }
-            if let (Some((rmin, rincl)), Some(bmax)) = (&r.min, b.max) {
-                let bv = Rat::from_int(bmax);
-                let sep = if *rincl { bv.lt(rmin)? } else { bv.le(rmin)? };
-                if sep {
-                    return Some(true);
-                }
-            }
-            // an integral-empty interval is handled by emptiness elsewhere
-            None
         }
-        (DRange::Num(a), DRange::Num(b)) => {
-            if let (Some((amax, aincl)), Some((bmin, bincl))) = (&a.max, &b.min) {
-                let sep = if *aincl && *bincl {
-                    amax.lt(bmin)?
-                } else {
-                    amax.le(bmin)?
-                };
-                if sep {
-                    return Some(true);
-                }
-            }
-            if let (Some((bmax, bincl)), Some((amin, aincl))) = (&b.max, &a.min) {
-                let sep = if *bincl && *aincl {
-                    bmax.lt(amin)?
-                } else {
-                    bmax.le(amin)?
-                };
-                if sep {
-                    return Some(true);
-                }
-            }
-            None
-        }
+        (DRange::Num(_), DRange::Num(_)) => None,
         // A language next to a structured range: decided on the operands.
         (DRange::Lang(_), _) | (_, DRange::Lang(_)) => None,
     }
 }
 
 /// Enumerate a finite range up to `cap` values (for the covering clause).
+/// Every synthesized literal is verified to parse back as a decided non-opaque
+/// value; if any literal fails to round-trip, returns `None` so callers fail closed.
 fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
+    let vals = enumerate_range_raw(d, cap)?;
+    for lit in &vals {
+        let name = format!("__dt__val__{lit}");
+        if !synthesized_name_valid(&name) {
+            return None;
+        }
+    }
+    Some(vals)
+}
+
+fn enumerate_range_raw(d: &DRange, cap: usize) -> Option<Vec<String>> {
     match d {
         DRange::Float(r) if r.empty() => Some(vec![]),
         // A finite IEEE interval: its values in rank order (+0 and -0 are
@@ -2536,7 +2420,7 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
             if hi < lo {
                 return Some(vec![]);
             }
-            if (hi - lo) as u128 + 1 > cap as u128 {
+            if hi.abs_diff(lo).saturating_add(1) > cap as u128 {
                 return None;
             }
             Some((lo..=hi).map(|v| format!("\"{}\"^^xsd:integer", v)).collect())
@@ -2549,8 +2433,12 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
         DRange::Num(r) if r.integral => {
             let (min, mincl) = r.min.as_ref()?;
             let (max, maxcl) = r.max.as_ref()?;
-            if !min.is_integer() || !max.is_integer() {
-                // round inward
+            match min.cmp_exact(max) {
+                std::cmp::Ordering::Greater => return Some(vec![]),
+                std::cmp::Ordering::Equal if !(*mincl && *maxcl && min.is_integer()) => {
+                    return Some(vec![]);
+                }
+                _ => {}
             }
             // smallest integer ≥ min (respecting exclusivity)
             let mut lo = div_ceil_rat(min)?;
@@ -2640,6 +2528,13 @@ fn range_size(d: &DRange) -> Option<u128> {
             let (Some((min, mincl)), Some((max, maxcl))) = (&r.min, &r.max) else {
                 return Some(u128::MAX);
             };
+            match min.cmp_exact(max) {
+                std::cmp::Ordering::Greater => return Some(0),
+                std::cmp::Ordering::Equal if !(*mincl && *maxcl && min.is_integer()) => {
+                    return Some(0);
+                }
+                _ => {}
+            }
             let mut lo = div_ceil_rat(min)?;
             if !mincl && Rat::from_int(lo) == *min { lo = lo.checked_add(1)?; }
             let mut hi = div_floor_rat(max)?;
@@ -2835,23 +2730,75 @@ pub fn ranges_beyond_cover(names: &BTreeSet<String>, cover_cap: usize, bound: u6
     }).collect()
 }
 
+/// Collect every literal value mentioned inside a data range (`DataOneOf`,
+/// including when nested inside unions, intersections, or complements).
+fn collect_range_values<'a>(range: &'a DRange, out: &mut Vec<&'a Val>) {
+    match range {
+        DRange::OneOf(vals) => out.extend(vals.iter()),
+        DRange::Union(members) | DRange::Intersection(members) => {
+            for member in members {
+                collect_range_values(member, out);
+            }
+        }
+        DRange::Complement(inner) => collect_range_values(inner, out),
+        _ => {}
+    }
+}
+
+/// Deduplicate vocabulary values by exact OWL 2 value identity (or raw
+/// opaque token) so distinct lexical spellings of one value count once.
+fn dedup_values<'a>(raw: Vec<&'a Val>) -> Vec<&'a Val> {
+    let mut seen_keys: BTreeSet<String> = BTreeSet::new();
+    let mut seen_opaque: BTreeSet<&'a str> = BTreeSet::new();
+    let mut unique = Vec::with_capacity(raw.len());
+    for v in raw {
+        match value_key(v) {
+            Some(key) => {
+                if seen_keys.insert(key) {
+                    unique.push(v);
+                }
+            }
+            None => match v {
+                Val::Opaque(tok) => {
+                    if seen_opaque.insert(tok.as_str()) {
+                        unique.push(v);
+                    }
+                }
+                _ => unique.push(v),
+            },
+        }
+    }
+    unique
+}
+
 /// The finite ranges of `names` (with their sizes) that the values of the
 /// vocabulary together with the count bound can exhaust:
-/// `|R| ≤ |V ∩ R| + max(bound, 1)`, where `V ∩ R` counts every value whose
-/// membership in `R` is not decided false. Such a range needs its exact
-/// cover: without it a node labelled `R` and excluded from each of its
-/// values satisfies the clauses but has no value (`range_exhaust.ofn`,
-/// finding 2 of docs/DATATYPES.md "Lean coverage"). Ranges of unknown size
-/// are left to `ranges_beyond_cover`.
+/// `|R| ≤ |V ∩ R| + max(bound, 1)`, where `V` includes both standalone value
+/// concepts (`DataHasValue`, assertions, point cells) and literal values inside
+/// `DataOneOf` (directly or inside Boolean combinations), deduplicated by
+/// value identity, and `V ∩ R` counts every value whose membership in `R` is
+/// not decided false. Such a range needs its exact cover: without it a node
+/// labelled `R` and excluded from each of its values satisfies the clauses but
+/// has no value (`range_exhaust.ofn`, finding 2 of docs/DATATYPES.md "Lean
+/// coverage"). `DataOneOf` ranges are skipped here because `range_cover`
+/// always emits their exact cover regardless of `cover_cap`. Ranges of unknown
+/// size are left to `ranges_beyond_cover`.
 pub fn exhaustible_ranges(names: &BTreeSet<String>, bound: u64) -> Vec<(String, u128)> {
     let entries: Vec<DtEntry> = names.iter().filter_map(|n| classify_name(n)).collect();
-    let values: Vec<&Val> = entries.iter().filter_map(|e| match e {
-        DtEntry::Value(_, v) => Some(v),
-        _ => None,
-    }).collect();
+    let mut raw_values: Vec<&Val> = Vec::new();
+    for e in &entries {
+        match e {
+            DtEntry::Value(_, v) => raw_values.push(v),
+            DtEntry::Range(_, r) => collect_range_values(r, &mut raw_values),
+        }
+    }
+    let values = dedup_values(raw_values);
     let reach = u128::from(bound.max(1));
     entries.iter().filter_map(|e| match e {
         DtEntry::Range(name, range) => {
+            if matches!(range, DRange::OneOf(_)) {
+                return None;
+            }
             let size = range_size(range)?;
             if size == u128::MAX {
                 return None;
@@ -3435,7 +3382,7 @@ fn strata_through(level: u8) -> u8 {
 
 /// An admitted numeric-tower range or dense band as an interval of `owl:real`
 /// intersected with a non-empty subset of the four decimal-tower strata.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct DecimalInterval {
     strata: u8,
     lo: Option<(Rat, bool)>,
@@ -3560,6 +3507,9 @@ impl DecimalInterval {
         if self.strata & STRATA_DENSE != 0 {
             return Some(false);
         }
+        if self.lo.is_none() || self.hi.is_none() {
+            return Some(false);
+        }
         let lo_int = match &self.lo {
             None => None,
             Some((bound, inclusive)) => {
@@ -3633,27 +3583,34 @@ fn integers_strictly_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<u128>
 fn decimal_interval_capacity(interval: &DecimalInterval, values: &[Rat]) -> Option<(u128, u128)> {
     let occupied = values.iter().map(|value| interval.contains(value)).collect::<Option<Vec<bool>>>()?
         .into_iter().filter(|&inside| inside).count() as u128;
+    if interval.is_empty()? {
+        return Some((0, 0));
+    }
     let size: u128 = if interval.strata == 0 {
         0
     } else if interval.strata == STRATUM_INT {
-        let lo = match &interval.lo {
-            None => None,
-            Some((bound, inclusive)) => {
-                let floor = div_floor_rat(bound)?;
-                Some(if bound.is_integer() && *inclusive { floor } else { floor.checked_add(1)? })
+        if interval.lo.is_none() || interval.hi.is_none() {
+            u128::MAX
+        } else {
+            let lo = match &interval.lo {
+                None => None,
+                Some((bound, inclusive)) => {
+                    let floor = div_floor_rat(bound)?;
+                    Some(if bound.is_integer() && *inclusive { floor } else { floor.checked_add(1)? })
+                }
+            };
+            let hi = match &interval.hi {
+                None => None,
+                Some((bound, inclusive)) => {
+                    let floor = div_floor_rat(bound)?;
+                    Some(if bound.is_integer() && !inclusive { floor.checked_sub(1)? } else { floor })
+                }
+            };
+            match (lo, hi) {
+                (Some(lo), Some(hi)) if hi < lo => 0,
+                (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
+                _ => u128::MAX,
             }
-        };
-        let hi = match &interval.hi {
-            None => None,
-            Some((bound, inclusive)) => {
-                let floor = div_floor_rat(bound)?;
-                Some(if bound.is_integer() && !inclusive { floor.checked_sub(1)? } else { floor })
-            }
-        };
-        match (lo, hi) {
-            (Some(lo), Some(hi)) if hi < lo => 0,
-            (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
-            _ => u128::MAX,
         }
     } else {
         match (&interval.lo, &interval.hi) {
@@ -4724,9 +4681,38 @@ pub(crate) fn bridge_exact_decimal_cell_cover(range: &str, heads: &[&str]) -> bo
     gap_covered(previous.as_ref(), None)
 }
 
-/// Upper bound on the cells of one role group; larger groups keep the
-/// pairwise relation clauses only (and the bridge's cell certificate defers).
-const MAX_INTEGRAL_CELLS: usize = 64;
+/// Upper bound on the cells of one integral role group; larger non-laminar
+/// groups fail closed as undecided rather than silently omitting covers.
+const MAX_INTEGRAL_CELLS: usize = 512;
+
+/// Whether a synthesized internal `__dt__` name (cell or cover value) lies
+/// inside the decided fragment and classifies back to a concrete non-unknown
+/// range or non-opaque value.
+pub(crate) fn synthesized_name_valid(name: &str) -> bool {
+    if vocabulary::name_status(name).is_err() {
+        return false;
+    }
+    match classify_name(name) {
+        Some(DtEntry::Range(_, range)) => !matches!(range, DRange::Unknown),
+        Some(DtEntry::Value(_, value)) => !matches!(value, Val::Opaque(_)),
+        None => false,
+    }
+}
+
+/// Whether `name` classifies back cleanly inside the decided fragment as the
+/// exact integral segment `(lo, hi)`.
+fn integral_cell_denotes(name: &str, segment: (Option<i128>, Option<i128>)) -> bool {
+    if !synthesized_name_valid(name) {
+        return false;
+    }
+    match classify_name(name) {
+        Some(DtEntry::Range(_, range)) => integral_interval(&range) == Some(segment),
+        Some(DtEntry::Value(_, Val::Num(value))) => {
+            value.is_integer() && segment == (Some(value.num), Some(value.num))
+        }
+        _ => false,
+    }
+}
 
 /// Name of the integral cell `[lo, hi]` (`None` = unbounded).
 fn integral_cell_name(lo: Option<i128>, hi: Option<i128>) -> String {
@@ -4741,25 +4727,53 @@ fn integral_cell_name(lo: Option<i128>, hi: Option<i128>) -> String {
 }
 
 /// Cell covers `(A, [C1..Cm])` for every integral range `A` of a role group
-/// that another integral range of the group splits. Groups with fewer than
-/// two integral ranges, or more than `MAX_INTEGRAL_CELLS` cells, get none.
-fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -> Vec<(String, Vec<String>)> {
+/// that another integral range of the group splits, plus any groups whose
+/// integral cells could not be constructed within exact arithmetic or
+/// `MAX_INTEGRAL_CELLS` (fail-closed `undecided`).
+fn integral_cell_covers_checked(
+    names: &BTreeSet<String>,
+    groups: &[BTreeSet<String>],
+) -> (Vec<(String, Vec<String>)>, Vec<(&'static str, String)>) {
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    let mut undecided: Vec<(&'static str, String)> = Vec::new();
     let mut seen: BTreeSet<(String, Vec<String>)> = BTreeSet::new();
-    for group in groups {
-        let ranges: Vec<(&String, (Option<i128>, Option<i128>))> = names.iter()
-            .filter(|name| group.contains(*name) && !name.starts_with("__dt__val__"))
-            .filter_map(|name| match classify_name(name)? {
-                DtEntry::Range(_, range) => integral_interval(&range).map(|interval| (name, interval)),
-                DtEntry::Value(..) => None,
-            })
-            .filter(|(_, interval)| !matches!(interval, (Some(lo), Some(hi)) if lo > hi))
-            .collect();
+    for (group_idx, group) in groups.iter().enumerate() {
+        let mut ranges: Vec<(&String, (Option<i128>, Option<i128>))> = Vec::new();
+        let mut integral_count = 0usize;
+        let mut overflow = false;
+        for name in names.iter().filter(|name| group.contains(*name) && !name.starts_with("__dt__val__")) {
+            let Some(DtEntry::Range(_, range)) = classify_name(name) else { continue };
+            let is_integral = match &range {
+                DRange::Named(dt) => dt.part == Partition::Numeric && dt.integral,
+                DRange::Num(r) => r.integral,
+                _ => false,
+            };
+            if !is_integral {
+                continue;
+            }
+            if DecimalInterval::from_drange(&range).is_some_and(|d| d.is_empty() == Some(true)) {
+                continue;
+            }
+            integral_count += 1;
+            match integral_interval(&range) {
+                Some(interval) if !matches!(interval, (Some(lo), Some(hi)) if lo > hi) => {
+                    ranges.push((name, interval));
+                }
+                Some(_) => {}
+                None => overflow = true,
+            }
+        }
+        if integral_count < 2 {
+            continue;
+        }
+        if overflow {
+            undecided.push(("an integral range endpoint outside the exact arithmetic", format!("role group {group_idx}")));
+            continue;
+        }
         if ranges.len() < 2 {
             continue;
         }
         let mut cuts: Vec<i128> = Vec::new();
-        let mut overflow = false;
         for (_, (lo, hi)) in &ranges {
             if let Some(lo) = lo { cuts.push(*lo); }
             if let Some(hi) = hi {
@@ -4767,6 +4781,7 @@ fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -
             }
         }
         if overflow {
+            undecided.push(("an integral range endpoint outside the exact arithmetic", format!("role group {group_idx}")));
             continue;
         }
         cuts.sort_unstable();
@@ -4774,8 +4789,20 @@ fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -
         let mut segments: Vec<(Option<i128>, Option<i128>)> = Vec::new();
         let mut previous: Option<i128> = None;
         for &cut in &cuts {
-            segments.push((previous, Some(cut - 1)));
-            previous = Some(cut);
+            match cut.checked_sub(1) {
+                Some(prev_hi) => {
+                    segments.push((previous, Some(prev_hi)));
+                    previous = Some(cut);
+                }
+                None => {
+                    overflow = true;
+                    break;
+                }
+            }
+        }
+        if overflow {
+            undecided.push(("an integral range endpoint outside the exact arithmetic", format!("role group {group_idx}")));
+            continue;
         }
         segments.push((previous, None));
         let inside = |segment: &(Option<i128>, Option<i128>), range: &(Option<i128>, Option<i128>)| {
@@ -4786,7 +4813,39 @@ fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -
         let segments: Vec<_> = segments.into_iter()
             .filter(|segment| ranges.iter().any(|(_, range)| inside(segment, range)))
             .collect();
+        let any_split = ranges.iter().any(|(_, range)| {
+            segments.iter().filter(|segment| inside(segment, range)).count() != 1
+        });
+        if !any_split {
+            continue;
+        }
         if segments.len() > MAX_INTEGRAL_CELLS {
+            let seg_size = |s: &(Option<i128>, Option<i128>)| match (s.0, s.1) {
+                (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
+                _ => u128::MAX,
+            };
+            let laminar = ranges.iter().enumerate().all(|(i, (_, a))| {
+                ranges.iter().skip(i + 1).all(|(_, b)| {
+                    let a_sub_b = inside(a, b);
+                    let b_sub_a = inside(b, a);
+                    let disj = matches!((a.1, b.0), (Some(ah), Some(bl)) if ah < bl)
+                        || matches!((b.1, a.0), (Some(bh), Some(al)) if bh < al);
+                    a_sub_b || b_sub_a || disj
+                })
+            }) && ranges.iter().all(|(_, outer)| {
+                let inner: Vec<&(Option<i128>, Option<i128>)> = ranges.iter()
+                    .map(|(_, r)| r)
+                    .filter(|r| inside(r, outer) && !inside(outer, r))
+                    .collect();
+                segments.iter().any(|seg| {
+                    seg_size(seg) >= (1u128 << 62)
+                        && inside(seg, outer)
+                        && inner.iter().all(|inn| !inside(seg, inn))
+                })
+            });
+            if !laminar {
+                undecided.push(("too many integral data cells in one role group", format!("role group {group_idx}")));
+            }
             continue;
         }
         let cell_names: Vec<String> = segments.iter().map(|segment| {
@@ -4794,6 +4853,16 @@ fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -
                 .map(|(name, _)| (*name).clone())
                 .unwrap_or_else(|| integral_cell_name(segment.0, segment.1))
         }).collect();
+        // Post-construction round-trip invariant: every synthesized cell name
+        // must lie in the decided fragment and classify back to its exact segment;
+        // otherwise fail closed rather than emitting an unconstrained concept.
+        if !segments.iter().zip(&cell_names).all(|(segment, cell)| integral_cell_denotes(cell, *segment)) {
+            undecided.push((
+                "an integral cell that its name does not denote exactly",
+                format!("role group {group_idx}"),
+            ));
+            continue;
+        }
         for (name, range) in &ranges {
             let heads: Vec<String> = segments.iter().zip(&cell_names)
                 .filter(|(segment, _)| inside(segment, range))
@@ -4807,7 +4876,23 @@ fn integral_cell_covers(names: &BTreeSet<String>, groups: &[BTreeSet<String>]) -
             }
         }
     }
-    out
+    (out, undecided)
+}
+
+/// Integral cell covers and any undecided integral-cell groups for a
+/// `vocabulary::expand` result.
+pub(crate) fn integral_cells_for_vocabulary(
+    vocabulary: &vocabulary::DataVocabulary,
+) -> (Vec<(String, Vec<String>)>, Vec<(&'static str, String)>) {
+    let cell_groups: Vec<BTreeSet<String>> = match &vocabulary.groups {
+        Some(groups) => groups.iter().enumerate()
+            .filter(|(index, _)| !vocabulary.decimal_celled_groups.contains(index))
+            .map(|(_, group)| group.clone())
+            .collect(),
+        None if vocabulary.decimal_celled_groups.contains(&0) => Vec::new(),
+        None => vec![vocabulary.names.clone()],
+    };
+    integral_cell_covers_checked(&vocabulary.names, &cell_groups)
 }
 
 /// The integer interval `[lo, hi]` (`None` = unbounded) of an integral
@@ -4882,16 +4967,21 @@ fn integral_difference(
         match lo {
             None => {}
             Some(lo) => {
-                let gap_end = lo.checked_sub(1)?;
-                let gap_end = match outer.1 { Some(top) => gap_end.min(top), None => gap_end };
-                if cursor.is_none_or(|c| c <= gap_end) {
-                    push_range(cursor, Some(gap_end), &mut missing)?;
+                if cursor.is_none_or(|c| c < lo) {
+                    let gap_end = lo.checked_sub(1)?;
+                    let gap_end = match outer.1 { Some(top) => gap_end.min(top), None => gap_end };
+                    if cursor.is_none_or(|c| c <= gap_end) {
+                        push_range(cursor, Some(gap_end), &mut missing)?;
+                    }
                 }
             }
         }
         cursor = match hi {
             None => return Some(missing), // covered to +infinity
             Some(hi) => {
+                if outer.1.is_some_and(|top| hi >= top) {
+                    return Some(missing);
+                }
                 let next = hi.checked_add(1)?;
                 Some(match cursor { Some(c) => c.max(next), None => next })
             }
@@ -5345,10 +5435,22 @@ pub fn datatype_relation_clauses_mode(
     // join the groups that need them (`vocabulary::expand`). Inputs without
     // structure or cells keep the original vocabulary and order.
     let vocabulary = vocabulary::expand(names, groups);
-    let unions = vocabulary.unions.clone();
-    let complements = vocabulary.complements.clone();
-    let (names, groups): (&BTreeSet<String>, Option<&[BTreeSet<String>]>) =
-        (&vocabulary.names, match &vocabulary.groups { Some(groups) => Some(groups.as_slice()), None => None });
+    let (cell_covers, _) = integral_cells_for_vocabulary(&vocabulary);
+    datatype_relation_clauses_prepared(&vocabulary, &cell_covers, cap, mode)
+}
+
+/// As [`datatype_relation_clauses_mode`], reusing an already-expanded
+/// `DataVocabulary` and its integral cell covers so the frontend can check
+/// exhaustion and count bounds on the exact same cell vocabulary.
+pub(crate) fn datatype_relation_clauses_prepared(
+    vocabulary: &vocabulary::DataVocabulary,
+    cell_covers: &[(String, Vec<String>)],
+    cap: usize,
+    mode: SingletonMode,
+) -> Vec<DLClause> {
+    let unions = &vocabulary.unions;
+    let complements = &vocabulary.complements;
+    let names: &BTreeSet<String> = &vocabulary.names;
     // Integral cells. Within one role group, the integral ranges cut the
     // integer line into elementary segments ("cells") on which every range of
     // the group is constant. Each range `A` is covered exactly by its cells:
@@ -5360,24 +5462,12 @@ pub fn datatype_relation_clauses_mode(
     // membership in every range of its group, so pairwise clauses can no
     // longer admit a label with no realizing value (e.g. two distinct
     // non-positive natural numbers, or `[8,99]` outside both `<=24` and `>24`).
-    // Groups already partitioned by `vocabulary::decimal_cells` already have
-    // exact integer and dense cells; running `integral_cell_covers` on them
-    // would merge consecutive integer point cuts back into coarser ranges.
-    let cell_groups: Vec<BTreeSet<String>> = match groups {
-        Some(groups) => groups.iter().enumerate()
-            .filter(|(index, _)| !vocabulary.decimal_celled_groups.contains(index))
-            .map(|(_, group)| group.clone())
-            .collect(),
-        None if vocabulary.decimal_celled_groups.contains(&0) => Vec::new(),
-        None => vec![names.clone()],
-    };
-    let cell_covers = integral_cell_covers(names, &cell_groups);
     let mut with_cells: BTreeSet<String> = BTreeSet::new();
     let names = if cell_covers.is_empty() {
         names
     } else {
         with_cells = names.clone();
-        for (_, heads) in &cell_covers {
+        for (_, heads) in cell_covers {
             with_cells.extend(heads.iter().cloned());
         }
         &with_cells
@@ -5386,7 +5476,7 @@ pub fn datatype_relation_clauses_mode(
     let value_count = entries.iter().filter(|e| matches!(e, DtEntry::Value(..))).count();
     if value_count > PAIRWISE_VALUE_LIMIT {
         let mut out = linear_value_relation_clauses(&entries, cap, mode);
-        append_structure_clauses(&mut out, &unions, &complements, &cell_covers);
+        append_structure_clauses(&mut out, unions, complements, cell_covers);
         out.extend(vocabulary.extra.iter().cloned());
         return out;
     }
@@ -5498,15 +5588,15 @@ pub fn datatype_relation_clauses_mode(
             }
         }
     }
-    for (union, members) in &unions {
+    for (union, members) in unions {
         out.push(clause([cx(union)], members.iter().map(|member| cx(member)).collect::<Vec<_>>()));
     }
     // Excluded middle of every complement range (see above).
-    for (complement, operand) in &complements {
+    for (complement, operand) in complements {
         out.push(clause([], [cx(complement), cx(operand)]));
     }
-    // Integral cell covers (see `integral_cell_covers` above).
-    for (range, heads) in &cell_covers {
+    // Integral cell covers (see `integral_cell_covers_checked` above).
+    for (range, heads) in cell_covers {
         out.push(clause([cx(range)], heads.iter().map(|head| cx(head)).collect::<Vec<_>>()));
     }
     // relations for value concepts introduced by the covers (against the
@@ -5878,6 +5968,83 @@ mod tests {
         // Two forced-distinct successors exhaust it again.
         assert_eq!(exhaustible_ranges(&seven, 2).len(), 1);
         assert!(range_has_cover(range, 9) && !range_has_cover(range, 8));
+    }
+
+    #[test]
+    fn exhaustible_ranges_count_data_one_of_values_deduplicated_and_skip_one_of_targets() {
+        let _test_env = crate::test_env::read();
+        let range = "__dt__c__DatatypeRestriction(xsd:integer xsd:minInclusive \"1\"^^xsd:integer xsd:maxInclusive \"9\"^^xsd:integer)";
+        let oneof9 = "__dt__c__DataOneOf(\"1\"^^xsd:integer \"2\"^^xsd:integer \"3\"^^xsd:integer \"4\"^^xsd:integer \"5\"^^xsd:integer \"6\"^^xsd:integer \"7\"^^xsd:integer \"8\"^^xsd:integer \"9\"^^xsd:integer)";
+        let oneof8 = "__dt__c__DataOneOf(\"1\"^^xsd:integer \"2\"^^xsd:integer \"3\"^^xsd:integer \"4\"^^xsd:integer \"5\"^^xsd:integer \"6\"^^xsd:integer \"7\"^^xsd:integer \"8\"^^xsd:integer)";
+        // DataOneOf(1..9) exhausts integer[1, 9] with bound=0; DataOneOf itself is not returned.
+        assert_eq!(exhaustible_ranges(&names(&[range, oneof9]), 0), vec![(range.to_string(), 9)]);
+        // DataOneOf(1..8) exhausts integer[1, 9] with bound=2 (and bound=0 leaves 1, 9 <= 8+1).
+        assert_eq!(exhaustible_ranges(&names(&[range, oneof8]), 2), vec![(range.to_string(), 9)]);
+        // Duplicate lexical spellings of one value count once, not ten times.
+        let dups = "__dt__c__DataOneOf(\"1\"^^xsd:integer \"01\"^^xsd:short \"1.0\"^^xsd:decimal \"+1\"^^xsd:int \"1\"^^xsd:byte \"1\"^^xsd:long \"1\"^^xsd:unsignedByte \"1\"^^xsd:positiveInteger \"1\"^^xsd:nonNegativeInteger \"1\"^^xsd:unsignedInt)";
+        assert!(exhaustible_ranges(&names(&[range, dups]), 0).is_empty());
+        // DataOneOf nested inside complement/union/intersection still contributes its values.
+        let comp_oneof = format!("__dt__c__DataComplementOf({})", oneof9.strip_prefix("__dt__c__").unwrap());
+        assert_eq!(exhaustible_ranges(&names(&[range, &comp_oneof]), 0), vec![(range.to_string(), 9)]);
+        // Large DataOneOf alone never returns itself as exhaustible (would inflate cover_cap).
+        let big_oneof = format!(
+            "__dt__c__DataOneOf({})",
+            (1..=300).map(|i| format!("\"s{i}\"^^xsd:string")).collect::<Vec<_>>().join(" ")
+        );
+        assert!(exhaustible_ranges(&names(&[&big_oneof, "__dt__unsignedByte"]), 0).is_empty());
+    }
+
+    #[test]
+    fn integral_exclusive_bounds_tighten_in_subsumed_and_disjoint() {
+        let _test_env = crate::test_env::read();
+        let p = |text: &str| parse_complex(text);
+        let n = |name: &str| range_of_named(name);
+        // Witness 1: short(5, 16] = {6..16} ⊆ {6..17} = short[6, 17].
+        let s_excl = p("DatatypeRestriction(xsd:short xsd:minExclusive \"5\"^^xsd:short xsd:maxInclusive \"16\"^^xsd:short)");
+        let s_incl = p("DatatypeRestriction(xsd:short xsd:minInclusive \"6\"^^xsd:short xsd:maxInclusive \"17\"^^xsd:short)");
+        assert_eq!(range_subsumed(&s_excl, &s_incl), Some(true));
+        assert_eq!(range_subsumed(&s_incl, &s_excl), Some(false));
+        // Exclusive on both sides: integer(5, 17) ≡ integer[6, 16].
+        let i_open = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"5\"^^xsd:integer xsd:maxExclusive \"17\"^^xsd:integer)");
+        let i_closed = p("DatatypeRestriction(xsd:integer xsd:minInclusive \"6\"^^xsd:integer xsd:maxInclusive \"16\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&i_open, &i_closed), Some(true));
+        assert_eq!(range_subsumed(&i_closed, &i_open), Some(true));
+        // Exclusive bounds vs named integer subtypes.
+        let gt_neg1 = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"-1\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&gt_neg1, &n("xsd:nonNegativeInteger")), Some(true));
+        assert_eq!(range_subsumed(&n("xsd:nonNegativeInteger"), &gt_neg1), Some(true));
+        let gt_0 = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"0\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&gt_0, &n("xsd:positiveInteger")), Some(true));
+        let lt_1 = p("DatatypeRestriction(xsd:integer xsd:maxExclusive \"1\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&lt_1, &n("xsd:nonPositiveInteger")), Some(true));
+        let lt_0 = p("DatatypeRestriction(xsd:integer xsd:maxExclusive \"0\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&lt_0, &n("xsd:negativeInteger")), Some(true));
+        let byte_open = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"-129\"^^xsd:integer xsd:maxExclusive \"128\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&byte_open, &n("xsd:byte")), Some(true));
+        assert_eq!(range_subsumed(&n("xsd:byte"), &byte_open), Some(true));
+        let ubyte_open = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"-1\"^^xsd:integer xsd:maxExclusive \"256\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&ubyte_open, &n("xsd:unsignedByte")), Some(true));
+        assert_eq!(range_subsumed(&n("xsd:unsignedByte"), &ubyte_open), Some(true));
+        // Disjoint exclusive integer ranges: (5, 26) = [6, 25] vs (25, 46) = [26, 45].
+        let left = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"5\"^^xsd:integer xsd:maxExclusive \"26\"^^xsd:integer)");
+        let right = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"25\"^^xsd:integer xsd:maxExclusive \"46\"^^xsd:integer)");
+        assert_eq!(range_disjoint(&left, &right), Some(true));
+        // Dense open gap (5, 6) is disjoint from xsd:integer, and NOT tightened to [6, 17].
+        let dec_gap = p("DatatypeRestriction(xsd:decimal xsd:minExclusive \"5\"^^xsd:decimal xsd:maxExclusive \"6\"^^xsd:decimal)");
+        assert_eq!(range_disjoint(&dec_gap, &n("xsd:integer")), Some(true));
+        let dec_excl = p("DatatypeRestriction(xsd:decimal xsd:minExclusive \"5\"^^xsd:decimal xsd:maxInclusive \"16\"^^xsd:decimal)");
+        let dec_incl = p("DatatypeRestriction(xsd:decimal xsd:minInclusive \"6\"^^xsd:decimal xsd:maxInclusive \"17\"^^xsd:decimal)");
+        assert_eq!(range_subsumed(&dec_excl, &dec_incl), Some(false));
+        // Empty integral gap (5, 6) is subsumed by and disjoint from every range.
+        let int_empty = p("DatatypeRestriction(xsd:integer xsd:minExclusive \"5\"^^xsd:integer xsd:maxExclusive \"6\"^^xsd:integer)");
+        assert_eq!(range_subsumed(&int_empty, &n("xsd:string")), Some(true));
+        assert_eq!(range_disjoint(&int_empty, &DRange::Top), Some(true));
+        // Extreme i128::MAX exclusive bound never overflows or panics.
+        let gt_max = p(&format!("DatatypeRestriction(xsd:integer xsd:minExclusive \"{}\"^^xsd:integer)", i128::MAX));
+        assert_eq!(range_subsumed(&gt_max, &n("xsd:integer")), Some(true));
+        let empty_max = p(&format!("DatatypeRestriction(xsd:integer xsd:minExclusive \"{}\"^^xsd:integer xsd:maxInclusive \"{}\"^^xsd:integer)", i128::MAX, i128::MAX));
+        assert_eq!(enumerate_range(&empty_max, 8), Some(vec![]));
+        assert_eq!(range_size(&empty_max), Some(0));
     }
 
     #[test]
@@ -6707,7 +6874,7 @@ mod tests {
         );
         assert_eq!(
             bridge_exact_atomic_subsumed("__dt__decimal", "__dt__integer"),
-            None
+            Some(false)
         );
         assert_eq!(
             bridge_exact_atomic_subsumed("__dt__val__\"2\"^^xsd:integer", "__dt__positiveInteger"),
@@ -6967,6 +7134,80 @@ mod decimal_cell_cover_tests {
         assert_eq!(
             range_size(&wide_int),
             Some(200_000_000_000_000_000_000_000_000_000_000_000_001u128)
+        );
+    }
+
+    #[test]
+    fn i128_min_parsing_cell_roundtrip_and_capacity_are_exact() {
+        let _test_env = crate::test_env::read();
+        use super::*;
+        let min_s = i128::MIN.to_string();
+        let neg_max_s = (-i128::MAX).to_string();
+        let max_s = i128::MAX.to_string();
+        assert_eq!(parse_decimal(&min_s), Some(Rat::from_int(i128::MIN)));
+        assert_eq!(parse_decimal(&neg_max_s), Some(Rat::from_int(-i128::MAX)));
+        assert_eq!(parse_decimal(&max_s), Some(Rat::from_int(i128::MAX)));
+        assert_eq!(parse_decimal("170141183460469231731687303715884105728"), None);
+        assert_eq!(parse_decimal("-170141183460469231731687303715884105729"), None);
+        assert_eq!(parse_decimal("-0"), Some(Rat::from_int(0)));
+        assert_eq!(
+            parse_decimal("-17014118346046923173168730371588410572.8"),
+            Rat::new(-(1i128 << 126), 5)
+        );
+        assert_eq!(parse_rational_fraction(&format!("{min_s}/1")), Some(Rat::from_int(i128::MIN)));
+        assert_eq!(parse_rational_fraction(&format!("{min_s}/2")), Some(Rat::from_int(-(1i128 << 126))));
+        assert_eq!(parse_rational_fraction("170141183460469231731687303715884105728/1"), None);
+
+        // Integral cell at `None..=i128::MIN` round-trips cleanly inside the decided fragment.
+        let min_cell = integral_cell_name(None, Some(i128::MIN));
+        assert!(synthesized_name_valid(&min_cell));
+        assert!(integral_cell_denotes(&min_cell, (None, Some(i128::MIN))));
+        assert!(!integral_cell_denotes(&min_cell, (None, Some(-i128::MAX))));
+        assert!(!synthesized_name_valid(
+            "__dt__c__DatatypeRestriction(xsd:integer xsd:maxInclusive \"-170141183460469231731687303715884105729\"^^xsd:integer)"
+        ));
+
+        // `decimal_interval_capacity` at i128::MIN / i128::MAX boundaries.
+        let lt_min = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: None,
+            hi: Some((Rat::from_int(i128::MIN), false)),
+        };
+        assert_eq!(decimal_interval_capacity(&lt_min, &[]), Some((u128::MAX, 0)));
+        let gt_max = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: Some((Rat::from_int(i128::MAX), false)),
+            hi: None,
+        };
+        assert_eq!(decimal_interval_capacity(&gt_max, &[]), Some((u128::MAX, 0)));
+        let empty_max = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: Some((Rat::from_int(i128::MAX), false)),
+            hi: Some((Rat::from_int(i128::MAX), true)),
+        };
+        assert_eq!(decimal_interval_capacity(&empty_max, &[]), Some((0, 0)));
+
+        // `integral_difference` handles exact i128::MIN / i128::MAX endpoints without spurious overflow.
+        assert_eq!(
+            integral_difference(
+                (Some(i128::MIN), Some(i128::MIN + 10)),
+                &[(Some(i128::MIN), Some(i128::MIN + 10))],
+                0,
+            ),
+            Some(vec![])
+        );
+        assert_eq!(
+            integral_difference(
+                (Some(i128::MAX - 10), Some(i128::MAX)),
+                &[(Some(i128::MAX - 10), Some(i128::MAX))],
+                0,
+            ),
+            Some(vec![])
+        );
+        // Unbounded below with cut at i128::MIN still detects missing (-inf, i128::MIN - 1].
+        assert_eq!(
+            integral_difference((None, Some(0)), &[(Some(i128::MIN), Some(0))], 0),
+            None
         );
     }
 }
