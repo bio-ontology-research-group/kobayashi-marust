@@ -662,3 +662,282 @@ Ontology(
         "non-functional >=2 hasTag must NOT imply SingleTag: {subs:?}"
     );
 }
+
+/// BERO witness: a native-nominal ontology (`ObjectOneOf` + ABox assertions)
+/// carrying an unguarded TOP fallback GCI from
+/// `EquivalentClasses(:Eco, ObjectUnionOf(:EcoSub, ObjectAllValuesFrom(:partOf, :Env)))`.
+/// Pure anonymous saturation nodes (and disjunct-choice passes) remain sound
+/// under disjoint union with the verified ABox model, while nominal-connected
+/// classes and 0-successor classes still derive exact consequences.
+#[test]
+fn bero_witness_native_nominal_with_unguarded_top_gci() {
+    let source = r#"Prefix(:=<http://example.org/bero#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:Eco))
+    Declaration(Class(:EcoSub))
+    Declaration(Class(:Env))
+    Declaration(Class(:Super))
+    Declaration(Class(:Obs))
+    Declaration(Class(:PureA))
+    Declaration(Class(:PureB))
+    Declaration(Class(:ZeroPart))
+    Declaration(Class(:NomReach))
+    Declaration(Class(:FromInd))
+    Declaration(ObjectProperty(:partOf))
+    Declaration(ObjectProperty(:p))
+    Declaration(ObjectProperty(:q))
+    Declaration(NamedIndividual(:a))
+    Declaration(NamedIndividual(:b))
+    Declaration(NamedIndividual(:c))
+    ClassAssertion(:FromInd :a)
+    ClassAssertion(:FromInd :b)
+    ClassAssertion(:FromInd :c)
+    EquivalentClasses(:Eco ObjectUnionOf(:EcoSub ObjectAllValuesFrom(:partOf :Env)))
+    SubClassOf(:Eco :Super)
+    SubClassOf(:Obs ObjectSomeValuesFrom(:p ObjectOneOf(:a :b :c)))
+    SubClassOf(ObjectSomeValuesFrom(:p :FromInd) :PureB)
+    SubClassOf(:PureA ObjectSomeValuesFrom(:q :PureB))
+    SubClassOf(:ZeroPart ObjectMaxCardinality(0 :partOf))
+    SubClassOf(:NomReach ObjectSomeValuesFrom(:p ObjectOneOf(:a)))
+)"#;
+    let out = classify_auto(source, &[]);
+    assert!(
+        out.status.success(),
+        "BERO witness failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    assert!(unsat_set(&v).is_empty(), "all classes satisfiable: {v}");
+    let subs = sub_set(&v);
+    assert!(
+        subs.contains(&(":ZeroPart".into(), ":Eco".into())),
+        "0 partOf-successors satisfies ∀partOf.Env hence :Eco: {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":ZeroPart".into(), ":Super".into())),
+        ":ZeroPart <= :Eco <= :Super must hold: {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":Obs".into(), ":PureB".into())),
+        ":Obs reaches {{a,b,c}} all of which are :FromInd, so :Obs <= :PureB: {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":NomReach".into(), ":PureB".into())),
+        ":NomReach reaches {{a}} : :FromInd, so :NomReach <= :PureB: {subs:?}"
+    );
+    assert!(
+        !subs.contains(&(":PureA".into(), ":Eco".into())),
+        ":PureA need not be :Eco: {subs:?}"
+    );
+    assert!(
+        !subs.contains(&(":PureA".into(), ":FromInd".into())),
+        ":PureA must NOT inherit ABox assertions: {subs:?}"
+    );
+}
+
+/// Soundness traps for lifting `unguarded_top_gcis == 0` on native-nominal
+/// saturation and disjunct-choice refinement:
+/// 1. `¬:B ⊑ {a}` with `:B ⊑ ⊥` (`TopFallback` GCI, `unguarded_top_gcis >= 1`)
+///    forces `owl:Thing ⊑ {a}`, so every class must inherit `:a`'s asserted types.
+/// 2. `¬:B ⊑ {a}` with `:B` satisfiable and `:a : ¬:PureSub` forces `:PureSub ⊑ :B`,
+///    without forcing `:PureSub ⊑ :Forced`.
+/// 3. Closed two-element domain `owl:Thing ⊑ {a, b}` forces shared types of `:a`
+///    and `:b` onto every class, without forcing `:OnlyA`.
+/// 4. Negated nominal GCI `¬{a} ⊑ :Other` with `:a : ¬:PureSub` forces `:PureSub ⊑ :Other`.
+#[test]
+fn bero_soundness_traps_nominal_top_disjunctions_and_closed_domains() {
+    let trap1_forced_singleton = r#"Prefix(:=<http://example.org/btrap1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:PureSub))
+    Declaration(Class(:B))
+    Declaration(Class(:Forced))
+    Declaration(NamedIndividual(:a))
+    ClassAssertion(:Forced :a)
+    SubClassOf(:B owl:Nothing)
+    SubClassOf(ObjectComplementOf(:B) ObjectOneOf(:a))
+)"#;
+    let out1 = classify_auto(trap1_forced_singleton, &[]);
+    assert!(out1.status.success(), "trap1 failed: {}", String::from_utf8_lossy(&out1.stderr));
+    let v1 = parse_json(&out1);
+    assert_eq!(v1["consistent"], true);
+    let subs1 = sub_set(&v1);
+    assert!(
+        subs1.contains(&(":PureSub".into(), ":Forced".into())),
+        "¬B <= {{a}} with B <= bot must force PureSub <= Forced: {subs1:?}"
+    );
+
+    let trap2_sat_disjunct = r#"Prefix(:=<http://example.org/btrap2#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:PureSub))
+    Declaration(Class(:B))
+    Declaration(Class(:Forced))
+    Declaration(NamedIndividual(:a))
+    ClassAssertion(:Forced :a)
+    ClassAssertion(ObjectComplementOf(:PureSub) :a)
+    SubClassOf(ObjectComplementOf(:B) ObjectOneOf(:a))
+)"#;
+    let out2 = classify_auto(trap2_sat_disjunct, &[]);
+    assert!(out2.status.success(), "trap2 failed: {}", String::from_utf8_lossy(&out2.stderr));
+    let v2 = parse_json(&out2);
+    assert_eq!(v2["consistent"], true);
+    let subs2 = sub_set(&v2);
+    assert!(
+        subs2.contains(&(":PureSub".into(), ":B".into())),
+        "a : !PureSub and !B <= {{a}} must force PureSub <= B: {subs2:?}"
+    );
+    assert!(
+        !subs2.contains(&(":PureSub".into(), ":Forced".into())),
+        "anonymous PureSub in B must NOT be forced into Forced: {subs2:?}"
+    );
+
+    let trap3_closed_pair = r#"Prefix(:=<http://example.org/btrap3#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:PureSub))
+    Declaration(Class(:Shared))
+    Declaration(Class(:OnlyA))
+    Declaration(NamedIndividual(:a))
+    Declaration(NamedIndividual(:b))
+    ClassAssertion(:Shared :a)
+    ClassAssertion(:Shared :b)
+    ClassAssertion(:OnlyA :a)
+    ClassAssertion(ObjectComplementOf(:OnlyA) :b)
+    SubClassOf(owl:Thing ObjectOneOf(:a :b))
+)"#;
+    let out3 = classify_auto(trap3_closed_pair, &[]);
+    assert!(out3.status.success(), "trap3 failed: {}", String::from_utf8_lossy(&out3.stderr));
+    let v3 = parse_json(&out3);
+    assert_eq!(v3["consistent"], true);
+    let subs3 = sub_set(&v3);
+    assert!(
+        subs3.contains(&(":PureSub".into(), ":Shared".into())),
+        "Thing <= {{a, b}} with a,b : Shared must force PureSub <= Shared: {subs3:?}"
+    );
+    assert!(
+        !subs3.contains(&(":PureSub".into(), ":OnlyA".into())),
+        "b : !OnlyA refutes PureSub <= OnlyA: {subs3:?}"
+    );
+
+    let trap4_negated_nominal_gci = r#"Prefix(:=<http://example.org/btrap4#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:PureSub))
+    Declaration(Class(:FreeSub))
+    Declaration(Class(:Other))
+    Declaration(NamedIndividual(:a))
+    ClassAssertion(ObjectComplementOf(:PureSub) :a)
+    SubClassOf(ObjectComplementOf(ObjectOneOf(:a)) :Other)
+)"#;
+    let out4 = classify_auto(trap4_negated_nominal_gci, &[]);
+    assert!(out4.status.success(), "trap4 failed: {}", String::from_utf8_lossy(&out4.stderr));
+    let v4 = parse_json(&out4);
+    assert_eq!(v4["consistent"], true);
+    let subs4 = sub_set(&v4);
+    assert!(
+        subs4.contains(&(":PureSub".into(), ":Other".into())),
+        "a : !PureSub and !{{a}} <= Other must force PureSub <= Other: {subs4:?}"
+    );
+    assert!(
+        !subs4.contains(&(":FreeSub".into(), ":Other".into())),
+        "FreeSub can be realized at a without Other: {subs4:?}"
+    );
+}
+
+/// Quarantine check: when an unguarded TOP disjunction triggers disjunct-choice
+/// refinement on a native-ABox ontology, a nominal-connected class must NOT be
+/// settled by disjunct-choice bounds and must still derive ABox consequences.
+#[test]
+fn bero_nominal_connected_quarantined_from_disjunct_choice() {
+    let source = r#"Prefix(:=<http://example.org/bquar#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:NomSub))
+    Declaration(Class(:PureSub))
+    Declaration(Class(:FromA))
+    Declaration(Class(:Alt1))
+    Declaration(Class(:Alt2))
+    Declaration(Class(:Guard))
+    Declaration(ObjectProperty(:r))
+    Declaration(NamedIndividual(:a))
+    ClassAssertion(:FromA :a)
+    SubClassOf(:NomSub ObjectOneOf(:a))
+    SubClassOf(ObjectAllValuesFrom(:r :Guard) ObjectUnionOf(:Alt1 :Alt2))
+)"#;
+    let envs: [&[(&str, &str)]; 2] = [&[], &[("KM_BRIDGE_OR_CHOICE_ALWAYS", "1")]];
+    for extra in envs {
+        let out = classify_with_env(source, &[], extra);
+        assert!(
+            out.status.success(),
+            "quarantine test failed (env={extra:?}): {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out);
+        assert_eq!(v["consistent"], true);
+        let subs = sub_set(&v);
+        assert!(
+            subs.contains(&(":NomSub".into(), ":FromA".into())),
+            "NomSub <= {{a}} with a : FromA must entail NomSub <= FromA (env={extra:?}): {subs:?}"
+        );
+        assert!(
+            !subs.contains(&(":PureSub".into(), ":FromA".into())),
+            "PureSub must NOT entail FromA (env={extra:?}): {subs:?}"
+        );
+    }
+}
+
+/// When an unguarded TOP disjunction has an unsatisfiable first disjunct, the
+/// `first` disjunct-choice pass clashes every node (`settled == 0`, `blamed > 0`).
+/// Disjunct-choice refinement must still proceed to `mixed` / `last+r` and
+/// preserve exact semantics.
+#[test]
+fn bero_or_choice_recovers_when_first_pass_clashes_on_top() {
+    let source = r#"Prefix(:=<http://example.org/bclash#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:Bad))
+    Declaration(Class(:Good))
+    Declaration(Class(:A))
+    Declaration(Class(:B))
+    Declaration(Class(:C))
+    Declaration(ObjectProperty(:r))
+    Declaration(NamedIndividual(:ind))
+    ClassAssertion(:Good :ind)
+    SubClassOf(:Bad owl:Nothing)
+    SubClassOf(owl:Thing ObjectUnionOf(:Bad ObjectSomeValuesFrom(:r :Good) :C))
+    SubClassOf(:A ObjectSomeValuesFrom(:r ObjectOneOf(:ind)))
+    SubClassOf(ObjectSomeValuesFrom(:r :Good) :B)
+)"#;
+    let envs: [&[(&str, &str)]; 2] = [&[], &[("KM_BRIDGE_OR_CHOICE_ALWAYS", "1")]];
+    for extra in envs {
+        let out = classify_with_env(source, &[], extra);
+        assert!(
+            out.status.success(),
+            "first-pass TOP clash test failed (env={extra:?}): {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v = parse_json(&out);
+        assert_eq!(v["consistent"], true);
+        let unsat = unsat_set(&v);
+        assert!(
+            unsat.contains(":Bad"),
+            ":Bad must be unsatisfiable (env={extra:?}): {unsat:?}"
+        );
+        assert!(
+            !unsat.contains(":A") && !unsat.contains(":C"),
+            ":A and :C must stay satisfiable (env={extra:?}): {unsat:?}"
+        );
+        let subs = sub_set(&v);
+        assert!(
+            subs.contains(&(":A".into(), ":B".into())),
+            ":A <= exists r.{{ind}} <= exists r.Good <= :B must hold (env={extra:?}): {subs:?}"
+        );
+        assert!(
+            !subs.contains(&(":C".into(), ":B".into())),
+            ":C satisfies the TOP disjunction via :C without needing exists r.Good (env={extra:?}): {subs:?}"
+        );
+    }
+}

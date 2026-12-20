@@ -17326,6 +17326,15 @@ pub struct SaturationOutcome {
     /// taxonomy edges or probe-free trusted subsumers only for subjects whose
     /// label is certified — see [`SaturationOutcome::label_certified`].
     pub known_subsumers: Vec<Vec<usize>>,
+    /// Per named index: true when the concept's saturation node (or any node
+    /// on its substitute chain) carried `INDSATFLAGNOMINALCONNECTION` or was
+    /// an ABox individual representation node. Used to quarantine
+    /// nominal-connected subjects from disjunct-choice refinement on
+    /// native-ABox ontologies.
+    pub nominal_connected: Vec<bool>,
+    /// Named concepts whose saturation node existed but stayed unresolved
+    /// (`insufficient`, `unprocessed`, or problematic `eq-candidate`).
+    pub unknown_unresolved: usize,
     /// The saturation nodes of the pass.
     pub nodes: usize,
 }
@@ -17495,6 +17504,7 @@ fn extract_saturation_outcome(
     let mut sat_verdict: Vec<Option<bool>> = vec![None; n_named];
     let mut certain_subsumers: Vec<Option<Vec<usize>>> = vec![None; n_named];
     let mut known_subsumers: Vec<Vec<usize>> = vec![Vec::new(); n_named];
+    let mut nominal_connected: Vec<bool> = vec![false; n_named];
     let mut unknown_no_node = 0usize;
     let mut unknown_insufficient = 0usize;
     let mut unknown_unprocessed = 0usize;
@@ -17520,23 +17530,28 @@ fn extract_saturation_outcome(
             resolve_saturation_substitute_chain(ctx, base_node, named, &named_index, &mut subs);
         let read = |node: super::process::SatNodeId,
                     ctx: &CalculationAlgorithmContextBase|
-         -> (bool, bool, bool, bool) {
+         -> (bool, bool, bool, bool, bool, bool) {
             let sat_node = ctx.process_context().sat_node(node);
             let ind = sat_node.indirect_status_flags.get_flags();
             let dir = sat_node.direct_status_flags.get_flags();
             let flags = ind | dir;
-            let nominal_or_incomplete = (bridged.has_native_nominals()
-                && (flags & F::INDSATFLAGNOMINALCONNECTION != 0
-                    || sat_node.is_abox_individual_representation_node()))
-                || (!sat_node.is_completed() && flags & F::INDSATFLAGCLASHED == 0);
+            let is_abox = bridged.has_native_nominals()
+                && sat_node.is_abox_individual_representation_node();
+            let nom_conn = bridged.has_native_nominals()
+                && (flags & F::INDSATFLAGNOMINALCONNECTION != 0 || is_abox);
+            let nominal_or_incomplete =
+                nom_conn || (!sat_node.is_completed() && flags & F::INDSATFLAGCLASHED == 0);
             (
                 flags & F::INDSATFLAGCLASHED != 0,
                 flags & F::INDSATFLAGINSUFFICIENT != 0 || nominal_or_incomplete,
                 flags & F::INDSATFLAGUNPROCESSED != 0,
                 flags & F::INDSATFLAGEQCANDPROPLEMATIC != 0,
+                nom_conn,
+                is_abox,
             )
         };
-        let (mut b_clash, mut b_insuf, mut b_unproc, _b_eqprob) = read(base_node, ctx);
+        let (mut b_clash, mut b_insuf, mut b_unproc, _b_eqprob, mut b_nom, mut b_abox) =
+            read(base_node, ctx);
         let mut subst_chain_lits: Vec<(ConceptId, bool)> = Vec::new();
         if base_node != resolved {
             subst_chain_lits.push((named, false));
@@ -17546,10 +17561,12 @@ fn extract_saturation_outcome(
                 .sat_node(chain_node)
                 .has_substitute_individual_node()
             {
-                let (c_clash, c_insuf, c_unproc, _) = read(chain_node, ctx);
+                let (c_clash, c_insuf, c_unproc, _, c_nom, c_abox) = read(chain_node, ctx);
                 b_clash |= c_clash;
                 b_insuf |= c_insuf;
                 b_unproc |= c_unproc;
+                b_nom |= c_nom;
+                b_abox |= c_abox;
                 if chain_node != base_node {
                     let reference = ctx
                         .process_context()
@@ -17571,7 +17588,7 @@ fn extract_saturation_outcome(
                     .get_substitute_individual_node();
             }
         }
-        let (r_clash, r_insuf, r_unproc, r_eqprob) = read(resolved, ctx);
+        let (r_clash, r_insuf, r_unproc, r_eqprob, r_nom, r_abox) = read(resolved, ctx);
         let resolved_label = ctx
             .process_context()
             .sat_node(resolved)
@@ -17598,6 +17615,9 @@ fn extract_saturation_outcome(
         let clashed = b_clash || r_clash;
         let insufficient = b_insuf || r_insuf;
         let unprocessed = b_unproc || r_unproc;
+        let nom_conn = b_nom || r_nom;
+        let is_abox = b_abox || r_abox;
+        nominal_connected[i] = nom_conn;
         // extractSubsumers (cpp 40–130): non-negated class-named label entries
         // are sound known subsumers even when the node is insufficient.
         let mut eq_candidate_present = false;
@@ -17700,8 +17720,11 @@ fn extract_saturation_outcome(
         subs.sort_unstable();
         subs.dedup();
         known_subsumers[i] = subs.clone();
-        if clashed {
+        if clashed && !(bridged.saturates_abox() && is_abox) {
             sat_verdict[i] = Some(true);
+            continue;
+        }
+        if clashed {
             continue;
         }
         // EXPERIMENTAL, OFF by default (KM_BRIDGE_SAT_OR_PROBE_MODELS=1). It
@@ -17724,13 +17747,17 @@ fn extract_saturation_outcome(
         let probe_label = |probe: super::process::SatNodeId,
                            ctx: &CalculationAlgorithmContextBase|
          -> Result<Option<Vec<usize>>, ()> {
-            let (p_clash, p_insuf, p_unproc, p_eqprob) = read(probe, ctx);
+            let (p_clash, p_insuf, p_unproc, p_eqprob, p_nom, p_abox) = read(probe, ctx);
             if p_clash {
+                if bridged.saturates_abox() && p_abox {
+                    return Err(());
+                }
                 return Ok(None);
             }
             if p_insuf
                 || p_unproc
                 || p_eqprob
+                || p_nom
                 || ctx.process_context().sat_node(probe).has_substitute_individual_node()
             {
                 return Err(());
@@ -17765,6 +17792,7 @@ fn extract_saturation_outcome(
         let mut sufficient_probes: Vec<super::process::SatNodeId> = Vec::new();
         if insufficient
             && !unprocessed
+            && !nom_conn
             && !(eq_candidate_present && r_eqprob)
             && base_node == resolved
             && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
@@ -17888,7 +17916,13 @@ fn extract_saturation_outcome(
                     }
                 })
             });
-        if !missing_equivalence && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0) {
+        let require_zero_top_gci = std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_some();
+        if !missing_equivalence
+            && !nom_conn
+            && (!bridged.saturates_abox()
+                || !require_zero_top_gci
+                || bridged.unguarded_top_gcis == 0)
+        {
             certain_subsumers[i] = Some(subs);
         }
     }
@@ -17902,6 +17936,8 @@ fn extract_saturation_outcome(
         sat_verdict,
         certain_subsumers,
         known_subsumers,
+        nominal_connected,
+        unknown_unresolved: unknown_insufficient + unknown_unprocessed + unknown_eq_candidate,
         nodes: ctx.process_context().sat_node_count(),
     }
 }
@@ -18070,9 +18106,18 @@ fn refine_outcome_with_disjunct_choices(
     trigger_absorb: bool,
     bridged: &Bridged,
     outcome: &mut SaturationOutcome,
+    pending: &[usize],
     progress: bool,
 ) -> Option<DisjunctChoiceBounds> {
-    refine_outcome_with_disjunct_choices_precomputed(tin, trigger_absorb, bridged, outcome, progress, None)
+    refine_outcome_with_disjunct_choices_precomputed(
+        tin,
+        trigger_absorb,
+        bridged,
+        outcome,
+        pending,
+        progress,
+        None,
+    )
 }
 
 fn refine_outcome_with_disjunct_choices_precomputed(
@@ -18080,17 +18125,31 @@ fn refine_outcome_with_disjunct_choices_precomputed(
     trigger_absorb: bool,
     bridged: &Bridged,
     outcome: &mut SaturationOutcome,
+    pending: &[usize],
     progress: bool,
     precomputed: Option<&PrecomputedExactOne>,
 ) -> Option<DisjunctChoiceBounds> {
-    if !disjunct_choice_enabled(bridged) || outcome.sat_verdict.iter().all(Option::is_some) {
+    let open_pending = pending
+        .iter()
+        .filter(|&&s| s < outcome.sat_verdict.len() && !outcome.label_certified(s))
+        .count();
+    if !disjunct_choice_enabled(bridged) || open_pending == 0 {
         return None;
     }
     // A choice is made exactly where the ordinary pass counts a node as
     // insufficient for a disjunction. Without such a node the first choice
     // pass repeats the ordinary one and chooses nothing.
-    if ORDINARY_OR_INSUFFICIENT.with(|count| count.take()) == Some(0)
-        && std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_none()
+    let or_insuf = ORDINARY_OR_INSUFFICIENT.with(|count| count.take());
+    let atmost_nom_insuf = ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| count.take());
+    let always = std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_some();
+    if !always && or_insuf == Some(0) {
+        return None;
+    }
+    if !always
+        && bridged.saturates_abox()
+        && bridged.unguarded_top_gcis > 0
+        && (atmost_nom_insuf.is_some_and(|count| count > 0)
+            || open_pending < NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS)
     {
         return None;
     }
@@ -18110,7 +18169,7 @@ fn refine_outcome_with_disjunct_choices_precomputed(
         if refute {
             bounds.open_candidates(outcome);
         }
-        let fired = bounds.add_pass(
+        let pass_stats = bounds.add_pass(
             tin,
             trigger_absorb,
             bridged.abox_elided,
@@ -18123,14 +18182,27 @@ fn refine_outcome_with_disjunct_choices_precomputed(
         // A first pass that never chose is an ordinary saturation: there is
         // nothing to bound. A pass that settles nothing ends the plan: the
         // next one costs as much, and the probes take what it could settle.
-        if fired.is_none_or(|fired| fired == 0 && index == 0) {
+        let Some((fired, bounded, uncertified, unresolved)) = pass_stats else {
+            break;
+        };
+        if fired == 0 && index == 0 {
             break;
         }
         let (settled, open) = bounds.apply(outcome, progress);
-        // `mixed` only flips `first`'s blamed set; when that perturbation
-        // settles nothing, still allow an independent opposite-polarity pass
-        // such as `last+r` to bound the subjects clashed under `first`.
-        if (settled == 0 && policy != "mixed") || open == 0 {
+        // Continue past a zero-settlement `first` pass ONLY when `first` left
+        // no unresolved/uncertified nodes, recorded blamed clashing
+        // disjunctions, and clashed every subject (`bounded == 0`, e.g. a
+        // clashing first disjunct on TOP as in BERO). When `first` already
+        // produced partial bounds without settling anything (e.g. OBO `cio` or
+        // `fbbt`), stop here just like baseline so probes handle the residue
+        // without extra zero-settlement choice passes.
+        let continue_first_clash = policy == "first"
+            && !bounds.blamed.is_empty()
+            && unresolved == 0
+            && uncertified == 0
+            && bounded == 0;
+        let continue_mixed_bounded = policy == "mixed" && bounded > 0;
+        if (settled == 0 && !continue_first_clash && !continue_mixed_bounded) || open == 0 {
             break;
         }
     }
@@ -18141,11 +18213,18 @@ thread_local! {
     /// The nodes the last ordinary saturation of this thread left
     /// insufficient for a disjunction; `None` after an unfinished run.
     static ORDINARY_OR_INSUFFICIENT: std::cell::Cell<Option<Cint64>> = const { std::cell::Cell::new(None) };
+    /// The nodes the last ordinary saturation of this thread left
+    /// insufficient for an at-most or nominal restriction; `None` after an
+    /// unfinished run.
+    static ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT: std::cell::Cell<Option<Cint64>> =
+        const { std::cell::Cell::new(None) };
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
     std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none()
-        && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0)
+        && (!bridged.saturates_abox()
+            || bridged.unguarded_top_gcis == 0
+            || std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_none())
 }
 
 /// Inputs above this many named concepts run the choice passes BEFORE the
@@ -18159,6 +18238,39 @@ fn disjunct_choice_prepass_threshold() -> usize {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(200_000)
+}
+
+/// Minimum number of uncertified subjects required before running
+/// disjunct-choice refinement on a native-ABox ontology with unguarded TOP
+/// GCIs (or above `disjunct_choice_prepass_threshold`). Small native-ABox
+/// residues are probed cheaply via the retained ABox leaf while warming
+/// caches, and huge ontologies with a tiny residue (e.g. DDSS: 771 of 815k)
+/// finish probes faster than a single choice re-saturation pass.
+const NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS: usize = 4_096;
+
+/// On large native-ABox ontologies where precomputation saturation already ran
+/// (`native_saturation_ran`), allow post-saturation disjunct-choice refinement
+/// when the current RSS leaves comfortable headroom (`rss <= 40%` of usable
+/// memory) for one transient choice-saturation graph.
+fn disjunct_choice_native_memory_allows(progress: bool) -> bool {
+    if std::env::var_os("KM_BRIDGE_NO_LARGE_NATIVE_OR_CHOICE").is_some() {
+        return false;
+    }
+    let (Some(rss_kib), Some(usable_bytes)) =
+        (crate::mem::current_rss_kib(), crate::mem::usable_memory_bytes())
+    else {
+        return false;
+    };
+    let rss_bytes = rss_kib.saturating_mul(1024);
+    let allowed = rss_bytes.saturating_mul(5) <= usable_bytes.saturating_mul(2);
+    if progress {
+        eprintln!(
+            "BRIDGE-OR-CHOICE large-native-mem: rss={}MiB usable={}MiB allowed={allowed}",
+            rss_bytes / (1024 * 1024),
+            usable_bytes / (1024 * 1024),
+        );
+    }
+    allowed
 }
 
 /// Upper bounds on subsumer sets from the choice passes.
@@ -18203,7 +18315,7 @@ impl DisjunctChoiceBounds {
         mixed: bool,
         progress: bool,
         precomputed: Option<&PrecomputedExactOne>,
-    ) -> Option<u64> {
+    ) -> Option<(u64, usize, usize, usize)> {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
         let started = std::time::Instant::now();
         let (_algo, mut ctx, mut choice_bridged) =
@@ -18304,13 +18416,16 @@ impl DisjunctChoiceBounds {
                 self.upper.len()
             );
         }
-        Some(fired)
+        Some((fired, bounded, uncertified, choice.unknown_unresolved))
     }
 
     /// The pairs (C, E) of the next pass: every candidate E still open for an
     /// unknown C.
     fn open_candidates(&mut self, outcome: &SaturationOutcome) {
         for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
+            if outcome.nominal_connected.get(i).copied().unwrap_or(false) {
+                continue;
+            }
             let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
                 continue;
             };
@@ -18331,6 +18446,10 @@ impl DisjunctChoiceBounds {
         let mut unknown = 0usize;
         for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
             if outcome.sat_verdict[i].is_some() {
+                continue;
+            }
+            if outcome.nominal_connected.get(i).copied().unwrap_or(false) {
+                unknown += 1;
                 continue;
             }
             match self.upper[i].as_ref() {
@@ -18647,6 +18766,7 @@ fn run_bridged_saturation_with_native_consistency_prefix(
 ) -> bool {
     if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
         ORDINARY_OR_INSUFFICIENT.with(|count| count.set(None));
+        ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| count.set(None));
     }
     // Completion implements SELF, but approximation saturation does not yet
     // implement its backward-propagation rule. Skip the optional pass before
@@ -18809,6 +18929,13 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     }
     if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
         ORDINARY_OR_INSUFFICIENT.with(|count| count.set(Some(sat_algo.insufficient_or_count)));
+        ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| {
+            count.set(Some(
+                sat_algo
+                    .insufficient_atmost_count
+                    .saturating_add(sat_algo.insufficient_nominal_count),
+            ))
+        });
     }
     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
         eprintln!(
@@ -20218,7 +20345,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         NativePrecomputationPhase::IndividualSaturation,
                     )?;
                     native_saturation_ran = true;
-                    if native_saturation_outcome_requested && bridged.unguarded_top_gcis == 0 {
+                    if native_saturation_outcome_requested
+                        && (bridged.unguarded_top_gcis == 0
+                            || std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_none())
+                    {
                         if let Some(extracted) =
                             extract_finished_saturation_outcome(&mut ctx, &bridged, true)
                         {
@@ -20229,10 +20359,24 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                             && extracted.certain_subsumers[idx].is_some())
                                 },
                             );
+                            let open_subjects = subjects
+                                .iter()
+                                .filter(|&&s| {
+                                    s < extracted.sat_verdict.len() && !extracted.label_certified(s)
+                                })
+                                .count();
+                            let always_or =
+                                std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_some();
                             let has_or_residue = disjunct_choice_enabled(&bridged)
                                 && ORDINARY_OR_INSUFFICIENT
                                     .with(|count| count.get())
-                                    .is_some_and(|n| n > 0);
+                                    .is_some_and(|n| n > 0)
+                                && (bridged.unguarded_top_gcis == 0
+                                    || always_or
+                                    || (open_subjects >= NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS
+                                        && ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT
+                                            .with(|count| count.get())
+                                            .is_none_or(|n| n == 0)));
                             if any_certified || has_or_residue {
                                 precomputed_saturation_outcome = Some(extracted);
                             }
@@ -20893,6 +21037,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 trigger_absorb,
                 &bridged,
                 &mut ordinary,
+                &pending,
                 progress,
                 Some(&precomputed_exact_one),
             );
@@ -20959,16 +21104,31 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         };
         if let Some(mut outcome) = outcome {
             if saturation_complete {
+                let open_pending = pending
+                    .iter()
+                    .filter(|&&s| s < n_named && !outcome.label_certified(s))
+                    .count();
+                let or_insuf = ORDINARY_OR_INSUFFICIENT
+                    .with(|count| count.get())
+                    .unwrap_or(0)
+                    .max(0) as usize;
                 if let Some(bounds) = disjunct_choice_prepass.take() {
                     bounds.apply(&mut outcome, progress);
-                } else if bridged.named.len() <= disjunct_choice_prepass_threshold()
-                    || outcome.nodes <= disjunct_choice_prepass_threshold()
+                } else if open_pending > 0
+                    && (bridged.named.len() <= disjunct_choice_prepass_threshold()
+                        || outcome.nodes <= disjunct_choice_prepass_threshold()
+                        || (native_saturation_ran
+                            && open_pending >= NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS
+                            && open_pending.saturating_mul(20) >= pending.len()
+                            && or_insuf.saturating_mul(5) >= open_pending
+                            && disjunct_choice_native_memory_allows(progress)))
                 {
                     let _ = refine_outcome_with_disjunct_choices_precomputed(
                         tin,
                         trigger_absorb,
                         &bridged,
                         &mut outcome,
+                        &pending,
                         progress,
                         Some(&precomputed_exact_one),
                     );
@@ -27502,18 +27662,24 @@ mod tests {
             sat_verdict: vec![Some(false), None, Some(true)],
             certain_subsumers: vec![Some(vec![1, 2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], Vec::new()],
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         let identical = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: baseline.known_subsumers.clone(),
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         let changed = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: vec![vec![1, 2], vec![0, 2], Vec::new()],
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
 
@@ -35680,6 +35846,8 @@ mod tests {
             sat_verdict: vec![None, Some(false), Some(false), Some(true)],
             certain_subsumers: vec![None, Some(vec![2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], vec![1], vec![0]],
+            nominal_connected: vec![false; 4],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         // Insufficient/unprocessed (native-ABox influenced) node: unknown
@@ -38987,7 +39155,8 @@ mod bridge_role_disjointness_tests {
         let mut outcome = bridged_saturate_with_trigger_absorption(&tin, true, false).expect("saturates");
         let subject = id(&tin.concepts, class);
         assert_eq!(outcome.sat_verdict[subject], None, "{class} is unknown before the choice passes");
-        refine_outcome_with_disjunct_choices(&tin, true, &bridged, &mut outcome, false);
+        let pending: Vec<usize> = (0..outcome.sat_verdict.len()).collect();
+        refine_outcome_with_disjunct_choices(&tin, true, &bridged, &mut outcome, &pending, false);
         outcome.label_certified(subject)
     }
 
@@ -39919,7 +40088,8 @@ mod bridge_equivalent_non_candidate_tests {
         assert!(run_bridged_saturation(&mut ctx_d, &bridged_d));
         let mut out_d = extract_finished_saturation_outcome(&mut ctx_d, &bridged_d, true)
             .expect("saturation outcome");
-        refine_outcome_with_disjunct_choices(&tin_disj, true, &bridged_d, &mut out_d, false);
+        let pending_d: Vec<usize> = (0..out_d.sat_verdict.len()).collect();
+        refine_outcome_with_disjunct_choices(&tin_disj, true, &bridged_d, &mut out_d, &pending_d, false);
         let pure_sub_d = id(&tin_disj.concepts, "PureSub");
         let nom_touch_d = id(&tin_disj.concepts, "NominalTouch");
         assert!(
