@@ -573,6 +573,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
                 return;
             }
+            if self.ht_atleast_fast_clash_check(
+                process_indi,
+                con_des,
+                dep_track_point,
+                role,
+                &concept_op_linker,
+                1,
+                negate,
+                calc_alg_context,
+            ) {
+                return;
+            }
             self.applied_some_rule_count += 1;
             // Unsat-cache probe before generating the new role successor (cpp
             // 14351: `testUnsatisfiableCacheForSuccessorGeneration` is
@@ -1881,11 +1893,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         count: Cint64,
         calc_alg_context: &CalculationAlgorithmContextBase,
     ) -> bool {
+        self.ht_find_pairwise_distinct_subset(nodes, count, 100_000, calc_alg_context)
+            .is_some()
+    }
+
+    pub fn ht_find_pairwise_distinct_subset(
+        &self,
+        nodes: &[NodeId],
+        count: Cint64,
+        max_steps: usize,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Option<Vec<NodeId>> {
         if (nodes.len() as Cint64) < count {
-            return false;
+            return None;
         }
-        if count <= 1 {
-            return true;
+        if count <= 0 {
+            return Some(Vec::new());
+        }
+        if count == 1 {
+            return Some(vec![nodes[0]]);
         }
         let pc = calc_alg_context.process_context();
         let ids: Vec<Cint64> = nodes
@@ -1926,16 +1952,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             false
         }
-        let mut budget: usize = 100_000;
+        let mut budget = max_steps;
         let mut chosen = Vec::with_capacity(count as usize);
-        extend(
+        if extend(
             &mut chosen,
             0,
             nodes.len(),
             count as usize,
             &mut budget,
             &distinct,
-        )
+        ) {
+            Some(chosen.into_iter().map(|i| nodes[i]).collect())
+        } else {
+            None
+        }
     }
 
     pub fn ht_individuals_mergeable(
@@ -3255,7 +3285,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         Some((cand, reps, alternatives))
                     }
                 };
-            let succs = self.ht_role_successors_with_concepts(
+            let mut succs = self.ht_role_successors_with_concepts(
                 *process_indi,
                 role,
                 concept_linker,
@@ -3282,6 +3312,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // that can merge with one of them, and its partners are those
             // representatives. No candidate: no two successors can merge.
             let canonical = nn_decision.is_none() && !super::atmost_all_pairs_enabled();
+            // If `succs` already contains `cardinality + 1` pairwise-distinct
+            // successors (e.g. from `≥n`), restrict to that minimal clique so
+            // the loop raises an immediate clash with zero merge branches.
+            // Satisfiable merges keep `succs` in original creation order.
+            if canonical && cardinality >= 0 && succs.len() > 2 && succs.len() <= 128 {
+                if let Some(clique) = self.ht_find_pairwise_distinct_subset(
+                    &succs,
+                    cardinality + 1,
+                    4096,
+                    calc_alg_context,
+                ) {
+                    succs = clique;
+                }
+            }
             let mut candidate = NodeId::NONE;
             let mut candidate_pairs: Vec<(NodeId, NodeId)> = Vec::new();
             let mut representatives: Vec<NodeId> = Vec::new();
@@ -3300,6 +3344,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     if candidate_pairs.is_empty() {
                         representatives.push(s);
+                        if (representatives.len() as Cint64) > cardinality {
+                            break;
+                        }
                     } else {
                         candidate = s;
                         break;
@@ -4715,6 +4762,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // predecessors runs at the head of that path (`ht_apply_nn_rule`,
             // docs/HYBRID-CB-HT.md section 22). Fall through (no early return).
         }
+        let concept_op_linker: Vec<NegLink<ConceptId>> = calc_alg_context
+            .ontology_arenas()
+            .concept(concept)
+            .get_operand_list()
+            .to_vec();
+        // Konclude cpp 14902-14933 (`mConfAtleastAtmostFastClashCheck`): before
+        // initializing merging or absorbing, detect a direct label clash with
+        // an existing `≥n R'.C` / `¬≤(n-1) R'.C` / `∃R'.C` where `n > cardinality`,
+        // `R' ⊑* role`, and `C_atmost` is unqualified or identical to `C`.
+        if self.ht_atmost_fast_clash_check(
+            process_indi,
+            con_des,
+            dep_track_point,
+            role,
+            &concept_op_linker,
+            cardinality,
+            calc_alg_context,
+        ) {
+            return;
+        }
         // An unqualified `≤1 R` is Konclude's `applyFUNCTIONALRule` (cpp
         // 14933-14935), which runs before this absorption test and is never
         // absorbed (docs/HYBRID-CB-HT.md section 23).
@@ -4784,11 +4851,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
-        let concept_op_linker: Vec<NegLink<ConceptId>> = calc_alg_context
-            .ontology_arenas()
-            .concept(concept)
-            .get_operand_list()
-            .to_vec();
         if self.conf_atmost_rest {
             // --- the `branchingMergingProcRest` resume path (KM_HT_ATMOST_REST,
             // cpp 14891–15005): resolve/create the rest, scan only the links
@@ -5060,9 +5122,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             {
                 return;
             }
-            // PORT-PENDING: the at-least fast-clash label walk
-            // (`mConfAtleastAtmostFastClashCheck`), the unsat-cache retrieval strategy
-            // (W6 Strategy) and `createATLEASTDependency` stay deferred.
+            // Konclude cpp 16086-16117 (`mConfAtleastAtmostFastClashCheck`):
+            // detect a direct label clash with an existing `≤m R'.C` /
+            // `¬≥(m+1) R'.C` where `cardinality > m`, `role ⊑* R'`, and
+            // `C_atmost` is unqualified or identical to `concept_op_linker`.
+            if self.ht_atleast_fast_clash_check(
+                process_indi,
+                con_des,
+                dep_track_point,
+                role,
+                &concept_op_linker,
+                cardinality,
+                false,
+                calc_alg_context,
+            ) {
+                return;
+            }
             // Unsat-cache probe before generating the ≥n successors (cpp
             // 16132: `testUnsatisfiableCacheForSuccessorGeneration`,
             // constant-true). A hit clashes the parent and aborts the
@@ -5162,6 +5237,223 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 self.add_individual_to_processing_queue(successor, calc_alg_context);
             }
         }
+    }
+
+    #[inline]
+    fn ht_role_subsumes(
+        onto: &super::super::model::ontology::OntologyArenas,
+        sub: RoleId,
+        sup: RoleId,
+    ) -> bool {
+        sub.is_some()
+            && sup.is_some()
+            && (sub == sup
+                || onto
+                    .role(sub)
+                    .get_indirect_super_role_list()
+                    .iter()
+                    .any(|link| !link.negated && link.target == sup))
+    }
+
+    /// Port of Konclude's `mConfAtleastAtmostFastClashCheck` in `applyATMOSTRule`
+    /// (`cpp 14902-14933`): detects a direct contradiction between `≤m role.C`
+    /// and an existing `≥n R'.C'` / `¬≤(n-1) R'.C'` / `∃R'.C'` on `*process_indi`
+    /// when `n > m`, `R' ⊑* role`, and `C` is unqualified (`⊤`) or identical to `C'`.
+    fn ht_atmost_fast_clash_check(
+        &mut self,
+        process_indi: &mut NodeId,
+        con_des: ConDescId,
+        dep_track_point: TrackPointId,
+        role: RoleId,
+        concept_op_linker: &[NegLink<ConceptId>],
+        cardinality: Cint64,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if !self.conf_atleast_atmost_fast_clash_check || role.is_none() {
+            return false;
+        }
+        if cardinality > 0
+            && !calc_alg_context
+                .process_context()
+                .node(*process_indi)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_HAS_ATLEAST_CONCEPT,
+                )
+        {
+            return false;
+        }
+        let clash_partner: Option<(ConDescId, TrackPointId)> = {
+            let pc = calc_alg_context.process_context();
+            let onto = calc_alg_context.ontology_arenas();
+            let n = pc.node(*process_indi);
+            let con_set = if n.use_reapply_con_label_set.is_some() {
+                n.use_reapply_con_label_set
+            } else {
+                n.reapply_con_label_set
+            };
+            let mut found = None;
+            if con_set.is_some() {
+                let mut cur = pc
+                    .label_set(con_set)
+                    .get_adding_sorted_concept_description_linker();
+                while cur.is_some() {
+                    let cd = pc.con_desc(cur);
+                    let other_con = cd.get_concept();
+                    let other_neg = cd.is_negated();
+                    let other_c = onto.concept(other_con);
+                    let other_op = other_c.get_operator_code();
+                    let other_atleast: Option<(Cint64, bool)> = if !other_neg
+                        && other_op == op::CCATLEAST
+                    {
+                        Some((other_c.get_parameter(), false))
+                    } else if other_neg && other_op == op::CCATMOST {
+                        Some((other_c.get_parameter() + 1, false))
+                    } else if !other_neg && other_op == op::CCSOME {
+                        Some((1, false))
+                    } else if other_neg && other_op == op::CCALL {
+                        Some((1, true))
+                    } else {
+                        None
+                    };
+                    if let Some((atleast_card, unqualified_only)) = other_atleast {
+                        if atleast_card > cardinality
+                            && Self::ht_role_subsumes(onto, other_c.get_role(), role)
+                            && (concept_op_linker.is_empty()
+                                || (!unqualified_only
+                                    && self.has_identical_concept_operands(
+                                        other_c.get_operand_list(),
+                                        concept_op_linker,
+                                    )))
+                        {
+                            found = Some((cur, cd.get_dependency_track_point()));
+                            break;
+                        }
+                    }
+                    cur = cd.get_next_concept_descriptor();
+                }
+            }
+            found
+        };
+        if let Some((other_cd, other_dep_tp)) = clash_partner {
+            let mut clash = self.create_clashed_concept_descriptor(
+                Id::NONE,
+                process_indi,
+                con_des,
+                dep_track_point,
+                calc_alg_context,
+            );
+            clash = self.create_clashed_concept_descriptor(
+                clash,
+                process_indi,
+                other_cd,
+                other_dep_tp,
+                calc_alg_context,
+            );
+            calc_alg_context.raise_clash(clash);
+            return true;
+        }
+        false
+    }
+
+    /// Port of Konclude's `mConfAtleastAtmostFastClashCheck` in `applyATLEASTRule`
+    /// (`cpp 16086-16117`): detects a direct contradiction between `≥n role.C`
+    /// (or `∃role.C` / `¬∀role.C`) and an existing `≤m R'.C'` / `¬≥(m+1) R'.C'`
+    /// on `*process_indi` when `n > m`, `role ⊑* R'`, and `C'` is unqualified (`⊤`)
+    /// or (when `!unqualified_only`) identical to `C`.
+    fn ht_atleast_fast_clash_check(
+        &mut self,
+        process_indi: &mut NodeId,
+        con_des: ConDescId,
+        dep_track_point: TrackPointId,
+        role: RoleId,
+        concept_op_linker: &[NegLink<ConceptId>],
+        cardinality: Cint64,
+        unqualified_only: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if !self.conf_atleast_atmost_fast_clash_check || role.is_none() {
+            return false;
+        }
+        let need_flag = if cardinality <= 1 {
+            IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT
+        } else {
+            IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+        };
+        if !calc_alg_context
+            .process_context()
+            .node(*process_indi)
+            .has_partial_processing_restriction_flags(need_flag)
+        {
+            return false;
+        }
+        let clash_partner: Option<(ConDescId, TrackPointId)> = {
+            let pc = calc_alg_context.process_context();
+            let onto = calc_alg_context.ontology_arenas();
+            let n = pc.node(*process_indi);
+            let con_set = if n.use_reapply_con_label_set.is_some() {
+                n.use_reapply_con_label_set
+            } else {
+                n.reapply_con_label_set
+            };
+            let mut found = None;
+            if con_set.is_some() {
+                let mut cur = pc
+                    .label_set(con_set)
+                    .get_adding_sorted_concept_description_linker();
+                while cur.is_some() {
+                    let cd = pc.con_desc(cur);
+                    let other_con = cd.get_concept();
+                    let other_neg = cd.is_negated();
+                    let other_c = onto.concept(other_con);
+                    let other_op = other_c.get_operator_code();
+                    let other_atmost: Option<Cint64> = if !other_neg && other_op == op::CCATMOST {
+                        Some(other_c.get_parameter())
+                    } else if other_neg && other_op == op::CCATLEAST {
+                        Some(other_c.get_parameter() - 1)
+                    } else {
+                        None
+                    };
+                    if let Some(atmost_card) = other_atmost {
+                        if cardinality > atmost_card
+                            && Self::ht_role_subsumes(onto, role, other_c.get_role())
+                        {
+                            let other_ops = other_c.get_operand_list();
+                            if other_ops.is_empty()
+                                || (!unqualified_only
+                                    && self.has_identical_concept_operands(
+                                        concept_op_linker,
+                                        other_ops,
+                                    ))
+                            {
+                                found = Some((cur, cd.get_dependency_track_point()));
+                                break;
+                            }
+                        }
+                    }
+                    cur = cd.get_next_concept_descriptor();
+                }
+            }
+            found
+        };
+        if let Some((other_cd, other_dep_tp)) = clash_partner {
+            let mut clash = self.create_clashed_concept_descriptor(
+                Id::NONE,
+                process_indi,
+                con_des,
+                dep_track_point,
+                calc_alg_context,
+            );
+            clash = self.create_clashed_concept_descriptor(
+                clash,
+                process_indi,
+                other_cd,
+                other_dep_tp,
+                calc_alg_context,
+            );
+            calc_alg_context.raise_clash(clash);
+            return true;
+        }
+        false
     }
 
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::applyNOMINALRule`.

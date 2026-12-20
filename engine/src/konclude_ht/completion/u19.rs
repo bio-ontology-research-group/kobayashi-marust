@@ -1578,7 +1578,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             !n.is_blockable_individual()
                 || n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
-                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE
+                        | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                 )
         };
         if blocking_ineligible {
@@ -1700,7 +1701,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .process_context()
                 .node(anc_test_indi)
                 .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                    IndividualProcessNode::PRF_CONCRETEDATAINDINODE
+                        | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                 )
             && calc_alg_context
                 .process_context()

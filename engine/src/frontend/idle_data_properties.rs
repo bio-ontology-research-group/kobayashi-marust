@@ -44,6 +44,7 @@ use super::sexpr::{tokens, Node, Parser};
 /// with the source, `fresh_iri::fresh_namespace` selects a non-colliding
 /// sibling namespace.
 const EXISTENCE_NAMESPACE_STEM: &str = "urn:km:internal:existence-data";
+const ISOLATED_CARD_NAMESPACE_STEM: &str = "urn:km:internal:isolated-card-data";
 
 /// Default namespace of the fresh classes added by [`existence_only`]. Live
 /// runs track the exact generated class IRIs via [`existence_only_tracked`].
@@ -53,6 +54,7 @@ const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const BOTTOM: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
 const LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
 const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+const NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
 
 fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     match node {
@@ -1110,6 +1112,738 @@ pub fn existence_only_tracked(text: &str) -> Option<(String, BTreeSet<String>)> 
         eprintln!(
             "KM_TIMING existence-only data properties: {} property(ies) rewritten to fresh classes ({} edit(s))",
             fresh_class.len(),
+            applied.len()
+        );
+    }
+    Some((out, fresh_iris))
+}
+
+fn exact_named_range_size(abs_iri: &str) -> Option<u128> {
+    let key = super::datatypes::builtin_datatype_key_abs(abs_iri)?;
+    match key {
+        "boolean" => Some(2),
+        "byte" | "unsignedByte" => Some(256),
+        "short" | "unsignedShort" => Some(65_536),
+        "int" | "unsignedInt" => Some(1u128 << 32),
+        "long" | "unsignedLong" => Some(1u128 << 64),
+        // IEEE 754 binary32/binary64 value spaces in OWL 2 (+0.0 != -0.0,
+        // single NaN value, plus +INF and -INF).
+        "float" => Some((1u128 << 32) - (1u128 << 24) + 3),
+        "double" => Some((1u128 << 64) - (1u128 << 53) + 3),
+        "rdfs:Literal"
+        | "real"
+        | "rational"
+        | "decimal"
+        | "integer"
+        | "nonNegativeInteger"
+        | "positiveInteger"
+        | "nonPositiveInteger"
+        | "negativeInteger"
+        | "string"
+        | "normalizedString"
+        | "token"
+        | "language"
+        | "Name"
+        | "NCName"
+        | "NMTOKEN"
+        | "anyURI"
+        | "hexBinary"
+        | "base64Binary"
+        | "dateTime"
+        | "dateTimeStamp"
+        | "XMLLiteral" => Some(u128::MAX),
+        _ => None,
+    }
+}
+
+fn named_dt_concept(abs_iri: &str) -> String {
+    format!("__dt__{}", super::datatypes::datatype_concept_key_abs(abs_iri))
+}
+
+fn has_isolated_card_candidate(text: &str) -> bool {
+    text.contains("DataMinCardinality")
+        || text.contains("DataMaxCardinality")
+        || text.contains("DataExactCardinality")
+        || text.contains("DataPropertyRange")
+}
+
+/// Exact threshold-class rewrite of isolated data properties with cardinality
+/// bounds (`>= 2`) or fillers disjoint from their global `DataPropertyRange`.
+///
+/// # Proof obligation
+///
+/// Suppose a named data property `p` (excluding `owl:topDataProperty` and
+/// `owl:bottomDataProperty`) occurs, outside annotations, only in:
+/// * unannotated `Declaration(DataProperty(p))`,
+/// * unannotated `DataPropertyRange(p R_i)` with named OWL 2 built-in ranges
+///   having a unique tightest range `R` (`R ⊆ R_i` for all `i`),
+/// * unannotated `DataPropertyDomain(p CE)` (with `CE` recursively rewritten),
+/// * unannotated `DataPropertyAssertion(p ind lit)` where `lit ∈ R`, and
+/// * named-datatype restrictions `DataSomeValuesFrom(p F)`,
+///   `DataAllValuesFrom(p F)`, `DataMinCardinality(k p [F])`,
+///   `DataMaxCardinality(k p [F])`, `DataExactCardinality(k p [F])`
+///   where every filler `F` (default `rdfs:Literal`) is either a super-range
+///   of `R`, provably disjoint from `R`, or the single strict sub-range
+///   `A ⊊ R` of `p` (with no `DataAllValuesFrom(p A)` and no non-existence
+///   cardinality on `R` when `A ⊊ R`).
+///
+/// Let `S = {1 = s_1 < s_2 < ... < s_m}` be the sorted split points of all
+/// restrictions on the active range `A` (`k` for `Min(k)`/`Exact(k)`, `k + 1`
+/// for `Max(k)`/`Exact(k)`), and let `K` be the number of distinct asserted
+/// values of `p` in `A`. When `|A| >= s_m` and (`K <= 1` or `m == 1` or
+/// `s_2 > K`), replacing `[|{v ∈ A : (x,v) ∈ p}| >= s_i]` by fresh monotone
+/// classes `E_{s_m} ⊑ ... ⊑ E_{s_1} (⊑ E_any)` is an exact model bijection
+/// modulo `p` and the fresh classes, preserving `N_I(O)` and `N_C(O)`,
+/// `SameIndividual`, nominals, and `DLSafeRule` truth values.
+///
+/// Returns `(rewritten_source, fresh_class_iris)` where the caller must strip
+/// `fresh_class_iris` from published classification outputs.
+pub fn isolated_cardinality_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some()
+        || !has_isolated_card_candidate(text)
+    {
+        return None;
+    }
+    let mut parser = Parser::new(text);
+    let names = Names::parse(&mut parser)?;
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return None;
+    }
+    let base = text.as_ptr() as usize;
+
+    #[derive(Clone, Copy)]
+    enum RestrKind {
+        SomeValues,
+        AllValues,
+        Min(u64),
+        Max(u64),
+        Exact(u64),
+    }
+
+    struct RestrEdit {
+        start: usize,
+        end: usize,
+        prop: String,
+        kind: RestrKind,
+        filler_iri: String,
+    }
+
+    struct DomainEdit {
+        start: usize,
+        c_start: usize,
+        prop: String,
+    }
+
+    struct RemoveEdit {
+        start: usize,
+        end: usize,
+        prop: String,
+    }
+
+    struct AssertionRec<'t> {
+        start: usize,
+        end: usize,
+        ind_tok: &'t str,
+        canon_lit: String,
+    }
+
+    let mut killed_tokens: FxHashSet<&str> = FxHashSet::default();
+    let mut used_props: BTreeSet<String> = BTreeSet::new();
+    let mut ranges: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut assertions: BTreeMap<String, Vec<AssertionRec<'_>>> = BTreeMap::new();
+    let mut restr_edits: Vec<RestrEdit> = Vec::new();
+    let mut domain_edits: Vec<DomainEdit> = Vec::new();
+    let mut remove_edits: Vec<RemoveEdit> = Vec::new();
+
+    struct CardWalk<'a, 't> {
+        text: &'t str,
+        base: usize,
+        names: &'a Names,
+        killed_tokens: &'a mut FxHashSet<&'t str>,
+        used_props: &'a mut BTreeSet<String>,
+        restr_edits: &'a mut Vec<RestrEdit>,
+    }
+
+    impl<'t> CardWalk<'_, 't> {
+        fn named_datatype_arg(&self, node: &Node<'t>) -> Option<(&'t str, String)> {
+            let tok = node.as_atom()?;
+            let iri = self.names.full(tok)?;
+            exact_named_range_size(&iri)?;
+            let dt = named_dt_concept(&iri);
+            if !super::datatypes::bridge_tbox_atomic_name(&dt) {
+                return None;
+            }
+            Some((tok, iri))
+        }
+
+        fn visit(&mut self, node: &Node<'t>) -> bool {
+            match node {
+                Node::Atom(token) => {
+                    self.killed_tokens.insert(token);
+                    true
+                }
+                Node::List("Annotation", _) => true,
+                Node::List(kind, args) => {
+                    let matched: Option<(String, RestrKind, String, Option<&'t str>)> =
+                        match *kind {
+                            "DataSomeValuesFrom" if args.len() == 2 => {
+                                if let (Some(p), Some((f_tok, f_iri))) = (
+                                    args[0].as_atom().and_then(|t| self.names.full(t)),
+                                    self.named_datatype_arg(&args[1]),
+                                ) {
+                                    Some((p, RestrKind::SomeValues, f_iri, Some(f_tok)))
+                                } else {
+                                    None
+                                }
+                            }
+                            "DataAllValuesFrom" if args.len() == 2 => {
+                                if let (Some(p), Some((f_tok, f_iri))) = (
+                                    args[0].as_atom().and_then(|t| self.names.full(t)),
+                                    self.named_datatype_arg(&args[1]),
+                                ) {
+                                    Some((p, RestrKind::AllValues, f_iri, Some(f_tok)))
+                                } else {
+                                    None
+                                }
+                            }
+                            "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality"
+                                if args.len() == 2 || args.len() == 3 =>
+                            {
+                                let k = args[0].as_atom().and_then(|s| s.parse::<u64>().ok());
+                                let p = args[1].as_atom().and_then(|t| self.names.full(t));
+                                let filler = if args.len() == 3 {
+                                    self.named_datatype_arg(&args[2])
+                                        .map(|(tok, iri)| (iri, Some(tok)))
+                                } else {
+                                    Some((LITERAL.to_string(), None))
+                                };
+                                match (k, p, filler) {
+                                    (Some(k), Some(p), Some((f_iri, f_tok))) => {
+                                        let rk = match *kind {
+                                            "DataMinCardinality" => RestrKind::Min(k),
+                                            "DataMaxCardinality" => RestrKind::Max(k),
+                                            _ => RestrKind::Exact(k),
+                                        };
+                                        Some((p, rk, f_iri, f_tok))
+                                    }
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                    if let Some((prop, rk, filler_iri, filler_tok)) = matched {
+                        let start = kind.as_ptr() as usize - self.base;
+                        let Some(end) = axiom_end(self.text, start) else { return false };
+                        if let Some(tok) = filler_tok {
+                            self.killed_tokens.insert(tok);
+                        }
+                        self.used_props.insert(prop.clone());
+                        self.restr_edits.push(RestrEdit {
+                            start,
+                            end,
+                            prop,
+                            kind: rk,
+                            filler_iri,
+                        });
+                        return true;
+                    }
+                    for arg in args {
+                        if !self.visit(arg) {
+                            return false;
+                        }
+                    }
+                    true
+                }
+            }
+        }
+    }
+
+    let node_start = |node: &Node<'_>| -> usize {
+        match node {
+            Node::Atom(tok) => tok.as_ptr() as usize - base,
+            Node::List(head, _) => head.as_ptr() as usize - base,
+        }
+    };
+
+    let end_of_ontology = loop {
+        let token = parser.peek()?;
+        if token == ")" {
+            break token.as_ptr() as usize - base;
+        }
+        if matches!(
+            token,
+            "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation"
+        ) {
+            parser.skip_node().ok()?;
+            continue;
+        }
+        let Ok(node) = parser.parse() else { return None };
+        let Node::List(kind, raw) = &node else { continue };
+        let args = strip_annotations(raw);
+        let unannotated = raw.len() == args.len();
+        let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
+        let start = kind.as_ptr() as usize - base;
+        match *kind {
+            "Import" => return None,
+            "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Annotation" => continue,
+            "Declaration" => {
+                if unannotated {
+                    if let Some(Node::List("DataProperty", inner)) = args.first() {
+                        if let Some(p) =
+                            inner.first().and_then(Node::as_atom).and_then(|t| names.full(t))
+                        {
+                            let end = axiom_end(text, start)?;
+                            remove_edits.push(RemoveEdit { start, end, prop: p });
+                        }
+                    }
+                }
+                continue;
+            }
+            "DataPropertyRange" if unannotated && args.len() == 2 => {
+                if let (Some(p), Some(r_tok)) = (name(0), args[1].as_atom()) {
+                    if let Some(r_iri) = names.full(r_tok) {
+                        let dt = named_dt_concept(&r_iri);
+                        if exact_named_range_size(&r_iri).is_some()
+                            && super::datatypes::bridge_tbox_atomic_name(&dt)
+                        {
+                            let end = axiom_end(text, start)?;
+                            killed_tokens.insert(r_tok);
+                            ranges.entry(p.clone()).or_default().push(r_iri);
+                            used_props.insert(p.clone());
+                            remove_edits.push(RemoveEdit { start, end, prop: p });
+                            continue;
+                        }
+                    }
+                }
+            }
+            "DataPropertyDomain" if unannotated && args.len() == 2 => {
+                if let Some(p) = name(0) {
+                    let c_start = node_start(args[1]);
+                    let end = axiom_end(text, start)?;
+                    if c_start > start && c_start < end {
+                        let mut walker = CardWalk {
+                            text,
+                            base,
+                            names: &names,
+                            killed_tokens: &mut killed_tokens,
+                            used_props: &mut used_props,
+                            restr_edits: &mut restr_edits,
+                        };
+                        if !walker.visit(args[1]) {
+                            return None;
+                        }
+                        used_props.insert(p.clone());
+                        domain_edits.push(DomainEdit { start, c_start, prop: p });
+                        continue;
+                    }
+                }
+            }
+            "DataPropertyAssertion" if unannotated => {
+                if let (Some(p), Some(ind_tok)) = (name(0), args.get(1).and_then(|n| n.as_atom())) {
+                    if let Some((canon_lit, used)) =
+                        super::parse::glue_literal_resolved(&args, 2, &names.prefixes)
+                    {
+                        if args.len() == 2 + used {
+                            let end = axiom_end(text, start)?;
+                            killed_tokens.insert(ind_tok);
+                            for arg in &args[2..] {
+                                collect_atom_tokens(arg, &mut killed_tokens);
+                            }
+                            assertions.entry(p.clone()).or_default().push(AssertionRec {
+                                start,
+                                end,
+                                ind_tok,
+                                canon_lit,
+                            });
+                            used_props.insert(p);
+                            continue;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        let mut walker = CardWalk {
+            text,
+            base,
+            names: &names,
+            killed_tokens: &mut killed_tokens,
+            used_props: &mut used_props,
+            restr_edits: &mut restr_edits,
+        };
+        if !walker.visit(&node) {
+            return None;
+        }
+    };
+
+    if restr_edits.is_empty() {
+        return None;
+    }
+
+    let mut killed: FxHashSet<String> = FxHashSet::default();
+    killed.insert(TOP.to_string());
+    killed.insert(BOTTOM.to_string());
+    for tok in killed_tokens {
+        if let Some(iri) = names.full(tok) {
+            killed.insert(iri);
+        }
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum FillerRel {
+        FullRange,
+        Disjoint,
+        StrictSub,
+    }
+
+    struct PropPlan {
+        strict_sub: bool,
+        has_any_cls: String,
+        ge_cls: BTreeMap<u64, String>,
+        splits: Vec<u64>,
+        restr_rels: Vec<(usize, FillerRel)>,
+        assertion_in_a: Vec<bool>,
+    }
+
+    let mut restr_by_prop: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (idx, edit) in restr_edits.iter().enumerate() {
+        restr_by_prop.entry(edit.prop.clone()).or_default().push(idx);
+    }
+
+    let ns = super::fresh_iri::fresh_namespace(text, ISOLATED_CARD_NAMESPACE_STEM, "#");
+    let mut plans: BTreeMap<String, PropPlan> = BTreeMap::new();
+    let mut fresh_iris: BTreeSet<String> = BTreeSet::new();
+    let mut decl_lines: Vec<String> = Vec::new();
+    let mut sub_lines: Vec<String> = Vec::new();
+
+    for prop in &used_props {
+        if killed.contains(prop) {
+            continue;
+        }
+        let Some(r_indices) = restr_by_prop.get(prop) else {
+            continue;
+        };
+
+        // Determine unique tightest global range R (default rdfs:Literal).
+        let r_iri = if let Some(prop_ranges) = ranges.get(prop) {
+            let mut tightest: Option<&String> = None;
+            for cand in prop_ranges {
+                let cand_dt = named_dt_concept(cand);
+                let subsumes_all = prop_ranges.iter().all(|other| {
+                    cand == other
+                        || super::datatypes::bridge_exact_atomic_subsumed(
+                            &cand_dt,
+                            &named_dt_concept(other),
+                        ) == Some(true)
+                });
+                if subsumes_all {
+                    tightest = Some(cand);
+                    break;
+                }
+            }
+            let Some(r) = tightest else { continue };
+            r.clone()
+        } else {
+            LITERAL.to_string()
+        };
+        let r_name = named_dt_concept(&r_iri);
+
+        // Classify every restriction filler relative to R.
+        let mut strict_sub_iri: Option<String> = None;
+        let mut restr_rels: Vec<(usize, FillerRel)> = Vec::with_capacity(r_indices.len());
+        let mut has_trigger = false;
+        let mut ok = true;
+        for &idx in r_indices {
+            let edit = &restr_edits[idx];
+            let f_name = named_dt_concept(&edit.filler_iri);
+            let rel = if edit.filler_iri == r_iri
+                || super::datatypes::bridge_exact_atomic_subsumed(&r_name, &f_name) == Some(true)
+            {
+                FillerRel::FullRange
+            } else if super::datatypes::bridge_exact_atomic_disjoint(&f_name, &r_name) == Some(true)
+            {
+                FillerRel::Disjoint
+            } else if super::datatypes::bridge_exact_atomic_subsumed(&f_name, &r_name) == Some(true)
+            {
+                match &strict_sub_iri {
+                    None => strict_sub_iri = Some(edit.filler_iri.clone()),
+                    Some(prev) if prev == &edit.filler_iri => {}
+                    Some(_) => {
+                        ok = false;
+                        break;
+                    }
+                }
+                FillerRel::StrictSub
+            } else {
+                ok = false;
+                break;
+            };
+            if rel == FillerRel::Disjoint
+                || matches!(
+                    edit.kind,
+                    RestrKind::Min(k) | RestrKind::Max(k) | RestrKind::Exact(k) if k >= 2
+                )
+            {
+                has_trigger = true;
+            }
+            restr_rels.push((idx, rel));
+        }
+        if !ok || !has_trigger {
+            continue;
+        }
+
+        let strict_sub = strict_sub_iri.is_some();
+        let a_iri = strict_sub_iri.unwrap_or_else(|| r_iri.clone());
+        let a_name = named_dt_concept(&a_iri);
+        let Some(a_size) = exact_named_range_size(&a_iri) else {
+            continue;
+        };
+        if a_size == 0 {
+            continue;
+        }
+
+        // Validate bucket compatibility and collect split points on A.
+        let mut splits: BTreeSet<u64> = BTreeSet::from([1u64]);
+        for &(idx, rel) in &restr_rels {
+            let kind = restr_edits[idx].kind;
+            match (strict_sub, rel) {
+                (_, FillerRel::Disjoint) => {}
+                (true, FillerRel::FullRange) => {
+                    if matches!(
+                        kind,
+                        RestrKind::Min(k) if k >= 2
+                    ) || matches!(
+                        kind,
+                        RestrKind::Max(k) | RestrKind::Exact(k) if k >= 1
+                    ) {
+                        ok = false;
+                        break;
+                    }
+                }
+                (true, FillerRel::StrictSub) if matches!(kind, RestrKind::AllValues) => {
+                    ok = false;
+                    break;
+                }
+                (true, FillerRel::StrictSub) | (false, FillerRel::FullRange) => match kind {
+                    RestrKind::SomeValues | RestrKind::AllValues | RestrKind::Min(0) | RestrKind::Exact(0) => {}
+                    RestrKind::Min(k) => {
+                        splits.insert(k);
+                    }
+                    RestrKind::Max(k) => {
+                        let Some(kp1) = k.checked_add(1) else {
+                            ok = false;
+                            break;
+                        };
+                        splits.insert(kp1);
+                    }
+                    RestrKind::Exact(k) => {
+                        let Some(kp1) = k.checked_add(1) else {
+                            ok = false;
+                            break;
+                        };
+                        splits.insert(k);
+                        splits.insert(kp1);
+                    }
+                },
+                (false, FillerRel::StrictSub) => unreachable!(),
+            }
+        }
+        if !ok {
+            continue;
+        }
+
+        let splits_vec: Vec<u64> = splits.into_iter().collect();
+        let max_s = *splits_vec.last().unwrap_or(&1);
+        if (max_s as u128) > a_size {
+            continue;
+        }
+
+        // Validate assertions on `prop`.
+        let mut in_a_keys: BTreeSet<String> = BTreeSet::new();
+        let mut assertion_in_a: Vec<bool> = Vec::new();
+        if let Some(a_recs) = assertions.get(prop) {
+            for rec in a_recs {
+                if super::datatypes::literal_in_range(&rec.canon_lit, &r_name) != Some(true) {
+                    ok = false;
+                    break;
+                }
+                let Some(in_a) = super::datatypes::literal_in_range(&rec.canon_lit, &a_name) else {
+                    ok = false;
+                    break;
+                };
+                let Some(key) = super::datatypes::literal_identity_key(&rec.canon_lit) else {
+                    ok = false;
+                    break;
+                };
+                if in_a {
+                    in_a_keys.insert(key);
+                }
+                assertion_in_a.push(in_a);
+            }
+        }
+        if !ok {
+            continue;
+        }
+        let k_assert = in_a_keys.len() as u64;
+        if k_assert >= 2 && splits_vec.len() >= 2 && splits_vec[1] <= k_assert {
+            continue;
+        }
+
+        let p_idx = plans.len();
+        let mut ge_cls: BTreeMap<u64, String> = BTreeMap::new();
+        for &s in &splits_vec {
+            let iri = format!("{ns}p_{p_idx}_ge_{s}");
+            let tok = format!("<{iri}>");
+            fresh_iris.insert(iri);
+            decl_lines.push(format!("Declaration(Class({tok}))"));
+            ge_cls.insert(s, tok);
+        }
+        for w in splits_vec.windows(2) {
+            sub_lines.push(format!("SubClassOf({} {})", ge_cls[&w[1]], ge_cls[&w[0]]));
+        }
+        let has_any_cls = if strict_sub {
+            let iri = format!("{ns}p_{p_idx}_any");
+            let tok = format!("<{iri}>");
+            fresh_iris.insert(iri);
+            decl_lines.push(format!("Declaration(Class({tok}))"));
+            sub_lines.push(format!("SubClassOf({} {tok})", ge_cls[&1]));
+            tok
+        } else {
+            ge_cls[&1].clone()
+        };
+
+        plans.insert(
+            prop.clone(),
+            PropPlan {
+                strict_sub,
+                has_any_cls,
+                ge_cls,
+                splits: splits_vec,
+                restr_rels,
+                assertion_in_a,
+            },
+        );
+    }
+
+    if plans.is_empty() {
+        return None;
+    }
+
+    let mut applied: Vec<(usize, usize, String)> = Vec::new();
+    for edit in remove_edits {
+        if plans.contains_key(&edit.prop) {
+            applied.push((edit.start, edit.end, String::new()));
+        }
+    }
+    for edit in domain_edits {
+        if let Some(plan) = plans.get(&edit.prop) {
+            applied.push((
+                edit.start,
+                edit.c_start,
+                format!("SubClassOf({} ", plan.has_any_cls),
+            ));
+        }
+    }
+    for (prop, plan) in &plans {
+        if let Some(a_recs) = assertions.get(prop) {
+            for (rec, &in_a) in a_recs.iter().zip(plan.assertion_in_a.iter()) {
+                let cls = if in_a {
+                    &plan.ge_cls[&1]
+                } else {
+                    &plan.has_any_cls
+                };
+                applied.push((
+                    rec.start,
+                    rec.end,
+                    format!("ClassAssertion({cls} {})", rec.ind_tok),
+                ));
+            }
+        }
+        for &(idx, rel) in &plan.restr_rels {
+            let edit = &restr_edits[idx];
+            let replacement = match (plan.strict_sub, rel, edit.kind) {
+                (_, FillerRel::Disjoint, RestrKind::SomeValues)
+                | (_, FillerRel::Disjoint, RestrKind::Min(1..))
+                | (_, FillerRel::Disjoint, RestrKind::Exact(1..)) => format!("<{NOTHING}>"),
+                (_, FillerRel::Disjoint, RestrKind::Min(0))
+                | (_, FillerRel::Disjoint, RestrKind::Max(_))
+                | (_, FillerRel::Disjoint, RestrKind::Exact(0)) => format!("<{THING}>"),
+                (_, FillerRel::Disjoint, RestrKind::AllValues) => {
+                    format!("ObjectComplementOf({})", plan.has_any_cls)
+                }
+                (true, FillerRel::FullRange, RestrKind::SomeValues)
+                | (true, FillerRel::FullRange, RestrKind::Min(1)) => plan.has_any_cls.clone(),
+                (true, FillerRel::FullRange, RestrKind::Min(0))
+                | (true, FillerRel::FullRange, RestrKind::AllValues) => format!("<{THING}>"),
+                (true, FillerRel::FullRange, RestrKind::Max(0))
+                | (true, FillerRel::FullRange, RestrKind::Exact(0)) => {
+                    format!("ObjectComplementOf({})", plan.has_any_cls)
+                }
+                (true, FillerRel::FullRange, _) => unreachable!(),
+                (_, _, RestrKind::SomeValues) => plan.ge_cls[&1].clone(),
+                (_, _, RestrKind::AllValues) | (_, _, RestrKind::Min(0)) => format!("<{THING}>"),
+                (_, _, RestrKind::Min(k)) => plan.ge_cls[&k].clone(),
+                (_, _, RestrKind::Max(k)) => {
+                    format!("ObjectComplementOf({})", plan.ge_cls[&(k + 1)])
+                }
+                (_, _, RestrKind::Exact(0)) => {
+                    format!("ObjectComplementOf({})", plan.ge_cls[&1])
+                }
+                (_, _, RestrKind::Exact(k)) => format!(
+                    "ObjectIntersectionOf({} ObjectComplementOf({}))",
+                    plan.ge_cls[&k],
+                    plan.ge_cls[&(k + 1)]
+                ),
+            };
+            applied.push((edit.start, edit.end, replacement));
+        }
+        let _ = &plan.splits;
+    }
+
+    if applied.is_empty() {
+        return None;
+    }
+    applied.sort_by_key(|(start, end, _)| (*start, *end));
+    for pair in applied.windows(2) {
+        if pair[0].1 > pair[1].0 {
+            return None;
+        }
+    }
+    if applied.last().is_some_and(|(_, end, _)| *end > end_of_ontology) {
+        return None;
+    }
+
+    let mut out = String::with_capacity(text.len() + decl_lines.len() * 64 + sub_lines.len() * 96);
+    let mut copied = 0usize;
+    for (start, end, replacement) in &applied {
+        out.push_str(&text[copied..*start]);
+        out.push_str(replacement);
+        copied = *end;
+    }
+    out.push_str(&text[copied..end_of_ontology]);
+    out.push('\n');
+    for line in &decl_lines {
+        out.push_str(line);
+        out.push('\n');
+    }
+    for line in &sub_lines {
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.push_str(&text[end_of_ontology..]);
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!(
+            "KM_TIMING isolated-cardinality data properties: {} property(ies) rewritten to {} threshold class(es) ({} edit(s))",
+            plans.len(),
+            fresh_iris.len(),
             applied.len()
         );
     }

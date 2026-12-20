@@ -592,7 +592,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     || n.is_nominal_individual_node()
                     || n.has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHEDABOLISHED
-                            | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                            | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                            | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                     )
             };
             if anc_invalid {
@@ -643,6 +644,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 let n = calc_alg_context.process_context().node(individual_node);
                 if n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                        | IndividualProcessNode::PRF_VALUESINGLETONINDINODE
                         | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED,
                 ) || n.is_nominal_individual_node()
                 {
@@ -1261,7 +1263,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .process_context()
                 .node(blocking_individual_node)
                 .has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING,
+                    IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
+                        | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                 )
             {
                 return false;

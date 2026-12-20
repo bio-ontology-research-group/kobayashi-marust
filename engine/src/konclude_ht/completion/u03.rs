@@ -504,7 +504,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     && !n.has_partial_processing_restriction_flags(
                         IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHEDINVALIDATED
                             | IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
-                            | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                            | IndividualProcessNode::PRF_CONCRETEDATAINDINODE
+                            | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                     )
                     && n.is_blockable_individual()
                     && !n.no_sat_cache_blocking

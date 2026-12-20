@@ -632,6 +632,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             status_string_list.push("data-node".to_string());
         }
         if node.has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+        ) {
+            status_string_list.push("value-singleton-node".to_string());
+        }
+        if node.has_partial_processing_restriction_flags(
             IndividualProcessNode::PRF_SYNCHRONIZEDBACKEND,
         ) {
             status_string_list.push("backend-synchronization".to_string());
