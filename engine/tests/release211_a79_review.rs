@@ -474,3 +474,188 @@ fn f7_disjoint_subproperty_oneof_exhaustion_and_numeric_tower_soundness() {
         "expected :A sat and :B unsat, got {unsat_r:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// 4. Round 2 (e471c52e0) regression guards: u128 i128::MIN parsing, aliases,
+//    extreme rational decimal_cells, synthesized-cell round-trips (IEEE,
+//    string, time), simplify, ABox, and SWRL extreme arithmetic.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn r2_i128_min_aliases_rational_fractions_and_decimal_cells_roundtrip() {
+    let min_v: i128 = i128::MIN;
+    let half_min: i128 = -(1i128 << 126);
+
+    // 1. i128::MIN lexical aliases across integer, decimal, and owl:rational denote one value;
+    //    -17014118346046923173168730371588410572.8 == -(1<<126)/5 is non-integer decimal.
+    let ofn_alias = wrap(&format!(
+        r#"
+  FunctionalDataProperty(:p)
+  SubClassOf(:A DataHasValue(:p "{min_v}"^^xsd:integer))
+  SubClassOf(:A ObjectComplementOf(DataHasValue(:p "{min_v}"^^xsd:decimal)))
+  SubClassOf(:B DataHasValue(:p "{min_v}"^^xsd:integer))
+  SubClassOf(:B ObjectComplementOf(DataHasValue(:p "{min_v}/1"^^owl:rational)))
+  SubClassOf(:C DataHasValue(:p "-17014118346046923173168730371588410572.8"^^xsd:decimal))
+  SubClassOf(:C ObjectComplementOf(DataHasValue(:p "{half_min}/5"^^owl:rational)))
+  SubClassOf(:D DataHasValue(:p "-17014118346046923173168730371588410572.8"^^xsd:decimal))
+  SubClassOf(:D DataAllValuesFrom(:p xsd:integer))
+"#
+    ));
+    let out = run_km("r2_i128min_aliases", &ofn_alias, &[], &[("KM_ROUTE", "auto")]);
+    let (cons, unsat, _) = parse_ans(&out, "r2_i128min_aliases");
+    assert!(
+        cons && unsat == [":A", ":B", ":C", ":D"].into_iter().map(String::from).collect(),
+        "expected :A, :B, :C, :D unsat, got cons={cons} unsat={unsat:?}"
+    );
+
+    // 2. FunctionalDataProperty + pos integer / neg decimal assertion at i128::MIN -> inconsistent.
+    let ofn_abox = wrap(&format!(
+        r#"
+  FunctionalDataProperty(:p)
+  DataPropertyAssertion(:p :a "{min_v}"^^xsd:integer)
+  NegativeDataPropertyAssertion(:p :a "{min_v}"^^xsd:decimal)
+"#
+    ));
+    let out_a = run_km("r2_i128min_abox_neg", &ofn_abox, &[], &[("KM_ROUTE", "auto")]);
+    let (cons_a, _, _) = parse_ans(&out_a, "r2_i128min_abox_neg");
+    assert!(!cons_a, "pos+neg i128::MIN integer/decimal assertions must be inconsistent");
+
+    // 3. Extreme rational fractions in `decimal_cells`: i128::MIN/3 (non-decimal) and 1/2^40
+    //    (terminating decimal whose 10^40 scale overflows decimal_lexical -> owl:rational fallback).
+    let ofn_rat_cells = wrap(&format!(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(owl:rational xsd:minInclusive "{min_v}/3"^^owl:rational xsd:maxInclusive "{min_v}/3"^^owl:rational)))
+  SubClassOf(:A DataAllValuesFrom(:p xsd:decimal))
+  SubClassOf(:B DataSomeValuesFrom(:p DatatypeRestriction(owl:rational xsd:minInclusive "{min_v}/3"^^owl:rational xsd:maxInclusive "0"^^xsd:decimal)))
+  SubClassOf(:B DataAllValuesFrom(:p xsd:integer))
+  SubClassOf(:C DataSomeValuesFrom(:q DatatypeRestriction(owl:rational xsd:minInclusive "1/1099511627776"^^owl:rational xsd:maxInclusive "1/1099511627776"^^owl:rational)))
+  SubClassOf(:C ObjectComplementOf(DataSomeValuesFrom(:q xsd:decimal)))
+  SubClassOf(:D DataSomeValuesFrom(:q DatatypeRestriction(owl:rational xsd:minExclusive "0/1"^^owl:rational xsd:maxExclusive "1/1099511627776"^^owl:rational)))
+  SubClassOf(:D DataAllValuesFrom(:q xsd:integer))
+"#
+    ));
+    let out_rc = run_km("r2_rat_cells", &ofn_rat_cells, &[], &[("KM_ROUTE", "auto")]);
+    let (cons_rc, unsat_rc, _) = parse_ans(&out_rc, "r2_rat_cells");
+    assert!(
+        cons_rc && unsat_rc.contains(":A") && !unsat_rc.contains(":B") && unsat_rc.contains(":C") && unsat_rc.contains(":D"),
+        "expected :A, :C, :D unsat and :B sat, got cons={cons_rc} unsat={unsat_rc:?}"
+    );
+
+    // 4. Beyond-i128 literals (`i128::MIN - 1`, `i128::MAX + 1`, `i128::MIN.0`) fail closed (rc=3).
+    for (tag, lit) in [
+        ("under_min", "\"-170141183460469231731687303715884105729\"^^xsd:integer"),
+        ("over_max", "\"170141183460469231731687303715884105728\"^^xsd:integer"),
+        ("min_dot0", "\"-170141183460469231731687303715884105728.0\"^^xsd:decimal"),
+    ] {
+        let ofn = wrap(&format!(
+            "  SubClassOf(:A DataHasValue(:p {lit}))\n  SubClassOf(:A DataAllValuesFrom(:p xsd:integer))\n"
+        ));
+        let out_o = run_km(&format!("r2_ovf_{tag}"), &ofn, &[], &[("KM_ROUTE", "auto")]);
+        assert_eq!(
+            out_o.status.code(),
+            Some(3),
+            "r2_ovf_{tag} must fail closed (rc=3), got {:?}",
+            out_o.status
+        );
+    }
+}
+
+#[test]
+fn r2_synthesized_cell_roundtrip_ieee_string_time_and_swrl_extremes() {
+    let min_v: i128 = i128::MIN;
+    let neg_max: i128 = -i128::MAX;
+
+    // 1. IEEE cells & enumerate_range: signed zeros distinct, NaN outside [-INF, INF],
+    //    subnormal ULPs round-trip without false rc=3.
+    let ofn_ieee = wrap(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minInclusive "0.0"^^xsd:float xsd:maxInclusive "0.0"^^xsd:float)))
+  SubClassOf(:A ObjectComplementOf(DataHasValue(:p "0.0"^^xsd:float)))
+  SubClassOf(:A ObjectComplementOf(DataHasValue(:p "-0.0"^^xsd:float)))
+  SubClassOf(:B DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minInclusive "0.0"^^xsd:float xsd:maxInclusive "0.0"^^xsd:float)))
+  SubClassOf(:B ObjectComplementOf(DataHasValue(:p "0.0"^^xsd:float)))
+  SubClassOf(:C DataSomeValuesFrom(:q xsd:double))
+  SubClassOf(:C ObjectComplementOf(DataSomeValuesFrom(:q DatatypeRestriction(xsd:double xsd:minInclusive "-INF"^^xsd:double xsd:maxInclusive "INF"^^xsd:double))))
+  SubClassOf(:C ObjectComplementOf(DataHasValue(:q "NaN"^^xsd:double)))
+  SubClassOf(:D DataSomeValuesFrom(:q xsd:double))
+  SubClassOf(:D ObjectComplementOf(DataSomeValuesFrom(:q DatatypeRestriction(xsd:double xsd:minInclusive "-INF"^^xsd:double xsd:maxInclusive "INF"^^xsd:double))))
+"#,
+    );
+    let out_i = run_km("r2_ieee_cells", &ofn_ieee, &[], &[("KM_ROUTE", "auto")]);
+    let (cons_i, unsat_i, _) = parse_ans(&out_i, "r2_ieee_cells");
+    assert!(
+        cons_i && unsat_i.contains(":A") && !unsat_i.contains(":B") && unsat_i.contains(":C") && !unsat_i.contains(":D"),
+        "expected :A,:C unsat and :B,:D sat, got cons={cons_i} unsat={unsat_i:?}"
+    );
+
+    // 2. String cells & enumerate_range: empty string, quote/backslash escapes, normalizedString.
+    let ofn_str = wrap(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:string xsd:maxLength "0"^^xsd:nonNegativeInteger)))
+  SubClassOf(:A ObjectComplementOf(DataHasValue(:p ""^^xsd:string)))
+  SubClassOf(:B DataSomeValuesFrom(:q DatatypeRestriction(xsd:string xsd:pattern "a[\"\\\\]b")))
+  SubClassOf(:B ObjectComplementOf(DataSomeValuesFrom(:q DataOneOf("a\"b"^^xsd:string "a\\b"^^xsd:string))))
+  SubClassOf(:C DataSomeValuesFrom(:s DatatypeRestriction(xsd:string xsd:pattern "x[\\t\\n]y")))
+  SubClassOf(:C DataAllValuesFrom(:s xsd:normalizedString))
+"#,
+    );
+    let out_s = run_km("r2_str_cells", &ofn_str, &[], &[("KM_ROUTE", "auto")]);
+    let (cons_s, unsat_s, _) = parse_ans(&out_s, "r2_str_cells");
+    assert!(
+        cons_s && unsat_s == [":A", ":B", ":C"].into_iter().map(String::from).collect(),
+        "expected :A,:B,:C unsat, got cons={cons_s} unsat={unsat_s:?}"
+    );
+
+    // 3. Time cells: untimezoned single point [T, T] \ {T} unsat, fractional seconds split unsat.
+    let ofn_time = wrap(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:dateTime xsd:minInclusive "2020-01-01T00:00:00"^^xsd:dateTime xsd:maxInclusive "2020-01-01T00:00:00"^^xsd:dateTime)))
+  SubClassOf(:A ObjectComplementOf(DataHasValue(:p "2020-01-01T00:00:00"^^xsd:dateTime)))
+  SubClassOf(:B DataSomeValuesFrom(:q DatatypeRestriction(xsd:dateTimeStamp xsd:minInclusive "2020-06-15T12:00:00.25Z"^^xsd:dateTime xsd:maxInclusive "2020-06-15T12:00:00.75Z"^^xsd:dateTime)))
+  SubClassOf(:B ObjectComplementOf(DataSomeValuesFrom(:q DatatypeRestriction(xsd:dateTimeStamp xsd:minInclusive "2020-06-15T12:00:00.25Z"^^xsd:dateTime xsd:maxInclusive "2020-06-15T12:00:00.5Z"^^xsd:dateTime))))
+  SubClassOf(:B ObjectComplementOf(DataSomeValuesFrom(:q DatatypeRestriction(xsd:dateTimeStamp xsd:minExclusive "2020-06-15T12:00:00.5Z"^^xsd:dateTime xsd:maxInclusive "2020-06-15T12:00:00.75Z"^^xsd:dateTime))))
+"#,
+    );
+    let out_t = run_km("r2_time_cells", &ofn_time, &[], &[("KM_ROUTE", "auto")]);
+    let (cons_t, unsat_t, _) = parse_ans(&out_t, "r2_time_cells");
+    assert!(
+        cons_t && unsat_t == [":A", ":B"].into_iter().map(String::from).collect(),
+        "expected :A,:B unsat, got cons={cons_t} unsat={unsat_t:?}"
+    );
+
+    // 4. SWRL extreme arithmetic: -i128::MAX + (-1) == i128::MIN fires; 0 - i128::MIN overflows (rc=3).
+    let ofn_swrl_ok = wrap(&format!(
+        r#"
+  ClassAssertion(:A :a)
+  DataPropertyAssertion(:p :a "{neg_max}"^^xsd:integer)
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:p Variable(:x) Variable(:v)) BuiltInAtom(<http://www.w3.org/2003/11/swrlb#add> Variable(:w) Variable(:v) "-1"^^xsd:integer) BuiltInAtom(<http://www.w3.org/2003/11/swrlb#equal> Variable(:w) "{min_v}"^^xsd:integer))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+"#
+    ));
+    let out_sw = run_km("r2_swrl_i128min_ok", &ofn_swrl_ok, &["--realize"], &[("KM_ROUTE", "auto")]);
+    let (cons_sw, types_sw) = parse_types(&out_sw, "r2_swrl_i128min_ok");
+    assert!(
+        cons_sw && types_sw.contains(&(":a".to_string(), ":B".to_string())),
+        "SWRL add(-i128::MAX, -1) == i128::MIN must entail (:a, :B), got {types_sw:?}"
+    );
+
+    let ofn_swrl_ovf = wrap(&format!(
+        r#"
+  ClassAssertion(:A :a)
+  DataPropertyAssertion(:p :a "{min_v}"^^xsd:integer)
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:p Variable(:x) Variable(:v)) BuiltInAtom(<http://www.w3.org/2003/11/swrlb#subtract> Variable(:w) "0"^^xsd:integer Variable(:v)))
+    Head(ClassAtom(:B Variable(:x)))
+  )
+"#
+    ));
+    let out_so = run_km("r2_swrl_i128min_ovf", &ofn_swrl_ovf, &[], &[("KM_ROUTE", "auto")]);
+    assert_eq!(
+        out_so.status.code(),
+        Some(3),
+        "SWRL subtract(0, i128::MIN) overflow must fail closed (rc=3), got {:?}",
+        out_so.status
+    );
+}
