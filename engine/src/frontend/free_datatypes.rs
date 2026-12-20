@@ -131,12 +131,18 @@ impl Names {
 }
 
 /// One occurrence of a datatype as (part of) a data range: its IRI, the byte
-/// range to replace, and whether a larger datatype weakens the axiom there.
+/// range to replace, whether a larger datatype weakens the axiom there, and
+/// optional provenance for exact filler simplification:
+/// * `range_implied_prop`: full IRI of `p` when this occurrence is the atomic
+///   filler of a unary data restriction on `p`, so an asserted
+///   `DataPropertyRange(q D)` on `p` or a super-property `q` proves
+///   `p(x) ∩ D = p(x)` in every model.
 struct Occurrence {
     iri: String,
     start: usize,
     end: usize,
     weakening: bool,
+    range_implied_prop: Option<String>,
 }
 
 /// Kind of range constraint recorded for Rule C on a data property.
@@ -175,6 +181,9 @@ struct Walk<'t> {
     defined: BTreeSet<String>,
     occurrences: Vec<Occurrence>,
     uses: Vec<RangeUse>,
+    /// Top-level atomic `DataPropertyRange(q D)` assertions for unknown
+    /// (non-OWL-2, non-defined) datatypes `D`, keyed by `q`'s full IRI.
+    direct_ranges: BTreeMap<String, BTreeSet<String>>,
     /// Data properties with a named value, and those in n-ary restrictions.
     fixed: BTreeSet<String>,
     /// Data properties occurring in `DataHasValue` or n-ary data restrictions.
@@ -362,7 +371,13 @@ impl<'t> Walk<'t> {
                 let Some(iri) = self.names.full(token) else { self.bail = true; return; };
                 if owl2_datatype(&iri) || self.defined.contains(&iri) { return; }
                 let start = self.offset(token);
-                self.occurrences.push(Occurrence { iri, start, end: start + token.len(), weakening: sign == Some(true) });
+                self.occurrences.push(Occurrence {
+                    iri,
+                    start,
+                    end: start + token.len(),
+                    weakening: sign == Some(true),
+                    range_implied_prop: None,
+                });
             }
             Node::List(kind, args) => match *kind {
                 "DataIntersectionOf" => for arg in args { self.range(arg, sign); },
@@ -416,7 +431,13 @@ impl<'t> Walk<'t> {
                         self.bail = true;
                         return;
                     };
-                    self.occurrences.push(Occurrence { iri, start, end, weakening: sign == Some(true) });
+                    self.occurrences.push(Occurrence {
+                        iri,
+                        start,
+                        end,
+                        weakening: sign == Some(true),
+                        range_implied_prop: None,
+                    });
                 }
                 "DataOneOf" => {}
                 _ => {
@@ -509,12 +530,20 @@ impl<'t> Walk<'t> {
         node: &Node<'t>,
         sign: Option<bool>,
         kind: RangeUseKind,
+        from_restriction: bool,
     ) {
+        let before = self.occurrences.len();
         self.range(node, sign);
         let Some(property) = property.and_then(|n| n.as_atom()).and_then(|t| self.names.full(t)) else {
             self.bail = true;
             return;
         };
+        if from_restriction
+            && matches!(node, Node::Atom(_))
+            && self.occurrences.len() == before + 1
+        {
+            self.occurrences[before].range_implied_prop = Some(property.clone());
+        }
         // `rdfs:Literal` restricts nothing.
         if node.as_atom().and_then(|t| self.names.full(t)).as_deref() == Some(RDFS_LITERAL) {
             return;
@@ -583,7 +612,7 @@ impl<'t> Walk<'t> {
                     } else {
                         RangeUseKind::RangeOrAll
                     };
-                    self.range_on(Some(args[0]), args[1], sign, use_kind);
+                    self.range_on(Some(args[0]), args[1], sign, use_kind, true);
                 } else if args.len() > 2 {
                     if let Some(arg) = args.last() {
                         // An n-ary restriction: its properties keep their ranges.
@@ -620,7 +649,7 @@ impl<'t> Walk<'t> {
                 };
                 let sign = match *kind { "DataMinCardinality" => sign, "DataMaxCardinality" => sign.map(|s| !s), _ => None };
                 if let Some(arg) = args.get(2) {
-                    self.range_on(args.get(1).copied(), arg, sign, use_kind);
+                    self.range_on(args.get(1).copied(), arg, sign, use_kind, true);
                 }
             }
             "ObjectOneOf" | "ObjectHasValue" | "ObjectHasSelf" => {}
@@ -644,8 +673,29 @@ impl<'t> Walk<'t> {
             "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" =>
                 if let Some(arg) = args.get(1) { self.class(arg, Some(true)); },
             "DataPropertyRange" => {
-                if let Some(arg) = args.get(1) {
-                    self.range_on(args.first().copied(), arg, Some(true), RangeUseKind::RangeOrAll);
+                if args.len() == 2 {
+                    if let (Some(prop), Some(dt_tok)) = (
+                        args[0].as_atom().and_then(|t| self.names.full(t)),
+                        args[1].as_atom(),
+                    ) {
+                        if !dt_tok.starts_with('"')
+                            && !dt_tok.starts_with("^^")
+                            && !dt_tok.starts_with('@')
+                        {
+                            if let Some(dt_iri) = self.names.full(dt_tok) {
+                                if !owl2_datatype(&dt_iri) && !self.defined.contains(&dt_iri) {
+                                    self.direct_ranges.entry(prop).or_default().insert(dt_iri);
+                                }
+                            }
+                        }
+                    }
+                    self.range_on(
+                        args.first().copied(),
+                        args[1],
+                        Some(true),
+                        RangeUseKind::RangeOrAll,
+                        false,
+                    );
                 } else {
                     self.bail = true;
                 }
@@ -764,6 +814,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         defined: BTreeSet::new(),
         occurrences: Vec::new(),
         uses: Vec::new(),
+        direct_ranges: BTreeMap::new(),
         fixed: BTreeSet::new(),
         has_value_or_nary: BTreeSet::new(),
         demand: 0,
@@ -986,12 +1037,12 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
         }
         let Node::List(kind @ ("DataPropertyAssertion" | "NegativeDataPropertyAssertion"), raw) = axiom else { continue };
         let args = strip_annotations(raw);
-        if *kind == "NegativeDataPropertyAssertion" {
-            if let Some(prop_iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
+        if let Some(prop_iri) = args.first().and_then(|n| n.as_atom()).and_then(|t| walk.names.full(t)) {
+            if *kind == "NegativeDataPropertyAssertion" {
                 neg_any_props.insert(prop_iri);
-            } else {
-                walk.bail = true;
             }
+        } else {
+            walk.bail = true;
         }
         if reads_values { walk.fix(args.first()); continue; }
         let (Some(property), Some(individual)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
@@ -1088,10 +1139,48 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             _ => "<http://www.w3.org/2000/01/rdf-schema#Literal>",
         })
     };
-    // A datatype is replaced only when all its range occurrences weaken.
+    // If `O` asserts `DataPropertyRange(q D)` for `p ⊑* q` (including `q = p`
+    // and `q = owl:topDataProperty`), then `p^I(x) ⊆ D^I` holds in every model
+    // of `O`, so replacing atomic filler `D` with `rdfs:Literal` inside any
+    // unary data restriction on `p` preserves `Mod(O)` identically. When every
+    // remaining occurrence of unknown datatype `D` weakens, setting `D^I = Δ_D`
+    // (replacing `D` with `rdfs:Literal` everywhere) is exact.
+    let prop_has_range = |prop: &str, dt_iri: &str| -> bool {
+        if walk
+            .direct_ranges
+            .get(TOP_DATA_PROPERTY)
+            .is_some_and(|dts| dts.contains(dt_iri))
+        {
+            return true;
+        }
+        let mut seen: BTreeSet<&str> = BTreeSet::from([prop]);
+        let mut stack: Vec<&str> = vec![prop];
+        while let Some(cur) = stack.pop() {
+            if walk
+                .direct_ranges
+                .get(cur)
+                .is_some_and(|dts| dts.contains(dt_iri))
+            {
+                return true;
+            }
+            for sup in above.get(cur).into_iter().flatten() {
+                if seen.insert(sup.as_str()) {
+                    stack.push(sup.as_str());
+                }
+            }
+        }
+        false
+    };
+    // A datatype is replaced only when all its range occurrences weaken (after
+    // simplifying range-implied unary fillers).
     let mut all_weakening: BTreeMap<&str, bool> = BTreeMap::new();
     for occurrence in &walk.occurrences {
-        *all_weakening.entry(occurrence.iri.as_str()).or_insert(true) &= occurrence.weakening;
+        let effective_weakening = occurrence.weakening
+            || occurrence
+                .range_implied_prop
+                .as_deref()
+                .is_some_and(|p| prop_has_range(p, &occurrence.iri));
+        *all_weakening.entry(occurrence.iri.as_str()).or_insert(true) &= effective_weakening;
     }
     // Evaluate the conservative AST gate (Rules A, B, C, D) on candidate
     // unknown-datatype assertions before rewriting or relaxing ranges.
@@ -1962,6 +2051,68 @@ mod tests {
         let out = out.expect("adjacent full IRI unknown datatype must rewrite");
         assert!(out.contains("DataPropertyRange(:p rdfs:Literal)"), "{out}");
         assert!(out.contains("DataUnionOf(rdfs:Literal xsd:integer)"), "{out}");
+    }
+
+    #[test]
+    fn range_implied_unknown_datatype_fillers_rewrite_to_literal_when_exact() {
+        // Direct DataPropertyRange(p D) + DataExactCardinality(1 p D) + DataMaxCardinality(1 q D)
+        let (out, notes) = rewritten(
+            "DataPropertyRange(:p xsd:date) \
+             DataPropertyRange(:q xsd:date) \
+             SubClassOf(:A DataExactCardinality(1 :p xsd:date)) \
+             SubClassOf(:B DataMaxCardinality(1 :q xsd:date)) \
+             SubClassOf(DataExactCardinality(1 :p xsd:date) :C)",
+        );
+        let out = out.expect("range-implied fillers must rewrite to rdfs:Literal");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(!out.contains("xsd:date"), "{out}");
+        assert!(out.contains("DataExactCardinality(1 :p rdfs:Literal)"), "{out}");
+        assert!(out.contains("DataMaxCardinality(1 :q rdfs:Literal)"), "{out}");
+
+        // Inherited via SubDataPropertyOf(sub sup) and EquivalentDataProperties
+        let (out, _) = rewritten(
+            "SubDataPropertyOf(:sub :mid) \
+             EquivalentDataProperties(:mid :sup) \
+             DataPropertyRange(:sup xsd:date) \
+             SubClassOf(:A DataExactCardinality(1 :sub xsd:date))",
+        );
+        let out = out.expect("super-property DataPropertyRange must imply sub-property filler");
+        assert!(!out.contains("xsd:date"), "{out}");
+
+        // Inherited via owl:topDataProperty range
+        let (out, _) = rewritten(
+            "DataPropertyRange(<http://www.w3.org/2002/07/owl#topDataProperty> xsd:date) \
+             SubClassOf(:A DataMaxCardinality(1 :p xsd:date))",
+        );
+        let out = out.expect("topDataProperty range must imply filler");
+        assert!(!out.contains("xsd:date"), "{out}");
+
+        // Negative: reversed SubDataPropertyOf direction must NOT rewrite
+        let (out, _) = rewritten(
+            "SubDataPropertyOf(:sub :sup) \
+             DataPropertyRange(:sub xsd:date) \
+             SubClassOf(:A DataExactCardinality(1 :sup xsd:date))",
+        );
+        assert!(out.is_none(), "sub-property range must not imply super-property filler: {out:?}");
+
+        // Negative: unrelated property without range must NOT rewrite
+        let (out, _) = rewritten(
+            "DataPropertyRange(:p xsd:date) \
+             SubClassOf(:A DataExactCardinality(1 :p xsd:date)) \
+             SubClassOf(:B DataMaxCardinality(1 :r xsd:date))",
+        );
+        assert!(out.is_none(), "uncovered non-weakening use on :r must block rewrite: {out:?}");
+
+        // Negative: DataComplementOf / DatatypeRestriction / DataUnionOf range must NOT rewrite
+        for bad in [
+            "DataPropertyRange(:p DataComplementOf(xsd:date)) SubClassOf(:A DataMaxCardinality(1 :p xsd:date))",
+            "DataPropertyRange(:p xsd:date) SubClassOf(:A DataMinCardinality(1 :p DataComplementOf(xsd:date)))",
+            "DataPropertyRange(:p xsd:date) SubClassOf(:A DataMaxCardinality(1 :p DatatypeRestriction(xsd:date xsd:minInclusive \"2020-01-01\"^^xsd:date)))",
+            "DataPropertyRange(:p DataUnionOf(xsd:date xsd:integer)) SubClassOf(:A DataMaxCardinality(1 :p xsd:date))",
+        ] {
+            let (out, _) = rewritten(bad);
+            assert!(out.is_none(), "must fail closed on `{bad}`: {out:?}");
+        }
     }
 
     #[test]

@@ -160,3 +160,81 @@ Ontology(<http://example.org/t>
         );
     }
 }
+
+/// Witness for BioPortal `AIDENTIFYAGE`:
+/// `DataPropertyRange(:p xsd:date)` combined with `DataExactCardinality(1 :p xsd:date)`
+/// and `DataMaxCardinality(1 :q xsd:date)` (with `DataPropertyRange(:q xsd:date)`),
+/// alongside `SameIndividual`, closed `ObjectOneOf`, an idle `DLSafeRule`, and
+/// a private `xsd:time` exact cardinality (handled by `private_data_expr`).
+/// Under `--unknown-datatypes=free`, Lemma 1 simplifies range-implied `xsd:date`
+/// fillers to `rdfs:Literal`, allowing `free_datatypes` to eliminate `xsd:date`
+/// so `ht_bridge` classifies the ontology directly instead of deferring to CB.
+#[test]
+fn aidentifyage_range_implied_free_datatype_witness() {
+    let ofn = r#"
+Prefix(:=<urn:rel211:aidentifyage#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<urn:rel211:aidentifyage>
+  Declaration(Datatype(xsd:date))
+  Declaration(Datatype(xsd:time))
+  Declaration(Class(:Role))
+  Declaration(Class(:Exam))
+  Declaration(Class(:DatedExam))
+  Declaration(Class(:Report))
+  Declaration(Class(:Status))
+  Declaration(ObjectProperty(:bearerOf))
+  Declaration(ObjectProperty(:hasRole))
+  Declaration(DataProperty(:examDate))
+  Declaration(DataProperty(:examTime))
+  Declaration(DataProperty(:ageDate))
+  Declaration(DataProperty(:birthDate))
+  Declaration(NamedIndividual(:s1))
+  Declaration(NamedIndividual(:s2))
+  Declaration(NamedIndividual(:t1))
+  Declaration(NamedIndividual(:t2))
+
+  EquivalentClasses(:Status ObjectOneOf(:s1 :s2))
+  SameIndividual(:t1 :t2)
+  DifferentIndividuals(:s1 :s2)
+
+  SubObjectPropertyOf(:hasRole :bearerOf)
+  DLSafeRule(
+    Body(ObjectPropertyAtom(:bearerOf Variable(<urn:v#e>) Variable(<urn:v#d>))
+         ClassAtom(:Role Variable(<urn:v#d>)))
+    Head(ObjectPropertyAtom(:hasRole Variable(<urn:v#e>) Variable(<urn:v#d>)))
+  )
+
+  DataPropertyRange(:examDate xsd:date)
+  DataPropertyRange(:ageDate xsd:date)
+  DataPropertyRange(:birthDate xsd:date)
+  SubClassOf(:DatedExam DataExactCardinality(1 :examDate xsd:date))
+  SubClassOf(:DatedExam DataExactCardinality(1 :examTime xsd:time))
+  SubClassOf(:Report DataMaxCardinality(1 :ageDate xsd:date))
+  SubClassOf(DataExactCardinality(1 :examDate rdfs:Literal) :Exam)
+  SubClassOf(:DatedExam DataExactCardinality(1 :birthDate xsd:dateTime))
+)
+"#;
+    let out = run_km_classify(
+        "aidentifyage_witness",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        30,
+    );
+    assert!(
+        out.status.success(),
+        "expected rc=0, got {:?}\nstderr:\n{}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let (consistent, unsat, closure) = parse_closure(&out.stdout);
+    assert!(consistent);
+    assert!(unsat.is_empty(), "unexpected unsat: {unsat:?}");
+    assert!(
+        closure.contains(&(":DatedExam".to_string(), ":Exam".to_string())),
+        "expected :DatedExam <= :Exam via range-implied DataExactCardinality(1 :examDate xsd:date); got {closure:?}"
+    );
+}
+
