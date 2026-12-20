@@ -264,6 +264,8 @@ fn f2_sensitive_oneof_exhausting_cell_defers_ht_bridge() {
     // once `exhaustible_ranges` counts values inside `DataOneOf`, the frontend
     // emits the exact cover for integer[1, 9] and `ht_bridge` solves it cleanly
     // (`:A` unsat) rather than admitting an unrealizable cell.
+    // (The uncovered `group_finite_vals` deferral guards live in `release211_a77.rs`
+    // and `release211_a79_review.rs`.)
     let ofn = wrap(
         r#"
   DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "9"^^xsd:integer))
@@ -279,31 +281,6 @@ fn f2_sensitive_oneof_exhausting_cell_defers_ht_bridge() {
             "ht_bridge must either defer or prove :A unsat, got cons={cons} unsat={unsat:?}"
         );
     }
-
-    // An uncovered range (`integer[1, 19]`, 19 > 8 + 10) next to
-    // `DisjointDataProperties(:p :q)` and a body-sensitive `DataOneOf("1".."8")`
-    // on `:p` (with 8 extra quantifier occurrences on `:q`) still hits
-    // `group_finite_vals` (`free = 11 < required = 12`) and defers (exit 3).
-    let mut uncov = String::from(
-        r#"
-  DisjointDataProperties(:p :q)
-  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "19"^^xsd:integer))
-  DataPropertyRange(:q xsd:integer)
-  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "19"^^xsd:integer)))
-  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DataOneOf("1"^^xsd:integer "2"^^xsd:integer "3"^^xsd:integer "4"^^xsd:integer "5"^^xsd:integer "6"^^xsd:integer "7"^^xsd:integer "8"^^xsd:integer))))
-  SubClassOf(:B DataSomeValuesFrom(:q xsd:integer))
-"#,
-    );
-    for i in 101..=108 {
-        uncov.push_str(&format!("  SubClassOf(:B DataHasValue(:q \"{i}\"^^xsd:integer))\n"));
-    }
-    let ofn_uncov = wrap(&uncov);
-    let br_uncov = run_km("f2_sens_oneof_uncov_br", &ofn_uncov, &[], &[("KM_ROUTE", "ht_bridge")]);
-    assert_eq!(
-        br_uncov.status.code(),
-        Some(3),
-        "uncovered range with sensitive DataOneOf under DisjointDataProperties must defer in ht_bridge"
-    );
 }
 
 #[test]

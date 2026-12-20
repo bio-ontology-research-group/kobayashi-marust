@@ -25,6 +25,8 @@
 //!      and finite `xsd:float` ULP intervals; fail-closed (`rc=3`) when a finite
 //!      integral cell exceeds `MAX_COUNTED_COVER`.
 
+use kobayashi_marust::frontend::clauses::Atom;
+use kobayashi_marust::frontend::datatypes::{datatype_relation_clauses, datatype_relations_decidable};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -43,9 +45,11 @@ Ontology(<http://example.org/a77/test>
   Declaration(Class(:B))
   Declaration(Class(:C))
   Declaration(Class(:D))
+  Declaration(Class(:S))
   Declaration(DataProperty(:p))
   Declaration(DataProperty(:q))
   Declaration(DataProperty(:r))
+  Declaration(DataProperty(:s))
   Declaration(NamedIndividual(:a))
   Declaration(NamedIndividual(:b))
 ";
@@ -79,10 +83,12 @@ fn run_km(name: &str, ofn: &str, extra_args: &[&str], extra_env: &[(&str, &str)]
         .args(extra_args)
         .arg(&path)
         .env("KM_THREADS", "1")
-        .env("KM_JSON_GRAPH_EDGES", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if !extra_args.contains(&"--realize") {
+        cmd.env("KM_JSON_GRAPH_EDGES", "1");
+    }
     for &(k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -631,4 +637,308 @@ fn defect2_siblings_integral_cell_exhaustion_dense_cells_strings_floats_and_fail
             String::from_utf8_lossy(&out.stderr)
         );
     }
+}
+
+fn parse_types(out: &Output, name: &str) -> (bool, BTreeSet<(String, String)>) {
+    assert!(
+        out.status.success(),
+        "{name} failed (status={:?}):\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("parse JSON");
+    assert_eq!(v["dropped"].as_u64().unwrap_or(0), 0, "{name} dropped axioms");
+    let consistent = v["consistent"].as_bool().expect("consistent bool");
+    if !consistent {
+        return (false, BTreeSet::new());
+    }
+    let mut types = BTreeSet::new();
+    if let Some(arr) = v["types"].as_array() {
+        for pair in arr {
+            if let (Some(ind), Some(cls)) = (pair[0].as_str(), pair[1].as_str()) {
+                if !is_top_or_bot(cls) {
+                    types.insert((ind.to_string(), cls.to_string()));
+                }
+            }
+        }
+    }
+    (true, types)
+}
+
+#[test]
+fn i128_min_and_neg_max_cut_exact_and_fail_closed() {
+    // 1. Cut at -i128::MAX synthesizes (-inf, i128::MIN], which now parses cleanly and
+    //    produces exact OWL 2 answers across auto, ht_bridge, cb_plain1, nominals, and --realize.
+    let m: i128 = -i128::MAX;
+    let m10 = m + 10;
+    let m20 = m + 20;
+
+    let neg_max_incons = wrap(&format!(
+        r#"
+  ClassAssertion(:A :a)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{m}"^^xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m10}"^^xsd:integer))))
+"#
+    ));
+    for &(label, args, route) in &[
+        ("neg_max_incons_strict", &[][..], "auto"),
+        ("neg_max_incons_lenient", &["--lenient", "--unknown-datatypes=free"][..], "auto"),
+        ("neg_max_incons_realize", &["--realize"][..], "auto"),
+        ("neg_max_incons_nom", &[][..], "nominals"),
+    ] {
+        let out = run_km(label, &neg_max_incons, args, &[("KM_ROUTE", route)]);
+        let (cons, _, _) = parse_ans(&out, label);
+        assert!(!cons, "{label}: expected inconsistent");
+    }
+
+    let neg_max_unsat = wrap(&format!(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{m}"^^xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m10}"^^xsd:integer))))
+"#
+    ));
+    check_routes_exact(
+        "neg_max_unsat",
+        &neg_max_unsat,
+        &["auto", "ht_bridge", "cb_plain1", "nominals"],
+        |label, cons, unsat, _| {
+            assert!(cons && unsat.contains(":A"), "{label}: expected :A unsat, got {unsat:?}");
+        },
+    );
+
+    let neg_max_sub = wrap(&format!(
+        r#"
+  ClassAssertion(:A :a)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{m}"^^xsd:integer xsd:maxInclusive "{m20}"^^xsd:integer))))
+  EquivalentClasses(:D DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m10}"^^xsd:integer)))
+"#
+    ));
+    let cls = run_km("neg_max_sub_cls", &neg_max_sub, &[], &[("KM_ROUTE", "auto")]);
+    let (cons, unsat, subs) = parse_ans(&cls, "neg_max_sub_cls");
+    assert!(cons && unsat.is_empty() && subs.contains(&(":A".into(), ":D".into())));
+    let real = run_km("neg_max_sub_real", &neg_max_sub, &["--realize"], &[("KM_ROUTE", "auto")]);
+    let (rcons, types) = parse_types(&real, "neg_max_sub_real");
+    assert!(rcons && types.contains(&(":a".into(), ":D".into())));
+
+    // Mixed decimal + integer at -i128::MAX (exercises `vocabulary::decimal_cells` creating `<= i128::MIN`):
+    // y in integer, y <= m20, y not in decimal[m, m20] => y <= i128::MIN <= m10, contradicting not (y <= m10).
+    let neg_max_dec = wrap(&format!(
+        r#"
+  DataPropertyRange(:p xsd:integer)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:maxInclusive "{m20}"^^xsd:decimal)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "{m}"^^xsd:decimal xsd:maxInclusive "{m20}"^^xsd:decimal))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m10}"^^xsd:integer))))
+"#
+    ));
+    check_routes_exact(
+        "neg_max_dec",
+        &neg_max_dec,
+        &["auto", "ht_bridge", "cb_plain1"],
+        |label, cons, unsat, _| {
+            assert!(cons && unsat.contains(":A"), "{label}: expected :A unsat, got {unsat:?}");
+        },
+    );
+
+    // `simplify.rs` difference `integer \ [-i128::MAX, inf)` folds cleanly to `<= i128::MIN` <= m10 -> :A unsat.
+    let neg_max_simp = wrap(&format!(
+        r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DataIntersectionOf(xsd:integer DataComplementOf(DatatypeRestriction(xsd:integer xsd:minInclusive "{m}"^^xsd:integer)))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{m10}"^^xsd:integer))))
+"#
+    ));
+    check_routes_exact(
+        "neg_max_simp",
+        &neg_max_simp,
+        &["auto", "ht_bridge", "cb_plain1"],
+        |label, cons, unsat, _| {
+            assert!(cons && unsat.contains(":A"), "{label}: expected :A unsat, got {unsat:?}");
+        },
+    );
+}
+
+#[test]
+fn real_integral_and_decimal_cell_overflow_paths_fail_closed() {
+    // Exercises ALL exact-arithmetic overflow paths where every source literal parses
+    // cleanly in `parse_decimal` (so `vocabulary.undecided` does not short-circuit first):
+    // 1. `integral_cell_covers_checked` Block 1 (`integral_interval` None): minExclusive +i128::MAX
+    // 2. `integral_cell_covers_checked` Block 2 (`hi.checked_add(1)` None): maxInclusive +i128::MAX
+    // 3. `integral_cell_covers_checked` Block 1 (`integral_interval` None): maxExclusive i128::MIN
+    // 4. `integral_cell_covers_checked` Block 3 (`cut.checked_sub(1)` None): minInclusive i128::MIN
+    // 5. `vocabulary::decimal_cells` overflow at i128::MIN and +i128::MAX
+    let max_v: i128 = i128::MAX;
+    let max_m10 = max_v - 10;
+    let max_m15 = max_v - 15;
+    let max_m20 = max_v - 20;
+    let min_v: i128 = i128::MIN;
+    let min_p10 = min_v + 10;
+    let min_p20 = min_v + 20;
+
+    let cases: Vec<(&str, String)> = vec![
+        (
+            "ovf_pos_blk1",
+            wrap(&format!(
+                r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m20}"^^xsd:integer xsd:maxInclusive "{max_v}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minExclusive "{max_v}"^^xsd:integer))))
+"#
+            )),
+        ),
+        (
+            "ovf_pos_blk2",
+            wrap(&format!(
+                r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m20}"^^xsd:integer xsd:maxInclusive "{max_v}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m20}"^^xsd:integer xsd:maxInclusive "{max_m10}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m15}"^^xsd:integer))))
+"#
+            )),
+        ),
+        (
+            "ovf_min_blk1",
+            wrap(&format!(
+                r#"
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{min_p20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{min_v}"^^xsd:integer xsd:maxInclusive "{min_p20}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxExclusive "{min_v}"^^xsd:integer))))
+"#
+            )),
+        ),
+        (
+            "ovf_min_blk3",
+            wrap(&format!(
+                r#"
+  ClassAssertion(:A :a)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{min_p20}"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{min_v}"^^xsd:integer xsd:maxInclusive "{min_p20}"^^xsd:integer))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{min_p10}"^^xsd:integer))))
+"#
+            )),
+        ),
+        (
+            "ovf_dec_min",
+            wrap(&format!(
+                r#"
+  DataPropertyRange(:p xsd:integer)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:maxInclusive "{min_p20}"^^xsd:decimal)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "{min_v}"^^xsd:decimal xsd:maxInclusive "{min_p20}"^^xsd:decimal))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:maxInclusive "{min_p10}"^^xsd:integer))))
+"#
+            )),
+        ),
+        (
+            "ovf_dec_max",
+            wrap(&format!(
+                r#"
+  DataPropertyRange(:p xsd:integer)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "{max_m20}"^^xsd:decimal)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "{max_m20}"^^xsd:decimal xsd:maxInclusive "{max_v}"^^xsd:decimal))))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "{max_m10}"^^xsd:integer))))
+"#
+            )),
+        ),
+    ];
+
+    for (tag, ofn) in &cases {
+        for &(mode, args) in &[
+            ("strict", &[][..]),
+            ("lenient", &["--lenient", "--unknown-datatypes=free"][..]),
+        ] {
+            let label = format!("{tag}_{mode}");
+            let out = run_km(&label, ofn, args, &[("KM_ROUTE", "auto")]);
+            assert_eq!(
+                out.status.code(),
+                Some(3),
+                "{label}: exact-arithmetic overflow must fail closed (rc=3), got {:?}\nstdout:\n{}\nstderr:\n{}",
+                out.status,
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
+}
+
+#[test]
+fn bridge_group_finite_vals_cover_only_defers_under_disjoint_data_properties() {
+    // Tests `group_finite_vals` retention in `konclude_ht/bridge.rs` (`decimal_cells_exact`)
+    // when `cover_only` strips `"1".."8"` from `literals` (because `:s` has an exact cover
+    // `integer[1, 8]`) while `:p` has uncovered `integer[1, 20]` and body-sensitive
+    // `DataOneOf("1".."8")` under `DisjointDataProperties(:p :q)`:
+    // - `required = 14`, `free = 20 - 8 = 12 < 14` -> `ht_bridge` MUST defer (`rc=3`).
+    //   Kills BOTH `M_F7_16` (`disjoint_data` `group_finite_vals` loop) and `M_F2_06`
+    //   (`group_finite_vals` collection).
+    // - Without `DisjointDataProperties`, `required = 1 <= 12`, so `ht_bridge` admits and
+    //   solves cleanly (`cons=true, unsat=[]`).
+    for &(tag, disj_axiom, expect_defer) in &[
+        ("disj", "  DisjointDataProperties(:p :q)\n", true),
+        ("nodisj", "", false),
+    ] {
+        let mut body = format!(
+            r#"{disj_axiom}  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "20"^^xsd:integer))
+  DataPropertyRange(:q xsd:string)
+  SubClassOf(:S DataSomeValuesFrom(:s DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "8"^^xsd:integer)))
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "20"^^xsd:integer)))
+  SubClassOf(:A ObjectComplementOf(DataSomeValuesFrom(:p DataOneOf("1"^^xsd:integer "2"^^xsd:integer "3"^^xsd:integer "4"^^xsd:integer "5"^^xsd:integer "6"^^xsd:integer "7"^^xsd:integer "8"^^xsd:integer))))
+  SubClassOf(:B DataSomeValuesFrom(:q xsd:string))
+"#
+        );
+        for i in 1..=8 {
+            body.push_str(&format!(
+                "  SubClassOf(:B DataHasValue(:q \"s{i}\"^^xsd:string))\n"
+            ));
+        }
+        let ofn = wrap(&body);
+        let br = run_km(&format!("bridge_gfv_{tag}_htb"), &ofn, &[], &[("KM_ROUTE", "ht_bridge")]);
+        if expect_defer {
+            assert_eq!(
+                br.status.code(),
+                Some(3),
+                "bridge_gfv_{tag}: cover_only + sensitive DataOneOf under DisjointDataProperties must defer in ht_bridge; stderr:\n{}",
+                String::from_utf8_lossy(&br.stderr)
+            );
+        } else if br.status.code() != Some(3) {
+            let (bcons, bunsat, _) = parse_ans(&br, &format!("bridge_gfv_{tag}_htb"));
+            assert!(bcons && bunsat.is_empty(), "bridge_gfv_{tag}: expected satisfiable on ht_bridge, got {bunsat:?}");
+        }
+        let auto = run_km(&format!("bridge_gfv_{tag}_auto"), &ofn, &[], &[("KM_ROUTE", "auto")]);
+        let (cons, unsat, _) = parse_ans(&auto, &format!("bridge_gfv_{tag}_auto"));
+        assert!(cons && unsat.is_empty(), "bridge_gfv_{tag}: expected satisfiable, got {unsat:?}");
+    }
+}
+
+#[test]
+fn range_disjoint_empty_rhs_and_unbounded_extreme_decidable() {
+    // 1. `range_disjoint(rdfs:Literal, integer(5, 6))` hits the RHS empty-DecimalInterval guard.
+    let top = "__dt__Literal".to_string();
+    let empty_int =
+        "__dt__c__DatatypeRestriction(xsd:integer xsd:minExclusive \"5\"^^xsd:integer xsd:maxExclusive \"6\"^^xsd:integer)"
+            .to_string();
+    assert!(top < empty_int);
+    let clauses = datatype_relation_clauses(&[top.clone(), empty_int.clone()].into_iter().collect(), 8);
+    assert!(
+        clauses.iter().any(|c| {
+            c.head.is_empty()
+                && c.body.len() == 2
+                && c.body.iter().any(|a| matches!(a, Atom::Concept(n, _) if n == &top))
+                && c.body.iter().any(|a| matches!(a, Atom::Concept(n, _) if n == &empty_int))
+        }),
+        "range_disjoint(rdfs:Literal, integer(5,6)) must emit pairwise disjointness"
+    );
+
+    // 2. Unbounded extreme intervals (`> i128::MAX` and `< i128::MIN`) remain decided.
+    let gt_max = format!(
+        "__dt__c__DatatypeRestriction(xsd:integer xsd:minExclusive \"{}\"^^xsd:integer)",
+        i128::MAX
+    );
+    let lt_min = format!(
+        "__dt__c__DatatypeRestriction(xsd:integer xsd:maxExclusive \"{}\"^^xsd:integer)",
+        i128::MIN
+    );
+    datatype_relations_decidable(&[gt_max, "__dt__positiveInteger".to_string()].into_iter().collect())
+        .expect("unbounded integer(> i128::MAX) vs positiveInteger must be decided");
+    datatype_relations_decidable(&[lt_min, "__dt__negativeInteger".to_string()].into_iter().collect())
+        .expect("unbounded integer(< i128::MIN) vs negativeInteger must be decided");
 }

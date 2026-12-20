@@ -167,7 +167,7 @@ fn node_status(node: &Node) -> Result<(), &'static str> {
 }
 
 /// Whether `name` is inside the decided fragment (see the module comment).
-fn name_status(name: &str) -> Result<(), &'static str> {
+pub(super) fn name_status(name: &str) -> Result<(), &'static str> {
     if super::is_value_aux_name(name) {
         return Ok(());
     }
@@ -318,6 +318,13 @@ pub(crate) fn expand(names: &BTreeSet<String>, groups: Option<&[BTreeSet<String>
             match partition_cells(partition, &ranges) {
                 Ok(None) => {}
                 Ok(Some(cells)) => {
+                    if let Some(bad) = cells.iter().find(|cell| !super::synthesized_name_valid(&cell.name)) {
+                        out.undecided.push((
+                            "a synthesized data cell outside the decided fragment",
+                            bad.name.clone(),
+                        ));
+                        continue;
+                    }
                     if partition == Partition::Numeric {
                         out.decimal_celled_groups.insert(index);
                     }
@@ -530,7 +537,10 @@ fn string_cells(ranges: &[(&String, &DRange)]) -> Result<Vec<Cell>, &'static str
                     }
                 }
                 let name = format!("__dt__c__DataIntersectionOf({})", operands.join(" "));
-                // The name must read back as this very cell.
+                // The name must read back as this very cell inside the decided fragment.
+                if !super::synthesized_name_valid(&name) {
+                    return Err(UNDECIDED);
+                }
                 match parsed(&name) {
                     Some(DRange::Lang(read)) if read == atom => name,
                     _ => return Err(UNDECIDED),
@@ -661,7 +671,11 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                         (Some(f), Some(l)) => l.abs_diff(f).saturating_add(1),
                         _ => u128::MAX,
                     };
-                    cells.push(Cell { name: integral_cell_name(first, last), rep: Val::Num(Rat::from_int(rep)),
+                    let name = integral_cell_name(first, last);
+                    if !super::integral_cell_denotes(&name, (first, last)) {
+                        return Err(OVERFLOW);
+                    }
+                    cells.push(Cell { name, rep: Val::Num(Rat::from_int(rep)),
                         decimal_band: None, point: first.is_some() && first == last, size });
                 }
                 below = Some(0);
@@ -681,6 +695,21 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                 None => format!("__dt__c__{band}"),
                 Some(previous) => format!("__dt__c__DataIntersectionOf({band} DataComplementOf({}))", kind_base(previous)),
             };
+            let expected_strata = super::strata_through(level)
+                & !below.map_or(0, super::strata_through);
+            let expected = super::DecimalInterval {
+                strata: expected_strata,
+                lo: lo.map(|bound| (*bound, false)),
+                hi: hi.map(|bound| (*bound, false)),
+            };
+            if !super::synthesized_name_valid(&name)
+                || parsed(&name)
+                    .and_then(|range| super::DecimalInterval::from_drange(&range))
+                    .as_ref()
+                    != Some(&expected)
+            {
+                return Err(OVERFLOW);
+            }
             cells.push(Cell {
                 name,
                 rep: Val::Num(Rat::from_int(0)),
@@ -695,7 +724,13 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
     let mut previous: Option<Rat> = None;
     for cut in &cuts {
         gap(previous.as_ref(), Some(cut), &mut cells)?;
-        cells.push(Cell { name: numeric_value_name(cut), rep: Val::Num(*cut), decimal_band: None, point: true, size: 1 });
+        let point_name = numeric_value_name(cut);
+        if !super::synthesized_name_valid(&point_name)
+            || !matches!(super::classify_name(&point_name), Some(super::DtEntry::Value(_, Val::Num(value))) if value == *cut)
+        {
+            return Err(OVERFLOW);
+        }
+        cells.push(Cell { name: point_name, rep: Val::Num(*cut), decimal_band: None, point: true, size: 1 });
         previous = Some(*cut);
     }
     gap(previous.as_ref(), None, &mut cells)?;
@@ -799,13 +834,23 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
         let (from, to) = (window[0], window[1]);
         let first = FloatRange::unrank(from as u64, part);
         if to - from == 1 {
-            cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, first)), rep: ieee_value(part, first), decimal_band: None, point: true, size: 1 });
+            let name = format!("__dt__val__{}", ieee_lexical(part, first));
+            let rep = ieee_value(part, first);
+            if !super::synthesized_name_valid(&name)
+                || !matches!(super::classify_name(&name), Some(super::DtEntry::Value(_, value)) if value == rep)
+            {
+                return Err("an IEEE cell that its facet name does not denote exactly");
+            }
+            cells.push(Cell { name, rep, decimal_band: None, point: true, size: 1 });
         } else {
             let last = FloatRange::unrank((to - 1) as u64, part);
             let datatype = if part == Partition::Float32 { "xsd:float" } else { "xsd:double" };
             let name = format!("__dt__c__DatatypeRestriction({datatype} xsd:minInclusive {} xsd:maxInclusive {})",
                 ieee_lexical(part, first), ieee_lexical(part, last));
-            // The name must denote exactly this segment.
+            // The name must denote exactly this segment inside the decided fragment.
+            if !super::synthesized_name_valid(&name) {
+                return Err("an IEEE cell that its facet name does not denote exactly");
+            }
             match parsed(&name) {
                 Some(DRange::Float(range)) if range.lo as u128 == from && range.hi as u128 == to - 1 && !range.nan => {}
                 _ => return Err("an IEEE cell that its facet name does not denote exactly"),
@@ -815,7 +860,17 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
     }
     if intervals.iter().any(|range| range.nan) {
         let nan = if part == Partition::Float32 { f32::NAN.to_bits() as u64 } else { f64::NAN.to_bits() };
-        cells.push(Cell { name: format!("__dt__val__{}", ieee_lexical(part, nan)), rep: ieee_value(part, nan), decimal_band: None, point: true, size: 1 });
+        let name = format!("__dt__val__{}", ieee_lexical(part, nan));
+        let rep = ieee_value(part, nan);
+        let nan_matches = match super::classify_name(&name) {
+            Some(super::DtEntry::Value(_, Val::Float32(bits))) => part == Partition::Float32 && f32::from_bits(bits).is_nan(),
+            Some(super::DtEntry::Value(_, Val::Float64(bits))) => part == Partition::Float64 && f64::from_bits(bits).is_nan(),
+            _ => false,
+        };
+        if !super::synthesized_name_valid(&name) || !nan_matches {
+            return Err("an IEEE cell that its facet name does not denote exactly");
+        }
+        cells.push(Cell { name, rep, decimal_band: None, point: true, size: 1 });
     }
     Ok(cells)
 }
@@ -899,6 +954,9 @@ fn time_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
 
 /// The name denotes exactly the values of `expected`.
 fn denotes(name: &str, expected: &TimeRange) -> bool {
+    if !super::synthesized_name_valid(name) {
+        return false;
+    }
     match super::classify_name(name) {
         Some(super::DtEntry::Range(_, range)) => time_axes(&range)
             .is_some_and(|range| range.subset(expected) && expected.subset(&range)),
@@ -1124,5 +1182,36 @@ mod tests {
             ([crate::frontend::clauses::Atom::Concept(b, _)], [crate::frontend::clauses::Atom::Concept(h, _)])
                 if b == third && h == rat_mid
         )));
+    }
+
+    #[test]
+    fn decimal_cells_i128_boundaries_roundtrip_or_fail_closed() {
+        let _test_env = crate::test_env::read();
+        // Cut at `-i128::MAX`: `decimal_cells` synthesizes `<= i128::MIN`, which now parses cleanly.
+        let dec_neg_max = format!(
+            "__dt__c__DatatypeRestriction(xsd:decimal xsd:minInclusive \"{}\"^^xsd:decimal)",
+            -i128::MAX
+        );
+        let voc_ok = expand(&set(&["__dt__integer", &dec_neg_max]), None);
+        assert!(voc_ok.undecided.is_empty(), "{:?}", voc_ok.undecided);
+        let expected_cell = integral_cell_name(None, Some(i128::MIN));
+        assert!(voc_ok.names.contains(&expected_cell), "{:?}", voc_ok.names);
+        assert!(super::super::synthesized_name_valid(&expected_cell));
+
+        // Cut at `i128::MIN`: `i128::MIN - 1` overflows -> must fail closed in `undecided`.
+        let dec_min = format!(
+            "__dt__c__DatatypeRestriction(xsd:decimal xsd:minInclusive \"{}\"^^xsd:decimal)",
+            i128::MIN
+        );
+        let voc_min = expand(&set(&["__dt__integer", &dec_min]), None);
+        assert!(!voc_min.undecided.is_empty(), "expected overflow undecided at i128::MIN");
+
+        // Cut at `+i128::MAX`: `i128::MAX + 1` overflows -> must fail closed in `undecided`.
+        let dec_max = format!(
+            "__dt__c__DatatypeRestriction(xsd:decimal xsd:maxInclusive \"{}\"^^xsd:decimal)",
+            i128::MAX
+        );
+        let voc_max = expand(&set(&["__dt__integer", &dec_max]), None);
+        assert!(!voc_max.undecided.is_empty(), "expected overflow undecided at +i128::MAX");
     }
 }

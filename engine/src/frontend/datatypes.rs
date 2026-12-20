@@ -975,6 +975,23 @@ fn derived_string_member(kind: &str, value: &str) -> Option<bool> {
     }
 }
 
+/// Convert `(neg, mag)` into a signed `i128`, supporting the full `i128::MIN..=i128::MAX` range.
+fn u128_to_signed_i128(neg: bool, mag: u128) -> Option<i128> {
+    if neg {
+        if mag == (i128::MAX as u128) + 1 {
+            Some(i128::MIN)
+        } else if mag <= i128::MAX as u128 {
+            Some(-(mag as i128))
+        } else {
+            None
+        }
+    } else if mag <= i128::MAX as u128 {
+        Some(mag as i128)
+    } else {
+        None
+    }
+}
+
 /// owl:rational lexical form `[\-+]?[0-9]+/[0-9]*[1-9][0-9]*` → rational
 /// (`None` on overflow, a zero denominator or any other form).
 fn parse_rational_fraction(s: &str) -> Option<Rat> {
@@ -987,9 +1004,9 @@ fn parse_rational_fraction(s: &str) -> Option<Rat> {
     {
         return None;
     }
-    let mut n: i128 = 0;
+    let mut n: u128 = 0;
     for b in num_digits.bytes() {
-        n = n.checked_mul(10)?.checked_add((b - b'0') as i128)?;
+        n = n.checked_mul(10)?.checked_add((b - b'0') as u128)?;
     }
     let mut d: i128 = 0;
     for b in den.bytes() {
@@ -998,7 +1015,7 @@ fn parse_rational_fraction(s: &str) -> Option<Rat> {
     if d == 0 {
         return None;
     }
-    Rat::new(if neg { -n } else { n }, d)
+    Rat::new(u128_to_signed_i128(neg, n)?, d)
 }
 
 /// Exact decimal/integer lexical → rational (handles sign, fraction, and
@@ -1022,12 +1039,9 @@ fn parse_decimal(s: &str) -> Option<Rat> {
     {
         return None;
     }
-    let mut num: i128 = 0;
+    let mut mag: u128 = 0;
     for c in int_digits.chars().chain(frac_part.chars()) {
-        num = num.checked_mul(10)?.checked_add((c as u8 - b'0') as i128)?;
-    }
-    if neg {
-        num = -num;
+        mag = mag.checked_mul(10)?.checked_add((c as u8 - b'0') as u128)?;
     }
     let mut den: i128 = 1;
     for _ in 0..frac_part.len() {
@@ -1035,14 +1049,22 @@ fn parse_decimal(s: &str) -> Option<Rat> {
     }
     // apply the exponent
     let mut e = exp;
+    if mag == 0 {
+        while e < 0 {
+            den = den.checked_mul(10)?;
+            e += 1;
+        }
+        return Rat::new(0, den);
+    }
     while e > 0 {
-        num = num.checked_mul(10)?;
+        mag = mag.checked_mul(10)?;
         e -= 1;
     }
     while e < 0 {
         den = den.checked_mul(10)?;
         e += 1;
     }
+    let num = u128_to_signed_i128(neg, mag)?;
     Rat::new(num, den)
 }
 
@@ -2360,7 +2382,20 @@ fn range_disjoint(d1: &DRange, d2: &DRange) -> Option<bool> {
 }
 
 /// Enumerate a finite range up to `cap` values (for the covering clause).
+/// Every synthesized literal is verified to parse back as a decided non-opaque
+/// value; if any literal fails to round-trip, returns `None` so callers fail closed.
 fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
+    let vals = enumerate_range_raw(d, cap)?;
+    for lit in &vals {
+        let name = format!("__dt__val__{lit}");
+        if !synthesized_name_valid(&name) {
+            return None;
+        }
+    }
+    Some(vals)
+}
+
+fn enumerate_range_raw(d: &DRange, cap: usize) -> Option<Vec<String>> {
     match d {
         DRange::Float(r) if r.empty() => Some(vec![]),
         // A finite IEEE interval: its values in rank order (+0 and -0 are
@@ -2385,7 +2420,7 @@ fn enumerate_range(d: &DRange, cap: usize) -> Option<Vec<String>> {
             if hi < lo {
                 return Some(vec![]);
             }
-            if (hi - lo) as u128 + 1 > cap as u128 {
+            if hi.abs_diff(lo).saturating_add(1) > cap as u128 {
                 return None;
             }
             Some((lo..=hi).map(|v| format!("\"{}\"^^xsd:integer", v)).collect())
@@ -3347,7 +3382,7 @@ fn strata_through(level: u8) -> u8 {
 
 /// An admitted numeric-tower range or dense band as an interval of `owl:real`
 /// intersected with a non-empty subset of the four decimal-tower strata.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct DecimalInterval {
     strata: u8,
     lo: Option<(Rat, bool)>,
@@ -3548,27 +3583,34 @@ fn integers_strictly_between(lo: Option<&Rat>, hi: Option<&Rat>) -> Option<u128>
 fn decimal_interval_capacity(interval: &DecimalInterval, values: &[Rat]) -> Option<(u128, u128)> {
     let occupied = values.iter().map(|value| interval.contains(value)).collect::<Option<Vec<bool>>>()?
         .into_iter().filter(|&inside| inside).count() as u128;
+    if interval.is_empty()? {
+        return Some((0, 0));
+    }
     let size: u128 = if interval.strata == 0 {
         0
     } else if interval.strata == STRATUM_INT {
-        let lo = match &interval.lo {
-            None => None,
-            Some((bound, inclusive)) => {
-                let floor = div_floor_rat(bound)?;
-                Some(if bound.is_integer() && *inclusive { floor } else { floor.checked_add(1)? })
+        if interval.lo.is_none() || interval.hi.is_none() {
+            u128::MAX
+        } else {
+            let lo = match &interval.lo {
+                None => None,
+                Some((bound, inclusive)) => {
+                    let floor = div_floor_rat(bound)?;
+                    Some(if bound.is_integer() && *inclusive { floor } else { floor.checked_add(1)? })
+                }
+            };
+            let hi = match &interval.hi {
+                None => None,
+                Some((bound, inclusive)) => {
+                    let floor = div_floor_rat(bound)?;
+                    Some(if bound.is_integer() && !inclusive { floor.checked_sub(1)? } else { floor })
+                }
+            };
+            match (lo, hi) {
+                (Some(lo), Some(hi)) if hi < lo => 0,
+                (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
+                _ => u128::MAX,
             }
-        };
-        let hi = match &interval.hi {
-            None => None,
-            Some((bound, inclusive)) => {
-                let floor = div_floor_rat(bound)?;
-                Some(if bound.is_integer() && !inclusive { floor.checked_sub(1)? } else { floor })
-            }
-        };
-        match (lo, hi) {
-            (Some(lo), Some(hi)) if hi < lo => 0,
-            (Some(lo), Some(hi)) => hi.abs_diff(lo).saturating_add(1),
-            _ => u128::MAX,
         }
     } else {
         match (&interval.lo, &interval.hi) {
@@ -4643,6 +4685,35 @@ pub(crate) fn bridge_exact_decimal_cell_cover(range: &str, heads: &[&str]) -> bo
 /// groups fail closed as undecided rather than silently omitting covers.
 const MAX_INTEGRAL_CELLS: usize = 512;
 
+/// Whether a synthesized internal `__dt__` name (cell or cover value) lies
+/// inside the decided fragment and classifies back to a concrete non-unknown
+/// range or non-opaque value.
+pub(crate) fn synthesized_name_valid(name: &str) -> bool {
+    if vocabulary::name_status(name).is_err() {
+        return false;
+    }
+    match classify_name(name) {
+        Some(DtEntry::Range(_, range)) => !matches!(range, DRange::Unknown),
+        Some(DtEntry::Value(_, value)) => !matches!(value, Val::Opaque(_)),
+        None => false,
+    }
+}
+
+/// Whether `name` classifies back cleanly inside the decided fragment as the
+/// exact integral segment `(lo, hi)`.
+fn integral_cell_denotes(name: &str, segment: (Option<i128>, Option<i128>)) -> bool {
+    if !synthesized_name_valid(name) {
+        return false;
+    }
+    match classify_name(name) {
+        Some(DtEntry::Range(_, range)) => integral_interval(&range) == Some(segment),
+        Some(DtEntry::Value(_, Val::Num(value))) => {
+            value.is_integer() && segment == (Some(value.num), Some(value.num))
+        }
+        _ => false,
+    }
+}
+
 /// Name of the integral cell `[lo, hi]` (`None` = unbounded).
 fn integral_cell_name(lo: Option<i128>, hi: Option<i128>) -> String {
     match (lo, hi) {
@@ -4782,6 +4853,16 @@ fn integral_cell_covers_checked(
                 .map(|(name, _)| (*name).clone())
                 .unwrap_or_else(|| integral_cell_name(segment.0, segment.1))
         }).collect();
+        // Post-construction round-trip invariant: every synthesized cell name
+        // must lie in the decided fragment and classify back to its exact segment;
+        // otherwise fail closed rather than emitting an unconstrained concept.
+        if !segments.iter().zip(&cell_names).all(|(segment, cell)| integral_cell_denotes(cell, *segment)) {
+            undecided.push((
+                "an integral cell that its name does not denote exactly",
+                format!("role group {group_idx}"),
+            ));
+            continue;
+        }
         for (name, range) in &ranges {
             let heads: Vec<String> = segments.iter().zip(&cell_names)
                 .filter(|(segment, _)| inside(segment, range))
@@ -4886,16 +4967,21 @@ fn integral_difference(
         match lo {
             None => {}
             Some(lo) => {
-                let gap_end = lo.checked_sub(1)?;
-                let gap_end = match outer.1 { Some(top) => gap_end.min(top), None => gap_end };
-                if cursor.is_none_or(|c| c <= gap_end) {
-                    push_range(cursor, Some(gap_end), &mut missing)?;
+                if cursor.is_none_or(|c| c < lo) {
+                    let gap_end = lo.checked_sub(1)?;
+                    let gap_end = match outer.1 { Some(top) => gap_end.min(top), None => gap_end };
+                    if cursor.is_none_or(|c| c <= gap_end) {
+                        push_range(cursor, Some(gap_end), &mut missing)?;
+                    }
                 }
             }
         }
         cursor = match hi {
             None => return Some(missing), // covered to +infinity
             Some(hi) => {
+                if outer.1.is_some_and(|top| hi >= top) {
+                    return Some(missing);
+                }
                 let next = hi.checked_add(1)?;
                 Some(match cursor { Some(c) => c.max(next), None => next })
             }
@@ -7048,6 +7134,80 @@ mod decimal_cell_cover_tests {
         assert_eq!(
             range_size(&wide_int),
             Some(200_000_000_000_000_000_000_000_000_000_000_000_001u128)
+        );
+    }
+
+    #[test]
+    fn i128_min_parsing_cell_roundtrip_and_capacity_are_exact() {
+        let _test_env = crate::test_env::read();
+        use super::*;
+        let min_s = i128::MIN.to_string();
+        let neg_max_s = (-i128::MAX).to_string();
+        let max_s = i128::MAX.to_string();
+        assert_eq!(parse_decimal(&min_s), Some(Rat::from_int(i128::MIN)));
+        assert_eq!(parse_decimal(&neg_max_s), Some(Rat::from_int(-i128::MAX)));
+        assert_eq!(parse_decimal(&max_s), Some(Rat::from_int(i128::MAX)));
+        assert_eq!(parse_decimal("170141183460469231731687303715884105728"), None);
+        assert_eq!(parse_decimal("-170141183460469231731687303715884105729"), None);
+        assert_eq!(parse_decimal("-0"), Some(Rat::from_int(0)));
+        assert_eq!(
+            parse_decimal("-17014118346046923173168730371588410572.8"),
+            Rat::new(-(1i128 << 126), 5)
+        );
+        assert_eq!(parse_rational_fraction(&format!("{min_s}/1")), Some(Rat::from_int(i128::MIN)));
+        assert_eq!(parse_rational_fraction(&format!("{min_s}/2")), Some(Rat::from_int(-(1i128 << 126))));
+        assert_eq!(parse_rational_fraction("170141183460469231731687303715884105728/1"), None);
+
+        // Integral cell at `None..=i128::MIN` round-trips cleanly inside the decided fragment.
+        let min_cell = integral_cell_name(None, Some(i128::MIN));
+        assert!(synthesized_name_valid(&min_cell));
+        assert!(integral_cell_denotes(&min_cell, (None, Some(i128::MIN))));
+        assert!(!integral_cell_denotes(&min_cell, (None, Some(-i128::MAX))));
+        assert!(!synthesized_name_valid(
+            "__dt__c__DatatypeRestriction(xsd:integer xsd:maxInclusive \"-170141183460469231731687303715884105729\"^^xsd:integer)"
+        ));
+
+        // `decimal_interval_capacity` at i128::MIN / i128::MAX boundaries.
+        let lt_min = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: None,
+            hi: Some((Rat::from_int(i128::MIN), false)),
+        };
+        assert_eq!(decimal_interval_capacity(&lt_min, &[]), Some((u128::MAX, 0)));
+        let gt_max = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: Some((Rat::from_int(i128::MAX), false)),
+            hi: None,
+        };
+        assert_eq!(decimal_interval_capacity(&gt_max, &[]), Some((u128::MAX, 0)));
+        let empty_max = DecimalInterval {
+            strata: STRATUM_INT,
+            lo: Some((Rat::from_int(i128::MAX), false)),
+            hi: Some((Rat::from_int(i128::MAX), true)),
+        };
+        assert_eq!(decimal_interval_capacity(&empty_max, &[]), Some((0, 0)));
+
+        // `integral_difference` handles exact i128::MIN / i128::MAX endpoints without spurious overflow.
+        assert_eq!(
+            integral_difference(
+                (Some(i128::MIN), Some(i128::MIN + 10)),
+                &[(Some(i128::MIN), Some(i128::MIN + 10))],
+                0,
+            ),
+            Some(vec![])
+        );
+        assert_eq!(
+            integral_difference(
+                (Some(i128::MAX - 10), Some(i128::MAX)),
+                &[(Some(i128::MAX - 10), Some(i128::MAX))],
+                0,
+            ),
+            Some(vec![])
+        );
+        // Unbounded below with cut at i128::MIN still detects missing (-inf, i128::MIN - 1].
+        assert_eq!(
+            integral_difference((None, Some(0)), &[(Some(i128::MIN), Some(0))], 0),
+            None
         );
     }
 }

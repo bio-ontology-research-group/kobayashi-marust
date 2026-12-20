@@ -2633,7 +2633,14 @@ fn ofn_to_clauses_representation_with(
                 .cloned()
                 .collect();
             for (_, heads) in &integral_covers {
-                atomic_names.extend(heads.iter().cloned());
+                for head in heads {
+                    if !datatypes::synthesized_name_valid(head) {
+                        *dropped_source_axioms
+                            .entry("data range outside the decided datatype fragment: a synthesized integral cell outside the decided fragment".to_string())
+                            .or_default() += 1;
+                    }
+                    atomic_names.insert(head.clone());
+                }
             }
             let mut cover_cap = (data_count_bound.min(MAX_COUNTED_COVER as u64) as usize).max(8);
             let mut beyond = datatypes::ranges_beyond_cover(&atomic_names, cover_cap, data_count_bound);
