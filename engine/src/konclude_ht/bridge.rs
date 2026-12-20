@@ -6052,6 +6052,310 @@ enum SourceEncoding {
     Unsupported,
 }
 
+/// Exact OWL 2 DL conjunction simplification valid in every polarity:
+///
+/// Inside `And(conjuncts)` (with nested `And`s flattened), for any
+/// non-universal role `r`:
+/// 1. If `r` is globally functional (`is_func(r)`), unqualified
+///    `AtMost(1, r, Top)` is tautological (`Top`) and dropped.
+/// 2. If `conjuncts` has `Exists(r, D)` or `AtLeast(n >= 1, r, D)` with
+///    `D != Top`, any unqualified `Exists(r, Top)` / `AtLeast(1, r, Top)` on
+///    `r` is redundant and dropped.
+/// 3. If `conjuncts` has at least one `Forall(r, C_i)` AND at least one
+///    `Exists(r, D_j)` / `AtLeast(1, r, D_j)` AND either `is_func(r)` or
+///    unqualified `AtMost(1, r, Top)` is present in `conjuncts`, then any
+///    element satisfying the conjunction has a unique `r`-successor that must
+///    satisfy every `D_j` and every `C_i` (and conversely any unique
+///    `r`-successor satisfying `⊓ D_j ⊓ ⊓ C_i` satisfies every `Exists(r, D_j)`
+///    and every `Forall(r, C_i)`). Fold all `Forall(r, C_i)` and all
+///    `Exists(r, D_j)` / `AtLeast(1, r, D_j)` on `r` into a single
+///    `Exists(r, mk_and(fillers))` (keeping `AtMost(1, r, Top)` when
+///    `!is_func(r)`).
+///
+/// Returns `None` when nothing in `concept` changes (zero allocation on the
+/// common path).
+fn simplify_exact_one_concept(
+    concept: &SourceConcept,
+    is_func: &impl Fn(&SourceRole) -> bool,
+) -> Option<SourceConcept> {
+    match concept {
+        SourceConcept::Name(_)
+        | SourceConcept::Top
+        | SourceConcept::Bottom
+        | SourceConcept::Nominal(_)
+        | SourceConcept::HasSelf(_) => None,
+        SourceConcept::Not(inner) => simplify_exact_one_concept(inner, is_func).map(|c| match c {
+            SourceConcept::Top => SourceConcept::Bottom,
+            SourceConcept::Bottom => SourceConcept::Top,
+            SourceConcept::Not(double) => *double,
+            other => SourceConcept::Not(Box::new(other)),
+        }),
+        SourceConcept::Exists(role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::Exists(role.clone(), Box::new(c))),
+        SourceConcept::Forall(role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::Forall(role.clone(), Box::new(c))),
+        SourceConcept::AtLeast(n, role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::AtLeast(*n, role.clone(), Box::new(c))),
+        SourceConcept::AtMost(n, role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::AtMost(*n, role.clone(), Box::new(c))),
+        SourceConcept::Or(operands) => {
+            let mut out: Option<BTreeSet<SourceConcept>> = None;
+            for (idx, op) in operands.iter().enumerate() {
+                if let Some(simp) = simplify_exact_one_concept(op, is_func) {
+                    let set = out.get_or_insert_with(|| {
+                        operands.iter().take(idx).cloned().collect()
+                    });
+                    set.insert(simp);
+                } else if let Some(set) = out.as_mut() {
+                    set.insert(op.clone());
+                }
+            }
+            out.map(crate::frontend::syntax::mk_or)
+        }
+        SourceConcept::And(operands) => {
+            fn push_flat(c: SourceConcept, out: &mut Vec<SourceConcept>, flattened: &mut bool) {
+                if let SourceConcept::And(inner) = c {
+                    *flattened = true;
+                    for item in inner {
+                        push_flat(item, out, flattened);
+                    }
+                } else {
+                    out.push(c);
+                }
+            }
+            // Zero-allocation read-only scan on the common path where no child
+            // simplifies, no nested `And` needs flattening, and none of the
+            // three exact-1 conjunction rules can fire.
+            let mut flat: Option<Vec<SourceConcept>> = None;
+            let mut changed = false;
+            let mut has_func_atmost1 = false;
+            let mut has_forall = false;
+            let mut has_exist1 = false;
+            let mut has_unqual_exist1 = false;
+            let mut has_non_top_exist = false;
+            for (idx, op) in operands.iter().enumerate() {
+                let simp = simplify_exact_one_concept(op, is_func);
+                if simp.is_some() || matches!(op, SourceConcept::And(_)) {
+                    changed = true;
+                    let vec = flat.get_or_insert_with(|| {
+                        let mut v = Vec::with_capacity(operands.len());
+                        for prev in operands.iter().take(idx) {
+                            push_flat(prev.clone(), &mut v, &mut changed);
+                        }
+                        v
+                    });
+                    if let Some(simp) = simp {
+                        push_flat(simp, vec, &mut changed);
+                    } else {
+                        push_flat(op.clone(), vec, &mut changed);
+                    }
+                } else if let Some(vec) = flat.as_mut() {
+                    vec.push(op.clone());
+                } else {
+                    match op {
+                        SourceConcept::AtMost(1, r, f)
+                            if !matches!(r, SourceRole::Universal)
+                                && matches!(f.as_ref(), SourceConcept::Top) =>
+                        {
+                            if is_func(r) {
+                                has_func_atmost1 = true;
+                            }
+                        }
+                        SourceConcept::Exists(r, f) if !matches!(r, SourceRole::Universal) => {
+                            has_exist1 = true;
+                            if matches!(f.as_ref(), SourceConcept::Top) {
+                                has_unqual_exist1 = true;
+                            } else {
+                                has_non_top_exist = true;
+                            }
+                        }
+                        SourceConcept::AtLeast(n, r, f)
+                            if *n >= 1 && !matches!(r, SourceRole::Universal) =>
+                        {
+                            if *n == 1 {
+                                has_exist1 = true;
+                                if matches!(f.as_ref(), SourceConcept::Top) {
+                                    has_unqual_exist1 = true;
+                                }
+                            }
+                            if !matches!(f.as_ref(), SourceConcept::Top) {
+                                has_non_top_exist = true;
+                            }
+                        }
+                        SourceConcept::Forall(r, _) if !matches!(r, SourceRole::Universal) => {
+                            has_forall = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if flat.is_none() {
+                let mut may_change = has_func_atmost1;
+                if !may_change && (has_unqual_exist1 && has_non_top_exist) {
+                    if operands.len() <= 32 {
+                        may_change = operands.iter().any(|op| {
+                            let role = match op {
+                                SourceConcept::Exists(r, f) | SourceConcept::AtLeast(1, r, f)
+                                    if !matches!(r, SourceRole::Universal)
+                                        && matches!(f.as_ref(), SourceConcept::Top) =>
+                                {
+                                    r
+                                }
+                                _ => return false,
+                            };
+                            operands.iter().any(|other| match other {
+                                SourceConcept::Exists(r2, f2) => {
+                                    r2 == role && !matches!(f2.as_ref(), SourceConcept::Top)
+                                }
+                                SourceConcept::AtLeast(n2, r2, f2) => {
+                                    *n2 >= 1
+                                        && r2 == role
+                                        && !matches!(f2.as_ref(), SourceConcept::Top)
+                                }
+                                _ => false,
+                            })
+                        });
+                    } else {
+                        may_change = true;
+                    }
+                }
+                if !may_change && (has_forall && has_exist1) {
+                    if operands.len() <= 32 {
+                        may_change = operands.iter().any(|op| {
+                            let SourceConcept::Forall(role, _) = op else {
+                                return false;
+                            };
+                            if matches!(role, SourceRole::Universal) {
+                                return false;
+                            }
+                            let has_ex = operands.iter().any(|other| match other {
+                                SourceConcept::Exists(r2, _) => r2 == role,
+                                SourceConcept::AtLeast(1, r2, _) => r2 == role,
+                                _ => false,
+                            });
+                            if !has_ex {
+                                return false;
+                            }
+                            is_func(role)
+                                || operands.iter().any(|other| {
+                                    matches!(
+                                        other,
+                                        SourceConcept::AtMost(1, r2, f2)
+                                            if r2 == role && matches!(f2.as_ref(), SourceConcept::Top)
+                                    )
+                                })
+                        });
+                    } else {
+                        may_change = true;
+                    }
+                }
+                if !may_change {
+                    return None;
+                }
+                flat = Some(operands.iter().cloned().collect());
+            }
+            let flat = flat.unwrap();
+            let mut roles_atmost1_top: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_exist1: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_non_top_exist: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_forall: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_unqual_exist1: BTreeSet<&SourceRole> = BTreeSet::new();
+            for item in &flat {
+                match item {
+                    SourceConcept::AtMost(1, r, f)
+                        if !matches!(r, SourceRole::Universal)
+                            && matches!(f.as_ref(), SourceConcept::Top) =>
+                    {
+                        roles_atmost1_top.insert(r);
+                    }
+                    SourceConcept::Exists(r, f) if !matches!(r, SourceRole::Universal) => {
+                        roles_exist1.insert(r);
+                        if matches!(f.as_ref(), SourceConcept::Top) {
+                            roles_unqual_exist1.insert(r);
+                        } else {
+                            roles_non_top_exist.insert(r);
+                        }
+                    }
+                    SourceConcept::AtLeast(n, r, f)
+                        if *n >= 1 && !matches!(r, SourceRole::Universal) =>
+                    {
+                        if *n == 1 {
+                            roles_exist1.insert(r);
+                            if matches!(f.as_ref(), SourceConcept::Top) {
+                                roles_unqual_exist1.insert(r);
+                            }
+                        }
+                        if !matches!(f.as_ref(), SourceConcept::Top) {
+                            roles_non_top_exist.insert(r);
+                        }
+                    }
+                    SourceConcept::Forall(r, _) if !matches!(r, SourceRole::Universal) => {
+                        roles_forall.insert(r);
+                    }
+                    _ => {}
+                }
+            }
+            let fold_roles: BTreeSet<SourceRole> = roles_forall
+                .iter()
+                .filter(|&&r| {
+                    roles_exist1.contains(r) && (is_func(r) || roles_atmost1_top.contains(r))
+                })
+                .map(|&r| r.clone())
+                .collect();
+            let drop_func_atmost1: BTreeSet<SourceRole> = roles_atmost1_top
+                .iter()
+                .filter(|&&r| is_func(r))
+                .map(|&r| r.clone())
+                .collect();
+            let drop_unqual_roles: BTreeSet<SourceRole> = roles_unqual_exist1
+                .iter()
+                .filter(|&&r| roles_non_top_exist.contains(r))
+                .map(|&r| r.clone())
+                .collect();
+
+            if !changed
+                && fold_roles.is_empty()
+                && drop_func_atmost1.is_empty()
+                && drop_unqual_roles.is_empty()
+            {
+                return None;
+            }
+            let mut folded_fillers: std::collections::BTreeMap<SourceRole, Vec<SourceConcept>> =
+                std::collections::BTreeMap::new();
+            let mut result: Vec<SourceConcept> = Vec::with_capacity(flat.len());
+            for item in flat {
+                match item {
+                    SourceConcept::Forall(r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::Exists(r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::AtLeast(1, r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::AtMost(1, r, f)
+                        if drop_func_atmost1.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    SourceConcept::Exists(r, f)
+                        if drop_unqual_roles.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    SourceConcept::AtLeast(1, r, f)
+                        if drop_unqual_roles.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    other => result.push(other),
+                }
+            }
+            for (r, fillers) in folded_fillers {
+                let combined = crate::frontend::syntax::mk_and(fillers);
+                let combined = simplify_exact_one_concept(&combined, is_func).unwrap_or(combined);
+                result.push(SourceConcept::Exists(r, Box::new(combined)));
+            }
+            Some(crate::frontend::syntax::mk_and(result))
+        }
+    }
+}
+
 /// Port of `CConcreteOntologyUpdateBuilder::buildConceptSubClassInclusion`.
 /// Atomic left sides become native `CCSUB` unfoldings; only a structural left
 /// side reaches the binary GCI absorber. Domain/range-shaped inclusions are
@@ -7089,12 +7393,186 @@ fn native_nominal_metadata_covered(tin: &TInput, source_mode: bool) -> bool {
     })
 }
 
+/// Functional/inverse-functional role sets and exact-1 simplified source
+/// axioms/ABox assertions computed once per `TInput` and reused across every
+/// `bridge_tinput` build (main environment, saturation, disjunct-choice
+/// passes, and retries).
+struct PrecomputedExactOne {
+    functional_roles: BTreeSet<usize>,
+    inverse_functional_roles: BTreeSet<usize>,
+    axioms: Option<Vec<crate::json_io::SourceAxiomMeta>>,
+    abox_assertions: Option<Vec<Option<Vec<SourceConcept>>>>,
+}
+
+fn is_functional_role_clause(cl: &HtClause) -> Option<usize> {
+    if cl.body.len() != 2 || cl.head.len() != 1 {
+        return None;
+    }
+    let (b0, b1) = (&cl.body[0], &cl.body[1]);
+    if let (
+        HAtom::Role {
+            r: r0,
+            s: s0,
+            t: t0,
+        },
+        HAtom::Role {
+            r: r1,
+            s: s1,
+            t: t1,
+        },
+        HAtom::Eq { s: es, t: et },
+    ) = (b0, b1, &cl.head[0])
+    {
+        if r0 == r1 && s0 == s1 && t0 != t1 {
+            let (a, b) = (*t0.min(t1), *t0.max(t1));
+            let (ea, eb) = (*es.min(et), *es.max(et));
+            if (a, b) == (ea, eb) && *s0 != a && *s0 != b {
+                return Some(*r0);
+            }
+        }
+    }
+    None
+}
+
+fn is_inverse_functional_role_clause(cl: &HtClause) -> Option<usize> {
+    if cl.body.len() != 2 || cl.head.len() != 1 {
+        return None;
+    }
+    let (b0, b1) = (&cl.body[0], &cl.body[1]);
+    if let (
+        HAtom::Role {
+            r: r0,
+            s: s0,
+            t: t0,
+        },
+        HAtom::Role {
+            r: r1,
+            s: s1,
+            t: t1,
+        },
+        HAtom::Eq { s: es, t: et },
+    ) = (b0, b1, &cl.head[0])
+    {
+        if r0 == r1 && t0 == t1 && s0 != s1 {
+            let (a, b) = (*s0.min(s1), *s0.max(s1));
+            let (ea, eb) = (*es.min(et), *es.max(et));
+            if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
+                return Some(*r0);
+            }
+        }
+    }
+    None
+}
+
+impl PrecomputedExactOne {
+    fn compute(tin: &TInput, source_mode: bool) -> Self {
+        let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
+        let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
+        for cl in &tin.clauses {
+            if let Some(r) = is_functional_role_clause(cl) {
+                functional_roles.insert(r);
+            } else if let Some(r) = is_inverse_functional_role_clause(cl) {
+                inverse_functional_roles.insert(r);
+            }
+        }
+        if !source_mode || std::env::var_os("KM_BRIDGE_NO_EXACT_ONE_SIMPLIFY").is_some() {
+            return Self {
+                functional_roles,
+                inverse_functional_roles,
+                axioms: None,
+                abox_assertions: None,
+            };
+        }
+        let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
+        let func_role_names: crate::fxhash::FxHashSet<&str> = functional_roles
+            .iter()
+            .filter_map(|&idx| tin.roles.get(idx).map(String::as_str))
+            .collect();
+        let inv_func_role_names: crate::fxhash::FxHashSet<&str> = if set_inv_func_flags {
+            inverse_functional_roles
+                .iter()
+                .filter_map(|&idx| tin.roles.get(idx).map(String::as_str))
+                .collect()
+        } else {
+            Default::default()
+        };
+        let is_globally_functional = |role: &SourceRole| -> bool {
+            match role {
+                SourceRole::Name(name) => {
+                    !func_role_names.is_empty() && func_role_names.contains(name.as_str())
+                }
+                SourceRole::Inverse(name) => {
+                    !inv_func_role_names.is_empty() && inv_func_role_names.contains(name.as_str())
+                }
+                SourceRole::Universal => false,
+            }
+        };
+        let mut simplified_axioms: Option<Vec<crate::json_io::SourceAxiomMeta>> = None;
+        for (idx, axiom) in tin.source_axioms.iter().enumerate() {
+            let nl = simplify_exact_one_concept(&axiom.left, &is_globally_functional);
+            let nr = simplify_exact_one_concept(&axiom.right, &is_globally_functional);
+            if nl.is_some() || nr.is_some() {
+                let out = simplified_axioms.get_or_insert_with(|| {
+                    let mut v = Vec::with_capacity(tin.source_axioms.len());
+                    v.extend_from_slice(&tin.source_axioms[..idx]);
+                    v
+                });
+                out.push(crate::json_io::SourceAxiomMeta {
+                    kind: axiom.kind,
+                    left: nl.unwrap_or_else(|| axiom.left.clone()),
+                    right: nr.unwrap_or_else(|| axiom.right.clone()),
+                });
+            } else if let Some(out) = simplified_axioms.as_mut() {
+                out.push(axiom.clone());
+            }
+        }
+        let mut simplified_abox: Option<Vec<Option<Vec<SourceConcept>>>> = None;
+        for (ind_idx, entry) in tin.nominal_abox.individuals.iter().enumerate() {
+            let mut ind_vec: Option<Vec<SourceConcept>> = None;
+            for (a_idx, assertion) in entry.assertions.iter().enumerate() {
+                if let Some(simp) =
+                    simplify_exact_one_concept(assertion, &is_globally_functional)
+                {
+                    let out = ind_vec.get_or_insert_with(|| {
+                        let mut v = Vec::with_capacity(entry.assertions.len());
+                        v.extend_from_slice(&entry.assertions[..a_idx]);
+                        v
+                    });
+                    out.push(simp);
+                } else if let Some(out) = ind_vec.as_mut() {
+                    out.push(assertion.clone());
+                }
+            }
+            if let Some(v) = ind_vec {
+                let all = simplified_abox
+                    .get_or_insert_with(|| vec![None; tin.nominal_abox.individuals.len()]);
+                all[ind_idx] = Some(v);
+            }
+        }
+        Self {
+            functional_roles,
+            inverse_functional_roles,
+            axioms: simplified_axioms,
+            abox_assertions: simplified_abox,
+        }
+    }
+}
+
 /// Environment-independent terminology builder used by focused absorber
 /// tests. Production continues to select the same option in [`bridge_tinput`].
 fn bridge_tinput_with_trigger_absorption(
     ctx: &mut CalculationAlgorithmContextBase,
     tin: &TInput,
     trigger_absorb: bool,
+) -> Bridged {
+    bridge_tinput_with_trigger_absorption_precomputed(ctx, tin, trigger_absorb, None)
+}
+
+fn bridge_tinput_with_trigger_absorption_precomputed(
+    ctx: &mut CalculationAlgorithmContextBase,
+    tin: &TInput,
+    trigger_absorb: bool,
+    precomputed: Option<&PrecomputedExactOne>,
 ) -> Bridged {
     let source_mode = trigger_absorb
         && !tin.source_axioms.is_empty()
@@ -7801,81 +8279,22 @@ fn bridge_tinput_with_trigger_absorption(
 
     // ---- pass 2: functional roles `R(0,1) ∧ R(0,2) → eq(1,2)` --------------
     // The clausal form of `⊤ ⊑ ≤1 R.⊤` (a functional property / global at-most
-    // 1). Detected here and later encoded as a `CCATMOST(R, 1)` on TOP so
-    // every node enforces ≤1 R-successor through the ported merge rule
-    // (`ht_apply_atmost_merge`). The clause itself is then consumed (not
-    // unsupported).
-    let is_functional = |cl: &HtClause| -> Option<usize> {
-        if cl.body.len() != 2 || cl.head.len() != 1 {
-            return None;
+    // 1). Detected here (or reused from `precomputed`) and later encoded as a
+    // `CCATMOST(R, 1)` on TOP so every node enforces ≤1 R-successor through
+    // the ported merge rule (`ht_apply_atmost_merge`). The clause itself is
+    // then consumed (not unsupported).
+    let owned_precomputed;
+    let precomputed = match precomputed {
+        Some(pre) => pre,
+        None => {
+            owned_precomputed = PrecomputedExactOne::compute(tin, source_mode);
+            &owned_precomputed
         }
-        let (b0, b1) = (&cl.body[0], &cl.body[1]);
-        if let (
-            HAtom::Role {
-                r: r0,
-                s: s0,
-                t: t0,
-            },
-            HAtom::Role {
-                r: r1,
-                s: s1,
-                t: t1,
-            },
-            HAtom::Eq { s: es, t: et },
-        ) = (b0, b1, &cl.head[0])
-        {
-            // same role, shared source 0, distinct targets, head equates them.
-            if r0 == r1 && s0 == s1 && t0 != t1 {
-                let (a, b) = (*t0.min(t1), *t0.max(t1));
-                let (ea, eb) = (*es.min(et), *es.max(et));
-                if (a, b) == (ea, eb) && *s0 != a && *s0 != b {
-                    return Some(*r0);
-                }
-            }
-        }
-        None
     };
-    let is_inverse_functional = |cl: &HtClause| -> Option<usize> {
-        if cl.body.len() != 2 || cl.head.len() != 1 {
-            return None;
-        }
-        let (b0, b1) = (&cl.body[0], &cl.body[1]);
-        if let (
-            HAtom::Role {
-                r: r0,
-                s: s0,
-                t: t0,
-            },
-            HAtom::Role {
-                r: r1,
-                s: s1,
-                t: t1,
-            },
-            HAtom::Eq { s: es, t: et },
-        ) = (b0, b1, &cl.head[0])
-        {
-            // same role, shared target, distinct sources, head equates them.
-            if r0 == r1 && t0 == t1 && s0 != s1 {
-                let (a, b) = (*s0.min(s1), *s0.max(s1));
-                let (ea, eb) = (*es.min(et), *es.max(et));
-                if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
-                    return Some(*r0);
-                }
-            }
-        }
-        None
-    };
-    let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
-    let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
-    for cl in &tin.clauses {
-        if let Some(r) = is_functional(cl) {
-            functional_roles.insert(r);
-        } else if let Some(r) = is_inverse_functional(cl) {
-            inverse_functional_roles.insert(r);
-        }
-    }
+    let functional_roles = &precomputed.functional_roles;
+    let inverse_functional_roles = &precomputed.inverse_functional_roles;
     let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
-    for &role in &functional_roles {
+    for &role in functional_roles {
         b.ctx
             .ontology_arenas_mut()
             .role_mut(roles[role])
@@ -7888,7 +8307,7 @@ fn bridge_tinput_with_trigger_absorption(
         }
     }
     if set_inv_func_flags {
-        for &role in &inverse_functional_roles {
+        for &role in inverse_functional_roles {
             b.ctx
                 .ontology_arenas_mut()
                 .role_mut(roles[role])
@@ -7922,6 +8341,8 @@ fn bridge_tinput_with_trigger_absorption(
             .enumerate()
             .map(|(i, name)| (name.as_str(), i))
             .collect();
+        let source_axioms: &[crate::json_io::SourceAxiomMeta] =
+            precomputed.axioms.as_deref().unwrap_or(&tin.source_axioms);
         let mut concept_cache = HashMap::default();
         let mut direct = 0usize;
         let mut role_links = 0usize;
@@ -7944,7 +8365,7 @@ fn bridge_tinput_with_trigger_absorption(
         // inclusions) contains `A -> D`, which entails `A -> C`. Which names
         // are relaxed is a speed decision only; see `relaxed_names`.
         let mut unique_equivalence_defs: HashMap<&str, &SourceConcept> = HashMap::default();
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             if axiom.kind == crate::json_io::SourceAxiomKind::Equivalent {
                 for (named_side, def_side) in
                     [(&axiom.left, &axiom.right), (&axiom.right, &axiom.left)]
@@ -7973,7 +8394,7 @@ fn bridge_tinput_with_trigger_absorption(
             };
             right == def || matches!(def, SourceConcept::And(conjuncts) if conjuncts.contains(right))
         };
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             match axiom.kind {
                 crate::json_io::SourceAxiomKind::SubClass => {
                     if let SourceConcept::Name(name) = &axiom.left {
@@ -7993,7 +8414,7 @@ fn bridge_tinput_with_trigger_absorption(
             }
         }
         let mut relaxed_names: crate::fxhash::FxHashSet<&str> = Default::default();
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                 if let SourceConcept::Name(name) = &axiom.left {
                     if !forced_subclass_names.contains(name.as_str()) {
@@ -8008,7 +8429,7 @@ fn bridge_tinput_with_trigger_absorption(
             let mut non_triggerable: crate::fxhash::FxHashSet<&str> = Default::default();
             loop {
                 let before = non_triggerable.len();
-                for axiom in &tin.source_axioms {
+                for axiom in source_axioms {
                     if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                         continue;
                     }
@@ -8051,7 +8472,7 @@ fn bridge_tinput_with_trigger_absorption(
             // conditions for measurement and differential testing.
             let any_told = std::env::var_os("KM_BRIDGE_RELAX_ANY_TOLD_SUPERCLASS").is_some();
             let mut complex_told: crate::fxhash::FxHashSet<&str> = Default::default();
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                     if let SourceConcept::Name(name) = &axiom.left {
                         if !matches!(axiom.right, SourceConcept::Name(_)) {
@@ -8085,7 +8506,7 @@ fn bridge_tinput_with_trigger_absorption(
                                 .get(name)
                                 .is_some_and(|def| requires_two_successors(def, true))))
             });
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                     if let SourceConcept::Name(name) = &axiom.left {
                         if !relaxed_names.contains(name.as_str()) {
@@ -8125,7 +8546,7 @@ fn bridge_tinput_with_trigger_absorption(
             // the other side, so iterate to a fixpoint.
             loop {
                 let mut definition_edges: HashMap<&str, Vec<&str>> = HashMap::default();
-                for axiom in &tin.source_axioms {
+                for axiom in source_axioms {
                     if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                         continue;
                     }
@@ -8253,7 +8674,7 @@ fn bridge_tinput_with_trigger_absorption(
         let mut non_triggerable_hosts: crate::fxhash::FxHashSet<&str> = Default::default();
         loop {
             let before = non_triggerable_hosts.len();
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                     continue;
                 }
@@ -8281,7 +8702,7 @@ fn bridge_tinput_with_trigger_absorption(
         }
         let mut first_mention: HashMap<&str, usize> = HashMap::default();
         if !non_triggerable_hosts.is_empty() {
-            for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+            for (axiom_index, axiom) in source_axioms.iter().enumerate() {
                 let mut names = Vec::new();
                 collect_source_names(&axiom.left, &mut names);
                 collect_source_names(&axiom.right, &mut names);
@@ -8293,7 +8714,7 @@ fn bridge_tinput_with_trigger_absorption(
         let mut preinstalled_cceq: HashMap<usize, (ConceptId, &SourceConcept, &str)> =
             HashMap::default();
         if !non_triggerable_hosts.is_empty() {
-            for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+            for (axiom_index, axiom) in source_axioms.iter().enumerate() {
                 if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                     continue;
                 }
@@ -8337,7 +8758,7 @@ fn bridge_tinput_with_trigger_absorption(
                 }
             }
         }
-        for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+        for (axiom_index, axiom) in source_axioms.iter().enumerate() {
             match axiom.kind {
                 crate::json_io::SourceAxiomKind::SubClass => {
                     // A relaxed name that is still unforced after the cycle
@@ -8511,13 +8932,20 @@ fn bridge_tinput_with_trigger_absorption(
             }
         }
         if native_nominal_covered {
-            for (entry, seed) in tin
+            for (ind_idx, (entry, seed)) in tin
                 .nominal_abox
                 .individuals
                 .iter()
                 .zip(nominal_seeds.iter_mut())
+                .enumerate()
             {
-                for assertion in &entry.assertions {
+                let assertions: &[SourceConcept] = precomputed
+                    .abox_assertions
+                    .as_ref()
+                    .and_then(|v| v.get(ind_idx))
+                    .and_then(|opt| opt.as_deref())
+                    .unwrap_or(&entry.assertions);
+                for assertion in assertions {
                     let Some((concept, negated)) = build_source_concept(
                         &mut b,
                         assertion,
@@ -8831,7 +9259,7 @@ fn bridge_tinput_with_trigger_absorption(
             continue;
         }
         // functional clauses were consumed by pass 2
-        if is_functional(cl).is_some() {
+        if is_functional_role_clause(cl).is_some() {
             continue;
         }
         // An exact positive unit constraint proves that its named concept is
@@ -11459,6 +11887,19 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     CalculationAlgorithmContextBase,
     Bridged,
 ) {
+    fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, initialize_nominals, None)
+}
+
+fn fresh_bridge_env_with_trigger_absorption_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    initialize_nominals: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> (
+    CompletionTaskHandleAlgorithm,
+    CalculationAlgorithmContextBase,
+    Bridged,
+) {
     use super::completion::strategy::ConceptProcessingPriorityStrategy;
     let mut algo = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut algo);
@@ -11475,7 +11916,8 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         ctx.ontology_arenas_mut().alloc_concept(c)
     };
     ctx.processing_data_box_mut().ontology_top_concept = top;
-    let mut bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
+    let mut bridged =
+        bridge_tinput_with_trigger_absorption_precomputed(&mut ctx, tin, trigger_absorb, precomputed);
     algo.set_singleton_concepts(bridged.singleton_concepts.clone());
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
@@ -17495,6 +17937,15 @@ fn bridged_saturate_with_trigger_absorption(
     // The caller has decided the ABox apart (`Bridged::abox_elided`).
     abox_decided: bool,
 ) -> Option<SaturationOutcome> {
+    bridged_saturate_with_trigger_absorption_precomputed(tin, trigger_absorb, abox_decided, None)
+}
+
+fn bridged_saturate_with_trigger_absorption_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    abox_decided: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> Option<SaturationOutcome> {
     // This private entry point is also used by classification's pre-pass.
     // Recheck the shared fence before building or extracting any certificate.
     if !bridge_input_guard(tin) {
@@ -17513,7 +17964,7 @@ fn bridged_saturate_with_trigger_absorption(
         return None;
     }
     let (_completion_algo, mut ctx, mut bridged) =
-        fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+        fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, true, precomputed);
     if abox_decided {
         bridged.abox_elided = true;
     }
@@ -17621,6 +18072,17 @@ fn refine_outcome_with_disjunct_choices(
     outcome: &mut SaturationOutcome,
     progress: bool,
 ) -> Option<DisjunctChoiceBounds> {
+    refine_outcome_with_disjunct_choices_precomputed(tin, trigger_absorb, bridged, outcome, progress, None)
+}
+
+fn refine_outcome_with_disjunct_choices_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    bridged: &Bridged,
+    outcome: &mut SaturationOutcome,
+    progress: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> Option<DisjunctChoiceBounds> {
     if !disjunct_choice_enabled(bridged) || outcome.sat_verdict.iter().all(Option::is_some) {
         return None;
     }
@@ -17655,6 +18117,7 @@ fn refine_outcome_with_disjunct_choices(
             policy == "last",
             policy == "mixed",
             progress,
+            precomputed,
         );
         bounds.refute.clear();
         // A first pass that never chose is an ordinary saturation: there is
@@ -17739,11 +18202,12 @@ impl DisjunctChoiceBounds {
         pick_last: bool,
         mixed: bool,
         progress: bool,
+        precomputed: Option<&PrecomputedExactOne>,
     ) -> Option<u64> {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
         let started = std::time::Instant::now();
         let (_algo, mut ctx, mut choice_bridged) =
-            fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+            fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, false, precomputed);
         if abox_elided {
             choice_bridged.abox_elided = true;
         }
@@ -19527,8 +19991,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // O(TBox) rebuild per subject AND per pairwise probe.
     let t_env = std::time::Instant::now();
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-    let (mut algo, mut ctx, mut bridged) =
-        fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+    let precomputed_exact_one = PrecomputedExactOne::compute(tin, source_mode);
+    let (mut algo, mut ctx, mut bridged) = fresh_bridge_env_with_trigger_absorption_precomputed(
+        tin,
+        trigger_absorb,
+        false,
+        Some(&precomputed_exact_one),
+    );
     let preserve_cow = (bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none())
         || std::env::var_os("KM_HT_COW").is_some()
         || std::env::var_os("KM_TRIGGER_ABSORB").is_some();
@@ -20413,8 +20882,20 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         // all that is needed, and the probes run without the saturation
         // graph, as they do without `use_satcache`; otherwise the ordinary
         // pass below runs again in the environment of the probes.
-        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption(tin, trigger_absorb, bridged.abox_elided) {
-            let bounds = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut ordinary, progress);
+        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption_precomputed(
+            tin,
+            trigger_absorb,
+            bridged.abox_elided,
+            Some(&precomputed_exact_one),
+        ) {
+            let bounds = refine_outcome_with_disjunct_choices_precomputed(
+                tin,
+                trigger_absorb,
+                &bridged,
+                &mut ordinary,
+                progress,
+                Some(&precomputed_exact_one),
+            );
             let open = pending.iter().filter(|&&s| s < n_named && !ordinary.label_certified(s)).count();
             let probes_alone = std::env::var("KM_BRIDGE_RESIDUE_PROBES_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16usize);
             if open <= probes_alone {
@@ -20469,7 +20950,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             extracted
         } else {
-            bridged_saturate_with_trigger_absorption(tin, trigger_absorb, false)
+            bridged_saturate_with_trigger_absorption_precomputed(
+                tin,
+                trigger_absorb,
+                false,
+                Some(&precomputed_exact_one),
+            )
         };
         if let Some(mut outcome) = outcome {
             if saturation_complete {
@@ -20478,7 +20964,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 } else if bridged.named.len() <= disjunct_choice_prepass_threshold()
                     || outcome.nodes <= disjunct_choice_prepass_threshold()
                 {
-                    let _ = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut outcome, progress);
+                    let _ = refine_outcome_with_disjunct_choices_precomputed(
+                        tin,
+                        trigger_absorb,
+                        &bridged,
+                        &mut outcome,
+                        progress,
+                        Some(&precomputed_exact_one),
+                    );
                 }
             }
             if native_saturation_ran {
@@ -21142,7 +21635,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 }
             } else if fresh_env {
                 let budget = algo.probe_budget;
-                let (a2, c2, _b2) = fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                let (a2, c2, _b2) = fresh_bridge_env_with_trigger_absorption_precomputed(
+                    tin,
+                    trigger_absorb,
+                    true,
+                    Some(&precomputed_exact_one),
+                );
                 *algo = a2;
                 *ctx = c2;
                 algo.probe_budget = budget;
@@ -22611,7 +23109,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             if !export_active {
                 drop((algo, ctx, bridged));
                 let (mut top_algo, mut top_ctx, top_bridged) =
-                    fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                    fresh_bridge_env_with_trigger_absorption_precomputed(
+                        tin,
+                        trigger_absorb,
+                        true,
+                        Some(&precomputed_exact_one),
+                    );
                 top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
                 configure_production_search(&mut top_algo);
                 let mut next_id = 1_000i64;
@@ -22638,7 +23141,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 return Some(out);
             }
             let (mut top_algo, mut top_ctx, top_bridged) =
-                fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                fresh_bridge_env_with_trigger_absorption_precomputed(
+                    tin,
+                    trigger_absorb,
+                    true,
+                    Some(&precomputed_exact_one),
+                );
             top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
             configure_production_search(&mut top_algo);
             let mut next_id = 1_000i64;

@@ -490,3 +490,175 @@ Ontology(
         assert_eq!(sym.status.code(), Some(3));
     }
 }
+
+/// OM witness: combining `ObjectAllValuesFrom(r, D)` with `ObjectExactCardinality(1, r)`
+/// inside `EquivalentClasses` folds cleanly to `ObjectSomeValuesFrom(r, D)` (plus
+/// `ObjectMaxCardinality(1, r)` when `r` is not globally functional). Both
+/// functional and non-functional directions must preserve exact semantics.
+#[test]
+fn om_witness_exact_one_forall_functional_and_non_functional() {
+    let source = r#"Prefix(:=<http://example.org/om#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:Unit))
+    Declaration(Class(:BaseUnit))
+    Declaration(Class(:PrefixedUnit))
+    Declaration(Class(:DivUnit))
+    Declaration(Class(:SubFunc))
+    Declaration(Class(:OneDenom))
+    Declaration(Class(:TwoDenom))
+    Declaration(ObjectProperty(:hasUnit))
+    Declaration(ObjectProperty(:hasDenom))
+    Declaration(NamedIndividual(:m))
+    FunctionalObjectProperty(:hasUnit)
+    ClassAssertion(:BaseUnit :m)
+    EquivalentClasses(:PrefixedUnit ObjectIntersectionOf(
+        :Unit
+        ObjectAllValuesFrom(:hasUnit :BaseUnit)
+        ObjectExactCardinality(1 :hasUnit)))
+    EquivalentClasses(:DivUnit ObjectIntersectionOf(
+        :Unit
+        ObjectAllValuesFrom(:hasDenom :BaseUnit)
+        ObjectExactCardinality(1 :hasDenom)))
+    SubClassOf(:SubFunc ObjectIntersectionOf(:Unit ObjectHasValue(:hasUnit :m)))
+    SubClassOf(:OneDenom ObjectIntersectionOf(
+        :Unit
+        ObjectSomeValuesFrom(:hasDenom :BaseUnit)
+        ObjectMaxCardinality(1 :hasDenom)))
+    SubClassOf(:TwoDenom ObjectIntersectionOf(
+        :Unit
+        ObjectMinCardinality(2 :hasDenom :BaseUnit)))
+)"#;
+    let out = classify_auto(source, &[]);
+    assert!(
+        out.status.success(),
+        "OM witness failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    assert!(unsat_set(&v).is_empty(), "all classes satisfiable: {v}");
+    let subs = sub_set(&v);
+    assert!(
+        subs.contains(&(":SubFunc".into(), ":PrefixedUnit".into())),
+        "functional hasUnit + BaseUnit witness must imply PrefixedUnit: {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":OneDenom".into(), ":DivUnit".into())),
+        "non-functional =1 hasDenom.BaseUnit must imply DivUnit: {subs:?}"
+    );
+    assert!(
+        !subs.contains(&(":TwoDenom".into(), ":DivUnit".into())),
+        "non-functional >=2 hasDenom.BaseUnit must NOT imply DivUnit: {subs:?}"
+    );
+}
+
+/// Soundness traps for exact-one conjunction folding:
+/// 1. Qualified `ObjectMaxCardinality(1, r, Q)` MUST NOT fold `Forall(r, D)`.
+/// 2. `Forall(r, D) ⊓ AtMost(1, r)` without an existential MUST still admit
+///    individuals with 0 `r`-successors.
+/// 3. `InverseFunctionalObjectProperty(inv)` with `ObjectInverseOf(inv)` folds
+///    exact-one universal conjunctions soundly in both polarities.
+#[test]
+fn om_exact_one_soundness_traps_qualified_atmost_and_zero_successors() {
+    let source = r#"Prefix(:=<http://example.org/omtrap#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+    Declaration(Class(:D))
+    Declaration(Class(:Q))
+    Declaration(Class(:QualDef))
+    Declaration(Class(:Mixed))
+    Declaration(Class(:AtMostDef))
+    Declaration(Class(:ZeroSucc))
+    Declaration(Class(:InvDef))
+    Declaration(Class(:InvSub))
+    Declaration(ObjectProperty(:r))
+    Declaration(ObjectProperty(:inv))
+    InverseFunctionalObjectProperty(:inv)
+    EquivalentClasses(:QualDef ObjectIntersectionOf(
+        ObjectAllValuesFrom(:r :D)
+        ObjectSomeValuesFrom(:r :Q)
+        ObjectMaxCardinality(1 :r :Q)))
+    SubClassOf(:Mixed ObjectIntersectionOf(
+        ObjectSomeValuesFrom(:r ObjectIntersectionOf(:Q :D))
+        ObjectSomeValuesFrom(:r ObjectIntersectionOf(ObjectComplementOf(:Q) ObjectComplementOf(:D)))
+        ObjectMaxCardinality(1 :r :Q)))
+    EquivalentClasses(:AtMostDef ObjectIntersectionOf(
+        ObjectAllValuesFrom(:r :D)
+        ObjectMaxCardinality(1 :r)))
+    SubClassOf(:ZeroSucc ObjectMaxCardinality(0 :r))
+    EquivalentClasses(:InvDef ObjectIntersectionOf(
+        ObjectAllValuesFrom(ObjectInverseOf(:inv) :D)
+        ObjectExactCardinality(1 ObjectInverseOf(:inv))))
+    SubClassOf(:InvSub ObjectSomeValuesFrom(ObjectInverseOf(:inv) :D))
+)"#;
+    let out = classify_auto(source, &[]);
+    assert!(
+        out.status.success(),
+        "OM soundness traps failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    assert!(unsat_set(&v).is_empty(), "all trap classes satisfiable: {v}");
+    let subs = sub_set(&v);
+    assert!(
+        !subs.contains(&(":Mixed".into(), ":QualDef".into())),
+        "qualified <=1 r.Q must NOT fold Forall(r, D): {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":ZeroSucc".into(), ":AtMostDef".into())),
+        "Forall(r, D) and <=1 r without Exists must still subsume 0-successor class: {subs:?}"
+    );
+    assert!(
+        subs.contains(&(":InvSub".into(), ":InvDef".into())),
+        "InverseFunctional(inv) makes ObjectInverseOf(inv) functional: {subs:?}"
+    );
+}
+
+/// Functional and non-functional `DataProperty` with `DataAllValuesFrom` and
+/// `DataExactCardinality(1)` preserves exact entailments and counterexamples.
+#[test]
+fn om_exact_one_data_property_functional_and_non_functional() {
+    let source = r#"Prefix(:=<http://example.org/omdata#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+    Declaration(Class(:Measure))
+    Declaration(Class(:FactorDouble))
+    Declaration(Class(:SubDouble))
+    Declaration(Class(:MultiTag))
+    Declaration(Class(:SingleTag))
+    Declaration(DataProperty(:hasFactor))
+    Declaration(DataProperty(:hasTag))
+    FunctionalDataProperty(:hasFactor)
+    EquivalentClasses(:FactorDouble ObjectIntersectionOf(
+        :Measure
+        DataAllValuesFrom(:hasFactor xsd:double)
+        DataExactCardinality(1 :hasFactor)))
+    SubClassOf(:SubDouble ObjectIntersectionOf(
+        :Measure
+        DataHasValue(:hasFactor "2.5"^^xsd:double)))
+    EquivalentClasses(:SingleTag ObjectIntersectionOf(
+        DataAllValuesFrom(:hasTag xsd:string)
+        DataExactCardinality(1 :hasTag)))
+    SubClassOf(:MultiTag DataMinCardinality(2 :hasTag xsd:string))
+)"#;
+    let out = classify_auto(source, &[]);
+    assert!(
+        out.status.success(),
+        "OM data property witness failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    assert!(unsat_set(&v).is_empty());
+    let subs = sub_set(&v);
+    assert!(
+        subs.contains(&(":SubDouble".into(), ":FactorDouble".into())),
+        "functional DataHasValue(double) must imply FactorDouble: {subs:?}"
+    );
+    assert!(
+        !subs.contains(&(":MultiTag".into(), ":SingleTag".into())),
+        "non-functional >=2 hasTag must NOT imply SingleTag: {subs:?}"
+    );
+}
