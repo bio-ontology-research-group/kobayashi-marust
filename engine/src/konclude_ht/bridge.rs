@@ -9675,13 +9675,18 @@ fn reserve_bridge_query_node_id(
     ctx: &mut CalculationAlgorithmContextBase,
     next_indi_id: &mut i64,
 ) -> Option<i64> {
-    let mut id = (*next_indi_id).max(
-        ctx.processing_data_box_mut().next_individual_node_id(false));
+    // Non-positive individual node ids (`<= 0`, including `-0 == 0` for the
+    // first named individual) are reserved exclusively for ontology nominals.
+    // Query roots are anonymous individuals and must always start at `>= 1`.
+    let mut id = (*next_indi_id)
+        .max(1)
+        .max(ctx.processing_data_box_mut().next_individual_node_id(false));
     // A retained consistency graph may already own the caller's proposed id.
     // Never replace its vector entry when adding an independent query root.
     while ctx.processing_data_box().individual_process_node_vector().get_data(id).is_some() {
         id = id.checked_add(1)?;
     }
+    debug_assert!(id >= 1, "anonymous bridge query root must have positive id");
     let next = id.checked_add(1)?;
     *next_indi_id = next;
     ctx.processing_data_box_mut().set_first_possible_individual_node_id(next);
@@ -9715,61 +9720,317 @@ pub fn bridged_unsat(
 /// environment unsatisfiable with respect to `tin` on its own?
 ///
 /// The probe runs in a FRESH bridge environment over the same input (nothing
-/// of the running search is shared), parks every disjunction instead of
-/// branching on it, and answers `true` only for an UNSAT verdict of a plain
-/// chronological search over the remaining branch points with complete
-/// (copy-on-write) state restoration between alternatives and without
-/// dependency-directed backjumping: every alternative of every branch point
-/// clashed although the disjunctive constraints were left out. Every other
-/// outcome (satisfiable, STOP, budget, an unrestored advance, an arena that
-/// does not line up with the running environment) answers `false`, which
-/// keeps the historical behaviour (the root cancellation stays withheld).
-fn verify_empty_alternative_operand(
-    tin: &TInput,
-    trigger_absorb: bool,
-    expected: (Cint64, Cint64, Vec<(Cint64, bool)>),
+/// of the running search is shared; `probe_env` is reset to pristine before
+/// each operand with all caches dropped), parks every disjunction with >=2
+/// surviving operands instead of branching on it, and answers `true` only for
+/// an UNSAT verdict of a plain chronological search over the remaining branch
+/// points with complete (copy-on-write) state restoration between alternatives
+/// and without dependency-directed backjumping: every alternative of every
+/// branch point clashed although the remaining disjunctive constraints were
+/// left out. Previously verified `true` witnesses whose concept signature
+/// matches between `source_ctx` and `probe_ctx` are passed in so nested
+/// disjunctions whose disjuncts are already proven unsatisfiable simplify
+/// inductively by unit/0-survivor elimination. Every other outcome
+/// (satisfiable, STOP, budget, an unrestored advance, an arena that does not
+/// line up with the running environment) answers `false`, which keeps the
+/// historical behaviour (the refutation stays withheld).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ConceptSignature {
+    tag: Cint64,
+    operator_code: Cint64,
+    parameter: Cint64,
+    role_raw: Cint64,
+    role_tag: Cint64,
+    nominal_individual_raw: Cint64,
+    nominal_individual_tag: Cint64,
+    data_literal: Cint64,
+    datatype: Cint64,
+    mapping_negated: bool,
+    operands: Vec<(Cint64, Cint64, bool)>,
+}
+
+struct EmptyAlternativeWitnessEnv {
+    algo: CompletionTaskHandleAlgorithm,
+    ctx: CalculationAlgorithmContextBase,
+    bridged: Bridged,
+    aligned: bool,
+}
+
+impl EmptyAlternativeWitnessEnv {
+    fn new(
+        tin: &TInput,
+        trigger_absorb: bool,
+        source_ctx: &CalculationAlgorithmContextBase,
+    ) -> Self {
+        let (algo, mut ctx, bridged) =
+            fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+        // A witness probe environment never reuses representative caches or
+        // precomputation replay from any other task.
+        bridged.precomputation_replay_disabled.set_true();
+        let _ = ctx.base.take_used_unsatisfiable_cache_handler();
+        let _ = ctx.take_used_satisfiable_expander_cache_handler();
+        let _ = ctx.take_used_saturation_node_expansion_cache_handler();
+        let aligned = ontology_arenas_match_for_witness_probe(source_ctx, &ctx);
+        Self {
+            algo,
+            ctx,
+            bridged,
+            aligned,
+        }
+    }
+}
+
+fn is_datatype_witness_concept(
+    ctx: &CalculationAlgorithmContextBase,
+    concept: ConceptId,
+) -> bool {
+    let arenas = ctx.ontology_arenas();
+    if concept.is_none() || concept.index() >= arenas.concept_count() as usize {
+        return true;
+    }
+    let c = arenas.concept(concept);
+    if matches!(
+        c.get_operator_code(),
+        op::CCDATATYPE
+            | op::CCDATALITERAL
+            | op::CCDATARESTRICTION
+            | op::CCDATATYPEIMPLI
+            | op::CCDATALITERALIMPLI
+            | op::CCDATARESTRICTIONIMPLI
+    ) {
+        return true;
+    }
+    let concept_data = c.get_concept_data();
+    if concept_data != super::model::substrate::INVALID {
+        let ref_linking = arenas
+            .concept_process_data(super::model::concept_process::ConceptProcessDataId::new(
+                concept_data,
+            ))
+            .get_concept_reference_linking();
+        if ref_linking.is_some() {
+            let linking_data = arenas.concept_saturation_reference_linking_data(ref_linking);
+            for item in [
+                linking_data.get_concept_saturation_reference_linking_data(false),
+                linking_data.get_concept_saturation_reference_linking_data(true),
+            ] {
+                if item.is_some()
+                    && arenas
+                        .saturation_concept_reference_linking(item)
+                        .is_data_range_concept()
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Verify that `probe_ctx` and `source_ctx` have identical ontology arenas
+/// (every concept, role, and individual ID resolves to the same structural
+/// definition), so `ConceptId`s and `empty_alternative_witnesses` keys can
+/// never be confused across environments.
+fn ontology_arenas_match_for_witness_probe(
+    source_ctx: &CalculationAlgorithmContextBase,
+    probe_ctx: &CalculationAlgorithmContextBase,
+) -> bool {
+    let src = source_ctx.ontology_arenas();
+    let prb = probe_ctx.ontology_arenas();
+    if src.concept_count() != prb.concept_count()
+        || src.role_count() != prb.role_count()
+        || src.individual_count() != prb.individual_count()
+    {
+        return false;
+    }
+    for i in 0..src.concept_count() {
+        let cid = ConceptId::new(i);
+        if concept_signature(source_ctx, cid) != concept_signature(probe_ctx, cid) {
+            return false;
+        }
+    }
+    for i in 0..src.role_count() {
+        let rid = RoleId::new(i);
+        let sr = src.role(rid);
+        let pr = prb.role(rid);
+        if sr.get_role_tag() != pr.get_role_tag()
+            || sr.get_inverse_role().raw != pr.get_inverse_role().raw
+            || sr.is_data_role() != pr.is_data_role()
+            || sr.is_functional() != pr.is_functional()
+            || sr.is_inverse_functional() != pr.is_inverse_functional()
+            || sr.is_transitive() != pr.is_transitive()
+            || sr.is_symmetric() != pr.is_symmetric()
+            || sr.is_asymmetric() != pr.is_asymmetric()
+            || sr.is_reflexive() != pr.is_reflexive()
+            || sr.is_irreflexive() != pr.is_irreflexive()
+            || sr.super_roles.len() != pr.super_roles.len()
+            || sr
+                .super_roles
+                .iter()
+                .zip(pr.super_roles.iter())
+                .any(|(a, b)| a.target.raw != b.target.raw || a.negated != b.negated)
+            || sr.get_disjoint_role_list().len() != pr.get_disjoint_role_list().len()
+            || sr
+                .get_disjoint_role_list()
+                .iter()
+                .zip(pr.get_disjoint_role_list().iter())
+                .any(|(a, b)| a.target.raw != b.target.raw || a.negated != b.negated)
+        {
+            return false;
+        }
+    }
+    for i in 0..src.individual_count() {
+        let iid = super::model::IndividualId::new(i);
+        let si = src.individual(iid);
+        let pi = prb.individual(iid);
+        if si.get_individual_id() != pi.get_individual_id()
+            || si.get_individual_nominal_concept().raw != pi.get_individual_nominal_concept().raw
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn verify_empty_alternative_operand_in_env(
+    probe_env: &mut EmptyAlternativeWitnessEnv,
+    source_ctx: &CalculationAlgorithmContextBase,
+    known_witnesses: &crate::fxhash::FxHashMap<(usize, bool), bool>,
+    expected: &ConceptSignature,
     concept: ConceptId,
     negated: bool,
 ) -> bool {
-    let (mut algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
-    let arenas = ctx.ontology_arenas();
-    if concept.is_none() || concept.index() >= arenas.concept_count() as usize {
+    if !probe_env.aligned {
         return false;
     }
-    if concept_signature(&ctx, concept) != expected {
+    let source_count = source_ctx.ontology_arenas().concept_count() as usize;
+    let probe_count = probe_env.ctx.ontology_arenas().concept_count() as usize;
+    let source_ind_count = source_ctx.ontology_arenas().individual_count();
+    if source_count != probe_count
+        || probe_env.ctx.ontology_arenas().individual_count() != source_ind_count
+        || concept.is_none()
+        || concept.index() >= probe_count
+    {
         return false;
     }
+    if is_datatype_witness_concept(source_ctx, concept)
+        || is_datatype_witness_concept(&probe_env.ctx, concept)
+    {
+        return false;
+    }
+    if &concept_signature(&probe_env.ctx, concept) != expected {
+        return false;
+    }
+    let mut verified_true: crate::fxhash::FxHashMap<(usize, bool), bool> = Default::default();
+    for (&(c_idx, neg), &proven) in known_witnesses {
+        if proven && c_idx < source_count && c_idx < probe_count {
+            let cid = ConceptId::new(c_idx as Cint64);
+            if !is_datatype_witness_concept(source_ctx, cid)
+                && !is_datatype_witness_concept(&probe_env.ctx, cid)
+                && concept_signature(source_ctx, cid) == concept_signature(&probe_env.ctx, cid)
+            {
+                verified_true.insert((c_idx, neg), true);
+            }
+        }
+    }
+    probe_env.bridged.precomputation_replay_disabled.set_true();
+    reset_probe_env_impl(
+        &mut probe_env.algo,
+        &mut probe_env.ctx,
+        &probe_env.bridged,
+        false,
+        false,
+    );
+    let _ = probe_env.ctx.base.take_used_unsatisfiable_cache_handler();
+    let _ = probe_env
+        .ctx
+        .take_used_satisfiable_expander_cache_handler();
+    let _ = probe_env
+        .ctx
+        .take_used_saturation_node_expansion_cache_handler();
     // Bounded like every bridge probe: an overrun is a STOP (no witness).
-    algo.probe_budget = Some(std::time::Duration::from_secs(EMPTY_ALTERNATIVE_WITNESS_BUDGET_S));
-    algo.drive_deadline = algo.probe_budget.map(|b| std::time::Instant::now() + b);
+    probe_env.algo.probe_budget = Some(std::time::Duration::from_secs(
+        EMPTY_ALTERNATIVE_WITNESS_BUDGET_S,
+    ));
+    probe_env.algo.drive_deadline = probe_env
+        .algo
+        .probe_budget
+        .map(|b| std::time::Instant::now() + b);
     // Plain chronological search under in-process copy-on-write branch
     // epochs: every alternative starts from the complete pre-branch state, so
     // an UNSAT verdict means every alternative of every branch point clashed.
-    // Dependency-directed backjumping (and with it every root cancellation) is
-    // off, so the witness never rests on the stored-refutation reconstruction
-    // it is meant to back up.
-    algo.conf_dependency_backjumping = false;
-    algo.conf_inprocess_cow = true;
-    // Disjunctions are parked, never expanded (`defer_or_branching`, the
-    // retained-base drain mode): the probe decides a WEAKER problem (the
-    // operand under the input without its disjunctive constraints), and an
-    // UNSAT verdict for a weaker problem holds for the input itself. The
-    // remaining branch kinds (at-most merges, qualification choices, backend
-    // reuse) enumerate all their alternatives, chronologically.
-    algo.defer_or_branching = true;
-    algo.deferred_or_branchings.clear();
-    let mut next_indi_id: i64 = 0;
-    let verdict = bridged_unsat(&mut algo, &mut ctx, &bridged, &mut next_indi_id, &[(concept, negated)]);
+    // Dependency-directed backjumping, dependency backtracking, branch
+    // learning, eager preprocessing, caches, and backend replay are all
+    // disabled so nothing leaks across probes or rests on stored refutations.
+    probe_env.algo.conf_dependency_backjumping = false;
+    probe_env.algo.conf_dependency_backtracking = false;
+    probe_env.algo.conf_inprocess_cow = true;
+    probe_env.algo.conf_direct_rule_preprocessing = false;
+    probe_env.algo.conf_cache_oriented_or_ordering = false;
+    probe_env.algo.conf_atomic_semantic_branching = false;
+    probe_env.algo.conf_write_unsat_caching = false;
+    probe_env.algo.conf_test_occur_unsat_cached = false;
+    probe_env.algo.conf_sat_exp_cache_writing = false;
+    probe_env.algo.conf_sat_exp_cache_retrieval = false;
+    probe_env.algo.conf_sat_exp_cache_concept_expansion = false;
+    probe_env.algo.conf_sat_exp_cache_satisfiable_blocking = false;
+    probe_env.algo.conf_sat_exp_cached_disj_absorp = false;
+    probe_env.algo.conf_sat_exp_cached_merg_absorp = false;
+    probe_env.algo.conf_sat_exp_cached_succ_absorp = false;
+    probe_env.algo.conf_caching_blocking_from_saturation = false;
+    probe_env.algo.conf_expand_created_successors_from_saturation = false;
+    probe_env
+        .algo
+        .conf_saturation_satisfiabilitiy_expansion_cache_writing = false;
+    probe_env
+        .algo
+        .conf_saturation_concept_unsatisfiability_saturated_cache_writing = false;
+    probe_env.algo.conf_allow_backend_successor_expansion_blocking = false;
+    probe_env.algo.conf_allow_backend_neighbour_expansion_blocking = false;
+    probe_env.algo.or_branch_learning_stats.clear();
+    probe_env.algo.native_nominal_backend_replay = std::sync::Arc::new(HashMap::default());
+    // Disjunctions with >=2 surviving disjuncts are parked, never expanded
+    // (`defer_or_branching`, the retained-base drain mode): the probe decides
+    // a WEAKER problem (the operand under the input without its remaining
+    // disjunctive constraints), and an UNSAT verdict for a weaker problem
+    // holds for the input itself. The remaining branch kinds (at-most merges,
+    // qualification choices) enumerate all their alternatives chronologically.
+    probe_env.algo.defer_or_branching = true;
+    probe_env.algo.deferred_or_branchings.clear();
+    probe_env.algo.empty_alternative_witnesses = std::sync::Arc::new(verified_true);
+    // Query root must be strictly positive (`>= 1`) so it never collides with
+    // named individual 0 (`nominal_id = -0 = 0`).
+    let mut next_indi_id: i64 = 1;
+    let verdict = bridged_unsat(
+        &mut probe_env.algo,
+        &mut probe_env.ctx,
+        &probe_env.bridged,
+        &mut next_indi_id,
+        &[(concept, negated)],
+    );
+    let arenas_intact = probe_env.ctx.ontology_arenas().individual_count() == source_ind_count
+        && probe_env.ctx.ontology_arenas().concept_count() as usize == source_count;
+    if !arenas_intact {
+        probe_env.aligned = false;
+    }
     if super::completion::bridge_progress_enabled() {
         eprintln!(
-            "BRIDGE-EMPTY-WITNESS-PROBE verdict={verdict:?} unrestored={} opens={} backtracks={} poisoned={} root_cancel={}",
-            algo.unrestored_advance_count, algo.or_branch_open_count, algo.or_backtrack_count, algo.completeness_poisoned, algo.ddb_root_cancelled
+            "BRIDGE-EMPTY-WITNESS-PROBE verdict={verdict:?} unrestored={} opens={} backtracks={} poisoned={} root_cancel={} intact={arenas_intact}",
+            probe_env.algo.unrestored_advance_count,
+            probe_env.algo.or_branch_open_count,
+            probe_env.algo.or_backtrack_count,
+            probe_env.algo.completeness_poisoned,
+            probe_env.algo.ddb_root_cancelled
         );
     }
     verdict == Some(true)
-        && algo.unrestored_advance_count == 0
-        && !algo.completeness_poisoned
-        && !algo.ddb_root_cancelled
+        && arenas_intact
+        && matches!(
+            probe_env.ctx.pending_signal(),
+            super::completion::clash::CalcSignal::Clash(_)
+        )
+        && probe_env.algo.unrestored_advance_count == 0
+        && !probe_env.algo.completeness_poisoned
+        && !probe_env.algo.ddb_root_cancelled
 }
 
 /// The isolation test of a cleared-queue screen job (docs/HYBRID-CB-HT.md
@@ -9821,7 +10082,9 @@ fn cleared_queue_job_isolated(
 }
 
 /// Probe every requested operand that has no witness entry yet
-/// ([`verify_empty_alternative_operand`]) and record the verdicts.
+/// ([`verify_empty_alternative_operand_in_env`]) and record the verdicts.
+/// Returns `true` iff at least one newly probed operand was proven
+/// unsatisfiable.
 fn probe_empty_alternative_witnesses(
     tin: &TInput,
     trigger_absorb: bool,
@@ -9830,43 +10093,103 @@ fn probe_empty_alternative_witnesses(
     witnesses: &std::cell::RefCell<
         std::sync::Arc<crate::fxhash::FxHashMap<(usize, bool), bool>>,
     >,
+    witness_env: &std::cell::RefCell<Option<EmptyAlternativeWitnessEnv>>,
     progress_subject: Option<usize>,
-) {
-    for (concept, negated) in requests {
+) -> bool {
+    let pending: Vec<(ConceptId, bool)> = {
+        let w = witnesses.borrow();
+        requests
+            .into_iter()
+            .filter(|&(c, neg)| !w.contains_key(&(c.index(), neg)))
+            .collect()
+    };
+    if pending.is_empty() {
+        return false;
+    }
+    let mut env_slot = witness_env.borrow_mut();
+    let probe_env = env_slot
+        .get_or_insert_with(|| EmptyAlternativeWitnessEnv::new(tin, trigger_absorb, ctx));
+    let mut any_true = false;
+    for (concept, negated) in pending {
         if witnesses.borrow().contains_key(&(concept.index(), negated)) {
             continue;
         }
         let expected = concept_signature(ctx, concept);
-        let expected_tag = expected.0;
+        let expected_tag = expected.tag;
         let t_witness = std::time::Instant::now();
-        let witnessed = verify_empty_alternative_operand(tin, trigger_absorb, expected, concept, negated);
+        let witnessed = {
+            let known = witnesses.borrow();
+            verify_empty_alternative_operand_in_env(
+                probe_env,
+                ctx,
+                &known,
+                &expected,
+                concept,
+                negated,
+            )
+        };
         if let Some(s) = progress_subject {
             eprintln!(
                 "BRIDGE-EMPTY-WITNESS subject {s}: operand tag={expected_tag} negated={negated} witnessed={witnessed} ({:.3}s)",
                 t_witness.elapsed().as_secs_f64()
             );
         }
-        std::sync::Arc::make_mut(&mut witnesses.borrow_mut()).insert((concept.index(), negated), witnessed);
+        if witnessed {
+            any_true = true;
+        }
+        std::sync::Arc::make_mut(&mut witnesses.borrow_mut())
+            .insert((concept.index(), negated), witnessed);
     }
+    any_true
 }
 
-/// Tag, operator code and operand `(tag, negated)` list of `concept`: the
-/// identity check between the running and the witness environment.
+/// Full structural signature of `concept`: tag, operator code, parameter,
+/// role, nominal individual, datatype fields, and operands. Used to prove
+/// identity between the running and witness environments.
 fn concept_signature(
     ctx: &CalculationAlgorithmContextBase,
     concept: ConceptId,
-) -> (Cint64, Cint64, Vec<(Cint64, bool)>) {
+) -> ConceptSignature {
     let arenas = ctx.ontology_arenas();
     let c = arenas.concept(concept);
+    let role = c.get_role();
+    let role_tag = if role.is_some() && role.index() < arenas.role_count() as usize {
+        arenas.role(role).get_role_tag()
+    } else {
+        -1
+    };
+    let ind = c.get_nominal_individual();
+    let nominal_individual_tag =
+        if ind.is_some() && ind.index() < arenas.individual_count() as usize {
+            arenas.individual(ind).get_individual_id()
+        } else {
+            -1
+        };
     let operands = c
         .get_operand_list()
         .iter()
         .map(|l| {
-            let tag = if l.target.is_some() { arenas.concept(l.target).get_concept_tag() } else { -1 };
-            (tag, l.negated)
+            let tag = if l.target.is_some() && l.target.index() < arenas.concept_count() as usize {
+                arenas.concept(l.target).get_concept_tag()
+            } else {
+                -1
+            };
+            (l.target.raw, tag, l.negated)
         })
         .collect();
-    (c.get_concept_tag(), c.get_operator_code(), operands)
+    ConceptSignature {
+        tag: c.get_concept_tag(),
+        operator_code: c.get_operator_code(),
+        parameter: c.get_parameter(),
+        role_raw: role.raw,
+        role_tag,
+        nominal_individual_raw: ind.raw,
+        nominal_individual_tag,
+        data_literal: c.data_literal,
+        datatype: c.datatype,
+        mapping_negated: c.mapping_negated,
+        operands,
+    }
 }
 
 /// Wall-clock bound of one [`verify_empty_alternative_operand`] probe. The
@@ -9921,7 +10244,10 @@ fn bridged_unsat_rooted(
     if top.is_some() && std::env::var_os("KM_HT_NO_ROOT_TOP").is_none() {
         algo.add_concept_to_individual(top, false, &mut root, seed_tp, false, true, ctx);
         if ctx.has_pending_signal() {
-            return Some(true);
+            return match ctx.pending_signal() {
+                super::completion::clash::CalcSignal::Clash(_) => Some(true),
+                _ => None,
+            };
         }
     }
     let mut seed_start = 0usize;
@@ -9932,7 +10258,10 @@ fn bridged_unsat_rooted(
             ) {
                 seed_start = 1;
                 if ctx.has_pending_signal() {
-                    return Some(true);
+                    return match ctx.pending_signal() {
+                        super::completion::clash::CalcSignal::Clash(_) => Some(true),
+                        _ => None,
+                    };
                 }
             }
         }
@@ -9943,7 +10272,10 @@ fn bridged_unsat_rooted(
             if std::env::var_os("KM_BRIDGE_TRACE2").is_some() {
                 eprintln!("UNSAT-EXIT seed-insert");
             }
-            return Some(true);
+            return match ctx.pending_signal() {
+                super::completion::clash::CalcSignal::Clash(_) => Some(true),
+                _ => None,
+            };
         }
     }
 
@@ -10501,7 +10833,12 @@ fn bridged_classify_subject_with_root(
     if top.is_some() && std::env::var_os("KM_HT_NO_ROOT_TOP").is_none() {
         algo.add_concept_to_individual(top, false, &mut root, seed_tp, false, true, ctx);
         if ctx.has_pending_signal() {
-            return Some(((0..n_named).collect(), true, root));
+            return match ctx.pending_signal() {
+                super::completion::clash::CalcSignal::Clash(_) => {
+                    Some(((0..n_named).collect(), true, root))
+                }
+                _ => None,
+            };
         }
     }
     let initialized_from_saturation = algo.conf_expand_created_successors_from_saturation
@@ -10525,8 +10862,13 @@ fn bridged_classify_subject_with_root(
         );
     }
     if ctx.has_pending_signal() {
-        // seed alone clashed ⇒ subject unsatisfiable
-        return Some(((0..n_named).collect(), true, root));
+        // seed alone clashed ⇒ subject unsatisfiable; a STOP defers.
+        return match ctx.pending_signal() {
+            super::completion::clash::CalcSignal::Clash(_) => {
+                Some(((0..n_named).collect(), true, root))
+            }
+            _ => None,
+        };
     }
 
     BridgeReadOffTiming::advance(&mut phase_timer);
@@ -11102,6 +11444,10 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         ctx.ontology_arenas_mut().alloc_concept(c)
     };
     ctx.processing_data_box_mut().ontology_top_concept = top;
+    // Reserve id 0 for nominal individual tag 0 (`-0 == 0`): every generated
+    // or query-root individual node must receive a strictly positive id (`>= 1`).
+    ctx.processing_data_box_mut()
+        .set_first_possible_individual_node_id(1);
     let mut bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
     algo.set_singleton_concepts(bridged.singleton_concepts.clone());
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
@@ -12255,6 +12601,11 @@ fn reset_probe_env_impl(
     ctx.base.ontology_arenas = arenas;
     ctx.base.used_concept_priority_strategy = strategy;
     ctx.base.used_processing_data_box.ontology_top_concept = top;
+    // Reserve id 0 for nominal individual tag 0 (`-0 == 0`): sparse tasks
+    // (`initialize_all_nominals == false`) must never allocate anonymous
+    // successors or query roots at id 0.
+    ctx.processing_data_box_mut()
+        .set_first_possible_individual_node_id(1);
     if let Some(state) = unsat_cache {
         ctx.base.restore_used_unsatisfiable_cache_handler(state);
     }
@@ -19266,6 +19617,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let mut retained_consistency_branch_node = super::process::BranchNodeId::NONE;
     let mut retained_consistency_databox: Option<super::process::databox::ProcessingDataBox> = None;
     let mut prebuilt_leaf: Option<RetainedConsistencyLeaf> = None;
+    let empty_alternative_witnesses: std::cell::RefCell<
+        std::sync::Arc<crate::fxhash::FxHashMap<(usize, bool), bool>>,
+    > = Default::default();
+    let empty_alternative_witness_env: std::cell::RefCell<Option<EmptyAlternativeWitnessEnv>> =
+        std::cell::RefCell::new(None);
     if bridged.has_native_nominals() {
         if independent_abox_elided && !export_active {
             // Role-free duplicate assertion signatures need one root each.
@@ -19290,23 +19646,68 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     vec![None]
                 };
             for selected_tags in components {
-                reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
-                if selected_tags.is_none() {
-                    algo.conf_inprocess_cow = true;
-                }
-                if !initialize_native_nominal_state_for_tags(
-                    &mut algo,
-                    &mut ctx,
-                    &bridged,
-                    selected_tags.as_ref(),
-                ) {
-                    return None;
-                }
-                algo.probe_budget = Some(std::time::Duration::from_secs(
+                let total_comp_budget = std::time::Duration::from_secs(
                     base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
-                ));
-                configure_production_search(&mut algo);
-                match native_nominal_consistency(&mut algo, &mut ctx, &bridged) {
+                );
+                let t_comp_start = std::time::Instant::now();
+                let mut witness_rounds = 0usize;
+                let mut consec_no_true = 0usize;
+                let consistency = loop {
+                    let Some(rem_budget) = total_comp_budget.checked_sub(t_comp_start.elapsed()) else {
+                        break None;
+                    };
+                    if rem_budget.is_zero() {
+                        break None;
+                    }
+                    reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
+                    if selected_tags.is_none() {
+                        algo.conf_inprocess_cow = true;
+                    }
+                    if !initialize_native_nominal_state_for_tags(
+                        &mut algo,
+                        &mut ctx,
+                        &bridged,
+                        selected_tags.as_ref(),
+                    ) {
+                        return None;
+                    }
+                    algo.probe_budget = Some(rem_budget);
+                    configure_production_search(&mut algo);
+                    algo.empty_alternative_witnesses =
+                        std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
+                    algo.empty_alternative_witness_requests.clear();
+                    algo.stop_on_unknown_empty_alternative_witness = witness_rounds < 16;
+                    algo.stop_on_nonroot_empty_alternative_witness =
+                        witness_rounds < 16 && consec_no_true < 4;
+                    let res = native_nominal_consistency(&mut algo, &mut ctx, &bridged);
+                    if res.is_none()
+                        && !algo.empty_alternative_witness_requests.is_empty()
+                        && witness_rounds < 16
+                    {
+                        witness_rounds += 1;
+                        let requests = std::mem::take(&mut algo.empty_alternative_witness_requests);
+                        let any_true = probe_empty_alternative_witnesses(
+                            tin,
+                            trigger_absorb,
+                            &ctx,
+                            requests,
+                            &empty_alternative_witnesses,
+                            &empty_alternative_witness_env,
+                            None,
+                        );
+                        if any_true {
+                            consec_no_true = 0;
+                        } else {
+                            consec_no_true += 1;
+                        }
+                        continue;
+                    }
+                    algo.stop_on_unknown_empty_alternative_witness = false;
+                    algo.stop_on_nonroot_empty_alternative_witness = false;
+                    algo.empty_alternative_witness_requests.clear();
+                    break res;
+                };
+                match consistency {
                     Some(false) => {
                         if export_active {
                             store_last_bridge_export_model(Ok(BridgeExportModel::inconsistent()));
@@ -19438,47 +19839,6 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     // (u17) and the cache-entry arm of `is_node_satisfiable_cached`
                     // therefore stay inert exactly as they are today — this restores
                     // the re-confirmation and nothing else.
-                    if native_saturation_coupling {
-                        install_bridge_saturation_node_expansion_cache(&mut ctx);
-                    }
-                    // Konclude's consistency task generator reserves the first
-                    // positive completion-node id before the all-root job. Named
-                    // ABox roots use negative ids and must not leave this allocator
-                    // at the databox default zero.
-                    ctx.processing_data_box_mut()
-                        .set_first_possible_individual_node_id(retained_consistency_next_id);
-                    algo.probe_budget = Some(std::time::Duration::from_secs(
-                        base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
-                    ));
-                    configure_production_search(&mut algo);
-                    // The all-root consistency completion is a
-                    // `CCalculationTableauCompletionTaskHandleAlgorithm` like every
-                    // class job, and Konclude's coupling flags are ctor/config
-                    // defaults, not per-task settings — the consistency task runs
-                    // with them too. It must: the class jobs COW-inherit this
-                    // graph's nodes, so a successor created here without saturation
-                    // blocking data stays unblocked in every later job.
-                    if native_saturation_coupling {
-                        configure_native_nominal_completion_saturation_coupling(&mut algo);
-                    }
-                    let used_association_update_ids =
-                        freeze_native_representative_association_versions(&algo);
-                    let branch_points_before = algo.or_branch_open_count;
-                    // The successful full-consistency completion is the association
-                    // writer on this profile, exactly as upstream: with
-                    // `fullCompletionGraphConstruction=1` the batched representative
-                    // computation is suppressed and
-                    // `CIndividualNodeBackendCacheHandler` writes the associations from
-                    // the completion graph via the task's representative-backend
-                    // updating adapter. The Stage-2 trace shows precisely that —
-                    // `trace-summary.txt` records 198 `backend.association
-                    // mode=generated` events (all `usedAssociationUpdateId=1`, i.e.
-                    // replacing the saturation-written v1 associations, 179 of which
-                    // were `loadedIncompletelyMarked=1`) emitted before the first
-                    // classification job at `trace.log:200`, from the patched hook in
-                    // `CIndividualNodeBackendCacheHandler.cpp:1852`. Only associations
-                    // the saturation writer could not complete are (re)written; a
-                    // complete one keeps its version byte for byte.
                     let incomplete_associations: HashSet<Cint64> = bridged
                         .native_representative_cache
                         .borrow()
@@ -19491,10 +19851,85 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         .collect();
                     let fork_resume_allowed =
                         std::env::var_os("KM_BRIDGE_NO_FORK_RESUME").is_none();
-                    algo.capture_first_fork_databox = fork_resume_allowed;
-                    algo.first_fork_databox = None;
-                    let consistency = native_nominal_consistency(&mut algo, &mut ctx, &bridged);
-                    algo.capture_first_fork_databox = false;
+                    let total_cons_budget = std::time::Duration::from_secs(
+                        base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
+                    );
+                    let t_cons_start = std::time::Instant::now();
+                    let mut witness_rounds = 0usize;
+                    let mut consec_no_true = 0usize;
+                    let (consistency, used_association_update_ids, branch_points_before) = loop {
+                        let Some(rem_budget) = total_cons_budget.checked_sub(t_cons_start.elapsed())
+                        else {
+                            break (None, Default::default(), 0);
+                        };
+                        if rem_budget.is_zero() {
+                            break (None, Default::default(), 0);
+                        }
+                        if witness_rounds > 0 {
+                            reset_probe_env_impl(&mut algo, &mut ctx, &bridged, true, true);
+                        }
+                        if native_saturation_coupling {
+                            install_bridge_saturation_node_expansion_cache(&mut ctx);
+                        }
+                        // Konclude's consistency task generator reserves the first
+                        // positive completion-node id before the all-root job. Named
+                        // ABox roots use negative ids and must not leave this allocator
+                        // at the databox default zero.
+                        ctx.processing_data_box_mut()
+                            .set_first_possible_individual_node_id(retained_consistency_next_id);
+                        algo.probe_budget = Some(rem_budget);
+                        configure_production_search(&mut algo);
+                        // The all-root consistency completion is a
+                        // `CCalculationTableauCompletionTaskHandleAlgorithm` like every
+                        // class job, and Konclude's coupling flags are ctor/config
+                        // defaults, not per-task settings — the consistency task runs
+                        // with them too. It must: the class jobs COW-inherit this
+                        // graph's nodes, so a successor created here without saturation
+                        // blocking data stays unblocked in every later job.
+                        if native_saturation_coupling {
+                            configure_native_nominal_completion_saturation_coupling(&mut algo);
+                        }
+                        let used_association_update_ids =
+                            freeze_native_representative_association_versions(&algo);
+                        let branch_points_before = algo.or_branch_open_count;
+                        algo.empty_alternative_witnesses =
+                            std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
+                        algo.empty_alternative_witness_requests.clear();
+                        algo.stop_on_unknown_empty_alternative_witness = witness_rounds < 16;
+                        algo.stop_on_nonroot_empty_alternative_witness =
+                            witness_rounds < 16 && consec_no_true < 4;
+                        algo.capture_first_fork_databox = fork_resume_allowed;
+                        algo.first_fork_databox = None;
+                        let res = native_nominal_consistency(&mut algo, &mut ctx, &bridged);
+                        algo.capture_first_fork_databox = false;
+                        if res.is_none()
+                            && !algo.empty_alternative_witness_requests.is_empty()
+                            && witness_rounds < 16
+                        {
+                            witness_rounds += 1;
+                            let requests =
+                                std::mem::take(&mut algo.empty_alternative_witness_requests);
+                            let any_true = probe_empty_alternative_witnesses(
+                                tin,
+                                trigger_absorb,
+                                &ctx,
+                                requests,
+                                &empty_alternative_witnesses,
+                                &empty_alternative_witness_env,
+                                None,
+                            );
+                            if any_true {
+                                consec_no_true = 0;
+                            } else {
+                                consec_no_true += 1;
+                            }
+                            continue;
+                        }
+                        algo.stop_on_unknown_empty_alternative_witness = false;
+                        algo.stop_on_nonroot_empty_alternative_witness = false;
+                        algo.empty_alternative_witness_requests.clear();
+                        break (res, used_association_update_ids, branch_points_before);
+                    };
                     match consistency {
                         Some(false) => {
                             if export_active {
@@ -19870,20 +20305,74 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     };
                     let mut decided = None;
                     for round in 0..=retry_rounds {
-                        algo.probe_budget = Some(std::time::Duration::from_secs(
+                        let round_budget = std::time::Duration::from_secs(
                             consistency_base_budget.saturating_mul(4u64.saturating_pow(round)),
-                        ));
-                        configure_production_search(&mut algo);
-                        let leaf_epoch_pushed = round == 0
-                            && prebuild_leaf_candidate
-                            && !ctx.has_pending_signal()
-                            && ctx.process_context().branch_epoch_depth() == 0
-                            && algo.or_branch_stack.is_empty();
-                        if leaf_epoch_pushed {
-                            ctx.push_branch_epoch();
-                            ctx.process_context_mut().push_spine_journal_epoch();
-                        }
-                        match native_nominal_consistency(&mut algo, &mut ctx, &bridged) {
+                        );
+                        let t_round_start = std::time::Instant::now();
+                        let mut witness_rounds = 0usize;
+                        let mut consec_no_true = 0usize;
+                        let (consistency, leaf_epoch_pushed) = loop {
+                            let Some(rem_budget) = round_budget.checked_sub(t_round_start.elapsed())
+                            else {
+                                break (None, false);
+                            };
+                            if rem_budget.is_zero() {
+                                break (None, false);
+                            }
+                            algo.probe_budget = Some(rem_budget);
+                            configure_production_search(&mut algo);
+                            let leaf_epoch_pushed = round == 0
+                                && prebuild_leaf_candidate
+                                && !ctx.has_pending_signal()
+                                && ctx.process_context().branch_epoch_depth() == 0
+                                && algo.or_branch_stack.is_empty();
+                            if leaf_epoch_pushed {
+                                ctx.push_branch_epoch();
+                                ctx.process_context_mut().push_spine_journal_epoch();
+                            }
+                            algo.empty_alternative_witnesses =
+                                std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
+                            algo.empty_alternative_witness_requests.clear();
+                            algo.stop_on_unknown_empty_alternative_witness = witness_rounds < 16;
+                            algo.stop_on_nonroot_empty_alternative_witness =
+                                witness_rounds < 16 && consec_no_true < 4;
+                            let res = native_nominal_consistency(&mut algo, &mut ctx, &bridged);
+                            if res.is_none()
+                                && !algo.empty_alternative_witness_requests.is_empty()
+                                && witness_rounds < 16
+                            {
+                                witness_rounds += 1;
+                                let requests =
+                                    std::mem::take(&mut algo.empty_alternative_witness_requests);
+                                let any_true = probe_empty_alternative_witnesses(
+                                    tin,
+                                    trigger_absorb,
+                                    &ctx,
+                                    requests,
+                                    &empty_alternative_witnesses,
+                                    &empty_alternative_witness_env,
+                                    None,
+                                );
+                                if any_true {
+                                    consec_no_true = 0;
+                                } else {
+                                    consec_no_true += 1;
+                                }
+                                reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
+                                if prebuild_leaf_candidate {
+                                    install_native_nominal_backend_replay(&mut algo, &bridged);
+                                }
+                                if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
+                                    ctx.raise_stop(false);
+                                }
+                                continue;
+                            }
+                            algo.stop_on_unknown_empty_alternative_witness = false;
+                            algo.stop_on_nonroot_empty_alternative_witness = false;
+                            algo.empty_alternative_witness_requests.clear();
+                            break (res, leaf_epoch_pushed);
+                        };
+                        match consistency {
                             Some(false) => {
                                 if export_active {
                                     store_last_bridge_export_model(Ok(
@@ -20664,9 +21153,6 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         !leaf_disabled.get()
             && (counts.fallbacks() < 256 || counts.fallbacks() * 2 <= counts.attempts)
     };
-    let empty_alternative_witnesses: std::cell::RefCell<
-        std::sync::Arc<crate::fxhash::FxHashMap<(usize, bool), bool>>,
-    > = Default::default();
     let mut classify_one = |s: usize,
                             algo: &mut CompletionTaskHandleAlgorithm,
                             ctx: &mut CalculationAlgorithmContextBase,
@@ -21006,6 +21492,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 algo.empty_alternative_witnesses = std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                 algo.empty_alternative_witness_requests.clear();
                 algo.stop_on_unknown_empty_alternative_witness = true;
+                algo.stop_on_nonroot_empty_alternative_witness = true;
                 let mut id_screen: i64 = probe_start_id;
                 let phase_start = phase_timing.then(std::time::Instant::now);
                 let attempt = bridged_classify_subject_with_root(
@@ -21017,15 +21504,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     n_named,
                 );
                 record_phase(1, phase_start);
+                algo.stop_on_unknown_empty_alternative_witness = false;
+                algo.stop_on_nonroot_empty_alternative_witness = false;
                 // Operands the screen asked for are probed now, so the rerun
                 // below starts with their witnesses.
                 let requests = std::mem::take(&mut algo.empty_alternative_witness_requests);
-                probe_empty_alternative_witnesses(
+                let _ = probe_empty_alternative_witnesses(
                     tin,
                     trigger_absorb,
                     ctx,
                     requests,
                     &empty_alternative_witnesses,
+                    &empty_alternative_witness_env,
                     progress.then_some(s),
                 );
                 let isolated = attempt.is_some() && cleared_queue_job_isolated(algo, ctx, probe_start_id);
@@ -21063,6 +21553,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     algo.empty_alternative_witnesses = std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                     algo.empty_alternative_witness_requests.clear();
                     algo.stop_on_unknown_empty_alternative_witness = false;
+                    algo.stop_on_nonroot_empty_alternative_witness = false;
                     let mut id_leaf: i64 = probe_start_id;
                     let phase_start = phase_timing.then(std::time::Instant::now);
                     let attempt = bridged_classify_subject_with_root(
@@ -21109,6 +21600,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             algo.empty_alternative_witnesses = std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
             algo.empty_alternative_witness_requests.clear();
             algo.stop_on_unknown_empty_alternative_witness = true;
+            algo.stop_on_nonroot_empty_alternative_witness = true;
             let mut next_indi_id: i64 = probe_start_id;
             let phase_start = phase_timing.then(std::time::Instant::now);
             let readoff = bridged_classify_subject_with_root(
@@ -21128,20 +21620,27 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             // §13). Every round adds at least one map entry, so the loop ends;
             // the round cap only bounds a pathological input.
             let mut witness_rounds = 0usize;
+            let mut consec_no_true = 0usize;
             while readoff.is_none()
                 && !algo.empty_alternative_witness_requests.is_empty()
                 && witness_rounds < 64
             {
                 witness_rounds += 1;
                 let requests = std::mem::take(&mut algo.empty_alternative_witness_requests);
-                probe_empty_alternative_witnesses(
+                let any_true = probe_empty_alternative_witnesses(
                     tin,
                     trigger_absorb,
                     ctx,
                     requests,
                     &empty_alternative_witnesses,
+                    &empty_alternative_witness_env,
                     progress.then_some(s),
                 );
+                if any_true {
+                    consec_no_true = 0;
+                } else {
+                    consec_no_true += 1;
+                }
                 if renew(algo, ctx, false).is_none() {
                     if progress {
                         eprintln!("BRIDGE-EMPTY-WITNESS subject {s}: rerun could not restore the base");
@@ -21151,6 +21650,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 algo.empty_alternative_witnesses = std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                 algo.empty_alternative_witness_requests.clear();
                 algo.stop_on_unknown_empty_alternative_witness = true;
+                algo.stop_on_nonroot_empty_alternative_witness = consec_no_true < 4;
                 let mut id_witness: i64 = probe_start_id;
                 let phase_start = phase_timing.then(std::time::Instant::now);
                 readoff = bridged_classify_subject_with_root(
@@ -21166,6 +21666,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             // Later probes of this job keep the witnesses but never STOP for
             // a missing one (historical behaviour).
             algo.stop_on_unknown_empty_alternative_witness = false;
+            algo.stop_on_nonroot_empty_alternative_witness = false;
             algo.empty_alternative_witness_requests.clear();
             if readoff.is_none() && algo.completeness_poisoned && cow_confirm {
                 // Plain search untrusted (an unrestored advance phantomized
@@ -21734,6 +22235,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                     algo.empty_alternative_witness_requests.clear();
                     algo.stop_on_unknown_empty_alternative_witness = true;
+                    algo.stop_on_nonroot_empty_alternative_witness = true;
                     let mut id_leaf: i64 = probe_start_id;
                     let mut parked = algo.saturation_cached_absorbed_disjunction_count;
                     let mut leaf_root = None;
@@ -21747,20 +22249,27 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     );
                     let mut accepted = verdict.is_some_and(|unsat| retained_leaf_verdict_accepted(algo, ctx, unsat));
                     let mut leaf_witness_rounds = 0usize;
+                    let mut leaf_consec_no_true = 0usize;
                     while !accepted
                         && !algo.empty_alternative_witness_requests.is_empty()
                         && leaf_witness_rounds < 16
                     {
                         leaf_witness_rounds += 1;
                         let requests = std::mem::take(&mut algo.empty_alternative_witness_requests);
-                        probe_empty_alternative_witnesses(
+                        let any_true = probe_empty_alternative_witnesses(
                             tin,
                             trigger_absorb,
                             ctx,
                             requests,
                             &empty_alternative_witnesses,
+                            &empty_alternative_witness_env,
                             progress.then_some(s),
                         );
+                        if any_true {
+                            leaf_consec_no_true = 0;
+                        } else {
+                            leaf_consec_no_true += 1;
+                        }
                         leaf_job.set(true);
                         let restored = renew(algo, ctx, false);
                         leaf_job.set(false);
@@ -21771,6 +22280,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                         algo.empty_alternative_witness_requests.clear();
                         algo.stop_on_unknown_empty_alternative_witness = true;
+                        algo.stop_on_nonroot_empty_alternative_witness = leaf_consec_no_true < 4;
                         id_leaf = probe_start_id;
                         parked = algo.saturation_cached_absorbed_disjunction_count;
                         leaf_root = None;
@@ -21786,6 +22296,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             .is_some_and(|unsat| retained_leaf_verdict_accepted(algo, ctx, unsat));
                     }
                     algo.stop_on_unknown_empty_alternative_witness = false;
+                    algo.stop_on_nonroot_empty_alternative_witness = false;
                     algo.empty_alternative_witness_requests.clear();
                     leaf_update(&|counts| {
                         counts.attempts += 1;
@@ -21817,6 +22328,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
             algo.empty_alternative_witness_requests.clear();
             algo.stop_on_unknown_empty_alternative_witness = true;
+            algo.stop_on_nonroot_empty_alternative_witness = true;
             let mut id2: i64 = probe_start_id;
             // Model harvesting needs a materialized model, as in the read-off:
             // SAT caching may park disjunctions without expanding them, which
@@ -21835,25 +22347,33 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 &mut model_root,
             );
             let mut witness_rounds = 0usize;
+            let mut consec_no_true = 0usize;
             while v.is_none()
                 && !algo.empty_alternative_witness_requests.is_empty()
                 && witness_rounds < 64
             {
                 witness_rounds += 1;
                 let requests = std::mem::take(&mut algo.empty_alternative_witness_requests);
-                probe_empty_alternative_witnesses(
+                let any_true = probe_empty_alternative_witnesses(
                     tin,
                     trigger_absorb,
                     ctx,
                     requests,
                     &empty_alternative_witnesses,
+                    &empty_alternative_witness_env,
                     progress.then_some(s),
                 );
+                if any_true {
+                    consec_no_true = 0;
+                } else {
+                    consec_no_true += 1;
+                }
                 renew(algo, ctx, false)?;
                 algo.empty_alternative_witnesses =
                     std::sync::Arc::clone(&empty_alternative_witnesses.borrow());
                 algo.empty_alternative_witness_requests.clear();
                 algo.stop_on_unknown_empty_alternative_witness = true;
+                algo.stop_on_nonroot_empty_alternative_witness = consec_no_true < 4;
                 id2 = probe_start_id;
                 parked_before = algo.saturation_cached_absorbed_disjunction_count;
                 model_root = None;
@@ -21867,6 +22387,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 );
             }
             algo.stop_on_unknown_empty_alternative_witness = false;
+            algo.stop_on_nonroot_empty_alternative_witness = false;
             algo.empty_alternative_witness_requests.clear();
             (v, parked_before, model_root)
             };
@@ -23163,7 +23684,7 @@ fn extract_bridge_component(
                             let al = pc.node(b_rep).ancestor_link;
                             al.is_some() && {
                                 let src = pc.edge(al).get_source_individual();
-                                src.is_some() && pc.node(src).individual_node_id() < 0
+                                src.is_some() && pc.node(src).is_nominal_individual_node()
                             }
                         };
                         if !nom_parent {
@@ -26612,6 +27133,390 @@ mod tests {
         assert_eq!(reserve_bridge_query_node_id(&mut ctx, &mut proposed), Some(1003));
         let mut exhausted = i64::MAX;
         assert_eq!(reserve_bridge_query_node_id(&mut ctx, &mut exhausted), None);
+    }
+
+    #[test]
+    fn query_root_and_anonymous_successor_never_collide_with_nominal_tag_zero() {
+        let _test_env = crate::test_env::read();
+        let mut ctx = CalculationAlgorithmContextBase::new();
+        // Default databox starts at 0 and slot 0 is empty (like sparse tasks
+        // with initialize_nominals = false). Query roots must start at >= 1.
+        let mut proposed_zero = 0;
+        assert_eq!(reserve_bridge_query_node_id(&mut ctx, &mut proposed_zero), Some(1));
+        assert_eq!(proposed_zero, 2);
+        assert!(
+            ctx.processing_data_box()
+                .individual_process_node_vector()
+                .get_data(0)
+                .is_none(),
+            "slot 0 must remain reserved for nominal individual tag 0"
+        );
+
+        let mut ctx_neg = CalculationAlgorithmContextBase::new();
+        let mut proposed_neg = -5;
+        assert_eq!(reserve_bridge_query_node_id(&mut ctx_neg, &mut proposed_neg), Some(1));
+
+        // Anonymous successor allocation on a sparse vector containing only
+        // negative nominal ids (-1, -2) must also skip 0 and assign id >= 1.
+        let mut algo = CompletionTaskHandleAlgorithm::new();
+        let mut ctx_sparse = CalculationAlgorithmContextBase::new();
+        for neg_id in [-1i64, -2i64] {
+            let n = ctx_sparse
+                .process_context_mut()
+                .alloc_node(IndividualProcessNode::new(Id::NONE));
+            ctx_sparse
+                .process_context_mut()
+                .node_mut(n)
+                .set_individual_node_id(neg_id);
+            ctx_sparse
+                .processing_data_box_mut()
+                .individual_process_node_vector_mut()
+                .set_local_data(neg_id, n);
+        }
+        let succ = algo.create_new_empty_individual(&mut ctx_sparse);
+        assert_eq!(
+            ctx_sparse.process_context().node(succ).individual_node_id(),
+            1,
+            "sparse anonymous successor must never take nominal slot 0"
+        );
+        assert!(
+            ctx_sparse
+                .processing_data_box()
+                .individual_process_node_vector()
+                .get_data(0)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn materialize_delayed_backend_nominal_handles_tag_zero() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        let tin = TInput {
+            concepts: vec!["A".into(), "__nom__n0".into()],
+            roles: vec![],
+            queries: vec![0],
+            source_axioms: vec![source_subclass(C::Name("A".into()), C::Top)],
+            nominal_abox: native_nominal_meta(
+                vec![("n0", "__nom__n0", vec![C::Name("A".into())])],
+                vec![],
+            ),
+            ..Default::default()
+        };
+        let (mut algo, mut ctx, bridged) =
+            fresh_bridge_env_with_trigger_absorption_init(&tin, true, false);
+        install_native_nominal_backend_replay(&mut algo, &bridged);
+        let seed0 = &bridged.nominal_seeds[0];
+        assert_eq!(seed0.individual_tag, 0);
+        let base_tp = ctx.get_or_create_base_dependency_track_point();
+        let delayed = algo.allocate_delayed_backend_nominal_individual(
+            -seed0.individual_tag,
+            seed0.individual,
+            base_tp,
+            &mut ctx,
+        );
+        algo.materialize_delayed_backend_nominal_individual_if_needed(delayed, &mut ctx);
+        let ls = ctx.process_context_mut().node_reapply_concept_label_set(delayed);
+        assert!(ls.is_some(), "delayed nominal tag 0 must materialize its label set");
+        let pos = bridge_label_positive_tags(&ctx, ls);
+        let a_tag = ctx.ontology_arenas().concept(bridged.named[0]).get_concept_tag();
+        assert!(
+            pos.contains(&a_tag),
+            "materializing delayed nominal tag 0 must install asserted concept A"
+        );
+    }
+
+    #[test]
+    fn apply_nominal_rule_fails_closed_on_slot_collision() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        let tin = TInput {
+            concepts: vec!["A".into(), "__nom__n0".into()],
+            roles: vec![],
+            queries: vec![0],
+            source_axioms: vec![source_subclass(C::Name("A".into()), C::Top)],
+            nominal_abox: native_nominal_meta(vec![("n0", "__nom__n0", vec![])], vec![]),
+            ..Default::default()
+        };
+        let (mut algo, mut ctx, bridged) =
+            fresh_bridge_env_with_trigger_absorption_init(&tin, true, false);
+        let seed0 = &bridged.nominal_seeds[0];
+        assert_eq!(seed0.individual_tag, 0);
+
+        // Deliberately inject a bogus anonymous node into slot 0 and invoke
+        // `apply_nominal_rule` on `¬{n0}`: it must STOP rather than clash.
+        let mut bogus = ctx
+            .process_context_mut()
+            .alloc_node(IndividualProcessNode::new(Id::NONE));
+        ctx.process_context_mut()
+            .node_mut(bogus)
+            .set_individual_node_id(0);
+        ctx.processing_data_box_mut()
+            .individual_process_node_vector_mut()
+            .set_local_data(0, bogus);
+        let base_tp = ctx.get_or_create_base_dependency_track_point();
+        let con_des = ctx.process_context_mut().alloc_con_desc(ConceptDescriptor {
+            concept: seed0.nominal_concept,
+            negated: true,
+            next: Id::NONE,
+            dep_track_point: base_tp,
+        });
+        let mut cpd_val = ConceptProcessDescriptor::new();
+        cpd_val.concept_des = con_des;
+        cpd_val.dep_track_point = base_tp;
+        let mut cpd = ctx.process_context_mut().alloc_con_proc_desc(cpd_val);
+        algo.apply_nominal_rule(&mut bogus, &mut cpd, true, &mut ctx);
+        assert!(
+            matches!(
+                ctx.pending_signal(),
+                super::super::completion::clash::CalcSignal::Stop { .. }
+            ),
+            "slot collision must fail closed with Stop, got {:?}",
+            ctx.pending_signal()
+        );
+    }
+
+    #[test]
+    fn verify_empty_alternative_witness_rejects_false_known_witnesses_and_nominal_zero() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::{Concept as C, Role as R};
+
+        // Construct an ontology with:
+        // - nominal n0 at individual_tag = 0
+        // - Range(r0, R0), Range(r1, R1)
+        // - Target <= ForAll(r0, R0) & not {n0} (SATISFIABLE!)
+        // - U1 <= Exists(r0, not R0) (UNSAT!)
+        // - U2 <= Exists(r1, not R1) (UNSAT!)
+        // - D_mixed <= U1 | Target (SATISFIABLE because Target is sat!)
+        // - D_unsat <= U1 | U2 (UNSAT inductively once U1=true, U2=true!)
+        let r0 = R::Name("r0".into());
+        let r1 = R::Name("r1".into());
+        let tin = TInput {
+            concepts: vec![
+                "R0".into(),
+                "R1".into(),
+                "Target".into(),
+                "U1".into(),
+                "U2".into(),
+                "D_mixed".into(),
+                "D_unsat".into(),
+                "__nom__n0".into(),
+            ],
+            roles: vec!["r0".into(), "r1".into()],
+            queries: vec![0, 1, 2, 3, 4, 5, 6],
+            source_axioms: vec![
+                source_subclass(C::Top, C::Forall(r0.clone(), Box::new(C::Name("R0".into())))),
+                source_subclass(C::Top, C::Forall(r1.clone(), Box::new(C::Name("R1".into())))),
+                source_subclass(
+                    C::Name("Target".into()),
+                    C::And(std::collections::BTreeSet::from([
+                        C::Forall(r0.clone(), Box::new(C::Name("R0".into()))),
+                        C::Not(Box::new(C::Nominal("n0".into()))),
+                    ])),
+                ),
+                source_subclass(
+                    C::Name("U1".into()),
+                    C::Exists(r0, Box::new(C::Not(Box::new(C::Name("R0".into()))))),
+                ),
+                source_subclass(
+                    C::Name("U2".into()),
+                    C::Exists(r1, Box::new(C::Not(Box::new(C::Name("R1".into()))))),
+                ),
+                source_subclass(
+                    C::Name("D_mixed".into()),
+                    C::Or(std::collections::BTreeSet::from([
+                        C::Name("U1".into()),
+                        C::Name("Target".into()),
+                    ])),
+                ),
+                source_subclass(
+                    C::Name("D_unsat".into()),
+                    C::Or(std::collections::BTreeSet::from([
+                        C::Name("U1".into()),
+                        C::Name("U2".into()),
+                    ])),
+                ),
+            ],
+            nominal_abox: native_nominal_meta(vec![("n0", "__nom__n0", vec![])], vec![]),
+            ..Default::default()
+        };
+        let (_src_algo, src_ctx, src_bridged) =
+            fresh_bridge_env_with_trigger_absorption_init(&tin, true, true);
+        let mut probe_env = EmptyAlternativeWitnessEnv::new(&tin, true, &src_ctx);
+        assert!(probe_env.aligned, "identical TInput must produce aligned arenas");
+
+        let target = src_bridged.named[2];
+        let u1 = src_bridged.named[3];
+        let u2 = src_bridged.named[4];
+        let d_mixed = src_bridged.named[5];
+        let d_unsat = src_bridged.named[6];
+        let empty: crate::fxhash::FxHashMap<(usize, bool), bool> = Default::default();
+
+        // 1. Target (containing ¬{n0}) is satisfiable -> MUST return false.
+        let sig_target = concept_signature(&src_ctx, target);
+        assert!(
+            !verify_empty_alternative_operand_in_env(
+                &mut probe_env,
+                &src_ctx,
+                &empty,
+                &sig_target,
+                target,
+                false,
+            ),
+            "satisfiable ¬{{n0}} concept must NOT be falsely witnessed unsatisfiable"
+        );
+
+        // 2. U1 and U2 are genuinely unsatisfiable -> MUST return true.
+        let sig_u1 = concept_signature(&src_ctx, u1);
+        let sig_u2 = concept_signature(&src_ctx, u2);
+        assert!(verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &empty,
+            &sig_u1,
+            u1,
+            false,
+        ));
+        assert!(verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &empty,
+            &sig_u2,
+            u2,
+            false,
+        ));
+
+        // 3. Inductive true witnesses: D_unsat = U1 | U2 is parked without
+        //    known witnesses (returns false), and proven unsat once both U1
+        //    and U2 are known true.
+        let sig_d_unsat = concept_signature(&src_ctx, d_unsat);
+        assert!(!verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &empty,
+            &sig_d_unsat,
+            d_unsat,
+            false,
+        ));
+        let mut known_both_true: crate::fxhash::FxHashMap<(usize, bool), bool> = Default::default();
+        known_both_true.insert((u1.index(), false), true);
+        known_both_true.insert((u2.index(), false), true);
+        assert!(verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &known_both_true,
+            &sig_d_unsat,
+            d_unsat,
+            false,
+        ));
+
+        // 4. Kills M_F11_08: a `false` entry in `known_witnesses` MUST NEVER
+        //    be forwarded as unsatisfiable when probing D_mixed = U1 | Target!
+        let mut known_mixed: crate::fxhash::FxHashMap<(usize, bool), bool> = Default::default();
+        known_mixed.insert((u1.index(), false), true);
+        known_mixed.insert((target.index(), false), false);
+        let sig_d_mixed = concept_signature(&src_ctx, d_mixed);
+        assert!(
+            !verify_empty_alternative_operand_in_env(
+                &mut probe_env,
+                &src_ctx,
+                &known_mixed,
+                &sig_d_mixed,
+                d_mixed,
+                false,
+            ),
+            "false known witness must NOT be treated as proven unsatisfiable"
+        );
+
+        // 5. Mismatched signature or unaligned probe env MUST fail closed.
+        let mut bad_sig = sig_u1.clone();
+        bad_sig.role_tag += 99;
+        assert!(!verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &empty,
+            &bad_sig,
+            u1,
+            false,
+        ));
+        probe_env.aligned = false;
+        assert!(!verify_empty_alternative_operand_in_env(
+            &mut probe_env,
+            &src_ctx,
+            &empty,
+            &sig_u1,
+            u1,
+            false,
+        ));
+    }
+
+    #[test]
+    fn sparse_representative_batch_omitting_tag_zero_preserves_nominal_zero() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::{Concept as C, Role as R};
+
+        let r0 = R::Name("r0".into());
+        let tin = TInput {
+            concepts: vec![
+                "Target".into(),
+                "__nom__n0".into(),
+                "__nom__n1".into(),
+            ],
+            roles: vec!["r0".into()],
+            queries: vec![0],
+            source_axioms: vec![source_subclass(
+                C::Name("Target".into()),
+                C::Not(Box::new(C::Nominal("n0".into()))),
+            )],
+            nominal_abox: native_nominal_meta(
+                vec![
+                    ("n0", "__nom__n0", vec![]),
+                    (
+                        "n1",
+                        "__nom__n1",
+                        vec![C::Exists(r0, Box::new(C::Name("Target".into())))],
+                    ),
+                ],
+                vec![],
+            ),
+            ..Default::default()
+        };
+        let (mut algo, mut ctx, bridged) =
+            fresh_bridge_env_with_trigger_absorption_init(&tin, true, false);
+        assert_eq!(bridged.nominal_seeds[0].individual_tag, 0);
+        assert_eq!(bridged.nominal_seeds[1].individual_tag, 1);
+        let selected = HashSet::from_iter([1i64]);
+        reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
+        algo.conf_inprocess_cow = true;
+        algo.probe_budget = Some(std::time::Duration::from_secs(10));
+        configure_production_search(&mut algo);
+        assert!(initialize_native_nominal_state_for_tags(
+            &mut algo,
+            &mut ctx,
+            &bridged,
+            Some(&selected),
+        ));
+        // n1 creates an anonymous r0-successor carrying Target (¬{n0}).
+        // Before the root fix, that successor took id 0, colliding with n0
+        // and causing a spurious inconsistency!
+        assert_eq!(
+            native_nominal_consistency(&mut algo, &mut ctx, &bridged),
+            Some(true),
+            "sparse batch omitting tag 0 must stay consistent when successor carries ¬{{n0}}"
+        );
+        // Verify that any node in slot 0 is the genuine nominal n0, not anonymous.
+        let slot0 = ctx
+            .processing_data_box()
+            .individual_process_node_vector()
+            .get_data(0);
+        if slot0.is_some() {
+            assert_eq!(
+                ctx.process_context().node(slot0).nominal_individual(),
+                bridged.nominal_seeds[0].individual
+            );
+        }
     }
 
     #[test]

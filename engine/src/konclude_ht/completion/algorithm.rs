@@ -1340,6 +1340,11 @@ pub struct CompletionTaskHandleAlgorithm {
     /// STOP so the driver can probe the operands and rerun the job. Unset:
     /// the historical behaviour (withhold and continue the search).
     pub stop_on_unknown_empty_alternative_witness: bool,
+    /// When set, an incomplete refutation at a non-root branching level
+    /// (`branching_level > 0`) that lacks a witness entry for one or more
+    /// empty-stored disjunction siblings also raises a STOP so the driver can
+    /// probe those operands and rerun.
+    pub stop_on_nonroot_empty_alternative_witness: bool,
     /// Set by u29 when it asks for that STOP; read by `run_completion_on`.
     pub empty_alternative_witness_stop: bool,
     /// KM_BRIDGE_SEARCH_LOG budget counter.
@@ -1855,6 +1860,7 @@ impl CompletionTaskHandleAlgorithm {
             empty_alternative_witnesses: Default::default(),
             empty_alternative_witness_requests: Vec::new(),
             stop_on_unknown_empty_alternative_witness: false,
+            stop_on_nonroot_empty_alternative_witness: false,
             empty_alternative_witness_stop: false,
             search_log_count: 0,
             ddb_jump_count: 0,
@@ -1922,6 +1928,23 @@ impl CompletionTaskHandleAlgorithm {
     /// dominating the total is the search re-deriving the consistency model;
     /// `fresh` dominating means the search is in the probe's own successor tree
     /// and the ABox replay is not the site.
+    /// True iff an independent witness probe has proven `(concept, negated)`
+    /// unsatisfiable with respect to the input ontology (so it holds in no
+    /// model and can be omitted from any disjunction without branch
+    /// dependency).
+    #[inline]
+    pub(super) fn has_unsatisfiable_empty_alternative_witness(
+        &self,
+        concept: ConceptId,
+        negated: bool,
+    ) -> bool {
+        concept.is_some()
+            && self
+                .empty_alternative_witnesses
+                .get(&(concept.index(), negated))
+                == Some(&true)
+    }
+
     pub fn record_or_branch_open(
         &mut self,
         node: NodeId,

@@ -1913,7 +1913,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let node_ref = calc_alg_context.process_context().node(localiced_indi);
             (node_ref.nominal_individual(), node_ref.individual_node_id())
         };
-        if individual.is_none() || indi_id >= 0 {
+        // Nominal node ids are `-individual_tag <= 0` (`-0 == 0` for tag 0).
+        if individual.is_none() || indi_id > 0 {
             return;
         }
         let individual_id = -indi_id;
