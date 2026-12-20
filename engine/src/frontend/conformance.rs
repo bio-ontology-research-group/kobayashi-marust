@@ -198,7 +198,12 @@ impl CardinalityScan {
         if let Node::List(head, args) = node {
             match *head {
                 "DLSafeRule" => self.rule = true,
-                "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
+                "ObjectMinCardinality"
+                | "ObjectMaxCardinality"
+                | "ObjectExactCardinality"
+                | "DataMinCardinality"
+                | "DataMaxCardinality"
+                | "DataExactCardinality" => {
                     if let Some(Node::Atom(bound)) = args.first() {
                         self.high |= bound.parse::<u64>().is_ok_and(|n| n >= 128);
                     }

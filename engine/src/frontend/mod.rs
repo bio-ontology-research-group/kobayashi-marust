@@ -665,15 +665,35 @@ impl SymbolicFrontendResult {
         if !evidence.rules.is_empty() || evidence.profile.source.unsupported_rule_axioms != 0 {
             return Err("symbolic source bridge cannot transfer active or unsupported rules".into());
         }
+        if !evidence.dropped_source_axioms.is_empty() {
+            return Err(format!(
+                "symbolic source bridge cannot ignore unrepresented source axioms ({:?})",
+                evidence.dropped_source_axioms
+            ));
+        }
+        if evidence.uncarried_data_assertions > 0 {
+            return Err(format!(
+                "symbolic source bridge cannot ignore {} uncarried data-property assertion(s)",
+                evidence.uncarried_data_assertions
+            ));
+        }
+        if !evidence.nominal_abox.unsupported.is_empty() {
+            return Err(format!(
+                "symbolic source bridge cannot ignore unsupported ABox axioms ({})",
+                evidence.nominal_abox.unsupported.join("; ")
+            ));
+        }
         let hooks = normalise::GroundHooks {
             cardinalities: evidence.cardinalities.clone(),
             definers: evidence.definers.clone(),
             source_axioms: evidence.source_axioms.clone(),
             ..Default::default()
         };
-        crate::orchestrate::cb_to_ht::convert_symbolic_source(
+        let mut input = crate::orchestrate::cb_to_ht::convert_symbolic_source(
             &evidence.clauses, Some(&evidence.rbox),
-            &evidence.named.iter().cloned().collect(), &hooks, &evidence.nominal_abox)
+            &evidence.named.iter().cloned().collect(), &hooks, &evidence.nominal_abox)?;
+        crate::orchestrate::cb_to_ht::attach_data_roles(&mut input, &evidence.data_roles);
+        Ok(input)
     }
 }
 
@@ -2712,11 +2732,39 @@ fn ofn_to_clauses_representation_with(
         BTreeSet::new()
     };
     // The data properties a converted HT input must know about: those the
-    // clause set uses. The native bridge reads them to run its datatype
-    // admission gate even when no `__dt__` concept occurs (m2197).
+    // clause set or retained symbolic source axioms use. The native bridge
+    // reads them to run its datatype admission gate even when no `__dt__`
+    // concept occurs (m2197) or when a high data cardinality is kept only in
+    // `source_axioms`.
     let used_data_roles: Vec<String> = if data_roles.is_empty() {
         Vec::new()
     } else {
+        fn collect_source_data_roles<'a>(
+            concept: &'a syntax::Concept,
+            data_roles: &BTreeSet<String>,
+            used: &mut BTreeSet<&'a str>,
+        ) {
+            match concept {
+                syntax::Concept::Not(inner) => collect_source_data_roles(inner, data_roles, used),
+                syntax::Concept::And(items) | syntax::Concept::Or(items) => {
+                    for item in items {
+                        collect_source_data_roles(item, data_roles, used);
+                    }
+                }
+                syntax::Concept::Exists(role, filler)
+                | syntax::Concept::Forall(role, filler)
+                | syntax::Concept::AtLeast(_, role, filler)
+                | syntax::Concept::AtMost(_, role, filler) => {
+                    if let syntax::Role::Name(name) = role {
+                        if data_roles.contains(name) {
+                            used.insert(name.as_str());
+                        }
+                    }
+                    collect_source_data_roles(filler, data_roles, used);
+                }
+                _ => {}
+            }
+        }
         let mut used: BTreeSet<&str> = BTreeSet::new();
         for c in &tbox {
             for atom in c.body.iter().chain(c.head.iter()) {
@@ -2725,6 +2773,15 @@ fn ofn_to_clauses_representation_with(
                         used.insert(name.as_str());
                     }
                 }
+            }
+        }
+        for axiom in &source_axioms {
+            collect_source_data_roles(&axiom.left, &data_roles, &mut used);
+            collect_source_data_roles(&axiom.right, &data_roles, &mut used);
+        }
+        for individual in &nominal_abox.individuals {
+            for assertion in &individual.assertions {
+                collect_source_data_roles(assertion, &data_roles, &mut used);
             }
         }
         used.into_iter().map(str::to_string).collect()

@@ -20,7 +20,15 @@ fn high_object_cardinality_without_rules(text: &str) -> bool {
     let mut high = false;
     while let Some(token) = tokens.next() {
         if token == "DLSafeRule" && tokens.peek() == Some(&"(") { return false; }
-        if matches!(token, "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality")
+        if matches!(
+            token,
+            "ObjectMinCardinality"
+                | "ObjectMaxCardinality"
+                | "ObjectExactCardinality"
+                | "DataMinCardinality"
+                | "DataMaxCardinality"
+                | "DataExactCardinality"
+        )
             && tokens.peek() == Some(&"(") {
             tokens.next();
             if let Some(bound) = tokens.next() {
@@ -137,15 +145,23 @@ mod tests {
     #[test]
     fn automatic_hint_uses_constructor_tokens_and_excludes_rule_sources() {
         let _test_env = crate::test_env::write();
-        for construct in ["ObjectMinCardinality", "ObjectMaxCardinality", "ObjectExactCardinality"] {
+        for construct in [
+            "ObjectMinCardinality",
+            "ObjectMaxCardinality",
+            "ObjectExactCardinality",
+            "DataMinCardinality",
+            "DataMaxCardinality",
+            "DataExactCardinality",
+        ] {
             assert!(high_object_cardinality_without_rules(&format!("{construct} ( # bound\n128 :r :F)")));
             assert!(!high_object_cardinality_without_rules(&format!("{construct}(127 :r :F)")));
         }
         for text in [r#"Annotation(:p "ObjectMinCardinality(999 :r)")"#,
             "Declaration(Class(<urn:ObjectMinCardinality(999)>))",
             "# ObjectMinCardinality(999 :r)\nOntology()",
-            "DataMinCardinality(999 :r)",
+            "DataMinCardinality(127 :r)",
             "ObjectMinCardinality(128 :r) DLSafeRule(Body() Head())",
+            "DataMinCardinality(999 :r) DLSafeRule(Body() Head())",
             "DLSafeRule(Body() Head()) ObjectMinCardinality(128 :r)"] {
             assert!(!high_object_cardinality_without_rules(text), "{text}");
         }
@@ -179,12 +195,15 @@ mod facts_tests {
     fn cached_cardinality_fact_equals_the_token_scan() {
         let _test_env = crate::test_env::write();
         let decl = "Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) \
-            Declaration(ObjectProperty(<urn:r>)) Declaration(ObjectProperty(<urn:s>))";
+            Declaration(ObjectProperty(<urn:r>)) Declaration(ObjectProperty(<urn:s>)) \
+            Declaration(DataProperty(<urn:d>))";
         let mut docs = [
             "SubClassOf(<urn:A> ObjectMinCardinality(128 <urn:r>))",
             "SubClassOf(<urn:A> ObjectMaxCardinality(127 <urn:r>))",
             "SubClassOf(<urn:A> ObjectExactCardinality(999 <urn:r> <urn:B>)) DLSafeRule(Body() Head())",
             "SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:r> ObjectMinCardinality(200 <urn:s>)))",
+            "SubClassOf(<urn:A> DataMinCardinality(200 <urn:d>))",
+            "SubClassOf(<urn:A> DataExactCardinality(127 <urn:d>))",
         ].map(|axioms| format!("Ontology({decl} {axioms})")).to_vec();
         if let Some(dir) = std::env::var_os("KM_CORPUS_DIR") {
             for entry in std::fs::read_dir(dir).unwrap() {

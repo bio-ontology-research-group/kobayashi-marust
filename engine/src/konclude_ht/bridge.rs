@@ -1832,8 +1832,8 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 true
             }
             SourceConcept::Exists(SourceRole::Name(role), filler)
-            | SourceConcept::AtLeast(0..=2, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(0..=2, SourceRole::Name(role), filler) => {
+            | SourceConcept::AtLeast(0.., SourceRole::Name(role), filler)
+            | SourceConcept::AtMost(0.., SourceRole::Name(role), filler) => {
                 let SourceConcept::Name(datatype) = filler.as_ref() else {
                     return atomic_datatype_occurrences(filler, global_atomic_ranges, out, local);
                 };
@@ -1841,23 +1841,6 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                     return true;
                 }
                 if !crate::frontend::datatypes::bridge_tbox_atomic_name(datatype) {
-                    return false;
-                }
-                out.push((role.as_str(), datatype.as_str(), false));
-                true
-            }
-            SourceConcept::AtLeast(3..=8, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(3..=8, SourceRole::Name(role), filler) => {
-                let SourceConcept::Name(datatype) = filler.as_ref() else {
-                    return atomic_datatype_occurrences(filler, global_atomic_ranges, out, local);
-                };
-                if !datatype.starts_with("__dt__") {
-                    return true;
-                }
-                if !crate::frontend::datatypes::bridge_tbox_atomic_name(datatype)
-                    || crate::frontend::datatypes::bridge_tbox_atomic_family(datatype)
-                        != Some("string")
-                {
                     return false;
                 }
                 out.push((role.as_str(), datatype.as_str(), false));
@@ -2220,22 +2203,12 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 if datatype_roles.contains(role.as_str()) =>
                     matches!(filler.as_ref(), SourceConcept::Name(name)
                         if crate::frontend::datatypes::bridge_tbox_atomic_name(name)),
-            SourceConcept::AtLeast(0..=2, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(0..=2, SourceRole::Name(role), filler)
+            SourceConcept::AtLeast(0.., SourceRole::Name(role), filler)
+            | SourceConcept::AtMost(0.., SourceRole::Name(role), filler)
                 if datatype_roles.contains(role.as_str())
                     && (matches!(filler.as_ref(), SourceConcept::Top)
                         || matches!(filler.as_ref(), SourceConcept::Name(name)
                             if crate::frontend::datatypes::bridge_tbox_atomic_name(name))) =>
-            {
-                true
-            }
-            SourceConcept::AtLeast(3..=8, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(3..=8, SourceRole::Name(role), filler)
-                if datatype_roles.contains(role.as_str())
-                    && matches!(filler.as_ref(), SourceConcept::Name(name)
-                        if crate::frontend::datatypes::bridge_tbox_atomic_name(name)
-                            && crate::frontend::datatypes::bridge_tbox_atomic_family(name)
-                                == Some("string")) =>
             {
                 true
             }
@@ -2952,10 +2925,24 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         if !covered { defer!("a finite datatype range lacks its exact value cover"); }
     }
 
-    if !tbox_extension_evidence_exact(tin, &datatype_ids, &relations, &parsed_atomic) {
+    let mut role_groups_cache: Option<Vec<DatatypeRoleGroupSpec>> = None;
+    if !tbox_extension_evidence_exact(
+        tin,
+        &datatype_ids,
+        &relations,
+        &parsed_atomic,
+        &datatype_role_names,
+        &mut role_groups_cache,
+    ) {
         return false;
     }
-    if !decimal_cells_exact(tin, &datatype_ids, &relations) {
+    if !decimal_cells_exact(
+        tin,
+        &datatype_ids,
+        &relations,
+        &datatype_role_names,
+        &mut role_groups_cache,
+    ) {
         return false;
     }
 
@@ -3315,6 +3302,8 @@ fn decimal_cells_exact(
     tin: &TInput,
     datatype_ids: &[usize],
     relations: &DatatypeRelationIndex,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+    role_groups_cache: &mut Option<Vec<DatatypeRoleGroupSpec>>,
 ) -> bool {
     use crate::frontend::datatypes as dt;
     let members: Vec<usize> = datatype_ids.iter().copied()
@@ -3357,43 +3346,96 @@ fn decimal_cells_exact(
         }
         covers.push((body, heads.iter().filter_map(|h| member_index.get(h).copied()).collect()));
     }
-    // Per data-role group (see `datatype_role_groups_of`): a data node is only
-    // tested by clauses guarded by roles of its group, so only the ranges the
-    // group mentions ("relevant") need an exact realization on it.
     let (distinct, disjoint_data) = forced_distinct_data_successors(tin);
-    let groups = datatype_role_groups_of(tin);
+    let has_probe_value = datatype_ids.iter().any(|&concept| {
+        crate::frontend::datatypes::is_data_property_probe_value(&tin.concepts[concept])
+    });
+    let groups = role_groups_cache
+        .get_or_insert_with(|| compute_datatype_role_groups(tin, known_data_roles));
+    let any_high_required = groups
+        .iter()
+        .any(|group| group.required(required, has_probe_value) > 2);
+    let all_concrete_literals: Vec<&str> = if any_high_required {
+        datatype_ids
+            .iter()
+            .map(|&concept| tin.concepts[concept].as_str())
+            .filter(|name| {
+                name.starts_with("__dt__val__")
+                    && !crate::frontend::datatypes::is_data_property_probe_value(name)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let group_finite_vals: Vec<Vec<String>> = groups
         .iter()
         .map(|group| {
+            let group_required = group.required(required, has_probe_value);
             group
+                .names
                 .iter()
-                .filter(|name| distinct || sensitive.contains(name.as_str()))
+                .filter(|name| {
+                    distinct || group_required > 2 || sensitive.contains(name.as_str())
+                })
                 .filter_map(|name| dt::bridge_tbox_finite_values(name))
                 .flatten()
                 .collect()
         })
         .collect();
-    let placed_literals: std::collections::HashSet<&str> = literals
-        .iter()
-        .copied()
-        .filter(|&lit| {
-            groups.iter().any(|g| g.contains(lit))
-                || group_finite_vals.iter().any(|fv| fv.iter().any(|s| s == lit))
-        })
-        .collect();
+    let (placed_literals, placed_all_literals) = if disjoint_data {
+        (crate::fxhash::FxHashSet::default(), crate::fxhash::FxHashSet::default())
+    } else {
+        let mut all_placed: crate::fxhash::FxHashSet<&str> = Default::default();
+        for g in groups.iter() {
+            for name in &g.names {
+                all_placed.insert(name.as_str());
+            }
+        }
+        for fv in &group_finite_vals {
+            for s in fv {
+                all_placed.insert(s.as_str());
+            }
+        }
+        let pl: crate::fxhash::FxHashSet<&str> = literals
+            .iter()
+            .copied()
+            .filter(|&lit| all_placed.contains(lit))
+            .collect();
+        let pal: crate::fxhash::FxHashSet<&str> = if any_high_required {
+            all_concrete_literals
+                .iter()
+                .copied()
+                .filter(|&lit| all_placed.contains(lit))
+                .collect()
+        } else {
+            Default::default()
+        };
+        (pl, pal)
+    };
+    // Per data-role group (see `compute_datatype_role_groups`): a
+    // data node is only tested by clauses guarded by roles of its group, so
+    // only the ranges the group mentions ("relevant") need an exact
+    // realization on it, with capacity at least that group's required distinct
+    // value count.
     for (group, finite_vals) in groups.iter().zip(&group_finite_vals) {
         let relevant: Vec<usize> = (0..members.len())
-            .filter(|&index| group.contains(names[index]))
+            .filter(|&index| group.names.contains(names[index]))
             .collect();
         if relevant.is_empty() {
             continue;
         }
+        let group_required = group.required(required, has_probe_value);
         // Without DisjointDataProperties across groups, a data node carrying no
         // concrete value concept has incoming edges only within this
         // SubDataPropertyOf-connected role group, so it only needs to avoid
         // literals of this group (plus any unplaced literal conservatively).
+        let (base_lits, placed) = if group_required > 2 {
+            (&all_concrete_literals, &placed_all_literals)
+        } else {
+            (&literals, &placed_literals)
+        };
         let group_literals: Vec<&str> = if disjoint_data {
-            let mut gl = literals.clone();
+            let mut gl = base_lits.clone();
             for fv in &group_finite_vals {
                 for s in fv {
                     if !gl.contains(&s.as_str()) {
@@ -3403,13 +3445,13 @@ fn decimal_cells_exact(
             }
             gl
         } else {
-            let mut gl: Vec<&str> = literals
+            let mut gl: Vec<&str> = base_lits
                 .iter()
                 .copied()
                 .filter(|&lit| {
-                    group.contains(lit)
+                    group.names.contains(lit)
                         || finite_vals.iter().any(|s| s == lit)
-                        || !placed_literals.contains(lit)
+                        || !placed.contains(lit)
                 })
                 .collect();
             for s in finite_vals {
@@ -3425,8 +3467,8 @@ fn decimal_cells_exact(
         // range heads are all atomic, every admissible label of a group node
         // that meets the relevant ranges is a value or contains an atomic
         // `C`, and its relevant part is then exactly the ranges including
-        // `C`; any value of `C` realizes it. The cells then need `required`
-        // free values each.
+        // `C`; any value of `C` realizes it. The cells then need
+        // `group_required` free values each.
         let atomic = |member: usize| relevant.iter()
             .all(|&other| other == member || inclusion(member, other) || disjoint(member, other));
         let mut cells: Vec<usize> = relevant.iter().copied().filter(|&member| atomic(member)).collect();
@@ -3449,13 +3491,16 @@ fn decimal_cells_exact(
                 if covers.iter().any(|(body, heads)| *body == cell && heads.is_empty()) {
                     continue;
                 }
-                if dt::bridge_decimal_free_capacity(names[cell], &group_literals).is_none_or(|free| free < required) {
+                if dt::bridge_decimal_free_capacity(names[cell], &group_literals).is_none_or(|free| free < group_required) {
                     note_bridge_defer(format!(
                         "datatype gate: a decimal-tower cell lacks realizing values ({})",
                         names[cell]
                     ));
                     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-                        eprintln!("BRIDGE-DATATYPE-DEFER: a decimal-tower cell lacks realizing values; cell={}", names[cell]);
+                        eprintln!(
+                            "BRIDGE-DATATYPE-DEFER: a decimal-tower cell lacks realizing values; cell={} required={group_required}",
+                            names[cell]
+                        );
                     }
                     return false;
                 }
@@ -3480,15 +3525,15 @@ fn decimal_cells_exact(
         let local_inclusion = |i: usize, j: usize| inclusion(local[i], local[j]);
         let local_disjoint = |i: usize, j: usize| disjoint(local[i], local[j]);
         if dt::bridge_decimal_cells_realizable(&local_names, &local_flags, &local_inclusion,
-            &local_disjoint, &group_literals, required, &local_covers) != Some(true)
+            &local_disjoint, &group_literals, group_required, &local_covers) != Some(true)
         {
             note_bridge_defer(format!(
-                "datatype gate: a decimal-tower vocabulary has a label set without two \
+                "datatype gate: a decimal-tower vocabulary has a label set without {group_required} \
                  realizing values (group {local_names:?})"
             ));
             if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                 eprintln!("BRIDGE-DATATYPE-DEFER: a decimal-tower vocabulary has a label set without \
-                    two realizing values; group={local_names:?}");
+                    {group_required} realizing values; group={local_names:?}");
             }
             return false;
         }
@@ -3496,101 +3541,387 @@ fn decimal_cells_exact(
     true
 }
 
-/// The `__dt__` names of each data-role group: roles connected by an exact
-/// data-subproperty clause form one group; a name belongs to the groups of
-/// the roles whose restrictions, ranges or assertions mention it. Names that
-/// no role mentions join every group (conservative).
-fn datatype_role_groups_of(tin: &TInput) -> Vec<std::collections::HashSet<String>> {
-    use std::collections::{HashMap as Map, HashSet as Set};
-    fn mentions(concept: &SourceConcept, out: &mut Vec<(String, String)>) {
-        match concept {
-            SourceConcept::Not(operand) => mentions(operand, out),
-            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
-                for operand in operands { mentions(operand, out); }
+struct DatatypeRoleGroupSpec {
+    names: std::collections::HashSet<String>,
+    in_disjoint: bool,
+    max_bound: u128,
+    sum_bound: u128,
+}
+
+impl DatatypeRoleGroupSpec {
+    fn required(&self, base_required: u128, has_probe_value: bool) -> u128 {
+        if self.in_disjoint {
+            base_required.max(self.sum_bound.saturating_add(2 + u128::from(has_probe_value)))
+        } else {
+            base_required.max(self.max_bound.saturating_add(u128::from(has_probe_value)))
+        }
+    }
+}
+
+/// The `__dt__` names and per-group generating bounds of each data-role group:
+/// roles connected by an exact data-subproperty or disjoint-data-property
+/// clause form one group.
+///
+/// Without disjoint data roles in the group, prefix truncation of each
+/// non-literal cell's free values to `max_bound` preserves every subproperty,
+/// domain, range, and positive/negative cardinality axiom on the group, so
+/// `max_bound` distinct non-literal values per cell suffice. With disjoint
+/// data roles in the group, roles cannot share values and the sum of
+/// generating bounds is required instead.
+///
+/// Indexes all source axioms, ABox assertions, and clauses in a single linear
+/// pass (never O(|groups| * |axioms|)) and is computed at most once per
+/// datatype-gate check.
+fn compute_datatype_role_groups(
+    tin: &TInput,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+) -> Vec<DatatypeRoleGroupSpec> {
+    use crate::fxhash::{FxHashMap as Map, FxHashSet as Set};
+    #[inline]
+    fn record_dt_mention<'a>(
+        role: &'a str,
+        filler: &'a SourceConcept,
+        pairs: &mut Vec<(&'a str, &'a str)>,
+    ) -> bool {
+        let leaf = match filler {
+            SourceConcept::Name(name) => Some(name.as_str()),
+            SourceConcept::Not(inner) => match inner.as_ref() {
+                SourceConcept::Name(name) => Some(name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(name) = leaf {
+            if name.starts_with("__dt__") {
+                pairs.push((role, name));
+                return true;
             }
-            SourceConcept::Exists(role, filler) | SourceConcept::Forall(role, filler)
-            | SourceConcept::AtLeast(_, role, filler) | SourceConcept::AtMost(_, role, filler) => {
-                let leaf = match filler.as_ref() {
-                    SourceConcept::Name(name) => Some(name),
-                    SourceConcept::Not(inner) => match inner.as_ref() {
-                        SourceConcept::Name(name) => Some(name),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let (SourceRole::Name(role), Some(name)) = (role, leaf) {
-                    if name.starts_with("__dt__") {
-                        out.push((role.clone(), name.clone()));
+        }
+        false
+    }
+    fn walk_mentions_and_bounds<'a>(
+        concept: &'a SourceConcept,
+        polarity: Option<bool>,
+        known_data_roles: &Set<&str>,
+        pairs: &mut Vec<(&'a str, &'a str)>,
+        role_bounds: &mut Map<&'a str, (u128, u128)>,
+    ) {
+        match concept {
+            SourceConcept::Not(operand) => {
+                walk_mentions_and_bounds(
+                    operand,
+                    polarity.map(|b| !b),
+                    known_data_roles,
+                    pairs,
+                    role_bounds,
+                );
+            }
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                for operand in operands {
+                    walk_mentions_and_bounds(
+                        operand,
+                        polarity,
+                        known_data_roles,
+                        pairs,
+                        role_bounds,
+                    );
+                }
+            }
+            SourceConcept::Exists(role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if polarity != Some(false)
+                        && (dt_mentioned || known_data_roles.contains(name.as_str()))
+                    {
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        entry.0 = entry.0.max(1);
+                        entry.1 = entry.1.saturating_add(1);
                     }
                 }
-                mentions(filler, out);
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::Forall(role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if dt_mentioned || known_data_roles.contains(name.as_str()) {
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        if polarity != Some(true) {
+                            entry.0 = entry.0.max(1);
+                        }
+                        entry.1 = entry.1.saturating_add(1);
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::AtLeast(n, role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if polarity != Some(false)
+                        && (dt_mentioned || known_data_roles.contains(name.as_str()))
+                    {
+                        let count = (*n).max(0) as u128;
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        entry.0 = entry.0.max(count);
+                        entry.1 = entry.1.saturating_add(count.max(1));
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::AtMost(n, role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if dt_mentioned || known_data_roles.contains(name.as_str()) {
+                        let count = ((*n).max(0) as u128).saturating_add(1);
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        if polarity != Some(true) {
+                            entry.0 = entry.0.max(count);
+                        }
+                        entry.1 = entry.1.saturating_add(count);
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(
+                        filler,
+                        polarity.map(|b| !b),
+                        known_data_roles,
+                        pairs,
+                        role_bounds,
+                    );
+                }
             }
             _ => {}
         }
     }
-    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut pairs: Vec<(&str, &str)> = Vec::new();
+    let mut role_bounds: Map<&str, (u128, u128)> = Map::default();
     for axiom in &tin.source_axioms {
-        mentions(&axiom.left, &mut pairs);
-        mentions(&axiom.right, &mut pairs);
+        match axiom.kind {
+            crate::json_io::SourceAxiomKind::SubClass => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    Some(true),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+            crate::json_io::SourceAxiomKind::Equivalent => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    None,
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    None,
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+            crate::json_io::SourceAxiomKind::Disjoint => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+        }
     }
     for individual in &tin.nominal_abox.individuals {
-        for assertion in &individual.assertions { mentions(assertion, &mut pairs); }
+        for assertion in &individual.assertions {
+            walk_mentions_and_bounds(
+                assertion,
+                Some(true),
+                known_data_roles,
+                &mut pairs,
+                &mut role_bounds,
+            );
+        }
     }
     for &(role, concept) in &tin.role_ranges {
         if let (Some(role), Some(name)) = (tin.roles.get(role), tin.concepts.get(concept)) {
-            if name.starts_with("__dt__") { pairs.push((role.clone(), name.clone())); }
+            if name.starts_with("__dt__") {
+                pairs.push((role.as_str(), name.as_str()));
+            }
         }
     }
-    let mut parent: Map<String, String> = Map::new();
-    fn find(parent: &mut Map<String, String>, role: &str) -> String {
-        let mut current = role.to_string();
-        while let Some(next) = parent.get(&current).filter(|next| **next != current).cloned() {
-            current = next;
-        }
-        current
+    let mut data_roles: Set<&str> = tin
+        .data_roles
+        .iter()
+        .filter_map(|&r| tin.roles.get(r).map(String::as_str))
+        .collect();
+    for &(role, _) in &pairs {
+        data_roles.insert(role);
     }
+    let mut subrole_edges: Vec<(&str, &str)> = Vec::new();
+    let mut disjoint_edges: Vec<(&str, &str)> = Vec::new();
     for clause in &tin.clauses {
         if let Some((sub, sup)) = exact_datatype_subrole_clause(clause) {
-            let (Some(sub), Some(sup)) = (tin.roles.get(sub), tin.roles.get(sup)) else { continue };
-            let (a, b) = (find(&mut parent, sub), find(&mut parent, sup));
-            if a != b { parent.insert(a, b); }
+            if let (Some(sub), Some(sup)) = (tin.roles.get(sub), tin.roles.get(sup)) {
+                subrole_edges.push((sub.as_str(), sup.as_str()));
+            }
+        } else if let Some((left, right)) = disjoint_role_pair_clause(clause) {
+            if let (Some(left), Some(right)) = (tin.roles.get(left), tin.roles.get(right)) {
+                disjoint_edges.push((left.as_str(), right.as_str()));
+            }
         }
     }
-    let mut groups: Map<String, Set<String>> = Map::new();
-    let mut placed: Set<String> = Set::new();
-    for (role, name) in &pairs {
-        let root = find(&mut parent, role);
-        groups.entry(root).or_default().insert(name.clone());
-        placed.insert(name.clone());
+    loop {
+        let before = data_roles.len();
+        for &(sub, sup) in &subrole_edges {
+            if data_roles.contains(sub) || data_roles.contains(sup) {
+                data_roles.insert(sub);
+                data_roles.insert(sup);
+            }
+        }
+        if data_roles.len() == before {
+            break;
+        }
     }
-    // Names that no restriction, range or assertion mentions (frontend cells,
-    // relation-only values) never label a node except through relation and
-    // cover clauses of mentioned names; they are reached through the covers.
-    let unplaced: Vec<String> = Vec::new();
-    let _ = &placed;
-    let mut out: Vec<Set<String>> = groups.into_values().collect();
-    if out.is_empty() {
-        out.push(Set::new());
+    let mut sub_parent: Map<&str, &str> = Map::default();
+    let mut disj_parent: Map<&str, &str> = Map::default();
+    fn find<'a>(parent: &mut Map<&'a str, &'a str>, role: &'a str) -> &'a str {
+        let mut current = role;
+        while let Some(&next) = parent.get(current) {
+            if next == current {
+                break;
+            }
+            current = next;
+        }
+        let root = current;
+        let mut node = role;
+        while let Some(&next) = parent.get(node) {
+            if next == root || next == node {
+                break;
+            }
+            parent.insert(node, root);
+            node = next;
+        }
+        root
     }
-    for group in &mut out {
+    for &(sub, sup) in &subrole_edges {
+        let (a, b) = (find(&mut sub_parent, sub), find(&mut sub_parent, sup));
+        if a != b {
+            sub_parent.insert(a, b);
+        }
+        let (da, db) = (find(&mut disj_parent, sub), find(&mut disj_parent, sup));
+        if da != db {
+            disj_parent.insert(da, db);
+        }
+    }
+    let mut disjoint_pairs: Vec<(&str, &str)> = Vec::new();
+    for &(left, right) in &disjoint_edges {
+        if data_roles.contains(left) && data_roles.contains(right) {
+            let (da, db) = (find(&mut disj_parent, left), find(&mut disj_parent, right));
+            if da != db {
+                disj_parent.insert(da, db);
+            }
+            disjoint_pairs.push((left, right));
+        }
+    }
+    // Each `SubDataPropertyOf`-connected component determines which datatype
+    // ranges can co-occur on one non-literal data node (`group_names`), while
+    // `DisjointDataProperties` links only merge the capacity budget
+    // (`disj_group_bounds`, summed across the disjoint component so distinct
+    // roles never run out of pairwise-distinct free values).
+    let mut group_names: Map<&str, std::collections::HashSet<String>> = Map::default();
+    for &(role, name) in &pairs {
+        let root = find(&mut sub_parent, role);
+        let entry = group_names.entry(root).or_default();
+        if !entry.contains(name) {
+            entry.insert(name.to_string());
+        }
+    }
+    let mut sub_group_bounds: Map<&str, (u128, u128)> = Map::default();
+    let mut disj_group_bounds: Map<&str, (u128, u128)> = Map::default();
+    for &role in &data_roles {
+        let Some(&(rmax, rsum)) = role_bounds.get(role) else {
+            continue;
+        };
+        let sroot = find(&mut sub_parent, role);
+        let sentry = sub_group_bounds.entry(sroot).or_insert((0, 0));
+        sentry.0 = sentry.0.max(rmax);
+        sentry.1 = sentry.1.saturating_add(rsum);
+        let droot = find(&mut disj_parent, role);
+        let dentry = disj_group_bounds.entry(droot).or_insert((0, 0));
+        dentry.0 = dentry.0.max(rmax);
+        dentry.1 = dentry.1.saturating_add(rsum);
+    }
+    let mut disjoint_roots: Set<&str> = Set::default();
+    for &(left, _) in &disjoint_pairs {
+        disjoint_roots.insert(find(&mut disj_parent, left));
+    }
+    let mut out: Vec<DatatypeRoleGroupSpec> = Vec::with_capacity(group_names.len().max(1));
+    for (root, mut names) in group_names {
         // Operands of admitted complements and unions can label a node of this
         // group via excluded middle or union cover (`vocabulary::expand`).
         loop {
-            let before = group.len();
-            let current: Vec<String> = group.iter().cloned().collect();
+            let before = names.len();
+            let current: Vec<String> = names.iter().cloned().collect();
             for name in current {
-                if let Some(operand) = crate::frontend::datatypes::bridge_exact_complement_operand(&name) {
-                    group.insert(operand);
+                if let Some(operand) =
+                    crate::frontend::datatypes::bridge_exact_complement_operand(&name)
+                {
+                    names.insert(operand);
                 }
                 if let Some(members) = crate::frontend::datatypes::union_member_names(&name) {
-                    group.extend(members);
+                    names.extend(members);
                 }
             }
-            if group.len() == before {
+            if names.len() == before {
                 break;
             }
         }
-        group.extend(unplaced.iter().cloned());
+        let disj_root = find(&mut disj_parent, root);
+        let in_disjoint = disjoint_roots.contains(disj_root);
+        let (max_bound, sum_bound) = if in_disjoint {
+            disj_group_bounds.get(disj_root).copied().unwrap_or((0, 0))
+        } else {
+            sub_group_bounds.get(root).copied().unwrap_or((0, 0))
+        };
+        out.push(DatatypeRoleGroupSpec {
+            names,
+            in_disjoint,
+            max_bound,
+            sum_bound,
+        });
+    }
+    if out.is_empty() {
+        out.push(DatatypeRoleGroupSpec {
+            names: std::collections::HashSet::new(),
+            in_disjoint: false,
+            max_bound: 0,
+            sum_bound: 0,
+        });
     }
     out
 }
@@ -3671,6 +4002,8 @@ fn tbox_extension_evidence_exact(
     datatype_ids: &[usize],
     relations: &DatatypeRelationIndex,
     parsed: &crate::fxhash::FxHashMap<usize, crate::frontend::datatypes::ParsedBridgeAtomic>,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+    role_groups_cache: &mut Option<Vec<DatatypeRoleGroupSpec>>,
 ) -> bool {
     use crate::frontend::datatypes as dt;
     macro_rules! defer {
@@ -3688,7 +4021,11 @@ fn tbox_extension_evidence_exact(
             && parsed.contains_key(&concept)
             && !dt::is_data_property_probe_value(name)
     };
-    if !datatype_ids.iter().any(|&concept| is_extension(concept)) {
+    let has_ieee = datatype_ids.iter().any(|&concept| {
+        dt::bridge_ieee_range(&tin.concepts[concept])
+            && matches!(dt::bridge_tbox_atomic_family(&tin.concepts[concept]), Some("float" | "double"))
+    });
+    if !datatype_ids.iter().any(|&concept| is_extension(concept)) && !has_ieee {
         return true;
     }
     let literal = |concept: usize| parsed.get(&concept).map(|p| p.family) == Some("literal");
@@ -3805,106 +4142,142 @@ fn tbox_extension_evidence_exact(
             defer!("a data union range lacks its member cover");
         }
     }
+    if !has_ieee {
+        return true;
+    }
     let (literals, required) = cell_literals_and_requirement(tin, datatype_ids, &sensitive);
+    let has_probe_value = datatype_ids.iter().any(|&concept| {
+        crate::frontend::datatypes::is_data_property_probe_value(&tin.concepts[concept])
+    });
+    let role_groups = role_groups_cache
+        .get_or_insert_with(|| compute_datatype_role_groups(tin, known_data_roles));
+    let any_high_required = role_groups
+        .iter()
+        .any(|group| group.required(required, has_probe_value) > 2);
+    let all_concrete_literals: Vec<&str> = if any_high_required {
+        datatype_ids
+            .iter()
+            .map(|&concept| tin.concepts[concept].as_str())
+            .filter(|name| {
+                name.starts_with("__dt__val__")
+                    && !crate::frontend::datatypes::is_data_property_probe_value(name)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     for family in ["float", "double"] {
         let members: Vec<usize> = datatype_ids.iter().copied()
             .filter(|&concept| dt::bridge_ieee_range(&tin.concepts[concept])
                 && dt::bridge_tbox_atomic_family(&tin.concepts[concept]) == Some(family))
             .collect();
-        let complemented = datatype_ids.iter().any(|&concept| dt::bridge_exact_complement_operand(&tin.concepts[concept])
-            .is_some_and(|operand| dt::bridge_tbox_atomic_family(&operand) == Some(family)));
-        if !complemented && !members.iter().any(|&concept| dt::bridge_ieee_facet_range(&tin.concepts[concept])) {
+        if members.is_empty() {
             continue;
         }
+        let complemented = datatype_ids.iter().any(|&concept| dt::bridge_exact_complement_operand(&tin.concepts[concept])
+            .is_some_and(|operand| dt::bridge_tbox_atomic_family(&operand) == Some(family)));
         let names: Vec<&str> = members.iter().map(|&concept| tin.concepts[concept].as_str()).collect();
+        let max_family_required = role_groups
+            .iter()
+            .filter(|group| names.iter().any(|name| group.names.contains(*name)))
+            .map(|group| group.required(required, has_probe_value))
+            .max()
+            .unwrap_or(required);
+        if !complemented
+            && max_family_required <= 2
+            && !members.iter().any(|&concept| dt::bridge_ieee_facet_range(&tin.concepts[concept]))
+        {
+            continue;
+        }
         let flags: Vec<bool> = names.iter().map(|name| sensitive.contains(name)).collect();
         let inclusion = |i: usize, j: usize| included(members[i], members[j]);
         let disjoint = |i: usize, j: usize| separated(members[i], members[j]);
+        let global_literals: &[&str] = if max_family_required > 2 {
+            &all_concrete_literals
+        } else {
+            &literals
+        };
+        let position: HashMap<usize, usize> =
+            members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
+        let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
+            let ([HAtom::Concept { neg: false, c, t }], head) =
+                (clause.body.as_slice(), clause.head.as_slice()) else { return None };
+            let body = *position.get(c)?;
+            let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
+                HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
+                _ => None,
+            }).collect();
+            let heads = heads?;
+            let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
+            dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
+                (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
+            })
+        }).collect();
         // Cell path over all members of the width (not per role group), see
         // `bridge_ieee_cells_by_atoms`; only without complements of the
         // width, whose labels can avoid every member.
         if !complemented {
-            let position: HashMap<usize, usize> =
-                members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
-            let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
-                let ([HAtom::Concept { neg: false, c, t }], head) =
-                    (clause.body.as_slice(), clause.head.as_slice()) else { return None };
-                let body = *position.get(c)?;
-                let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
-                    HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
-                    _ => None,
-                }).collect();
-                let heads = heads?;
-                let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
-                dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
-                    (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
-                })
-            }).collect();
-            match dt::bridge_ieee_cells_by_atoms(&names, &inclusion, &disjoint, &literals, required, &covers) {
+            match dt::bridge_ieee_cells_by_atoms(&names, &inclusion, &disjoint, global_literals, max_family_required, &covers) {
                 Some(true) => continue,
-                Some(false) => defer!("an IEEE cell lacks realizing values"),
-                None => {}
+                Some(false) if max_family_required <= 2 => defer!("an IEEE cell lacks realizing values"),
+                _ => {}
             }
         }
-        if dt::bridge_ieee_cells_realizable(&names, &flags, &inclusion, &disjoint, &literals, required) != Some(true) {
+        if dt::bridge_ieee_cells_realizable(&names, &flags, &inclusion, &disjoint, global_literals, max_family_required) != Some(true) {
             // Cell path per data-role group, exactly as for the decimal tower
             // (`decimal_cells_exact`): a data node is only tested by clauses
             // guarded by roles of its group, so only the ranges its group
-            // mentions ("relevant") need an exact realization on it, and the
-            // frontend emits the ordered cells of each group separately
-            // (`vocabulary`). `C` is atomic for the group when the present
-            // clauses relate it to every relevant range by inclusion or
-            // disjointness. When every non-atomic relevant range has a present
-            // exact cover whose range heads are all atomic, every admissible
-            // label of a group node that meets the relevant ranges is a value
-            // or contains an atomic `C`; its relevant part is then exactly the
-            // ranges including `C`, and any value of `C` realizes it.
-            let position: HashMap<usize, usize> =
-                members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
-            let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
-                let ([HAtom::Concept { neg: false, c, t }], head) =
-                    (clause.body.as_slice(), clause.head.as_slice()) else { return None };
-                let body = *position.get(c)?;
-                let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
-                    HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
-                    _ => None,
-                }).collect();
-                let heads = heads?;
-                let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
-                dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
-                    (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
-                })
-            }).collect();
-            let per_group = !complemented && datatype_role_groups_of(tin).iter().all(|group| {
-                let relevant: Vec<usize> = (0..members.len()).filter(|&index| group.contains(names[index])).collect();
+            // mentions ("relevant") need an exact realization on it, with
+            // capacity at least that group's required distinct-value count.
+            let per_group = !complemented && role_groups.iter().all(|group| {
+                let relevant: Vec<usize> = (0..members.len()).filter(|&index| group.names.contains(names[index])).collect();
+                if relevant.is_empty() {
+                    return true;
+                }
+                let group_required = group.required(required, has_probe_value);
+                let group_literals: &[&str] = if group_required > 2 {
+                    &all_concrete_literals
+                } else {
+                    &literals
+                };
                 let atomic = |member: usize| relevant.iter()
                     .all(|&other| other == member || inclusion(member, other) || disjoint(member, other));
                 let mut cells: Vec<usize> = relevant.iter().copied().filter(|&member| atomic(member)).collect();
+                let mut cell_path = true;
                 for &member in &relevant {
                     if atomic(member) {
                         continue;
                     }
                     match covers.iter().find(|(body, heads)| *body == member && heads.iter().all(|&head| atomic(head))) {
                         Some((_, heads)) => cells.extend(heads.iter().copied()),
-                        None => {
-                            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-                                eprintln!("BRIDGE-IEEE-GROUP: no atomic cover of {}", names[member]);
-                            }
-                            return false;
-                        }
+                        None => { cell_path = false; break; }
                     }
                 }
-                cells.sort_unstable();
-                cells.dedup();
-                cells.iter().all(|&cell| {
-                    // A cell exactly covered by values only labels value
-                    // nodes, which the singleton clauses decide.
-                    covers.iter().any(|(body, heads)| *body == cell && heads.is_empty())
-                        || dt::bridge_ieee_free_capacity(names[cell], &literals).is_some_and(|free| free >= required)
-                })
+                if cell_path {
+                    cells.sort_unstable();
+                    cells.dedup();
+                    return cells.iter().all(|&cell| {
+                        // A cell exactly covered by values only labels value
+                        // nodes, which the singleton clauses decide.
+                        covers.iter().any(|(body, heads)| *body == cell && heads.is_empty())
+                            || dt::bridge_ieee_free_capacity(names[cell], group_literals).is_some_and(|free| free >= group_required)
+                    });
+                }
+                let local_names: Vec<&str> = relevant.iter().map(|&index| names[index]).collect();
+                let local_flags: Vec<bool> = relevant.iter().map(|&index| flags[index]).collect();
+                let local_inclusion = |i: usize, j: usize| inclusion(relevant[i], relevant[j]);
+                let local_disjoint = |i: usize, j: usize| disjoint(relevant[i], relevant[j]);
+                dt::bridge_ieee_cells_realizable(
+                    &local_names,
+                    &local_flags,
+                    &local_inclusion,
+                    &local_disjoint,
+                    group_literals,
+                    group_required,
+                ) == Some(true)
             });
             if !per_group {
-                defer!("an IEEE facet vocabulary has a label set without two realizing values");
+                defer!("an IEEE facet vocabulary has a label set without enough realizing values");
             }
         }
     }
@@ -5679,6 +6052,310 @@ enum SourceEncoding {
     Unsupported,
 }
 
+/// Exact OWL 2 DL conjunction simplification valid in every polarity:
+///
+/// Inside `And(conjuncts)` (with nested `And`s flattened), for any
+/// non-universal role `r`:
+/// 1. If `r` is globally functional (`is_func(r)`), unqualified
+///    `AtMost(1, r, Top)` is tautological (`Top`) and dropped.
+/// 2. If `conjuncts` has `Exists(r, D)` or `AtLeast(n >= 1, r, D)` with
+///    `D != Top`, any unqualified `Exists(r, Top)` / `AtLeast(1, r, Top)` on
+///    `r` is redundant and dropped.
+/// 3. If `conjuncts` has at least one `Forall(r, C_i)` AND at least one
+///    `Exists(r, D_j)` / `AtLeast(1, r, D_j)` AND either `is_func(r)` or
+///    unqualified `AtMost(1, r, Top)` is present in `conjuncts`, then any
+///    element satisfying the conjunction has a unique `r`-successor that must
+///    satisfy every `D_j` and every `C_i` (and conversely any unique
+///    `r`-successor satisfying `⊓ D_j ⊓ ⊓ C_i` satisfies every `Exists(r, D_j)`
+///    and every `Forall(r, C_i)`). Fold all `Forall(r, C_i)` and all
+///    `Exists(r, D_j)` / `AtLeast(1, r, D_j)` on `r` into a single
+///    `Exists(r, mk_and(fillers))` (keeping `AtMost(1, r, Top)` when
+///    `!is_func(r)`).
+///
+/// Returns `None` when nothing in `concept` changes (zero allocation on the
+/// common path).
+fn simplify_exact_one_concept(
+    concept: &SourceConcept,
+    is_func: &impl Fn(&SourceRole) -> bool,
+) -> Option<SourceConcept> {
+    match concept {
+        SourceConcept::Name(_)
+        | SourceConcept::Top
+        | SourceConcept::Bottom
+        | SourceConcept::Nominal(_)
+        | SourceConcept::HasSelf(_) => None,
+        SourceConcept::Not(inner) => simplify_exact_one_concept(inner, is_func).map(|c| match c {
+            SourceConcept::Top => SourceConcept::Bottom,
+            SourceConcept::Bottom => SourceConcept::Top,
+            SourceConcept::Not(double) => *double,
+            other => SourceConcept::Not(Box::new(other)),
+        }),
+        SourceConcept::Exists(role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::Exists(role.clone(), Box::new(c))),
+        SourceConcept::Forall(role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::Forall(role.clone(), Box::new(c))),
+        SourceConcept::AtLeast(n, role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::AtLeast(*n, role.clone(), Box::new(c))),
+        SourceConcept::AtMost(n, role, filler) => simplify_exact_one_concept(filler, is_func)
+            .map(|c| SourceConcept::AtMost(*n, role.clone(), Box::new(c))),
+        SourceConcept::Or(operands) => {
+            let mut out: Option<BTreeSet<SourceConcept>> = None;
+            for (idx, op) in operands.iter().enumerate() {
+                if let Some(simp) = simplify_exact_one_concept(op, is_func) {
+                    let set = out.get_or_insert_with(|| {
+                        operands.iter().take(idx).cloned().collect()
+                    });
+                    set.insert(simp);
+                } else if let Some(set) = out.as_mut() {
+                    set.insert(op.clone());
+                }
+            }
+            out.map(crate::frontend::syntax::mk_or)
+        }
+        SourceConcept::And(operands) => {
+            fn push_flat(c: SourceConcept, out: &mut Vec<SourceConcept>, flattened: &mut bool) {
+                if let SourceConcept::And(inner) = c {
+                    *flattened = true;
+                    for item in inner {
+                        push_flat(item, out, flattened);
+                    }
+                } else {
+                    out.push(c);
+                }
+            }
+            // Zero-allocation read-only scan on the common path where no child
+            // simplifies, no nested `And` needs flattening, and none of the
+            // three exact-1 conjunction rules can fire.
+            let mut flat: Option<Vec<SourceConcept>> = None;
+            let mut changed = false;
+            let mut has_func_atmost1 = false;
+            let mut has_forall = false;
+            let mut has_exist1 = false;
+            let mut has_unqual_exist1 = false;
+            let mut has_non_top_exist = false;
+            for (idx, op) in operands.iter().enumerate() {
+                let simp = simplify_exact_one_concept(op, is_func);
+                if simp.is_some() || matches!(op, SourceConcept::And(_)) {
+                    changed = true;
+                    let vec = flat.get_or_insert_with(|| {
+                        let mut v = Vec::with_capacity(operands.len());
+                        for prev in operands.iter().take(idx) {
+                            push_flat(prev.clone(), &mut v, &mut changed);
+                        }
+                        v
+                    });
+                    if let Some(simp) = simp {
+                        push_flat(simp, vec, &mut changed);
+                    } else {
+                        push_flat(op.clone(), vec, &mut changed);
+                    }
+                } else if let Some(vec) = flat.as_mut() {
+                    vec.push(op.clone());
+                } else {
+                    match op {
+                        SourceConcept::AtMost(1, r, f)
+                            if !matches!(r, SourceRole::Universal)
+                                && matches!(f.as_ref(), SourceConcept::Top) =>
+                        {
+                            if is_func(r) {
+                                has_func_atmost1 = true;
+                            }
+                        }
+                        SourceConcept::Exists(r, f) if !matches!(r, SourceRole::Universal) => {
+                            has_exist1 = true;
+                            if matches!(f.as_ref(), SourceConcept::Top) {
+                                has_unqual_exist1 = true;
+                            } else {
+                                has_non_top_exist = true;
+                            }
+                        }
+                        SourceConcept::AtLeast(n, r, f)
+                            if *n >= 1 && !matches!(r, SourceRole::Universal) =>
+                        {
+                            if *n == 1 {
+                                has_exist1 = true;
+                                if matches!(f.as_ref(), SourceConcept::Top) {
+                                    has_unqual_exist1 = true;
+                                }
+                            }
+                            if !matches!(f.as_ref(), SourceConcept::Top) {
+                                has_non_top_exist = true;
+                            }
+                        }
+                        SourceConcept::Forall(r, _) if !matches!(r, SourceRole::Universal) => {
+                            has_forall = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if flat.is_none() {
+                let mut may_change = has_func_atmost1;
+                if !may_change && (has_unqual_exist1 && has_non_top_exist) {
+                    if operands.len() <= 32 {
+                        may_change = operands.iter().any(|op| {
+                            let role = match op {
+                                SourceConcept::Exists(r, f) | SourceConcept::AtLeast(1, r, f)
+                                    if !matches!(r, SourceRole::Universal)
+                                        && matches!(f.as_ref(), SourceConcept::Top) =>
+                                {
+                                    r
+                                }
+                                _ => return false,
+                            };
+                            operands.iter().any(|other| match other {
+                                SourceConcept::Exists(r2, f2) => {
+                                    r2 == role && !matches!(f2.as_ref(), SourceConcept::Top)
+                                }
+                                SourceConcept::AtLeast(n2, r2, f2) => {
+                                    *n2 >= 1
+                                        && r2 == role
+                                        && !matches!(f2.as_ref(), SourceConcept::Top)
+                                }
+                                _ => false,
+                            })
+                        });
+                    } else {
+                        may_change = true;
+                    }
+                }
+                if !may_change && (has_forall && has_exist1) {
+                    if operands.len() <= 32 {
+                        may_change = operands.iter().any(|op| {
+                            let SourceConcept::Forall(role, _) = op else {
+                                return false;
+                            };
+                            if matches!(role, SourceRole::Universal) {
+                                return false;
+                            }
+                            let has_ex = operands.iter().any(|other| match other {
+                                SourceConcept::Exists(r2, _) => r2 == role,
+                                SourceConcept::AtLeast(1, r2, _) => r2 == role,
+                                _ => false,
+                            });
+                            if !has_ex {
+                                return false;
+                            }
+                            is_func(role)
+                                || operands.iter().any(|other| {
+                                    matches!(
+                                        other,
+                                        SourceConcept::AtMost(1, r2, f2)
+                                            if r2 == role && matches!(f2.as_ref(), SourceConcept::Top)
+                                    )
+                                })
+                        });
+                    } else {
+                        may_change = true;
+                    }
+                }
+                if !may_change {
+                    return None;
+                }
+                flat = Some(operands.iter().cloned().collect());
+            }
+            let flat = flat.unwrap();
+            let mut roles_atmost1_top: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_exist1: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_non_top_exist: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_forall: BTreeSet<&SourceRole> = BTreeSet::new();
+            let mut roles_unqual_exist1: BTreeSet<&SourceRole> = BTreeSet::new();
+            for item in &flat {
+                match item {
+                    SourceConcept::AtMost(1, r, f)
+                        if !matches!(r, SourceRole::Universal)
+                            && matches!(f.as_ref(), SourceConcept::Top) =>
+                    {
+                        roles_atmost1_top.insert(r);
+                    }
+                    SourceConcept::Exists(r, f) if !matches!(r, SourceRole::Universal) => {
+                        roles_exist1.insert(r);
+                        if matches!(f.as_ref(), SourceConcept::Top) {
+                            roles_unqual_exist1.insert(r);
+                        } else {
+                            roles_non_top_exist.insert(r);
+                        }
+                    }
+                    SourceConcept::AtLeast(n, r, f)
+                        if *n >= 1 && !matches!(r, SourceRole::Universal) =>
+                    {
+                        if *n == 1 {
+                            roles_exist1.insert(r);
+                            if matches!(f.as_ref(), SourceConcept::Top) {
+                                roles_unqual_exist1.insert(r);
+                            }
+                        }
+                        if !matches!(f.as_ref(), SourceConcept::Top) {
+                            roles_non_top_exist.insert(r);
+                        }
+                    }
+                    SourceConcept::Forall(r, _) if !matches!(r, SourceRole::Universal) => {
+                        roles_forall.insert(r);
+                    }
+                    _ => {}
+                }
+            }
+            let fold_roles: BTreeSet<SourceRole> = roles_forall
+                .iter()
+                .filter(|&&r| {
+                    roles_exist1.contains(r) && (is_func(r) || roles_atmost1_top.contains(r))
+                })
+                .map(|&r| r.clone())
+                .collect();
+            let drop_func_atmost1: BTreeSet<SourceRole> = roles_atmost1_top
+                .iter()
+                .filter(|&&r| is_func(r))
+                .map(|&r| r.clone())
+                .collect();
+            let drop_unqual_roles: BTreeSet<SourceRole> = roles_unqual_exist1
+                .iter()
+                .filter(|&&r| roles_non_top_exist.contains(r))
+                .map(|&r| r.clone())
+                .collect();
+
+            if !changed
+                && fold_roles.is_empty()
+                && drop_func_atmost1.is_empty()
+                && drop_unqual_roles.is_empty()
+            {
+                return None;
+            }
+            let mut folded_fillers: std::collections::BTreeMap<SourceRole, Vec<SourceConcept>> =
+                std::collections::BTreeMap::new();
+            let mut result: Vec<SourceConcept> = Vec::with_capacity(flat.len());
+            for item in flat {
+                match item {
+                    SourceConcept::Forall(r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::Exists(r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::AtLeast(1, r, f) if fold_roles.contains(&r) => {
+                        folded_fillers.entry(r).or_default().push(*f);
+                    }
+                    SourceConcept::AtMost(1, r, f)
+                        if drop_func_atmost1.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    SourceConcept::Exists(r, f)
+                        if drop_unqual_roles.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    SourceConcept::AtLeast(1, r, f)
+                        if drop_unqual_roles.contains(&r)
+                            && matches!(f.as_ref(), SourceConcept::Top) => {}
+                    other => result.push(other),
+                }
+            }
+            for (r, fillers) in folded_fillers {
+                let combined = crate::frontend::syntax::mk_and(fillers);
+                let combined = simplify_exact_one_concept(&combined, is_func).unwrap_or(combined);
+                result.push(SourceConcept::Exists(r, Box::new(combined)));
+            }
+            Some(crate::frontend::syntax::mk_and(result))
+        }
+    }
+}
+
 /// Port of `CConcreteOntologyUpdateBuilder::buildConceptSubClassInclusion`.
 /// Atomic left sides become native `CCSUB` unfoldings; only a structural left
 /// side reaches the binary GCI absorber. Domain/range-shaped inclusions are
@@ -6716,12 +7393,186 @@ fn native_nominal_metadata_covered(tin: &TInput, source_mode: bool) -> bool {
     })
 }
 
+/// Functional/inverse-functional role sets and exact-1 simplified source
+/// axioms/ABox assertions computed once per `TInput` and reused across every
+/// `bridge_tinput` build (main environment, saturation, disjunct-choice
+/// passes, and retries).
+struct PrecomputedExactOne {
+    functional_roles: BTreeSet<usize>,
+    inverse_functional_roles: BTreeSet<usize>,
+    axioms: Option<Vec<crate::json_io::SourceAxiomMeta>>,
+    abox_assertions: Option<Vec<Option<Vec<SourceConcept>>>>,
+}
+
+fn is_functional_role_clause(cl: &HtClause) -> Option<usize> {
+    if cl.body.len() != 2 || cl.head.len() != 1 {
+        return None;
+    }
+    let (b0, b1) = (&cl.body[0], &cl.body[1]);
+    if let (
+        HAtom::Role {
+            r: r0,
+            s: s0,
+            t: t0,
+        },
+        HAtom::Role {
+            r: r1,
+            s: s1,
+            t: t1,
+        },
+        HAtom::Eq { s: es, t: et },
+    ) = (b0, b1, &cl.head[0])
+    {
+        if r0 == r1 && s0 == s1 && t0 != t1 {
+            let (a, b) = (*t0.min(t1), *t0.max(t1));
+            let (ea, eb) = (*es.min(et), *es.max(et));
+            if (a, b) == (ea, eb) && *s0 != a && *s0 != b {
+                return Some(*r0);
+            }
+        }
+    }
+    None
+}
+
+fn is_inverse_functional_role_clause(cl: &HtClause) -> Option<usize> {
+    if cl.body.len() != 2 || cl.head.len() != 1 {
+        return None;
+    }
+    let (b0, b1) = (&cl.body[0], &cl.body[1]);
+    if let (
+        HAtom::Role {
+            r: r0,
+            s: s0,
+            t: t0,
+        },
+        HAtom::Role {
+            r: r1,
+            s: s1,
+            t: t1,
+        },
+        HAtom::Eq { s: es, t: et },
+    ) = (b0, b1, &cl.head[0])
+    {
+        if r0 == r1 && t0 == t1 && s0 != s1 {
+            let (a, b) = (*s0.min(s1), *s0.max(s1));
+            let (ea, eb) = (*es.min(et), *es.max(et));
+            if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
+                return Some(*r0);
+            }
+        }
+    }
+    None
+}
+
+impl PrecomputedExactOne {
+    fn compute(tin: &TInput, source_mode: bool) -> Self {
+        let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
+        let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
+        for cl in &tin.clauses {
+            if let Some(r) = is_functional_role_clause(cl) {
+                functional_roles.insert(r);
+            } else if let Some(r) = is_inverse_functional_role_clause(cl) {
+                inverse_functional_roles.insert(r);
+            }
+        }
+        if !source_mode || std::env::var_os("KM_BRIDGE_NO_EXACT_ONE_SIMPLIFY").is_some() {
+            return Self {
+                functional_roles,
+                inverse_functional_roles,
+                axioms: None,
+                abox_assertions: None,
+            };
+        }
+        let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
+        let func_role_names: crate::fxhash::FxHashSet<&str> = functional_roles
+            .iter()
+            .filter_map(|&idx| tin.roles.get(idx).map(String::as_str))
+            .collect();
+        let inv_func_role_names: crate::fxhash::FxHashSet<&str> = if set_inv_func_flags {
+            inverse_functional_roles
+                .iter()
+                .filter_map(|&idx| tin.roles.get(idx).map(String::as_str))
+                .collect()
+        } else {
+            Default::default()
+        };
+        let is_globally_functional = |role: &SourceRole| -> bool {
+            match role {
+                SourceRole::Name(name) => {
+                    !func_role_names.is_empty() && func_role_names.contains(name.as_str())
+                }
+                SourceRole::Inverse(name) => {
+                    !inv_func_role_names.is_empty() && inv_func_role_names.contains(name.as_str())
+                }
+                SourceRole::Universal => false,
+            }
+        };
+        let mut simplified_axioms: Option<Vec<crate::json_io::SourceAxiomMeta>> = None;
+        for (idx, axiom) in tin.source_axioms.iter().enumerate() {
+            let nl = simplify_exact_one_concept(&axiom.left, &is_globally_functional);
+            let nr = simplify_exact_one_concept(&axiom.right, &is_globally_functional);
+            if nl.is_some() || nr.is_some() {
+                let out = simplified_axioms.get_or_insert_with(|| {
+                    let mut v = Vec::with_capacity(tin.source_axioms.len());
+                    v.extend_from_slice(&tin.source_axioms[..idx]);
+                    v
+                });
+                out.push(crate::json_io::SourceAxiomMeta {
+                    kind: axiom.kind,
+                    left: nl.unwrap_or_else(|| axiom.left.clone()),
+                    right: nr.unwrap_or_else(|| axiom.right.clone()),
+                });
+            } else if let Some(out) = simplified_axioms.as_mut() {
+                out.push(axiom.clone());
+            }
+        }
+        let mut simplified_abox: Option<Vec<Option<Vec<SourceConcept>>>> = None;
+        for (ind_idx, entry) in tin.nominal_abox.individuals.iter().enumerate() {
+            let mut ind_vec: Option<Vec<SourceConcept>> = None;
+            for (a_idx, assertion) in entry.assertions.iter().enumerate() {
+                if let Some(simp) =
+                    simplify_exact_one_concept(assertion, &is_globally_functional)
+                {
+                    let out = ind_vec.get_or_insert_with(|| {
+                        let mut v = Vec::with_capacity(entry.assertions.len());
+                        v.extend_from_slice(&entry.assertions[..a_idx]);
+                        v
+                    });
+                    out.push(simp);
+                } else if let Some(out) = ind_vec.as_mut() {
+                    out.push(assertion.clone());
+                }
+            }
+            if let Some(v) = ind_vec {
+                let all = simplified_abox
+                    .get_or_insert_with(|| vec![None; tin.nominal_abox.individuals.len()]);
+                all[ind_idx] = Some(v);
+            }
+        }
+        Self {
+            functional_roles,
+            inverse_functional_roles,
+            axioms: simplified_axioms,
+            abox_assertions: simplified_abox,
+        }
+    }
+}
+
 /// Environment-independent terminology builder used by focused absorber
 /// tests. Production continues to select the same option in [`bridge_tinput`].
 fn bridge_tinput_with_trigger_absorption(
     ctx: &mut CalculationAlgorithmContextBase,
     tin: &TInput,
     trigger_absorb: bool,
+) -> Bridged {
+    bridge_tinput_with_trigger_absorption_precomputed(ctx, tin, trigger_absorb, None)
+}
+
+fn bridge_tinput_with_trigger_absorption_precomputed(
+    ctx: &mut CalculationAlgorithmContextBase,
+    tin: &TInput,
+    trigger_absorb: bool,
+    precomputed: Option<&PrecomputedExactOne>,
 ) -> Bridged {
     let source_mode = trigger_absorb
         && !tin.source_axioms.is_empty()
@@ -7428,81 +8279,22 @@ fn bridge_tinput_with_trigger_absorption(
 
     // ---- pass 2: functional roles `R(0,1) ∧ R(0,2) → eq(1,2)` --------------
     // The clausal form of `⊤ ⊑ ≤1 R.⊤` (a functional property / global at-most
-    // 1). Detected here and later encoded as a `CCATMOST(R, 1)` on TOP so
-    // every node enforces ≤1 R-successor through the ported merge rule
-    // (`ht_apply_atmost_merge`). The clause itself is then consumed (not
-    // unsupported).
-    let is_functional = |cl: &HtClause| -> Option<usize> {
-        if cl.body.len() != 2 || cl.head.len() != 1 {
-            return None;
+    // 1). Detected here (or reused from `precomputed`) and later encoded as a
+    // `CCATMOST(R, 1)` on TOP so every node enforces ≤1 R-successor through
+    // the ported merge rule (`ht_apply_atmost_merge`). The clause itself is
+    // then consumed (not unsupported).
+    let owned_precomputed;
+    let precomputed = match precomputed {
+        Some(pre) => pre,
+        None => {
+            owned_precomputed = PrecomputedExactOne::compute(tin, source_mode);
+            &owned_precomputed
         }
-        let (b0, b1) = (&cl.body[0], &cl.body[1]);
-        if let (
-            HAtom::Role {
-                r: r0,
-                s: s0,
-                t: t0,
-            },
-            HAtom::Role {
-                r: r1,
-                s: s1,
-                t: t1,
-            },
-            HAtom::Eq { s: es, t: et },
-        ) = (b0, b1, &cl.head[0])
-        {
-            // same role, shared source 0, distinct targets, head equates them.
-            if r0 == r1 && s0 == s1 && t0 != t1 {
-                let (a, b) = (*t0.min(t1), *t0.max(t1));
-                let (ea, eb) = (*es.min(et), *es.max(et));
-                if (a, b) == (ea, eb) && *s0 != a && *s0 != b {
-                    return Some(*r0);
-                }
-            }
-        }
-        None
     };
-    let is_inverse_functional = |cl: &HtClause| -> Option<usize> {
-        if cl.body.len() != 2 || cl.head.len() != 1 {
-            return None;
-        }
-        let (b0, b1) = (&cl.body[0], &cl.body[1]);
-        if let (
-            HAtom::Role {
-                r: r0,
-                s: s0,
-                t: t0,
-            },
-            HAtom::Role {
-                r: r1,
-                s: s1,
-                t: t1,
-            },
-            HAtom::Eq { s: es, t: et },
-        ) = (b0, b1, &cl.head[0])
-        {
-            // same role, shared target, distinct sources, head equates them.
-            if r0 == r1 && t0 == t1 && s0 != s1 {
-                let (a, b) = (*s0.min(s1), *s0.max(s1));
-                let (ea, eb) = (*es.min(et), *es.max(et));
-                if (a, b) == (ea, eb) && *t0 != a && *t0 != b {
-                    return Some(*r0);
-                }
-            }
-        }
-        None
-    };
-    let mut functional_roles: BTreeSet<usize> = BTreeSet::new();
-    let mut inverse_functional_roles: BTreeSet<usize> = BTreeSet::new();
-    for cl in &tin.clauses {
-        if let Some(r) = is_functional(cl) {
-            functional_roles.insert(r);
-        } else if let Some(r) = is_inverse_functional(cl) {
-            inverse_functional_roles.insert(r);
-        }
-    }
+    let functional_roles = &precomputed.functional_roles;
+    let inverse_functional_roles = &precomputed.inverse_functional_roles;
     let set_inv_func_flags = std::env::var_os("KM_HT_NO_ENTAILED_FUNCTIONAL").is_none();
-    for &role in &functional_roles {
+    for &role in functional_roles {
         b.ctx
             .ontology_arenas_mut()
             .role_mut(roles[role])
@@ -7515,7 +8307,7 @@ fn bridge_tinput_with_trigger_absorption(
         }
     }
     if set_inv_func_flags {
-        for &role in &inverse_functional_roles {
+        for &role in inverse_functional_roles {
             b.ctx
                 .ontology_arenas_mut()
                 .role_mut(roles[role])
@@ -7549,6 +8341,8 @@ fn bridge_tinput_with_trigger_absorption(
             .enumerate()
             .map(|(i, name)| (name.as_str(), i))
             .collect();
+        let source_axioms: &[crate::json_io::SourceAxiomMeta] =
+            precomputed.axioms.as_deref().unwrap_or(&tin.source_axioms);
         let mut concept_cache = HashMap::default();
         let mut direct = 0usize;
         let mut role_links = 0usize;
@@ -7571,7 +8365,7 @@ fn bridge_tinput_with_trigger_absorption(
         // inclusions) contains `A -> D`, which entails `A -> C`. Which names
         // are relaxed is a speed decision only; see `relaxed_names`.
         let mut unique_equivalence_defs: HashMap<&str, &SourceConcept> = HashMap::default();
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             if axiom.kind == crate::json_io::SourceAxiomKind::Equivalent {
                 for (named_side, def_side) in
                     [(&axiom.left, &axiom.right), (&axiom.right, &axiom.left)]
@@ -7600,7 +8394,7 @@ fn bridge_tinput_with_trigger_absorption(
             };
             right == def || matches!(def, SourceConcept::And(conjuncts) if conjuncts.contains(right))
         };
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             match axiom.kind {
                 crate::json_io::SourceAxiomKind::SubClass => {
                     if let SourceConcept::Name(name) = &axiom.left {
@@ -7620,7 +8414,7 @@ fn bridge_tinput_with_trigger_absorption(
             }
         }
         let mut relaxed_names: crate::fxhash::FxHashSet<&str> = Default::default();
-        for axiom in &tin.source_axioms {
+        for axiom in source_axioms {
             if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                 if let SourceConcept::Name(name) = &axiom.left {
                     if !forced_subclass_names.contains(name.as_str()) {
@@ -7635,7 +8429,7 @@ fn bridge_tinput_with_trigger_absorption(
             let mut non_triggerable: crate::fxhash::FxHashSet<&str> = Default::default();
             loop {
                 let before = non_triggerable.len();
-                for axiom in &tin.source_axioms {
+                for axiom in source_axioms {
                     if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                         continue;
                     }
@@ -7678,7 +8472,7 @@ fn bridge_tinput_with_trigger_absorption(
             // conditions for measurement and differential testing.
             let any_told = std::env::var_os("KM_BRIDGE_RELAX_ANY_TOLD_SUPERCLASS").is_some();
             let mut complex_told: crate::fxhash::FxHashSet<&str> = Default::default();
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                     if let SourceConcept::Name(name) = &axiom.left {
                         if !matches!(axiom.right, SourceConcept::Name(_)) {
@@ -7712,7 +8506,7 @@ fn bridge_tinput_with_trigger_absorption(
                                 .get(name)
                                 .is_some_and(|def| requires_two_successors(def, true))))
             });
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind == crate::json_io::SourceAxiomKind::SubClass {
                     if let SourceConcept::Name(name) = &axiom.left {
                         if !relaxed_names.contains(name.as_str()) {
@@ -7752,7 +8546,7 @@ fn bridge_tinput_with_trigger_absorption(
             // the other side, so iterate to a fixpoint.
             loop {
                 let mut definition_edges: HashMap<&str, Vec<&str>> = HashMap::default();
-                for axiom in &tin.source_axioms {
+                for axiom in source_axioms {
                     if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                         continue;
                     }
@@ -7880,7 +8674,7 @@ fn bridge_tinput_with_trigger_absorption(
         let mut non_triggerable_hosts: crate::fxhash::FxHashSet<&str> = Default::default();
         loop {
             let before = non_triggerable_hosts.len();
-            for axiom in &tin.source_axioms {
+            for axiom in source_axioms {
                 if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                     continue;
                 }
@@ -7908,7 +8702,7 @@ fn bridge_tinput_with_trigger_absorption(
         }
         let mut first_mention: HashMap<&str, usize> = HashMap::default();
         if !non_triggerable_hosts.is_empty() {
-            for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+            for (axiom_index, axiom) in source_axioms.iter().enumerate() {
                 let mut names = Vec::new();
                 collect_source_names(&axiom.left, &mut names);
                 collect_source_names(&axiom.right, &mut names);
@@ -7920,7 +8714,7 @@ fn bridge_tinput_with_trigger_absorption(
         let mut preinstalled_cceq: HashMap<usize, (ConceptId, &SourceConcept, &str)> =
             HashMap::default();
         if !non_triggerable_hosts.is_empty() {
-            for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+            for (axiom_index, axiom) in source_axioms.iter().enumerate() {
                 if axiom.kind != crate::json_io::SourceAxiomKind::Equivalent {
                     continue;
                 }
@@ -7964,7 +8758,7 @@ fn bridge_tinput_with_trigger_absorption(
                 }
             }
         }
-        for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+        for (axiom_index, axiom) in source_axioms.iter().enumerate() {
             match axiom.kind {
                 crate::json_io::SourceAxiomKind::SubClass => {
                     // A relaxed name that is still unforced after the cycle
@@ -8138,13 +8932,20 @@ fn bridge_tinput_with_trigger_absorption(
             }
         }
         if native_nominal_covered {
-            for (entry, seed) in tin
+            for (ind_idx, (entry, seed)) in tin
                 .nominal_abox
                 .individuals
                 .iter()
                 .zip(nominal_seeds.iter_mut())
+                .enumerate()
             {
-                for assertion in &entry.assertions {
+                let assertions: &[SourceConcept] = precomputed
+                    .abox_assertions
+                    .as_ref()
+                    .and_then(|v| v.get(ind_idx))
+                    .and_then(|opt| opt.as_deref())
+                    .unwrap_or(&entry.assertions);
+                for assertion in assertions {
                     let Some((concept, negated)) = build_source_concept(
                         &mut b,
                         assertion,
@@ -8458,7 +9259,7 @@ fn bridge_tinput_with_trigger_absorption(
             continue;
         }
         // functional clauses were consumed by pass 2
-        if is_functional(cl).is_some() {
+        if is_functional_role_clause(cl).is_some() {
             continue;
         }
         // An exact positive unit constraint proves that its named concept is
@@ -11428,6 +12229,19 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     CalculationAlgorithmContextBase,
     Bridged,
 ) {
+    fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, initialize_nominals, None)
+}
+
+fn fresh_bridge_env_with_trigger_absorption_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    initialize_nominals: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> (
+    CompletionTaskHandleAlgorithm,
+    CalculationAlgorithmContextBase,
+    Bridged,
+) {
     use super::completion::strategy::ConceptProcessingPriorityStrategy;
     let mut algo = CompletionTaskHandleAlgorithm::new();
     configure_default_blocking(&mut algo);
@@ -11448,7 +12262,8 @@ fn fresh_bridge_env_with_trigger_absorption_init(
     // or query-root individual node must receive a strictly positive id (`>= 1`).
     ctx.processing_data_box_mut()
         .set_first_possible_individual_node_id(1);
-    let mut bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
+    let mut bridged =
+        bridge_tinput_with_trigger_absorption_precomputed(&mut ctx, tin, trigger_absorb, precomputed);
     algo.set_singleton_concepts(bridged.singleton_concepts.clone());
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
@@ -16862,6 +17677,15 @@ pub struct SaturationOutcome {
     /// taxonomy edges or probe-free trusted subsumers only for subjects whose
     /// label is certified — see [`SaturationOutcome::label_certified`].
     pub known_subsumers: Vec<Vec<usize>>,
+    /// Per named index: true when the concept's saturation node (or any node
+    /// on its substitute chain) carried `INDSATFLAGNOMINALCONNECTION` or was
+    /// an ABox individual representation node. Used to quarantine
+    /// nominal-connected subjects from disjunct-choice refinement on
+    /// native-ABox ontologies.
+    pub nominal_connected: Vec<bool>,
+    /// Named concepts whose saturation node existed but stayed unresolved
+    /// (`insufficient`, `unprocessed`, or problematic `eq-candidate`).
+    pub unknown_unresolved: usize,
     /// The saturation nodes of the pass.
     pub nodes: usize,
 }
@@ -17031,6 +17855,7 @@ fn extract_saturation_outcome(
     let mut sat_verdict: Vec<Option<bool>> = vec![None; n_named];
     let mut certain_subsumers: Vec<Option<Vec<usize>>> = vec![None; n_named];
     let mut known_subsumers: Vec<Vec<usize>> = vec![Vec::new(); n_named];
+    let mut nominal_connected: Vec<bool> = vec![false; n_named];
     let mut unknown_no_node = 0usize;
     let mut unknown_insufficient = 0usize;
     let mut unknown_unprocessed = 0usize;
@@ -17056,23 +17881,28 @@ fn extract_saturation_outcome(
             resolve_saturation_substitute_chain(ctx, base_node, named, &named_index, &mut subs);
         let read = |node: super::process::SatNodeId,
                     ctx: &CalculationAlgorithmContextBase|
-         -> (bool, bool, bool, bool) {
+         -> (bool, bool, bool, bool, bool, bool) {
             let sat_node = ctx.process_context().sat_node(node);
             let ind = sat_node.indirect_status_flags.get_flags();
             let dir = sat_node.direct_status_flags.get_flags();
             let flags = ind | dir;
-            let nominal_or_incomplete = (bridged.has_native_nominals()
-                && (flags & F::INDSATFLAGNOMINALCONNECTION != 0
-                    || sat_node.is_abox_individual_representation_node()))
-                || (!sat_node.is_completed() && flags & F::INDSATFLAGCLASHED == 0);
+            let is_abox = bridged.has_native_nominals()
+                && sat_node.is_abox_individual_representation_node();
+            let nom_conn = bridged.has_native_nominals()
+                && (flags & F::INDSATFLAGNOMINALCONNECTION != 0 || is_abox);
+            let nominal_or_incomplete =
+                nom_conn || (!sat_node.is_completed() && flags & F::INDSATFLAGCLASHED == 0);
             (
                 flags & F::INDSATFLAGCLASHED != 0,
                 flags & F::INDSATFLAGINSUFFICIENT != 0 || nominal_or_incomplete,
                 flags & F::INDSATFLAGUNPROCESSED != 0,
                 flags & F::INDSATFLAGEQCANDPROPLEMATIC != 0,
+                nom_conn,
+                is_abox,
             )
         };
-        let (mut b_clash, mut b_insuf, mut b_unproc, _b_eqprob) = read(base_node, ctx);
+        let (mut b_clash, mut b_insuf, mut b_unproc, _b_eqprob, mut b_nom, mut b_abox) =
+            read(base_node, ctx);
         let mut subst_chain_lits: Vec<(ConceptId, bool)> = Vec::new();
         if base_node != resolved {
             subst_chain_lits.push((named, false));
@@ -17082,10 +17912,12 @@ fn extract_saturation_outcome(
                 .sat_node(chain_node)
                 .has_substitute_individual_node()
             {
-                let (c_clash, c_insuf, c_unproc, _) = read(chain_node, ctx);
+                let (c_clash, c_insuf, c_unproc, _, c_nom, c_abox) = read(chain_node, ctx);
                 b_clash |= c_clash;
                 b_insuf |= c_insuf;
                 b_unproc |= c_unproc;
+                b_nom |= c_nom;
+                b_abox |= c_abox;
                 if chain_node != base_node {
                     let reference = ctx
                         .process_context()
@@ -17107,7 +17939,7 @@ fn extract_saturation_outcome(
                     .get_substitute_individual_node();
             }
         }
-        let (r_clash, r_insuf, r_unproc, r_eqprob) = read(resolved, ctx);
+        let (r_clash, r_insuf, r_unproc, r_eqprob, r_nom, r_abox) = read(resolved, ctx);
         let resolved_label = ctx
             .process_context()
             .sat_node(resolved)
@@ -17134,6 +17966,9 @@ fn extract_saturation_outcome(
         let clashed = b_clash || r_clash;
         let insufficient = b_insuf || r_insuf;
         let unprocessed = b_unproc || r_unproc;
+        let nom_conn = b_nom || r_nom;
+        let is_abox = b_abox || r_abox;
+        nominal_connected[i] = nom_conn;
         // extractSubsumers (cpp 40–130): non-negated class-named label entries
         // are sound known subsumers even when the node is insufficient.
         let mut eq_candidate_present = false;
@@ -17236,8 +18071,11 @@ fn extract_saturation_outcome(
         subs.sort_unstable();
         subs.dedup();
         known_subsumers[i] = subs.clone();
-        if clashed {
+        if clashed && !(bridged.saturates_abox() && is_abox) {
             sat_verdict[i] = Some(true);
+            continue;
+        }
+        if clashed {
             continue;
         }
         // EXPERIMENTAL, OFF by default (KM_BRIDGE_SAT_OR_PROBE_MODELS=1). It
@@ -17260,13 +18098,17 @@ fn extract_saturation_outcome(
         let probe_label = |probe: super::process::SatNodeId,
                            ctx: &CalculationAlgorithmContextBase|
          -> Result<Option<Vec<usize>>, ()> {
-            let (p_clash, p_insuf, p_unproc, p_eqprob) = read(probe, ctx);
+            let (p_clash, p_insuf, p_unproc, p_eqprob, p_nom, p_abox) = read(probe, ctx);
             if p_clash {
+                if bridged.saturates_abox() && p_abox {
+                    return Err(());
+                }
                 return Ok(None);
             }
             if p_insuf
                 || p_unproc
                 || p_eqprob
+                || p_nom
                 || ctx.process_context().sat_node(probe).has_substitute_individual_node()
             {
                 return Err(());
@@ -17301,6 +18143,7 @@ fn extract_saturation_outcome(
         let mut sufficient_probes: Vec<super::process::SatNodeId> = Vec::new();
         if insufficient
             && !unprocessed
+            && !nom_conn
             && !(eq_candidate_present && r_eqprob)
             && base_node == resolved
             && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
@@ -17424,7 +18267,13 @@ fn extract_saturation_outcome(
                     }
                 })
             });
-        if !missing_equivalence && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0) {
+        let require_zero_top_gci = std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_some();
+        if !missing_equivalence
+            && !nom_conn
+            && (!bridged.saturates_abox()
+                || !require_zero_top_gci
+                || bridged.unguarded_top_gcis == 0)
+        {
             certain_subsumers[i] = Some(subs);
         }
     }
@@ -17438,6 +18287,8 @@ fn extract_saturation_outcome(
         sat_verdict,
         certain_subsumers,
         known_subsumers,
+        nominal_connected,
+        unknown_unresolved: unknown_insufficient + unknown_unprocessed + unknown_eq_candidate,
         nodes: ctx.process_context().sat_node_count(),
     }
 }
@@ -17473,6 +18324,15 @@ fn bridged_saturate_with_trigger_absorption(
     // The caller has decided the ABox apart (`Bridged::abox_elided`).
     abox_decided: bool,
 ) -> Option<SaturationOutcome> {
+    bridged_saturate_with_trigger_absorption_precomputed(tin, trigger_absorb, abox_decided, None)
+}
+
+fn bridged_saturate_with_trigger_absorption_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    abox_decided: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> Option<SaturationOutcome> {
     // This private entry point is also used by classification's pre-pass.
     // Recheck the shared fence before building or extracting any certificate.
     if !bridge_input_guard(tin) {
@@ -17491,7 +18351,7 @@ fn bridged_saturate_with_trigger_absorption(
         return None;
     }
     let (_completion_algo, mut ctx, mut bridged) =
-        fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+        fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, true, precomputed);
     if abox_decided {
         bridged.abox_elided = true;
     }
@@ -17597,16 +18457,50 @@ fn refine_outcome_with_disjunct_choices(
     trigger_absorb: bool,
     bridged: &Bridged,
     outcome: &mut SaturationOutcome,
+    pending: &[usize],
     progress: bool,
 ) -> Option<DisjunctChoiceBounds> {
-    if !disjunct_choice_enabled(bridged) || outcome.sat_verdict.iter().all(Option::is_some) {
+    refine_outcome_with_disjunct_choices_precomputed(
+        tin,
+        trigger_absorb,
+        bridged,
+        outcome,
+        pending,
+        progress,
+        None,
+    )
+}
+
+fn refine_outcome_with_disjunct_choices_precomputed(
+    tin: &TInput,
+    trigger_absorb: bool,
+    bridged: &Bridged,
+    outcome: &mut SaturationOutcome,
+    pending: &[usize],
+    progress: bool,
+    precomputed: Option<&PrecomputedExactOne>,
+) -> Option<DisjunctChoiceBounds> {
+    let open_pending = pending
+        .iter()
+        .filter(|&&s| s < outcome.sat_verdict.len() && !outcome.label_certified(s))
+        .count();
+    if !disjunct_choice_enabled(bridged) || open_pending == 0 {
         return None;
     }
     // A choice is made exactly where the ordinary pass counts a node as
     // insufficient for a disjunction. Without such a node the first choice
     // pass repeats the ordinary one and chooses nothing.
-    if ORDINARY_OR_INSUFFICIENT.with(|count| count.take()) == Some(0)
-        && std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_none()
+    let or_insuf = ORDINARY_OR_INSUFFICIENT.with(|count| count.take());
+    let atmost_nom_insuf = ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| count.take());
+    let always = std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_some();
+    if !always && or_insuf == Some(0) {
+        return None;
+    }
+    if !always
+        && bridged.saturates_abox()
+        && bridged.unguarded_top_gcis > 0
+        && (atmost_nom_insuf.is_some_and(|count| count > 0)
+            || open_pending < NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS)
     {
         return None;
     }
@@ -17626,26 +18520,40 @@ fn refine_outcome_with_disjunct_choices(
         if refute {
             bounds.open_candidates(outcome);
         }
-        let fired = bounds.add_pass(
+        let pass_stats = bounds.add_pass(
             tin,
             trigger_absorb,
             bridged.abox_elided,
             policy == "last",
             policy == "mixed",
             progress,
+            precomputed,
         );
         bounds.refute.clear();
         // A first pass that never chose is an ordinary saturation: there is
         // nothing to bound. A pass that settles nothing ends the plan: the
         // next one costs as much, and the probes take what it could settle.
-        if fired.is_none_or(|fired| fired == 0 && index == 0) {
+        let Some((fired, bounded, uncertified, unresolved)) = pass_stats else {
+            break;
+        };
+        if fired == 0 && index == 0 {
             break;
         }
         let (settled, open) = bounds.apply(outcome, progress);
-        // `mixed` only flips `first`'s blamed set; when that perturbation
-        // settles nothing, still allow an independent opposite-polarity pass
-        // such as `last+r` to bound the subjects clashed under `first`.
-        if (settled == 0 && policy != "mixed") || open == 0 {
+        // Continue past a zero-settlement `first` pass ONLY when `first` left
+        // no unresolved/uncertified nodes, recorded blamed clashing
+        // disjunctions, and clashed every subject (`bounded == 0`, e.g. a
+        // clashing first disjunct on TOP as in BERO). When `first` already
+        // produced partial bounds without settling anything (e.g. OBO `cio` or
+        // `fbbt`), stop here just like baseline so probes handle the residue
+        // without extra zero-settlement choice passes.
+        let continue_first_clash = policy == "first"
+            && !bounds.blamed.is_empty()
+            && unresolved == 0
+            && uncertified == 0
+            && bounded == 0;
+        let continue_mixed_bounded = policy == "mixed" && bounded > 0;
+        if (settled == 0 && !continue_first_clash && !continue_mixed_bounded) || open == 0 {
             break;
         }
     }
@@ -17656,11 +18564,18 @@ thread_local! {
     /// The nodes the last ordinary saturation of this thread left
     /// insufficient for a disjunction; `None` after an unfinished run.
     static ORDINARY_OR_INSUFFICIENT: std::cell::Cell<Option<Cint64>> = const { std::cell::Cell::new(None) };
+    /// The nodes the last ordinary saturation of this thread left
+    /// insufficient for an at-most or nominal restriction; `None` after an
+    /// unfinished run.
+    static ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT: std::cell::Cell<Option<Cint64>> =
+        const { std::cell::Cell::new(None) };
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
     std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none()
-        && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0)
+        && (!bridged.saturates_abox()
+            || bridged.unguarded_top_gcis == 0
+            || std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_none())
 }
 
 /// Inputs above this many named concepts run the choice passes BEFORE the
@@ -17674,6 +18589,39 @@ fn disjunct_choice_prepass_threshold() -> usize {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(200_000)
+}
+
+/// Minimum number of uncertified subjects required before running
+/// disjunct-choice refinement on a native-ABox ontology with unguarded TOP
+/// GCIs (or above `disjunct_choice_prepass_threshold`). Small native-ABox
+/// residues are probed cheaply via the retained ABox leaf while warming
+/// caches, and huge ontologies with a tiny residue (e.g. DDSS: 771 of 815k)
+/// finish probes faster than a single choice re-saturation pass.
+const NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS: usize = 4_096;
+
+/// On large native-ABox ontologies where precomputation saturation already ran
+/// (`native_saturation_ran`), allow post-saturation disjunct-choice refinement
+/// when the current RSS leaves comfortable headroom (`rss <= 40%` of usable
+/// memory) for one transient choice-saturation graph.
+fn disjunct_choice_native_memory_allows(progress: bool) -> bool {
+    if std::env::var_os("KM_BRIDGE_NO_LARGE_NATIVE_OR_CHOICE").is_some() {
+        return false;
+    }
+    let (Some(rss_kib), Some(usable_bytes)) =
+        (crate::mem::current_rss_kib(), crate::mem::usable_memory_bytes())
+    else {
+        return false;
+    };
+    let rss_bytes = rss_kib.saturating_mul(1024);
+    let allowed = rss_bytes.saturating_mul(5) <= usable_bytes.saturating_mul(2);
+    if progress {
+        eprintln!(
+            "BRIDGE-OR-CHOICE large-native-mem: rss={}MiB usable={}MiB allowed={allowed}",
+            rss_bytes / (1024 * 1024),
+            usable_bytes / (1024 * 1024),
+        );
+    }
+    allowed
 }
 
 /// Upper bounds on subsumer sets from the choice passes.
@@ -17717,11 +18665,12 @@ impl DisjunctChoiceBounds {
         pick_last: bool,
         mixed: bool,
         progress: bool,
-    ) -> Option<u64> {
+        precomputed: Option<&PrecomputedExactOne>,
+    ) -> Option<(u64, usize, usize, usize)> {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
         let started = std::time::Instant::now();
         let (_algo, mut ctx, mut choice_bridged) =
-            fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+            fresh_bridge_env_with_trigger_absorption_precomputed(tin, trigger_absorb, false, precomputed);
         if abox_elided {
             choice_bridged.abox_elided = true;
         }
@@ -17818,13 +18767,16 @@ impl DisjunctChoiceBounds {
                 self.upper.len()
             );
         }
-        Some(fired)
+        Some((fired, bounded, uncertified, choice.unknown_unresolved))
     }
 
     /// The pairs (C, E) of the next pass: every candidate E still open for an
     /// unknown C.
     fn open_candidates(&mut self, outcome: &SaturationOutcome) {
         for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
+            if outcome.nominal_connected.get(i).copied().unwrap_or(false) {
+                continue;
+            }
             let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
                 continue;
             };
@@ -17845,6 +18797,10 @@ impl DisjunctChoiceBounds {
         let mut unknown = 0usize;
         for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
             if outcome.sat_verdict[i].is_some() {
+                continue;
+            }
+            if outcome.nominal_connected.get(i).copied().unwrap_or(false) {
+                unknown += 1;
                 continue;
             }
             match self.upper[i].as_ref() {
@@ -18161,6 +19117,7 @@ fn run_bridged_saturation_with_native_consistency_prefix(
 ) -> bool {
     if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
         ORDINARY_OR_INSUFFICIENT.with(|count| count.set(None));
+        ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| count.set(None));
     }
     // Completion implements SELF, but approximation saturation does not yet
     // implement its backward-propagation rule. Skip the optional pass before
@@ -18323,6 +19280,13 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     }
     if super::saturation::s03::OR_CHOICE.with(|choice| choice.get()).is_none() {
         ORDINARY_OR_INSUFFICIENT.with(|count| count.set(Some(sat_algo.insufficient_or_count)));
+        ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT.with(|count| {
+            count.set(Some(
+                sat_algo
+                    .insufficient_atmost_count
+                    .saturating_add(sat_algo.insufficient_nominal_count),
+            ))
+        });
     }
     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
         eprintln!(
@@ -19505,8 +20469,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // O(TBox) rebuild per subject AND per pairwise probe.
     let t_env = std::time::Instant::now();
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
-    let (mut algo, mut ctx, mut bridged) =
-        fresh_bridge_env_with_trigger_absorption_init(tin, trigger_absorb, false);
+    let precomputed_exact_one = PrecomputedExactOne::compute(tin, source_mode);
+    let (mut algo, mut ctx, mut bridged) = fresh_bridge_env_with_trigger_absorption_precomputed(
+        tin,
+        trigger_absorb,
+        false,
+        Some(&precomputed_exact_one),
+    );
     let preserve_cow = (bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none())
         || std::env::var_os("KM_HT_COW").is_some()
         || std::env::var_os("KM_TRIGGER_ABSORB").is_some();
@@ -19777,7 +20746,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         NativePrecomputationPhase::IndividualSaturation,
                     )?;
                     native_saturation_ran = true;
-                    if native_saturation_outcome_requested && bridged.unguarded_top_gcis == 0 {
+                    if native_saturation_outcome_requested
+                        && (bridged.unguarded_top_gcis == 0
+                            || std::env::var_os("KM_HT_SAT_REQUIRE_ZERO_TOP_GCI").is_none())
+                    {
                         if let Some(extracted) =
                             extract_finished_saturation_outcome(&mut ctx, &bridged, true)
                         {
@@ -19788,10 +20760,24 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                             && extracted.certain_subsumers[idx].is_some())
                                 },
                             );
+                            let open_subjects = subjects
+                                .iter()
+                                .filter(|&&s| {
+                                    s < extracted.sat_verdict.len() && !extracted.label_certified(s)
+                                })
+                                .count();
+                            let always_or =
+                                std::env::var_os("KM_BRIDGE_OR_CHOICE_ALWAYS").is_some();
                             let has_or_residue = disjunct_choice_enabled(&bridged)
                                 && ORDINARY_OR_INSUFFICIENT
                                     .with(|count| count.get())
-                                    .is_some_and(|n| n > 0);
+                                    .is_some_and(|n| n > 0)
+                                && (bridged.unguarded_top_gcis == 0
+                                    || always_or
+                                    || (open_subjects >= NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS
+                                        && ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT
+                                            .with(|count| count.get())
+                                            .is_none_or(|n| n == 0)));
                             if any_certified || has_or_residue {
                                 precomputed_saturation_outcome = Some(extracted);
                             }
@@ -20529,8 +21515,21 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         // all that is needed, and the probes run without the saturation
         // graph, as they do without `use_satcache`; otherwise the ordinary
         // pass below runs again in the environment of the probes.
-        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption(tin, trigger_absorb, bridged.abox_elided) {
-            let bounds = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut ordinary, progress);
+        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption_precomputed(
+            tin,
+            trigger_absorb,
+            bridged.abox_elided,
+            Some(&precomputed_exact_one),
+        ) {
+            let bounds = refine_outcome_with_disjunct_choices_precomputed(
+                tin,
+                trigger_absorb,
+                &bridged,
+                &mut ordinary,
+                &pending,
+                progress,
+                Some(&precomputed_exact_one),
+            );
             let open = pending.iter().filter(|&&s| s < n_named && !ordinary.label_certified(s)).count();
             let probes_alone = std::env::var("KM_BRIDGE_RESIDUE_PROBES_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16usize);
             if open <= probes_alone {
@@ -20585,16 +21584,43 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             extracted
         } else {
-            bridged_saturate_with_trigger_absorption(tin, trigger_absorb, false)
+            bridged_saturate_with_trigger_absorption_precomputed(
+                tin,
+                trigger_absorb,
+                false,
+                Some(&precomputed_exact_one),
+            )
         };
         if let Some(mut outcome) = outcome {
             if saturation_complete {
+                let open_pending = pending
+                    .iter()
+                    .filter(|&&s| s < n_named && !outcome.label_certified(s))
+                    .count();
+                let or_insuf = ORDINARY_OR_INSUFFICIENT
+                    .with(|count| count.get())
+                    .unwrap_or(0)
+                    .max(0) as usize;
                 if let Some(bounds) = disjunct_choice_prepass.take() {
                     bounds.apply(&mut outcome, progress);
-                } else if bridged.named.len() <= disjunct_choice_prepass_threshold()
-                    || outcome.nodes <= disjunct_choice_prepass_threshold()
+                } else if open_pending > 0
+                    && (bridged.named.len() <= disjunct_choice_prepass_threshold()
+                        || outcome.nodes <= disjunct_choice_prepass_threshold()
+                        || (native_saturation_ran
+                            && open_pending >= NATIVE_OR_CHOICE_MIN_OPEN_SUBJECTS
+                            && open_pending.saturating_mul(20) >= pending.len()
+                            && or_insuf.saturating_mul(5) >= open_pending
+                            && disjunct_choice_native_memory_allows(progress)))
                 {
-                    let _ = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut outcome, progress);
+                    let _ = refine_outcome_with_disjunct_choices_precomputed(
+                        tin,
+                        trigger_absorb,
+                        &bridged,
+                        &mut outcome,
+                        &pending,
+                        progress,
+                        Some(&precomputed_exact_one),
+                    );
                 }
             }
             if native_saturation_ran {
@@ -21255,7 +22281,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 }
             } else if fresh_env {
                 let budget = algo.probe_budget;
-                let (a2, c2, _b2) = fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                let (a2, c2, _b2) = fresh_bridge_env_with_trigger_absorption_precomputed(
+                    tin,
+                    trigger_absorb,
+                    true,
+                    Some(&precomputed_exact_one),
+                );
                 *algo = a2;
                 *ctx = c2;
                 algo.probe_budget = budget;
@@ -22759,7 +23790,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             if !export_active {
                 drop((algo, ctx, bridged));
                 let (mut top_algo, mut top_ctx, top_bridged) =
-                    fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                    fresh_bridge_env_with_trigger_absorption_precomputed(
+                        tin,
+                        trigger_absorb,
+                        true,
+                        Some(&precomputed_exact_one),
+                    );
                 top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
                 configure_production_search(&mut top_algo);
                 let mut next_id = 1_000i64;
@@ -22786,7 +23822,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 return Some(out);
             }
             let (mut top_algo, mut top_ctx, top_bridged) =
-                fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
+                fresh_bridge_env_with_trigger_absorption_precomputed(
+                    tin,
+                    trigger_absorb,
+                    true,
+                    Some(&precomputed_exact_one),
+                );
             top_algo.probe_budget = Some(std::time::Duration::from_secs(base_budget));
             configure_production_search(&mut top_algo);
             let mut next_id = 1_000i64;
@@ -27526,18 +28567,24 @@ mod tests {
             sat_verdict: vec![Some(false), None, Some(true)],
             certain_subsumers: vec![Some(vec![1, 2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], Vec::new()],
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         let identical = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: baseline.known_subsumers.clone(),
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         let changed = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: vec![vec![1, 2], vec![0, 2], Vec::new()],
+            nominal_connected: vec![false; 3],
+            unknown_unresolved: 0,
             nodes: 0,
         };
 
@@ -28789,7 +29836,8 @@ mod tests {
 
     #[test]
     fn exact_atomic_datatype_fragment_accepts_only_safe_data_cardinalities() {
-        let _test_env = crate::test_env::read();
+        let _test_env = crate::test_env::write();
+        let _no_nom = crate::test_env::EnvVar::remove("KM_NOMINALS");
         use crate::frontend::syntax::{Concept as C, Role as R};
 
         let safe_bound = C::AtMost(1, R::Name("integer_value".into()), Box::new(C::Top));
@@ -28811,25 +29859,35 @@ mod tests {
             "small data bounds are exact under objectification"
         );
 
-        for unsafe_bound in [
+        for large_infinite_bound in [
             C::AtLeast(3, R::Name("integer_value".into()), Box::new(C::Top)),
             C::Forall(
                 R::Name("object_role".into()),
                 Box::new(C::AtMost(3, R::Name("integer_value".into()), Box::new(C::Top))),
             ),
-            C::AtMost(
-                1,
-                R::Name("integer_value".into()),
-                Box::new(C::Name("A".into())),
-            ),
         ] {
-            let mut unsafe_tin = exact_atomic_datatype_input();
-            unsafe_tin
+            let mut large_tin = exact_atomic_datatype_input();
+            large_tin
                 .source_axioms
-                .push(source_subclass(C::Name("A".into()), unsafe_bound));
+                .push(source_subclass(C::Name("A".into()), large_infinite_bound));
+            assert!(
+                exact_atomic_datatype_bridge_fragment(&large_tin, true),
+                "infinite-range data cardinalities are exact under objectification"
+            );
+        }
+        {
+            let mut unsafe_tin = exact_atomic_datatype_input();
+            unsafe_tin.source_axioms.push(source_subclass(
+                C::Name("A".into()),
+                C::AtMost(
+                    1,
+                    R::Name("integer_value".into()),
+                    Box::new(C::Name("A".into())),
+                ),
+            ));
             assert!(
                 !exact_atomic_datatype_bridge_fragment(&unsafe_tin, true),
-                "uncertified data-property cardinality must remain fail-closed"
+                "data-property cardinality with an object filler must remain fail-closed"
             );
         }
 
@@ -28844,7 +29902,12 @@ mod tests {
             exact_atomic_datatype_bridge_fragment(&wide, true),
             "an at-most bound in a superclass is exact for every bound"
         );
-        // On the left it reads as an at-least bound and stays closed.
+        // On the left, an unguarded `AtMost(17, ...)` holds on a blank data
+        // node and forces `A` (which itself requires an outgoing data edge),
+        // so it must stay fail-closed. Guarded by an object concept it reads
+        // as a negative `AtMost(17)` (= `AtLeast(18)`): admitted over the
+        // infinite `xsd:integer` range, but rejected when exceeding a finite
+        // datatype's value space (tested on `xsd:short` below).
         let mut left = exact_atomic_datatype_input();
         left.source_axioms.push(source_subclass(
             C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
@@ -28852,7 +29915,135 @@ mod tests {
         ));
         assert!(
             !exact_atomic_datatype_bridge_fragment(&left, true),
-            "an at-most bound in a subclass stays fail-closed"
+            "an unguarded at-most bound on the left fires on a blank data node and stays fail-closed"
+        );
+        let mut guarded_left = exact_atomic_datatype_input();
+        guarded_left.source_axioms.push(source_subclass(
+            C::And(
+                [
+                    C::Name("Q_guard".into()),
+                    C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+            C::Name("A".into()),
+        ));
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&guarded_left, true),
+            "a guarded at-most bound on the left is exact over an infinite range"
+        );
+        // Uncovered finite datatypes (`xsd:short` has 65,536 values, above the
+        // 4,096 cover enumeration cap; `xsd:float` has 2^32 - 2^24 + 3 =
+        // 4,278,190,083 values: 4,278,190,082 non-NaN bit patterns + 1 NaN):
+        // bounds within the value space are admitted, while bounds exceeding
+        // it defer on both the source handoff and the cell capacity gate.
+        let finite_short_ok = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:short)
+                 SubClassOf(:A DataMinCardinality(65535 :p xsd:short)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&finite_short_ok, true),
+            "xsd:short admits 65535 distinct values"
+        );
+        let finite_short_over_fe = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:short)
+                 SubClassOf(:A DataMinCardinality(65537 :p)))"#,
+        )
+        .unwrap();
+        assert!(
+            finite_short_over_fe.source_bridge_input().is_err(),
+            "frontend must record xsd:short beyond cover and block source_bridge_input"
+        );
+        let mut finite_short_raw = finite_short_ok.clone();
+        finite_short_raw.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::AtLeast(65537, R::Name("p".into()), Box::new(C::Name("__dt__short".into()))),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_short_raw, true),
+            "xsd:short cell capacity gate must reject 65537 distinct values"
+        );
+        let mut finite_short_left_over = finite_short_ok.clone();
+        finite_short_left_over.source_axioms.push(source_subclass(
+            C::AtMost(65536, R::Name("p".into()), Box::new(C::Name("__dt__short".into()))),
+            C::Name("A".into()),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_short_left_over, true),
+            "negative DataMaxCardinality(65536) requires 65537 xsd:short values and must defer"
+        );
+        let finite_float_ok = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:float)
+                 SubClassOf(:A DataMinCardinality(4278190083 :p xsd:float)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&finite_float_ok, true),
+            "xsd:float admits 4278190083 distinct values"
+        );
+        let finite_float_over = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:float)
+                 SubClassOf(:A DataMinCardinality(4278190084 :p xsd:float)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_float_over, true),
+            "xsd:float cannot realize 4278190084 distinct values and must defer"
+        );
+        let unqualified_with_individual_fe = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Ontology(
+                 Declaration(Class(:C))
+                 Declaration(DataProperty(:p))
+                 Declaration(NamedIndividual(:a))
+                 ClassAssertion(:C :a)
+                 SubClassOf(:C DataMinCardinality(200 :p)))"#,
+        )
+        .unwrap();
+        assert!(
+            unqualified_with_individual_fe.source_bridge_input().is_err(),
+            "nominal-free symbolic handoff must reject inputs with unrepresented ABox assertions"
+        );
+        let mut unqualified_with_nominal = exact_atomic_datatype_input();
+        unqualified_with_nominal.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::AtLeast(200, R::Name("integer_value".into()), Box::new(C::Top)),
+        ));
+        unqualified_with_nominal.source_axioms.push(source_subclass(
+            C::Top,
+            C::Nominal("a".into()),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&unqualified_with_nominal, true),
+            "unqualified high data cardinality beside a closed nominal domain must defer"
         );
 
         let mut nested = exact_atomic_datatype_input();
@@ -29483,10 +30674,42 @@ mod tests {
                 Box::new(C::Name("__dt__boolean".into())),
             ),
         ));
-        assert!(!exact_atomic_datatype_bridge_fragment(&tin, true));
+        // With the exact boolean value cover (`boolean -> true | false`) and
+        // singleton equality clauses present, the completion graph decides
+        // `>= 3 bool_value.boolean` exactly: `A` is unsatisfiable.
+        assert!(exact_atomic_datatype_bridge_fragment(&tin, true));
+        let result = bridged_classify_opts_with_trigger_absorption(&tin, false, false, true)
+            .expect("covered boolean min-3 with singletons executes exactly");
+        assert!(result.consistent);
         assert!(
-            bridged_classify_opts_with_trigger_absorption(&tin, false, false, true).is_none(),
-            "a boolean cardinality outside the certified syntax must not be reported SAT"
+            result.unsatisfiable.contains(&0),
+            "boolean min-3 must prove A unsatisfiable, never SAT"
+        );
+
+        // Removing either the boolean cover or a boolean singleton clause
+        // must make the gate defer rather than risk reporting A SAT.
+        let mut no_cover = tin.clone();
+        no_cover.clauses.retain(|clause| {
+            !matches!(
+                (clause.body.as_slice(), clause.head.as_slice()),
+                ([HAtom::Concept { c: 2, .. }], [_, _])
+            )
+        });
+        assert!(!exact_atomic_datatype_bridge_fragment(&no_cover, true));
+        assert!(
+            bridged_classify_opts_with_trigger_absorption(&no_cover, false, false, true).is_none(),
+            "boolean min-3 without its value cover must defer"
+        );
+
+        let mut no_singleton = tin.clone();
+        no_singleton
+            .clauses
+            .retain(|clause| !datatype_singleton_clause(clause, 3));
+        assert!(!exact_atomic_datatype_bridge_fragment(&no_singleton, true));
+        assert!(
+            bridged_classify_opts_with_trigger_absorption(&no_singleton, false, false, true)
+                .is_none(),
+            "boolean min-3 without value singleton equality must defer"
         );
     }
 
@@ -35528,6 +36751,8 @@ mod tests {
             sat_verdict: vec![None, Some(false), Some(false), Some(true)],
             certain_subsumers: vec![None, Some(vec![2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], vec![1], vec![0]],
+            nominal_connected: vec![false; 4],
+            unknown_unresolved: 0,
             nodes: 0,
         };
         // Insufficient/unprocessed (native-ABox influenced) node: unknown
@@ -38835,7 +40060,8 @@ mod bridge_role_disjointness_tests {
         let mut outcome = bridged_saturate_with_trigger_absorption(&tin, true, false).expect("saturates");
         let subject = id(&tin.concepts, class);
         assert_eq!(outcome.sat_verdict[subject], None, "{class} is unknown before the choice passes");
-        refine_outcome_with_disjunct_choices(&tin, true, &bridged, &mut outcome, false);
+        let pending: Vec<usize> = (0..outcome.sat_verdict.len()).collect();
+        refine_outcome_with_disjunct_choices(&tin, true, &bridged, &mut outcome, &pending, false);
         outcome.label_certified(subject)
     }
 
@@ -39767,7 +40993,8 @@ mod bridge_equivalent_non_candidate_tests {
         assert!(run_bridged_saturation(&mut ctx_d, &bridged_d));
         let mut out_d = extract_finished_saturation_outcome(&mut ctx_d, &bridged_d, true)
             .expect("saturation outcome");
-        refine_outcome_with_disjunct_choices(&tin_disj, true, &bridged_d, &mut out_d, false);
+        let pending_d: Vec<usize> = (0..out_d.sat_verdict.len()).collect();
+        refine_outcome_with_disjunct_choices(&tin_disj, true, &bridged_d, &mut out_d, &pending_d, false);
         let pure_sub_d = id(&tin_disj.concepts, "PureSub");
         let nom_touch_d = id(&tin_disj.concepts, "NominalTouch");
         assert!(
