@@ -8,6 +8,9 @@ use std::collections::BTreeSet;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use kobayashi_marust::frontend::ofn_to_symbolic_frontend;
+use kobayashi_marust::konclude_ht::bridge::datatype_bridge_route_exact;
+
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn classify_with_env(source: &str, extra_args: &[&str], extra_env: &[(&str, &str)]) -> Output {
@@ -1124,5 +1127,136 @@ Ontology(
     assert!(
         subs.contains(&(":Y".into(), ":Sup".into())),
         "must preserve real inferred :Y <= :Sup: {subs:?}"
+    );
+}
+
+/// Post-F7 counterpart of `a83`'s `M_F13_06` guard: on `v2.1.1` (with F7
+/// `integral_cells_for_vocabulary`), a single cardinality `>= 9901` on the
+/// derived cell `[100, 10000]` is rejected one stage earlier in
+/// `source_bridge_input()`. With `DisjointDataProperties(:p1 :p2)`, two
+/// left-side `DataMaxCardinality(4949)` restrictions keep `data_count_bound`
+/// at `4950 + 4950 = 9900 < 9901` so `source_bridge_input()` succeeds, while
+/// the summed disjoint-group requirement (`4950 + 4950 + 3 + 2 = 9905 > 9901`)
+/// is caught by `datatype_bridge_route_exact`.
+#[test]
+fn f13_post_f7_disjoint_left_atmost_over_cell_capacity() {
+    let over = r#"Prefix(:=<http://example.org/a73_f13_06_postf7#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+    Declaration(Class(:B1))
+    Declaration(Class(:B2))
+    Declaration(DataProperty(:p1))
+    Declaration(DataProperty(:p2))
+    Declaration(DataProperty(:p3))
+    SubDataPropertyOf(:p1 :p3)
+    DisjointDataProperties(:p1 :p2)
+    DataPropertyRange(:p1 DatatypeRestriction(xsd:integer xsd:minInclusive "100"^^xsd:integer))
+    DataPropertyRange(:p3 DatatypeRestriction(xsd:integer xsd:maxInclusive "10000"^^xsd:integer))
+    DataPropertyRange(:p2 xsd:integer)
+    SubClassOf(DataMaxCardinality(4949 :p1) :B1)
+    SubClassOf(DataMaxCardinality(4949 :p2) :B2)
+)"#;
+    let tin_over = ofn_to_symbolic_frontend(over)
+        .expect("parse over")
+        .source_bridge_input()
+        .expect("bridge input over");
+    assert!(
+        !datatype_bridge_route_exact(&tin_over, true),
+        "disjoint left-side DataMaxCardinality(4949) pair exceeds 9901 cell capacity"
+    );
+
+    let safe = r#"Prefix(:=<http://example.org/a73_f13_06_postf7#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+    Declaration(Class(:B1))
+    Declaration(Class(:B2))
+    Declaration(DataProperty(:p1))
+    Declaration(DataProperty(:p2))
+    Declaration(DataProperty(:p3))
+    SubDataPropertyOf(:p1 :p3)
+    DisjointDataProperties(:p1 :p2)
+    DataPropertyRange(:p1 DatatypeRestriction(xsd:integer xsd:minInclusive "100"^^xsd:integer))
+    DataPropertyRange(:p3 DatatypeRestriction(xsd:integer xsd:maxInclusive "10000"^^xsd:integer))
+    DataPropertyRange(:p2 xsd:integer)
+    SubClassOf(DataMaxCardinality(4947 :p1) :B1)
+    SubClassOf(DataMaxCardinality(4947 :p2) :B2)
+)"#;
+    let tin_safe = ofn_to_symbolic_frontend(safe)
+        .expect("parse safe")
+        .source_bridge_input()
+        .expect("bridge input safe");
+    assert!(
+        datatype_bridge_route_exact(&tin_safe, true),
+        "disjoint left-side DataMaxCardinality(4947) pair fits within 9901 cell capacity"
+    );
+}
+
+/// Post-F7 counterpart of `a83`'s `M_F13_09` guard: under `v2.1.1` (F7),
+/// using `DisjointDataProperties(:p1 :p2)` keeps `data_count_bound`
+/// (`2497 + 2497 = 4994`) below `[0, 5000]`'s 5,001 values so
+/// `source_bridge_input()` succeeds, while the disjoint requirement
+/// (`2497 + 2497 + 5 + 2 = 5001`) exceeds the 5,000 remaining free values
+/// after subtracting the `cover_only` literal `"0"^^xsd:integer` from
+/// `nonNegativeInteger -> positiveInteger ∨ "0"`.
+#[test]
+fn f13_post_f7_disjoint_cover_only_literals_above_two() {
+    let over = r#"Prefix(:=<http://example.org/a73_f13_09_postf7#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+    Declaration(Class(:A1))
+    Declaration(Class(:A2))
+    Declaration(DataProperty(:p1))
+    Declaration(DataProperty(:p2))
+    Declaration(DataProperty(:p3))
+    Declaration(DataProperty(:q))
+    Declaration(DataProperty(:r))
+    SubDataPropertyOf(:p1 :p3)
+    DisjointDataProperties(:p1 :p2)
+    SubDataPropertyOf(:r :q)
+    DataPropertyRange(:p1 DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer))
+    DataPropertyRange(:p3 DatatypeRestriction(xsd:integer xsd:maxInclusive "5000"^^xsd:integer))
+    DataPropertyRange(:p2 xsd:integer)
+    DataPropertyRange(:q xsd:nonNegativeInteger)
+    DataPropertyRange(:r xsd:positiveInteger)
+    SubClassOf(:A1 DataMinCardinality(2497 :p1))
+    SubClassOf(:A2 DataMinCardinality(2497 :p2))
+)"#;
+    let tin_over = ofn_to_symbolic_frontend(over)
+        .expect("parse over")
+        .source_bridge_input()
+        .expect("bridge input over");
+    assert!(
+        !datatype_bridge_route_exact(&tin_over, true),
+        "cell [0,5000] minus cover_only literal 0 has 5000 free values < 5001 required"
+    );
+
+    let safe = r#"Prefix(:=<http://example.org/a73_f13_09_postf7#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+    Declaration(Class(:A1))
+    Declaration(Class(:A2))
+    Declaration(DataProperty(:p1))
+    Declaration(DataProperty(:p2))
+    Declaration(DataProperty(:p3))
+    Declaration(DataProperty(:q))
+    Declaration(DataProperty(:r))
+    SubDataPropertyOf(:p1 :p3)
+    DisjointDataProperties(:p1 :p2)
+    SubDataPropertyOf(:r :q)
+    DataPropertyRange(:p1 DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer))
+    DataPropertyRange(:p3 DatatypeRestriction(xsd:integer xsd:maxInclusive "5000"^^xsd:integer))
+    DataPropertyRange(:p2 xsd:integer)
+    DataPropertyRange(:q xsd:nonNegativeInteger)
+    DataPropertyRange(:r xsd:positiveInteger)
+    SubClassOf(:A1 DataMinCardinality(2497 :p1))
+    SubClassOf(:A2 DataMinCardinality(2496 :p2))
+)"#;
+    let tin_safe = ofn_to_symbolic_frontend(safe)
+        .expect("parse safe")
+        .source_bridge_input()
+        .expect("bridge input safe");
+    assert!(
+        datatype_bridge_route_exact(&tin_safe, true),
+        "5000 <= 5000 remaining free values in [0,5000] \\ {{0}} should pass exact route"
     );
 }
