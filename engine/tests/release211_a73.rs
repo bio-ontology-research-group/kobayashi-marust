@@ -941,3 +941,188 @@ Ontology(
         );
     }
 }
+
+/// BERO-like idle-rules ontology combining closed enumerations with a pure
+/// leaf nominal-bearing subclass (`SubClassOf(:Y exists r.{a, b})`): must take
+/// the single-run exact path (no second sandwich pass) and preserve exact
+/// subsumptions.
+#[test]
+fn idle_rules_leaf_nominal_single_run_exact_and_sound() {
+    let source = r#"Prefix(:=<http://example.org/leafnom#>)
+Ontology(
+    Declaration(Class(:X))
+    Declaration(Class(:XP))
+    Declaration(Class(:Y))
+    Declaration(Class(:YP))
+    Declaration(Class(:YGrand))
+    Declaration(Class(:Tag))
+    Declaration(Class(:A))
+    Declaration(Class(:B))
+    Declaration(ObjectProperty(:r))
+    Declaration(ObjectProperty(:p))
+    Declaration(ObjectProperty(:q))
+    Declaration(NamedIndividual(:x1))
+    Declaration(NamedIndividual(:x2))
+    Declaration(NamedIndividual(:y1))
+    Declaration(NamedIndividual(:y2))
+    SubClassOf(:X :XP)
+    EquivalentClasses(:X ObjectOneOf(:x1 :x2))
+    DifferentIndividuals(:x1 :x2)
+    SubClassOf(:YP :YGrand)
+    SubClassOf(:Y :YP)
+    SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:y1 :y2)))
+    ClassAssertion(:Tag :y1)
+    ClassAssertion(:Tag :y2)
+    SubClassOf(:A :B)
+    DLSafeRule(
+        Body(ObjectPropertyAtom(:p Variable(<urn:v#x>) Variable(<urn:v#y>)))
+        Head(ObjectPropertyAtom(:q Variable(<urn:v#x>) Variable(<urn:v#y>)))
+    )
+)"#;
+    let out = classify_with_env(
+        source,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_TIMING", "1")],
+    );
+    assert!(
+        out.status.success(),
+        "leaf nominal single-run failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("idle rules (closed-enums): single-run exact taxonomy verified"),
+        "expected single-run certificate on leaf nominal ontology, stderr:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains("idle rules (sandwich):"),
+        "must not fall through to the two-run sandwich, stderr:\n{stderr}"
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    assert!(unsat_set(&v).is_empty());
+    let subs = sub_set(&v);
+    assert!(subs.contains(&(":X".into(), ":XP".into())));
+    assert!(subs.contains(&(":Y".into(), ":YP".into())));
+    assert!(subs.contains(&(":Y".into(), ":YGrand".into())));
+    assert!(subs.contains(&(":A".into(), ":B".into())));
+}
+
+/// Soundness trap for leaf-nominal idle rules: when `S`'s rule-blocking
+/// constraint (`N <= not D`) would make a leaf nominal class `:Y` spuriously
+/// unsatisfiable or give `:Y` a spurious superclass in `S`, the single-run
+/// certificate must reject `S` and never publish the spurious entailment.
+#[test]
+fn idle_rules_leaf_nominal_spurious_unsat_and_super_fail_closed() {
+    // Trap 1: `S` forces `a : not D` to block `D(?x) -> H(?x)`, making
+    // `:Y <= exists r.{a} and forall r.D` unsatisfiable in `S`, even though in
+    // `O` setting `a : D, H` keeps `:Y` satisfiable.
+    let trap_unsat = r#"Prefix(:=<http://example.org/leaftrap1#>)
+Ontology(
+    Declaration(Class(:Y))
+    Declaration(Class(:YP))
+    Declaration(Class(:D))
+    Declaration(Class(:H))
+    Declaration(ObjectProperty(:r))
+    Declaration(NamedIndividual(:a))
+    SubClassOf(:Y :YP)
+    SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))
+    SubClassOf(:Y ObjectAllValuesFrom(:r :D))
+    DLSafeRule(
+        Body(ClassAtom(:D Variable(<urn:v#x>)))
+        Head(ClassAtom(:H Variable(<urn:v#x>)))
+    )
+)"#;
+    let out1 = classify_with_env(trap_unsat, &["--lenient", "--unknown-datatypes=free"], &[]);
+    if out1.status.success() {
+        let v1 = parse_json(&out1);
+        assert_eq!(v1["consistent"], true);
+        let unsat1 = unsat_set(&v1);
+        assert!(
+            !unsat1.contains(":Y"),
+            "must never publish spurious unsatisfiability of :Y from S: {unsat1:?}"
+        );
+    }
+
+    // Trap 2: `S` forces `a : not D` which forces `a : E` from `a : D or E`,
+    // spuriously entailing `:Y <= :Sup` in `S` while `O |/= :Y <= :Sup`.
+    let trap_super = r#"Prefix(:=<http://example.org/leaftrap2#>)
+Ontology(
+    Declaration(Class(:Y))
+    Declaration(Class(:YP))
+    Declaration(Class(:D))
+    Declaration(Class(:E))
+    Declaration(Class(:H))
+    Declaration(Class(:Sup))
+    Declaration(ObjectProperty(:r))
+    Declaration(NamedIndividual(:a))
+    SubClassOf(:Y :YP)
+    SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))
+    ClassAssertion(ObjectUnionOf(:D :E) :a)
+    SubClassOf(ObjectSomeValuesFrom(:r :E) :Sup)
+    DLSafeRule(
+        Body(ClassAtom(:D Variable(<urn:v#x>)))
+        Head(ClassAtom(:H Variable(<urn:v#x>)))
+    )
+)"#;
+    let out2 = classify_with_env(trap_super, &["--lenient", "--unknown-datatypes=free"], &[]);
+    if out2.status.success() {
+        let v2 = parse_json(&out2);
+        assert_eq!(v2["consistent"], true);
+        let subs2 = sub_set(&v2);
+        assert!(
+            !subs2.contains(&(":Y".into(), ":Sup".into())),
+            "must never publish spurious :Y <= :Sup from S: {subs2:?}"
+        );
+    }
+}
+
+/// Soundness trap: when a leaf nominal class `:Y` genuinely entails a real
+/// superclass `:Sup` through its nominal (`:Y <= exists r.{a}`, `a : Tag`,
+/// `exists r.Tag <= :Sup`), the single-run check conservatively declines `:Y`
+/// (since `:Sup` is not reachable from told named superclasses), caches `S`,
+/// and the sandwich verifies `weak == S` without losing `:Y <= :Sup`.
+#[test]
+fn idle_rules_leaf_nominal_real_inferred_super_preserved_via_cached_sandwich() {
+    let source = r#"Prefix(:=<http://example.org/leafreal#>)
+Ontology(
+    Declaration(Class(:Y))
+    Declaration(Class(:YP))
+    Declaration(Class(:Tag))
+    Declaration(Class(:Sup))
+    Declaration(ObjectProperty(:r))
+    Declaration(ObjectProperty(:p))
+    Declaration(ObjectProperty(:q))
+    Declaration(NamedIndividual(:a))
+    SubClassOf(:Y :YP)
+    SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))
+    ClassAssertion(:Tag :a)
+    SubClassOf(ObjectSomeValuesFrom(:r :Tag) :Sup)
+    DLSafeRule(
+        Body(ObjectPropertyAtom(:p Variable(<urn:v#x>) Variable(<urn:v#y>)))
+        Head(ObjectPropertyAtom(:q Variable(<urn:v#x>) Variable(<urn:v#y>)))
+    )
+)"#;
+    let out = classify_with_env(
+        source,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_TIMING", "1")],
+    );
+    assert!(
+        out.status.success(),
+        "cached sandwich test failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("idle rules sandwich: exact taxonomy verified (cached strong)"),
+        "expected cached strong reuse in sandwich, stderr:\n{stderr}"
+    );
+    let v = parse_json(&out);
+    assert_eq!(v["consistent"], true);
+    let subs = sub_set(&v);
+    assert!(
+        subs.contains(&(":Y".into(), ":Sup".into())),
+        "must preserve real inferred :Y <= :Sup: {subs:?}"
+    );
+}

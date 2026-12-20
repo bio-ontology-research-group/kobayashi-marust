@@ -136,9 +136,10 @@ fn check_obj_prop_expr(node: &Node<'_>, allow_top: bool, names: &Names) -> bool 
 enum NominalMode {
     /// Reject `ObjectOneOf`, `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
     None,
-    /// Allow `ObjectOneOf` (and collect its named individuals + closed-enum
-    /// `SubClassOf(X N)` hints for `strong`) while still rejecting
-    /// `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
+    /// Allow `ObjectOneOf` and `ObjectHasValue` (collecting every named
+    /// individual + closed-enum `SubClassOf(X N)` hints for `strong`) for
+    /// caller-verified single-run `closed_enumerations` / `leaf_nominal_subclasses`
+    /// exactness, while still rejecting `SameIndividual` and `owl:topObjectProperty`.
     ClosedEnumsOnly,
     /// Allow all nominal / universal-role constructs for the two-run sandwich.
     All,
@@ -146,9 +147,9 @@ enum NominalMode {
 
 /// Strict allow-list walker over OWL 2 class expressions:
 /// * rejects any unrecognized constructor or malformed arity (fail closed),
-/// * rejects `owl:topObjectProperty` and `ObjectHasValue` unless `mode == NominalMode::All`,
-/// * rejects `ObjectOneOf` when `mode == NominalMode::None`, and otherwise
-///   collects every named individual from `ObjectOneOf`, and
+/// * rejects `owl:topObjectProperty` unless `mode == NominalMode::All`,
+/// * rejects `ObjectOneOf` and `ObjectHasValue` when `mode == NominalMode::None`,
+///   and otherwise collects every named individual from them, and
 /// * always records `ObjectHasSelf` properties in `self_loop_properties`.
 fn walk_class_expr(
     node: &Node<'_>,
@@ -241,7 +242,7 @@ fn walk_class_expr(
                     true
                 }
                 "ObjectHasValue" => {
-                    if mode != NominalMode::All
+                    if mode == NominalMode::None
                         || args.len() != 2
                         || !check_obj_prop_expr(args[0], allow_top, names)
                     {
@@ -287,15 +288,195 @@ pub fn encode_with_tracked(text: &str, prefer_classes: bool) -> Option<(String, 
     encode_impl(text, prefer_classes, NominalMode::None).map(|(_, strong, fresh)| (strong, fresh))
 }
 
-/// [`encode_with_tracked`] allowing `ObjectOneOf` axioms (for caller-verified
-/// single-run `closed_enumerations` elimination) while still forbidding
-/// `ObjectHasValue`, `SameIndividual`, and `owl:topObjectProperty`.
+/// [`encode_with_tracked`] allowing `ObjectOneOf` and `ObjectHasValue` axioms
+/// (for caller-verified single-run `closed_enumerations` / `leaf_nominal_subclasses`
+/// elimination) while still forbidding `SameIndividual` and `owl:topObjectProperty`.
 pub fn encode_with_closed_enums_tracked(
     text: &str,
     prefer_classes: bool,
 ) -> Option<(String, Option<String>)> {
     encode_impl(text, prefer_classes, NominalMode::ClosedEnumsOnly)
         .map(|(_, strong, fresh)| (strong, fresh))
+}
+
+/// Exactness check for residual nominals in a rule-free ontology `text`:
+/// returns `Some(told_supers)` iff:
+/// - `text` contains no `Import`, `DLSafeRule`, `HasKey`, `SameIndividual`,
+///   `owl:topObjectProperty`, or unrecognized axiom kind;
+/// - every `ObjectOneOf` and `ObjectHasValue` in `text` occurs exclusively on
+///   the right-hand side `E` of `SubClassOf(Y, E)` where `Y` is a non-builtin
+///   named class; and
+/// - every such class `Y` is a pure leaf class: outside declarations, `Y`
+///   occurs nowhere in `text` except as the whole subclass of `SubClassOf(Y, _)`
+///   and as the whole class atom of `ClassAssertion(Y, ind)` (never on any RHS,
+///   never in `EquivalentClasses`/`DisjointClasses`/`DisjointUnion`/domain/range,
+///   and never punned with an individual or property).
+///
+/// The returned map associates each such leaf nominal class full IRI `Y` with
+/// its direct told named superclass full IRIs `P` (`SubClassOf(Y, P)`,
+/// excluding `owl:Thing` and `owl:Nothing`).
+///
+/// Combined with `closed_enumerations_exact_in_strong`, any model `I |= O`
+/// witnessing `d in C^I \ D^I` for `C` outside the guarded classes merges with
+/// any model `J |= S` into the disjoint union `U = J uplus I'` (setting every
+/// guarded class and `N` to empty on `Delta^I` and interpreting all individuals
+/// in `J`), which satisfies every axiom of `S` and witnesses `d in C^U \ D^U`.
+pub fn leaf_nominal_subclasses(text: &str) -> Option<BTreeMap<String, Vec<String>>> {
+    const BUILTIN: &str = "http://www.w3.org/2002/07/owl#";
+    const NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
+
+    fn has_nominal(node: &Node<'_>) -> bool {
+        match node {
+            Node::Atom(_) | Node::List("Annotation", _) => false,
+            Node::List("ObjectOneOf" | "ObjectHasValue", _) => true,
+            Node::List(_, args) => args.iter().any(has_nominal),
+        }
+    }
+
+    let mut parser = Parser::new(text);
+    let names = Names::parse(&mut parser)?;
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return None;
+    }
+    let mut nominal_leaves: BTreeSet<String> = BTreeSet::new();
+    let mut told_pairs: Vec<(String, String)> = Vec::new();
+    let mut read: Vec<&str> = Vec::new();
+    loop {
+        let token = parser.peek()?;
+        if token == ")" {
+            break;
+        }
+        if matches!(
+            token,
+            "AnnotationAssertion"
+                | "SubAnnotationPropertyOf"
+                | "AnnotationPropertyDomain"
+                | "AnnotationPropertyRange"
+                | "Annotation"
+        ) {
+            parser.skip_node().ok()?;
+            continue;
+        }
+        let Ok(node) = parser.parse() else { return None };
+        let Node::List(kind, raw) = &node else { continue };
+        let args = strip_annotations(raw);
+        match *kind {
+            "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+            | "Annotation" => continue,
+            "Declaration" => match args.first() {
+                Some(Node::List(
+                    "Class"
+                    | "ObjectProperty"
+                    | "DataProperty"
+                    | "Datatype"
+                    | "AnnotationProperty"
+                    | "NamedIndividual",
+                    inner,
+                )) if inner.len() == 1 && inner[0].as_atom().is_some() => continue,
+                _ => return None,
+            },
+            "Import" | "DLSafeRule" | "HasKey" | "SameIndividual" => return None,
+            "SubClassOf" if args.len() == 2 => {
+                if let Some(lhs_tok) = args[0].as_atom() {
+                    if !lhs_tok.starts_with("_:") {
+                        let Some(lhs_full) = names.full(lhs_tok) else { return None };
+                        if !lhs_full.starts_with(BUILTIN) {
+                            atoms(args[1], &mut read);
+                            if has_nominal(args[1]) {
+                                nominal_leaves.insert(lhs_full);
+                            } else if let Some(sup_tok) = args[1].as_atom() {
+                                if !sup_tok.starts_with("_:") {
+                                    if let Some(sup_full) = names.full(sup_tok) {
+                                        if sup_full != THING && sup_full != NOTHING {
+                                            told_pairs.push((lhs_full, sup_full));
+                                        }
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                    }
+                }
+                if has_nominal(&node) {
+                    return None;
+                }
+                atoms(&node, &mut read);
+            }
+            "ClassAssertion" if args.len() == 2 => {
+                if args[0].as_atom().is_some() {
+                    atoms(args[1], &mut read);
+                    continue;
+                }
+                if has_nominal(&node) {
+                    return None;
+                }
+                atoms(&node, &mut read);
+            }
+            "EquivalentClasses"
+            | "DisjointClasses"
+            | "DisjointUnion"
+            | "SubObjectPropertyOf"
+            | "EquivalentObjectProperties"
+            | "InverseObjectProperties"
+            | "DisjointObjectProperties"
+            | "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "ReflexiveObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "SymmetricObjectProperty"
+            | "AsymmetricObjectProperty"
+            | "TransitiveObjectProperty"
+            | "ObjectPropertyDomain"
+            | "ObjectPropertyRange"
+            | "SubDataPropertyOf"
+            | "EquivalentDataProperties"
+            | "DisjointDataProperties"
+            | "DataPropertyDomain"
+            | "DataPropertyRange"
+            | "FunctionalDataProperty"
+            | "DatatypeDefinition"
+            | "ObjectPropertyAssertion"
+            | "NegativeObjectPropertyAssertion"
+            | "DataPropertyAssertion"
+            | "NegativeDataPropertyAssertion"
+            | "DifferentIndividuals" => {
+                if has_nominal(&node) {
+                    return None;
+                }
+                atoms(&node, &mut read);
+            }
+            _ => return None,
+        }
+    }
+    read.sort_unstable();
+    read.dedup();
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    for tok in read {
+        if let Some(full) = names.full(tok) {
+            used.insert(full);
+        }
+    }
+    if used.contains(TOP) {
+        return None;
+    }
+    if nominal_leaves.iter().any(|leaf| used.contains(leaf)) {
+        return None;
+    }
+    let mut out: BTreeMap<String, Vec<String>> = nominal_leaves
+        .into_iter()
+        .map(|leaf| (leaf, Vec::new()))
+        .collect();
+    for (sub, sup) in told_pairs {
+        if let Some(supers) = out.get_mut(&sub) {
+            if !supers.contains(&sup) {
+                supers.push(sup);
+            }
+        }
+    }
+    Some(out)
 }
 
 /// Sandwich pair `(O \ R, S)` for sources with nominals, `SameIndividual`, or
@@ -329,10 +510,7 @@ fn encode_impl(
     }
     let allow_general_nominals = mode == NominalMode::All;
     let allow_one_of = mode != NominalMode::None;
-    if !allow_general_nominals && text.contains("ObjectHasValue") {
-        return None;
-    }
-    if !allow_one_of && text.contains("ObjectOneOf") {
+    if !allow_one_of && (text.contains("ObjectHasValue") || text.contains("ObjectOneOf")) {
         return None;
     }
     let mut parser = Parser::new(text);
@@ -1038,5 +1216,48 @@ mod tests {
         assert_eq!(fresh.as_deref(), Some("urn:km:internal:idle-rules-1#Unrelated"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules#Unrelated>))"));
         assert!(strong.contains("Declaration(Class(<urn:km:internal:idle-rules-1#Unrelated>))"));
+    }
+
+    #[test]
+    fn leaf_nominal_subclasses_admits_pure_leaves_and_rejects_non_leaves() {
+        let ok = ontology(
+            "SubClassOf(:Y :P)\n\
+             SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a :b)))\n\
+             SubClassOf(:Z :Q)\n\
+             SubClassOf(:Z ObjectHasValue(:r :c))\n\
+             ClassAssertion(:Y :a)\n\
+             SubClassOf(:P :R)",
+        );
+        let leaves = super::leaf_nominal_subclasses(&ok).expect("pure leaf nominal classes admitted");
+        assert_eq!(
+            leaves.get("http://e/Y").map(Vec::as_slice),
+            Some(&["http://e/P".to_string()][..])
+        );
+        assert_eq!(
+            leaves.get("http://e/Z").map(Vec::as_slice),
+            Some(&["http://e/Q".to_string()][..])
+        );
+        // Any non-leaf use of :Y, nominal outside SubClassOf(Y, E), or forbidden
+        // construct must fail closed.
+        for bad in [
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nSubClassOf(:C :Y)",
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nSubClassOf(:C ObjectSomeValuesFrom(:s :Y))",
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nDisjointClasses(:Y :C)",
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nEquivalentClasses(:Y :P)",
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nObjectPropertyRange(:s :Y)",
+            "SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))\nSubClassOf(:Y ObjectAllValuesFrom(:s :Y))",
+            "SubClassOf(owl:Thing ObjectOneOf(:a))",
+            "SubClassOf(ObjectIntersectionOf(:Y :P) ObjectHasValue(:r :a))",
+            "EquivalentClasses(:Y ObjectHasValue(:r :a))",
+            "ClassAssertion(ObjectHasValue(:r :a) :b)",
+            "SubClassOf(:Y ObjectHasValue(:r :a))\nSameIndividual(:a :b)",
+            "SubClassOf(:Y ObjectHasValue(:r :a))\nSubClassOf(:A ObjectSomeValuesFrom(owl:topObjectProperty :B))",
+            "SubClassOf(:Y ObjectHasValue(:r :a))\nHasKey(:P (:r) ())",
+        ] {
+            assert!(
+                super::leaf_nominal_subclasses(&ontology(bad)).is_none(),
+                "must fail closed on: {bad}"
+            );
+        }
     }
 }

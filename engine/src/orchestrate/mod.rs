@@ -2960,10 +2960,8 @@ fn strip_fresh_classes(
 }
 
 /// Single-run exactness certificate for `idle_rules::encode_with_closed_enums_tracked`
-/// composed with `closed_enumerations::encode_tracked` on `S`:
-///
-/// Suppose `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
-/// Exact single-run certificate for `idle_rules` + `closed_enumerations`.
+/// composed with `closed_enumerations::encode_tracked` and/or
+/// `idle_rules::leaf_nominal_subclasses` on `S`:
 ///
 /// Preconditions (enforced by callers):
 /// - Prior in-memory passes (`existence_only`, `idle_object_properties`) are
@@ -2971,38 +2969,39 @@ fn strip_fresh_classes(
 ///   `N_C(O) = N_C(O_0)` modulo tracked fresh classes `F_ex`), so the ontology
 ///   `O` reaching this stage has the exact same consistency, unsatisfiable
 ///   classes, and named-class hierarchy as `O_0`.
-/// - `O` has no `ObjectHasValue`, `SameIndividual`, `owl:topObjectProperty`,
-///   `HasKey`, or `Import`; every `ObjectOneOf` in `O` is a closed enumeration
-///   `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`
-///   (`all_enumerations_closed == true`); and `S'` is consistent and exact
-///   (with `N` stripped).
-/// - All entity names in `cls` (which are `source`-mode names emitted for
-///   `S'`) and in `closed_told_supers` (which are full IRIs parsed by
-///   `frontend::iri::resolve_token`) are resolved through the single parser-based
-///   internal classification `cls` already carries exact absolute IRIs, matching
-///   verbatim full IRIs from `builtin_aliases::canonicalize(&S')` and never
-///   mis-expands `<owl:Thing>`, `<tag:P>`, or canonicalized full IRIs.
+/// - `O` has no `SameIndividual`, `owl:topObjectProperty`, `HasKey`, or
+///   `Import`; every `ObjectOneOf` / `ObjectHasValue` in `S` is either a closed
+///   enumeration `X_k == {a_{k,1}, ...}` replaced in `S' = closed_enumerations(S)`
+///   or occurs exclusively on the RHS `E` of `SubClassOf(Y_m, E)` for a pure
+///   leaf named class `Y_m` (`idle_rules::leaf_nominal_subclasses`); and `S'`
+///   is consistent and exact (with `N` stripped).
+/// - All entity names in `cls` and in `guarded_told_supers` (the union of
+///   closed-enumeration classes `{X_k}` and leaf nominal classes `{Y_m}`, each
+///   mapped to its direct told named superclasses) are exact full IRIs.
 ///
-/// Proof of exactness:
+/// Proof of exactness (let `Z = {X_k} union {Y_m}`):
 /// 1. `Mod(S) <= Mod(O)` (proven in `idle_rules`) and `closed_enumerations` is
 ///    exact on rule-free `S`, so `S'` is consistent => `O` is consistent, and
 ///    every class entailment of `O` holds in `S'`.
-/// 2. For any source class `C` outside `{X_k}`, any model `I |= O` witnessing
-///    `d in C^I \ D^I` (including `D = bot` or `D = X_j`) combines with any
-///    model `J |= S` into the disjoint union `U = J uplus I` (interpreting all
-///    individuals, `N`, and every `X_k` inside `J` only, and every other class
-///    and role as the disjoint union). Since `X_k` occurs only in
-///    `EquivalentClasses(X_k ObjectOneOf(...))`, `SubClassOf(X_k E)`, and
-///    `ClassAssertion(X_k a)`, and no other axiom of `S` mentions `X_k`, `N`,
-///    nominals, keys, `SameIndividual`, or `owl:topObjectProperty`, `U |= S`
-///    and `d in C^U \ D^U`. Thus for every `C notin {X_k}` and every `D`,
+/// 2. For any source class `C` outside `Z`, any model `I |= O` witnessing
+///    `d in C^I \ D^I` (including `D = bot` or `D in Z`) combines with any
+///    model `J |= S` into the disjoint union `U = J uplus I'` (interpreting all
+///    individuals, `N`, and every `Z_i in Z` inside `J` only — i.e., `Z_i^U`
+///    and `N^U` are empty on `Delta^I` — and every other class and role as the
+///    disjoint union). Since every `X_k` and `Y_m` occurs only as the whole LHS
+///    of `SubClassOf` (or `EquivalentClasses(X_k ObjectOneOf(...))`) and in
+///    simple `ClassAssertion(Z_i, a)`, and no other axiom of `S` mentions `Z`,
+///    `N`, nominals, keys, `SameIndividual`, or `owl:topObjectProperty`, every
+///    axiom of `S` holds in `U` (trivially on `Delta^I` for `Z`/`N` axioms, and
+///    identically to `J` on `Delta^J` and `I` on `Delta^I` for all others) and
+///    `d in C^U \ D^U`. Thus for every `C notin Z` and every `D`,
 ///    `O |= C <= D  <=>  S |= C <= D  <=>  S' |= C <= D`.
-/// 3. For each closed-enumeration class `X_k`, if `X_k` is satisfiable in `S'`,
-///    no satisfiable `C != X_k` is subsumed by `X_k` in `S'`, and every inferred
-///    superclass `D != X_k, top` of `X_k` in `S'` is reachable in `S'` from a
-///    direct told named superclass `P` of `X_k` in `O \ R` (`P notin {N, top,
-///    bot} union {X_j}` and `P` satisfiable in `S'`), then `O |= X_k <= P` and
-///    by (2) `O |= P <= D`, hence `O |= X_k <= D`. (If `existence_only` fresh
+/// 3. For each guarded class `Z_i in Z`, if `Z_i` is satisfiable in `S'`,
+///    no satisfiable `C != Z_i` is subsumed by `Z_i` in `S'`, and every inferred
+///    superclass `D != Z_i, top` of `Z_i` in `S'` is reachable in `S'` from a
+///    direct told named superclass `P` of `Z_i` in `O \ R` (`P notin {N, top,
+///    bot} union Z` and `P` satisfiable in `S'`), then `O |= Z_i <= P` and
+///    by (2) `O |= P <= D`, hence `O |= Z_i <= D`. (If `existence_only` fresh
 ///    classes were stripped from `cls`, `allowed` can only shrink, failing
 ///    closed.)
 ///
@@ -3560,19 +3559,20 @@ fn classify_with_evidence_inner(
                 }
             }
         }
-        // Single-run exactness when the only nominals in `source` are closed
-        // enumerations eliminated from rule-free `S` under lenient full repair
-        // (verified by `closed_enumerations_exact_in_strong`; fails closed to
-        // the two-run sandwich if any closed enumeration gains an extra
-        // superclass or becomes unsatisfiable in `S'`).
+        // Single-run exactness when every nominal in `source` is either a
+        // closed enumeration eliminated from rule-free `S` under lenient full
+        // repair or occurs exclusively on the RHS of `SubClassOf(Y, E)` for a
+        // pure leaf class `Y` (verified by `closed_enumerations_exact_in_strong`;
+        // fails closed to the two-run sandwich while caching the exact strong
+        // classification so falling through never repeats `S`).
+        let mut cached_strong_classifications: Vec<(String, bool, Classification)> = Vec::new();
         if schedule_is_automatic
             && !single_run_idle_attempted
             && !skip_idle_rules
-            && crate::frontend::lenient::enabled()
-            && crate::frontend::conformance::tolerate::full_repair()
-            && source.contains("ObjectOneOf")
-            && !source.contains("ObjectHasValue")
+            && (source.contains("ObjectOneOf") || source.contains("ObjectHasValue"))
         {
+            let apply_closed_enums = crate::frontend::lenient::enabled()
+                && crate::frontend::conformance::tolerate::full_repair();
             let mut tried_closed: Option<String> = None;
             for prefer_classes in [false, true] {
                 let Some((strong_src, fresh_class)) =
@@ -3587,16 +3587,37 @@ fn classify_with_evidence_inner(
                     break;
                 }
                 tried_closed = Some(strong_src.clone());
-                let Some(closed) =
-                    crate::frontend::closed_enumerations::encode_tracked(&strong_src)
-                else {
-                    break;
-                };
-                if !closed.all_enumerations_closed {
-                    break;
+                let (candidate_src, mut guarded_told_supers, closed_removed, all_closed) =
+                    if apply_closed_enums && strong_src.contains("ObjectOneOf") {
+                        match crate::frontend::closed_enumerations::encode_tracked(&strong_src) {
+                            Some(closed) => (
+                                closed.text,
+                                closed.closed_told_supers,
+                                true,
+                                closed.all_enumerations_closed,
+                            ),
+                            None => (strong_src.clone(), BTreeMap::new(), false, false),
+                        }
+                    } else {
+                        (strong_src.clone(), BTreeMap::new(), false, false)
+                    };
+                if !all_closed || candidate_src.contains("ObjectHasValue") {
+                    let Some(leaf_told_supers) =
+                        crate::frontend::idle_rules::leaf_nominal_subclasses(&candidate_src)
+                    else {
+                        break;
+                    };
+                    for (cls, supers) in leaf_told_supers {
+                        let entry = guarded_told_supers.entry(cls).or_default();
+                        for sup in supers {
+                            if !entry.contains(&sup) {
+                                entry.push(sup);
+                            }
+                        }
+                    }
                 }
                 let rewritten = tmpfile::TempPath::new("-idle-rules-closed.ofn");
-                std::fs::write(rewritten.path(), &closed.text)?;
+                std::fs::write(rewritten.path(), &candidate_src)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
                 let _fresh_guard =
                     crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
@@ -3608,7 +3629,9 @@ fn classify_with_evidence_inner(
                         std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
                     }
                     std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
-                    std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    if closed_removed {
+                        std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
+                    }
                     classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
                 };
                 match attempt {
@@ -3624,7 +3647,7 @@ fn classify_with_evidence_inner(
                         evidence.grouped_subsumptions = None;
                         if closed_enumerations_exact_in_strong(
                             &evidence.classification,
-                            &closed.closed_told_supers,
+                            &guarded_told_supers,
                             fresh_class.as_deref(),
                         ) {
                             timing_mark(
@@ -3638,7 +3661,13 @@ fn classify_with_evidence_inner(
                             }
                             return Ok(finish_with_existence_strip(evidence));
                         }
+                        cached_strong_classifications.push((
+                            candidate_src,
+                            closed_removed,
+                            evidence.classification,
+                        ));
                         counters.restore();
+                        break;
                     }
                     Ok(evidence) if !evidence.classification.consistent => counters.restore(),
                     _ => {
@@ -3735,6 +3764,25 @@ fn classify_with_evidence_inner(
                             } else {
                                 (strong_src, false)
                             };
+                            if let Some((_, _, cached_cls)) = cached_strong_classifications
+                                .iter()
+                                .find(|(src, closed_flag, _)| {
+                                    *closed_flag == strong_closed_removed && *src == strong_src
+                                })
+                            {
+                                if same_taxonomy_closure(&weak_evidence.classification, cached_cls)
+                                {
+                                    timing_mark("idle rules sandwich: exact taxonomy verified (cached strong)");
+                                    if export_was_active {
+                                        model_export::record_declined(
+                                            "DL-safe SWRL rules are outside the model export fragment"
+                                                .into(),
+                                        );
+                                    }
+                                    return Ok(finish_with_existence_strip(weak_evidence));
+                                }
+                                continue;
+                            }
                             let strong_file = tmpfile::TempPath::new("-idle-rules-strong.ofn");
                             std::fs::write(strong_file.path(), &strong_src)?;
                             let _trusted_strong = TrustedRewrite::register(strong_file.path());
