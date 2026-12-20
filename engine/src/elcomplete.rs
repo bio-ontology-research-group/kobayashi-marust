@@ -8267,7 +8267,8 @@ fn merge_nodes(st: &mut State, repr: &mut [u32], merged: &mut Vec<u32>, x: u32, 
     }
     let outs: Vec<(u32, u32)> = st.edges[b as usize].iter().copied().collect();
     for (r, d) in outs {
-        st.add_edge(a, r, d);
+        let dr = uf_find(repr, d);
+        st.add_edge(a, r, dr);
     }
     let roles: Vec<u32> = std::mem::take(&mut st.in_roles[b as usize]);
     for r in roles {
@@ -8278,9 +8279,62 @@ fn merge_nodes(st: &mut State, repr: &mut [u32], merged: &mut Vec<u32>, x: u32, 
             if st.edges[src as usize].remove(&(r, b)) {
                 st.edge_epoch += 1;
             }
-            st.add_edge(src, r, a);
+            let sr = uf_find(repr, src);
+            st.add_edge(sr, r, a);
         }
     }
+}
+
+/// After an EL++ closure round with merged repair nodes, redirect any newly
+/// created labels, outgoing edges, or incoming edges (notably NF3/NF6/NF7
+/// edges targeting a merged-away filler `b`) onto the current union-find
+/// representative `a = uf_find(repr, b)`. Returns `true` whenever a new fact
+/// was queued on `st` and EL++ closure must run again before re-syncing
+/// witness mirrors.
+fn reconcile_merged_after_closure(st: &mut State, repr: &mut [u32], merged: &[u32]) -> bool {
+    let mut changed = false;
+    for &b in merged {
+        let a = uf_find(repr, b);
+        if a == b {
+            continue;
+        }
+        let new_subs: Vec<u32> = st.sub_super[b as usize]
+            .iter()
+            .copied()
+            .filter(|s| !st.sub_super[a as usize].contains(s))
+            .collect();
+        for s in new_subs {
+            st.add_sub(a, s);
+            changed = true;
+        }
+        let new_outs: Vec<(u32, u32)> = st.edges[b as usize]
+            .iter()
+            .copied()
+            .map(|(r, d)| (r, uf_find(repr, d)))
+            .filter(|edge| !st.edges[a as usize].contains(edge))
+            .collect();
+        for (r, d) in new_outs {
+            st.add_edge(a, r, d);
+            changed = true;
+        }
+        let roles: Vec<u32> = std::mem::take(&mut st.in_roles[b as usize]);
+        for r in roles {
+            let Some(srcs) = st.in_by_role.remove(&(b, r)) else {
+                continue;
+            };
+            for src in srcs {
+                if st.edges[src as usize].remove(&(r, b)) {
+                    st.edge_epoch += 1;
+                }
+                let src_rep = uf_find(repr, src);
+                if !st.edges[src_rep as usize].contains(&(r, a)) {
+                    st.add_edge(src_rep, r, a);
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
 }
 
 /// Attribute a local contradiction to the repair choice that caused it: the
@@ -10159,23 +10213,34 @@ fn repair_certify(
                 );
             }
             // Re-close under the EL rules: the repaired structure must again
-            // be a model of the EL clause set before the next recheck.
-            if fresh_inverse.roles.is_empty() {
-                run(idx, &mut st, &mut Prof::default());
-            } else {
-                run_with_fresh_inverse(idx, &mut st, &mut Prof::default(), &mut fresh_inverse);
-                if fresh_inverse.exhausted {
-                    if debug {
-                        eprintln!(
-                            "KM_ELC_CERT repair pass {pass_label}: fresh inverse-witness cap \
-                             {} exhausted",
-                            fresh_inverse.limit,
-                        );
+            // be a model of the EL clause set before the next recheck. When
+            // nodes have been merged (`b -> a = uf_find(b)`), `run` can add
+            // new NF3/NF6/NF7 edges targeting a merged-away filler `b`; those
+            // edges must be redirected to `a` and re-closed until fixpoint so
+            // NF4/NF7 consequences of `a`'s merged labels propagate to every
+            // predecessor before witness mirrors are re-synced.
+            loop {
+                if fresh_inverse.roles.is_empty() {
+                    run(idx, &mut st, &mut Prof::default());
+                } else {
+                    run_with_fresh_inverse(idx, &mut st, &mut Prof::default(), &mut fresh_inverse);
+                    if fresh_inverse.exhausted {
+                        if debug {
+                            eprintln!(
+                                "KM_ELC_CERT repair pass {pass_label}: fresh inverse-witness cap \
+                                 {} exhausted",
+                                fresh_inverse.limit,
+                            );
+                        }
+                        return PassOut::Fail;
                     }
-                    return PassOut::Fail;
+                    if repr.len() < st.sub_super.len() {
+                        repr.extend(repr.len() as u32..st.sub_super.len() as u32);
+                    }
                 }
-                if repr.len() < st.sub_super.len() {
-                    repr.extend(repr.len() as u32..st.sub_super.len() as u32);
+                if merged.is_empty() || !reconcile_merged_after_closure(&mut st, &mut repr, &merged)
+                {
+                    break;
                 }
             }
             // Re-sync merged ids as mirrors of their (closed) representative,
@@ -10256,19 +10321,38 @@ fn repair_certify(
                     if redirected == 0 {
                         break;
                     }
-                    run_with_fresh_inverse(idx, &mut st, &mut Prof::default(), &mut fresh_inverse);
-                    if fresh_inverse.exhausted {
-                        if debug {
-                            eprintln!(
-                                "KM_ELC_CERT repair pass {pass_label}: fresh inverse-witness cap \
-                                 {} exhausted during rooted carrier expansion",
-                                fresh_inverse.limit,
-                            );
+                    loop {
+                        run_with_fresh_inverse(
+                            idx,
+                            &mut st,
+                            &mut Prof::default(),
+                            &mut fresh_inverse,
+                        );
+                        if fresh_inverse.exhausted {
+                            if debug {
+                                eprintln!(
+                                    "KM_ELC_CERT repair pass {pass_label}: fresh inverse-witness cap \
+                                     {} exhausted during rooted carrier expansion",
+                                    fresh_inverse.limit,
+                                );
+                            }
+                            return PassOut::Fail;
                         }
-                        return PassOut::Fail;
+                        if repr.len() < st.sub_super.len() {
+                            repr.extend(repr.len() as u32..st.sub_super.len() as u32);
+                        }
+                        if merged.is_empty()
+                            || !reconcile_merged_after_closure(&mut st, &mut repr, &merged)
+                        {
+                            break;
+                        }
                     }
-                    if repr.len() < st.sub_super.len() {
-                        repr.extend(repr.len() as u32..st.sub_super.len() as u32);
+                    for &b in &merged {
+                        let a = uf_find(&mut repr, b);
+                        if a != b {
+                            st.sub_super[b as usize] = st.sub_super[a as usize].clone();
+                            st.edges[b as usize] = st.edges[a as usize].clone();
+                        }
                     }
                 }
             }
@@ -20198,6 +20282,72 @@ mod tests {
             "redirected backlink (X, R, A) must join sub-side at the new target"
         );
         assert!(!st.sub_super[Y as usize].contains(&E));
+    }
+
+    #[test]
+    fn repair_merge_recloses_nf3_edges_into_merged_filler_f4_02_0443() {
+        let _test_env = crate::test_env::write();
+        // Regression for F4_02_0443: when repair merges `Q_0` (a Top filler)
+        // into `Int` due to a ≤1 bound on `D`, NF3 `Q_1 ⊑ ∃r.Q_0` fires on `A`
+        // and `C` during the same round's EL closure, creating edges targeting
+        // the merged-away node `Q_0`. Without redirecting those post-merge
+        // incoming edges onto `Int` and re-closing under EL++, NF4
+        // `q(x,y) ∧ Int(y) → D(x)` never fires on `A`/`C`, and repair falsely
+        // certifies the incomplete EL lower bound (missing `A ⊑ D`, `C ⊑ D`).
+        let parts = [
+            cl(&[c("Q_0", "x"), r("p", "x", "y")], &[c("Int", "y")]),
+            cl(&[], &[c("Q_0", "x")]),
+            cl(&[], &[c("Q_2", "x")]),
+            cl(&[c("Q_1", "x")], &[rf("r", "x", "f_Q_1_0")]),
+            cl(&[c("Q_1", "x")], &[cf("Q_2", "f_Q_1_0", "x")]),
+            cl(&[c("Q_2", "y"), r("r", "x", "y")], &[c("Q_1", "x")]),
+            cl(&[c("B", "x")], &[c("Q_1", "x")]),
+            cl(&[], &[c("Q_4", "x")]),
+            cl(&[c("Q_2", "y0"), c("Q_5", "x"), r("r", "x", "y0")], &[]),
+            cl(&[], &[c("Q_1", "x"), c("Q_5", "x")]),
+            cl(&[c("Q_1", "x"), c("Q_5", "x")], &[]),
+            cl(&[c("Q_3", "x")], &[c("Q_4", "x")]),
+            cl(&[c("Q_3", "x")], &[c("Q_5", "x")]),
+            cl(&[c("Q_4", "x"), c("Q_5", "x")], &[c("Q_3", "x")]),
+            cl(&[c("B", "x")], &[c("Q_3", "x")]),
+            cl(&[c("Q_3", "x")], &[c("B", "x")]),
+            cl(&[c("Q_6", "x")], &[rf("q", "x", "f_Q_6")]),
+            cl(&[c("Q_6", "x")], &[cf("Int", "f_Q_6", "x")]),
+            cl(&[c("Int", "y"), r("q", "x", "y")], &[c("Q_6", "x")]),
+            cl(&[c("D", "x")], &[c("Q_6", "x")]),
+            cl(&[c("Q_6", "x")], &[c("D", "x")]),
+            cl(
+                &[
+                    c("Q_2", "y0"),
+                    c("Q_2", "y1"),
+                    c("Q_7", "x"),
+                    r("q", "x", "y0"),
+                    r("q", "x", "y1"),
+                ],
+                &[eqv("y0", "y1")],
+            ),
+            cl(&[c("D", "x")], &[c("Q_7", "x")]),
+            cl(&[r("p", "x", "y")], &[r("q", "x", "y")]),
+            cl(&[r("q", "x", "y")], &[r("p", "x", "y")]),
+            cl(&[r("q", "x", "y")], &[r("r", "x", "y")]),
+            cl(&[r("r", "x", "y")], &[r("p", "x", "y")]),
+            cl(&[c("A", "x")], &[c("Q_1", "x")]),
+            cl(&[c("C", "x")], &[c("Q_1", "x")]),
+        ];
+        let cs = clauses(&format!("[{}]", parts.join(",")));
+        if let Some(res) = classify_inner(cs, CertMode::Repair, false) {
+            for subj in ["A", "C"] {
+                let unresolved = res.unresolved.iter().any(|u| u == subj);
+                let derives_d = res
+                    .subsumptions
+                    .get(subj)
+                    .is_some_and(|sups| sups.iter().any(|s| s == "D"));
+                assert!(
+                    unresolved || derives_d,
+                    "{subj} must either be unresolved for CB or derive D; got res={res:?}"
+                );
+            }
+        }
     }
 
     #[test]
