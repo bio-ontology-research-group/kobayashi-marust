@@ -1102,6 +1102,14 @@ pub struct CompletionTaskHandleAlgorithm {
     /// Tiny (the distinct literal VALUES a counting constraint compares);
     /// empty on ontologies without such clauses — the rule is then inert.
     pub singleton_concepts: Vec<ConceptId>,
+    /// O(1) lookup mirror of `singleton_concepts`, kept in sync via
+    /// [`Self::set_singleton_concepts`].
+    pub singleton_concept_set: crate::fxhash::FxHashSet<ConceptId>,
+    /// Value-singleton concepts positively inserted since the last eager merge
+    /// pass at node boundary (`ht_apply_pending_singleton_merges`). Drained
+    /// eagerly so unblocked value-singleton nodes merge/clash immediately
+    /// instead of unfolding an infinite chain under GCIs (`⊤ ⊑ DataHasValue`).
+    pub pending_singleton_concepts: Vec<ConceptId>,
     pub applied_singleton_merge_count: Cint64,
     /// Live neighbours of nodes pruned during the current merge, collected by
     /// `prune_successors` when value singletons are in use (E19): their
@@ -1758,6 +1766,8 @@ impl CompletionTaskHandleAlgorithm {
             native_reuse_replay_applied_count: 0,
 
             singleton_concepts: Vec::new(),
+            singleton_concept_set: crate::fxhash::FxHashSet::default(),
+            pending_singleton_concepts: Vec::new(),
             applied_singleton_merge_count: 0,
             pruned_neighbours: Vec::new(),
             singleton_base_prepared: false,
@@ -2030,6 +2040,23 @@ impl CompletionTaskHandleAlgorithm {
         let onto = calc_alg_context.ontology_arenas();
         self.ensure_role_atmost_unblock_index(onto)
             .should_clear_for_atleast(pc, onto, parent, succ, role)
+    }
+
+    pub fn set_singleton_concepts(&mut self, concepts: Vec<ConceptId>) {
+        self.singleton_concept_set = concepts.iter().copied().collect();
+        self.singleton_concepts = concepts;
+    }
+
+    #[inline]
+    pub fn is_singleton_concept(&self, c: ConceptId) -> bool {
+        if self.singleton_concepts.is_empty() {
+            return false;
+        }
+        if self.singleton_concept_set.len() == self.singleton_concepts.len() {
+            self.singleton_concept_set.contains(&c)
+        } else {
+            self.singleton_concepts.contains(&c)
+        }
     }
 }
 

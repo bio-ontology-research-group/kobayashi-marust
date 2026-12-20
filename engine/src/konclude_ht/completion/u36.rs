@@ -2925,6 +2925,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .ontology_arenas()
                 .concept(new_concept)
                 .get_operator_code();
+            // Value-singleton carriers represent a single global data value
+            // (analogous to nominals): mark the node so it can never block,
+            // be blocked, or be cached, and immediately unblock any node that
+            // was already blocked by it.
+            if !new_negated && self.is_singleton_concept(new_concept) {
+                let loc = self.get_localized_individual(*process_indi, false, calc_alg_context);
+                *process_indi = loc;
+                let already_marked = calc_alg_context
+                    .process_context()
+                    .node(loc)
+                    .has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                    );
+                if !already_marked {
+                    calc_alg_context
+                        .process_context_mut()
+                        .node_mut(loc)
+                        .add_processing_restriction_flags(
+                            IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
+                        );
+                    self.eliminiate_blocked_individuals(loc, calc_alg_context);
+                }
+                if !self.pending_singleton_concepts.contains(&new_concept) {
+                    self.pending_singleton_concepts.push(new_concept);
+                }
+            }
             // Late reverse at-most arrival on an ancestor-saturation-cached
             // successor: if `≤n S.C` / `¬≥n S.C` is added to a frozen child
             // whose ancestor is an `S`-neighbour, abolish the ancestor

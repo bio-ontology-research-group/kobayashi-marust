@@ -1089,7 +1089,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             !n.is_blockable_individual()
                 || n.has_partial_processing_restriction_flags(
                     IndividualProcessNode::PRF_INVALIDBLOCKINGORCACHING
-                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                        | IndividualProcessNode::PRF_CONCRETEDATAINDINODE
+                        | IndividualProcessNode::PRF_VALUESINGLETONINDINODE,
                 )
         };
         if blocking_ineligible {

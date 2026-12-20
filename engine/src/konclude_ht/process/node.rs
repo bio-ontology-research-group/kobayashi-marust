@@ -483,6 +483,11 @@ impl IndividualProcessNode {
     pub const PRF_PURGEDBLOCKED: Cint64 = 0x8;
     pub const PRF_BLOCKINGRETESTDUEPROCESSINGCOMPLETED: Cint64 = 0x10;
     pub const PRF_INVALIDBLOCKINGORCACHING: Cint64 = 0x20;
+    /// KM-SOUNDNESS: node carries a positive value-singleton concept (`v(x) ∧ v(y) → x = y`).
+    /// Like a nominal or concrete-data node, a value-singleton carrier must neither
+    /// block/be blocked nor be cached as satisfiable/saturated: otherwise an anywhere-
+    /// blocked distinct sibling never derives the singleton and misses the clash.
+    pub const PRF_VALUESINGLETONINDINODE: Cint64 = 0x40;
 
     pub const PRF_BLOCKINGRETESTDUEANCESTORMODIFIED: Cint64 = 0x100;
     pub const PRF_BLOCKINGRETESTDUEDIRECTMODIFIED: Cint64 = 0x200;
@@ -571,7 +576,8 @@ impl IndividualProcessNode {
         | Self::PRF_REUSINGINDIVIDUAL
         | Self::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
         | Self::PRF_ANCESTORSATURATIONBLOCKINGCACHED
-        | Self::PRF_CONCRETEDATAINDINODE;
+        | Self::PRF_CONCRETEDATAINDINODE
+        | Self::PRF_VALUESINGLETONINDINODE;
 
     /// Port of `CIndividualProcessNode::CIndividualProcessNode(CProcessContext*)`.
     /// Mirrors the constructor's all-null/zero/false initialisation. The C++ ctor

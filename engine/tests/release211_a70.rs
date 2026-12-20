@@ -308,3 +308,108 @@ Ontology(<http://example.org/sound>
         ])
     );
 }
+
+#[test]
+fn value_singleton_carrier_never_blocks_distinct_sibling() {
+    // Witness s0479_f1_dec_overlap: positiveInteger ∩ [0.0, 1.0) = ∅ => :B ≡ ⊥ =>
+    // :A ≡ ⊥ => owl:Thing ⊑ ¬:A ≡ ≥2 :p.decimal[0.5, 1.8), while positiveInteger ∩
+    // [0.5, 1.8) = {1} has cardinality 1. Previously node=1 derived value singleton
+    // "1" and anywhere-blocked distinct sibling node=2 before node=2 derived "1",
+    // hiding the singleton merge clash and returning consistent=true.
+    let inconsistent_ofn = r#"Prefix(:=<http://example.org/a70#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70/s0479>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:D))
+  Declaration(ObjectProperty(:r))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p xsd:positiveInteger)
+  EquivalentClasses(:A DataMaxCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+  SubClassOf(:B ObjectIntersectionOf(
+    DataMaxCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal))
+    DataMinCardinality(1 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.0"^^xsd:decimal xsd:maxExclusive "1.0"^^xsd:decimal))))
+  SubClassOf(:C DataMinCardinality(2 :p DatatypeRestriction(xsd:decimal xsd:minExclusive "1.0"^^xsd:decimal xsd:maxInclusive "2.0"^^xsd:decimal)))
+  SubClassOf(:D ObjectIntersectionOf(:A :C))
+  SubClassOf(:C DataHasValue(:p "255"^^xsd:integer))
+  SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+  FunctionalObjectProperty(:r)
+)
+"#;
+    for &(label, env) in &[
+        ("s0479_default", &[][..]),
+        ("s0479_ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+    ] {
+        let out = run_km_classify_with_env(
+            label,
+            inconsistent_ofn,
+            &["--lenient", "--unknown-datatypes=free"],
+            env,
+            15,
+        );
+        let (cons, _, _) = normalized_answer(&out, label);
+        assert!(!cons, "{label} must be inconsistent");
+    }
+
+    // Two-probe cache-exclusion witness: :OneValue is satisfiable (one carrier of "1"),
+    // while :TwoValues requires two distinct carriers of "1" and must remain unsatisfiable
+    // even after :OneValue has been probed and cached in the same classification run.
+    let cache_ofn = r#"Prefix(:=<http://example.org/a70cache#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70cache>
+  Declaration(Class(:OneValue))
+  Declaration(Class(:TwoValues))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p xsd:positiveInteger)
+  SubClassOf(:OneValue DataSomeValuesFrom(:p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+  SubClassOf(:TwoValues DataMinCardinality(2 :p DatatypeRestriction(xsd:decimal xsd:minInclusive "0.5"^^xsd:decimal xsd:maxExclusive "1.8"^^xsd:decimal)))
+)
+"#;
+    let out = run_km_classify_with_env(
+        "value_singleton_cache_exclusion",
+        cache_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "value_singleton_cache_exclusion");
+    assert!(cons);
+    assert_eq!(unsat, BTreeSet::from([":TwoValues".to_string()]));
+
+    // Termination witness (s0901_f2_comp_dec pattern): a GCI forcing every
+    // individual (including data value nodes) to have DataHasValue(:p "4") must
+    // merge the duplicate "4" carrier eagerly instead of unfolding an infinite chain.
+    let gci_chain_ofn = r#"Prefix(:=<http://example.org/a70chain#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a70chain>
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(Class(:D))
+  Declaration(DataProperty(:p))
+  DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "5"^^xsd:integer))
+  FunctionalDataProperty(:p)
+  SubClassOf(:A DataSomeValuesFrom(:p DataComplementOf(xsd:positiveInteger)))
+  EquivalentClasses(:B DataMaxCardinality(1 :p DataComplementOf(xsd:positiveInteger)))
+  EquivalentClasses(:C ObjectUnionOf(:A :B))
+  SubClassOf(:D ObjectIntersectionOf(:A :B))
+  SubClassOf(:C DataHasValue(:p "4"^^xsd:integer))
+  DisjointClasses(:A :B)
+)
+"#;
+    let out = run_km_classify_with_env(
+        "value_singleton_gci_chain_termination",
+        gci_chain_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "value_singleton_gci_chain_termination");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":A".to_string(), ":D".to_string()])
+    );
+}
