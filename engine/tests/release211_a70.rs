@@ -511,3 +511,157 @@ Ontology(<http://example.org/oce>
     );
     assert!(subs.contains(&(":H".to_string(), ":P1".to_string())));
 }
+
+#[test]
+fn cdmonto_isolated_data_cardinality_threshold_rewrite_and_soundness() {
+    // Witness matching CDMONTO's four isolated data-property patterns:
+    //  - :bmi (xsd:float range, thresholds 18/25/30, domain :BMI)
+    //  - :diastolic (xsd:float range, xsd:int fillers => disjoint from range)
+    //  - :formulations (rdfs:Literal range, xsd:string Exact(500) nested inside
+    //    DataPropertyDomain, multiple string assertions)
+    let cdm_ofn = r#"Prefix(:=<http://example.org/cdm#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm>
+  Declaration(Class(:BMI))
+  Declaration(Class(:NormalWeight))
+  Declaration(Class(:OverWeight))
+  Declaration(Class(:UnderWeight))
+  Declaration(Class(:BloodPressure))
+  Declaration(Class(:HighBP))
+  Declaration(Class(:LowBP))
+  Declaration(Class(:NoBPValue))
+  Declaration(Class(:HasBPAndNoInt))
+  Declaration(Class(:Sulfonylureas))
+  Declaration(DataProperty(:bmi))
+  Declaration(DataProperty(:diastolic))
+  Declaration(DataProperty(:formulations))
+  Declaration(NamedIndividual(:drug1))
+  Declaration(NamedIndividual(:drug2))
+  Declaration(NamedIndividual(:drug3))
+
+  DataPropertyDomain(:bmi :BMI)
+  DataPropertyRange(:bmi xsd:float)
+  SubClassOf(:NormalWeight DataMinCardinality(18 :bmi xsd:float))
+  SubClassOf(:NormalWeight DataMaxCardinality(25 :bmi xsd:float))
+  SubClassOf(:OverWeight DataMinCardinality(25 :bmi xsd:float))
+  SubClassOf(:OverWeight DataMaxCardinality(30 :bmi xsd:float))
+  SubClassOf(:UnderWeight DataMaxCardinality(18 :bmi xsd:float))
+
+  DataPropertyDomain(:diastolic :BloodPressure)
+  DataPropertyRange(:diastolic xsd:float)
+  SubClassOf(:HighBP DataMinCardinality(90 :diastolic xsd:int))
+  SubClassOf(:LowBP DataMaxCardinality(60 :diastolic xsd:int))
+  SubClassOf(:NoBPValue DataAllValuesFrom(:diastolic xsd:int))
+  SubClassOf(:HasBPAndNoInt ObjectIntersectionOf(
+    DataSomeValuesFrom(:diastolic xsd:float)
+    DataAllValuesFrom(:diastolic xsd:int)))
+
+  DataPropertyDomain(:formulations :Sulfonylureas)
+  DataPropertyDomain(:formulations DataExactCardinality(500 :formulations xsd:string))
+  DataPropertyAssertion(:formulations :drug1 "5mg tablets")
+  DataPropertyAssertion(:formulations :drug2 "10mg tablets")
+  DataPropertyAssertion(:formulations :drug3 "20mg tablets")
+)
+"#;
+    let out = run_km_classify(
+        "cdmonto_witness",
+        cdm_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, subs) = normalized_answer(&out, "cdmonto_witness");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":HighBP".to_string(), ":HasBPAndNoInt".to_string()])
+    );
+    assert!(subs.contains(&(":NormalWeight".to_string(), ":BMI".to_string())));
+    assert!(subs.contains(&(":OverWeight".to_string(), ":BMI".to_string())));
+    assert!(!subs.contains(&(":UnderWeight".to_string(), ":BMI".to_string())));
+
+    // Soundness check 1: K=2 distinct asserted values merged via SameIndividual
+    // violate DataMaxCardinality(1 :p xsd:string). The rewrite must refuse
+    // because split point s_2 = 2 <= K = 2.
+    let same_ind_ofn = r#"Prefix(:=<http://example.org/cdm_same#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_same>
+  Declaration(Class(:AtMostOne))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  DataPropertyRange(:p xsd:string)
+  SubClassOf(:AtMostOne DataMaxCardinality(1 :p xsd:string))
+  ClassAssertion(:AtMostOne :a)
+  SameIndividual(:a :b)
+  DataPropertyAssertion(:p :a "v1"^^xsd:string)
+  DataPropertyAssertion(:p :b "v2"^^xsd:string)
+)
+"#;
+    let out = run_km_classify(
+        "cdm_same_ind_unsat",
+        same_ind_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, _, _) = normalized_answer(&out, "cdm_same_ind_unsat");
+    assert!(!cons, "SameIndividual merging 2 distinct strings must violate Max(1)");
+
+    // Soundness check 2: finite datatype xsd:boolean (|A| = 2). Min(3) is UNSAT
+    // and Max(2) is tautological (its complement is UNSAT). Rewrite must refuse
+    // when max split point > |A|.
+    let bool_ofn = r#"Prefix(:=<http://example.org/cdm_bool#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_bool>
+  Declaration(Class(:Min3Bool))
+  Declaration(Class(:NotMax2Bool))
+  Declaration(Class(:Exact2Bool))
+  Declaration(DataProperty(:b))
+  DataPropertyRange(:b xsd:boolean)
+  SubClassOf(:Min3Bool DataMinCardinality(3 :b xsd:boolean))
+  SubClassOf(:NotMax2Bool ObjectComplementOf(DataMaxCardinality(2 :b xsd:boolean)))
+  SubClassOf(:Exact2Bool DataExactCardinality(2 :b xsd:boolean))
+)
+"#;
+    let out = run_km_classify(
+        "cdm_bool_finite",
+        bool_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "cdm_bool_finite");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([":Min3Bool".to_string(), ":NotMax2Bool".to_string()])
+    );
+
+    // Soundness check 3: strict sub-range A = xsd:string ⊊ rdfs:Literal = R
+    // with an integer assertion (outside A, inside R): consistent with Max(0 :p xsd:string)
+    // yet triggers DataPropertyDomain(:p :Dom).
+    let subrange_ofn = r#"Prefix(:=<http://example.org/cdm_sub#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/cdm_sub>
+  Declaration(Class(:Dom))
+  Declaration(Class(:NoString))
+  Declaration(Class(:BadCombo))
+  Declaration(DataProperty(:p))
+  Declaration(NamedIndividual(:intInd))
+  DataPropertyDomain(:p :Dom)
+  SubClassOf(:NoString DataMaxCardinality(0 :p xsd:string))
+  SubClassOf(:BadCombo ObjectIntersectionOf(
+    DataExactCardinality(5 :p xsd:string)
+    DataMaxCardinality(0 :p xsd:string)))
+  ClassAssertion(:NoString :intInd)
+  DataPropertyAssertion(:p :intInd "42"^^xsd:integer)
+)
+"#;
+    let out = run_km_classify(
+        "cdm_subrange_non_a_assertion",
+        subrange_ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        15,
+    );
+    let (cons, unsat, _) = normalized_answer(&out, "cdm_subrange_non_a_assertion");
+    assert!(cons);
+    assert_eq!(unsat, BTreeSet::from([":BadCombo".to_string()]));
+}
