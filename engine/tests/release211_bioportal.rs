@@ -238,3 +238,79 @@ Ontology(<urn:rel211:aidentifyage>
     );
 }
 
+/// Strict OWL 2 DL witnesses for the blank-data-node soundness bug still
+/// present on released `v2.1.1` (`df7788951` and `km-2.1.1c-pgo`) without F6:
+/// `exact_atomic_datatype_bridge_fragment` previously skipped datatype-bearing
+/// axioms in its blank-data-node guard, so `EquivalentClasses(:A ...)` whose
+/// RHS holds vacuously on a blank data node (`DataMaxCardinality(2 :p xsd:int)`,
+/// `DataMaxCardinality(5 :p xsd:string)`, `DataAllValuesFrom(:p xsd:int)`)
+/// combined with `SubClassOf(:A ObjectOneOf(:a))` and a non-isolated data
+/// property `:q` produced false inconsistency (`consistent=false`) or an
+/// unsound unsatisfiable class `:C`.
+#[test]
+fn bridge_blank_data_node_datatype_equiv_soundness_witness() {
+    let incons_cases = [
+        (
+            "max2_int",
+            "FunctionalDataProperty(:p) EquivalentClasses(:A DataMaxCardinality(2 :p xsd:int)) SubClassOf(:A ObjectOneOf(:a)) SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "str5",
+            "FunctionalDataProperty(:p) EquivalentClasses(:A DataMaxCardinality(5 :p xsd:string)) SubClassOf(:A ObjectOneOf(:a)) SubClassOf(:C DataMinCardinality(2 :q xsd:string)) ClassAssertion(:C :a)",
+        ),
+        (
+            "forall_int",
+            "DataPropertyRange(:p xsd:int) EquivalentClasses(:A DataAllValuesFrom(:p xsd:int)) SubClassOf(:A ObjectOneOf(:a)) SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+    ];
+    for (tag, body) in incons_cases {
+        let ofn = format!(
+            "Prefix(:=<http://example.org/b1#>) Prefix(owl:=<http://www.w3.org/2002/07/owl#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<http://example.org/b1> Declaration(Class(:A)) Declaration(Class(:C)) Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) SubDataPropertyOf(:q :q2) {body})"
+        );
+        let out = run_km_classify(&format!("b1_v211_{tag}"), &ofn, &[], 30);
+        assert!(
+            out.status.success(),
+            "{tag}: expected rc=0, stderr={}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let (consistent, unsat, closure) = parse_closure(&out.stdout);
+        assert!(consistent, "{tag}: satisfiable strict OWL 2 DL ontology wrongly reported inconsistent");
+        assert!(unsat.is_empty(), "{tag}: unexpected unsat {unsat:?}");
+        assert!(
+            closure.contains(&(":A".to_string(), ":C".to_string()))
+                && closure.contains(&(":C".to_string(), ":A".to_string())),
+            "{tag}: expected :A === :C, got {closure:?}"
+        );
+    }
+
+    let unsat_c_ofn = r#"
+Prefix(:=<http://example.org/b1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/b1>
+  Declaration(Class(:A)) Declaration(Class(:C))
+  Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:q2))
+  Declaration(NamedIndividual(:a))
+  SubDataPropertyOf(:q :q2)
+  FunctionalDataProperty(:p)
+  EquivalentClasses(:A DataMaxCardinality(2 :p xsd:int))
+  SubClassOf(:A ObjectOneOf(:a))
+  SubClassOf(:C DataMinCardinality(2 :q xsd:int))
+)
+"#;
+    let out = run_km_classify("b1_v211_max2_unsatC", unsat_c_ofn, &[], 30);
+    assert!(
+        out.status.success(),
+        "max2_unsatC: expected rc=0, stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let (consistent, unsat, closure) = parse_closure(&out.stdout);
+    assert!(consistent, "max2_unsatC: must be consistent");
+    assert!(unsat.is_empty(), "max2_unsatC: :C must be satisfiable, got {unsat:?}");
+    assert!(
+        closure.contains(&(":C".to_string(), ":A".to_string())),
+        "max2_unsatC: expected :C <= :A, got {closure:?}"
+    );
+}
+
+

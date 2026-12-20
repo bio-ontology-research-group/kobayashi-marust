@@ -1550,12 +1550,403 @@ fn blank_data_node_witness_label(tin: &TInput) -> Option<Vec<String>> {
         .iter()
         .filter(|ax| !is_isolated_hub_axiom(ax, isolated_hub.as_ref()))
         .collect();
-    blank_witness_search(axioms)
+    blank_witness_unit_prop_then_bounded_search(&axioms)
+}
+
+/// Exact linear-time unit propagation followed by a tightly bounded fallback
+/// search for [`blank_data_node_witness_label`].
+///
+///   1. Checks upfront that no axiom contains an unsupported construct
+///      (universal role or bare top-level `__dt__` name), failing closed.
+///   2. Runs exact linear-time unit propagation over all source axioms
+///      (including datatype-bearing ones). Any conflict immediately proves no
+///      isolated witness label exists in `< 1 ms`.
+///   3. If all axioms already hold once the remaining unassigned class names
+///      default to `false` (`violated_df.is_empty()`), self-verifies every
+///      axiom and returns the unit-forced witness immediately (zero search
+///      steps, even on very large TBoxes).
+///   4. Otherwise falls back to [`blank_witness_search_bounded`] with a tight
+///      `256`-step cap (`< 1 ms` worst case), so small disjunctive witnesses
+///      are still found while large unforced disjunctive TBoxes (e.g. `ROO`,
+///      `HHEAR`) fail fast to CB / object-guarded bridge instead of spending
+///      ~150 ms in 200,000-step backtracking or carrying a large ad-hoc witness
+///      label that bypasses `object_guard`.
+fn blank_witness_unit_prop_then_bounded_search<'a>(
+    axioms: &[&'a crate::json_io::SourceAxiomMeta],
+) -> Option<Vec<String>> {
+    fn concept_supported(concept: &SourceConcept) -> bool {
+        match concept {
+            SourceConcept::Name(name) => !name.starts_with("__dt__"),
+            SourceConcept::Not(inner) => concept_supported(inner),
+            SourceConcept::And(items) | SourceConcept::Or(items) => {
+                items.iter().all(concept_supported)
+            }
+            other => blank_data_node_holds(other).is_some(),
+        }
+    }
+    fn collect_names<'a>(concept: &'a SourceConcept, out: &mut Vec<&'a str>) {
+        match concept {
+            SourceConcept::Name(name) if !name.starts_with("__dt__") => out.push(name.as_str()),
+            SourceConcept::Not(operand) => collect_names(operand, out),
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                for operand in operands {
+                    collect_names(operand, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn eval_default_false(concept: &SourceConcept, label: &HashMap<&str, bool>) -> Option<bool> {
+        Some(match concept {
+            SourceConcept::Name(name) if name.starts_with("__dt__") => return None,
+            SourceConcept::Name(name) => label.get(name.as_str()).copied().unwrap_or(false),
+            SourceConcept::Bottom | SourceConcept::Nominal(_) => false,
+            SourceConcept::Top => true,
+            SourceConcept::Not(inner) => !eval_default_false(inner, label)?,
+            SourceConcept::And(parts) => {
+                for p in parts {
+                    if !eval_default_false(p, label)? {
+                        return Some(false);
+                    }
+                }
+                true
+            }
+            SourceConcept::Or(parts) => {
+                for p in parts {
+                    if eval_default_false(p, label)? {
+                        return Some(true);
+                    }
+                }
+                false
+            }
+            other => blank_data_node_holds(other)?,
+        })
+    }
+    fn axiom_default_false(
+        axiom: &crate::json_io::SourceAxiomMeta,
+        label: &HashMap<&str, bool>,
+    ) -> Option<bool> {
+        let l = eval_default_false(&axiom.left, label)?;
+        let r = eval_default_false(&axiom.right, label)?;
+        Some(match axiom.kind {
+            crate::json_io::SourceAxiomKind::SubClass => !l || r,
+            crate::json_io::SourceAxiomKind::Equivalent => l == r,
+            crate::json_io::SourceAxiomKind::Disjoint => !(l && r),
+        })
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Step {
+        Ok,
+        Conflict,
+        Unsupported,
+    }
+
+    struct UnitProp<'a, 'b> {
+        axioms: &'b [&'a crate::json_io::SourceAxiomMeta],
+        watchers: HashMap<&'a str, Vec<usize>>,
+        ax_vars: Vec<Vec<&'a str>>,
+        label: HashMap<&'a str, bool>,
+        violated_df: std::collections::BTreeSet<usize>,
+    }
+
+    impl<'a, 'b> UnitProp<'a, 'b> {
+        fn refresh_violated_for(&mut self, var: &'a str) -> Step {
+            let Some(watching) = self.watchers.get(var) else {
+                return Step::Ok;
+            };
+            for &w in watching {
+                match axiom_default_false(self.axioms[w], &self.label) {
+                    None => return Step::Unsupported,
+                    Some(true) => {
+                        self.violated_df.remove(&w);
+                    }
+                    Some(false) => {
+                        self.violated_df.insert(w);
+                    }
+                }
+            }
+            Step::Ok
+        }
+
+        fn assign(&mut self, var: &'a str, val: bool, forced: &mut Vec<&'a str>) -> Step {
+            match self.label.get(var).copied() {
+                Some(cur) if cur != val => return Step::Conflict,
+                Some(_) => return Step::Ok,
+                None => {}
+            }
+            self.label.insert(var, val);
+            forced.push(var);
+            if val {
+                self.refresh_violated_for(var)
+            } else {
+                Step::Ok
+            }
+        }
+
+        fn force_concept(
+            &mut self,
+            concept: &'a SourceConcept,
+            want: bool,
+            forced: &mut Vec<&'a str>,
+        ) -> Step {
+            match concept {
+                SourceConcept::Name(name) if name.starts_with("__dt__") => Step::Unsupported,
+                SourceConcept::Name(name) => self.assign(name.as_str(), want, forced),
+                SourceConcept::Not(inner) => self.force_concept(inner, !want, forced),
+                SourceConcept::And(parts) => {
+                    if want {
+                        for p in parts {
+                            let s = self.force_concept(p, true, forced);
+                            if s != Step::Ok {
+                                return s;
+                            }
+                        }
+                        Step::Ok
+                    } else {
+                        let mut unknown: Option<&'a SourceConcept> = None;
+                        let mut unknown_count = 0usize;
+                        for p in parts {
+                            match isolated_labelled_node_holds(p, &self.label) {
+                                None => return Step::Unsupported,
+                                Some(Some(false)) => return Step::Ok,
+                                Some(Some(true)) => {}
+                                Some(None) => {
+                                    unknown = Some(p);
+                                    unknown_count += 1;
+                                }
+                            }
+                        }
+                        if unknown_count == 0 {
+                            Step::Conflict
+                        } else if unknown_count == 1 {
+                            self.force_concept(unknown.unwrap(), false, forced)
+                        } else {
+                            Step::Ok
+                        }
+                    }
+                }
+                SourceConcept::Or(parts) => {
+                    if !want {
+                        for p in parts {
+                            let s = self.force_concept(p, false, forced);
+                            if s != Step::Ok {
+                                return s;
+                            }
+                        }
+                        Step::Ok
+                    } else {
+                        let mut unknown: Option<&'a SourceConcept> = None;
+                        let mut unknown_count = 0usize;
+                        for p in parts {
+                            match isolated_labelled_node_holds(p, &self.label) {
+                                None => return Step::Unsupported,
+                                Some(Some(true)) => return Step::Ok,
+                                Some(Some(false)) => {}
+                                Some(None) => {
+                                    unknown = Some(p);
+                                    unknown_count += 1;
+                                }
+                            }
+                        }
+                        if unknown_count == 0 {
+                            Step::Conflict
+                        } else if unknown_count == 1 {
+                            self.force_concept(unknown.unwrap(), true, forced)
+                        } else {
+                            Step::Ok
+                        }
+                    }
+                }
+                other => match blank_data_node_holds(other) {
+                    None => Step::Unsupported,
+                    Some(actual) if actual == want => Step::Ok,
+                    Some(_) => Step::Conflict,
+                },
+            }
+        }
+
+        fn propagate(&mut self, seed_axioms: &[usize]) -> Step {
+            let mut queue: std::collections::VecDeque<usize> = seed_axioms.iter().copied().collect();
+            let mut in_queue = vec![false; self.axioms.len()];
+            for &idx in seed_axioms {
+                in_queue[idx] = true;
+            }
+            let mut newly_forced: Vec<&'a str> = Vec::new();
+            while let Some(index) = queue.pop_front() {
+                in_queue[index] = false;
+                let axiom = self.axioms[index];
+                let Some(left) = isolated_labelled_node_holds(&axiom.left, &self.label) else {
+                    return Step::Unsupported;
+                };
+                let Some(right) = isolated_labelled_node_holds(&axiom.right, &self.label) else {
+                    return Step::Unsupported;
+                };
+                newly_forced.clear();
+                let step = match axiom.kind {
+                    crate::json_io::SourceAxiomKind::SubClass => match (left, right) {
+                        (Some(false), _) | (_, Some(true)) => continue,
+                        (Some(true), Some(false)) => Step::Conflict,
+                        (Some(true), None) => self.force_concept(&axiom.right, true, &mut newly_forced),
+                        (None, Some(false)) => self.force_concept(&axiom.left, false, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                    crate::json_io::SourceAxiomKind::Equivalent => match (left, right) {
+                        (Some(l), Some(r)) => {
+                            if l != r {
+                                Step::Conflict
+                            } else {
+                                continue;
+                            }
+                        }
+                        (Some(l), None) => self.force_concept(&axiom.right, l, &mut newly_forced),
+                        (None, Some(r)) => self.force_concept(&axiom.left, r, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                    crate::json_io::SourceAxiomKind::Disjoint => match (left, right) {
+                        (Some(false), _) | (_, Some(false)) => continue,
+                        (Some(true), Some(true)) => Step::Conflict,
+                        (Some(true), None) => self.force_concept(&axiom.right, false, &mut newly_forced),
+                        (None, Some(true)) => self.force_concept(&axiom.left, false, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                };
+                if step != Step::Ok {
+                    return step;
+                }
+                if newly_forced.is_empty() {
+                    let mut single: Option<&'a str> = None;
+                    let mut count = 0usize;
+                    for &v in &self.ax_vars[index] {
+                        if !self.label.contains_key(v) {
+                            single = Some(v);
+                            count += 1;
+                            if count > 1 {
+                                break;
+                            }
+                        }
+                    }
+                    if count == 1 {
+                        let var = single.unwrap();
+                        self.label.insert(var, false);
+                        let f_ok = match blank_witness_axiom_value(axiom, &self.label) {
+                            None => {
+                                self.label.remove(var);
+                                return Step::Unsupported;
+                            }
+                            Some(v) => v == Some(true),
+                        };
+                        self.label.insert(var, true);
+                        let t_ok = match blank_witness_axiom_value(axiom, &self.label) {
+                            None => {
+                                self.label.remove(var);
+                                return Step::Unsupported;
+                            }
+                            Some(v) => v == Some(true),
+                        };
+                        self.label.remove(var);
+                        match (f_ok, t_ok) {
+                            (false, false) => return Step::Conflict,
+                            (true, false) => {
+                                let s = self.assign(var, false, &mut newly_forced);
+                                if s != Step::Ok {
+                                    return s;
+                                }
+                            }
+                            (false, true) => {
+                                let s = self.assign(var, true, &mut newly_forced);
+                                if s != Step::Ok {
+                                    return s;
+                                }
+                            }
+                            (true, true) => {}
+                        }
+                    }
+                }
+                for &var in &newly_forced {
+                    if let Some(watching) = self.watchers.get(var) {
+                        for &w in watching {
+                            if !in_queue[w] {
+                                in_queue[w] = true;
+                                queue.push_back(w);
+                            }
+                        }
+                    }
+                }
+            }
+            Step::Ok
+        }
+    }
+
+    for axiom in axioms {
+        if !concept_supported(&axiom.left) || !concept_supported(&axiom.right) {
+            return None;
+        }
+    }
+
+    let mut watchers: HashMap<&'a str, Vec<usize>> = HashMap::default();
+    let mut ax_vars: Vec<Vec<&'a str>> = Vec::with_capacity(axioms.len());
+    let mut violated_df: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    let empty_label: HashMap<&'a str, bool> = HashMap::default();
+    for (index, axiom) in axioms.iter().enumerate() {
+        let mut names = Vec::new();
+        collect_names(&axiom.left, &mut names);
+        collect_names(&axiom.right, &mut names);
+        names.sort_unstable();
+        names.dedup();
+        for &name in &names {
+            watchers.entry(name).or_default().push(index);
+        }
+        ax_vars.push(names);
+        if !axiom_default_false(axiom, &empty_label)? {
+            violated_df.insert(index);
+        }
+    }
+    if violated_df.is_empty() {
+        return Some(Vec::new());
+    }
+
+    let mut up = UnitProp {
+        axioms,
+        watchers,
+        ax_vars,
+        label: HashMap::default(),
+        violated_df,
+    };
+    let all_indices: Vec<usize> = (0..axioms.len()).collect();
+    if up.propagate(&all_indices) != Step::Ok {
+        return None;
+    }
+    if up.violated_df.is_empty() {
+        if !axioms
+            .iter()
+            .all(|ax| axiom_default_false(ax, &up.label) == Some(true))
+        {
+            return None;
+        }
+        let mut witness: Vec<String> = up
+            .label
+            .into_iter()
+            .filter_map(|(name, value)| value.then(|| name.to_string()))
+            .collect();
+        witness.sort();
+        return Some(witness);
+    }
+    blank_witness_search_bounded(axioms.to_vec(), up.label, 256)
 }
 
 /// The label search of [`blank_data_node_witness_label`] over `axioms`.
+#[cfg_attr(not(test), allow(dead_code))]
 fn blank_witness_search(
     axioms: Vec<&crate::json_io::SourceAxiomMeta>,
+) -> Option<Vec<String>> {
+    blank_witness_search_bounded(axioms, HashMap::default(), 200_000)
+}
+
+fn blank_witness_search_bounded<'a>(
+    axioms: Vec<&'a crate::json_io::SourceAxiomMeta>,
+    seed: HashMap<&'a str, bool>,
+    budget: usize,
 ) -> Option<Vec<String>> {
     fn collect_names<'a>(concept: &'a SourceConcept, out: &mut Vec<&'a str>) {
         match concept {
@@ -1665,16 +2056,15 @@ fn blank_witness_search(
             watchers.entry(name).or_default().push(index);
         }
     }
-    let label: HashMap<&str, bool> = HashMap::default();
     let mut state = Search {
         status: vec![Some(Some(true)); axioms.len()],
         axioms,
         watchers,
-        label,
+        label: seed,
         falsified: Default::default(),
         unsupported: Default::default(),
         undecided: Default::default(),
-        budget: 200_000,
+        budget,
     };
     for index in 0..state.axioms.len() {
         let value = axiom_value(state.axioms[index], &state.label);
@@ -2332,27 +2722,88 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     // Separately, the only non-dt source use allowed on a data role is its
     // ordinary property-domain axiom `exists(role, Top) <= NamedClass`,
     // evaluated at the object predecessor.
+    // Pure nominal-free, ABox-free, universal-role-free, rule-free TBoxes lift
+    // any two-sorted OWL 2 model `I = (Δ_I, Δ_D)` with `x_0 ∈ E^I` into a
+    // single-sorted model `J` on `Δ_J = Δ_I ⊔ (Δ_D × Δ_I)` (identifying each
+    // concrete data value `v ∈ Δ_D` with `(v, x_0)` in its own disjoint
+    // isomorphic copy of `I`, routing all outgoing data edges to `Δ_D × {x_0}`,
+    // and evaluating datatype predicates on `Δ_J \ (Δ_D × {x_0})` at a fresh
+    // string literal outside the ontology's finite vocabulary so value
+    // singletons and all datatype relation clauses hold globally). Thus
+    // datatype-bearing `EquivalentClasses` (e.g. `A ≡ ≤n p.D` alongside
+    // `A ⊑ ∃r.B` in nominal-free TBoxes such as `l_0167`, `s0479`, `e02`,
+    // `e06`) are exact without an isolated blank-data-node witness label,
+    // whereas any ontology with nominals, ABox assertions, universal roles, or
+    // rules MUST satisfy the blank-data-node guard on datatype-bearing axioms
+    // too (Blocker 1).
+    let is_pure_nominal_free_tbox = |has_isolated_hub: bool| -> bool {
+        fn has_nominal_or_universal(c: &SourceConcept) -> bool {
+            match c {
+                SourceConcept::Nominal(_) => true,
+                SourceConcept::Not(inner) => has_nominal_or_universal(inner),
+                SourceConcept::And(items) | SourceConcept::Or(items) => {
+                    items.iter().any(has_nominal_or_universal)
+                }
+                SourceConcept::Exists(role, filler)
+                | SourceConcept::Forall(role, filler)
+                | SourceConcept::AtLeast(_, role, filler)
+                | SourceConcept::AtMost(_, role, filler) => {
+                    matches!(role, SourceRole::Universal) || has_nominal_or_universal(filler)
+                }
+                SourceConcept::HasSelf(role) => matches!(role, SourceRole::Universal),
+                SourceConcept::Name(_) | SourceConcept::Top | SourceConcept::Bottom => false,
+            }
+        }
+        !has_isolated_hub
+            && tin.nominals.is_empty()
+            && tin.nominal_abox.individuals.is_empty()
+            && tin.nominal_abox.same.is_empty()
+            && tin.nominal_abox.different.is_empty()
+            && tin.nominal_abox.role_assertions.is_empty()
+            && tin.nominal_abox.negative_role_assertions.is_empty()
+            && tin.nominal_abox.unsupported.is_empty()
+            && tin.native_abox.individuals.is_empty()
+            && tin.native_abox.different.is_empty()
+            && tin.native_abox.role_assertions.is_empty()
+            && tin.native_abox.negative_role_assertions.is_empty()
+            && tin.rule_data_roles.is_none()
+            && tin.rule_source_classes.is_none()
+            && tin.rule_source_abox.is_none()
+            && !has_builtin_top_role(tin)
+            && !tin.concepts.iter().any(|c| c.starts_with("__nom__"))
+            && !tin.source_axioms.iter().any(|ax| {
+                has_nominal_or_universal(&ax.left) || has_nominal_or_universal(&ax.right)
+            })
+    };
     let mut blank_witness: Option<Option<Vec<String>>> = None;
     let isolated_hub = find_isolated_universal_role_hub(tin);
+    let pure_nominal_free = is_pure_nominal_free_tbox(isolated_hub.is_some());
     for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
-        if source_concept_contains_internal_datatype(&axiom.left)
-            || source_concept_contains_internal_datatype(&axiom.right)
+        let has_dt = source_concept_contains_internal_datatype(&axiom.left)
+            || source_concept_contains_internal_datatype(&axiom.right);
+        if has_dt
+            && (!data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
+                || !superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names))
         {
-            if !data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
-                || !superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names)
-            {
-                defer!("a datatype-bearing axiom uses a data role with an object filler or unsupported bound");
-            }
+            defer!("a datatype-bearing axiom uses a data role with an object filler or unsupported bound");
+        }
+        if has_dt && pure_nominal_free {
             continue;
         }
         if is_isolated_hub_axiom(axiom, isolated_hub.as_ref()) {
             continue;
         }
+        // Check blank-data-node satisfaction for EVERY non-datatype axiom and,
+        // whenever nominals, ABox individuals, universal roles, or rules are
+        // present, every datatype-bearing axiom too: e.g. `A ≡ ≤2 p.int` holds
+        // vacuously on an isolated data node, forcing `A` on data nodes;
+        // combined with `A ⊑ {a}` this causes unsound merges unless a witness
+        // label satisfies every source axiom (Blocker 1).
         let (Some(left), Some(right)) = (
             blank_data_node_holds(&axiom.left),
             blank_data_node_holds(&axiom.right),
         ) else {
-            defer!("a non-datatype axiom cannot be evaluated on a blank data node");
+            defer!("a source axiom cannot be evaluated on a blank data node");
         };
         let satisfied = match axiom.kind {
             crate::json_io::SourceAxiomKind::SubClass => !left || right,
@@ -2372,6 +2823,9 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             if !matches!(blank_witness, Some(Some(_))) {
                 defer!("a non-datatype axiom rejects a blank data node");
             }
+        }
+        if has_dt {
+            continue;
         }
         if source_concept_mentions_roles(&axiom.left, &datatype_role_names)
             || source_concept_mentions_roles(&axiom.right, &datatype_role_names)
@@ -27850,6 +28304,107 @@ mod tests {
                 "an isolated witness label {{Q_guard}} makes the data successors harmless"
             );
         }
+
+        // Datatype-bearing EquivalentClasses whose RHS holds vacuously on a
+        // blank data node (e.g. `A ≡ ≤3 bool_value.boolean`) combined with
+        // `A ⊑ {a}` has no isolated witness label and must defer the raw
+        // bridge route (Blocker 1: previously datatype-bearing axioms were
+        // skipped by the blank-data-node guard).
+        for bound in [2i64, 3i64] {
+            let mut tin = exact_atomic_datatype_input();
+            tin.source_axioms.push(crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::Equivalent,
+                left: C::Name("A".into()),
+                right: C::AtMost(
+                    bound,
+                    R::Name("bool_value".into()),
+                    Box::new(C::Name("__dt__boolean".into())),
+                ),
+            });
+            tin.source_axioms
+                .push(source_subclass(C::Name("A".into()), C::Nominal("a".into())));
+            assert_eq!(blank_data_node_witness_label(&tin), None);
+            assert!(
+                !exact_atomic_datatype_bridge_fragment(&tin, true),
+                "datatype-bearing EquivalentClasses rejecting blank data node must defer (bound={bound})"
+            );
+        }
+
+        // Pure nominal-free TBox with `A ≡ ≤2 bool_value.boolean` and
+        // `A ⊑ ∃object_role.Q_guard` remains admissible via the product-model
+        // lifting (`Δ_J = Δ_I ⊔ (Δ_D × Δ_I)`).
+        let mut nom_free = exact_atomic_datatype_input();
+        nom_free.source_axioms.push(crate::json_io::SourceAxiomMeta {
+            kind: crate::json_io::SourceAxiomKind::Equivalent,
+            left: C::Name("A".into()),
+            right: C::AtMost(
+                2,
+                R::Name("bool_value".into()),
+                Box::new(C::Name("__dt__boolean".into())),
+            ),
+        });
+        nom_free.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::Exists(R::Name("object_role".into()), Box::new(C::Name("Q_guard".into()))),
+        ));
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&nom_free, true),
+            "nominal-free TBox with datatype-bearing EquivalentClasses must remain admissible"
+        );
+    }
+
+    #[test]
+    fn blank_witness_unit_prop_and_bounded_search_handles_large_roo_like_graph_fast() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        // 1. Unit-forced witness over a large subclass graph resolves in linear time.
+        let mut unit_tin = exact_atomic_datatype_input();
+        for i in 0..800 {
+            unit_tin.source_axioms.push(source_subclass(
+                C::Name(format!("K{i}")),
+                C::Name(format!("K{}", i + 1)),
+            ));
+        }
+        unit_tin.source_axioms.push(source_subclass(
+            C::Not(Box::new(C::Name("Q_guard".into()))),
+            C::Bottom,
+        ));
+        unit_tin.source_axioms.push(source_subclass(
+            C::Name("Q_guard".into()),
+            C::Name("K799".into()),
+        ));
+        assert_eq!(
+            blank_data_node_witness_label(&unit_tin),
+            Some(vec!["K799".into(), "K800".into(), "Q_guard".into()])
+        );
+
+        // 2. Large ROO-like graph with an unforced complement at the end fails
+        // fast (`None`) under the 256-step budget instead of burning 200,000
+        // steps or bypassing CB / object_guard.
+        let mut roo_tin = exact_atomic_datatype_input();
+        for i in 0..800 {
+            roo_tin.source_axioms.push(source_subclass(
+                C::Name(format!("K{i}")),
+                C::Name(format!("K{}", i + 1)),
+            ));
+        }
+        roo_tin.source_axioms.push(crate::json_io::SourceAxiomMeta {
+            kind: crate::json_io::SourceAxiomKind::Equivalent,
+            left: C::Name("C100701".into()),
+            right: C::Not(Box::new(C::Name("fma323954".into()))),
+        });
+        assert_eq!(blank_data_node_witness_label(&roo_tin), None);
+
+        // 3. Small unforced disjunctive witness still succeeds within the tight budget.
+        let mut small_disj = exact_atomic_datatype_input();
+        small_disj.source_axioms.push(source_subclass(
+            C::Top,
+            C::Or([C::Name("E".into()), C::Name("F".into())].into_iter().collect()),
+        ));
+        let w = blank_data_node_witness_label(&small_disj)
+            .expect("small disjunctive witness must still be found");
+        assert!(w.contains(&"E".to_string()) || w.contains(&"F".to_string()));
     }
 
     #[test]
