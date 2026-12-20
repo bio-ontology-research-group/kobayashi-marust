@@ -57,6 +57,7 @@ pub(crate) mod free_datatypes;
 pub(crate) mod idle_data_properties;
 pub(crate) mod idle_object_properties;
 pub(crate) mod idle_rules;
+pub(crate) mod private_data_expr;
 pub(crate) mod rule_components;
 pub(crate) mod rule_data_atoms;
 
