@@ -869,6 +869,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         self.continue_nominal_delayed_individual_node_processing(calc_alg_context); // 326
 
         self.prepare_refutation_nodes(calc_alg_context);
+        let mut pred_merge_backlink_repairs: usize = 0;
+        let mut pred_merge_backlink_rechecked: crate::fxhash::FxHashSet<(
+            SatNodeId,
+            SatNodeId,
+            super::super::model::RoleId,
+            Cint64,
+        )> = crate::fxhash::FxHashSet::default();
         'fixpoint: loop {
             while in_budget!()
                 && self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
@@ -1218,6 +1225,18 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 continue 'fixpoint;
             }
             if self.flag_open_or_lookahead_probes(calc_alg_context) {
+                self.mark_reopen_for_critical_recheck(calc_alg_context);
+                continue 'fixpoint;
+            }
+            if in_budget!()
+                && pred_merge_backlink_repairs < 16
+                && !self.predecessor_merged_extension_records.is_empty()
+                && self.repair_missing_predecessor_merge_backward_links(
+                    &mut pred_merge_backlink_rechecked,
+                    calc_alg_context,
+                )
+            {
+                pred_merge_backlink_repairs += 1;
                 self.mark_reopen_for_critical_recheck(calc_alg_context);
                 continue 'fixpoint;
             }
