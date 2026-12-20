@@ -413,3 +413,101 @@ Ontology(<http://example.org/a70chain>
         BTreeSet::from([":A".to_string(), ":D".to_string()])
     );
 }
+
+#[test]
+fn oce_exact_cardinality_fast_clash_and_subrole_qualifier_soundness() {
+    // Small OCE-like SHQ witness with 8 exact-cardinality periods (=1..=8) and
+    // EquivalentClasses, plus fast-clash soundness checks for role hierarchy,
+    // qualifier asymmetry, and dependency-directed backtracking under branching.
+    let ofn = r#"Prefix(:=<http://example.org/oce#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/oce>
+  Declaration(Class(:Atom))
+  Declaration(Class(:Shell))
+  Declaration(Class(:P1))
+  Declaration(Class(:P2))
+  Declaration(Class(:P3))
+  Declaration(Class(:P4))
+  Declaration(Class(:P5))
+  Declaration(Class(:P6))
+  Declaration(Class(:P7))
+  Declaration(Class(:P8))
+  Declaration(Class(:H))
+  Declaration(Class(:P1AndP8))
+  Declaration(Class(:SubSupUnsat))
+  Declaration(Class(:SupSubSat))
+  Declaration(Class(:QualAtleastUnqualAtmostUnsat))
+  Declaration(Class(:UnqualAtleastQualAtmostSat))
+  Declaration(Class(:BranchBacktrackSat))
+  Declaration(Class(:ZeroVsSomeUnsat))
+  Declaration(Class(:ZeroUnqualVsNegAllUnsat))
+  Declaration(Class(:ZeroQualVsNegAllSat))
+  Declaration(Class(:Ok))
+  Declaration(ObjectProperty(:has_shell))
+  Declaration(ObjectProperty(:sub_r))
+  Declaration(ObjectProperty(:sup_r))
+
+  SubObjectPropertyOf(:sub_r :sup_r)
+  DisjointClasses(:P1 :P2 :P3 :P4 :P5 :P6 :P7 :P8)
+  EquivalentClasses(:P1 ObjectIntersectionOf(:Atom ObjectExactCardinality(1 :has_shell :Shell)))
+  EquivalentClasses(:P2 ObjectIntersectionOf(:Atom ObjectExactCardinality(2 :has_shell :Shell)))
+  EquivalentClasses(:P3 ObjectIntersectionOf(:Atom ObjectExactCardinality(3 :has_shell :Shell)))
+  EquivalentClasses(:P4 ObjectIntersectionOf(:Atom ObjectExactCardinality(4 :has_shell :Shell)))
+  EquivalentClasses(:P5 ObjectIntersectionOf(:Atom ObjectExactCardinality(5 :has_shell :Shell)))
+  EquivalentClasses(:P6 ObjectIntersectionOf(:Atom ObjectExactCardinality(6 :has_shell :Shell)))
+  EquivalentClasses(:P7 ObjectIntersectionOf(:Atom ObjectExactCardinality(7 :has_shell :Shell)))
+  EquivalentClasses(:P8 ObjectIntersectionOf(:Atom ObjectExactCardinality(8 :has_shell :Shell)))
+
+  SubClassOf(:H ObjectIntersectionOf(:Atom ObjectExactCardinality(1 :has_shell :Shell)))
+  SubClassOf(:P1AndP8 ObjectIntersectionOf(:P1 :P8))
+
+  SubClassOf(:SubSupUnsat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :sub_r :Shell)
+    ObjectMaxCardinality(2 :sup_r :Shell)))
+  SubClassOf(:SupSubSat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :sup_r :Shell)
+    ObjectMaxCardinality(2 :sub_r :Shell)))
+
+  SubClassOf(:QualAtleastUnqualAtmostUnsat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :has_shell :Shell)
+    ObjectMaxCardinality(2 :has_shell)))
+  SubClassOf(:UnqualAtleastQualAtmostSat ObjectIntersectionOf(
+    ObjectMinCardinality(3 :has_shell)
+    ObjectMaxCardinality(2 :has_shell :Shell)))
+
+  SubClassOf(:BranchBacktrackSat ObjectIntersectionOf(
+    ObjectMaxCardinality(1 :has_shell :Shell)
+    ObjectUnionOf(ObjectMinCardinality(8 :has_shell :Shell) :Ok)))
+
+  SubClassOf(:ZeroVsSomeUnsat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell :Shell)
+    ObjectSomeValuesFrom(:has_shell :Shell)))
+  SubClassOf(:ZeroUnqualVsNegAllUnsat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell)
+    ObjectComplementOf(ObjectAllValuesFrom(:has_shell :Shell))))
+  SubClassOf(:ZeroQualVsNegAllSat ObjectIntersectionOf(
+    ObjectMaxCardinality(0 :has_shell :Shell)
+    ObjectComplementOf(ObjectAllValuesFrom(:has_shell :Shell))))
+)
+"#;
+    let out = run_km_classify_with_env(
+        "oce_witness",
+        ofn,
+        &["--lenient", "--unknown-datatypes=free"],
+        &[("KM_ROUTE", "ht_bridge")],
+        15,
+    );
+    let (cons, unsat, subs) = normalized_answer(&out, "oce_witness");
+    assert!(cons);
+    assert_eq!(
+        unsat,
+        BTreeSet::from([
+            ":P1AndP8".to_string(),
+            ":SubSupUnsat".to_string(),
+            ":QualAtleastUnqualAtmostUnsat".to_string(),
+            ":ZeroVsSomeUnsat".to_string(),
+            ":ZeroUnqualVsNegAllUnsat".to_string(),
+        ])
+    );
+    assert!(subs.contains(&(":H".to_string(), ":P1".to_string())));
+}

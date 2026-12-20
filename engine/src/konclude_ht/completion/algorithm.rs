@@ -1563,7 +1563,7 @@ impl CompletionTaskHandleAlgorithm {
             opt_non_strict_indi_node_processing: false,
             opt_det_exp_preporcessing: false,
             conf_unsat_branch_satisfiable_caching: false,
-            conf_atleast_atmost_fast_clash_check: false,
+            conf_atleast_atmost_fast_clash_check: true,
 
             conf_comp_graph_reuse_cache_retrieval: false,
             conf_comp_graph_deterministic_reuse: false,

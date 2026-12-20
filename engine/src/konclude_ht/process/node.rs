@@ -488,6 +488,9 @@ impl IndividualProcessNode {
     /// block/be blocked nor be cached as satisfiable/saturated: otherwise an anywhere-
     /// blocked distinct sibling never derives the singleton and misses the clash.
     pub const PRF_VALUESINGLETONINDINODE: Cint64 = 0x40;
+    /// Presence hint: node carries at least one `≥n` (`!neg && CCATLEAST` or
+    /// `neg && CCATMOST`), enabling O(1) skip in `ht_atmost_fast_clash_check`.
+    pub const PRF_HAS_ATLEAST_CONCEPT: Cint64 = 0x80;
 
     pub const PRF_BLOCKINGRETESTDUEANCESTORMODIFIED: Cint64 = 0x100;
     pub const PRF_BLOCKINGRETESTDUEDIRECTMODIFIED: Cint64 = 0x200;
@@ -496,6 +499,12 @@ impl IndividualProcessNode {
 
     pub const PRF_PROCESSINGCOMPLETED: Cint64 = 0x1000;
     pub const PRF_ANCESTORALLPROCESSED: Cint64 = 0x2000;
+    /// Presence hint: node carries at least one `≤m` (`!neg && CCATMOST` or
+    /// `neg && CCATLEAST`), enabling O(1) skip in `ht_atleast_fast_clash_check`.
+    pub const PRF_HAS_ATMOST_CONCEPT: Cint64 = 0x4000;
+    /// Presence hint: node carries at least one `≤0` (`!neg && CCATMOST(0)` or
+    /// `neg && CCATLEAST(<=1)`), enabling O(1) skip in `apply_some_rule`.
+    pub const PRF_HAS_ZERO_ATMOST_CONCEPT: Cint64 = 0x8000;
 
     pub const PRF_CONSNODEPREPARATIONINDINODE: Cint64 = 0x10000;
     pub const PRF_CONCRETEDATAINDINODE: Cint64 = 0x20000;

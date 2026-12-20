@@ -1251,6 +1251,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             self.eliminiate_blocked_individuals(merge_into_individual_node, calc_alg_context);
         }
+        let indi_card_hints = calc_alg_context
+            .process_context()
+            .node(individual)
+            .processing_restriction_flags()
+            & (IndividualProcessNode::PRF_HAS_ATLEAST_CONCEPT
+                | IndividualProcessNode::PRF_HAS_ATMOST_CONCEPT
+                | IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT);
+        if indi_card_hints != 0 {
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(merge_into_individual_node)
+                .add_processing_restriction_flags(indi_card_hints);
+        }
         if indi_has_sat_invalidated {
             calc_alg_context
                 .process_context_mut()
