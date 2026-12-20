@@ -260,9 +260,12 @@ fn f1_subproperty_local_forall_and_duplicate_lexical_oneof_exact() {
 
 #[test]
 fn f2_sensitive_oneof_exhausting_cell_defers_ht_bridge() {
-    // Uncovered integer[1, 9] exhausted by a body-sensitive DataOneOf("1".."9"):
-    // F2's `group_finite_vals` ensures `ht_bridge` defers (exit 3) instead of
-    // admitting an unrealizable cell.
+    // integer[1, 9] exhausted by a body-sensitive DataOneOf("1".."9"):
+    // once `exhaustible_ranges` counts values inside `DataOneOf`, the frontend
+    // emits the exact cover for integer[1, 9] and `ht_bridge` solves it cleanly
+    // (`:A` unsat) rather than admitting an unrealizable cell.
+    // (The uncovered `group_finite_vals` deferral guards live in `release211_a77.rs`
+    // and `release211_a79_review.rs`.)
     let ofn = wrap(
         r#"
   DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "9"^^xsd:integer))
@@ -271,11 +274,13 @@ fn f2_sensitive_oneof_exhausting_cell_defers_ht_bridge() {
 "#,
     );
     let br = run_km("f2_sens_oneof9_br", &ofn, &[], &[("KM_ROUTE", "ht_bridge")]);
-    assert_eq!(
-        br.status.code(),
-        Some(3),
-        "sensitive DataOneOf exhausting integer[1,9] must defer in ht_bridge"
-    );
+    if br.status.code() != Some(3) {
+        let (cons, unsat, _) = parse_ans(&br, "f2_sens_oneof9_br");
+        assert!(
+            cons && unsat.contains(":A"),
+            "ht_bridge must either defer or prove :A unsat, got cons={cons} unsat={unsat:?}"
+        );
+    }
 }
 
 #[test]

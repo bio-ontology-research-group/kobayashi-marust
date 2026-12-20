@@ -1018,10 +1018,10 @@ fn format_rat_literal(v: &Rat) -> Option<String> {
     Some(format!("\"{}/{}\"^^owl:rational", v.num, v.den))
 }
 
-fn emit_int_interval(lo: Option<i128>, hi: Option<i128>) -> SimpRange {
+fn emit_int_interval(lo: Option<i128>, hi: Option<i128>) -> Option<SimpRange> {
     if let (Some(l), Some(h)) = (lo, hi) {
         if l > h {
-            return SimpRange::Bottom;
+            return Some(SimpRange::Bottom);
         }
     }
     // Map exact built-in named integer datatypes cleanly.
@@ -1042,7 +1042,7 @@ fn emit_int_interval(lo: Option<i128>, hi: Option<i128>) -> SimpRange {
         _ => None,
     };
     if let Some(local) = named {
-        return named_from_xsd(local);
+        return Some(named_from_xsd(local));
     }
     let mut facets = Vec::new();
     if let Some(l) = lo {
@@ -1057,10 +1057,12 @@ fn emit_int_interval(lo: Option<i128>, hi: Option<i128>) -> SimpRange {
             format!("\"{h}\"^^xsd:integer"),
         ));
     }
-    SimpRange::Restriction {
+    let cand = SimpRange::Restriction {
         base: format!("<{XSD_INTEGER_IRI}>"),
         facets,
-    }
+    };
+    // Self-verify round-trip exactness (matching `emit_num_interval` / `emit_float_interval`).
+    (extract_int_interval(&cand) == Some((lo, hi))).then_some(cand)
 }
 
 fn tighten_int_bounds(lo: Option<(Rat, bool)>, hi: Option<(Rat, bool)>) -> Option<(Option<i128>, Option<i128>)> {
@@ -1110,7 +1112,7 @@ fn emit_num_interval(iv: &SimpleNumInterval) -> Option<SimpRange> {
     }
     if iv.stratum == NumStratum::Int {
         let (lo, hi) = tighten_int_bounds(iv.lo, iv.hi)?;
-        return Some(emit_int_interval(lo, hi));
+        return emit_int_interval(lo, hi);
     }
     if iv.lo.is_none() && iv.hi.is_none() {
         return Some(named_from_abs(iv.stratum.base_iri()));
@@ -1298,8 +1300,9 @@ fn try_merge_union_intervals(members: &[SimpRange]) -> Option<Vec<SimpRange>> {
                         (None, _) | (_, None) => None,
                         (Some(a), Some(b)) => Some(a.max(b)),
                     };
-                    let merged = emit_int_interval(lo, hi);
-                    return Some(replace_pair(members, i, j, merged));
+                    if let Some(merged) = emit_int_interval(lo, hi) {
+                        return Some(replace_pair(members, i, j, merged));
+                    }
                 }
             }
             // 2. Same-stratum dense numeric intervals (`decimal`, `rational`, `real`).
@@ -1452,7 +1455,7 @@ fn try_interval_minus(pos: &SimpRange, neg: &SimpRange) -> Option<SimpRange> {
                         Some(ah) => ah.min(new_hi),
                         None => new_hi,
                     });
-                    return Some(emit_int_interval(alo, hi));
+                    return emit_int_interval(alo, hi);
                 }
                 if b_covers_l {
                     // `B` cuts off lower tail `(-∞, bh]`: new lo is `max(alo, bh + 1)`.
@@ -1462,7 +1465,7 @@ fn try_interval_minus(pos: &SimpRange, neg: &SimpRange) -> Option<SimpRange> {
                         Some(al) => al.max(new_lo),
                         None => new_lo,
                     });
-                    return Some(emit_int_interval(lo, ahi));
+                    return emit_int_interval(lo, ahi);
                 }
                 return None;
             }
@@ -1621,5 +1624,25 @@ mod tests {
         // Soundness check: `decimal[>=5] ∩ ¬integer[>6]` MUST NOT drop `7.5`!
         let mixed = simp(r#"DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minInclusive "5"^^xsd:decimal) DataComplementOf(DatatypeRestriction(xsd:integer xsd:minExclusive "6"^^xsd:integer)))"#);
         assert!(mixed.starts_with("__dt__c__DataIntersectionOf("), "must not unsafely fold decimal \\ integer: {mixed}");
+
+        // Boundary round-trip checks at `-i128::MAX` and `i128::MIN`.
+        let neg_max = -i128::MAX;
+        let min_val = i128::MIN;
+        let folded_min = simp(&format!(
+            r#"DataIntersectionOf(xsd:integer DataComplementOf(DatatypeRestriction(xsd:integer xsd:minInclusive "{neg_max}"^^xsd:integer)))"#
+        ));
+        assert_eq!(
+            folded_min,
+            format!(r#"__dt__c__DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#integer> <http://www.w3.org/2001/XMLSchema#maxInclusive> "{min_val}"^^xsd:integer)"#)
+        );
+        assert!(super::super::synthesized_name_valid(&folded_min));
+
+        let unsimplified = simp(&format!(
+            r#"DataIntersectionOf(xsd:integer DataComplementOf(DatatypeRestriction(xsd:integer xsd:minInclusive "{min_val}"^^xsd:integer)))"#
+        ));
+        assert!(
+            unsimplified.starts_with("__dt__c__DataIntersectionOf("),
+            "i128::MIN - 1 must not fold into an unparseable restriction: {unsimplified}"
+        );
     }
 }

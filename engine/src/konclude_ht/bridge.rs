@@ -3393,7 +3393,15 @@ fn decimal_cells_exact(
         // SubDataPropertyOf-connected role group, so it only needs to avoid
         // literals of this group (plus any unplaced literal conservatively).
         let group_literals: Vec<&str> = if disjoint_data {
-            literals.clone()
+            let mut gl = literals.clone();
+            for fv in &group_finite_vals {
+                for s in fv {
+                    if !gl.contains(&s.as_str()) {
+                        gl.push(s.as_str());
+                    }
+                }
+            }
+            gl
         } else {
             let mut gl: Vec<&str> = literals
                 .iter()
