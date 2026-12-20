@@ -2619,17 +2619,22 @@ fn ofn_to_clauses_representation_with(
             // atomic names and cells; a Boolean name is equivalent to the
             // combination of its operands.
             let vocabulary = datatypes::vocabulary::expand(&dt_names, Some(&groups));
-            for (reason, name) in &vocabulary.undecided {
+            let (integral_covers, integral_undecided) =
+                datatypes::integral_cells_for_vocabulary(&vocabulary);
+            for (reason, name) in vocabulary.undecided.iter().chain(&integral_undecided) {
                 if std::env::var_os("KM_DT_AUDIT").is_some() {
                     eprintln!("KM_DT_AUDIT undecided: {reason}: {name}");
                 }
                 *dropped_source_axioms.entry(format!("data range outside the decided datatype fragment: {reason}"))
                     .or_default() += 1;
             }
-            let atomic_names: BTreeSet<String> = vocabulary.names.iter()
+            let mut atomic_names: BTreeSet<String> = vocabulary.names.iter()
                 .filter(|name| !vocabulary.boolean.contains(*name))
                 .cloned()
                 .collect();
+            for (_, heads) in &integral_covers {
+                atomic_names.extend(heads.iter().cloned());
+            }
             let mut cover_cap = (data_count_bound.min(MAX_COUNTED_COVER as u64) as usize).max(8);
             let mut beyond = datatypes::ranges_beyond_cover(&atomic_names, cover_cap, data_count_bound);
             // A finite range the vocabulary's values plus the count bound
@@ -2676,8 +2681,8 @@ fn ofn_to_clauses_representation_with(
             } else {
                 datatypes::SingletonMode::Keep
             };
-            tbox.extend(datatypes::datatype_relation_clauses_mode(
-                &dt_names, cover_cap, Some(&groups), mode,
+            tbox.extend(datatypes::datatype_relation_clauses_prepared(
+                &vocabulary, &integral_covers, cover_cap, mode,
             ));
         }
     }

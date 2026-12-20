@@ -658,7 +658,7 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                 if !matches!((first, last), (Some(f), Some(l)) if f > l) {
                     let rep = first.or(last).unwrap_or(0);
                     let size = match (first, last) {
-                        (Some(f), Some(l)) => (l - f) as u128 + 1,
+                        (Some(f), Some(l)) => l.abs_diff(f).saturating_add(1),
                         _ => u128::MAX,
                     };
                     cells.push(Cell { name: integral_cell_name(first, last), rep: Val::Num(Rat::from_int(rep)),
