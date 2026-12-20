@@ -1861,7 +1861,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
     }
 
-    fn queue_predecessor_merging_if_required(
+    pub(super) fn queue_predecessor_merging_if_required(
         &mut self,
         dest_indi_proc_sat_node: SatNodeId,
         resolved_indi_back_prop_hash: RoleBackwardSaturationPropagationHashId,

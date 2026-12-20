@@ -1,0 +1,431 @@
+//! Regression tests for ORE 2015 release 2.1.0/2.1.1 regressions (agent a76).
+//!
+//! Each test constructs a small, self-contained OWL 2 DL ontology in a unique
+//! scratch path under `std::env::temp_dir()` and checks exact consistency,
+//! unsatisfiable class set, and transitive subsumption closure across routes.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+type Answer = (bool, BTreeSet<(String, String)>, BTreeSet<String>);
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+struct TempOfn(PathBuf);
+
+impl TempOfn {
+    fn new(tag: &str, body: &str) -> Self {
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "km_release211_a76_{}_{}_{}.ofn",
+            tag,
+            std::process::id(),
+            n
+        ));
+        std::fs::write(&path, body).expect("write temp ofn");
+        Self(path)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempOfn {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn short_name(raw: &str) -> String {
+    let trimmed = raw.trim_start_matches('<').trim_end_matches('>');
+    if let Some((_, local)) = trimmed.rsplit_once('#') {
+        local.to_string()
+    } else {
+        trimmed.trim_start_matches(':').to_string()
+    }
+}
+
+fn transitive_closure(
+    edges: &[(String, String)],
+    unsat: &BTreeSet<String>,
+) -> BTreeSet<(String, String)> {
+    let mut up: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut nodes: BTreeSet<String> = BTreeSet::new();
+    for (a, b) in edges {
+        if a == b || a == "Thing" || b == "Thing" || a == "Nothing" || b == "Nothing" {
+            continue;
+        }
+        if unsat.contains(a) || unsat.contains(b) {
+            continue;
+        }
+        up.entry(a.clone()).or_default().push(b.clone());
+        nodes.insert(a.clone());
+        nodes.insert(b.clone());
+    }
+    let mut closed = BTreeSet::new();
+    for c in nodes {
+        let mut seen = BTreeSet::new();
+        let mut stack = vec![c.clone()];
+        seen.insert(c.clone());
+        while let Some(cur) = stack.pop() {
+            if let Some(parents) = up.get(&cur) {
+                for p in parents {
+                    if seen.insert(p.clone()) {
+                        stack.push(p.clone());
+                    }
+                }
+            }
+        }
+        seen.remove(&c);
+        for p in seen {
+            closed.insert((c.clone(), p));
+        }
+    }
+    closed
+}
+
+fn normalise(value: &serde_json::Value) -> Answer {
+    let consistent = value["consistent"].as_bool().unwrap();
+    if !consistent {
+        return (false, BTreeSet::new(), BTreeSet::new());
+    }
+    let unsat: BTreeSet<String> = value["unsatisfiable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| short_name(v.as_str().unwrap()))
+        .filter(|s| s != "Thing" && s != "Nothing")
+        .collect();
+    let edges: Vec<(String, String)> = value["subsumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| {
+            let arr = pair.as_array().unwrap();
+            (
+                short_name(arr[0].as_str().unwrap()),
+                short_name(arr[1].as_str().unwrap()),
+            )
+        })
+        .collect();
+    let subs = transitive_closure(&edges, &unsat);
+    (true, subs, unsat)
+}
+
+fn classify_ofn(name: &str, body: &str, env: &[(&str, &str)]) -> Answer {
+    let f = TempOfn::new(name, body);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (k, _) in std::env::vars() {
+        if k.starts_with("KM_") {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("KM_JSON_GRAPH_EDGES", "1");
+    cmd.env("KM_THREADS", "1");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    cmd.arg("classify").arg(f.path());
+    let out = cmd.output().expect("run km classify");
+    assert!(
+        out.status.success(),
+        "{name} ({env:?}) failed with {:?}: {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let val: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!(
+            "{name}: invalid JSON ({e}): {}",
+            String::from_utf8_lossy(&out.stdout)
+        )
+    });
+    assert_eq!(val["dropped"], 0, "{name}: unexpected dropped axioms: {val}");
+    normalise(&val)
+}
+
+#[test]
+fn ore3794_functional_inverse_all_resolution_ghost_successor() {
+    let ofn = "\
+Prefix(:=<http://example.org/galen7#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://example.org/galen7>\n\
+  Declaration(Class(:Bearer))\n\
+  Declaration(Class(:RichBearer))\n\
+  Declaration(Class(:Status))\n\
+  Declaration(Class(:SpecialStatus))\n\
+  Declaration(Class(:OtherStatus))\n\
+  Declaration(Class(:Detected))\n\
+  Declaration(ObjectProperty(:statusAttr))\n\
+  Declaration(ObjectProperty(:invStatusAttr))\n\
+  Declaration(ObjectProperty(:hasAbnormality))\n\
+  Declaration(ObjectProperty(:isAbnormalityOf))\n\
+  Declaration(ObjectProperty(:hasFeature))\n\
+  Declaration(ObjectProperty(:isFeatureOf))\n\
+  FunctionalObjectProperty(:statusAttr)\n\
+  InverseObjectProperties(:statusAttr :invStatusAttr)\n\
+  InverseObjectProperties(:hasAbnormality :isAbnormalityOf)\n\
+  InverseObjectProperties(:hasFeature :isFeatureOf)\n\
+  SubObjectPropertyOf(:hasAbnormality :statusAttr)\n\
+  SubObjectPropertyOf(:hasFeature :statusAttr)\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasAbnormality :Bearer))\n\
+  SubClassOf(:OtherStatus ObjectSomeValuesFrom(:hasFeature :Bearer))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :Status))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :OtherStatus))\n\
+  SubClassOf(:RichBearer :Bearer)\n\
+  SubClassOf(:RichBearer ObjectAllValuesFrom(:isAbnormalityOf :SpecialStatus))\n\
+  EquivalentClasses(:Detected ObjectIntersectionOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :SpecialStatus)))\n\
+)\n";
+    let baseline = classify_ofn(
+        "ore3794_nosat",
+        ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(baseline.0, "ontology must be consistent");
+    assert!(baseline.2.is_empty(), "no unsatisfiable classes expected");
+    assert!(
+        baseline
+            .1
+            .contains(&("RichBearer".into(), "Detected".into())),
+        "RichBearer <= Detected must hold, got {:?}",
+        baseline.1
+    );
+    for env in [
+        &[][..],
+        &[("KM_ROUTE", "ht_bridge")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_SAT_PRED_VERIFY_SHUFFLE", "1")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_SAT_PRED_VERIFY_SHUFFLE", "7")][..],
+    ] {
+        let ans = classify_ofn("ore3794_motif", ofn, env);
+        assert_eq!(ans, baseline, "answer mismatch for env={env:?}");
+    }
+}
+
+/// Soundness control for ore_ont_3794 Case (e): making `isAbnormalityOf`
+/// functional forbids duplicating its edges; the resulting clash on
+/// `RichBearer` MUST be detected identically with and without saturation.
+#[test]
+fn ore3794_functional_inv_role_soundness_control() {
+    let ofn = "\
+Prefix(:=<http://example.org/galen7f#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://example.org/galen7f>\n\
+  Declaration(Class(:Bearer))\n\
+  Declaration(Class(:RichBearer))\n\
+  Declaration(Class(:Status))\n\
+  Declaration(Class(:SpecialStatus))\n\
+  Declaration(Class(:DisjStatus))\n\
+  Declaration(ObjectProperty(:statusAttr))\n\
+  Declaration(ObjectProperty(:invStatusAttr))\n\
+  Declaration(ObjectProperty(:hasAbnormality))\n\
+  Declaration(ObjectProperty(:isAbnormalityOf))\n\
+  FunctionalObjectProperty(:statusAttr)\n\
+  FunctionalObjectProperty(:isAbnormalityOf)\n\
+  InverseObjectProperties(:statusAttr :invStatusAttr)\n\
+  InverseObjectProperties(:hasAbnormality :isAbnormalityOf)\n\
+  SubObjectPropertyOf(:hasAbnormality :statusAttr)\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasAbnormality :Bearer))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :Status))\n\
+  SubClassOf(:RichBearer :Bearer)\n\
+  SubClassOf(:RichBearer ObjectAllValuesFrom(:isAbnormalityOf :SpecialStatus))\n\
+  SubClassOf(:RichBearer ObjectSomeValuesFrom(:isAbnormalityOf :DisjStatus))\n\
+  DisjointClasses(:SpecialStatus :DisjStatus)\n\
+)\n";
+    let baseline = classify_ofn(
+        "ore3794_func_nosat",
+        ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(baseline.0);
+    assert!(
+        baseline.2.contains("RichBearer"),
+        "RichBearer must be unsatisfiable when isAbnormalityOf is functional, got {:?}",
+        baseline.2
+    );
+    for env in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        let ans = classify_ofn("ore3794_func_ctrl", ofn, env);
+        assert_eq!(ans, baseline, "answer mismatch for env={env:?}");
+    }
+}
+
+/// Soundness control for ore_ont_3794 Case (e): an at-most cardinality
+/// restriction on `dep` forbids duplicating edges; `RichBearer` MUST stay
+/// unsatisfiable identically with and without saturation.
+#[test]
+fn ore3794_atmost_on_dep_soundness_control() {
+    let ofn = "\
+Prefix(:=<http://example.org/galen7c#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://example.org/galen7c>\n\
+  Declaration(Class(:Bearer))\n\
+  Declaration(Class(:RichBearer))\n\
+  Declaration(Class(:Status))\n\
+  Declaration(Class(:SpecialStatus))\n\
+  Declaration(Class(:DisjStatus))\n\
+  Declaration(ObjectProperty(:statusAttr))\n\
+  Declaration(ObjectProperty(:invStatusAttr))\n\
+  Declaration(ObjectProperty(:hasAbnormality))\n\
+  Declaration(ObjectProperty(:isAbnormalityOf))\n\
+  FunctionalObjectProperty(:statusAttr)\n\
+  InverseObjectProperties(:statusAttr :invStatusAttr)\n\
+  InverseObjectProperties(:hasAbnormality :isAbnormalityOf)\n\
+  SubObjectPropertyOf(:hasAbnormality :statusAttr)\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasAbnormality :Bearer))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :Status))\n\
+  SubClassOf(:RichBearer :Bearer)\n\
+  SubClassOf(:RichBearer ObjectAllValuesFrom(:isAbnormalityOf :SpecialStatus))\n\
+  SubClassOf(:RichBearer ObjectSomeValuesFrom(:invStatusAttr :DisjStatus))\n\
+  SubClassOf(:RichBearer ObjectMaxCardinality(1 :invStatusAttr owl:Thing))\n\
+  DisjointClasses(:SpecialStatus :DisjStatus)\n\
+)\n";
+    let baseline = classify_ofn(
+        "ore3794_card_nosat",
+        ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(baseline.0);
+    assert!(
+        baseline.2.contains("RichBearer"),
+        "RichBearer must be unsatisfiable under <=1 invStatusAttr, got {:?}",
+        baseline.2
+    );
+    for env in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        let ans = classify_ofn("ore3794_card_ctrl", ofn, env);
+        assert_eq!(ans, baseline, "answer mismatch for env={env:?}");
+    }
+}
+
+/// Regression for ore_ont_3794 backward-link repair on copy-dependent nodes:
+/// a copy-dependent subclass `SubBearer ⊑ Bearer` inherits `(invStatusAttr, Status)`
+/// from `Bearer` while adding `∀isAbnormalityOf.SpecialStatus` (and a second
+/// sibling `UnsatSubBearer` adds `∀isAbnormalityOf.DisjStatus` disjoint from
+/// `Status`). Both must match `KM_HT_NO_SATURATION=1` across routes and shuffle seeds.
+#[test]
+fn ore3794_copy_dependent_missing_backlink_all_propagation() {
+    let ofn = "\
+Prefix(:=<http://example.org/galen7dep#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://example.org/galen7dep>\n\
+  Declaration(Class(:Bearer))\n\
+  Declaration(Class(:MidBearer))\n\
+  Declaration(Class(:SubBearer))\n\
+  Declaration(Class(:UnsatSubBearer))\n\
+  Declaration(Class(:Status))\n\
+  Declaration(Class(:SpecialStatus))\n\
+  Declaration(Class(:DisjStatus))\n\
+  Declaration(Class(:Extra))\n\
+  Declaration(Class(:DetectedSub))\n\
+  Declaration(ObjectProperty(:statusAttr))\n\
+  Declaration(ObjectProperty(:invStatusAttr))\n\
+  Declaration(ObjectProperty(:hasAbnormality))\n\
+  Declaration(ObjectProperty(:isAbnormalityOf))\n\
+  FunctionalObjectProperty(:statusAttr)\n\
+  InverseObjectProperties(:statusAttr :invStatusAttr)\n\
+  InverseObjectProperties(:hasAbnormality :isAbnormalityOf)\n\
+  SubObjectPropertyOf(:hasAbnormality :statusAttr)\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasAbnormality :Bearer))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :Status))\n\
+  SubClassOf(:MidBearer :Bearer)\n\
+  SubClassOf(:MidBearer :Extra)\n\
+  SubClassOf(:SubBearer :MidBearer)\n\
+  SubClassOf(:SubBearer ObjectAllValuesFrom(:isAbnormalityOf :SpecialStatus))\n\
+  SubClassOf(:UnsatSubBearer :MidBearer)\n\
+  SubClassOf(:UnsatSubBearer ObjectAllValuesFrom(:isAbnormalityOf :DisjStatus))\n\
+  DisjointClasses(:Status :DisjStatus)\n\
+  EquivalentClasses(:DetectedSub ObjectIntersectionOf(:Extra ObjectSomeValuesFrom(:invStatusAttr :SpecialStatus)))\n\
+)\n";
+    let baseline = classify_ofn(
+        "ore3794_dep_nosat",
+        ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(baseline.0, "ontology must be consistent");
+    assert!(
+        baseline.2.contains("UnsatSubBearer"),
+        "UnsatSubBearer must be unsatisfiable, got {:?}",
+        baseline.2
+    );
+    assert!(
+        baseline
+            .1
+            .contains(&("SubBearer".into(), "DetectedSub".into())),
+        "SubBearer <= DetectedSub must hold, got {:?}",
+        baseline.1
+    );
+    for env in [
+        &[][..],
+        &[("KM_ROUTE", "ht_bridge")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_SAT_PRED_VERIFY_SHUFFLE", "1")][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_SAT_PRED_VERIFY_SHUFFLE", "7")][..],
+    ] {
+        let ans = classify_ofn("ore3794_dep", ofn, env);
+        assert_eq!(ans, baseline, "answer mismatch for env={env:?}");
+    }
+}
+
+/// Regression + soundness control for Case (e) multi-sub-role bundles:
+/// 1. When `Status` carries BOTH sub-roles `hasAbnormality` and `hasFeature`
+///    under `Functional(statusAttr)`, `RichBearer` classifies identically with
+///    and without saturation.
+/// 2. Adding `DisjointObjectProperties(isAbnormalityOf, isFeatureOf)` makes
+///    `Status` and `Bearer` unsatisfiable identically with and without saturation.
+#[test]
+fn ore3794_multi_subrole_bundle_and_disjoint_soundness_control() {
+    let base_ofn = "\
+Prefix(:=<http://example.org/galen7m#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Ontology(<http://example.org/galen7m>\n\
+  Declaration(Class(:Bearer))\n\
+  Declaration(Class(:RichBearer))\n\
+  Declaration(Class(:Status))\n\
+  Declaration(Class(:SpecialStatus))\n\
+  Declaration(Class(:Detected))\n\
+  Declaration(ObjectProperty(:statusAttr))\n\
+  Declaration(ObjectProperty(:invStatusAttr))\n\
+  Declaration(ObjectProperty(:hasAbnormality))\n\
+  Declaration(ObjectProperty(:isAbnormalityOf))\n\
+  Declaration(ObjectProperty(:hasFeature))\n\
+  Declaration(ObjectProperty(:isFeatureOf))\n\
+  FunctionalObjectProperty(:statusAttr)\n\
+  InverseObjectProperties(:statusAttr :invStatusAttr)\n\
+  InverseObjectProperties(:hasAbnormality :isAbnormalityOf)\n\
+  InverseObjectProperties(:hasFeature :isFeatureOf)\n\
+  SubObjectPropertyOf(:hasAbnormality :statusAttr)\n\
+  SubObjectPropertyOf(:hasFeature :statusAttr)\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasAbnormality :Bearer))\n\
+  SubClassOf(:Status ObjectSomeValuesFrom(:hasFeature :Bearer))\n\
+  SubClassOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :Status))\n\
+  SubClassOf(:RichBearer :Bearer)\n\
+  SubClassOf(:RichBearer ObjectAllValuesFrom(:isAbnormalityOf :SpecialStatus))\n\
+  EquivalentClasses(:Detected ObjectIntersectionOf(:Bearer ObjectSomeValuesFrom(:invStatusAttr :SpecialStatus)))\n";
+    let sat_ofn = format!("{base_ofn})\n");
+    let disj_ofn = format!("{base_ofn}  DisjointObjectProperties(:isAbnormalityOf :isFeatureOf)\n)\n");
+
+    let sat_base = classify_ofn(
+        "ore3794_multi_nosat",
+        &sat_ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(sat_base.0 && sat_base.2.is_empty());
+    assert!(sat_base.1.contains(&("RichBearer".into(), "Detected".into())));
+    for env in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        assert_eq!(classify_ofn("ore3794_multi", &sat_ofn, env), sat_base);
+    }
+
+    let disj_base = classify_ofn(
+        "ore3794_disj_nosat",
+        &disj_ofn,
+        &[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_SATURATION", "1")],
+    );
+    assert!(disj_base.0);
+    assert!(
+        disj_base.2.contains("Status") && disj_base.2.contains("Bearer"),
+        "DisjointObjectProperties on functional sub-roles must make Status & Bearer unsat, got {:?}",
+        disj_base.2
+    );
+    for env in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        assert_eq!(classify_ofn("ore3794_disj", &disj_ofn, env), disj_base);
+    }
+}
