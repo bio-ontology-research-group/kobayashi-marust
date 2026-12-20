@@ -1303,7 +1303,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 collected_tracked_clashed_des,
                 calc_alg_context,
             ) {
-                if tracking_line.get_branching_level() == 0 {
+                let is_root_level = tracking_line.get_branching_level() == 0;
+                if is_root_level {
                     if super::bridge_dump_clash_enabled() && self.ddb_analysis_dumps < 16 {
                         self.ddb_analysis_dumps += 1;
                         let s = collected_dump.unwrap_or_default();
@@ -1394,21 +1395,23 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         self.cancellation_root_task(calc_alg_context);
                     } else {
                         self.ddb_root_cancel_withheld_count += 1;
-                        if !unknown_witnesses.is_empty() {
-                            for key in unknown_witnesses {
-                                if !self.empty_alternative_witness_requests.contains(&key) {
-                                    self.empty_alternative_witness_requests.push(key);
-                                }
-                            }
-                            if self.stop_on_unknown_empty_alternative_witness {
-                                // The driver can probe these operands; ask it to
-                                // (a STOP, never a verdict) instead of searching on.
-                                self.empty_alternative_witness_stop = true;
-                            }
-                        }
                     }
                 }
                 if !all_siblings_stored_refutation {
+                    if !unknown_witnesses.is_empty() {
+                        for key in unknown_witnesses {
+                            if !self.empty_alternative_witness_requests.contains(&key) {
+                                self.empty_alternative_witness_requests.push(key);
+                            }
+                        }
+                        if (is_root_level && self.stop_on_unknown_empty_alternative_witness)
+                            || (!is_root_level && self.stop_on_nonroot_empty_alternative_witness)
+                        {
+                            // The driver can probe these operands; ask it to
+                            // (a STOP, never a verdict) instead of searching on.
+                            self.empty_alternative_witness_stop = true;
+                        }
+                    }
                     // The rebuilt union dropped at least one sibling's unrecorded
                     // causes. Mark the line tainted so no unsat-cache write site
                     // (Sites 2/3/4/5) can cache it, and stop backtracking rather

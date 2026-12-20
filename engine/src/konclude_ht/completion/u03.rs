@@ -1704,6 +1704,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 checking_concept,
                 checking_negation,
                 calc_alg_context,
+            ) && !self.has_unsatisfiable_empty_alternative_witness(
+                operand.target,
+                effective_negation,
             ) {
                 survivors.push(operand);
             }
