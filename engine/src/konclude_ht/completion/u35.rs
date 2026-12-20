@@ -2647,10 +2647,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .get_item_max_index();
         // `getNextIndividualNodeID()` is a non-incrementing floor read; the node-vector
         // growth (setData below) drives id uniqueness, matching Konclude.
+        // Non-positive ids (`<= 0`, including `-0 == 0` for the first named individual)
+        // belong exclusively to ontology nominals, so anonymous nodes must always
+        // receive strictly positive ids (`>= 1`) even in sparse nominal tasks where
+        // individual tag 0 is unmaterialized.
         let floor_id = calc_alg_context
             .processing_data_box_mut()
             .next_individual_node_id(false);
-        let new_individual_id = (max_index + 1).max(floor_id);
+        let new_individual_id = (max_index + 1).max(floor_id).max(1);
+        debug_assert!(
+            new_individual_id >= 1,
+            "anonymous generated individual must have positive id"
+        );
         calc_alg_context
             .process_context_mut()
             .node_mut(new_individual)

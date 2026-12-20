@@ -272,6 +272,200 @@ fn ore1123_nested_empty_refutation_tbox_unsat_class() {
     }
 }
 
+/// Regression for F11 rework: nested empty-refutation motif WITH named
+/// individuals (`n0` at individual_tag 0) and a satisfiable `¬{n0}` disjunct
+/// behind unrelated disjunctions. Every route must stay consistent and agree
+/// on the exact subsumption closure, never colliding query-root id 1 with
+/// nominal `n0` (`-0 == 0`).
+#[test]
+fn ore1123_nominal_zero_and_mixed_false_witness_soundness() {
+    let mut ofn = String::from(
+        "Prefix(:=<http://example.org/a76nom#>)\n\
+         Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+         Ontology(<http://example.org/a76nom>\n\
+           Declaration(Class(:Target))\n\
+           Declaration(Class(:R1))\n\
+           Declaration(Class(:R2))\n\
+           Declaration(Class(:Seed))\n\
+           Declaration(Class(:C))\n\
+           Declaration(Class(:B))\n\
+           Declaration(ObjectProperty(:r1))\n\
+           Declaration(ObjectProperty(:r2))\n\
+           Declaration(NamedIndividual(:n0))\n\
+           Declaration(NamedIndividual(:n1))\n\
+           Declaration(NamedIndividual(:n2))\n\
+           ObjectPropertyRange(:r1 :R1)\n\
+           ObjectPropertyRange(:r2 :R2)\n\
+           EquivalentClasses(:Target ObjectIntersectionOf(\
+             ObjectAllValuesFrom(:r1 :R1) \
+             ObjectAllValuesFrom(:r2 :R2) \
+             ObjectComplementOf(ObjectOneOf(:n0))))\n\
+           SubClassOf(:Target ObjectHasValue(:r1 :n1))\n\
+           SubClassOf(:Target ObjectComplementOf(:R1))\n\
+           ClassAssertion(:C :n1)\n\
+           ClassAssertion(:B :n2)\n\
+           ClassAssertion(:Seed :n2)\n\
+           DisjointClasses(:B :C)\n",
+    );
+    for i in 0..8 {
+        ofn.push_str(&format!(
+            "  Declaration(Class(:P{i}))\n\
+               Declaration(Class(:Q{i}))\n\
+               SubClassOf(:Seed ObjectUnionOf(:P{i} :Q{i}))\n"
+        ));
+    }
+    ofn.push_str(")\n");
+    for env in [
+        &[][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_BRIDGE_PROBE_BUDGET_S", "10")][..],
+        &[
+            ("KM_ROUTE", "ht_bridge"),
+            ("KM_BRIDGE_NO_SATURATION", "1"),
+            ("KM_BRIDGE_PROBE_BUDGET_S", "10"),
+        ][..],
+    ] {
+        let (cons, subs, unsat) = classify_ofn("ore1123_nom0_mixed", &ofn, env);
+        assert!(cons, "must remain consistent for env={env:?}");
+        assert!(unsat.is_empty(), "expected no unsat classes, got {unsat:?}");
+        assert!(
+            subs.contains(&("R1".into(), "C".into())),
+            "expected R1 <= C for env={env:?}, got {subs:?}"
+        );
+        assert!(
+            subs.contains(&("B".into(), "Target".into())),
+            "expected B <= Target for env={env:?}, got {subs:?}"
+        );
+        assert!(
+            !subs.contains(&("B".into(), "C".into()))
+                && !subs.contains(&("C".into(), "B".into())),
+            "spurious B/C collapse for env={env:?}: {subs:?}"
+        );
+    }
+}
+
+/// Regression for F11 rework: nominal-bearing inconsistent ABox where
+/// `owl:Thing ⊑ Target ⊔ (∃r1.¬R1 ⊔ ∃r2.¬R2)` sits behind 24 unrelated
+/// disjunctions AND an explicit nominal `{n0}` is referenced in the TBox
+/// (exercising the non-elided nominal consistency witness loop).
+#[test]
+fn ore1123_nominal_tbox_inconsistent_abox_witness_loop() {
+    let mut ofn = String::from(
+        "Prefix(:=<http://example.org/a76nominc#>)\n\
+         Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+         Ontology(<http://example.org/a76nominc>\n\
+           Declaration(Class(:Target))\n\
+           Declaration(Class(:Block))\n\
+           Declaration(Class(:Seed))\n\
+           Declaration(Class(:Tag))\n\
+           Declaration(Class(:R1))\n\
+           Declaration(Class(:R2))\n\
+           Declaration(ObjectProperty(:r1))\n\
+           Declaration(ObjectProperty(:r2))\n\
+           Declaration(NamedIndividual(:n0))\n\
+           Declaration(NamedIndividual(:n1))\n\
+           ObjectPropertyRange(:r1 :R1)\n\
+           ObjectPropertyRange(:r2 :R2)\n\
+           EquivalentClasses(:Target ObjectIntersectionOf(\
+             ObjectAllValuesFrom(:r1 :R1) \
+             ObjectAllValuesFrom(:r2 :R2)))\n\
+           DisjointClasses(:Target :Block)\n\
+           SubClassOf(ObjectOneOf(:n0) :Tag)\n\
+           ClassAssertion(:Seed :n1)\n\
+           ClassAssertion(:Block :n1)\n",
+    );
+    for i in 0..24 {
+        ofn.push_str(&format!(
+            "  Declaration(Class(:P{i}))\n\
+               Declaration(Class(:Q{i}))\n\
+               SubClassOf(:Seed ObjectUnionOf(:P{i} :Q{i}))\n"
+        ));
+    }
+    ofn.push_str(")\n");
+    for env in [
+        &[][..],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_BRIDGE_PROBE_BUDGET_S", "10")][..],
+    ] {
+        let (cons, _, _) = classify_ofn("ore1123_nom_tbox_inc", &ofn, env);
+        assert!(!cons, "expected inconsistent ontology for env={env:?}");
+    }
+}
+
+/// Regression for F11 rework: closed object domain `owl:Thing ⊑ {n0}` with
+/// data-property axioms and `DataUnionOf` must never return an unsound answer
+/// (auto solves cleanly; forced `ht_bridge` defers on the blank-data-node gate),
+/// and a non-closed nominal+datatype ontology that enters `ht_bridge` directly
+/// must keep object-domain witness elimination separated from concrete data nodes.
+#[test]
+fn ore1123_closed_domain_with_data_union_soundness() {
+    let closed_ofn = "\
+Prefix(:=<http://example.org/a76dt#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+Ontology(<http://example.org/a76dt>\n\
+  Declaration(Class(:A))\n\
+  Declaration(Class(:B))\n\
+  Declaration(DataProperty(:dp))\n\
+  Declaration(NamedIndividual(:n0))\n\
+  SubClassOf(owl:Thing ObjectOneOf(:n0))\n\
+  ClassAssertion(:A :n0)\n\
+  SubClassOf(:A DataSomeValuesFrom(:dp DataUnionOf(xsd:integer xsd:string)))\n\
+  SubClassOf(:B DataAllValuesFrom(:dp xsd:boolean))\n\
+  DisjointClasses(:A :B)\n\
+)\n";
+    let (cons, subs, unsat) = classify_ofn("ore1123_closed_dt_auto", closed_ofn, &[]);
+    assert!(cons, "closed domain + DataUnionOf must be consistent");
+    assert_eq!(
+        unsat,
+        BTreeSet::from(["B".to_string()]),
+        "only B must be unsatisfiable, got {unsat:?}"
+    );
+    assert!(subs.is_empty(), "expected no non-trivial subs, got {subs:?}");
+
+    let open_dt_ofn = "\
+Prefix(:=<http://example.org/a76dt2#>)\n\
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+Ontology(<http://example.org/a76dt2>\n\
+  Declaration(Class(:A))\n\
+  Declaration(Class(:B))\n\
+  Declaration(Class(:C))\n\
+  Declaration(Class(:E))\n\
+  Declaration(Class(:R0))\n\
+  Declaration(Class(:Target))\n\
+  Declaration(Class(:U))\n\
+  Declaration(ObjectProperty(:r0))\n\
+  Declaration(DataProperty(:dp))\n\
+  Declaration(NamedIndividual(:n0))\n\
+  Declaration(NamedIndividual(:n1))\n\
+  Declaration(NamedIndividual(:n2))\n\
+  ObjectPropertyRange(:r0 :R0)\n\
+  SubClassOf(:U ObjectUnionOf(ObjectIntersectionOf(ObjectAllValuesFrom(:r0 :R0) ObjectComplementOf(ObjectOneOf(:n0))) :E))\n\
+  SubClassOf(:U ObjectUnionOf(:B :Target))\n\
+  SubClassOf(:E ObjectIntersectionOf(:B :C))\n\
+  SubClassOf(:Target ObjectHasValue(:r0 :n1))\n\
+  SubClassOf(:Target ObjectComplementOf(:R0))\n\
+  SubClassOf(:A DataSomeValuesFrom(:dp DataUnionOf(xsd:integer xsd:string)))\n\
+  ClassAssertion(:A :n0)\n\
+  ClassAssertion(:C :n1)\n\
+  ClassAssertion(:B :n2)\n\
+  ClassAssertion(:U :n2)\n\
+  DisjointClasses(:B :C)\n\
+)\n";
+    for env in [&[][..], &[("KM_ROUTE", "ht_bridge")][..]] {
+        let (cons, subs, unsat) = classify_ofn("ore1123_open_dt", open_dt_ofn, env);
+        assert!(cons, "open nominal + DataUnionOf must be consistent for env={env:?}");
+        assert_eq!(
+            unsat,
+            BTreeSet::from(["E".to_string()]),
+            "only E must be unsatisfiable for env={env:?}, got {unsat:?}"
+        );
+        assert!(
+            subs.is_empty(),
+            "expected no non-trivial subsumptions for env={env:?}, got {subs:?}"
+        );
+    }
+}
+
 /// Regression for ore_ont_3794 (OpenGALEN7 motif): a functional role `statusAttr`
 /// with sub-role `hasAbnormality`, inverse super-role `invStatusAttr`, and
 /// `CCIMPLALL` ALL-resolution on `isAbnormalityOf` that leaves the superseded

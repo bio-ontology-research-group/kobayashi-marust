@@ -1623,10 +1623,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return false;
         }
 
-        let label_set = calc_alg_context
-            .process_context()
-            .node(process_indi)
-            .use_reapply_con_label_set;
+        let (label_set, is_concrete_data_node) = {
+            let node = calc_alg_context.process_context().node(process_indi);
+            (
+                node.use_reapply_con_label_set,
+                node.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                ),
+            )
+        };
         let operands = calc_alg_context
             .ontology_arenas()
             .concept(concept)
@@ -1705,10 +1710,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 checking_concept,
                 checking_negation,
                 calc_alg_context,
-            ) && !self.has_unsatisfiable_empty_alternative_witness(
-                operand.target,
-                effective_negation,
-            ) {
+            ) && (is_concrete_data_node
+                || !self.has_unsatisfiable_empty_alternative_witness(
+                    operand.target,
+                    effective_negation,
+                ))
+            {
                 survivors.push(operand);
             }
         }

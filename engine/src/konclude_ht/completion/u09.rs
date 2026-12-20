@@ -407,10 +407,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 return;
             }
 
-            let label_set = calc_alg_context
-                .process_context()
-                .node(*process_indi)
-                .use_reapply_con_label_set;
+            let (label_set, is_concrete_data_node) = {
+                let node = calc_alg_context.process_context().node(*process_indi);
+                (
+                    node.use_reapply_con_label_set,
+                    node.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                    ),
+                )
+            };
             let mut remaining: Vec<super::super::model::substrate::NegLink<ConceptId>> = Vec::new();
             for operand in planned_operands {
                 let effective_negation = operand.negated ^ negate;
@@ -483,10 +488,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     checking_concept,
                     checking_negation,
                     calc_alg_context,
-                ) || self.has_unsatisfiable_empty_alternative_witness(
-                    operand.target,
-                    effective_negation,
-                ) {
+                ) || (!is_concrete_data_node
+                    && self.has_unsatisfiable_empty_alternative_witness(
+                        operand.target,
+                        effective_negation,
+                    ))
+                {
                     continue;
                 }
 

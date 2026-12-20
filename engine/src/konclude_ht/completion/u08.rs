@@ -5551,6 +5551,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let existing = calc_alg_context.get_up_to_date_individual_by_id(nominal_id);
             if existing.is_some()
                 && existing != current
+                && calc_alg_context
+                    .process_context()
+                    .node(existing)
+                    .nominal_individual()
+                    == indi
                 && !calc_alg_context
                     .process_context()
                     .node(existing)
@@ -5572,10 +5577,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // lazily. Rust's conservative authoritative task initializes the
         // complete ABox, but ordinary classification probes can still reach a
         // named node through this generic lazy path.
-        if self
-            .get_up_to_date_individual_by_id(nominal_id, calc_alg_context)
-            .is_none()
+        let raw_nominal = self.get_up_to_date_individual_by_id(nominal_id, calc_alg_context);
+        if raw_nominal.is_none() {
+            calc_alg_context.raise_stop(false);
+            return;
+        }
+        if calc_alg_context
+            .process_context()
+            .node(raw_nominal)
+            .nominal_individual()
+            != indi
         {
+            if super::bridge_progress_enabled() {
+                eprintln!(
+                    "BRIDGE-NOMINAL-COLLISION: slot {nominal_id} holds {:?}, expected {:?}",
+                    calc_alg_context
+                        .process_context()
+                        .node(raw_nominal)
+                        .nominal_individual(),
+                    indi
+                );
+            }
             calc_alg_context.raise_stop(false);
             return;
         }

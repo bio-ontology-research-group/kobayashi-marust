@@ -1258,7 +1258,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     // cause to the union. Only an independent deterministic
                     // probe establishes that (docs/HYBRID-CB-HT.md §13); the
                     // stored-set reconstruction itself is not trusted for it.
-                    match self.ht_disjunction_alternative_operand(track_point_it) {
+                    match self.ht_disjunction_alternative_operand(track_point_it, proc_ctx) {
                         Some(key) => match self
                             .empty_alternative_witnesses
                             .get(&(key.0.index(), key.1))
@@ -1440,14 +1440,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
     /// The `(operand concept, effective negation)` that the disjunction
     /// alternative owning `track_point` adds, if that alternative belongs to
-    /// a disjunction branch point on the current search stack.
+    /// an object-node disjunction branch point on the current search stack.
     fn ht_disjunction_alternative_operand(
         &self,
         track_point: TrackPointId,
+        proc_ctx: &super::super::process::context::ProcessContext,
     ) -> Option<(ConceptId, bool)> {
         for bp in self.or_branch_stack.iter().rev() {
             if let Some(index) = bp.alt_track_points.iter().position(|&tp| tp == track_point) {
                 if !matches!(bp.kind, super::algorithm::BranchKind::Disjunction) {
+                    return None;
+                }
+                if bp.node.is_none()
+                    || bp.node.index() >= proc_ctx.node_count()
+                    || proc_ctx
+                        .node(bp.node)
+                        .has_partial_processing_restriction_flags(
+                            super::super::process::node::IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                        )
+                {
                     return None;
                 }
                 let link = bp.disjuncts.get(index)?;
