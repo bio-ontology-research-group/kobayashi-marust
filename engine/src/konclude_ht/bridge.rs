@@ -1832,8 +1832,8 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 true
             }
             SourceConcept::Exists(SourceRole::Name(role), filler)
-            | SourceConcept::AtLeast(0..=2, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(0..=2, SourceRole::Name(role), filler) => {
+            | SourceConcept::AtLeast(0.., SourceRole::Name(role), filler)
+            | SourceConcept::AtMost(0.., SourceRole::Name(role), filler) => {
                 let SourceConcept::Name(datatype) = filler.as_ref() else {
                     return atomic_datatype_occurrences(filler, global_atomic_ranges, out, local);
                 };
@@ -1841,23 +1841,6 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                     return true;
                 }
                 if !crate::frontend::datatypes::bridge_tbox_atomic_name(datatype) {
-                    return false;
-                }
-                out.push((role.as_str(), datatype.as_str(), false));
-                true
-            }
-            SourceConcept::AtLeast(3..=8, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(3..=8, SourceRole::Name(role), filler) => {
-                let SourceConcept::Name(datatype) = filler.as_ref() else {
-                    return atomic_datatype_occurrences(filler, global_atomic_ranges, out, local);
-                };
-                if !datatype.starts_with("__dt__") {
-                    return true;
-                }
-                if !crate::frontend::datatypes::bridge_tbox_atomic_name(datatype)
-                    || crate::frontend::datatypes::bridge_tbox_atomic_family(datatype)
-                        != Some("string")
-                {
                     return false;
                 }
                 out.push((role.as_str(), datatype.as_str(), false));
@@ -2220,22 +2203,12 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 if datatype_roles.contains(role.as_str()) =>
                     matches!(filler.as_ref(), SourceConcept::Name(name)
                         if crate::frontend::datatypes::bridge_tbox_atomic_name(name)),
-            SourceConcept::AtLeast(0..=2, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(0..=2, SourceRole::Name(role), filler)
+            SourceConcept::AtLeast(0.., SourceRole::Name(role), filler)
+            | SourceConcept::AtMost(0.., SourceRole::Name(role), filler)
                 if datatype_roles.contains(role.as_str())
                     && (matches!(filler.as_ref(), SourceConcept::Top)
                         || matches!(filler.as_ref(), SourceConcept::Name(name)
                             if crate::frontend::datatypes::bridge_tbox_atomic_name(name))) =>
-            {
-                true
-            }
-            SourceConcept::AtLeast(3..=8, SourceRole::Name(role), filler)
-            | SourceConcept::AtMost(3..=8, SourceRole::Name(role), filler)
-                if datatype_roles.contains(role.as_str())
-                    && matches!(filler.as_ref(), SourceConcept::Name(name)
-                        if crate::frontend::datatypes::bridge_tbox_atomic_name(name)
-                            && crate::frontend::datatypes::bridge_tbox_atomic_family(name)
-                                == Some("string")) =>
             {
                 true
             }
@@ -2952,10 +2925,24 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         if !covered { defer!("a finite datatype range lacks its exact value cover"); }
     }
 
-    if !tbox_extension_evidence_exact(tin, &datatype_ids, &relations, &parsed_atomic) {
+    let mut role_groups_cache: Option<Vec<DatatypeRoleGroupSpec>> = None;
+    if !tbox_extension_evidence_exact(
+        tin,
+        &datatype_ids,
+        &relations,
+        &parsed_atomic,
+        &datatype_role_names,
+        &mut role_groups_cache,
+    ) {
         return false;
     }
-    if !decimal_cells_exact(tin, &datatype_ids, &relations) {
+    if !decimal_cells_exact(
+        tin,
+        &datatype_ids,
+        &relations,
+        &datatype_role_names,
+        &mut role_groups_cache,
+    ) {
         return false;
     }
 
@@ -3315,6 +3302,8 @@ fn decimal_cells_exact(
     tin: &TInput,
     datatype_ids: &[usize],
     relations: &DatatypeRelationIndex,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+    role_groups_cache: &mut Option<Vec<DatatypeRoleGroupSpec>>,
 ) -> bool {
     use crate::frontend::datatypes as dt;
     let members: Vec<usize> = datatype_ids.iter().copied()
@@ -3357,43 +3346,96 @@ fn decimal_cells_exact(
         }
         covers.push((body, heads.iter().filter_map(|h| member_index.get(h).copied()).collect()));
     }
-    // Per data-role group (see `datatype_role_groups_of`): a data node is only
-    // tested by clauses guarded by roles of its group, so only the ranges the
-    // group mentions ("relevant") need an exact realization on it.
     let (distinct, disjoint_data) = forced_distinct_data_successors(tin);
-    let groups = datatype_role_groups_of(tin);
+    let has_probe_value = datatype_ids.iter().any(|&concept| {
+        crate::frontend::datatypes::is_data_property_probe_value(&tin.concepts[concept])
+    });
+    let groups = role_groups_cache
+        .get_or_insert_with(|| compute_datatype_role_groups(tin, known_data_roles));
+    let any_high_required = groups
+        .iter()
+        .any(|group| group.required(required, has_probe_value) > 2);
+    let all_concrete_literals: Vec<&str> = if any_high_required {
+        datatype_ids
+            .iter()
+            .map(|&concept| tin.concepts[concept].as_str())
+            .filter(|name| {
+                name.starts_with("__dt__val__")
+                    && !crate::frontend::datatypes::is_data_property_probe_value(name)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let group_finite_vals: Vec<Vec<String>> = groups
         .iter()
         .map(|group| {
+            let group_required = group.required(required, has_probe_value);
             group
+                .names
                 .iter()
-                .filter(|name| distinct || sensitive.contains(name.as_str()))
+                .filter(|name| {
+                    distinct || group_required > 2 || sensitive.contains(name.as_str())
+                })
                 .filter_map(|name| dt::bridge_tbox_finite_values(name))
                 .flatten()
                 .collect()
         })
         .collect();
-    let placed_literals: std::collections::HashSet<&str> = literals
-        .iter()
-        .copied()
-        .filter(|&lit| {
-            groups.iter().any(|g| g.contains(lit))
-                || group_finite_vals.iter().any(|fv| fv.iter().any(|s| s == lit))
-        })
-        .collect();
+    let (placed_literals, placed_all_literals) = if disjoint_data {
+        (crate::fxhash::FxHashSet::default(), crate::fxhash::FxHashSet::default())
+    } else {
+        let mut all_placed: crate::fxhash::FxHashSet<&str> = Default::default();
+        for g in groups.iter() {
+            for name in &g.names {
+                all_placed.insert(name.as_str());
+            }
+        }
+        for fv in &group_finite_vals {
+            for s in fv {
+                all_placed.insert(s.as_str());
+            }
+        }
+        let pl: crate::fxhash::FxHashSet<&str> = literals
+            .iter()
+            .copied()
+            .filter(|&lit| all_placed.contains(lit))
+            .collect();
+        let pal: crate::fxhash::FxHashSet<&str> = if any_high_required {
+            all_concrete_literals
+                .iter()
+                .copied()
+                .filter(|&lit| all_placed.contains(lit))
+                .collect()
+        } else {
+            Default::default()
+        };
+        (pl, pal)
+    };
+    // Per data-role group (see `compute_datatype_role_groups`): a
+    // data node is only tested by clauses guarded by roles of its group, so
+    // only the ranges the group mentions ("relevant") need an exact
+    // realization on it, with capacity at least that group's required distinct
+    // value count.
     for (group, finite_vals) in groups.iter().zip(&group_finite_vals) {
         let relevant: Vec<usize> = (0..members.len())
-            .filter(|&index| group.contains(names[index]))
+            .filter(|&index| group.names.contains(names[index]))
             .collect();
         if relevant.is_empty() {
             continue;
         }
+        let group_required = group.required(required, has_probe_value);
         // Without DisjointDataProperties across groups, a data node carrying no
         // concrete value concept has incoming edges only within this
         // SubDataPropertyOf-connected role group, so it only needs to avoid
         // literals of this group (plus any unplaced literal conservatively).
+        let (base_lits, placed) = if group_required > 2 {
+            (&all_concrete_literals, &placed_all_literals)
+        } else {
+            (&literals, &placed_literals)
+        };
         let group_literals: Vec<&str> = if disjoint_data {
-            let mut gl = literals.clone();
+            let mut gl = base_lits.clone();
             for fv in &group_finite_vals {
                 for s in fv {
                     if !gl.contains(&s.as_str()) {
@@ -3403,13 +3445,13 @@ fn decimal_cells_exact(
             }
             gl
         } else {
-            let mut gl: Vec<&str> = literals
+            let mut gl: Vec<&str> = base_lits
                 .iter()
                 .copied()
                 .filter(|&lit| {
-                    group.contains(lit)
+                    group.names.contains(lit)
                         || finite_vals.iter().any(|s| s == lit)
-                        || !placed_literals.contains(lit)
+                        || !placed.contains(lit)
                 })
                 .collect();
             for s in finite_vals {
@@ -3425,8 +3467,8 @@ fn decimal_cells_exact(
         // range heads are all atomic, every admissible label of a group node
         // that meets the relevant ranges is a value or contains an atomic
         // `C`, and its relevant part is then exactly the ranges including
-        // `C`; any value of `C` realizes it. The cells then need `required`
-        // free values each.
+        // `C`; any value of `C` realizes it. The cells then need
+        // `group_required` free values each.
         let atomic = |member: usize| relevant.iter()
             .all(|&other| other == member || inclusion(member, other) || disjoint(member, other));
         let mut cells: Vec<usize> = relevant.iter().copied().filter(|&member| atomic(member)).collect();
@@ -3449,13 +3491,16 @@ fn decimal_cells_exact(
                 if covers.iter().any(|(body, heads)| *body == cell && heads.is_empty()) {
                     continue;
                 }
-                if dt::bridge_decimal_free_capacity(names[cell], &group_literals).is_none_or(|free| free < required) {
+                if dt::bridge_decimal_free_capacity(names[cell], &group_literals).is_none_or(|free| free < group_required) {
                     note_bridge_defer(format!(
                         "datatype gate: a decimal-tower cell lacks realizing values ({})",
                         names[cell]
                     ));
                     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-                        eprintln!("BRIDGE-DATATYPE-DEFER: a decimal-tower cell lacks realizing values; cell={}", names[cell]);
+                        eprintln!(
+                            "BRIDGE-DATATYPE-DEFER: a decimal-tower cell lacks realizing values; cell={} required={group_required}",
+                            names[cell]
+                        );
                     }
                     return false;
                 }
@@ -3480,15 +3525,15 @@ fn decimal_cells_exact(
         let local_inclusion = |i: usize, j: usize| inclusion(local[i], local[j]);
         let local_disjoint = |i: usize, j: usize| disjoint(local[i], local[j]);
         if dt::bridge_decimal_cells_realizable(&local_names, &local_flags, &local_inclusion,
-            &local_disjoint, &group_literals, required, &local_covers) != Some(true)
+            &local_disjoint, &group_literals, group_required, &local_covers) != Some(true)
         {
             note_bridge_defer(format!(
-                "datatype gate: a decimal-tower vocabulary has a label set without two \
+                "datatype gate: a decimal-tower vocabulary has a label set without {group_required} \
                  realizing values (group {local_names:?})"
             ));
             if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                 eprintln!("BRIDGE-DATATYPE-DEFER: a decimal-tower vocabulary has a label set without \
-                    two realizing values; group={local_names:?}");
+                    {group_required} realizing values; group={local_names:?}");
             }
             return false;
         }
@@ -3496,101 +3541,387 @@ fn decimal_cells_exact(
     true
 }
 
-/// The `__dt__` names of each data-role group: roles connected by an exact
-/// data-subproperty clause form one group; a name belongs to the groups of
-/// the roles whose restrictions, ranges or assertions mention it. Names that
-/// no role mentions join every group (conservative).
-fn datatype_role_groups_of(tin: &TInput) -> Vec<std::collections::HashSet<String>> {
-    use std::collections::{HashMap as Map, HashSet as Set};
-    fn mentions(concept: &SourceConcept, out: &mut Vec<(String, String)>) {
-        match concept {
-            SourceConcept::Not(operand) => mentions(operand, out),
-            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
-                for operand in operands { mentions(operand, out); }
+struct DatatypeRoleGroupSpec {
+    names: std::collections::HashSet<String>,
+    in_disjoint: bool,
+    max_bound: u128,
+    sum_bound: u128,
+}
+
+impl DatatypeRoleGroupSpec {
+    fn required(&self, base_required: u128, has_probe_value: bool) -> u128 {
+        if self.in_disjoint {
+            base_required.max(self.sum_bound.saturating_add(2 + u128::from(has_probe_value)))
+        } else {
+            base_required.max(self.max_bound.saturating_add(u128::from(has_probe_value)))
+        }
+    }
+}
+
+/// The `__dt__` names and per-group generating bounds of each data-role group:
+/// roles connected by an exact data-subproperty or disjoint-data-property
+/// clause form one group.
+///
+/// Without disjoint data roles in the group, prefix truncation of each
+/// non-literal cell's free values to `max_bound` preserves every subproperty,
+/// domain, range, and positive/negative cardinality axiom on the group, so
+/// `max_bound` distinct non-literal values per cell suffice. With disjoint
+/// data roles in the group, roles cannot share values and the sum of
+/// generating bounds is required instead.
+///
+/// Indexes all source axioms, ABox assertions, and clauses in a single linear
+/// pass (never O(|groups| * |axioms|)) and is computed at most once per
+/// datatype-gate check.
+fn compute_datatype_role_groups(
+    tin: &TInput,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+) -> Vec<DatatypeRoleGroupSpec> {
+    use crate::fxhash::{FxHashMap as Map, FxHashSet as Set};
+    #[inline]
+    fn record_dt_mention<'a>(
+        role: &'a str,
+        filler: &'a SourceConcept,
+        pairs: &mut Vec<(&'a str, &'a str)>,
+    ) -> bool {
+        let leaf = match filler {
+            SourceConcept::Name(name) => Some(name.as_str()),
+            SourceConcept::Not(inner) => match inner.as_ref() {
+                SourceConcept::Name(name) => Some(name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(name) = leaf {
+            if name.starts_with("__dt__") {
+                pairs.push((role, name));
+                return true;
             }
-            SourceConcept::Exists(role, filler) | SourceConcept::Forall(role, filler)
-            | SourceConcept::AtLeast(_, role, filler) | SourceConcept::AtMost(_, role, filler) => {
-                let leaf = match filler.as_ref() {
-                    SourceConcept::Name(name) => Some(name),
-                    SourceConcept::Not(inner) => match inner.as_ref() {
-                        SourceConcept::Name(name) => Some(name),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let (SourceRole::Name(role), Some(name)) = (role, leaf) {
-                    if name.starts_with("__dt__") {
-                        out.push((role.clone(), name.clone()));
+        }
+        false
+    }
+    fn walk_mentions_and_bounds<'a>(
+        concept: &'a SourceConcept,
+        polarity: Option<bool>,
+        known_data_roles: &Set<&str>,
+        pairs: &mut Vec<(&'a str, &'a str)>,
+        role_bounds: &mut Map<&'a str, (u128, u128)>,
+    ) {
+        match concept {
+            SourceConcept::Not(operand) => {
+                walk_mentions_and_bounds(
+                    operand,
+                    polarity.map(|b| !b),
+                    known_data_roles,
+                    pairs,
+                    role_bounds,
+                );
+            }
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                for operand in operands {
+                    walk_mentions_and_bounds(
+                        operand,
+                        polarity,
+                        known_data_roles,
+                        pairs,
+                        role_bounds,
+                    );
+                }
+            }
+            SourceConcept::Exists(role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if polarity != Some(false)
+                        && (dt_mentioned || known_data_roles.contains(name.as_str()))
+                    {
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        entry.0 = entry.0.max(1);
+                        entry.1 = entry.1.saturating_add(1);
                     }
                 }
-                mentions(filler, out);
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::Forall(role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if dt_mentioned || known_data_roles.contains(name.as_str()) {
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        if polarity != Some(true) {
+                            entry.0 = entry.0.max(1);
+                        }
+                        entry.1 = entry.1.saturating_add(1);
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::AtLeast(n, role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if polarity != Some(false)
+                        && (dt_mentioned || known_data_roles.contains(name.as_str()))
+                    {
+                        let count = (*n).max(0) as u128;
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        entry.0 = entry.0.max(count);
+                        entry.1 = entry.1.saturating_add(count.max(1));
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(filler, polarity, known_data_roles, pairs, role_bounds);
+                }
+            }
+            SourceConcept::AtMost(n, role, filler) => {
+                let mut dt_mentioned = false;
+                if let SourceRole::Name(name) = role {
+                    dt_mentioned = record_dt_mention(name.as_str(), filler, pairs);
+                    if dt_mentioned || known_data_roles.contains(name.as_str()) {
+                        let count = ((*n).max(0) as u128).saturating_add(1);
+                        let entry = role_bounds.entry(name.as_str()).or_insert((0, 0));
+                        if polarity != Some(true) {
+                            entry.0 = entry.0.max(count);
+                        }
+                        entry.1 = entry.1.saturating_add(count);
+                    }
+                }
+                if !dt_mentioned {
+                    walk_mentions_and_bounds(
+                        filler,
+                        polarity.map(|b| !b),
+                        known_data_roles,
+                        pairs,
+                        role_bounds,
+                    );
+                }
             }
             _ => {}
         }
     }
-    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut pairs: Vec<(&str, &str)> = Vec::new();
+    let mut role_bounds: Map<&str, (u128, u128)> = Map::default();
     for axiom in &tin.source_axioms {
-        mentions(&axiom.left, &mut pairs);
-        mentions(&axiom.right, &mut pairs);
+        match axiom.kind {
+            crate::json_io::SourceAxiomKind::SubClass => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    Some(true),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+            crate::json_io::SourceAxiomKind::Equivalent => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    None,
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    None,
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+            crate::json_io::SourceAxiomKind::Disjoint => {
+                walk_mentions_and_bounds(
+                    &axiom.left,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+                walk_mentions_and_bounds(
+                    &axiom.right,
+                    Some(false),
+                    known_data_roles,
+                    &mut pairs,
+                    &mut role_bounds,
+                );
+            }
+        }
     }
     for individual in &tin.nominal_abox.individuals {
-        for assertion in &individual.assertions { mentions(assertion, &mut pairs); }
+        for assertion in &individual.assertions {
+            walk_mentions_and_bounds(
+                assertion,
+                Some(true),
+                known_data_roles,
+                &mut pairs,
+                &mut role_bounds,
+            );
+        }
     }
     for &(role, concept) in &tin.role_ranges {
         if let (Some(role), Some(name)) = (tin.roles.get(role), tin.concepts.get(concept)) {
-            if name.starts_with("__dt__") { pairs.push((role.clone(), name.clone())); }
+            if name.starts_with("__dt__") {
+                pairs.push((role.as_str(), name.as_str()));
+            }
         }
     }
-    let mut parent: Map<String, String> = Map::new();
-    fn find(parent: &mut Map<String, String>, role: &str) -> String {
-        let mut current = role.to_string();
-        while let Some(next) = parent.get(&current).filter(|next| **next != current).cloned() {
-            current = next;
-        }
-        current
+    let mut data_roles: Set<&str> = tin
+        .data_roles
+        .iter()
+        .filter_map(|&r| tin.roles.get(r).map(String::as_str))
+        .collect();
+    for &(role, _) in &pairs {
+        data_roles.insert(role);
     }
+    let mut subrole_edges: Vec<(&str, &str)> = Vec::new();
+    let mut disjoint_edges: Vec<(&str, &str)> = Vec::new();
     for clause in &tin.clauses {
         if let Some((sub, sup)) = exact_datatype_subrole_clause(clause) {
-            let (Some(sub), Some(sup)) = (tin.roles.get(sub), tin.roles.get(sup)) else { continue };
-            let (a, b) = (find(&mut parent, sub), find(&mut parent, sup));
-            if a != b { parent.insert(a, b); }
+            if let (Some(sub), Some(sup)) = (tin.roles.get(sub), tin.roles.get(sup)) {
+                subrole_edges.push((sub.as_str(), sup.as_str()));
+            }
+        } else if let Some((left, right)) = disjoint_role_pair_clause(clause) {
+            if let (Some(left), Some(right)) = (tin.roles.get(left), tin.roles.get(right)) {
+                disjoint_edges.push((left.as_str(), right.as_str()));
+            }
         }
     }
-    let mut groups: Map<String, Set<String>> = Map::new();
-    let mut placed: Set<String> = Set::new();
-    for (role, name) in &pairs {
-        let root = find(&mut parent, role);
-        groups.entry(root).or_default().insert(name.clone());
-        placed.insert(name.clone());
+    loop {
+        let before = data_roles.len();
+        for &(sub, sup) in &subrole_edges {
+            if data_roles.contains(sub) || data_roles.contains(sup) {
+                data_roles.insert(sub);
+                data_roles.insert(sup);
+            }
+        }
+        if data_roles.len() == before {
+            break;
+        }
     }
-    // Names that no restriction, range or assertion mentions (frontend cells,
-    // relation-only values) never label a node except through relation and
-    // cover clauses of mentioned names; they are reached through the covers.
-    let unplaced: Vec<String> = Vec::new();
-    let _ = &placed;
-    let mut out: Vec<Set<String>> = groups.into_values().collect();
-    if out.is_empty() {
-        out.push(Set::new());
+    let mut sub_parent: Map<&str, &str> = Map::default();
+    let mut disj_parent: Map<&str, &str> = Map::default();
+    fn find<'a>(parent: &mut Map<&'a str, &'a str>, role: &'a str) -> &'a str {
+        let mut current = role;
+        while let Some(&next) = parent.get(current) {
+            if next == current {
+                break;
+            }
+            current = next;
+        }
+        let root = current;
+        let mut node = role;
+        while let Some(&next) = parent.get(node) {
+            if next == root || next == node {
+                break;
+            }
+            parent.insert(node, root);
+            node = next;
+        }
+        root
     }
-    for group in &mut out {
+    for &(sub, sup) in &subrole_edges {
+        let (a, b) = (find(&mut sub_parent, sub), find(&mut sub_parent, sup));
+        if a != b {
+            sub_parent.insert(a, b);
+        }
+        let (da, db) = (find(&mut disj_parent, sub), find(&mut disj_parent, sup));
+        if da != db {
+            disj_parent.insert(da, db);
+        }
+    }
+    let mut disjoint_pairs: Vec<(&str, &str)> = Vec::new();
+    for &(left, right) in &disjoint_edges {
+        if data_roles.contains(left) && data_roles.contains(right) {
+            let (da, db) = (find(&mut disj_parent, left), find(&mut disj_parent, right));
+            if da != db {
+                disj_parent.insert(da, db);
+            }
+            disjoint_pairs.push((left, right));
+        }
+    }
+    // Each `SubDataPropertyOf`-connected component determines which datatype
+    // ranges can co-occur on one non-literal data node (`group_names`), while
+    // `DisjointDataProperties` links only merge the capacity budget
+    // (`disj_group_bounds`, summed across the disjoint component so distinct
+    // roles never run out of pairwise-distinct free values).
+    let mut group_names: Map<&str, std::collections::HashSet<String>> = Map::default();
+    for &(role, name) in &pairs {
+        let root = find(&mut sub_parent, role);
+        let entry = group_names.entry(root).or_default();
+        if !entry.contains(name) {
+            entry.insert(name.to_string());
+        }
+    }
+    let mut sub_group_bounds: Map<&str, (u128, u128)> = Map::default();
+    let mut disj_group_bounds: Map<&str, (u128, u128)> = Map::default();
+    for &role in &data_roles {
+        let Some(&(rmax, rsum)) = role_bounds.get(role) else {
+            continue;
+        };
+        let sroot = find(&mut sub_parent, role);
+        let sentry = sub_group_bounds.entry(sroot).or_insert((0, 0));
+        sentry.0 = sentry.0.max(rmax);
+        sentry.1 = sentry.1.saturating_add(rsum);
+        let droot = find(&mut disj_parent, role);
+        let dentry = disj_group_bounds.entry(droot).or_insert((0, 0));
+        dentry.0 = dentry.0.max(rmax);
+        dentry.1 = dentry.1.saturating_add(rsum);
+    }
+    let mut disjoint_roots: Set<&str> = Set::default();
+    for &(left, _) in &disjoint_pairs {
+        disjoint_roots.insert(find(&mut disj_parent, left));
+    }
+    let mut out: Vec<DatatypeRoleGroupSpec> = Vec::with_capacity(group_names.len().max(1));
+    for (root, mut names) in group_names {
         // Operands of admitted complements and unions can label a node of this
         // group via excluded middle or union cover (`vocabulary::expand`).
         loop {
-            let before = group.len();
-            let current: Vec<String> = group.iter().cloned().collect();
+            let before = names.len();
+            let current: Vec<String> = names.iter().cloned().collect();
             for name in current {
-                if let Some(operand) = crate::frontend::datatypes::bridge_exact_complement_operand(&name) {
-                    group.insert(operand);
+                if let Some(operand) =
+                    crate::frontend::datatypes::bridge_exact_complement_operand(&name)
+                {
+                    names.insert(operand);
                 }
                 if let Some(members) = crate::frontend::datatypes::union_member_names(&name) {
-                    group.extend(members);
+                    names.extend(members);
                 }
             }
-            if group.len() == before {
+            if names.len() == before {
                 break;
             }
         }
-        group.extend(unplaced.iter().cloned());
+        let disj_root = find(&mut disj_parent, root);
+        let in_disjoint = disjoint_roots.contains(disj_root);
+        let (max_bound, sum_bound) = if in_disjoint {
+            disj_group_bounds.get(disj_root).copied().unwrap_or((0, 0))
+        } else {
+            sub_group_bounds.get(root).copied().unwrap_or((0, 0))
+        };
+        out.push(DatatypeRoleGroupSpec {
+            names,
+            in_disjoint,
+            max_bound,
+            sum_bound,
+        });
+    }
+    if out.is_empty() {
+        out.push(DatatypeRoleGroupSpec {
+            names: std::collections::HashSet::new(),
+            in_disjoint: false,
+            max_bound: 0,
+            sum_bound: 0,
+        });
     }
     out
 }
@@ -3671,6 +4002,8 @@ fn tbox_extension_evidence_exact(
     datatype_ids: &[usize],
     relations: &DatatypeRelationIndex,
     parsed: &crate::fxhash::FxHashMap<usize, crate::frontend::datatypes::ParsedBridgeAtomic>,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+    role_groups_cache: &mut Option<Vec<DatatypeRoleGroupSpec>>,
 ) -> bool {
     use crate::frontend::datatypes as dt;
     macro_rules! defer {
@@ -3688,7 +4021,11 @@ fn tbox_extension_evidence_exact(
             && parsed.contains_key(&concept)
             && !dt::is_data_property_probe_value(name)
     };
-    if !datatype_ids.iter().any(|&concept| is_extension(concept)) {
+    let has_ieee = datatype_ids.iter().any(|&concept| {
+        dt::bridge_ieee_range(&tin.concepts[concept])
+            && matches!(dt::bridge_tbox_atomic_family(&tin.concepts[concept]), Some("float" | "double"))
+    });
+    if !datatype_ids.iter().any(|&concept| is_extension(concept)) && !has_ieee {
         return true;
     }
     let literal = |concept: usize| parsed.get(&concept).map(|p| p.family) == Some("literal");
@@ -3805,106 +4142,142 @@ fn tbox_extension_evidence_exact(
             defer!("a data union range lacks its member cover");
         }
     }
+    if !has_ieee {
+        return true;
+    }
     let (literals, required) = cell_literals_and_requirement(tin, datatype_ids, &sensitive);
+    let has_probe_value = datatype_ids.iter().any(|&concept| {
+        crate::frontend::datatypes::is_data_property_probe_value(&tin.concepts[concept])
+    });
+    let role_groups = role_groups_cache
+        .get_or_insert_with(|| compute_datatype_role_groups(tin, known_data_roles));
+    let any_high_required = role_groups
+        .iter()
+        .any(|group| group.required(required, has_probe_value) > 2);
+    let all_concrete_literals: Vec<&str> = if any_high_required {
+        datatype_ids
+            .iter()
+            .map(|&concept| tin.concepts[concept].as_str())
+            .filter(|name| {
+                name.starts_with("__dt__val__")
+                    && !crate::frontend::datatypes::is_data_property_probe_value(name)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     for family in ["float", "double"] {
         let members: Vec<usize> = datatype_ids.iter().copied()
             .filter(|&concept| dt::bridge_ieee_range(&tin.concepts[concept])
                 && dt::bridge_tbox_atomic_family(&tin.concepts[concept]) == Some(family))
             .collect();
-        let complemented = datatype_ids.iter().any(|&concept| dt::bridge_exact_complement_operand(&tin.concepts[concept])
-            .is_some_and(|operand| dt::bridge_tbox_atomic_family(&operand) == Some(family)));
-        if !complemented && !members.iter().any(|&concept| dt::bridge_ieee_facet_range(&tin.concepts[concept])) {
+        if members.is_empty() {
             continue;
         }
+        let complemented = datatype_ids.iter().any(|&concept| dt::bridge_exact_complement_operand(&tin.concepts[concept])
+            .is_some_and(|operand| dt::bridge_tbox_atomic_family(&operand) == Some(family)));
         let names: Vec<&str> = members.iter().map(|&concept| tin.concepts[concept].as_str()).collect();
+        let max_family_required = role_groups
+            .iter()
+            .filter(|group| names.iter().any(|name| group.names.contains(*name)))
+            .map(|group| group.required(required, has_probe_value))
+            .max()
+            .unwrap_or(required);
+        if !complemented
+            && max_family_required <= 2
+            && !members.iter().any(|&concept| dt::bridge_ieee_facet_range(&tin.concepts[concept]))
+        {
+            continue;
+        }
         let flags: Vec<bool> = names.iter().map(|name| sensitive.contains(name)).collect();
         let inclusion = |i: usize, j: usize| included(members[i], members[j]);
         let disjoint = |i: usize, j: usize| separated(members[i], members[j]);
+        let global_literals: &[&str] = if max_family_required > 2 {
+            &all_concrete_literals
+        } else {
+            &literals
+        };
+        let position: HashMap<usize, usize> =
+            members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
+        let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
+            let ([HAtom::Concept { neg: false, c, t }], head) =
+                (clause.body.as_slice(), clause.head.as_slice()) else { return None };
+            let body = *position.get(c)?;
+            let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
+                HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
+                _ => None,
+            }).collect();
+            let heads = heads?;
+            let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
+            dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
+                (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
+            })
+        }).collect();
         // Cell path over all members of the width (not per role group), see
         // `bridge_ieee_cells_by_atoms`; only without complements of the
         // width, whose labels can avoid every member.
         if !complemented {
-            let position: HashMap<usize, usize> =
-                members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
-            let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
-                let ([HAtom::Concept { neg: false, c, t }], head) =
-                    (clause.body.as_slice(), clause.head.as_slice()) else { return None };
-                let body = *position.get(c)?;
-                let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
-                    HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
-                    _ => None,
-                }).collect();
-                let heads = heads?;
-                let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
-                dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
-                    (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
-                })
-            }).collect();
-            match dt::bridge_ieee_cells_by_atoms(&names, &inclusion, &disjoint, &literals, required, &covers) {
+            match dt::bridge_ieee_cells_by_atoms(&names, &inclusion, &disjoint, global_literals, max_family_required, &covers) {
                 Some(true) => continue,
-                Some(false) => defer!("an IEEE cell lacks realizing values"),
-                None => {}
+                Some(false) if max_family_required <= 2 => defer!("an IEEE cell lacks realizing values"),
+                _ => {}
             }
         }
-        if dt::bridge_ieee_cells_realizable(&names, &flags, &inclusion, &disjoint, &literals, required) != Some(true) {
+        if dt::bridge_ieee_cells_realizable(&names, &flags, &inclusion, &disjoint, global_literals, max_family_required) != Some(true) {
             // Cell path per data-role group, exactly as for the decimal tower
             // (`decimal_cells_exact`): a data node is only tested by clauses
             // guarded by roles of its group, so only the ranges its group
-            // mentions ("relevant") need an exact realization on it, and the
-            // frontend emits the ordered cells of each group separately
-            // (`vocabulary`). `C` is atomic for the group when the present
-            // clauses relate it to every relevant range by inclusion or
-            // disjointness. When every non-atomic relevant range has a present
-            // exact cover whose range heads are all atomic, every admissible
-            // label of a group node that meets the relevant ranges is a value
-            // or contains an atomic `C`; its relevant part is then exactly the
-            // ranges including `C`, and any value of `C` realizes it.
-            let position: HashMap<usize, usize> =
-                members.iter().enumerate().map(|(at, &concept)| (concept, at)).collect();
-            let covers: Vec<(usize, Vec<usize>)> = tin.clauses.iter().filter_map(|clause| {
-                let ([HAtom::Concept { neg: false, c, t }], head) =
-                    (clause.body.as_slice(), clause.head.as_slice()) else { return None };
-                let body = *position.get(c)?;
-                let heads: Option<Vec<usize>> = head.iter().map(|atom| match atom {
-                    HAtom::Concept { neg: false, c, t: ht } if ht == t => Some(*c),
-                    _ => None,
-                }).collect();
-                let heads = heads?;
-                let head_names: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
-                dt::bridge_exact_ieee_cell_cover(&tin.concepts[*c], &head_names).then(|| {
-                    (body, heads.iter().filter_map(|h| position.get(h).copied()).collect())
-                })
-            }).collect();
-            let per_group = !complemented && datatype_role_groups_of(tin).iter().all(|group| {
-                let relevant: Vec<usize> = (0..members.len()).filter(|&index| group.contains(names[index])).collect();
+            // mentions ("relevant") need an exact realization on it, with
+            // capacity at least that group's required distinct-value count.
+            let per_group = !complemented && role_groups.iter().all(|group| {
+                let relevant: Vec<usize> = (0..members.len()).filter(|&index| group.names.contains(names[index])).collect();
+                if relevant.is_empty() {
+                    return true;
+                }
+                let group_required = group.required(required, has_probe_value);
+                let group_literals: &[&str] = if group_required > 2 {
+                    &all_concrete_literals
+                } else {
+                    &literals
+                };
                 let atomic = |member: usize| relevant.iter()
                     .all(|&other| other == member || inclusion(member, other) || disjoint(member, other));
                 let mut cells: Vec<usize> = relevant.iter().copied().filter(|&member| atomic(member)).collect();
+                let mut cell_path = true;
                 for &member in &relevant {
                     if atomic(member) {
                         continue;
                     }
                     match covers.iter().find(|(body, heads)| *body == member && heads.iter().all(|&head| atomic(head))) {
                         Some((_, heads)) => cells.extend(heads.iter().copied()),
-                        None => {
-                            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-                                eprintln!("BRIDGE-IEEE-GROUP: no atomic cover of {}", names[member]);
-                            }
-                            return false;
-                        }
+                        None => { cell_path = false; break; }
                     }
                 }
-                cells.sort_unstable();
-                cells.dedup();
-                cells.iter().all(|&cell| {
-                    // A cell exactly covered by values only labels value
-                    // nodes, which the singleton clauses decide.
-                    covers.iter().any(|(body, heads)| *body == cell && heads.is_empty())
-                        || dt::bridge_ieee_free_capacity(names[cell], &literals).is_some_and(|free| free >= required)
-                })
+                if cell_path {
+                    cells.sort_unstable();
+                    cells.dedup();
+                    return cells.iter().all(|&cell| {
+                        // A cell exactly covered by values only labels value
+                        // nodes, which the singleton clauses decide.
+                        covers.iter().any(|(body, heads)| *body == cell && heads.is_empty())
+                            || dt::bridge_ieee_free_capacity(names[cell], group_literals).is_some_and(|free| free >= group_required)
+                    });
+                }
+                let local_names: Vec<&str> = relevant.iter().map(|&index| names[index]).collect();
+                let local_flags: Vec<bool> = relevant.iter().map(|&index| flags[index]).collect();
+                let local_inclusion = |i: usize, j: usize| inclusion(relevant[i], relevant[j]);
+                let local_disjoint = |i: usize, j: usize| disjoint(relevant[i], relevant[j]);
+                dt::bridge_ieee_cells_realizable(
+                    &local_names,
+                    &local_flags,
+                    &local_inclusion,
+                    &local_disjoint,
+                    group_literals,
+                    group_required,
+                ) == Some(true)
             });
             if !per_group {
-                defer!("an IEEE facet vocabulary has a label set without two realizing values");
+                defer!("an IEEE facet vocabulary has a label set without enough realizing values");
             }
         }
     }
@@ -27884,7 +28257,8 @@ mod tests {
 
     #[test]
     fn exact_atomic_datatype_fragment_accepts_only_safe_data_cardinalities() {
-        let _test_env = crate::test_env::read();
+        let _test_env = crate::test_env::write();
+        let _no_nom = crate::test_env::EnvVar::remove("KM_NOMINALS");
         use crate::frontend::syntax::{Concept as C, Role as R};
 
         let safe_bound = C::AtMost(1, R::Name("integer_value".into()), Box::new(C::Top));
@@ -27906,25 +28280,35 @@ mod tests {
             "small data bounds are exact under objectification"
         );
 
-        for unsafe_bound in [
+        for large_infinite_bound in [
             C::AtLeast(3, R::Name("integer_value".into()), Box::new(C::Top)),
             C::Forall(
                 R::Name("object_role".into()),
                 Box::new(C::AtMost(3, R::Name("integer_value".into()), Box::new(C::Top))),
             ),
-            C::AtMost(
-                1,
-                R::Name("integer_value".into()),
-                Box::new(C::Name("A".into())),
-            ),
         ] {
-            let mut unsafe_tin = exact_atomic_datatype_input();
-            unsafe_tin
+            let mut large_tin = exact_atomic_datatype_input();
+            large_tin
                 .source_axioms
-                .push(source_subclass(C::Name("A".into()), unsafe_bound));
+                .push(source_subclass(C::Name("A".into()), large_infinite_bound));
+            assert!(
+                exact_atomic_datatype_bridge_fragment(&large_tin, true),
+                "infinite-range data cardinalities are exact under objectification"
+            );
+        }
+        {
+            let mut unsafe_tin = exact_atomic_datatype_input();
+            unsafe_tin.source_axioms.push(source_subclass(
+                C::Name("A".into()),
+                C::AtMost(
+                    1,
+                    R::Name("integer_value".into()),
+                    Box::new(C::Name("A".into())),
+                ),
+            ));
             assert!(
                 !exact_atomic_datatype_bridge_fragment(&unsafe_tin, true),
-                "uncertified data-property cardinality must remain fail-closed"
+                "data-property cardinality with an object filler must remain fail-closed"
             );
         }
 
@@ -27939,7 +28323,12 @@ mod tests {
             exact_atomic_datatype_bridge_fragment(&wide, true),
             "an at-most bound in a superclass is exact for every bound"
         );
-        // On the left it reads as an at-least bound and stays closed.
+        // On the left, an unguarded `AtMost(17, ...)` holds on a blank data
+        // node and forces `A` (which itself requires an outgoing data edge),
+        // so it must stay fail-closed. Guarded by an object concept it reads
+        // as a negative `AtMost(17)` (= `AtLeast(18)`): admitted over the
+        // infinite `xsd:integer` range, but rejected when exceeding a finite
+        // datatype's value space (tested on `xsd:short` below).
         let mut left = exact_atomic_datatype_input();
         left.source_axioms.push(source_subclass(
             C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
@@ -27947,7 +28336,135 @@ mod tests {
         ));
         assert!(
             !exact_atomic_datatype_bridge_fragment(&left, true),
-            "an at-most bound in a subclass stays fail-closed"
+            "an unguarded at-most bound on the left fires on a blank data node and stays fail-closed"
+        );
+        let mut guarded_left = exact_atomic_datatype_input();
+        guarded_left.source_axioms.push(source_subclass(
+            C::And(
+                [
+                    C::Name("Q_guard".into()),
+                    C::AtMost(17, R::Name("integer_value".into()), Box::new(C::Top)),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+            C::Name("A".into()),
+        ));
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&guarded_left, true),
+            "a guarded at-most bound on the left is exact over an infinite range"
+        );
+        // Uncovered finite datatypes (`xsd:short` has 65,536 values, above the
+        // 4,096 cover enumeration cap; `xsd:float` has 2^32 - 2^24 + 3 =
+        // 4,278,190,083 values: 4,278,190,082 non-NaN bit patterns + 1 NaN):
+        // bounds within the value space are admitted, while bounds exceeding
+        // it defer on both the source handoff and the cell capacity gate.
+        let finite_short_ok = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:short)
+                 SubClassOf(:A DataMinCardinality(65535 :p xsd:short)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&finite_short_ok, true),
+            "xsd:short admits 65535 distinct values"
+        );
+        let finite_short_over_fe = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:short)
+                 SubClassOf(:A DataMinCardinality(65537 :p)))"#,
+        )
+        .unwrap();
+        assert!(
+            finite_short_over_fe.source_bridge_input().is_err(),
+            "frontend must record xsd:short beyond cover and block source_bridge_input"
+        );
+        let mut finite_short_raw = finite_short_ok.clone();
+        finite_short_raw.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::AtLeast(65537, R::Name("p".into()), Box::new(C::Name("__dt__short".into()))),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_short_raw, true),
+            "xsd:short cell capacity gate must reject 65537 distinct values"
+        );
+        let mut finite_short_left_over = finite_short_ok.clone();
+        finite_short_left_over.source_axioms.push(source_subclass(
+            C::AtMost(65536, R::Name("p".into()), Box::new(C::Name("__dt__short".into()))),
+            C::Name("A".into()),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_short_left_over, true),
+            "negative DataMaxCardinality(65536) requires 65537 xsd:short values and must defer"
+        );
+        let finite_float_ok = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:float)
+                 SubClassOf(:A DataMinCardinality(4278190083 :p xsd:float)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&finite_float_ok, true),
+            "xsd:float admits 4278190083 distinct values"
+        );
+        let finite_float_over = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p xsd:float)
+                 SubClassOf(:A DataMinCardinality(4278190084 :p xsd:float)))"#,
+        )
+        .unwrap()
+        .source_bridge_input()
+        .unwrap();
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&finite_float_over, true),
+            "xsd:float cannot realize 4278190084 distinct values and must defer"
+        );
+        let unqualified_with_individual_fe = crate::frontend::ofn_to_symbolic_frontend(
+            r#"Prefix(:=<http://x#>)
+               Ontology(
+                 Declaration(Class(:C))
+                 Declaration(DataProperty(:p))
+                 Declaration(NamedIndividual(:a))
+                 ClassAssertion(:C :a)
+                 SubClassOf(:C DataMinCardinality(200 :p)))"#,
+        )
+        .unwrap();
+        assert!(
+            unqualified_with_individual_fe.source_bridge_input().is_err(),
+            "nominal-free symbolic handoff must reject inputs with unrepresented ABox assertions"
+        );
+        let mut unqualified_with_nominal = exact_atomic_datatype_input();
+        unqualified_with_nominal.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::AtLeast(200, R::Name("integer_value".into()), Box::new(C::Top)),
+        ));
+        unqualified_with_nominal.source_axioms.push(source_subclass(
+            C::Top,
+            C::Nominal("a".into()),
+        ));
+        assert!(
+            !exact_atomic_datatype_bridge_fragment(&unqualified_with_nominal, true),
+            "unqualified high data cardinality beside a closed nominal domain must defer"
         );
 
         let mut nested = exact_atomic_datatype_input();
@@ -28578,10 +29095,42 @@ mod tests {
                 Box::new(C::Name("__dt__boolean".into())),
             ),
         ));
-        assert!(!exact_atomic_datatype_bridge_fragment(&tin, true));
+        // With the exact boolean value cover (`boolean -> true | false`) and
+        // singleton equality clauses present, the completion graph decides
+        // `>= 3 bool_value.boolean` exactly: `A` is unsatisfiable.
+        assert!(exact_atomic_datatype_bridge_fragment(&tin, true));
+        let result = bridged_classify_opts_with_trigger_absorption(&tin, false, false, true)
+            .expect("covered boolean min-3 with singletons executes exactly");
+        assert!(result.consistent);
         assert!(
-            bridged_classify_opts_with_trigger_absorption(&tin, false, false, true).is_none(),
-            "a boolean cardinality outside the certified syntax must not be reported SAT"
+            result.unsatisfiable.contains(&0),
+            "boolean min-3 must prove A unsatisfiable, never SAT"
+        );
+
+        // Removing either the boolean cover or a boolean singleton clause
+        // must make the gate defer rather than risk reporting A SAT.
+        let mut no_cover = tin.clone();
+        no_cover.clauses.retain(|clause| {
+            !matches!(
+                (clause.body.as_slice(), clause.head.as_slice()),
+                ([HAtom::Concept { c: 2, .. }], [_, _])
+            )
+        });
+        assert!(!exact_atomic_datatype_bridge_fragment(&no_cover, true));
+        assert!(
+            bridged_classify_opts_with_trigger_absorption(&no_cover, false, false, true).is_none(),
+            "boolean min-3 without its value cover must defer"
+        );
+
+        let mut no_singleton = tin.clone();
+        no_singleton
+            .clauses
+            .retain(|clause| !datatype_singleton_clause(clause, 3));
+        assert!(!exact_atomic_datatype_bridge_fragment(&no_singleton, true));
+        assert!(
+            bridged_classify_opts_with_trigger_absorption(&no_singleton, false, false, true)
+                .is_none(),
+            "boolean min-3 without value singleton equality must defer"
         );
     }
 
