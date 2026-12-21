@@ -31911,6 +31911,8 @@ mod tests {
             let mut t = exact_atomic_datatype_input();
             // `bool_value` (role 0) is in `datatype_roles` via source_axioms, NOT in `tin.data_roles`.
             assert!(!t.data_roles.contains(&0));
+            let mut drs = crate::fxhash::FxHashSet::default();
+            drs.insert(0usize);
             t.clauses.push(HtClause {
                 body: vec![],
                 head: vec![HAtom::Role { r: 0, s: 0, t: 0 }],
@@ -31922,10 +31924,54 @@ mod tests {
                 ],
                 head: vec![],
             });
+            assert!(
+                matches!(
+                    audit_clauses_for_data_nodes(&t, Some(&drs), None, None),
+                    DataNodeAudit::Defer
+                ),
+                "audit_clauses_for_data_nodes must defer when reflexive role is only in datatype_roles (kills M37 directly)"
+            );
             assert_eq!(
                 exact_atomic_datatype_bridge_fragment_status(&t, true),
                 DatatypeBridgeGate::Deferred,
                 "datatype_roles reflexive clash must defer"
+            );
+        }
+        {
+            // End-to-end M37 witness: sort-relativized reflexivity on roles 0 and 1
+            // (both in `datatype_roles` via source_axioms, neither in `tin.data_roles`)
+            // plus `DisjointDataProperties(0, 1)`. The post-audit clause loop skips the
+            // sort-relativized clauses (`source_mode_suppresses_ordinary_concept_clause`)
+            // and permits `disjoint_data`, so only the `datatype_roles` guard in
+            // `audit_clauses_for_data_nodes` forces `Deferred` (kills M37 end-to-end).
+            let mut t = exact_atomic_datatype_input();
+            assert!(!t.data_roles.contains(&0) && !t.data_roles.contains(&1));
+            let d_sort = t.concepts.len();
+            t.concepts.push(crate::frontend::sorts::DATA_SORT.into());
+            for r in [0usize, 1usize] {
+                t.clauses.push(HtClause {
+                    body: vec![],
+                    head: vec![
+                        HAtom::Concept {
+                            neg: false,
+                            c: d_sort,
+                            t: 0,
+                        },
+                        HAtom::Role { r, s: 0, t: 0 },
+                    ],
+                });
+            }
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: 0, s: 0, t: 1 },
+                    HAtom::Role { r: 1, s: 0, t: 1 },
+                ],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "sort-relativized datatype_roles reflexive + DisjointDataProperties clash must defer (kills M37 end-to-end)"
             );
         }
         for builtin in ["owl:topObjectProperty", "owl:bottomObjectProperty"] {
