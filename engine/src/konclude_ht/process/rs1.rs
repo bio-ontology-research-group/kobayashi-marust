@@ -632,6 +632,51 @@ impl ReapplyRoleSuccessorHash {
         EdgeId::NONE
     }
 
+    /// Read-only fast path for [`Self::get_role_successor_to_individual_link`]
+    /// when `link_set` is already populated or no lazy localization is needed,
+    /// avoiding `Arc::make_mut` clones on shared COW hashes.
+    pub fn get_role_successor_to_individual_link_readonly(
+        &self,
+        nodes: &Arena<IndividualProcessNode>,
+        edges: &Arena<IndividualLinkEdge>,
+        role: RoleId,
+        source_indi_id: Cint64,
+        destination_indi_id: Cint64,
+    ) -> EdgeId {
+        let searched_coupled_id =
+            self.get_coupled_individual_id(source_indi_id, destination_indi_id);
+        let Some(role_succ_data) = self.role_successor_data_hash.get(&role) else {
+            return EdgeId::NONE;
+        };
+        if role_succ_data.link_linker.is_none() {
+            return EdgeId::NONE;
+        }
+        if let Some(link_set) = role_succ_data.link_set.as_ref() {
+            let mut link = link_set
+                .get(&searched_coupled_id)
+                .copied()
+                .unwrap_or(EdgeId::NONE);
+            if link.is_none() {
+                if let Some(prev_link_set) = role_succ_data.prev_link_set.as_ref() {
+                    link = prev_link_set
+                        .get(&searched_coupled_id)
+                        .copied()
+                        .unwrap_or(EdgeId::NONE);
+                }
+            }
+            return link;
+        }
+        let mut link_it = role_succ_data.link_linker;
+        while link_it.is_some() {
+            let coupled_id = Self::get_coupled_individual_id_link(nodes, edges, link_it);
+            if coupled_id == searched_coupled_id {
+                return link_it;
+            }
+            link_it = edges.get(link_it).get_next();
+        }
+        EdgeId::NONE
+    }
+
     /// Port of `CReapplyRoleSuccessorHash::hasRoleSuccessorToIndividual`.
     pub fn has_role_successor_to_individual(
         &mut self,

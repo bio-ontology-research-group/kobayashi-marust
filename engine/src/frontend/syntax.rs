@@ -708,6 +708,377 @@ impl Ontology {
         Ok(())
     }
 
+    /// Provably model-preserving simplification of cardinality restrictions
+    /// using global RBox functionality and global finite `DataPropertyRange`
+    /// axioms (propagated along `RoleInclusion` and `InverseRoles`):
+    /// - If `r` (or any super-role `s` with `r ⊑* s`) is globally functional
+    ///   (resp. inverse-functional for `r⁻`), every individual has at most 1
+    ///   `r`-successor, so `≥n r.F ≡ ⊥` (`n ≥ 2`) and `≤n r.F ≡ ⊤` (`n ≥ 1`).
+    /// - If `p` (and its super-properties) has global `DataPropertyRange`s
+    ///   whose intersection with `F` has a provable finite upper bound `K`,
+    ///   then `≥n p.F ≡ ⊥` (`n > K`) and `≤n p.F ≡ ⊤` (`n ≥ K`).
+    ///
+    /// Minimum cardinality bound rewritten by global functional/finite-range
+    /// simplification. Small bounds (`< 64`) are cheap to reason about natively
+    /// and are left untouched so downstream datatype-gate and blocking-order
+    /// invariants stay identical to the unsimplified AST.
+    const MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY: i64 = 64;
+
+    /// Fast-exits with zero allocation when no cardinality restriction `>= 64` occurs.
+    pub fn simplify_global_cardinality_bounds(&mut self, simplify_functional: bool) {
+        fn scan_card(c: &Concept, any_card: &mut bool, any_dt_or_bot_filler: &mut bool) {
+            match c {
+                Concept::AtLeast(n, _, f) | Concept::AtMost(n, _, f) => {
+                    if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                        *any_card = true;
+                        if matches!(f.as_ref(), Concept::Bottom)
+                            || matches!(f.as_ref(), Concept::Name(s) if s.starts_with("__dt__"))
+                        {
+                            *any_dt_or_bot_filler = true;
+                        }
+                    }
+                    scan_card(f, any_card, any_dt_or_bot_filler);
+                }
+                Concept::Not(b) | Concept::Exists(_, b) | Concept::Forall(_, b) => {
+                    scan_card(b, any_card, any_dt_or_bot_filler);
+                }
+                Concept::And(cs) | Concept::Or(cs) => {
+                    for item in cs {
+                        scan_card(item, any_card, any_dt_or_bot_filler);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut any_card = false;
+        let mut any_dt_or_bot_filler = false;
+        for ax in &self.axioms {
+            match ax.as_ref() {
+                Axiom::SubClassOf(a, b)
+                | Axiom::EquivalentClasses(a, b)
+                | Axiom::DisjointClasses(a, b) => {
+                    scan_card(a, &mut any_card, &mut any_dt_or_bot_filler);
+                    scan_card(b, &mut any_card, &mut any_dt_or_bot_filler);
+                }
+                Axiom::ConceptAssertion(c, _) => {
+                    scan_card(c, &mut any_card, &mut any_dt_or_bot_filler);
+                }
+                Axiom::Rule(b, h) | Axiom::DataRule(b, h) => {
+                    for a in b.iter().chain(h.iter()) {
+                        if let RuleAtom::Class(c, _) = a {
+                            scan_card(c, &mut any_card, &mut any_dt_or_bot_filler);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !any_card {
+            return;
+        }
+
+        use crate::fxhash::{FxHashMap, FxHashSet};
+        let mut direct_supers: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+        let mut inverses: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+        let mut func_direct: FxHashSet<&str> = FxHashSet::default();
+        let mut inv_func_direct: FxHashSet<&str> = FxHashSet::default();
+        let mut direct_dt_ranges: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+        let mut empty_range_roles: FxHashSet<&str> = FxHashSet::default();
+
+        fn collect_global_range<'a>(
+            c: &'a Concept,
+            direct_dt_ranges: &mut FxHashMap<&'a str, Vec<&'a str>>,
+            empty_range_roles: &mut FxHashSet<&'a str>,
+        ) {
+            match c {
+                Concept::And(items) => {
+                    for item in items {
+                        collect_global_range(item, direct_dt_ranges, empty_range_roles);
+                    }
+                }
+                Concept::Forall(Role::Name(p), filler) => match filler.as_ref() {
+                    Concept::Bottom => {
+                        empty_range_roles.insert(p.as_str());
+                    }
+                    Concept::Name(dt) if dt.starts_with("__dt__") => {
+                        direct_dt_ranges
+                            .entry(p.as_str())
+                            .or_default()
+                            .push(dt.as_str());
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+
+        for ax in &self.axioms {
+            match ax.as_ref() {
+                Axiom::RoleInclusion(sub, sup) => {
+                    direct_supers
+                        .entry(sub.as_str())
+                        .or_default()
+                        .push(sup.as_str());
+                }
+                Axiom::InverseRoles(a, b) => {
+                    inverses.entry(a.as_str()).or_default().push(b.as_str());
+                    inverses.entry(b.as_str()).or_default().push(a.as_str());
+                }
+                Axiom::FunctionalRole(r) => {
+                    func_direct.insert(r.as_str());
+                }
+                Axiom::InverseFunctionalRole(r) => {
+                    inv_func_direct.insert(r.as_str());
+                }
+                Axiom::SubClassOf(Concept::Top, rhs) => {
+                    collect_global_range(rhs, &mut direct_dt_ranges, &mut empty_range_roles);
+                }
+                _ => {}
+            }
+        }
+
+        if !any_dt_or_bot_filler
+            && func_direct.is_empty()
+            && inv_func_direct.is_empty()
+            && direct_dt_ranges.is_empty()
+            && empty_range_roles.is_empty()
+        {
+            return;
+        }
+
+        fn super_closure<'s, 'c>(
+            start: &'c str,
+            direct_supers: &FxHashMap<&'s str, Vec<&'s str>>,
+        ) -> Vec<&'c str>
+        where
+            's: 'c,
+        {
+            let mut visited: FxHashSet<&'c str> = FxHashSet::default();
+            let mut stack: Vec<&'c str> = vec![start];
+            let mut out: Vec<&'c str> = Vec::new();
+            while let Some(cur) = stack.pop() {
+                if !visited.insert(cur) {
+                    continue;
+                }
+                out.push(cur);
+                if let Some(sups) = direct_supers.get(cur) {
+                    for &s in sups {
+                        if !visited.contains(s) {
+                            stack.push(s);
+                        }
+                    }
+                }
+            }
+            out
+        }
+
+        let role_is_functional = |role: &Role| -> bool {
+            if !simplify_functional {
+                return false;
+            }
+            match role {
+                Role::Name(r) => {
+                    let supers = super_closure(r.as_str(), &direct_supers);
+                    supers.iter().any(|&s| {
+                        func_direct.contains(s)
+                            || inverses
+                                .get(s)
+                                .is_some_and(|invs| invs.iter().any(|inv| inv_func_direct.contains(inv)))
+                    })
+                }
+                Role::Inverse(r) => {
+                    let supers = super_closure(r.as_str(), &direct_supers);
+                    supers.iter().any(|&s| {
+                        inv_func_direct.contains(s)
+                            || inverses
+                                .get(s)
+                                .is_some_and(|invs| invs.iter().any(|inv| func_direct.contains(inv)))
+                    })
+                }
+                Role::Universal => false,
+            }
+        };
+
+        let mut dt_cap_cache: FxHashMap<(String, Option<String>), Option<u128>> =
+            FxHashMap::default();
+        let mut range_upper_bound = |role: &Role, filler: &Concept| -> Option<u128> {
+            let Role::Name(p) = role else {
+                return None;
+            };
+            let filler_dt = match filler {
+                Concept::Name(name) if name.starts_with("__dt__") => Some(name.as_str()),
+                Concept::Bottom => return Some(0),
+                _ => None,
+            };
+            let key = (p.clone(), filler_dt.map(str::to_string));
+            if let Some(&cached) = dt_cap_cache.get(&key) {
+                return cached;
+            }
+            let supers = super_closure(p.as_str(), &direct_supers);
+            if supers.iter().any(|s| empty_range_roles.contains(s)) {
+                dt_cap_cache.insert(key, Some(0));
+                return Some(0);
+            }
+            let mut dt_names: Vec<&str> = Vec::new();
+            for s in supers {
+                if let Some(rs) = direct_dt_ranges.get(s) {
+                    dt_names.extend(rs.iter().copied());
+                }
+            }
+            if let Some(f) = filler_dt {
+                dt_names.push(f);
+            }
+            let cap = if dt_names.is_empty() {
+                None
+            } else {
+                super::datatypes::data_range_intersection_upper_bound(&dt_names)
+            };
+            dt_cap_cache.insert(key, cap);
+            cap
+        };
+
+        fn rewrite_concept(
+            c: &Concept,
+            role_is_functional: &impl Fn(&Role) -> bool,
+            range_upper_bound: &mut impl FnMut(&Role, &Concept) -> Option<u128>,
+            changed: &mut bool,
+        ) -> Concept {
+            match c {
+                Concept::Not(b) => {
+                    let nb = rewrite_concept(b, role_is_functional, range_upper_bound, changed);
+                    Concept::Not(Box::new(nb))
+                }
+                Concept::And(items) => {
+                    let mut local = false;
+                    let out: Vec<Concept> = items
+                        .iter()
+                        .map(|d| rewrite_concept(d, role_is_functional, range_upper_bound, &mut local))
+                        .collect();
+                    if local {
+                        *changed = true;
+                        mk_and(out)
+                    } else {
+                        c.clone()
+                    }
+                }
+                Concept::Or(items) => {
+                    let mut local = false;
+                    let out: Vec<Concept> = items
+                        .iter()
+                        .map(|d| rewrite_concept(d, role_is_functional, range_upper_bound, &mut local))
+                        .collect();
+                    if local {
+                        *changed = true;
+                        mk_or(out)
+                    } else {
+                        c.clone()
+                    }
+                }
+                Concept::Exists(r, f) => {
+                    let nf = rewrite_concept(f, role_is_functional, range_upper_bound, changed);
+                    Concept::Exists(r.clone(), Box::new(nf))
+                }
+                Concept::Forall(r, f) => {
+                    let nf = rewrite_concept(f, role_is_functional, range_upper_bound, changed);
+                    Concept::Forall(r.clone(), Box::new(nf))
+                }
+                Concept::AtLeast(n, r, f) => {
+                    let nf = rewrite_concept(f, role_is_functional, range_upper_bound, changed);
+                    if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                        if role_is_functional(r) {
+                            *changed = true;
+                            return Concept::Bottom;
+                        }
+                        if let Some(cap) = range_upper_bound(r, &nf) {
+                            if (*n as u128) > cap {
+                                *changed = true;
+                                return Concept::Bottom;
+                            }
+                        }
+                    }
+                    Concept::AtLeast(*n, r.clone(), Box::new(nf))
+                }
+                Concept::AtMost(n, r, f) => {
+                    let nf = rewrite_concept(f, role_is_functional, range_upper_bound, changed);
+                    if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                        if role_is_functional(r) {
+                            *changed = true;
+                            return Concept::Top;
+                        }
+                        if let Some(cap) = range_upper_bound(r, &nf) {
+                            if (*n as u128) >= cap {
+                                *changed = true;
+                                return Concept::Top;
+                            }
+                        }
+                    }
+                    Concept::AtMost(*n, r.clone(), Box::new(nf))
+                }
+                other => other.clone(),
+            }
+        }
+
+        fn rewrite_rule_atoms(
+            atoms: &[RuleAtom],
+            role_is_functional: &impl Fn(&Role) -> bool,
+            range_upper_bound: &mut impl FnMut(&Role, &Concept) -> Option<u128>,
+            changed: &mut bool,
+        ) -> Vec<RuleAtom> {
+            atoms
+                .iter()
+                .map(|a| match a {
+                    RuleAtom::Class(c, t) => RuleAtom::Class(
+                        rewrite_concept(c, role_is_functional, range_upper_bound, changed),
+                        t.clone(),
+                    ),
+                    other => other.clone(),
+                })
+                .collect()
+        }
+
+        let mut any_changed = false;
+        let mut rebuilt: Vec<Axiom> = Vec::with_capacity(self.axioms.len());
+        for ax in &self.axioms {
+            let mut ax_changed = false;
+            let next = match ax.as_ref() {
+                Axiom::SubClassOf(a, b) => Axiom::SubClassOf(
+                    rewrite_concept(a, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    rewrite_concept(b, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                ),
+                Axiom::EquivalentClasses(a, b) => Axiom::EquivalentClasses(
+                    rewrite_concept(a, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    rewrite_concept(b, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                ),
+                Axiom::DisjointClasses(a, b) => Axiom::DisjointClasses(
+                    rewrite_concept(a, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    rewrite_concept(b, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                ),
+                Axiom::ConceptAssertion(c, ind) => Axiom::ConceptAssertion(
+                    rewrite_concept(c, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    ind.clone(),
+                ),
+                Axiom::Rule(b, h) => Axiom::Rule(
+                    rewrite_rule_atoms(b, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    rewrite_rule_atoms(h, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                ),
+                Axiom::DataRule(b, h) => Axiom::DataRule(
+                    rewrite_rule_atoms(b, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                    rewrite_rule_atoms(h, &role_is_functional, &mut range_upper_bound, &mut ax_changed),
+                ),
+                other => other.clone(),
+            };
+            any_changed |= ax_changed;
+            rebuilt.push(next);
+        }
+        if any_changed {
+            self.axioms.clear();
+            self.seen.clear();
+            for ax in rebuilt {
+                self.add_new(ax);
+            }
+        }
+    }
+
     /// Every axiom, in insertion order.
     pub fn axioms_iter(&self) -> impl Iterator<Item = &Axiom> {
         self.axioms.iter().map(|axiom| axiom.as_ref())
@@ -1040,6 +1411,210 @@ impl Ontology {
             false
         });
         before - self.axioms.len()
+    }
+}
+
+/// Provably model-preserving simplification of finite-range data cardinalities
+/// over `SourceAxiomMeta` inside the symbolic-source bridge (after
+/// `ofn_to_symbolic_frontend` and `datatype_bridge_route_exact` have already
+/// run). Returns `None` with zero allocations when no cardinality simplifies.
+pub(crate) fn simplify_source_axioms_finite_data_cardinalities(
+    axioms: &[crate::json_io::SourceAxiomMeta],
+    role_supers: &[(&str, &str)],
+) -> Option<Vec<crate::json_io::SourceAxiomMeta>> {
+    use crate::fxhash::{FxHashMap, FxHashSet};
+
+    fn scan(c: &Concept, any_card: &mut bool, any_dt_filler: &mut bool) {
+        match c {
+            Concept::AtLeast(n, _, f) | Concept::AtMost(n, _, f) => {
+                if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                    *any_card = true;
+                    if matches!(f.as_ref(), Concept::Bottom)
+                        || matches!(f.as_ref(), Concept::Name(s) if s.starts_with("__dt__"))
+                    {
+                        *any_dt_filler = true;
+                    }
+                }
+                scan(f, any_card, any_dt_filler);
+            }
+            Concept::Not(b) | Concept::Exists(_, b) | Concept::Forall(_, b) => {
+                scan(b, any_card, any_dt_filler);
+            }
+            Concept::And(cs) | Concept::Or(cs) => {
+                for item in cs {
+                    scan(item, any_card, any_dt_filler);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut any_card = false;
+    let mut any_dt_filler = false;
+    for ax in axioms {
+        scan(&ax.left, &mut any_card, &mut any_dt_filler);
+        scan(&ax.right, &mut any_card, &mut any_dt_filler);
+    }
+    if !any_card {
+        return None;
+    }
+
+    let mut direct_dt_ranges: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+    let mut empty_range_roles: FxHashSet<&str> = FxHashSet::default();
+    fn collect_global_range<'a>(
+        c: &'a Concept,
+        direct_dt_ranges: &mut FxHashMap<&'a str, Vec<&'a str>>,
+        empty_range_roles: &mut FxHashSet<&'a str>,
+    ) {
+        match c {
+            Concept::And(items) => {
+                for item in items {
+                    collect_global_range(item, direct_dt_ranges, empty_range_roles);
+                }
+            }
+            Concept::Forall(Role::Name(p), filler) => match filler.as_ref() {
+                Concept::Bottom => {
+                    empty_range_roles.insert(p.as_str());
+                }
+                Concept::Name(dt) if dt.starts_with("__dt__") => {
+                    direct_dt_ranges
+                        .entry(p.as_str())
+                        .or_default()
+                        .push(dt.as_str());
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    for ax in axioms {
+        if ax.kind == crate::json_io::SourceAxiomKind::SubClass && matches!(ax.left, Concept::Top) {
+            collect_global_range(&ax.right, &mut direct_dt_ranges, &mut empty_range_roles);
+        }
+    }
+    if !any_dt_filler && direct_dt_ranges.is_empty() && empty_range_roles.is_empty() {
+        return None;
+    }
+
+    let mut direct_supers: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
+    for &(sub, sup) in role_supers {
+        direct_supers.entry(sub).or_default().push(sup);
+    }
+
+    let mut dt_cap_cache: FxHashMap<(String, Option<String>), Option<u128>> = FxHashMap::default();
+    let mut range_upper_bound = |role: &Role, filler: &Concept| -> Option<u128> {
+        let Role::Name(p) = role else {
+            return None;
+        };
+        let filler_dt = match filler {
+            Concept::Name(name) if name.starts_with("__dt__") => Some(name.as_str()),
+            Concept::Bottom => return Some(0),
+            _ => None,
+        };
+        let key = (p.clone(), filler_dt.map(str::to_string));
+        if let Some(&cached) = dt_cap_cache.get(&key) {
+            return cached;
+        }
+        let mut visited: FxHashSet<&str> = FxHashSet::default();
+        let mut stack: Vec<&str> = vec![p.as_str()];
+        let mut supers: Vec<&str> = Vec::new();
+        while let Some(cur) = stack.pop() {
+            if !visited.insert(cur) {
+                continue;
+            }
+            supers.push(cur);
+            if let Some(sups) = direct_supers.get(cur) {
+                for &s in sups {
+                    if !visited.contains(s) {
+                        stack.push(s);
+                    }
+                }
+            }
+        }
+        if supers.iter().any(|s| empty_range_roles.contains(s)) {
+            dt_cap_cache.insert(key, Some(0));
+            return Some(0);
+        }
+        let mut dt_names: Vec<&str> = Vec::new();
+        for s in supers {
+            if let Some(rs) = direct_dt_ranges.get(s) {
+                dt_names.extend(rs.iter().copied());
+            }
+        }
+        if let Some(f) = filler_dt {
+            dt_names.push(f);
+        }
+        let cap = if dt_names.is_empty() {
+            None
+        } else {
+            super::datatypes::data_range_intersection_upper_bound(&dt_names)
+        };
+        dt_cap_cache.insert(key, cap);
+        cap
+    };
+
+    fn rewrite(
+        c: &Concept,
+        range_upper_bound: &mut impl FnMut(&Role, &Concept) -> Option<u128>,
+        changed: &mut bool,
+    ) -> Concept {
+        match c {
+            Concept::Not(b) => Concept::Not(Box::new(rewrite(b, range_upper_bound, changed))),
+            Concept::And(cs) => {
+                Concept::And(cs.iter().map(|x| rewrite(x, range_upper_bound, changed)).collect())
+            }
+            Concept::Or(cs) => {
+                Concept::Or(cs.iter().map(|x| rewrite(x, range_upper_bound, changed)).collect())
+            }
+            Concept::Exists(r, f) => {
+                Concept::Exists(r.clone(), Box::new(rewrite(f, range_upper_bound, changed)))
+            }
+            Concept::Forall(r, f) => {
+                Concept::Forall(r.clone(), Box::new(rewrite(f, range_upper_bound, changed)))
+            }
+            Concept::AtLeast(n, r, f) => {
+                let nf = rewrite(f, range_upper_bound, changed);
+                if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                    if let Some(cap) = range_upper_bound(r, &nf) {
+                        if (*n as u128) > cap {
+                            *changed = true;
+                            return Concept::Bottom;
+                        }
+                    }
+                }
+                Concept::AtLeast(*n, r.clone(), Box::new(nf))
+            }
+            Concept::AtMost(n, r, f) => {
+                let nf = rewrite(f, range_upper_bound, changed);
+                if *n >= Ontology::MIN_CARDINALITY_FOR_GLOBAL_SIMPLIFY {
+                    if let Some(cap) = range_upper_bound(r, &nf) {
+                        if (*n as u128) >= cap {
+                            *changed = true;
+                            return Concept::Top;
+                        }
+                    }
+                }
+                Concept::AtMost(*n, r.clone(), Box::new(nf))
+            }
+            other => other.clone(),
+        }
+    }
+
+    let mut any_changed = false;
+    let mut out = Vec::with_capacity(axioms.len());
+    for ax in axioms {
+        let left = rewrite(&ax.left, &mut range_upper_bound, &mut any_changed);
+        let right = rewrite(&ax.right, &mut range_upper_bound, &mut any_changed);
+        out.push(crate::json_io::SourceAxiomMeta {
+            kind: ax.kind,
+            left,
+            right,
+        });
+    }
+    if any_changed {
+        Some(out)
+    } else {
+        None
     }
 }
 

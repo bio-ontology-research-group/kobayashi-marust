@@ -1900,49 +1900,191 @@ mod tests {
 // Driver (port of `normalise`)
 // ---------------------------------------------------------------------------
 
-/// Maximum effective distinct-witness count (`n` for `AtLeast(n)`, `n + 1`
-/// for `AtMost(n)`) expanded into quadratic pairwise inequality / equality
-/// clauses by the clausal frontend.  Above this limit, clausal normalization
-/// refuses cleanly (exit code 3) before allocating.  The symbolic-source
-/// bridge (`native_cardinality_only`) encodes bounds in O(1) metadata and
-/// is not subject to this clausal cap.
-pub const MAX_CLAUSAL_CARDINALITY: i64 = 512;
+/// Estimated peak process bytes per pairwise inequality clause
+/// (`Q(x) ∧ f_i(x)=f_j(x) → ⊥`) during classification (`Vec<DLClause>` +
+/// engine handoff).
+pub const CLAUSAL_BYTES_PER_INEQ_CLAUSE_CLASSIFY: u64 = 1_450;
 
-/// Maximum effective distinct-witness count expanded under the opt-in
-/// O(n log n) role-color clausal encoding (`KM_CARDINALITY_COLORS=1`).
-pub const MAX_COLORED_CLAUSAL_CARDINALITY: i64 = 4096;
+/// Estimated peak process bytes per head equality atom (`y_i = y_j`) inside a
+/// single `AtMost` / recognition clause during classification.
+pub const CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_CLASSIFY: u64 = 620;
 
-/// Maximum cumulative pairwise inequality / equality terms across all
-/// distinct cardinality restrictions expanded in one ontology in clausal
-/// mode.  Guards against stacking many restrictions just below
-/// [`MAX_CLAUSAL_CARDINALITY`].
-pub const MAX_CLAUSAL_CARDINALITY_PAIRS: u64 = 1_048_576;
+/// Estimated peak process bytes per linear witness clause during
+/// classification.
+pub const CLAUSAL_BYTES_PER_LINEAR_CLAUSE_CLASSIFY: u64 = 1_000;
 
-/// Pre-allocation guard for cardinality restrictions before NNF / clausification.
+/// Estimated peak CB-saturation state bytes per color-encoded cardinality
+/// clause (`KM_CARDINALITY_COLORS=1`) during classification (keeps `n <= 12k`
+/// within the 6.5 GiB budget while refusing `n >= 20k` before CB saturation
+/// explodes in time and memory).
+pub const CLAUSAL_BYTES_PER_COLOR_CLAUSE_CLASSIFY: u64 = 25_000;
+
+/// Estimated peak process bytes per pairwise inequality clause in standalone
+/// `km ofn` (streaming clause dump without an in-process reasoning engine).
+pub const CLAUSAL_BYTES_PER_INEQ_CLAUSE_OFN: u64 = 560;
+
+/// Estimated peak process bytes per head equality atom in standalone `km ofn`.
+pub const CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_OFN: u64 = 320;
+
+/// Estimated peak process bytes per linear witness or role-color clause in
+/// standalone `km ofn`.
+pub const CLAUSAL_BYTES_PER_LINEAR_CLAUSE_OFN: u64 = 560;
+
+/// Exact count of unordered pairs `m * (m - 1) / 2`, saturating at `u64::MAX`.
+#[inline]
+fn saturating_pairs(m: u64) -> u64 {
+    if m < 2 {
+        return 0;
+    }
+    let p = (u128::from(m) * u128::from(m - 1)) / 2;
+    p.min(u128::from(u64::MAX)) as u64
+}
+
+/// Exact clause/atom counts and estimated memory cost (in bytes) of expanding
+/// one distinct normalized cardinality restriction in clausal mode.
+#[allow(clippy::too_many_arguments)]
+pub fn estimate_clausal_cardinality_cost(
+    is_atmost: bool,
+    bound: i64,
+    seen_pos: bool,
+    seen_neg: bool,
+    has_shared_complement: bool,
+    color_cardinality: bool,
+    for_classifier: bool,
+) -> (u64, u64, u64, u64) {
+    let eff: u64 = if is_atmost {
+        (bound as u64).saturating_add(1)
+    } else {
+        bound as u64
+    };
+    if eff < 2 {
+        return (0, 0, 0, 0);
+    }
+    let need_recognition = seen_neg || !seen_pos;
+    let mut ineq_clauses: u64 = 0;
+    let mut head_eq_atoms: u64 = 0;
+    let mut linear_clauses: u64 = 0;
+
+    if color_cardinality {
+        let color_min_clauses = |n: u64| -> u64 {
+            let witnesses = n.saturating_mul(2);
+            let distinct = if n <= 7 {
+                saturating_pairs(n)
+            } else {
+                let bits = u64::from(u64::BITS - (n - 1).leading_zeros());
+                bits.saturating_mul(n.saturating_add(1))
+            };
+            witnesses.saturating_add(distinct)
+        };
+        if !is_atmost {
+            // `AtLeast(n)` with `color_cardinality` (`n > 2` uses color_minimum_distinctness).
+            if eff > 2 {
+                linear_clauses = linear_clauses.saturating_add(color_min_clauses(eff));
+            } else {
+                ineq_clauses = ineq_clauses.saturating_add(saturating_pairs(eff));
+                linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+            }
+            if need_recognition {
+                if eff > 2 {
+                    // `color_maximum(n - 1)`: `n - 1` bucket clauses + 1 disjunction with `n - 1` heads.
+                    linear_clauses = linear_clauses.saturating_add(eff);
+                    head_eq_atoms = head_eq_atoms.saturating_add(eff - 1);
+                } else {
+                    head_eq_atoms = head_eq_atoms.saturating_add(saturating_pairs(eff));
+                    linear_clauses = linear_clauses.saturating_add(1);
+                }
+            }
+        } else {
+            // `AtMost(n)` with `color_cardinality`: `color_maximum(n)` emits `n + 1` clauses.
+            let n = bound as u64;
+            linear_clauses = linear_clauses.saturating_add(n.saturating_add(1));
+            if n >= 2 {
+                head_eq_atoms = head_eq_atoms.saturating_add(n);
+            }
+            if need_recognition && !has_shared_complement {
+                if eff > 2 {
+                    linear_clauses = linear_clauses.saturating_add(color_min_clauses(eff));
+                } else {
+                    ineq_clauses = ineq_clauses.saturating_add(saturating_pairs(eff));
+                    linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+                }
+            }
+        }
+    } else if !is_atmost {
+        // `AtLeast(n)`: definition emits `n*(n-1)/2` pairwise inequality clauses + `2*n` witnesses.
+        let p = saturating_pairs(eff);
+        ineq_clauses = ineq_clauses.saturating_add(p);
+        linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+        if need_recognition {
+            // Recognition emits 1 clause with `n*(n-1)/2` head equality atoms.
+            head_eq_atoms = head_eq_atoms.saturating_add(p);
+            linear_clauses = linear_clauses.saturating_add(1);
+        }
+    } else {
+        // `AtMost(n)`: definition emits 1 clause with `(n+1)*n/2` head equality atoms.
+        let p = saturating_pairs(eff);
+        head_eq_atoms = head_eq_atoms.saturating_add(p);
+        linear_clauses = linear_clauses.saturating_add(1);
+        if need_recognition && !has_shared_complement {
+            // Recognition proxy `NQ ≡ ≥(n+1)` emits `(n+1)*n/2` pairwise inequality clauses + `2*(n+1)` witnesses.
+            ineq_clauses = ineq_clauses.saturating_add(p);
+            linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+        }
+    }
+
+    let (b_ineq, b_eq, b_lin) = if for_classifier {
+        (
+            CLAUSAL_BYTES_PER_INEQ_CLAUSE_CLASSIFY,
+            CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_CLASSIFY,
+            if color_cardinality {
+                CLAUSAL_BYTES_PER_COLOR_CLAUSE_CLASSIFY
+            } else {
+                CLAUSAL_BYTES_PER_LINEAR_CLAUSE_CLASSIFY
+            },
+        )
+    } else {
+        (
+            CLAUSAL_BYTES_PER_INEQ_CLAUSE_OFN,
+            CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_OFN,
+            CLAUSAL_BYTES_PER_LINEAR_CLAUSE_OFN,
+        )
+    };
+    let estimated_bytes = ineq_clauses
+        .saturating_mul(b_ineq)
+        .saturating_add(head_eq_atoms.saturating_mul(b_eq))
+        .saturating_add(linear_clauses.saturating_mul(b_lin));
+    (ineq_clauses, head_eq_atoms, linear_clauses, estimated_bytes)
+}
+
+/// Pre-allocation cost-based guard for cardinality restrictions before NNF /
+/// clausification.
 ///
+/// Computes the exact number of inequality clauses, head equality atoms, linear
+/// witness/color clauses, and estimated memory bytes that clausal expansion
+/// will allocate, and refuses cleanly (exit code 3) before allocating if the
+/// estimate exceeds `budget_bytes` (or if a symbolic bound exceeds `u32::MAX`).
 /// Covers object and data min/max/exact cardinalities, qualified and
 /// unqualified, positive, negative, complemented, and nested occurrences in
-/// both the TBox and ABox.  Returns `Err(message)` naming the offending
-/// cardinality and the limit before any quadratic allocation happens.
-pub fn check_cardinality_limits(
+/// both the TBox and ABox.
+pub fn check_cardinality_budget(
     ontology: &Ontology,
     native_cardinality_only: bool,
     card: bool,
     color_cardinality: bool,
+    for_classifier: bool,
+    budget_bytes: u64,
 ) -> Result<(), String> {
     let clausal = !native_cardinality_only || !card;
-    let clausal_limit = if color_cardinality {
-        MAX_COLORED_CLAUSAL_CARDINALITY
-    } else {
-        MAX_CLAUSAL_CARDINALITY
-    };
     let symbolic_limit = i64::from(u32::MAX);
+    let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
 
     // Lazily populated only when an ontology contains a cardinality with
     // effective witness count >= 2 in clausal mode (zero heap allocation on
     // EL/Horn/small-cardinality ontologies).
-    // Key: (is_atmost, bound, role, filler); value: (seen_pos, seen_neg).
-    let mut seen: Option<FxHashMap<(bool, i64, &Role, &Concept), (bool, bool)>> = None;
+    // Key: (is_atmost, bound, role, filler);
+    // Value: (seen_pos, seen_neg, construct_label, reported_bound).
+    type SeenMap<'a> = FxHashMap<(bool, i64, &'a Role, &'a Concept), (bool, bool, &'static str, i64)>;
+    let mut seen: Option<SeenMap<'_>> = None;
 
     #[allow(clippy::too_many_arguments)]
     fn walk<'a>(
@@ -1952,9 +2094,10 @@ pub fn check_cardinality_limits(
         pos_pol: bool,
         clausal: bool,
         card: bool,
-        clausal_limit: i64,
         symbolic_limit: i64,
-        seen: &mut Option<FxHashMap<(bool, i64, &'a Role, &'a Concept), (bool, bool)>>,
+        budget_bytes: u64,
+        budget_mib: u64,
+        seen: &mut Option<SeenMap<'a>>,
     ) -> Result<(), String> {
         match c {
             Concept::Name(_)
@@ -1969,8 +2112,9 @@ pub fn check_cardinality_limits(
                 pos_pol,
                 clausal,
                 card,
-                clausal_limit,
                 symbolic_limit,
+                budget_bytes,
+                budget_mib,
                 seen,
             ),
             Concept::And(cs) | Concept::Or(cs) => {
@@ -1982,8 +2126,9 @@ pub fn check_cardinality_limits(
                         pos_pol,
                         clausal,
                         card,
-                        clausal_limit,
                         symbolic_limit,
+                        budget_bytes,
+                        budget_mib,
                         seen,
                     )?;
                 }
@@ -1996,8 +2141,9 @@ pub fn check_cardinality_limits(
                 pos_pol,
                 clausal,
                 card,
-                clausal_limit,
                 symbolic_limit,
+                budget_bytes,
+                budget_mib,
                 seen,
             ),
             Concept::AtLeast(n, r, f) => {
@@ -2008,30 +2154,19 @@ pub fn check_cardinality_limits(
                     // `nnf_not(AtLeast(0, r, f))` simplifies directly to `Bottom`.
                     return Ok(());
                 }
-                let (is_atmost, bound, eff) = if negated {
+                let (is_atmost, bound, eff, label) = if negated {
                     // `Not(AtLeast(n, r, f))` => `AtMost(n - 1, r, nnf(f))`,
                     // which requires `(n - 1) + 1 = n` distinct witnesses.
-                    (true, *n - 1, *n)
+                    (true, *n - 1, *n, "negated min cardinality")
                 } else {
-                    (false, *n, *n)
+                    (false, *n, *n, "min cardinality")
                 };
                 if clausal {
-                    if eff > clausal_limit {
-                        return if negated {
-                            Err(format!(
-                                "cardinality {n} (from negated min cardinality {n}) exceeds the clausal expansion limit of {clausal_limit}"
-                            ))
-                        } else {
-                            Err(format!(
-                                "cardinality {n} exceeds the clausal expansion limit of {clausal_limit}"
-                            ))
-                        };
-                    }
                     if eff >= 2 {
                         let map = seen.get_or_insert_with(FxHashMap::default);
                         let entry = map
                             .entry((is_atmost, bound, r, f.as_ref()))
-                            .or_insert((false, false));
+                            .or_insert((false, false, label, *n));
                         entry.0 |= pos_pol;
                         entry.1 |= neg_pol;
                     }
@@ -2039,7 +2174,7 @@ pub fn check_cardinality_limits(
                     && (bound > symbolic_limit || (is_atmost && neg_pol && eff > symbolic_limit))
                 {
                     return Err(format!(
-                        "cardinality {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
+                        "{label} {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
                     ));
                 }
                 // `nnf` / `nnf_not` keep the filler unnegated; `mark_polarity`
@@ -2051,8 +2186,9 @@ pub fn check_cardinality_limits(
                     true,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     seen,
                 )
             }
@@ -2061,38 +2197,28 @@ pub fn check_cardinality_limits(
                     return Err(format!("invalid negative cardinality {n}"));
                 }
                 let Some(eff) = n.checked_add(1) else {
-                    let limit = if clausal {
-                        clausal_limit
+                    return if clausal {
+                        Err(format!(
+                            "clausal expansion of max cardinality {n} overflows witness count and exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+                        ))
                     } else {
-                        symbolic_limit
+                        Err(format!(
+                            "max cardinality {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
+                        ))
                     };
-                    return Err(format!(
-                        "max cardinality {n} exceeds the cardinality limit of {limit}"
-                    ));
                 };
-                let (is_atmost, bound) = if negated {
+                let (is_atmost, bound, label) = if negated {
                     // `Not(AtMost(n, r, f))` => `AtLeast(n + 1, r, nnf(f))`.
-                    (false, eff)
+                    (false, eff, "negated max cardinality")
                 } else {
-                    (true, *n)
+                    (true, *n, "max cardinality")
                 };
                 if clausal {
-                    if eff > clausal_limit {
-                        return if negated {
-                            Err(format!(
-                                "cardinality {eff} (from negated max cardinality {n}) exceeds the clausal expansion limit of {clausal_limit}"
-                            ))
-                        } else {
-                            Err(format!(
-                                "max cardinality {n} (requiring {eff} distinct witnesses) exceeds the clausal expansion limit of {clausal_limit}"
-                            ))
-                        };
-                    }
                     if eff >= 2 {
                         let map = seen.get_or_insert_with(FxHashMap::default);
                         let entry = map
                             .entry((is_atmost, bound, r, f.as_ref()))
-                            .or_insert((false, false));
+                            .or_insert((false, false, label, *n));
                         entry.0 |= pos_pol;
                         entry.1 |= neg_pol;
                     }
@@ -2102,7 +2228,7 @@ pub fn check_cardinality_limits(
                     let need_eff = negated || neg_pol;
                     if bound > symbolic_limit || (need_eff && eff > symbolic_limit) {
                         return Err(format!(
-                            "max cardinality {n} (requiring {eff} distinct witnesses) exceeds the symbolic cardinality limit of {symbolic_limit}"
+                            "{label} {n} (requiring {eff} distinct witnesses) exceeds the symbolic cardinality limit of {symbolic_limit}"
                         ));
                     }
                 }
@@ -2113,8 +2239,9 @@ pub fn check_cardinality_limits(
                     true,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     seen,
                 )
             }
@@ -2131,8 +2258,9 @@ pub fn check_cardinality_limits(
                     false,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
                 walk(
@@ -2142,8 +2270,9 @@ pub fn check_cardinality_limits(
                     true,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
             }
@@ -2155,8 +2284,9 @@ pub fn check_cardinality_limits(
                     true,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
                 walk(
@@ -2166,8 +2296,9 @@ pub fn check_cardinality_limits(
                     true,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
             }
@@ -2179,8 +2310,9 @@ pub fn check_cardinality_limits(
                     false,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
                 walk(
@@ -2190,8 +2322,9 @@ pub fn check_cardinality_limits(
                     false,
                     clausal,
                     card,
-                    clausal_limit,
                     symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
                     &mut seen,
                 )?;
             }
@@ -2209,34 +2342,60 @@ pub fn check_cardinality_limits(
                 true,
                 clausal,
                 card,
-                clausal_limit,
                 symbolic_limit,
+                budget_bytes,
+                budget_mib,
                 &mut seen,
             )?;
         }
     }
 
     if let Some(map) = seen {
-        let mut total_budget: u64 = 0;
-        let mut max_eff: i64 = 0;
-        for ((is_atmost, bound, _, _), (seen_pos, seen_neg)) in map {
-            let eff = if is_atmost { bound + 1 } else { bound };
-            max_eff = max_eff.max(eff);
-            let cost = if color_cardinality {
-                let u = eff as u64;
-                let bits = u64::from(u64::BITS - (u - 1).leading_zeros());
-                u.saturating_mul(bits + 2)
-            } else {
-                let u = eff as u64;
-                u.saturating_mul(u - 1) / 2
-            };
-            total_budget = total_budget.saturating_add(cost);
-            if seen_neg || !seen_pos {
-                total_budget = total_budget.saturating_add(cost);
+        let mut total_ineq: u64 = 0;
+        let mut total_eq: u64 = 0;
+        let mut total_lin: u64 = 0;
+        let mut total_bytes: u64 = 0;
+        let mut worst: Option<(&'static str, i64, u64, u64, u64, u64)> = None;
+
+        for (&(is_atmost, bound, role, filler), &(seen_pos, seen_neg, label, reported_n)) in &map {
+            // When `AtMost(n)` needs recognition (`NQ ≡ ≥(n+1)`), `Clausifier`
+            // (`share_equal_restrictions = true`) shares one definer if
+            // `AtLeast(n + 1, role, filler)` is also present.
+            let has_shared_complement = is_atmost
+                && bound
+                    .checked_add(1)
+                    .is_some_and(|eff| map.contains_key(&(false, eff, role, filler)));
+            let (ineq, eq, lin, est_bytes) = estimate_clausal_cardinality_cost(
+                is_atmost,
+                bound,
+                seen_pos,
+                seen_neg,
+                has_shared_complement,
+                color_cardinality,
+                for_classifier,
+            );
+            total_ineq = total_ineq.saturating_add(ineq);
+            total_eq = total_eq.saturating_add(eq);
+            total_lin = total_lin.saturating_add(lin);
+            total_bytes = total_bytes.saturating_add(est_bytes);
+            if worst.map_or(true, |(_, prev_n, _, _, _, prev_b)| {
+                (est_bytes, reported_n) > (prev_b, prev_n)
+            }) {
+                worst = Some((label, reported_n, ineq, eq, lin, est_bytes));
             }
-            if total_budget > MAX_CLAUSAL_CARDINALITY_PAIRS {
+        }
+
+        if let Some((label, n, ineq, eq, lin, est_bytes)) = worst {
+            if est_bytes > budget_bytes {
+                let est_mib = crate::mem::bytes_to_mib_ceil(est_bytes);
                 return Err(format!(
-                    "cumulative clausal cardinality expansion ({total_budget} pairwise terms, max cardinality {max_eff}) exceeds the clausal limit of {MAX_CLAUSAL_CARDINALITY_PAIRS} pairs (per-restriction limit {clausal_limit})"
+                    "clausal expansion of {label} {n} ({ineq} inequality clauses, {eq} head equality atoms, {lin} linear clauses; estimated {est_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+                ));
+            }
+            if total_bytes > budget_bytes {
+                let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
+                return Err(format!(
+                    "cumulative clausal expansion of cardinality restrictions (largest: {label} {n}; total {total_ineq} inequality clauses, {total_eq} head equality atoms, {total_lin} linear clauses; estimated {total_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
                 ));
             }
         }
@@ -2259,7 +2418,8 @@ pub fn normalise_symbolic_cardinality(
     if std::env::var_os("KM_NO_HT_CARD").is_some() {
         return Err("symbolic cardinality requires native bound metadata".into());
     }
-    check_cardinality_limits(ontology, true, true, false)?;
+    let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+    check_cardinality_budget(ontology, true, true, false, true, budget_bytes)?;
     let output = normalise_with_native_cardinality(ontology, true);
     if !output.2.native_cardinalities_match_provenance() {
         return Err("symbolic cardinality metadata does not match definer provenance".into());
@@ -2267,16 +2427,34 @@ pub fn normalise_symbolic_cardinality(
     Ok(output)
 }
 
-/// Guarded entry point for frontend normalization: refuses before allocating
-/// when clausal expansion would exceed [`MAX_CLAUSAL_CARDINALITY`] (or
-/// [`MAX_CLAUSAL_CARDINALITY_PAIRS`]).
+/// Guarded entry point for frontend normalization: estimates real clausal
+/// expansion memory cost and refuses cleanly before allocating when the
+/// estimate exceeds [`crate::mem::expansion_memory_budget_bytes`].
 pub fn try_normalise_with_native_cardinality(
     ontology: &Ontology,
     native_cardinality_only: bool,
 ) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
+    try_normalise_with_native_cardinality_for(ontology, native_cardinality_only, true)
+}
+
+/// Guarded entry point distinguishing in-process classification (`for_classifier
+/// = true`) from standalone `km ofn` clause dumps (`for_classifier = false`).
+pub fn try_normalise_with_native_cardinality_for(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+    for_classifier: bool,
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
     let card = std::env::var_os("KM_NO_HT_CARD").is_none();
     let color_cardinality = std::env::var_os("KM_CARDINALITY_COLORS").is_some();
-    check_cardinality_limits(ontology, native_cardinality_only, card, color_cardinality)?;
+    let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+    check_cardinality_budget(
+        ontology,
+        native_cardinality_only,
+        card,
+        color_cardinality,
+        for_classifier,
+        budget_bytes,
+    )?;
     Ok(normalise_with_native_cardinality(
         ontology,
         native_cardinality_only,

@@ -9808,8 +9808,38 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
             .enumerate()
             .map(|(i, name)| (name.as_str(), i))
             .collect();
-        let source_axioms: &[crate::json_io::SourceAxiomMeta] =
+        let raw_source_axioms: &[crate::json_io::SourceAxiomMeta] =
             precomputed.axioms.as_deref().unwrap_or(&tin.source_axioms);
+        let simplified_source_axioms = {
+            let role_supers: Vec<(&str, &str)> = tin
+                .clauses
+                .iter()
+                .filter_map(|cl| match (cl.body.as_slice(), cl.head.as_slice()) {
+                    (
+                        [HAtom::Role {
+                            r: sub,
+                            s: bs,
+                            t: bt,
+                        }],
+                        [HAtom::Role {
+                            r: sup,
+                            s: hs,
+                            t: ht,
+                        }],
+                    ) if bs == hs && bt == ht && sub != sup => Some((
+                        tin.roles.get(*sub)?.as_str(),
+                        tin.roles.get(*sup)?.as_str(),
+                    )),
+                    _ => None,
+                })
+                .collect();
+            crate::frontend::syntax::simplify_source_axioms_finite_data_cardinalities(
+                raw_source_axioms,
+                &role_supers,
+            )
+        };
+        let source_axioms: &[crate::json_io::SourceAxiomMeta] =
+            simplified_source_axioms.as_deref().unwrap_or(raw_source_axioms);
         let mut concept_cache = HashMap::default();
         let mut direct = 0usize;
         let mut role_links = 0usize;
@@ -21497,6 +21527,15 @@ pub(crate) fn take_bridge_defer_reason() -> Option<String> {
     BRIDGE_DEFER_REASON.with(|slot| slot.borrow_mut().take())
 }
 
+/// Whether this thread currently holds a cardinality budget defer reason.
+pub(crate) fn has_cardinality_defer_reason() -> bool {
+    BRIDGE_DEFER_REASON.with(|slot| {
+        slot.borrow()
+            .as_deref()
+            .is_some_and(|s| s.starts_with("cardinality "))
+    })
+}
+
 fn bridge_input_guard(tin: &TInput) -> bool {
     let admitted = !has_unhandled_inverse_negative_existential_mirror(tin);
     if !admitted {
@@ -21707,25 +21746,53 @@ fn bridged_classify_opts_with_trigger_absorption_workers(
             shards[index % subject_workers].push(query);
         }
         let parent_synth = crate::frontend::synthetic::current();
-        let pieces: Vec<Option<BridgedClassification>> = shards
+        let pieces: Vec<(Option<BridgedClassification>, Option<String>)> = shards
             .par_iter()
             .map(|queries| {
+                let _ = take_bridge_defer_reason();
                 let _synth = crate::frontend::synthetic::enter_exact(parent_synth.clone());
-                bridged_classify_opts_with_trigger_absorption_inner(
+                let piece = bridged_classify_opts_with_trigger_absorption_inner(
                     tin,
                     use_saturation,
                     use_satcache,
                     trigger_absorb,
                     Some(queries.as_slice()),
-                )
+                );
+                let reason = take_bridge_defer_reason();
+                (piece, reason)
             })
             .collect();
+        if pieces.iter().any(|(piece, _)| piece.is_none()) {
+            let best_reason = pieces
+                .iter()
+                .filter_map(|(piece, reason)| {
+                    if piece.is_none() {
+                        reason.as_deref()
+                    } else {
+                        None
+                    }
+                })
+                .find(|r| r.starts_with("cardinality "))
+                .or_else(|| {
+                    pieces.iter().find_map(|(piece, reason)| {
+                        if piece.is_none() {
+                            reason.as_deref()
+                        } else {
+                            None
+                        }
+                    })
+                });
+            if let Some(reason) = best_reason {
+                note_bridge_defer(reason.to_string());
+            }
+            return None;
+        }
         let mut merged = BridgedClassification {
             consistent: true,
             unsatisfiable: Vec::new(),
             subsumptions: Vec::new(),
         };
-        for piece in pieces {
+        for (piece, _) in pieces {
             let piece = piece?;
             if !piece.consistent {
                 return Some(piece);
@@ -24162,7 +24229,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             algo.stop_on_unknown_empty_alternative_witness = false;
             algo.stop_on_nonroot_empty_alternative_witness = false;
             algo.empty_alternative_witness_requests.clear();
-            if readoff.is_none() && algo.completeness_poisoned && cow_confirm {
+            if readoff.is_none()
+                && algo.completeness_poisoned
+                && cow_confirm
+                && !has_cardinality_defer_reason()
+            {
                 // Plain search untrusted (an unrestored advance phantomized
                 // nodes) — the poison deferred the read-off. Escalate to COW.
                 if progress {
@@ -24340,7 +24411,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             renew(algo, ctx, false)?;
             let mut id2: i64 = probe_start_id;
             let mut v = bridged_unsat(algo, ctx, &bridged, &mut id2, &[(bridged.named[s], false)]);
-            if v.is_none() && algo.completeness_poisoned && cow_confirm {
+            if v.is_none()
+                && algo.completeness_poisoned
+                && cow_confirm
+                && !has_cardinality_defer_reason()
+            {
                 renew(algo, ctx, true)?;
                 let mut id_cow: i64 = probe_start_id;
                 v = bridged_unsat(
@@ -24885,7 +24960,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             algo.empty_alternative_witness_requests.clear();
             (v, parked_before, model_root)
             };
-            if v.is_none() && algo.completeness_poisoned && cow_confirm {
+            if v.is_none()
+                && algo.completeness_poisoned
+                && cow_confirm
+                && !has_cardinality_defer_reason()
+            {
                 // plain verdict untrusted — confirm under COW epochs
                 renew(algo, ctx, true)?;
                 let mut id_cow: i64 = probe_start_id;

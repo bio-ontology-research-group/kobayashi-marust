@@ -503,7 +503,7 @@ pub(crate) fn cls(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFr
                 Box::new(cls(reg, arg(args, 1)?)?),
             )),
             "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
-                let n = parse_cardinality_bound(args)?;
+                let n = parse_cardinality_bound(head, args)?;
                 let r = role_cls(reg, arg(args, 1)?)?;
                 let filler = if args.len() > 2 {
                     cls(reg, arg(args, 2)?)?
@@ -559,7 +559,7 @@ pub(crate) fn cls(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFr
                 ))
             }
             "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
-                let n = parse_cardinality_bound(args)?;
+                let n = parse_cardinality_bound(head, args)?;
                 let r = Role::Name(reg.short(arg(args, 1)?.as_atom().unwrap_or("")));
                 // Unqualified data cardinalities count ALL successors: the old
                 // `__dt__val` filler only counted nodes carrying that one
@@ -595,17 +595,19 @@ pub(crate) fn cls(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFr
 }
 
 /// Parse a cardinality argument as `i64`.  Non-negative integers exceeding
-/// `i64::MAX` are refused cleanly naming both the cardinality and the limit.
-fn parse_cardinality_bound(args: &[Node<'_>]) -> Result<i64, OutOfFragment> {
+/// `i64::MAX` are refused cleanly naming the construct, its size, and the
+/// symbolic/memory budget.
+fn parse_cardinality_bound(head: &str, args: &[Node<'_>]) -> Result<i64, OutOfFragment> {
     let raw = arg(args, 0)?
         .as_atom()
         .ok_or_else(|| OutOfFragment(format!("bad cardinality: {:?}", args.first())))?;
     match raw.parse::<i64>() {
         Ok(n) => Ok(n),
         Err(_) if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit()) => {
+            let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+            let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
             Err(OutOfFragment(format!(
-                "cardinality {raw} exceeds the clausal expansion limit of {} (and symbolic limit {})",
-                super::normalise::MAX_CLAUSAL_CARDINALITY,
+                "{head} cardinality {raw} exceeds the symbolic cardinality limit of {} and memory budget of {budget_mib} MiB ({budget_bytes} bytes)",
                 u32::MAX,
             )))
         }

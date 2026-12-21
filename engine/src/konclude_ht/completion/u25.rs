@@ -751,6 +751,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // The reuse alternative merges, links and distinguishes across nodes; only an
         // epoch rollback can undo that, so this branch point ALWAYS owns an epoch
         // (the at-most merge precedent).
+        if !self.branch_epoch_within_budget(calc_alg_context) {
+            return false;
+        }
         calc_alg_context.push_branch_epoch();
         self.record_or_branch_open(*indi_proc_node, calc_alg_context);
         self.or_branch_stack.push(OrBranchPoint {
