@@ -2,6 +2,111 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-21
+
+This release classifies more BioPortal ontologies than Konclude, corrects
+two kinds of wrong answer of 2.1.0, and compares KM with Sabrina 1.4.11.
+All runs use `km classify --lenient --unknown-datatypes=free`, 30 minutes,
+64 GB and one thread.
+
+| | OBO (213) | BioPortal (1,239) |
+|---|---|---|
+| Classified by KM 2.1.1 | 200 | 1,213 |
+| Classified by KM 2.1.0 | 200 | 1,196 |
+| Classified by Konclude 0.7.0 | 194 | 1,201 |
+| Classified by Sabrina 1.4.11 | 139 | 1,078 |
+| KM at least as fast as Konclude, of those both classify | 113 of 194 | 832 of 1,195 |
+| Same answer as Konclude, of those both classify | 192 of 194 | 1,143 of 1,195 |
+
+No ontology that 2.1.0 classifies is lost, and no answer of 2.1.0 on the
+1,452 OBO and BioPortal ontologies changed. Newly classified on
+BioPortal: ADHER_INTCARE_EN, ADHER_INTCARE_SP, AIDENTIFYAGE, BCGO, BERO,
+BHO, CDMONTO, CRENO, DRMO, HDMPONTO, INBANCIDO, NIO, OCE, OM, PGHDPROV,
+SSBD and TAON. Konclude classifies six that KM does not (BIPON, GEO,
+GS1GDSN, OF, ONSTR, SITBAC); KM classifies 18 that Konclude does not. On
+the 1,708 ontologies of the ORE pool KM classifies 1,696 (2.1.0: 1,694;
+`ore_ont_1123` and `ore_ont_3794` are back), and all 480 random
+ontologies, with identical answers.
+
+Most ontologies take less than 0.1 s, so the count "at least as fast as
+Konclude" moves with the load of the cluster: a second run of the same
+binary gave 116 of 194 and 858 of 1,195 (2.1.0: 120 of 194 and 856 of
+1,180). Timed side by side on a reserved node, 31 large ontologies take
+between 0.69 and 1.03 times the time of 2.1.0.
+
+The differences from Konclude's answers come from input outside OWL 2 DL,
+which tolerant input ignores with a warning (OBO: AGRO, LABO; BioPortal:
+49 ontologies, BERO new among them: one `ObjectMinCardinality` on a
+non-simple property), from one class of CHEMROF (see Known limits of
+2.1.0), and from BCGO and SSBD, where Konclude's answer does not follow from
+the OWL 2 semantics (on BCGO, KM agrees with FaCT++ and JFact; for SSBD
+a five-axiom example shows the difference).
+
+**Sabrina 1.4.11**, run with one worker under the same limits (it is
+designed for 16), classifies 139 OBO and 1,078 BioPortal ontologies; KM
+classifies every one of them. KM is at least as fast on 121 of the 139
+and on 872 of the 1,078 (second run: 126 and 916). The answers are equal
+on all 139 OBO ontologies and on 1,041 of the 1,078 BioPortal ontologies.
+All 37 differences were traced to axioms outside OWL 2 DL that KM ignores
+with a warning and Sabrina uses.
+
+### Added
+
+- **Datatype restrictions that partly overlap.** Universal restrictions
+  over data ranges that share some but not all values (for example an
+  integer interval and an enumeration) are decided exactly
+  (ADHER_INTCARE_EN, ADHER_INTCARE_SP, BHO).
+- **Number restrictions on data properties.** Large `DataMinCardinality`
+  and `DataMaxCardinality` bounds are checked against the exact number of
+  values of the data range instead of being expanded, isolated data
+  cardinalities are rewritten to threshold classes, and integer bounds
+  and `DataOneOf` enumerations are tightened exactly (CRENO, TAON,
+  CDMONTO, NIO, OCE).
+- **Unknown datatypes as free values** (`--unknown-datatypes=free`):
+  literals typed `rdfs:Literal`, Boolean combinations of unknown
+  datatypes that occur nowhere else, and fillers already implied by the
+  range of the property are handled (PGHDPROV, HDMPONTO, AIDENTIFYAGE).
+- **Nominals in large ontologies.** Classes below a named individual that
+  have no subclasses are classified in one run, and saturation continues
+  when a general axiom on `owl:Thing` is present (BERO, 5.9 million
+  axioms, about 13 to 18 minutes; OM, DRMO, INBANCIDO).
+- **Property that is both reflexive and asymmetric, irreflexive or
+  empty.** Such an ontology has no model; KM reports the inconsistency
+  directly.
+
+### Fixed
+
+- **False inconsistency and false unsatisfiable classes** (2.1.0): a
+  strict OWL 2 DL ontology that combines a datatype restriction on a
+  data property (`DataMaxCardinality`, `DataAllValuesFrom`, also through
+  a sub-property), a class limited to named individuals and a second
+  data property could be reported inconsistent, or a satisfiable class
+  reported unsatisfiable. The same check now also covers reflexive
+  properties.
+- **Missing subsumptions after two classes were merged** (2.1.0): in the
+  EL procedure, a class whose existential restriction pointed to a node
+  that was merged later could lose subclass relations that follow from
+  it.
+- **Two ORE ontologies that 2.0.2 classified and 2.1.0 did not**
+  (`ore_ont_1123`, `ore_ont_3794`) are classified again; `ore_ont_1123`
+  is inconsistent, as HermiT, JFact and Konclude confirm.
+- **Named individual with internal number 0** could be confused with an
+  anonymous node in checks that run a second, separate model search.
+- **Integer bounds near the limits of 128-bit arithmetic** are parsed
+  over the full range or refused, instead of failing on the smallest
+  value.
+
+### Known limits
+
+- The same 13 of the 213 OBO ontologies as in 2.1.0 are not classified,
+  and 26 of the 1,239 BioPortal ontologies.
+- A number restriction with a bound above about 10,000 that KM has to
+  expand, or a `DifferentIndividuals`, `DisjointClasses`, `DisjointUnion`
+  or `DataOneOf` axiom with several thousand operands, can use all
+  available memory and abort. No wrong answer results. This is unchanged
+  from 2.1.0.
+- The other known limits of 2.1.0 still apply.
+
 ## [2.1.0] - 2026-12-19
 
 This release corrects wrong answers of 2.0.2 and earlier, answers two
