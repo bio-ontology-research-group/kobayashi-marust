@@ -235,7 +235,9 @@ fn nnf_not(b: &Concept) -> Concept {
                 Concept::AtMost(n - 1, r.clone(), Box::new(nnf(f)))
             }
         }
-        Concept::AtMost(n, r, f) => Concept::AtLeast(n + 1, r.clone(), Box::new(nnf(f))),
+        Concept::AtMost(n, r, f) => {
+            Concept::AtLeast(n.saturating_add(1), r.clone(), Box::new(nnf(f)))
+        }
         Concept::HasSelf(_) => Concept::Not(Box::new(b.clone())),
     }
 }
@@ -1898,6 +1900,350 @@ mod tests {
 // Driver (port of `normalise`)
 // ---------------------------------------------------------------------------
 
+/// Maximum effective distinct-witness count (`n` for `AtLeast(n)`, `n + 1`
+/// for `AtMost(n)`) expanded into quadratic pairwise inequality / equality
+/// clauses by the clausal frontend.  Above this limit, clausal normalization
+/// refuses cleanly (exit code 3) before allocating.  The symbolic-source
+/// bridge (`native_cardinality_only`) encodes bounds in O(1) metadata and
+/// is not subject to this clausal cap.
+pub const MAX_CLAUSAL_CARDINALITY: i64 = 512;
+
+/// Maximum effective distinct-witness count expanded under the opt-in
+/// O(n log n) role-color clausal encoding (`KM_CARDINALITY_COLORS=1`).
+pub const MAX_COLORED_CLAUSAL_CARDINALITY: i64 = 4096;
+
+/// Maximum cumulative pairwise inequality / equality terms across all
+/// distinct cardinality restrictions expanded in one ontology in clausal
+/// mode.  Guards against stacking many restrictions just below
+/// [`MAX_CLAUSAL_CARDINALITY`].
+pub const MAX_CLAUSAL_CARDINALITY_PAIRS: u64 = 1_048_576;
+
+/// Pre-allocation guard for cardinality restrictions before NNF / clausification.
+///
+/// Covers object and data min/max/exact cardinalities, qualified and
+/// unqualified, positive, negative, complemented, and nested occurrences in
+/// both the TBox and ABox.  Returns `Err(message)` naming the offending
+/// cardinality and the limit before any quadratic allocation happens.
+pub fn check_cardinality_limits(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+    card: bool,
+    color_cardinality: bool,
+) -> Result<(), String> {
+    let clausal = !native_cardinality_only || !card;
+    let clausal_limit = if color_cardinality {
+        MAX_COLORED_CLAUSAL_CARDINALITY
+    } else {
+        MAX_CLAUSAL_CARDINALITY
+    };
+    let symbolic_limit = i64::from(u32::MAX);
+
+    // Lazily populated only when an ontology contains a cardinality with
+    // effective witness count >= 2 in clausal mode (zero heap allocation on
+    // EL/Horn/small-cardinality ontologies).
+    // Key: (is_atmost, bound, role, filler); value: (seen_pos, seen_neg).
+    let mut seen: Option<FxHashMap<(bool, i64, &Role, &Concept), (bool, bool)>> = None;
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk<'a>(
+        c: &'a Concept,
+        negated: bool,
+        neg_pol: bool,
+        pos_pol: bool,
+        clausal: bool,
+        card: bool,
+        clausal_limit: i64,
+        symbolic_limit: i64,
+        seen: &mut Option<FxHashMap<(bool, i64, &'a Role, &'a Concept), (bool, bool)>>,
+    ) -> Result<(), String> {
+        match c {
+            Concept::Name(_)
+            | Concept::Top
+            | Concept::Bottom
+            | Concept::Nominal(_)
+            | Concept::HasSelf(_) => Ok(()),
+            Concept::Not(b) => walk(
+                b,
+                !negated,
+                neg_pol,
+                pos_pol,
+                clausal,
+                card,
+                clausal_limit,
+                symbolic_limit,
+                seen,
+            ),
+            Concept::And(cs) | Concept::Or(cs) => {
+                for d in cs {
+                    walk(
+                        d,
+                        negated,
+                        neg_pol,
+                        pos_pol,
+                        clausal,
+                        card,
+                        clausal_limit,
+                        symbolic_limit,
+                        seen,
+                    )?;
+                }
+                Ok(())
+            }
+            Concept::Exists(_, f) | Concept::Forall(_, f) => walk(
+                f,
+                negated,
+                neg_pol,
+                pos_pol,
+                clausal,
+                card,
+                clausal_limit,
+                symbolic_limit,
+                seen,
+            ),
+            Concept::AtLeast(n, r, f) => {
+                if *n < 0 {
+                    return Err(format!("invalid negative cardinality {n}"));
+                }
+                if negated && *n == 0 {
+                    // `nnf_not(AtLeast(0, r, f))` simplifies directly to `Bottom`.
+                    return Ok(());
+                }
+                let (is_atmost, bound, eff) = if negated {
+                    // `Not(AtLeast(n, r, f))` => `AtMost(n - 1, r, nnf(f))`,
+                    // which requires `(n - 1) + 1 = n` distinct witnesses.
+                    (true, *n - 1, *n)
+                } else {
+                    (false, *n, *n)
+                };
+                if clausal {
+                    if eff > clausal_limit {
+                        return if negated {
+                            Err(format!(
+                                "cardinality {n} (from negated min cardinality {n}) exceeds the clausal expansion limit of {clausal_limit}"
+                            ))
+                        } else {
+                            Err(format!(
+                                "cardinality {n} exceeds the clausal expansion limit of {clausal_limit}"
+                            ))
+                        };
+                    }
+                    if eff >= 2 {
+                        let map = seen.get_or_insert_with(FxHashMap::default);
+                        let entry = map
+                            .entry((is_atmost, bound, r, f.as_ref()))
+                            .or_insert((false, false));
+                        entry.0 |= pos_pol;
+                        entry.1 |= neg_pol;
+                    }
+                } else if card
+                    && (bound > symbolic_limit || (is_atmost && neg_pol && eff > symbolic_limit))
+                {
+                    return Err(format!(
+                        "cardinality {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
+                    ));
+                }
+                // `nnf` / `nnf_not` keep the filler unnegated; `mark_polarity`
+                // marks cardinality fillers with both polarities.
+                walk(
+                    f,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    seen,
+                )
+            }
+            Concept::AtMost(n, r, f) => {
+                if *n < 0 {
+                    return Err(format!("invalid negative cardinality {n}"));
+                }
+                let Some(eff) = n.checked_add(1) else {
+                    let limit = if clausal {
+                        clausal_limit
+                    } else {
+                        symbolic_limit
+                    };
+                    return Err(format!(
+                        "max cardinality {n} exceeds the cardinality limit of {limit}"
+                    ));
+                };
+                let (is_atmost, bound) = if negated {
+                    // `Not(AtMost(n, r, f))` => `AtLeast(n + 1, r, nnf(f))`.
+                    (false, eff)
+                } else {
+                    (true, *n)
+                };
+                if clausal {
+                    if eff > clausal_limit {
+                        return if negated {
+                            Err(format!(
+                                "cardinality {eff} (from negated max cardinality {n}) exceeds the clausal expansion limit of {clausal_limit}"
+                            ))
+                        } else {
+                            Err(format!(
+                                "max cardinality {n} (requiring {eff} distinct witnesses) exceeds the clausal expansion limit of {clausal_limit}"
+                            ))
+                        };
+                    }
+                    if eff >= 2 {
+                        let map = seen.get_or_insert_with(FxHashMap::default);
+                        let entry = map
+                            .entry((is_atmost, bound, r, f.as_ref()))
+                            .or_insert((false, false));
+                        entry.0 |= pos_pol;
+                        entry.1 |= neg_pol;
+                    }
+                } else if card {
+                    // Positive-only `AtMost(u32::MAX)` fits in `CardMeta.n: u32`;
+                    // negated or negative-polarity `AtMost(u32::MAX)` needs `n + 1` in `CardMeta`.
+                    let need_eff = negated || neg_pol;
+                    if bound > symbolic_limit || (need_eff && eff > symbolic_limit) {
+                        return Err(format!(
+                            "max cardinality {n} (requiring {eff} distinct witnesses) exceeds the symbolic cardinality limit of {symbolic_limit}"
+                        ));
+                    }
+                }
+                walk(
+                    f,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    seen,
+                )
+            }
+        }
+    }
+
+    for ax in ontology.tbox() {
+        match ax {
+            Axiom::SubClassOf(sub, sup) => {
+                walk(
+                    sub,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+                walk(
+                    sup,
+                    false,
+                    false,
+                    true,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+            }
+            Axiom::EquivalentClasses(l, r) => {
+                walk(
+                    l,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+                walk(
+                    r,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+            }
+            Axiom::DisjointClasses(l, r) => {
+                walk(
+                    l,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+                walk(
+                    r,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    clausal_limit,
+                    symbolic_limit,
+                    &mut seen,
+                )?;
+            }
+            _ => {}
+        }
+    }
+    for ax in ontology.abox() {
+        if let Axiom::ConceptAssertion(c, _) = ax {
+            // ABox concepts are not recorded in `atleast_pos`/`atmost_pos`, so
+            // `define()` emits both definition and recognition clauses.
+            walk(
+                c,
+                false,
+                true,
+                true,
+                clausal,
+                card,
+                clausal_limit,
+                symbolic_limit,
+                &mut seen,
+            )?;
+        }
+    }
+
+    if let Some(map) = seen {
+        let mut total_budget: u64 = 0;
+        let mut max_eff: i64 = 0;
+        for ((is_atmost, bound, _, _), (seen_pos, seen_neg)) in map {
+            let eff = if is_atmost { bound + 1 } else { bound };
+            max_eff = max_eff.max(eff);
+            let cost = if color_cardinality {
+                let u = eff as u64;
+                let bits = u64::from(u64::BITS - (u - 1).leading_zeros());
+                u.saturating_mul(bits + 2)
+            } else {
+                let u = eff as u64;
+                u.saturating_mul(u - 1) / 2
+            };
+            total_budget = total_budget.saturating_add(cost);
+            if seen_neg || !seen_pos {
+                total_budget = total_budget.saturating_add(cost);
+            }
+            if total_budget > MAX_CLAUSAL_CARDINALITY_PAIRS {
+                return Err(format!(
+                    "cumulative clausal cardinality expansion ({total_budget} pairwise terms, max cardinality {max_eff}) exceeds the clausal limit of {MAX_CLAUSAL_CARDINALITY_PAIRS} pairs (per-restriction limit {clausal_limit})"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Returns `(tbox_clauses, abox_clauses, hooks)`.
 pub fn normalise(ontology: &Ontology) -> (Vec<DLClause>, Vec<DLClause>, GroundHooks) {
     normalise_with_native_cardinality(ontology, false)
@@ -1909,15 +2255,32 @@ pub fn normalise(ontology: &Ontology) -> (Vec<DLClause>, Vec<DLClause>, GroundHo
 /// are declined rather than admitted through the source correspondence gate.
 pub fn normalise_symbolic_cardinality(
     ontology: &Ontology,
-) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), &'static str> {
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
     if std::env::var_os("KM_NO_HT_CARD").is_some() {
-        return Err("symbolic cardinality requires native bound metadata");
+        return Err("symbolic cardinality requires native bound metadata".into());
     }
+    check_cardinality_limits(ontology, true, true, false)?;
     let output = normalise_with_native_cardinality(ontology, true);
     if !output.2.native_cardinalities_match_provenance() {
-        return Err("symbolic cardinality metadata does not match definer provenance");
+        return Err("symbolic cardinality metadata does not match definer provenance".into());
     }
     Ok(output)
+}
+
+/// Guarded entry point for frontend normalization: refuses before allocating
+/// when clausal expansion would exceed [`MAX_CLAUSAL_CARDINALITY`] (or
+/// [`MAX_CLAUSAL_CARDINALITY_PAIRS`]).
+pub fn try_normalise_with_native_cardinality(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
+    let card = std::env::var_os("KM_NO_HT_CARD").is_none();
+    let color_cardinality = std::env::var_os("KM_CARDINALITY_COLORS").is_some();
+    check_cardinality_limits(ontology, native_cardinality_only, card, color_cardinality)?;
+    Ok(normalise_with_native_cardinality(
+        ontology,
+        native_cardinality_only,
+    ))
 }
 
 /// Normalize while handing qualified number restrictions to the selected

@@ -99,6 +99,45 @@ pub(super) enum NnRuleOutcome {
     Signalled,
 }
 
+/// Maximum distinct successors materialized by one `apply_atleast_rule` /
+/// `ht_create_distinct_successors` call in the completion engine.
+/// Distinct from `MAX_CLAUSAL_CARDINALITY` (512): completion `DistinctEdge`s
+/// are compact arena entries (BioPortal `TAON` solves up to 4,000 in ~457 MB),
+/// whereas larger bounds (e.g. 20,001) would exhaust memory quadratically.
+pub const MAX_COMPLETION_DISTINCT_SUCCESSORS: Cint64 = 4096;
+
+/// Maximum cumulative pairwise `DistinctEdge`s in one completion graph before
+/// refusing cleanly rather than exhausting memory when many large restrictions
+/// fire in the same probe.
+pub const MAX_COMPLETION_DISTINCT_EDGES: u64 = 16_777_216;
+
+fn completion_distinct_successor_within_budget(
+    cardinality: Cint64,
+    calc_alg_context: &mut CalculationAlgorithmContextBase,
+) -> bool {
+    if cardinality > MAX_COMPLETION_DISTINCT_SUCCESSORS {
+        super::super::bridge::note_bridge_defer(format!(
+            "cardinality {cardinality} exceeds the completion distinct-successor limit of {MAX_COMPLETION_DISTINCT_SUCCESSORS}"
+        ));
+        calc_alg_context.raise_stop(false);
+        return false;
+    }
+    if cardinality >= 2 && !super::compact_distinct_groups_enabled() {
+        let u = cardinality as u64;
+        let new_edges = u.saturating_mul(u - 1) / 2;
+        let cur_edges = calc_alg_context.process_context().distinct_edges().len() as u64;
+        let total = cur_edges.saturating_add(new_edges);
+        if total > MAX_COMPLETION_DISTINCT_EDGES {
+            super::super::bridge::note_bridge_defer(format!(
+                "cardinality {cardinality} cumulative completion distinct edges ({total}) exceed the limit of {MAX_COMPLETION_DISTINCT_EDGES}"
+            ));
+            calc_alg_context.raise_stop(false);
+            return false;
+        }
+    }
+    true
+}
+
 impl super::algorithm::CompletionTaskHandleAlgorithm {
     // =======================================================================
     // Datatype value-space implication rules (cpp 14102–14135).
@@ -1517,6 +1556,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         cardinality: Cint64,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if !completion_distinct_successor_within_budget(cardinality, calc_alg_context) {
+            return;
+        }
         let is_data_role: bool = calc_alg_context.ontology_arenas().role(role).is_data_role();
         let depth: Cint64 = calc_alg_context
             .process_context()
@@ -5185,6 +5227,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         negated: false,
                     },
                 );
+            }
+            if !completion_distinct_successor_within_budget(cardinality, calc_alg_context) {
+                return;
             }
             let mut created_successors = Vec::new();
             self.create_distinct_successor_individuals(

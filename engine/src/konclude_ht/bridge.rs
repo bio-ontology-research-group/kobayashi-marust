@@ -21459,9 +21459,20 @@ thread_local! {
 }
 
 /// Record why the bridge declines (or, at a phase milestone, where it is),
-/// overwriting any earlier note of this thread.
+/// overwriting any earlier note of this thread (except a specific cardinality
+/// limit refusal recorded during this run, which `take_bridge_defer_reason`
+/// clears between runs).
 pub(crate) fn note_bridge_defer(reason: impl Into<String>) {
-    BRIDGE_DEFER_REASON.with(|slot| *slot.borrow_mut() = Some(reason.into()));
+    let reason = reason.into();
+    BRIDGE_DEFER_REASON.with(|slot| {
+        let mut borrow = slot.borrow_mut();
+        if borrow.as_deref().is_some_and(|s| s.starts_with("cardinality "))
+            && !reason.starts_with("cardinality ")
+        {
+            return;
+        }
+        *borrow = Some(reason);
+    });
 }
 
 /// A clause with concept and role names, for defer messages.

@@ -2074,9 +2074,10 @@ fn ofn_to_clauses_representation_with(
     });
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
-            .map_err(|error| parse::OutOfFragment(error.into()))?
+            .map_err(parse::OutOfFragment)?
     } else {
-        normalise::normalise_with_native_cardinality(&ontology, native_cardinality_only)
+        normalise::try_normalise_with_native_cardinality(&ontology, native_cardinality_only)
+            .map_err(parse::OutOfFragment)?
     };
     let mut nominal_abox = if omit_separable_abox {
         crate::json_io::NominalAboxMeta::default()
