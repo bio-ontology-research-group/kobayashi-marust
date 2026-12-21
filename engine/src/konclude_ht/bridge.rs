@@ -1218,20 +1218,42 @@ fn pure_datatype_relation_is_exact(tin: &TInput, clause: &HtClause) -> bool {
     false
 }
 
+/// Whether `role` has a global self-loop `(d, d)` on every completion node
+/// (from `ReflexiveObjectProperty` + RBox closure), or `None` when `role` is a
+/// built-in universal/top role (fail closed).
+fn role_reflexive(role: &SourceRole, refl: &HashSet<&str>) -> Option<bool> {
+    match role {
+        SourceRole::Universal => None,
+        SourceRole::Name(name) | SourceRole::Inverse(name) => {
+            if is_builtin_top_role_name(name) {
+                None
+            } else {
+                Some(refl.contains(name.as_str()))
+            }
+        }
+    }
+}
+
 /// Evaluate an object-language concept on one fresh data-domain element in
-/// the separated OWL interpretation used by the exact atomic-datatype route.
-/// Ordinary classes and nominals have no data-domain instances, and ordinary
-/// object/data roles have no outgoing edge from this element. The built-in
-/// universal role cannot be represented by that witness and therefore makes
-/// the certificate fail closed.
-fn blank_data_node_holds(concept: &SourceConcept) -> Option<bool> {
+/// the separated OWL interpretation used by the exact atomic-datatype route,
+/// accounting for any object roles with global self-loops `refl` lowered onto
+/// every completion node (including data nodes). Ordinary classes and nominals
+/// have no data-domain instances; non-reflexive roles have no outgoing/incoming
+/// edge from this element; a reflexive role `r ∈ refl` has the single self-loop
+/// `(d, d)`. Built-in universal/top roles and bare top-level `__dt__` names
+/// fail closed (`None`).
+fn blank_data_node_holds_with_reflexive(
+    concept: &SourceConcept,
+    refl: &HashSet<&str>,
+) -> Option<bool> {
     Some(match concept {
+        SourceConcept::Name(name) if name.starts_with("__dt__") => return None,
         SourceConcept::Name(_) | SourceConcept::Bottom | SourceConcept::Nominal(_) => false,
         SourceConcept::Top => true,
-        SourceConcept::Not(operand) => !blank_data_node_holds(operand)?,
+        SourceConcept::Not(operand) => !blank_data_node_holds_with_reflexive(operand, refl)?,
         SourceConcept::And(operands) => {
             for operand in operands {
-                if !blank_data_node_holds(operand)? {
+                if !blank_data_node_holds_with_reflexive(operand, refl)? {
                     return Some(false);
                 }
             }
@@ -1239,32 +1261,615 @@ fn blank_data_node_holds(concept: &SourceConcept) -> Option<bool> {
         }
         SourceConcept::Or(operands) => {
             for operand in operands {
-                if blank_data_node_holds(operand)? {
+                if blank_data_node_holds_with_reflexive(operand, refl)? {
                     return Some(true);
                 }
             }
             false
         }
-        SourceConcept::Exists(role, _) => match role {
-            SourceRole::Name(_) | SourceRole::Inverse(_) => false,
-            SourceRole::Universal => return None,
+        SourceConcept::Exists(role, filler) => {
+            if role_reflexive(role, refl)? {
+                blank_data_node_holds_with_reflexive(filler, refl)?
+            } else {
+                false
+            }
+        }
+        SourceConcept::Forall(role, filler) => {
+            if role_reflexive(role, refl)? {
+                blank_data_node_holds_with_reflexive(filler, refl)?
+            } else {
+                true
+            }
+        }
+        SourceConcept::AtLeast(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality <= 0 {
+                true
+            } else if *cardinality == 1 && is_refl {
+                blank_data_node_holds_with_reflexive(filler, refl)?
+            } else {
+                false
+            }
+        }
+        SourceConcept::AtMost(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality < 0 {
+                false
+            } else if *cardinality == 0 && is_refl {
+                !blank_data_node_holds_with_reflexive(filler, refl)?
+            } else {
+                true
+            }
+        }
+        SourceConcept::HasSelf(role) => role_reflexive(role, refl)?,
+    })
+}
+
+/// Evaluate an object-language concept on one edge-free blank data-domain element.
+fn blank_data_node_holds(concept: &SourceConcept) -> Option<bool> {
+    let empty: HashSet<&str> = HashSet::default();
+    blank_data_node_holds_with_reflexive(concept, &empty)
+}
+
+/// Exact sort-relativized reflexive-role clause shape (`__data__(x) ∨ R(x,x)`).
+fn is_sort_relativized_reflexive_clause(tin: &TInput, clause: &HtClause) -> Option<usize> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        (
+            [],
+            [
+                HAtom::Concept {
+                    neg: false,
+                    c,
+                    t: s2,
+                },
+                HAtom::Role { r, s, t },
+            ],
+        )
+        | (
+            [],
+            [
+                HAtom::Role { r, s, t },
+                HAtom::Concept {
+                    neg: false,
+                    c,
+                    t: s2,
+                },
+            ],
+        ) if s == t
+            && s == s2
+            && tin
+                .concepts
+                .get(*c)
+                .is_some_and(|name| name == crate::frontend::sorts::DATA_SORT) =>
+        {
+            Some(*r)
+        }
+        _ => None,
+    }
+}
+
+/// Exact reflexive-role clause shape lowered into `top_gcis: ObjectHasSelf(r)`
+/// by `bridge_tinput_with_trigger_absorption`, using a pre-read
+/// `allow_sort_relativized = !ground_rule_zero_rules_mode()` flag so hot loops
+/// avoid per-clause `std::env::var_os` lookups.
+fn reflexive_role_clause_with_mode(
+    tin: &TInput,
+    clause: &HtClause,
+    allow_sort_relativized: bool,
+) -> Option<usize> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        ([], [HAtom::Role { r, s, t }]) if s == t => Some(*r),
+        ([], [_, _]) if allow_sort_relativized => {
+            is_sort_relativized_reflexive_clause(tin, clause)
+        }
+        _ => None,
+    }
+}
+
+/// Exact reflexive-role clause shape lowered into `top_gcis: ObjectHasSelf(r)`
+/// by `bridge_tinput_with_trigger_absorption`. Matches the 2-head shape before
+/// querying `ground_rule_zero_rules_mode()`.
+#[cfg_attr(not(test), allow(dead_code))]
+fn reflexive_role_clause(tin: &TInput, clause: &HtClause) -> Option<usize> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        ([], [HAtom::Role { r, s, t }]) if s == t => Some(*r),
+        ([], [_, _]) if !crate::routing::ground_rule_zero_rules_mode() => {
+            is_sort_relativized_reflexive_clause(tin, clause)
+        }
+        _ => None,
+    }
+}
+
+/// `R(x,y) → S(x,y)` with distinct variables and distinct roles.
+fn role_hierarchy_clause(clause: &HtClause) -> Option<(usize, usize)> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        (
+            [HAtom::Role { r: sr, s: ss, t: st }],
+            [HAtom::Role { r: hr, s: hs, t: ht }],
+        ) if ss == hs && st == ht && ss != st && sr != hr => Some((*sr, *hr)),
+        _ => None,
+    }
+}
+
+/// `R(x,y) → S(y,x)` (`R ⊑ S⁻`; `sr == hr` allowed for symmetric roles).
+fn inv_role_hierarchy_clause(clause: &HtClause) -> Option<(usize, usize)> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        (
+            [HAtom::Role { r: sr, s: ss, t: st }],
+            [HAtom::Role { r: hr, s: hs, t: ht }],
+        ) if ss == ht && st == hs && ss != st => Some((*sr, *hr)),
+        _ => None,
+    }
+}
+
+/// `R(0,1) ∧ R(0,2) → eq(1,2)` (functional role).
+fn functional_clause(clause: &HtClause) -> Option<usize> {
+    if clause.body.len() != 2 || clause.head.len() != 1 {
+        return None;
+    }
+    if let (
+        HAtom::Role { r: r0, s: s0, t: t0 },
+        HAtom::Role { r: r1, s: s1, t: t1 },
+        HAtom::Eq { s: es, t: et },
+    ) = (&clause.body[0], &clause.body[1], &clause.head[0])
+    {
+        if r0 == r1 && s0 == s1 && t0 != t1 {
+            let (a, b) = (*t0.min(t1), *t0.max(t1));
+            let (ea, eb) = (*es.min(et), *es.max(et));
+            if (a, b) == (ea, eb) && *s0 != a && *s0 != b {
+                return Some(*r0);
+            }
+        }
+    }
+    None
+}
+
+/// Concept-free global `≥k`-recognition clause (`k >= 2`), e.g.
+/// `InverseFunctionalObjectProperty(R)` (`R(1,0) ∧ R(2,0) → eq(1,2)`) or
+/// `⊤ ⊑ ≤(k-1) R.⊤` / `⊤ ⊑ ≤(k-1) R⁻.⊤`.
+fn concept_free_atmost_recog_clause(clause: &HtClause) -> Option<usize> {
+    if clause.body.len() < 2 || clause.head.is_empty() {
+        return None;
+    }
+    let mut body_roles: Vec<(usize, usize, usize)> = Vec::with_capacity(clause.body.len());
+    for atom in &clause.body {
+        match *atom {
+            HAtom::Role { r, s, t } => body_roles.push((r, s, t)),
+            _ => return None,
+        }
+    }
+    let r0 = body_roles[0].0;
+    if body_roles.iter().any(|&(r, _, _)| r != r0) {
+        return None;
+    }
+    let (hub, mut targets): (usize, Vec<usize>) =
+        if body_roles.iter().all(|&(_, s, _)| s == body_roles[0].1) {
+            (body_roles[0].1, body_roles.iter().map(|&(_, _, t)| t).collect())
+        } else if body_roles.iter().all(|&(_, _, t)| t == body_roles[0].2) {
+            (body_roles[0].2, body_roles.iter().map(|&(_, s, _)| s).collect())
+        } else {
+            return None;
+        };
+    targets.sort_unstable();
+    let k = targets.len();
+    targets.dedup();
+    if k < 2 || targets.len() != k || targets.contains(&hub) {
+        return None;
+    }
+    let mut eqs: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for atom in &clause.head {
+        match *atom {
+            HAtom::Eq { s, t } => {
+                eqs.insert((s.min(t), s.max(t)));
+            }
+            _ => return None,
+        }
+    }
+    let mut want: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for i in 0..k {
+        for j in (i + 1)..k {
+            want.insert((targets[i], targets[j]));
+        }
+    }
+    (eqs == want).then_some(r0)
+}
+
+/// `[C(x)] → ⊥` unit-bottom constraint (retained in `source_mode`).
+fn unit_bottom_clause(clause: &HtClause) -> Option<usize> {
+    match (clause.body.as_slice(), clause.head.as_slice()) {
+        ([HAtom::Concept { neg: false, c, .. }], []) => Some(*c),
+        _ => None,
+    }
+}
+
+/// Complete audit of every non-`source_axioms` constraint in `tin` that
+/// `bridge_tinput_with_trigger_absorption` lowers onto completion nodes
+/// (including data nodes) in `source_mode`.
+struct DataNodeConstraints<'a> {
+    /// Object roles with a global self-loop `(d, d)` on every data node
+    /// (reflexive seeds closed under role hierarchy, inverses/symmetry, and chains).
+    reflexive_role_names: HashSet<&'a str>,
+    /// Named concepts forced to `true` on every data node (from `tin.role_domains`
+    /// and `tin.role_ranges` on reflexive roles).
+    forced_true: Vec<&'a str>,
+    /// Named concepts forced to `false` on every data node (from non-datatype
+    /// `unit_bottom` clauses in `tin.clauses` and probe fillers of an isolated
+    /// universal-role hub).
+    forced_false: Vec<&'a str>,
+}
+
+/// Outcome of the exact atomic-datatype bridge route gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DatatypeBridgeGate {
+    /// Admitted for normal bridge completion/classification.
+    Admitted,
+    /// Proven unconditionally inconsistent on every two-sorted OWL 2 model
+    /// (`Δ_I ≠ ∅`) by a simple non-data object-role reflexivity contradiction
+    /// (with every remaining clause and datatype check in the fragment verified).
+    UnconditionallyInconsistent,
+    /// Outside the certified fragment; caller must defer to another route.
+    Deferred,
+}
+
+/// Outcome of auditing `tin.clauses` and side channels for data nodes.
+enum DataNodeAudit<'a> {
+    Constraints(DataNodeConstraints<'a>),
+    UnconditionallyInconsistent,
+    Defer,
+}
+
+/// Reflexive and non-simple RBox closures computed once per input.
+struct ReflexiveRoleClosure {
+    /// Roles provably reflexive via direct/sort-relativized reflexivity +
+    /// simple role hierarchy / inverse clauses only (excluding `tin.chains`).
+    simple: Vec<bool>,
+    /// Full reflexive closure including `tin.chains`.
+    all: Vec<bool>,
+    /// Non-simple roles (seeded by `tin.transitive` and chain super-roles in
+    /// `tin.chains`, closed upward under simple role hierarchy / inverse).
+    non_simple: Vec<bool>,
+    /// True iff at least one role is reflexive.
+    any: bool,
+}
+
+/// Compute the reflexive role closure (`all[r] == true` iff `r(d, d)` is
+/// installed on every completion node via `ReflexiveObjectProperty` + RBox
+/// hierarchy/inverses/chains, and `simple[r] == true` iff derivable without
+/// `tin.chains`) plus the RBox `non_simple` set. Returns `None` if an index is
+/// out of range or a sort-relativized reflexive clause would be dropped by
+/// `ground_rule_zero_rules_mode`.
+fn reflexive_role_closure(tin: &TInput) -> Option<ReflexiveRoleClosure> {
+    let n_r = tin.roles.len();
+    let allow_sort_relativized = !crate::routing::ground_rule_zero_rules_mode();
+    let mut simple = vec![false; n_r];
+    let mut any_refl = false;
+    for cl in &tin.clauses {
+        if !cl.body.is_empty() {
+            continue;
+        }
+        if let Some(r) = reflexive_role_clause_with_mode(tin, cl, allow_sort_relativized) {
+            if r >= n_r {
+                return None;
+            }
+            simple[r] = true;
+            any_refl = true;
+        } else if is_sort_relativized_reflexive_clause(tin, cl).is_some() {
+            // `ground_rule_zero_rules_mode` would suppress this reflexive clause
+            // in `source_mode`; fail closed instead of dropping reflexivity.
+            return None;
+        }
+    }
+    if !any_refl {
+        return Some(ReflexiveRoleClosure {
+            simple,
+            all: vec![false; n_r],
+            non_simple: vec![false; n_r],
+            any: false,
+        });
+    }
+    let mut hier_edges: Vec<(usize, usize)> = Vec::new();
+    for cl in &tin.clauses {
+        if let Some((sub, sup)) =
+            role_hierarchy_clause(cl).or_else(|| inv_role_hierarchy_clause(cl))
+        {
+            if sub >= n_r || sup >= n_r {
+                return None;
+            }
+            hier_edges.push((sub, sup));
+        }
+    }
+    loop {
+        let mut changed = false;
+        for &(sub, sup) in &hier_edges {
+            if simple[sub] && !simple[sup] {
+                simple[sup] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut all = simple.clone();
+    let mut non_simple = vec![false; n_r];
+    for &r in &tin.transitive {
+        if r >= n_r {
+            return None;
+        }
+        non_simple[r] = true;
+    }
+    for &(a, b, sup) in &tin.chains {
+        if a >= n_r || b >= n_r || sup >= n_r {
+            return None;
+        }
+        non_simple[sup] = true;
+    }
+    if non_simple.iter().any(|&v| v) {
+        loop {
+            let mut changed = false;
+            for &(sub, sup) in &hier_edges {
+                if non_simple[sub] && !non_simple[sup] {
+                    non_simple[sup] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+    if !tin.chains.is_empty() {
+        loop {
+            let mut changed = false;
+            for &(sub, sup) in &hier_edges {
+                if all[sub] && !all[sup] {
+                    all[sup] = true;
+                    changed = true;
+                }
+            }
+            for &(a, b, sup) in &tin.chains {
+                if all[a] && all[b] && !all[sup] {
+                    all[sup] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+    Some(ReflexiveRoleClosure {
+        simple,
+        all,
+        non_simple,
+        any: true,
+    })
+}
+
+/// Audit EVERY clause in `tin.clauses` and EVERY side-channel entry in
+/// `tin.role_domains` / `tin.role_ranges` / `isolated_hub` against what
+/// `bridge_tinput_with_trigger_absorption` lowers onto data nodes in
+/// `source_mode`. Returns `DataNodeAudit::Defer` (fail closed) whenever any
+/// lowered clause has an unaccounted shape or an uncertified clash, and
+/// `DataNodeAudit::UnconditionallyInconsistent` only when a simple non-data
+/// object-role reflexivity contradiction refutes every two-sorted OWL 2 model
+/// (`Δ_I ≠ ∅`) with every remaining clause accounted for.
+fn audit_clauses_for_data_nodes<'a>(
+    tin: &'a TInput,
+    datatype_roles: Option<&crate::fxhash::FxHashSet<usize>>,
+    isolated_hub: Option<&'a (String, String, Vec<String>)>,
+    precomputed_refl: Option<&ReflexiveRoleClosure>,
+) -> DataNodeAudit<'a> {
+    let n_r = tin.roles.len();
+    let owned_refl;
+    let refl: &ReflexiveRoleClosure = match precomputed_refl {
+        Some(r) => r,
+        None => match reflexive_role_closure(tin) {
+            Some(r) => {
+                owned_refl = r;
+                &owned_refl
+            }
+            None => return DataNodeAudit::Defer,
         },
-        SourceConcept::Forall(role, _) => match role {
-            SourceRole::Name(_) | SourceRole::Inverse(_) => true,
-            SourceRole::Universal => return None,
-        },
-        SourceConcept::AtLeast(cardinality, role, _) => match role {
-            SourceRole::Name(_) | SourceRole::Inverse(_) => *cardinality <= 0,
-            SourceRole::Universal => return None,
-        },
-        SourceConcept::AtMost(cardinality, role, _) => match role {
-            SourceRole::Name(_) | SourceRole::Inverse(_) => 0 <= *cardinality,
-            SourceRole::Universal => return None,
-        },
-        SourceConcept::HasSelf(role) => match role {
-            SourceRole::Name(_) | SourceRole::Inverse(_) => false,
-            SourceRole::Universal => return None,
-        },
+    };
+    let allow_sort_relativized = !crate::routing::ground_rule_zero_rules_mode();
+    let any_refl = refl.any;
+    let mut reflexive_role_names: HashSet<&'a str> = HashSet::default();
+    if any_refl {
+        for (r, &is_r) in refl.all.iter().enumerate() {
+            if is_r {
+                if datatype_roles.is_some_and(|drs| drs.contains(&r))
+                    || tin.data_roles.contains(&r)
+                    || is_builtin_top_role_name(&tin.roles[r])
+                    || is_builtin_bottom_role_name(&tin.roles[r])
+                {
+                    return DataNodeAudit::Defer;
+                }
+                reflexive_role_names.insert(tin.roles[r].as_str());
+            }
+        }
+    }
+
+    // Simple non-data object-role reflexivity witness: excludes chain-derived
+    // reflexivity (`!refl.simple[r]`) and non-simple RBox roles
+    // (`refl.non_simple[r]`). Data roles and built-in top/bottom roles in
+    // `refl.all` have already caused `DataNodeAudit::Defer` above.
+    let is_simple_object_refl =
+        |r: usize| -> bool { r < n_r && refl.simple[r] && !refl.non_simple[r] };
+
+    let mut forced_true: Vec<&'a str> = Vec::new();
+    let mut forced_false: Vec<&'a str> = Vec::new();
+    let mut unconditional_clash = false;
+
+    for cl in &tin.clauses {
+        if cl.body.is_empty() {
+            // Empty clause `[] → []` lowers to `⊤ ⊑ ⊥` on every node.
+            if cl.head.is_empty() {
+                return DataNodeAudit::Defer;
+            }
+            // Reflexivity already captured in `refl`.
+            if reflexive_role_clause_with_mode(tin, cl, allow_sort_relativized).is_some() {
+                continue;
+            }
+            if is_sort_relativized_reflexive_clause(tin, cl).is_some() {
+                return DataNodeAudit::Defer;
+            }
+        }
+        // Unit-bottom `[C(x)] → ⊥` is retained in `source_mode` and installed on
+        // every node; any non-datatype `C` must be `false` in the witness label.
+        if let Some(c) = unit_bottom_clause(cl) {
+            let Some(name) = tin.concepts.get(c) else {
+                return DataNodeAudit::Defer;
+            };
+            if !name.starts_with("__dt__") {
+                forced_false.push(name.as_str());
+            }
+            continue;
+        }
+        // Pure internal datatype relation clauses (certified separately by
+        // `pure_datatype_relation_is_exact` / `linear_value_encoding_exact_with_parsed`)
+        // and ordinary concept-bearing clausifier copies (suppressed in
+        // `source_mode`) are both non-unit-bottom clauses containing a Concept
+        // or Exist atom; checking that tag once skips both in O(1).
+        if cl
+            .body
+            .iter()
+            .chain(&cl.head)
+            .any(|atom| matches!(atom, HAtom::Concept { .. } | HAtom::Exist { .. }))
+        {
+            continue;
+        }
+        // From here on, `cl` has NO `Concept` and NO `Exist` atoms and IS lowered
+        // directly from `tin.clauses` in `source_mode`. Account for every shape!
+        if let Some(r) = asymmetric_role_clause(cl) {
+            if r >= n_r {
+                return DataNodeAudit::Defer;
+            }
+            if refl.all[r] {
+                if is_simple_object_refl(r) {
+                    unconditional_clash = true;
+                } else {
+                    return DataNodeAudit::Defer;
+                }
+            }
+            continue;
+        }
+        if let Some((l, r)) = disjoint_role_pair_clause(cl) {
+            if l >= n_r || r >= n_r {
+                return DataNodeAudit::Defer;
+            }
+            if refl.all[l] && refl.all[r] {
+                if is_simple_object_refl(l) && is_simple_object_refl(r) {
+                    unconditional_clash = true;
+                } else {
+                    return DataNodeAudit::Defer;
+                }
+            }
+            continue;
+        }
+        // Irreflexivity `R(x,x) → ⊥` (`top_gcis: ¬HasSelf(R)`) and empty role
+        // `R(x,y) → ⊥` (`domain_linker = ⊥`): both clash if `R(d,d)` holds.
+        if let ([HAtom::Role { r, .. }], []) = (cl.body.as_slice(), cl.head.as_slice()) {
+            if *r >= n_r {
+                return DataNodeAudit::Defer;
+            }
+            if refl.all[*r] {
+                if is_simple_object_refl(*r) {
+                    unconditional_clash = true;
+                } else {
+                    return DataNodeAudit::Defer;
+                }
+            }
+            continue;
+        }
+        if let Some((sub, sup)) =
+            role_hierarchy_clause(cl).or_else(|| inv_role_hierarchy_clause(cl))
+        {
+            if sub >= n_r || sup >= n_r {
+                return DataNodeAudit::Defer;
+            }
+            continue;
+        }
+        // Functional (`≤1 R`) and concept-free `≥k`-recognition (`k >= 2`,
+        // including `InverseFunctionalObjectProperty` `≤1 R⁻`): on a data node
+        // with 0 or 1 self-loop edge (and no edges to other nodes), `≤(k-1)`
+        // with `k - 1 >= 1` holds.
+        if let Some(r) = functional_clause(cl).or_else(|| concept_free_atmost_recog_clause(cl)) {
+            if r >= n_r {
+                return DataNodeAudit::Defer;
+            }
+            continue;
+        }
+        // Multi-role-body empty-head constraint (`absorb_role_tree_clause`):
+        // holds vacuously unless reflexive self-loops satisfy every body role.
+        if cl.head.is_empty()
+            && cl.body.len() > 1
+            && cl
+                .body
+                .iter()
+                .all(|a| matches!(a, HAtom::Role { r, .. } if *r < n_r))
+        {
+            if any_refl
+                && cl
+                    .body
+                    .iter()
+                    .all(|a| matches!(a, HAtom::Role { r, .. } if refl.all[*r]))
+            {
+                return DataNodeAudit::Defer;
+            }
+            continue;
+        }
+        // Any other unsuppressed clause in `tin.clauses`: fail closed.
+        return DataNodeAudit::Defer;
+    }
+
+    // Object property domains & ranges installed directly from `tin.role_domains` /
+    // `tin.role_ranges` (not duplicated in `tin.source_axioms` for atomic targets!)
+    // fire on any data node carrying self-loop `r(d, d)`.
+    if any_refl {
+        for &(r, c) in tin.role_domains.iter().chain(&tin.role_ranges) {
+            if r >= n_r || c >= tin.concepts.len() {
+                return DataNodeAudit::Defer;
+            }
+            if refl.all[r] {
+                let name = tin.concepts[c].as_str();
+                if name.starts_with("__dt__") {
+                    return DataNodeAudit::Defer;
+                }
+                forced_true.push(name);
+            }
+        }
+    }
+
+    if unconditional_clash {
+        return DataNodeAudit::UnconditionallyInconsistent;
+    }
+
+    // For an isolated universal-role hub `⊤ ⊑ ∃S.{g}` with probe definitions
+    // `P ≡ ∃S.({g} ⊓ ∃S⁻.F)`, data nodes carry `S(d, g)` so they MUST NOT
+    // satisfy any probe filler `F` (otherwise `d` spuriously witnesses `∃S⁻.F`
+    // on `g` and forces `P = ⊤`).
+    if let Some((_, _, fillers)) = isolated_hub {
+        for filler in fillers {
+            forced_false.push(filler.as_str());
+        }
+    }
+
+    forced_true.sort_unstable();
+    forced_true.dedup();
+    forced_false.sort_unstable();
+    forced_false.dedup();
+    if forced_true
+        .iter()
+        .any(|name| forced_false.binary_search(name).is_ok())
+    {
+        return DataNodeAudit::Defer;
+    }
+
+    DataNodeAudit::Constraints(DataNodeConstraints {
+        reflexive_role_names,
+        forced_true,
+        forced_false,
     })
 }
 
@@ -1315,23 +1920,28 @@ fn exact_datatype_subrole_clause(clause: &HtClause) -> Option<(usize, usize)> {
     }
 }
 
-/// Three-valued truth of `concept` at an ISOLATED element (no role edges, in
-/// no nominal) whose named-class label is given by `label`; `None` in `label`
-/// means "not yet decided". The outer `None` marks an unsupported construct
-/// (the universal role), which keeps the caller fail-closed.
-fn isolated_labelled_node_holds(
+/// Three-valued truth of `concept` at an ISOLATED element (in no nominal, with
+/// self-loops only on roles in `refl` and no other edges) whose named-class
+/// label is given by `label`; `None` in `label` means "not yet decided". The
+/// outer `None` marks an unsupported construct (universal/top role or top-level
+/// `__dt__` name), which keeps the caller fail-closed.
+fn isolated_labelled_node_holds_with_reflexive(
     concept: &SourceConcept,
     label: &HashMap<&str, bool>,
+    refl: &HashSet<&str>,
 ) -> Option<Option<bool>> {
     Some(match concept {
+        SourceConcept::Name(name) if name.starts_with("__dt__") => return None,
         SourceConcept::Name(name) => label.get(name.as_str()).copied(),
         SourceConcept::Bottom | SourceConcept::Nominal(_) => Some(false),
         SourceConcept::Top => Some(true),
-        SourceConcept::Not(operand) => isolated_labelled_node_holds(operand, label)?.map(|v| !v),
+        SourceConcept::Not(operand) => {
+            isolated_labelled_node_holds_with_reflexive(operand, label, refl)?.map(|v| !v)
+        }
         SourceConcept::And(operands) => {
             let mut unknown = false;
             for operand in operands {
-                match isolated_labelled_node_holds(operand, label)? {
+                match isolated_labelled_node_holds_with_reflexive(operand, label, refl)? {
                     Some(false) => return Some(Some(false)),
                     None => unknown = true,
                     Some(true) => {}
@@ -1342,7 +1952,7 @@ fn isolated_labelled_node_holds(
         SourceConcept::Or(operands) => {
             let mut unknown = false;
             for operand in operands {
-                match isolated_labelled_node_holds(operand, label)? {
+                match isolated_labelled_node_holds_with_reflexive(operand, label, refl)? {
                     Some(true) => return Some(Some(true)),
                     None => unknown = true,
                     Some(false) => {}
@@ -1350,18 +1960,63 @@ fn isolated_labelled_node_holds(
             }
             if unknown { None } else { Some(false) }
         }
-        other => Some(blank_data_node_holds(other)?),
+        SourceConcept::Exists(role, filler) => {
+            if role_reflexive(role, refl)? {
+                isolated_labelled_node_holds_with_reflexive(filler, label, refl)?
+            } else {
+                Some(false)
+            }
+        }
+        SourceConcept::Forall(role, filler) => {
+            if role_reflexive(role, refl)? {
+                isolated_labelled_node_holds_with_reflexive(filler, label, refl)?
+            } else {
+                Some(true)
+            }
+        }
+        SourceConcept::AtLeast(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality <= 0 {
+                Some(true)
+            } else if *cardinality == 1 && is_refl {
+                isolated_labelled_node_holds_with_reflexive(filler, label, refl)?
+            } else {
+                Some(false)
+            }
+        }
+        SourceConcept::AtMost(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality < 0 {
+                Some(false)
+            } else if *cardinality == 0 && is_refl {
+                isolated_labelled_node_holds_with_reflexive(filler, label, refl)?.map(|v| !v)
+            } else {
+                Some(true)
+            }
+        }
+        SourceConcept::HasSelf(role) => Some(role_reflexive(role, refl)?),
     })
 }
 
-/// Three-valued truth of one source axiom at the isolated node labelled by
-/// `label` (outer `None`: unsupported construct).
-fn blank_witness_axiom_value(
-    axiom: &crate::json_io::SourceAxiomMeta,
+/// Three-valued truth of `concept` at an edge-free isolated element labelled by `label`.
+#[cfg_attr(not(test), allow(dead_code))]
+fn isolated_labelled_node_holds(
+    concept: &SourceConcept,
     label: &HashMap<&str, bool>,
 ) -> Option<Option<bool>> {
-    let left = isolated_labelled_node_holds(&axiom.left, label)?;
-    let right = isolated_labelled_node_holds(&axiom.right, label)?;
+    let empty: HashSet<&str> = HashSet::default();
+    isolated_labelled_node_holds_with_reflexive(concept, label, &empty)
+}
+
+/// Three-valued truth of one source axiom at the isolated node labelled by
+/// `label` with reflexive self-loops `refl` (outer `None`: unsupported construct).
+fn blank_witness_axiom_value_with_reflexive(
+    axiom: &crate::json_io::SourceAxiomMeta,
+    label: &HashMap<&str, bool>,
+    refl: &HashSet<&str>,
+) -> Option<Option<bool>> {
+    let left = isolated_labelled_node_holds_with_reflexive(&axiom.left, label, refl)?;
+    let right = isolated_labelled_node_holds_with_reflexive(&axiom.right, label, refl)?;
     Some(match axiom.kind {
         crate::json_io::SourceAxiomKind::SubClass => match (left, right) {
             (Some(false), _) | (_, Some(true)) => Some(true),
@@ -1380,7 +2035,21 @@ fn blank_witness_axiom_value(
     })
 }
 
-fn find_isolated_universal_role_hub(tin: &TInput) -> Option<(String, String)> {
+/// Three-valued truth of one source axiom at an edge-free isolated node labelled by `label`.
+#[cfg_attr(not(test), allow(dead_code))]
+fn blank_witness_axiom_value(
+    axiom: &crate::json_io::SourceAxiomMeta,
+    label: &HashMap<&str, bool>,
+) -> Option<Option<bool>> {
+    let empty: HashSet<&str> = HashSet::default();
+    blank_witness_axiom_value_with_reflexive(axiom, label, &empty)
+}
+
+/// Recognise the isolated universal-role hub pattern (`⊤ ⊑ ∃S.{g}` plus probe
+/// definitions `P ≡ ∃S.({g} ⊓ ∃S⁻.F)`). Returns `(hub_role, hub_ind, probe_fillers)`
+/// only when `hub_role` has zero RBox/domain/range/chain/clause interactions,
+/// `hub_ind` has zero ABox interactions, and no probe `P` appears anywhere else.
+fn find_isolated_universal_role_hub(tin: &TInput) -> Option<(String, String, Vec<String>)> {
     let hub_axiom = tin.source_axioms.iter().find_map(|axiom| match (
         axiom.kind,
         &axiom.left,
@@ -1469,15 +2138,19 @@ fn find_isolated_universal_role_hub(tin: &TInput) -> Option<(String, String)> {
         )
     };
     let mut probes = std::collections::HashSet::new();
+    let mut probe_fillers: Vec<String> = Vec::new();
     for axiom in &tin.source_axioms {
         if is_this_hub(axiom) {
             continue;
         }
         if mentions_hub(&axiom.left) || mentions_hub(&axiom.right) {
-            let (probe, _) = hub_probe_def(axiom, hub_role, hub_ind)?;
+            let (probe, filler) = hub_probe_def(axiom, hub_role, hub_ind)?;
             probes.insert(probe);
+            probe_fillers.push(filler.to_owned());
         }
     }
+    probe_fillers.sort();
+    probe_fillers.dedup();
     for axiom in &tin.source_axioms {
         if is_this_hub(axiom) || hub_probe_def(axiom, hub_role, hub_ind).is_some() {
             continue;
@@ -1498,25 +2171,80 @@ fn find_isolated_universal_role_hub(tin: &TInput) -> Option<(String, String)> {
     }) {
         return None;
     }
-    let r_ok = !tin
+    // `hub_ind` must not participate in any equality, inequality, or role assertion.
+    if tin
+        .nominal_abox
+        .same
+        .iter()
+        .chain(&tin.nominal_abox.different)
+        .any(|(l, r)| l == hub_ind || r == hub_ind)
+        || tin
+            .nominal_abox
+            .role_assertions
+            .iter()
+            .chain(&tin.nominal_abox.negative_role_assertions)
+            .any(|a| a.source == hub_ind || a.target == hub_ind || a.role == hub_role)
+    {
+        return None;
+    }
+    // No probe `P` may be constrained by side-channel domains/ranges or unit-bottom clauses.
+    if tin
+        .role_domains
+        .iter()
+        .chain(&tin.role_ranges)
+        .any(|&(_, c)| {
+            tin.concepts
+                .get(c)
+                .is_some_and(|name| probes.contains(name.as_str()))
+        })
+        || tin.clauses.iter().any(|cl| {
+            unit_bottom_clause(cl).is_some_and(|c| {
+                tin.concepts
+                    .get(c)
+                    .is_some_and(|name| probes.contains(name.as_str()))
+            })
+        })
+    {
+        return None;
+    }
+    // `hub_role` must have no RBox/domain/range/chain/transitivity/data-role/clause
+    // obligations (beyond ordinary suppressed concept clauses).
+    let hub_rids: Vec<usize> = tin
         .roles
         .iter()
         .enumerate()
-        .filter(|(_, r)| r.as_str() == hub_role)
-        .any(|(rid, _)| {
-            tin.chains
+        .filter_map(|(rid, r)| (r.as_str() == hub_role).then_some(rid))
+        .collect();
+    let allow_sort_relativized = !crate::routing::ground_rule_zero_rules_mode();
+    let r_ok = !hub_rids.iter().any(|&rid| {
+        tin.chains
+            .iter()
+            .any(|&(a, b, c)| a == rid || b == rid || c == rid)
+            || tin.transitive.contains(&rid)
+            || tin.data_roles.contains(&rid)
+            || tin
+                .role_domains
                 .iter()
-                .any(|&(a, b, c)| a == rid || b == rid || c == rid)
-                || tin.transitive.contains(&rid)
-        });
-    r_ok.then(|| (hub_role.to_owned(), hub_ind.to_owned()))
+                .chain(&tin.role_ranges)
+                .any(|&(r, _)| r == rid)
+            || tin.clauses.iter().any(|cl| {
+                (is_sort_relativized_reflexive_clause(tin, cl) == Some(rid)
+                    || reflexive_role_clause_with_mode(tin, cl, allow_sort_relativized)
+                        == Some(rid)
+                    || !source_mode_suppresses_ordinary_concept_clause(tin, cl))
+                    && cl.body.iter().chain(&cl.head).any(|atom| {
+                        matches!(atom, HAtom::Role { r, .. } | HAtom::Exist { r, .. } if *r == rid)
+                    })
+            })
+    });
+    r_ok.then(|| (hub_role.to_owned(), hub_ind.to_owned(), probe_fillers))
 }
 
 fn is_isolated_hub_axiom(
     axiom: &crate::json_io::SourceAxiomMeta,
-    isolated_hub: Option<&(String, String)>,
+    isolated_hub: Option<&(String, String, Vec<String>)>,
 ) -> bool {
-    let Some((hub_role, hub_ind)) = isolated_hub else {
+    let Some((hub_role, hub_ind, _)) = isolated_hub else {
         return false;
     };
     matches!(
@@ -1530,71 +2258,635 @@ fn is_isolated_hub_axiom(
     )
 }
 
-/// Search a named-class label `L` such that an isolated element labelled
-/// exactly `L` (no role edges, outside every nominal) satisfies every source
-/// axiom, datatype-bearing ones included (their role restrictions are
-/// evaluated on the empty edge set). Such a witness makes the untyped data
-/// successors of the completion graph harmless: extending any model of the
-/// ontology by a fresh object copy of each data value labelled `L` satisfies
-/// every object axiom, and conversely forgetting the object part of a data
-/// node (or splitting it into a fresh object copy) preserves every model
-/// (`IsolatedObjectModelExtension.labelled_*` in Lean). The empty label is the
-/// special case checked by the original guard. Fail-closed: `None` when no
-/// witness is found within the search budget or a construct is unsupported.
+/// Search a named-class label `L` such that a data-domain element labelled
+/// exactly `L` (outside every nominal, with self-loops exactly on the roles in
+/// `constraints.reflexive_role_names` and no other edges) satisfies every
+/// source axiom (datatype-bearing ones included) and every clause/side-channel
+/// constraint in `constraints` (`forced_true`, `forced_false`). Fail-closed:
+/// `None` when no witness is found within the search budget or any construct is
+/// unsupported.
+fn blank_data_node_witness_label_with_constraints<'a>(
+    tin: &'a TInput,
+    constraints: &DataNodeConstraints<'a>,
+    isolated_hub: Option<&(String, String, Vec<String>)>,
+) -> Option<Vec<String>> {
+    let axioms: Vec<&crate::json_io::SourceAxiomMeta> = tin
+        .source_axioms
+        .iter()
+        .filter(|ax| !is_isolated_hub_axiom(ax, isolated_hub))
+        .collect();
+    blank_witness_unit_prop_then_bounded_search(&axioms, constraints)
+}
+
 fn blank_data_node_witness_label(tin: &TInput) -> Option<Vec<String>> {
     let isolated_hub = (!crate::routing::ground_rule_zero_rules_mode())
         .then(|| find_isolated_universal_role_hub(tin))
         .flatten();
-    let axioms: Vec<&crate::json_io::SourceAxiomMeta> = tin
-        .source_axioms
-        .iter()
-        .filter(|ax| !is_isolated_hub_axiom(ax, isolated_hub.as_ref()))
-        .collect();
-    blank_witness_search(axioms)
+    let DataNodeAudit::Constraints(constraints) =
+        audit_clauses_for_data_nodes(tin, None, isolated_hub.as_ref(), None)
+    else {
+        return None;
+    };
+    blank_data_node_witness_label_with_constraints(tin, &constraints, isolated_hub.as_ref())
+}
+
+fn collect_witness_names<'a>(
+    concept: &'a SourceConcept,
+    refl: &HashSet<&str>,
+    out: &mut Vec<&'a str>,
+) {
+    match concept {
+        SourceConcept::Name(name) if !name.starts_with("__dt__") => out.push(name.as_str()),
+        SourceConcept::Not(operand) => collect_witness_names(operand, refl, out),
+        SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+            for operand in operands {
+                collect_witness_names(operand, refl, out);
+            }
+        }
+        SourceConcept::Exists(role, filler) | SourceConcept::Forall(role, filler)
+            if role_reflexive(role, refl) == Some(true) =>
+        {
+            collect_witness_names(filler, refl, out);
+        }
+        SourceConcept::AtLeast(1, role, filler) | SourceConcept::AtMost(0, role, filler)
+            if role_reflexive(role, refl) == Some(true) =>
+        {
+            collect_witness_names(filler, refl, out);
+        }
+        _ => {}
+    }
+}
+
+fn eval_witness_default_false(
+    concept: &SourceConcept,
+    label: &HashMap<&str, bool>,
+    refl: &HashSet<&str>,
+) -> Option<bool> {
+    Some(match concept {
+        SourceConcept::Name(name) if name.starts_with("__dt__") => return None,
+        SourceConcept::Name(name) => label.get(name.as_str()).copied().unwrap_or(false),
+        SourceConcept::Bottom | SourceConcept::Nominal(_) => false,
+        SourceConcept::Top => true,
+        SourceConcept::Not(inner) => !eval_witness_default_false(inner, label, refl)?,
+        SourceConcept::And(parts) => {
+            for p in parts {
+                if !eval_witness_default_false(p, label, refl)? {
+                    return Some(false);
+                }
+            }
+            true
+        }
+        SourceConcept::Or(parts) => {
+            for p in parts {
+                if eval_witness_default_false(p, label, refl)? {
+                    return Some(true);
+                }
+            }
+            false
+        }
+        SourceConcept::Exists(role, filler) => {
+            if role_reflexive(role, refl)? {
+                eval_witness_default_false(filler, label, refl)?
+            } else {
+                false
+            }
+        }
+        SourceConcept::Forall(role, filler) => {
+            if role_reflexive(role, refl)? {
+                eval_witness_default_false(filler, label, refl)?
+            } else {
+                true
+            }
+        }
+        SourceConcept::AtLeast(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality <= 0 {
+                true
+            } else if *cardinality == 1 && is_refl {
+                eval_witness_default_false(filler, label, refl)?
+            } else {
+                false
+            }
+        }
+        SourceConcept::AtMost(cardinality, role, filler) => {
+            let is_refl = role_reflexive(role, refl)?;
+            if *cardinality < 0 {
+                false
+            } else if *cardinality == 0 && is_refl {
+                !eval_witness_default_false(filler, label, refl)?
+            } else {
+                true
+            }
+        }
+        SourceConcept::HasSelf(role) => role_reflexive(role, refl)?,
+    })
+}
+
+fn axiom_witness_default_false(
+    axiom: &crate::json_io::SourceAxiomMeta,
+    label: &HashMap<&str, bool>,
+    refl: &HashSet<&str>,
+) -> Option<bool> {
+    let l = eval_witness_default_false(&axiom.left, label, refl)?;
+    let r = eval_witness_default_false(&axiom.right, label, refl)?;
+    Some(match axiom.kind {
+        crate::json_io::SourceAxiomKind::SubClass => !l || r,
+        crate::json_io::SourceAxiomKind::Equivalent => l == r,
+        crate::json_io::SourceAxiomKind::Disjoint => !(l && r),
+    })
+}
+
+/// Exact linear-time unit propagation followed by a tightly bounded fallback
+/// search for [`blank_data_node_witness_label`].
+///
+///   1. Checks upfront that no axiom contains an unsupported construct
+///      (universal/top role or bare top-level `__dt__` name), failing closed.
+///   2. Seeds `constraints.forced_true` (`role_domains` / `role_ranges` on
+///      reflexive roles) and `constraints.forced_false` (`unit_bottom` clauses
+///      in `tin.clauses` and isolated-hub probe fillers).
+///   3. Runs exact linear-time unit propagation over all source axioms
+///      (including datatype-bearing ones) under the exact reflexive-role
+///      self-loop semantics `constraints.reflexive_role_names`. Any conflict
+///      immediately proves no witness label exists in `< 1 ms`.
+///   4. If all axioms already hold once the remaining unassigned class names
+///      default to `false` (`violated_df.is_empty()`), self-verifies every
+///      forced literal and axiom and returns the witness immediately (zero
+///      search steps, even on very large TBoxes).
+///   5. Otherwise falls back to [`blank_witness_search_bounded`] with a tight
+///      `256`-step cap (`< 1 ms` worst case), so small disjunctive witnesses
+///      are still found while large unforced disjunctive TBoxes (e.g. `ROO`,
+///      `HHEAR`) fail fast to CB / object-guarded bridge instead of spending
+///      ~150 ms in 200,000-step backtracking or carrying a large ad-hoc witness
+///      label that bypasses `object_guard`.
+fn blank_witness_unit_prop_then_bounded_search<'a>(
+    axioms: &[&'a crate::json_io::SourceAxiomMeta],
+    constraints: &DataNodeConstraints<'a>,
+) -> Option<Vec<String>> {
+    fn concept_supported(concept: &SourceConcept, refl: &HashSet<&str>) -> bool {
+        match concept {
+            SourceConcept::Name(name) => !name.starts_with("__dt__"),
+            SourceConcept::Top | SourceConcept::Bottom | SourceConcept::Nominal(_) => true,
+            SourceConcept::Not(inner) => concept_supported(inner, refl),
+            SourceConcept::And(items) | SourceConcept::Or(items) => {
+                items.iter().all(|item| concept_supported(item, refl))
+            }
+            SourceConcept::Exists(role, filler) | SourceConcept::Forall(role, filler) => {
+                match role_reflexive(role, refl) {
+                    None => false,
+                    Some(true) => concept_supported(filler, refl),
+                    Some(false) => true,
+                }
+            }
+            SourceConcept::AtLeast(n, role, filler) => match role_reflexive(role, refl) {
+                None => false,
+                Some(true) if *n == 1 => concept_supported(filler, refl),
+                Some(_) => true,
+            },
+            SourceConcept::AtMost(n, role, filler) => match role_reflexive(role, refl) {
+                None => false,
+                Some(true) if *n == 0 => concept_supported(filler, refl),
+                Some(_) => true,
+            },
+            SourceConcept::HasSelf(role) => role_reflexive(role, refl).is_some(),
+        }
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Step {
+        Ok,
+        Conflict,
+        Unsupported,
+    }
+
+    struct UnitProp<'a, 'b> {
+        axioms: &'b [&'a crate::json_io::SourceAxiomMeta],
+        refl: &'b HashSet<&'a str>,
+        watchers: HashMap<&'a str, Vec<usize>>,
+        ax_vars: Vec<Vec<&'a str>>,
+        label: HashMap<&'a str, bool>,
+        violated_df: std::collections::BTreeSet<usize>,
+    }
+
+    impl<'a, 'b> UnitProp<'a, 'b> {
+        fn refresh_violated_for(&mut self, var: &'a str) -> Step {
+            let Some(watching) = self.watchers.get(var) else {
+                return Step::Ok;
+            };
+            for &w in watching {
+                match axiom_witness_default_false(self.axioms[w], &self.label, self.refl) {
+                    None => return Step::Unsupported,
+                    Some(true) => {
+                        self.violated_df.remove(&w);
+                    }
+                    Some(false) => {
+                        self.violated_df.insert(w);
+                    }
+                }
+            }
+            Step::Ok
+        }
+
+        fn assign(&mut self, var: &'a str, val: bool, forced: &mut Vec<&'a str>) -> Step {
+            match self.label.get(var).copied() {
+                Some(cur) if cur != val => return Step::Conflict,
+                Some(_) => return Step::Ok,
+                None => {}
+            }
+            self.label.insert(var, val);
+            forced.push(var);
+            if val {
+                self.refresh_violated_for(var)
+            } else {
+                Step::Ok
+            }
+        }
+
+        fn force_concept(
+            &mut self,
+            concept: &'a SourceConcept,
+            want: bool,
+            forced: &mut Vec<&'a str>,
+        ) -> Step {
+            match concept {
+                SourceConcept::Name(name) if name.starts_with("__dt__") => Step::Unsupported,
+                SourceConcept::Name(name) => self.assign(name.as_str(), want, forced),
+                SourceConcept::Top => {
+                    if want { Step::Ok } else { Step::Conflict }
+                }
+                SourceConcept::Bottom | SourceConcept::Nominal(_) => {
+                    if !want { Step::Ok } else { Step::Conflict }
+                }
+                SourceConcept::Not(inner) => self.force_concept(inner, !want, forced),
+                SourceConcept::And(parts) => {
+                    if want {
+                        for p in parts {
+                            let s = self.force_concept(p, true, forced);
+                            if s != Step::Ok {
+                                return s;
+                            }
+                        }
+                        Step::Ok
+                    } else {
+                        let mut unknown: Option<&'a SourceConcept> = None;
+                        let mut unknown_count = 0usize;
+                        for p in parts {
+                            match isolated_labelled_node_holds_with_reflexive(p, &self.label, self.refl) {
+                                None => return Step::Unsupported,
+                                Some(Some(false)) => return Step::Ok,
+                                Some(Some(true)) => {}
+                                Some(None) => {
+                                    unknown = Some(p);
+                                    unknown_count += 1;
+                                }
+                            }
+                        }
+                        if unknown_count == 0 {
+                            Step::Conflict
+                        } else if unknown_count == 1 {
+                            self.force_concept(unknown.unwrap(), false, forced)
+                        } else {
+                            Step::Ok
+                        }
+                    }
+                }
+                SourceConcept::Or(parts) => {
+                    if !want {
+                        for p in parts {
+                            let s = self.force_concept(p, false, forced);
+                            if s != Step::Ok {
+                                return s;
+                            }
+                        }
+                        Step::Ok
+                    } else {
+                        let mut unknown: Option<&'a SourceConcept> = None;
+                        let mut unknown_count = 0usize;
+                        for p in parts {
+                            match isolated_labelled_node_holds_with_reflexive(p, &self.label, self.refl) {
+                                None => return Step::Unsupported,
+                                Some(Some(true)) => return Step::Ok,
+                                Some(Some(false)) => {}
+                                Some(None) => {
+                                    unknown = Some(p);
+                                    unknown_count += 1;
+                                }
+                            }
+                        }
+                        if unknown_count == 0 {
+                            Step::Conflict
+                        } else if unknown_count == 1 {
+                            self.force_concept(unknown.unwrap(), true, forced)
+                        } else {
+                            Step::Ok
+                        }
+                    }
+                }
+                SourceConcept::Exists(role, filler) => match role_reflexive(role, self.refl) {
+                    None => Step::Unsupported,
+                    Some(true) => self.force_concept(filler, want, forced),
+                    Some(false) => {
+                        if !want { Step::Ok } else { Step::Conflict }
+                    }
+                },
+                SourceConcept::Forall(role, filler) => match role_reflexive(role, self.refl) {
+                    None => Step::Unsupported,
+                    Some(true) => self.force_concept(filler, want, forced),
+                    Some(false) => {
+                        if want { Step::Ok } else { Step::Conflict }
+                    }
+                },
+                SourceConcept::AtLeast(n, role, filler) => match role_reflexive(role, self.refl) {
+                    None => Step::Unsupported,
+                    Some(true) if *n == 1 => self.force_concept(filler, want, forced),
+                    Some(_) => {
+                        if (*n <= 0) == want { Step::Ok } else { Step::Conflict }
+                    }
+                },
+                SourceConcept::AtMost(n, role, filler) => match role_reflexive(role, self.refl) {
+                    None => Step::Unsupported,
+                    Some(true) if *n == 0 => self.force_concept(filler, !want, forced),
+                    Some(_) => {
+                        if (0 <= *n) == want { Step::Ok } else { Step::Conflict }
+                    }
+                },
+                SourceConcept::HasSelf(role) => match role_reflexive(role, self.refl) {
+                    None => Step::Unsupported,
+                    Some(actual) => {
+                        if actual == want { Step::Ok } else { Step::Conflict }
+                    }
+                },
+            }
+        }
+
+        fn propagate(&mut self, seed_axioms: &[usize]) -> Step {
+            let mut queue: std::collections::VecDeque<usize> = seed_axioms.iter().copied().collect();
+            let mut in_queue = vec![false; self.axioms.len()];
+            for &idx in seed_axioms {
+                in_queue[idx] = true;
+            }
+            let mut newly_forced: Vec<&'a str> = Vec::new();
+            while let Some(index) = queue.pop_front() {
+                in_queue[index] = false;
+                let axiom = self.axioms[index];
+                let Some(left) =
+                    isolated_labelled_node_holds_with_reflexive(&axiom.left, &self.label, self.refl)
+                else {
+                    return Step::Unsupported;
+                };
+                let Some(right) =
+                    isolated_labelled_node_holds_with_reflexive(&axiom.right, &self.label, self.refl)
+                else {
+                    return Step::Unsupported;
+                };
+                newly_forced.clear();
+                let step = match axiom.kind {
+                    crate::json_io::SourceAxiomKind::SubClass => match (left, right) {
+                        (Some(false), _) | (_, Some(true)) => continue,
+                        (Some(true), Some(false)) => Step::Conflict,
+                        (Some(true), None) => self.force_concept(&axiom.right, true, &mut newly_forced),
+                        (None, Some(false)) => self.force_concept(&axiom.left, false, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                    crate::json_io::SourceAxiomKind::Equivalent => match (left, right) {
+                        (Some(l), Some(r)) => {
+                            if l != r {
+                                Step::Conflict
+                            } else {
+                                continue;
+                            }
+                        }
+                        (Some(l), None) => self.force_concept(&axiom.right, l, &mut newly_forced),
+                        (None, Some(r)) => self.force_concept(&axiom.left, r, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                    crate::json_io::SourceAxiomKind::Disjoint => match (left, right) {
+                        (Some(false), _) | (_, Some(false)) => continue,
+                        (Some(true), Some(true)) => Step::Conflict,
+                        (Some(true), None) => self.force_concept(&axiom.right, false, &mut newly_forced),
+                        (None, Some(true)) => self.force_concept(&axiom.left, false, &mut newly_forced),
+                        (None, None) => Step::Ok,
+                    },
+                };
+                if step != Step::Ok {
+                    return step;
+                }
+                if newly_forced.is_empty() {
+                    let mut single: Option<&'a str> = None;
+                    let mut count = 0usize;
+                    for &v in &self.ax_vars[index] {
+                        if !self.label.contains_key(v) {
+                            single = Some(v);
+                            count += 1;
+                            if count > 1 {
+                                break;
+                            }
+                        }
+                    }
+                    if count == 1 {
+                        let var = single.unwrap();
+                        self.label.insert(var, false);
+                        let f_ok = match blank_witness_axiom_value_with_reflexive(
+                            axiom,
+                            &self.label,
+                            self.refl,
+                        ) {
+                            None => {
+                                self.label.remove(var);
+                                return Step::Unsupported;
+                            }
+                            Some(v) => v == Some(true),
+                        };
+                        self.label.insert(var, true);
+                        let t_ok = match blank_witness_axiom_value_with_reflexive(
+                            axiom,
+                            &self.label,
+                            self.refl,
+                        ) {
+                            None => {
+                                self.label.remove(var);
+                                return Step::Unsupported;
+                            }
+                            Some(v) => v == Some(true),
+                        };
+                        self.label.remove(var);
+                        match (f_ok, t_ok) {
+                            (false, false) => return Step::Conflict,
+                            (true, false) => {
+                                let s = self.assign(var, false, &mut newly_forced);
+                                if s != Step::Ok {
+                                    return s;
+                                }
+                            }
+                            (false, true) => {
+                                let s = self.assign(var, true, &mut newly_forced);
+                                if s != Step::Ok {
+                                    return s;
+                                }
+                            }
+                            (true, true) => {}
+                        }
+                    }
+                }
+                for &var in &newly_forced {
+                    if let Some(watching) = self.watchers.get(var) {
+                        for &w in watching {
+                            if !in_queue[w] {
+                                in_queue[w] = true;
+                                queue.push_back(w);
+                            }
+                        }
+                    }
+                }
+            }
+            Step::Ok
+        }
+    }
+
+    let refl = &constraints.reflexive_role_names;
+    for axiom in axioms {
+        if !concept_supported(&axiom.left, refl) || !concept_supported(&axiom.right, refl) {
+            return None;
+        }
+    }
+
+    let mut watchers: HashMap<&'a str, Vec<usize>> = HashMap::default();
+    let mut ax_vars: Vec<Vec<&'a str>> = Vec::with_capacity(axioms.len());
+    let mut violated_df: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    let empty_label: HashMap<&'a str, bool> = HashMap::default();
+    for (index, axiom) in axioms.iter().enumerate() {
+        let mut names = Vec::new();
+        collect_witness_names(&axiom.left, refl, &mut names);
+        collect_witness_names(&axiom.right, refl, &mut names);
+        names.sort_unstable();
+        names.dedup();
+        for &name in &names {
+            watchers.entry(name).or_default().push(index);
+        }
+        ax_vars.push(names);
+        if !axiom_witness_default_false(axiom, &empty_label, refl)? {
+            violated_df.insert(index);
+        }
+    }
+    if violated_df.is_empty() && constraints.forced_true.is_empty() {
+        return Some(Vec::new());
+    }
+
+    let mut up = UnitProp {
+        axioms,
+        refl,
+        watchers,
+        ax_vars,
+        label: HashMap::default(),
+        violated_df,
+    };
+    let mut seed_forced: Vec<&'a str> = Vec::new();
+    for &name in &constraints.forced_true {
+        if up.assign(name, true, &mut seed_forced) != Step::Ok {
+            return None;
+        }
+    }
+    for &name in &constraints.forced_false {
+        if up.assign(name, false, &mut seed_forced) != Step::Ok {
+            return None;
+        }
+    }
+    let all_indices: Vec<usize> = (0..axioms.len()).collect();
+    if up.propagate(&all_indices) != Step::Ok {
+        return None;
+    }
+    if up.violated_df.is_empty() {
+        let forced_ok = constraints
+            .forced_true
+            .iter()
+            .all(|name| up.label.get(name) == Some(&true))
+            && constraints
+                .forced_false
+                .iter()
+                .all(|name| up.label.get(name) != Some(&true));
+        if !forced_ok
+            || !axioms
+                .iter()
+                .all(|ax| axiom_witness_default_false(ax, &up.label, refl) == Some(true))
+        {
+            return None;
+        }
+        let mut witness: Vec<String> = up
+            .label
+            .into_iter()
+            .filter_map(|(name, value)| value.then(|| name.to_string()))
+            .collect();
+        witness.sort();
+        return Some(witness);
+    }
+    blank_witness_search_bounded(
+        axioms.to_vec(),
+        up.label,
+        refl,
+        &constraints.forced_true,
+        &constraints.forced_false,
+        256,
+        !refl.is_empty(),
+    )
 }
 
 /// The label search of [`blank_data_node_witness_label`] over `axioms`.
+#[cfg_attr(not(test), allow(dead_code))]
 fn blank_witness_search(
     axioms: Vec<&crate::json_io::SourceAxiomMeta>,
 ) -> Option<Vec<String>> {
-    fn collect_names<'a>(concept: &'a SourceConcept, out: &mut Vec<&'a str>) {
-        match concept {
-            SourceConcept::Name(name) if !name.starts_with("__dt__") => out.push(name.as_str()),
-            SourceConcept::Not(operand) => collect_names(operand, out),
-            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
-                for operand in operands {
-                    collect_names(operand, out);
-                }
-            }
-            _ => {}
-        }
-    }
-    fn axiom_value(
-        axiom: &crate::json_io::SourceAxiomMeta,
-        label: &HashMap<&str, bool>,
-    ) -> Option<Option<bool>> {
-        blank_witness_axiom_value(axiom, label)
-    }
+    let empty_refl: HashSet<&str> = HashSet::default();
+    blank_witness_search_bounded(
+        axioms,
+        HashMap::default(),
+        &empty_refl,
+        &[],
+        &[],
+        200_000,
+        false,
+    )
+}
+
+fn blank_witness_search_bounded<'a>(
+    axioms: Vec<&'a crate::json_io::SourceAxiomMeta>,
+    seed: HashMap<&'a str, bool>,
+    refl: &HashSet<&'a str>,
+    forced_true: &[&'a str],
+    forced_false: &[&'a str],
+    budget: usize,
+    violated_df_only: bool,
+) -> Option<Vec<String>> {
     // The value of an axiom at the isolated node depends only on the label
-    // entries of the names `collect_names` finds in it (fillers are evaluated
-    // without the label). So each axiom is re-evaluated only when one of its
-    // own names changes, and the search reads the first falsified,
-    // unsupported, or undecided axiom (in source order) from ordered index
-    // sets. This visits exactly the search tree of a full re-evaluation per
-    // node (same pending axiom, variable, and value order, same budget), so it
-    // returns the same witness; it only avoids re-reading every axiom.
-    struct Search<'a> {
+    // entries of the names `collect_witness_names` finds in it (non-reflexive
+    // role fillers are evaluated without the label). So each axiom is
+    // re-evaluated only when one of its own names changes, and the search reads
+    // the first falsified, unsupported, or undecided axiom (in source order)
+    // from ordered index sets. When `violated_df_only` is false this visits
+    // exactly the search tree of a full re-evaluation per node (same pending
+    // axiom, variable, and value order, same budget). When `violated_df_only`
+    // is true (production path after unit propagation), the search only
+    // branches on axioms still violated under default-false (`violated_df`) and
+    // stops as soon as `violated_df` is empty, avoiding burning the step budget
+    // on hundreds of unrelated `SubClassOf(C, D)` axioms already satisfied by
+    // default-false (e.g. `ore_ont_10517` with reflexive domain disjunctions).
+    struct Search<'a, 'b> {
         axioms: Vec<&'a crate::json_io::SourceAxiomMeta>,
+        refl: &'b HashSet<&'a str>,
         watchers: HashMap<&'a str, Vec<usize>>,
         label: HashMap<&'a str, bool>,
         status: Vec<Option<Option<bool>>>,
         falsified: std::collections::BTreeSet<usize>,
         unsupported: std::collections::BTreeSet<usize>,
         undecided: std::collections::BTreeSet<usize>,
+        violated_df: std::collections::BTreeSet<usize>,
+        violated_df_only: bool,
         budget: usize,
     }
-    impl<'a> Search<'a> {
-        fn set_status(&mut self, index: usize, value: Option<Option<bool>>) {
+    impl<'a, 'b> Search<'a, 'b> {
+        fn set_status(&mut self, index: usize, value: Option<Option<bool>>, df: Option<bool>) {
+            let value = match value {
+                Some(_) if self.violated_df_only && df.is_none() => None,
+                other => other,
+            };
             match self.status[index] {
                 None => { self.unsupported.remove(&index); }
                 Some(Some(false)) => { self.falsified.remove(&index); }
@@ -1607,13 +2899,29 @@ fn blank_witness_search(
                 Some(None) => { self.undecided.insert(index); }
                 Some(Some(true)) => {}
             }
+            if self.violated_df_only {
+                if df == Some(false) {
+                    self.violated_df.insert(index);
+                } else {
+                    self.violated_df.remove(&index);
+                }
+            }
             self.status[index] = value;
         }
         fn reevaluate(&mut self, variable: &'a str) {
             let Some(watching) = self.watchers.get(variable) else { return };
             for index in watching.clone() {
-                let value = axiom_value(self.axioms[index], &self.label);
-                self.set_status(index, value);
+                let value = blank_witness_axiom_value_with_reflexive(
+                    self.axioms[index],
+                    &self.label,
+                    self.refl,
+                );
+                let df = if self.violated_df_only {
+                    axiom_witness_default_false(self.axioms[index], &self.label, self.refl)
+                } else {
+                    Some(true)
+                };
+                self.set_status(index, value, df);
             }
         }
         fn search(&mut self) -> Option<bool> {
@@ -1630,13 +2938,21 @@ fn blank_witness_search(
                 (None, Some(_)) => return None,
                 (None, None) => {}
             }
-            let Some(&pending) = self.undecided.first() else {
-                return Some(true);
+            let pending = if self.violated_df_only {
+                let Some(&p) = self.violated_df.first() else {
+                    return Some(true);
+                };
+                p
+            } else {
+                let Some(&p) = self.undecided.first() else {
+                    return Some(true);
+                };
+                p
             };
             let axiom = self.axioms[pending];
             let mut names = Vec::new();
-            collect_names(&axiom.left, &mut names);
-            collect_names(&axiom.right, &mut names);
+            collect_witness_names(&axiom.left, self.refl, &mut names);
+            collect_witness_names(&axiom.right, self.refl, &mut names);
             let Some(&variable) = names.iter().find(|name| !self.label.contains_key(*name)) else {
                 return None;
             };
@@ -1657,30 +2973,55 @@ fn blank_witness_search(
     let mut watchers: HashMap<&str, Vec<usize>> = HashMap::default();
     for (index, axiom) in axioms.iter().enumerate() {
         let mut names = Vec::new();
-        collect_names(&axiom.left, &mut names);
-        collect_names(&axiom.right, &mut names);
+        collect_witness_names(&axiom.left, refl, &mut names);
+        collect_witness_names(&axiom.right, refl, &mut names);
         names.sort_unstable();
         names.dedup();
         for name in names {
             watchers.entry(name).or_default().push(index);
         }
     }
-    let label: HashMap<&str, bool> = HashMap::default();
     let mut state = Search {
         status: vec![Some(Some(true)); axioms.len()],
         axioms,
+        refl,
         watchers,
-        label,
+        label: seed,
         falsified: Default::default(),
         unsupported: Default::default(),
         undecided: Default::default(),
-        budget: 200_000,
+        violated_df: Default::default(),
+        violated_df_only,
+        budget,
     };
     for index in 0..state.axioms.len() {
-        let value = axiom_value(state.axioms[index], &state.label);
-        state.set_status(index, value);
+        let value = blank_witness_axiom_value_with_reflexive(
+            state.axioms[index],
+            &state.label,
+            state.refl,
+        );
+        let df = if violated_df_only {
+            axiom_witness_default_false(state.axioms[index], &state.label, state.refl)
+        } else {
+            Some(true)
+        };
+        state.set_status(index, value, df);
     }
     if state.search()? {
+        let forced_ok = forced_true
+            .iter()
+            .all(|name| state.label.get(name) == Some(&true))
+            && forced_false
+                .iter()
+                .all(|name| state.label.get(name) != Some(&true));
+        if !forced_ok
+            || !state
+                .axioms
+                .iter()
+                .all(|ax| axiom_witness_default_false(ax, &state.label, refl) == Some(true))
+        {
+            return None;
+        }
         let mut witness: Vec<String> = state
             .label
             .into_iter()
@@ -1694,13 +3035,20 @@ fn blank_witness_search(
 }
 
 fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> bool {
+    exact_atomic_datatype_bridge_fragment_status(tin, source_mode) == DatatypeBridgeGate::Admitted
+}
+
+fn exact_atomic_datatype_bridge_fragment_status(
+    tin: &TInput,
+    source_mode: bool,
+) -> DatatypeBridgeGate {
     macro_rules! defer {
         ($reason:literal) => {{
             note_bridge_defer(concat!("datatype gate: ", $reason));
             if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                 eprintln!("BRIDGE-DATATYPE-DEFER: {}", $reason);
             }
-            return false;
+            return DatatypeBridgeGate::Deferred;
         }};
     }
 
@@ -1717,14 +3065,14 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     // objects, so the blank-data-node admission below must run for them too
     // (m2197: `⊤ ⊑ ≥2 u` with `⊤ ⊑ {a}`).
     if datatype_ids.is_empty() && tin.data_roles.is_empty() {
-        return true;
+        return DatatypeBridgeGate::Admitted;
     }
     if tin.data_roles.iter().any(|&role| role >= tin.roles.len()) {
         defer!("a source data-property role index is invalid");
     }
     if !source_mode {
         note_bridge_defer("datatype gate: source mode is disabled");
-        return false;
+        return DatatypeBridgeGate::Deferred;
     }
     let mut parsed_atomic: crate::fxhash::FxHashMap<
         usize,
@@ -1735,7 +3083,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         else {
             note_bridge_defer(format!("datatype gate: the datatype symbol {} is not in the exact atomic map",
                 tin.concepts[concept]));
-            return false;
+            return DatatypeBridgeGate::Deferred;
         };
         parsed_atomic.insert(concept, p);
     }
@@ -1857,6 +3205,20 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             _ => !source_concept_contains_internal_datatype(concept),
         }
     }
+    let allow_non_zero_rules = !crate::routing::ground_rule_zero_rules_mode();
+    let Some(early_refl) = reflexive_role_closure(tin) else {
+        defer!("a reflexive role clause cannot be verified on data nodes");
+    };
+    let early_refl_names: HashSet<&str> = if early_refl.any {
+        early_refl
+            .all
+            .iter()
+            .enumerate()
+            .filter_map(|(r, &is_r)| is_r.then(|| tin.roles[r].as_str()))
+            .collect()
+    } else {
+        HashSet::default()
+    };
     for axiom in &tin.source_axioms {
         if !source_concept_contains_internal_datatype(&axiom.left)
             && !source_concept_contains_internal_datatype(&axiom.right)
@@ -1948,9 +3310,10 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                     defer!("a complex datatype subclass axiom is not an exact atomic restriction");
                 }
                 // Data nodes share the completion graph: the left-hand side
-                // must be false on a label-free data node (any witness label
-                // is checked against every source axiom separately).
-                if blank_data_node_holds(left) != Some(false) {
+                // must be false on a label-free data node (accounting for any
+                // reflexive-role self-loops installed on every node; any
+                // witness label is checked against every source axiom separately).
+                if blank_data_node_holds_with_reflexive(left, &early_refl_names) != Some(false) {
                     defer!("a complex datatype subclass axiom can fire on a data node");
                 }
             }
@@ -1967,7 +3330,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 let ranges_for_role = role_ranges.entry(role).or_default();
                 if !ranges_for_role.contains(&datatype) {
                     for &old in ranges_for_role.iter() {
-                        let separated = !crate::routing::ground_rule_zero_rules_mode()
+                        let separated = allow_non_zero_rules
                             && crate::frontend::datatypes::bridge_exact_atomic_disjoint(old, datatype)
                                 == Some(true)
                             && concept_index
@@ -2097,7 +3460,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             continue;
         };
         for &range in ranges_for_role {
-            let partially_overlapped = !crate::routing::ground_rule_zero_rules_mode()
+            let partially_overlapped = allow_non_zero_rules
                 && !datatype.starts_with("__dt__val__")
                 && !range.starts_with("__dt__val__")
                 && concept_index
@@ -2128,7 +3491,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                 && crate::frontend::datatypes::bridge_exact_atomic_subsumed(range, datatype)
                     != Some(true)
                 && !partially_overlapped
-                && !(!crate::routing::ground_rule_zero_rules_mode()
+                && !(allow_non_zero_rules
                     && (!datatype.starts_with("__dt__val__")
                         || std::env::var_os("KM_GROUND_RULE_HAS_RULES").is_some())
                     && crate::frontend::datatypes::bridge_exact_atomic_disjoint(datatype, range)
@@ -2290,7 +3653,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                         individual.individual
                     );
                 }
-                return false;
+                return DatatypeBridgeGate::Deferred;
             }
         }
     }
@@ -2305,46 +3668,163 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     // Separately, the only non-dt source use allowed on a data role is its
     // ordinary property-domain axiom `exists(role, Top) <= NamedClass`,
     // evaluated at the object predecessor.
-    let mut blank_witness: Option<Option<Vec<String>>> = None;
-    let isolated_hub = find_isolated_universal_role_hub(tin);
-    for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
-        if source_concept_contains_internal_datatype(&axiom.left)
-            || source_concept_contains_internal_datatype(&axiom.right)
-        {
-            if !data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
-                || !superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names)
-            {
-                defer!("a datatype-bearing axiom uses a data role with an object filler or unsupported bound");
+    // Pure nominal-free, ABox-free, universal-role-free, rule-free TBoxes lift
+    // any two-sorted OWL 2 model `I = (Δ_I, Δ_D)` with `x_0 ∈ E^I` into a
+    // single-sorted model `J` on `Δ_J = Δ_I ⊔ (Δ_D × Δ_I)` (identifying each
+    // concrete data value `v ∈ Δ_D` with `(v, x_0)` in its own disjoint
+    // isomorphic copy of `I`, routing all outgoing data edges to `Δ_D × {x_0}`,
+    // and evaluating datatype predicates on `Δ_J \ (Δ_D × {x_0})` at a fresh
+    // string literal outside the ontology's finite vocabulary so value
+    // singletons and all datatype relation clauses hold globally). Thus
+    // datatype-bearing `EquivalentClasses` (e.g. `A ≡ ≤n p.D` alongside
+    // `A ⊑ ∃r.B` in nominal-free TBoxes such as `l_0167`, `s0479`, `e02`,
+    // `e06`) are exact without an isolated blank-data-node witness label,
+    // whereas any ontology with nominals, ABox assertions, universal roles, or
+    // rules MUST satisfy the blank-data-node guard on datatype-bearing axioms
+    // too (Blocker 1).
+    let is_pure_nominal_free_tbox = |has_isolated_hub: bool| -> bool {
+        fn has_nominal_or_universal(c: &SourceConcept) -> bool {
+            match c {
+                SourceConcept::Nominal(_) => true,
+                SourceConcept::Not(inner) => has_nominal_or_universal(inner),
+                SourceConcept::And(items) | SourceConcept::Or(items) => {
+                    items.iter().any(has_nominal_or_universal)
+                }
+                SourceConcept::Exists(role, filler)
+                | SourceConcept::Forall(role, filler)
+                | SourceConcept::AtLeast(_, role, filler)
+                | SourceConcept::AtMost(_, role, filler) => {
+                    matches!(role, SourceRole::Universal)
+                        || matches!(role, SourceRole::Name(n) | SourceRole::Inverse(n) if is_builtin_top_role_name(n))
+                        || has_nominal_or_universal(filler)
+                }
+                SourceConcept::HasSelf(role) => {
+                    matches!(role, SourceRole::Universal)
+                        || matches!(role, SourceRole::Name(n) | SourceRole::Inverse(n) if is_builtin_top_role_name(n))
+                }
+                SourceConcept::Name(_) | SourceConcept::Top | SourceConcept::Bottom => false,
             }
+        }
+        !has_isolated_hub
+            && tin.nominals.is_empty()
+            && tin.nominal_abox.individuals.is_empty()
+            && tin.nominal_abox.same.is_empty()
+            && tin.nominal_abox.different.is_empty()
+            && tin.nominal_abox.role_assertions.is_empty()
+            && tin.nominal_abox.negative_role_assertions.is_empty()
+            && tin.nominal_abox.unsupported.is_empty()
+            && tin.native_abox.individuals.is_empty()
+            && tin.native_abox.different.is_empty()
+            && tin.native_abox.role_assertions.is_empty()
+            && tin.native_abox.negative_role_assertions.is_empty()
+            && tin.rule_data_roles.is_none()
+            && tin.rule_source_classes.is_none()
+            && tin.rule_source_abox.is_none()
+            && std::env::var_os("KM_GROUND_RULE_HAS_RULES").is_none()
+            && !has_builtin_top_role(tin)
+            && !tin.concepts.iter().any(|c| c.starts_with("__nom__") || c == "__O__")
+            && !tin.source_axioms.iter().any(|ax| {
+                has_nominal_or_universal(&ax.left) || has_nominal_or_universal(&ax.right)
+            })
+    };
+    let mut blank_witness: Option<Option<Vec<String>>> = None;
+    let isolated_hub = allow_non_zero_rules
+        .then(|| find_isolated_universal_role_hub(tin))
+        .flatten();
+    let pure_nominal_free = is_pure_nominal_free_tbox(isolated_hub.is_some());
+    let data_node_constraints = match audit_clauses_for_data_nodes(
+        tin,
+        Some(&datatype_roles),
+        isolated_hub.as_ref(),
+        Some(&early_refl),
+    ) {
+        DataNodeAudit::Constraints(c) => Some(c),
+        DataNodeAudit::UnconditionallyInconsistent => None,
+        DataNodeAudit::Defer => {
+            defer!("a lowered clause or role axiom cannot be verified on data nodes");
+        }
+    };
+    if let Some(ref data_node_constraints) = data_node_constraints {
+        if !pure_nominal_free && !data_node_constraints.forced_true.is_empty() {
+            blank_witness = Some(blank_data_node_witness_label_with_constraints(
+                tin,
+                data_node_constraints,
+                isolated_hub.as_ref(),
+            ));
+            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                eprintln!("BRIDGE-DATATYPE-BLANK-WITNESS {:?}", blank_witness);
+            }
+            if !matches!(blank_witness, Some(Some(_))) {
+                defer!("a role domain/range on a reflexive role rejects a blank data node");
+            }
+        }
+    }
+    for (axiom_index, axiom) in tin.source_axioms.iter().enumerate() {
+        let has_dt = source_concept_contains_internal_datatype(&axiom.left)
+            || source_concept_contains_internal_datatype(&axiom.right);
+        if has_dt
+            && (!data_role_uses_are_safe_cardinality_only(&axiom.left, &datatype_role_names)
+                || !superclass_data_role_uses_are_safe(axiom.kind, &axiom.right, &datatype_role_names))
+        {
+            defer!("a datatype-bearing axiom uses a data role with an object filler or unsupported bound");
+        }
+        if has_dt && pure_nominal_free {
             continue;
         }
         if is_isolated_hub_axiom(axiom, isolated_hub.as_ref()) {
             continue;
         }
-        let (Some(left), Some(right)) = (
-            blank_data_node_holds(&axiom.left),
-            blank_data_node_holds(&axiom.right),
-        ) else {
-            defer!("a non-datatype axiom cannot be evaluated on a blank data node");
-        };
-        let satisfied = match axiom.kind {
-            crate::json_io::SourceAxiomKind::SubClass => !left || right,
-            crate::json_io::SourceAxiomKind::Equivalent => left == right,
-            crate::json_io::SourceAxiomKind::Disjoint => !(left && right),
-        };
-        if !satisfied {
-            // The empty label fails this axiom. Admit the ontology only when
-            // a non-empty isolated witness label satisfies EVERY source axiom
-            // (see `blank_data_node_witness_label`); computed once.
-            if blank_witness.is_none() {
-                blank_witness = Some(blank_data_node_witness_label(tin));
-                if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-                    eprintln!("BRIDGE-DATATYPE-BLANK-WITNESS {:?}", blank_witness);
+        // Check blank-data-node satisfaction for EVERY non-datatype axiom and,
+        // whenever nominals, ABox individuals, universal roles, or rules are
+        // present, every datatype-bearing axiom too: e.g. `A ≡ ≤2 p.int` holds
+        // vacuously on an isolated data node, forcing `A` on data nodes;
+        // combined with `A ⊑ {a}` this causes unsound merges unless a witness
+        // label satisfies every source axiom and clause constraint under the
+        // exact reflexive-role self-loop semantics (Blocker 1).
+        // When `data_node_constraints` is `None`, the clause audit proved
+        // unconditional inconsistency on every non-empty object domain, so no
+        // two-sorted model exists and only the remaining datatype syntax and
+        // relation checks below need to run.
+        if let Some(ref data_node_constraints) = data_node_constraints {
+            let (Some(left), Some(right)) = (
+                blank_data_node_holds_with_reflexive(
+                    &axiom.left,
+                    &data_node_constraints.reflexive_role_names,
+                ),
+                blank_data_node_holds_with_reflexive(
+                    &axiom.right,
+                    &data_node_constraints.reflexive_role_names,
+                ),
+            ) else {
+                defer!("a source axiom cannot be evaluated on a blank data node");
+            };
+            let satisfied = match axiom.kind {
+                crate::json_io::SourceAxiomKind::SubClass => !left || right,
+                crate::json_io::SourceAxiomKind::Equivalent => left == right,
+                crate::json_io::SourceAxiomKind::Disjoint => !(left && right),
+            };
+            if !satisfied {
+                // The empty label fails this axiom. Admit the ontology only when
+                // a non-empty witness label satisfies EVERY source axiom and
+                // lowered clause/role constraint (see
+                // `blank_data_node_witness_label_with_constraints`); computed once.
+                if blank_witness.is_none() {
+                    blank_witness = Some(blank_data_node_witness_label_with_constraints(
+                        tin,
+                        data_node_constraints,
+                        isolated_hub.as_ref(),
+                    ));
+                    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                        eprintln!("BRIDGE-DATATYPE-BLANK-WITNESS {:?}", blank_witness);
+                    }
+                }
+                if !matches!(blank_witness, Some(Some(_))) {
+                    defer!("a non-datatype axiom rejects a blank data node");
                 }
             }
-            if !matches!(blank_witness, Some(Some(_))) {
-                defer!("a non-datatype axiom rejects a blank data node");
-            }
+        }
+        if has_dt {
+            continue;
         }
         if source_concept_mentions_roles(&axiom.left, &datatype_role_names)
             || source_concept_mentions_roles(&axiom.right, &datatype_role_names)
@@ -2380,7 +3860,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                          or object-domain axiom; source_axiom={axiom_index} value={axiom:?}"
                     );
                 }
-                return false;
+                return DatatypeBridgeGate::Deferred;
             }
         }
     }
@@ -2500,7 +3980,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                      value={encoded}"
                 );
             }
-            return false;
+            return DatatypeBridgeGate::Deferred;
         }
     }
 
@@ -2531,7 +4011,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                      shape; clause={clause_index} value={encoded}"
                 );
             }
-            return false;
+            return DatatypeBridgeGate::Deferred;
         }
     }
     for (clause_index, clause) in tin.clauses.iter().enumerate() {
@@ -2552,7 +4032,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
                      in the supported map; clause={clause_index} value={encoded}"
                 );
             }
-            return false;
+            return DatatypeBridgeGate::Deferred;
         }
     }
 
@@ -2573,7 +4053,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     }
 
     if !linear_value_encoding_exact_with_parsed(tin, &parsed_atomic) {
-        return false;
+        return DatatypeBridgeGate::Deferred;
     }
     let relations = lazy_relations.unwrap_or_else(|| DatatypeRelationIndex::for_input(tin));
     // An admitted complement `¬A` needs its disjointness `¬A ∧ A → ⊥` and
@@ -2934,7 +4414,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         &datatype_role_names,
         &mut role_groups_cache,
     ) {
-        return false;
+        return DatatypeBridgeGate::Deferred;
     }
     if !decimal_cells_exact(
         tin,
@@ -2943,7 +4423,7 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         &datatype_role_names,
         &mut role_groups_cache,
     ) {
-        return false;
+        return DatatypeBridgeGate::Deferred;
     }
 
     if let Some(boolean_ranges) = ranges.get("boolean") {
@@ -2967,7 +4447,11 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
             if !covered { defer!("the boolean family lacks an exact two-value cover"); }
         }
     }
-    true
+    if data_node_constraints.is_some() {
+        DatatypeBridgeGate::Admitted
+    } else {
+        DatatypeBridgeGate::UnconditionallyInconsistent
+    }
 }
 
 /// Collect datatype concepts with a negative-polarity source occurrence. In
@@ -4284,20 +5768,50 @@ fn tbox_extension_evidence_exact(
     true
 }
 
+fn datatype_bridge_route_status(tin: &TInput, source_mode: bool) -> DatatypeBridgeGate {
+    let started = std::time::Instant::now();
+    let status = match exact_atomic_datatype_bridge_fragment_status(tin, source_mode) {
+        DatatypeBridgeGate::Admitted => DatatypeBridgeGate::Admitted,
+        DatatypeBridgeGate::UnconditionallyInconsistent => {
+            DatatypeBridgeGate::UnconditionallyInconsistent
+        }
+        DatatypeBridgeGate::Deferred => {
+            let reason = take_bridge_defer_reason();
+            if datatype_effects_covered_by_unit_bottom(tin, source_mode) {
+                DatatypeBridgeGate::Admitted
+            } else {
+                note_bridge_defer(
+                    reason.unwrap_or_else(|| {
+                        "datatype gate: declined (no specific reason recorded)".to_string()
+                    }),
+                );
+                DatatypeBridgeGate::Deferred
+            }
+        }
+    };
+    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+        match status {
+            DatatypeBridgeGate::UnconditionallyInconsistent => eprintln!(
+                "BRIDGE-DATATYPE-GATE: admitted=true (unconditionally-inconsistent) in {:.2}s",
+                started.elapsed().as_secs_f64()
+            ),
+            DatatypeBridgeGate::Admitted => eprintln!(
+                "BRIDGE-DATATYPE-GATE: admitted=true in {:.2}s",
+                started.elapsed().as_secs_f64()
+            ),
+            DatatypeBridgeGate::Deferred => eprintln!(
+                "BRIDGE-DATATYPE-GATE: admitted=false in {:.2}s",
+                started.elapsed().as_secs_f64()
+            ),
+        }
+    }
+    status
+}
+
 /// Datatype-stage admission only. A positive result does not establish source
 /// coverage, supported inverse/nominal completion, or certified publication.
 pub fn datatype_bridge_route_exact(tin: &TInput, source_mode: bool) -> bool {
-    let started = std::time::Instant::now();
-    let exact = exact_atomic_datatype_bridge_fragment(tin, source_mode);
-    let reason = (!exact).then(take_bridge_defer_reason).flatten();
-    let admitted = exact || datatype_effects_covered_by_unit_bottom(tin, source_mode);
-    if !admitted {
-        note_bridge_defer(reason.unwrap_or_else(|| "datatype gate: declined (no specific reason recorded)".to_string()));
-    }
-    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
-        eprintln!("BRIDGE-DATATYPE-GATE: admitted={admitted} in {:.2}s", started.elapsed().as_secs_f64());
-    }
-    admitted
+    datatype_bridge_route_status(tin, source_mode) == DatatypeBridgeGate::Admitted
 }
 
 /// Monotone boolean flag: starts `false` and can only transition `false -> true`.
@@ -8085,58 +9599,11 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
     // distinct role objects, never encoded in the flag.
     let n_r = tin.roles.len();
     let mut sub_super: Vec<Vec<usize>> = vec![Vec::new(); 2 * n_r];
-    let is_hierarchy = |cl: &HtClause| -> Option<(usize, usize)> {
-        if cl.body.len() != 1 || cl.head.len() != 1 {
-            return None;
-        }
-        if let (
-            HAtom::Role {
-                r: sr,
-                s: ss,
-                t: st,
-            },
-            HAtom::Role {
-                r: hr,
-                s: hs,
-                t: ht,
-            },
-        ) = (&cl.body[0], &cl.head[0])
-        {
-            if ss == hs && st == ht && ss != st && sr != hr {
-                return Some((*sr, *hr));
-            }
-        }
-        None
-    };
-    // `R(x,y) → S(y,x)` — `R ⊑ S⁻`; `sr == hr` allowed (a symmetric role).
-    let is_inv_hierarchy = |cl: &HtClause| -> Option<(usize, usize)> {
-        if cl.body.len() != 1 || cl.head.len() != 1 {
-            return None;
-        }
-        if let (
-            HAtom::Role {
-                r: sr,
-                s: ss,
-                t: st,
-            },
-            HAtom::Role {
-                r: hr,
-                s: hs,
-                t: ht,
-            },
-        ) = (&cl.body[0], &cl.head[0])
-        {
-            if ss == ht && st == hs && ss != st {
-                return Some((*sr, *hr));
-            }
-        }
-        None
-    };
     for cl in &tin.clauses {
-        if let Some((sub, sup)) = is_hierarchy(cl) {
+        if let Some((sub, sup)) = role_hierarchy_clause(cl) {
             sub_super[2 * sub].push(2 * sup);
             sub_super[2 * sub + 1].push(2 * sup + 1);
-        } else if let Some((sub, sup)) = is_inv_hierarchy(cl) {
+        } else if let Some((sub, sup)) = inv_role_hierarchy_clause(cl) {
             sub_super[2 * sub].push(2 * sup + 1);
             sub_super[2 * sub + 1].push(2 * sup);
         }
@@ -9144,6 +10611,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         }
     }
 
+    let allow_sort_relativized = !crate::routing::ground_rule_zero_rules_mode();
     'clause: for cl in &tin.clauses {
         // Asymmetry `R(x,y) ∧ R(y,x) → ⊥`. Konclude's
         // CConcreteOntologyUpdateBuilder (BETASYMMETRICPROPERTY) makes the
@@ -9211,42 +10679,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         // owl:Thing <= ObjectHasSelf(R). Under nominal sort relativization it
         // is emitted as `__data__(x) v R(x,x)`. Install it on every completion
         // node through the existing global self-restriction machinery.
-        let reflexive_role = match (cl.body.as_slice(), cl.head.as_slice()) {
-            ([], [HAtom::Role { r, s, t }]) if s == t => Some(*r),
-            (
-                [],
-                [
-                    HAtom::Concept {
-                        neg: false,
-                        c,
-                        t: s2,
-                    },
-                    HAtom::Role { r, s, t },
-                ],
-            )
-            | (
-                [],
-                [
-                    HAtom::Role { r, s, t },
-                    HAtom::Concept {
-                        neg: false,
-                        c,
-                        t: s2,
-                    },
-                ],
-            ) if !crate::routing::ground_rule_zero_rules_mode()
-                && s == t
-                && s == s2
-                && tin
-                    .concepts
-                    .get(*c)
-                    .is_some_and(|name| name == crate::frontend::sorts::DATA_SORT) =>
-            {
-                Some(*r)
-            }
-            _ => None,
-        };
-        if let Some(r) = reflexive_role {
+        if let Some(r) = reflexive_role_clause_with_mode(tin, cl, allow_sort_relativized) {
             if let Some(&role) = roles.get(r) {
                 let self_concept = b.self_restriction(role);
                 tbox.push(self_concept);
@@ -9255,7 +10688,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
             }
         }
         // hierarchy clauses (plain + inverse) were consumed by pass 1
-        if is_hierarchy(cl).is_some() || is_inv_hierarchy(cl).is_some() {
+        if role_hierarchy_clause(cl).is_some() || inv_role_hierarchy_clause(cl).is_some() {
             continue;
         }
         // functional clauses were consumed by pass 2
@@ -9268,10 +10701,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         // `clauses`, while `source_axioms` deliberately retains only source
         // provenance. Let the ordinary encoder below install the constraint
         // and retain its concept index for a proof-backed direct answer.
-        let unit_bottom = match (cl.body.as_slice(), cl.head.as_slice()) {
-            ([HAtom::Concept { neg: false, c, .. }], []) => Some(*c),
-            _ => None,
-        };
+        let unit_bottom = unit_bottom_clause(cl);
         if source_mode {
             if let Some(concept) = unit_bottom {
                 certified_unsatisfiable.push(concept);
@@ -20366,7 +21796,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let source_mode = trigger_absorb
         && !tin.source_axioms.is_empty()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
-    if !datatype_bridge_route_exact(tin, source_mode) {
+    let dt_gate = datatype_bridge_route_status(tin, source_mode);
+    if dt_gate == DatatypeBridgeGate::Deferred {
         return None;
     }
     let native_nominals = native_nominal_metadata_covered(tin, source_mode);
@@ -20393,6 +21824,27 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             eprintln!("BRIDGE-INPUT-DEFER: nominal metadata is not covered by the native source path");
         }
         return None;
+    }
+    if dt_gate == DatatypeBridgeGate::UnconditionallyInconsistent {
+        if ht_cert_dir().is_some() {
+            note_bridge_defer(
+                "datatype gate: unconditionally inconsistent simple reflexive clash deferred for ht_cert export",
+            );
+            return None;
+        }
+        if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!(
+                "BRIDGE-UNCONDITIONAL-INCONSISTENCY: simple reflexive object-role contradiction"
+            );
+        }
+        if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some() {
+            store_last_bridge_export_model(Ok(BridgeExportModel::inconsistent()));
+        }
+        return Some(BridgedClassification {
+            consistent: false,
+            unsatisfiable: Vec::new(),
+            subsumptions: Vec::new(),
+        });
     }
     // Native ABox saturation is scheduled separately, immediately before the
     // authoritative full consistency graph. Do not feed its subject verdicts
@@ -29801,6 +31253,885 @@ mod tests {
                 exact_atomic_datatype_bridge_fragment(&tin, true),
                 "an isolated witness label {{Q_guard}} makes the data successors harmless"
             );
+        }
+
+        // Datatype-bearing EquivalentClasses whose RHS holds vacuously on a
+        // blank data node (e.g. `A ≡ ≤3 bool_value.boolean`) combined with
+        // `A ⊑ {a}` has no isolated witness label and must defer the raw
+        // bridge route (Blocker 1: previously datatype-bearing axioms were
+        // skipped by the blank-data-node guard).
+        for bound in [2i64, 3i64] {
+            let mut tin = exact_atomic_datatype_input();
+            tin.source_axioms.push(crate::json_io::SourceAxiomMeta {
+                kind: crate::json_io::SourceAxiomKind::Equivalent,
+                left: C::Name("A".into()),
+                right: C::AtMost(
+                    bound,
+                    R::Name("bool_value".into()),
+                    Box::new(C::Name("__dt__boolean".into())),
+                ),
+            });
+            tin.source_axioms
+                .push(source_subclass(C::Name("A".into()), C::Nominal("a".into())));
+            assert_eq!(blank_data_node_witness_label(&tin), None);
+            assert!(
+                !exact_atomic_datatype_bridge_fragment(&tin, true),
+                "datatype-bearing EquivalentClasses rejecting blank data node must defer (bound={bound})"
+            );
+        }
+
+        // Pure nominal-free TBox with `A ≡ ≤2 bool_value.boolean` and
+        // `A ⊑ ∃object_role.Q_guard` remains admissible via the product-model
+        // lifting (`Δ_J = Δ_I ⊔ (Δ_D × Δ_I)`).
+        let mut nom_free = exact_atomic_datatype_input();
+        nom_free.source_axioms.push(crate::json_io::SourceAxiomMeta {
+            kind: crate::json_io::SourceAxiomKind::Equivalent,
+            left: C::Name("A".into()),
+            right: C::AtMost(
+                2,
+                R::Name("bool_value".into()),
+                Box::new(C::Name("__dt__boolean".into())),
+            ),
+        });
+        nom_free.source_axioms.push(source_subclass(
+            C::Name("A".into()),
+            C::Exists(R::Name("object_role".into()), Box::new(C::Name("Q_guard".into()))),
+        ));
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&nom_free, true),
+            "nominal-free TBox with datatype-bearing EquivalentClasses must remain admissible"
+        );
+    }
+
+    #[test]
+    fn blank_witness_unit_prop_and_bounded_search_handles_large_roo_like_graph_fast() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        // 1. Unit-forced witness over a large subclass graph resolves in linear time.
+        let mut unit_tin = exact_atomic_datatype_input();
+        for i in 0..800 {
+            unit_tin.source_axioms.push(source_subclass(
+                C::Name(format!("K{i}")),
+                C::Name(format!("K{}", i + 1)),
+            ));
+        }
+        unit_tin.source_axioms.push(source_subclass(
+            C::Not(Box::new(C::Name("Q_guard".into()))),
+            C::Bottom,
+        ));
+        unit_tin.source_axioms.push(source_subclass(
+            C::Name("Q_guard".into()),
+            C::Name("K799".into()),
+        ));
+        assert_eq!(
+            blank_data_node_witness_label(&unit_tin),
+            Some(vec!["K799".into(), "K800".into(), "Q_guard".into()])
+        );
+
+        // 2. Large ROO-like graph with an unforced complement at the end fails
+        // fast (`None`) under the 256-step budget instead of burning 200,000
+        // steps or bypassing CB / object_guard.
+        let mut roo_tin = exact_atomic_datatype_input();
+        for i in 0..800 {
+            roo_tin.source_axioms.push(source_subclass(
+                C::Name(format!("K{i}")),
+                C::Name(format!("K{}", i + 1)),
+            ));
+        }
+        roo_tin.source_axioms.push(crate::json_io::SourceAxiomMeta {
+            kind: crate::json_io::SourceAxiomKind::Equivalent,
+            left: C::Name("C100701".into()),
+            right: C::Not(Box::new(C::Name("fma323954".into()))),
+        });
+        assert_eq!(blank_data_node_witness_label(&roo_tin), None);
+
+        // 3. Small unforced disjunctive witness still succeeds within the tight budget.
+        let mut small_disj = exact_atomic_datatype_input();
+        small_disj.source_axioms.push(source_subclass(
+            C::Top,
+            C::Or([C::Name("E".into()), C::Name("F".into())].into_iter().collect()),
+        ));
+        let w = blank_data_node_witness_label(&small_disj)
+            .expect("small disjunctive witness must still be found");
+        assert!(w.contains(&"E".to_string()) || w.contains(&"F".to_string()));
+    }
+
+    #[test]
+    fn data_node_clause_audit_covers_reflexive_unit_bottom_empty_hub_and_guards() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::{Concept as C, Role as R};
+
+        let obj_role_id = 5usize; // "object_role" in exact_atomic_datatype_input()
+
+        // 0. Making `object_role` reflexive in `exact_atomic_datatype_input()`
+        //    already forces `A` (via `Top <= forall(object_role, A)`), which
+        //    clashes with `A <= exists(bool_value, "true")` on data nodes.
+        {
+            let mut tin = exact_atomic_datatype_input();
+            tin.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role { r: obj_role_id, s: 0, t: 0 }],
+            });
+            tin.nominal_abox.complete = true;
+            tin.nominal_abox.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: "a".into(),
+                proxies: vec!["__nom__a".into()],
+                assertions: vec![],
+                assertion_markers: vec![],
+            });
+            tin.concepts.push("__nom__a".into());
+            assert_eq!(blank_data_node_witness_label(&tin), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&tin, true));
+        }
+
+        // 1. Reflexive role (both raw `[] -> [r(0,0)]` and `__data__`-guarded)
+        //    on a clean positive baseline makes HasSelf/Exists/Forall/AtLeast(1)/
+        //    AtMost(0) and side-channel domains/ranges evaluate on the self-loop
+        //    `(d, d)`, catching every individual hazard cleanly.
+        for sort_guarded in [false, true] {
+            let mut tin = exact_atomic_datatype_input();
+            let refl_rid = tin.roles.len();
+            tin.roles.push("refl_obj".into());
+            let fresh_cid = tin.concepts.len();
+            tin.concepts.push("FreshDom".into());
+            if sort_guarded {
+                let d_id = tin.concepts.len();
+                tin.concepts.push(crate::frontend::sorts::DATA_SORT.to_string());
+                tin.clauses.push(HtClause {
+                    body: vec![],
+                    head: vec![
+                        HAtom::Concept { neg: false, c: d_id, t: 0 },
+                        HAtom::Role { r: refl_rid, s: 0, t: 0 },
+                    ],
+                });
+            } else {
+                tin.clauses.push(HtClause {
+                    body: vec![],
+                    head: vec![HAtom::Role { r: refl_rid, s: 0, t: 0 }],
+                });
+            }
+            // Add nominal ABox so !pure_nominal_free.
+            tin.nominal_abox.complete = true;
+            tin.nominal_abox.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: "a".into(),
+                proxies: vec!["__nom__a".into()],
+                assertions: vec![],
+                assertion_markers: vec![],
+            });
+            tin.concepts.push("__nom__a".into());
+            // Positive baseline: reflexive role with no conflicting constraint is admitted.
+            assert_eq!(blank_data_node_witness_label(&tin), Some(vec![]));
+            assert!(exact_atomic_datatype_bridge_fragment(&tin, true));
+
+            // Side-channel atomic domain (not in source_axioms!) + FreshDom <= {a} must reject.
+            let mut dom_tin = tin.clone();
+            dom_tin.role_domains.push((refl_rid, fresh_cid));
+            dom_tin
+                .source_axioms
+                .push(source_subclass(C::Name("FreshDom".into()), C::Nominal("a".into())));
+            assert_eq!(blank_data_node_witness_label(&dom_tin), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&dom_tin, true));
+
+            // Side-channel atomic range + FreshDom <= {a} must reject.
+            let mut ran_tin = tin.clone();
+            ran_tin.role_ranges.push((refl_rid, fresh_cid));
+            ran_tin
+                .source_axioms
+                .push(source_subclass(C::Name("FreshDom".into()), C::Nominal("a".into())));
+            assert_eq!(blank_data_node_witness_label(&ran_tin), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&ran_tin, true));
+
+            // Side-channel atomic domain WITHOUT nominal clash admits witness label {"FreshDom"}.
+            let mut dom_ok = tin.clone();
+            dom_ok.role_domains.push((refl_rid, fresh_cid));
+            assert_eq!(blank_data_node_witness_label(&dom_ok), Some(vec!["FreshDom".into()]));
+            assert!(exact_atomic_datatype_bridge_fragment(&dom_ok, true));
+
+            // Reflexivity propagated through hierarchy -> super role domain rejects.
+            let mut sup_tin = tin.clone();
+            let sup_rid = sup_tin.roles.len();
+            sup_tin.roles.push("super_obj".into());
+            sup_tin.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: refl_rid, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: sup_rid, s: 0, t: 1 }],
+            });
+            sup_tin.role_domains.push((sup_rid, fresh_cid));
+            sup_tin
+                .source_axioms
+                .push(source_subclass(C::Name("FreshDom".into()), C::Nominal("a".into())));
+            assert!(!exact_atomic_datatype_bridge_fragment(&sup_tin, true));
+
+            // Reflexivity propagated through inverse -> inverse role domain rejects.
+            let mut inv_tin = tin.clone();
+            let inv_rid = inv_tin.roles.len();
+            inv_tin.roles.push("inv_obj".into());
+            inv_tin.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: refl_rid, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: inv_rid, s: 1, t: 0 }],
+            });
+            inv_tin.role_domains.push((inv_rid, fresh_cid));
+            inv_tin
+                .source_axioms
+                .push(source_subclass(C::Name("FreshDom".into()), C::Nominal("a".into())));
+            assert!(!exact_atomic_datatype_bridge_fragment(&inv_tin, true));
+
+            // Reflexivity propagated through chain r o r <= s rejects.
+            let mut chain_tin = tin.clone();
+            let ch_rid = chain_tin.roles.len();
+            chain_tin.roles.push("chain_obj".into());
+            chain_tin.chains.push((refl_rid, refl_rid, ch_rid));
+            chain_tin.source_axioms.push(source_subclass(
+                C::HasSelf(R::Name("chain_obj".into())),
+                C::Nominal("a".into()),
+            ));
+            assert!(!exact_atomic_datatype_bridge_fragment(&chain_tin, true));
+
+            // Complex datatype LHS with HasSelf(r) rejects on reflexive r.
+            let mut complex_lhs = tin.clone();
+            complex_lhs.source_axioms.push(source_subclass(
+                C::And(
+                    [
+                        C::HasSelf(R::Name("refl_obj".into())),
+                        C::AtMost(
+                            2,
+                            R::Name("bool_value".into()),
+                            Box::new(C::Name("__dt__boolean".into())),
+                        ),
+                    ]
+                    .into_iter()
+                    .collect(),
+                ),
+                C::Nominal("a".into()),
+            ));
+            assert!(!exact_atomic_datatype_bridge_fragment(&complex_lhs, true));
+
+            // Irreflexive / Asymmetric / Empty-role clash with reflexive role defers.
+            for clash_clause in [
+                HtClause { body: vec![HAtom::Role { r: refl_rid, s: 0, t: 0 }], head: vec![] },
+                HtClause {
+                    body: vec![
+                        HAtom::Role { r: refl_rid, s: 0, t: 1 },
+                        HAtom::Role { r: refl_rid, s: 1, t: 0 },
+                    ],
+                    head: vec![],
+                },
+                HtClause { body: vec![HAtom::Role { r: refl_rid, s: 0, t: 1 }], head: vec![] },
+            ] {
+                let mut ct = tin.clone();
+                ct.clauses.push(clash_clause);
+                assert!(!exact_atomic_datatype_bridge_fragment(&ct, true));
+            }
+        }
+
+        // 2. Empty clause `[] -> []` fails closed.
+        {
+            let mut tin = exact_atomic_datatype_input();
+            tin.clauses.push(HtClause { body: vec![], head: vec![] });
+            assert_eq!(blank_data_node_witness_label(&tin), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&tin, true));
+        }
+
+        // 3. Unit-bottom `[Q_guard(0)] -> []` in tin.clauses forces Q_guard = false
+        //    so `Top <= Q_guard v A` + `A <= {a}` cannot pick witness `{Q_guard}`.
+        {
+            let mut tin = exact_atomic_datatype_input();
+            tin.nominal_abox.complete = true;
+            tin.nominal_abox.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: "a".into(),
+                proxies: vec!["__nom__a".into()],
+                assertions: vec![],
+                assertion_markers: vec![],
+            });
+            tin.concepts.push("__nom__a".into());
+            tin.source_axioms.push(source_subclass(
+                C::Top,
+                C::Or([C::Name("Q_guard".into()), C::Name("A".into())].into_iter().collect()),
+            ));
+            tin.source_axioms.push(source_subclass(C::Name("A".into()), C::Nominal("a".into())));
+            // Positive control without unit-bottom: `{Q_guard}` is a valid witness.
+            assert_eq!(blank_data_node_witness_label(&tin), Some(vec!["Q_guard".into()]));
+            assert!(exact_atomic_datatype_bridge_fragment(&tin, true));
+            // Adding unit-bottom `[Q_guard(0)] -> []` kills `{Q_guard}` and forces deferral.
+            tin.clauses.push(HtClause {
+                body: vec![HAtom::Concept { neg: false, c: 1, t: 0 }], // Q_guard
+                head: vec![],
+            });
+            assert_eq!(blank_data_node_witness_label(&tin), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&tin, true));
+        }
+
+        // 4. Isolated universal-role hub: probe filler F forced false, and
+        //    hub_role with side-channel domain/range/inverse-functional rejected.
+        {
+            let mut tin = exact_atomic_datatype_input();
+            let hub_rid = tin.roles.len();
+            tin.roles.push("hub_link".into());
+            tin.concepts.push("Probe".into());
+            tin.concepts.push("Filler".into());
+            tin.concepts.push("__nom__hub".into());
+            tin.nominal_abox.complete = true;
+            tin.nominal_abox.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: "hub".into(),
+                proxies: vec!["__nom__hub".into()],
+                assertions: vec![],
+                assertion_markers: vec![],
+            });
+            tin.source_axioms.push(source_subclass(
+                C::Top,
+                C::Exists(R::Name("hub_link".into()), Box::new(C::Nominal("hub".into()))),
+            ));
+            tin.source_axioms.push(source_equivalence(
+                C::Name("Probe".into()),
+                C::Exists(
+                    R::Name("hub_link".into()),
+                    Box::new(C::And(
+                        [
+                            C::Nominal("hub".into()),
+                            C::Exists(
+                                R::Inverse("hub_link".into()),
+                                Box::new(C::Name("Filler".into())),
+                            ),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    )),
+                ),
+            ));
+            assert!(find_isolated_universal_role_hub(&tin).is_some());
+
+            // Forcing Filler = true on data nodes violates probe filler forced_false!
+            let mut filler_forced = tin.clone();
+            filler_forced.source_axioms.push(source_equivalence(
+                C::Name("Filler".into()),
+                C::AtMost(
+                    0,
+                    R::Name("bool_value".into()),
+                    Box::new(C::Name("__dt__boolean".into())),
+                ),
+            ));
+            assert_eq!(blank_data_node_witness_label(&filler_forced), None);
+            assert!(!exact_atomic_datatype_bridge_fragment(&filler_forced, true));
+
+            // Adding a side-channel domain on hub_link disqualifies the hub!
+            let mut dom_hub = tin.clone();
+            dom_hub.role_domains.push((hub_rid, 0));
+            assert!(find_isolated_universal_role_hub(&dom_hub).is_none());
+
+            // Adding InverseFunctional on hub_link disqualifies the hub!
+            let mut invf_hub = tin.clone();
+            invf_hub.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: hub_rid, s: 1, t: 0 },
+                    HAtom::Role { r: hub_rid, s: 2, t: 0 },
+                ],
+                head: vec![HAtom::Eq { s: 1, t: 2 }],
+            });
+            assert!(find_isolated_universal_role_hub(&invf_hub).is_none());
+        }
+
+        // 5. Individual unit-level guards in `is_pure_nominal_free_tbox`
+        //    (kills M_F18_05 nominal_abox, M_F18_06 native_abox, M_F18_07 rules,
+        //    M_F18_08 builtin top role individually).
+        let make_base_nf = || {
+            let mut t = exact_atomic_datatype_input();
+            t.source_axioms.push(source_equivalence(
+                C::Name("A".into()),
+                C::AtMost(
+                    2,
+                    R::Name("bool_value".into()),
+                    Box::new(C::Name("__dt__boolean".into())),
+                ),
+            ));
+            t.source_axioms.push(source_subclass(
+                C::Name("A".into()),
+                C::Exists(R::Name("object_role".into()), Box::new(C::Name("Q_guard".into()))),
+            ));
+            assert!(exact_atomic_datatype_bridge_fragment(&t, true));
+            t
+        };
+        // M_F18_05: nominal_abox.same alone disables pure_nominal_free -> defers.
+        {
+            let mut t = make_base_nf();
+            t.nominal_abox.same.push(("a".into(), "b".into()));
+            assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+        }
+        // M_F18_06: native_abox.different alone disables pure_nominal_free -> defers.
+        {
+            let mut t = make_base_nf();
+            t.native_abox.different.push((0, 1));
+            assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+        }
+        // M_F18_07: rule_data_roles or __O__ alone disables pure_nominal_free -> defers.
+        {
+            let mut t = make_base_nf();
+            t.rule_data_roles = Some(vec![false; t.roles.len()]);
+            assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+        }
+        {
+            let mut t = make_base_nf();
+            t.concepts.push("__O__".into());
+            assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+        }
+        // M_F18_08: builtin top role in tin.roles alone disables pure_nominal_free -> defers.
+        {
+            let mut t = make_base_nf();
+            t.roles.push("owl:topObjectProperty".into());
+            assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+        }
+    }
+
+    #[test]
+    fn unconditional_simple_reflexive_inconsistency_gate_and_fail_closed_guards() {
+        let _test_env = crate::test_env::read();
+        use crate::frontend::syntax::Concept as C;
+
+        let make_base = || {
+            let mut tin = exact_atomic_datatype_input();
+            let refl_rid = tin.roles.len();
+            tin.roles.push("refl_obj".into());
+            let refl2_rid = tin.roles.len();
+            tin.roles.push("refl2_obj".into());
+            tin.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role {
+                    r: refl_rid,
+                    s: 0,
+                    t: 0,
+                }],
+            });
+            tin.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role {
+                    r: refl2_rid,
+                    s: 0,
+                    t: 0,
+                }],
+            });
+            let dom_cid = tin.concepts.len();
+            tin.concepts.push("ReflDom".into());
+            tin.concepts.push("__nom__a".into());
+            tin.nominal_abox.complete = true;
+            tin.nominal_abox.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: "a".into(),
+                proxies: vec!["__nom__a".into()],
+                assertions: vec![],
+                assertion_markers: vec![],
+            });
+            // Domain forcing `ReflDom` into `{a}` would normally block blank-data-node
+            // admission, matching MODSCI's structure (`ObjectPropertyDomain` on a
+            // reflexive role); unconditional inconsistency still holds vacuously.
+            tin.role_domains.push((refl_rid, dom_cid));
+            tin.source_axioms.push(source_subclass(
+                C::Name("ReflDom".into()),
+                C::Nominal("a".into()),
+            ));
+            (tin, refl_rid, refl2_rid)
+        };
+
+        // 1. Direct simple reflexive clashes: Asymmetric, Irreflexive, Empty, Disjoint.
+        {
+            let (base, r1, r2) = make_base();
+            for clash in [
+                HtClause {
+                    body: vec![
+                        HAtom::Role { r: r1, s: 0, t: 1 },
+                        HAtom::Role { r: r1, s: 1, t: 0 },
+                    ],
+                    head: vec![],
+                },
+                HtClause {
+                    body: vec![HAtom::Role { r: r1, s: 0, t: 0 }],
+                    head: vec![],
+                },
+                HtClause {
+                    body: vec![HAtom::Role { r: r1, s: 0, t: 1 }],
+                    head: vec![],
+                },
+                HtClause {
+                    body: vec![
+                        HAtom::Role { r: r1, s: 0, t: 1 },
+                        HAtom::Role { r: r2, s: 0, t: 1 },
+                    ],
+                    head: vec![],
+                },
+            ] {
+                let mut t = base.clone();
+                t.clauses.push(clash);
+                assert_eq!(
+                    exact_atomic_datatype_bridge_fragment_status(&t, true),
+                    DatatypeBridgeGate::UnconditionallyInconsistent
+                );
+                assert!(!exact_atomic_datatype_bridge_fragment(&t, true));
+                let res = bridged_classify_opts_with_trigger_absorption(&t, true, true, true)
+                    .expect("unconditionally inconsistent simple reflexive clash must classify directly");
+                assert!(!res.consistent);
+            }
+        }
+
+        // 2. Simple hierarchy & inverse propagation into Asymmetric clash.
+        {
+            let (mut t, r1, _) = make_base();
+            let sup = t.roles.len();
+            t.roles.push("sup_obj".into());
+            let inv = t.roles.len();
+            t.roles.push("inv_obj".into());
+            t.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: r1, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: sup, s: 0, t: 1 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: sup, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: inv, s: 1, t: 0 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: inv, s: 0, t: 1 },
+                    HAtom::Role { r: inv, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::UnconditionallyInconsistent
+            );
+            let res = bridged_classify_opts_with_trigger_absorption(&t, true, true, true)
+                .expect("hierarchy+inverse reflexive clash must classify directly");
+            assert!(!res.consistent);
+        }
+
+        // 3. Fail closed (Deferred) when reflexivity is chain-derived (kills M34).
+        {
+            let (base, r1, r2) = make_base();
+            for mk_clash in [
+                |ch: usize, _r1: usize| HtClause {
+                    body: vec![
+                        HAtom::Role { r: ch, s: 0, t: 1 },
+                        HAtom::Role { r: ch, s: 1, t: 0 },
+                    ],
+                    head: vec![],
+                },
+                |ch: usize, _r1: usize| HtClause {
+                    body: vec![HAtom::Role { r: ch, s: 0, t: 0 }],
+                    head: vec![],
+                },
+                |ch: usize, _r1: usize| HtClause {
+                    body: vec![HAtom::Role { r: ch, s: 0, t: 1 }],
+                    head: vec![],
+                },
+                |ch: usize, r1: usize| HtClause {
+                    body: vec![
+                        HAtom::Role { r: ch, s: 0, t: 1 },
+                        HAtom::Role { r: r1, s: 0, t: 1 },
+                    ],
+                    head: vec![],
+                },
+            ] {
+                let mut t = base.clone();
+                let ch = t.roles.len();
+                t.roles.push("chain_sup".into());
+                t.chains.push((r1, r2, ch));
+                t.clauses.push(mk_clash(ch, r1));
+                assert_eq!(
+                    exact_atomic_datatype_bridge_fragment_status(&t, true),
+                    DatatypeBridgeGate::Deferred,
+                    "chain-derived reflexivity clash must fail closed (Deferred)"
+                );
+            }
+        }
+
+        // 4. Fail closed (Deferred) when the clashing role is non-simple (transitive
+        //    or chain super-role, directly or via hierarchy; kills M35).
+        {
+            let (mut t, r1, _) = make_base();
+            t.transitive.push(r1);
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "transitive + reflexive + asymmetric must defer"
+            );
+        }
+        {
+            let (mut t, r1, _) = make_base();
+            let a = t.roles.len();
+            t.roles.push("ch_a".into());
+            let b = t.roles.len();
+            t.roles.push("ch_b".into());
+            let mid = t.roles.len();
+            t.roles.push("ch_mid".into());
+            t.chains.push((a, b, mid));
+            t.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: mid, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: r1, s: 0, t: 1 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "non-simple super-role of a chain must defer even with direct reflexivity"
+            );
+        }
+
+        // 5. Fail closed (Deferred) when the reflexive role is a data role:
+        //    (a) in `tin.data_roles` with `datatype_roles=None` (kills M36),
+        //    (b) only in `datatype_roles` (via `__dt__` filler, not `tin.data_roles`; kills M37),
+        //    (c) a built-in top/bottom role (kills M38).
+        {
+            let (mut t, r1, _) = make_base();
+            t.data_roles.push(r1);
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert!(
+                matches!(
+                    audit_clauses_for_data_nodes(&t, None, None, None),
+                    DataNodeAudit::Defer
+                ),
+                "tin.data_roles reflexive clash must defer"
+            );
+        }
+        {
+            let mut t = exact_atomic_datatype_input();
+            // `bool_value` (role 0) is in `datatype_roles` via source_axioms, NOT in `tin.data_roles`.
+            assert!(!t.data_roles.contains(&0));
+            let mut drs = crate::fxhash::FxHashSet::default();
+            drs.insert(0usize);
+            t.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role { r: 0, s: 0, t: 0 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: 0, s: 0, t: 1 },
+                    HAtom::Role { r: 0, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert!(
+                matches!(
+                    audit_clauses_for_data_nodes(&t, Some(&drs), None, None),
+                    DataNodeAudit::Defer
+                ),
+                "audit_clauses_for_data_nodes must defer when reflexive role is only in datatype_roles (kills M37 directly)"
+            );
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "datatype_roles reflexive clash must defer"
+            );
+        }
+        {
+            // End-to-end M37 witness: sort-relativized reflexivity on roles 0 and 1
+            // (both in `datatype_roles` via source_axioms, neither in `tin.data_roles`)
+            // plus `DisjointDataProperties(0, 1)`. The post-audit clause loop skips the
+            // sort-relativized clauses (`source_mode_suppresses_ordinary_concept_clause`)
+            // and permits `disjoint_data`, so only the `datatype_roles` guard in
+            // `audit_clauses_for_data_nodes` forces `Deferred` (kills M37 end-to-end).
+            let mut t = exact_atomic_datatype_input();
+            assert!(!t.data_roles.contains(&0) && !t.data_roles.contains(&1));
+            let d_sort = t.concepts.len();
+            t.concepts.push(crate::frontend::sorts::DATA_SORT.into());
+            for r in [0usize, 1usize] {
+                t.clauses.push(HtClause {
+                    body: vec![],
+                    head: vec![
+                        HAtom::Concept {
+                            neg: false,
+                            c: d_sort,
+                            t: 0,
+                        },
+                        HAtom::Role { r, s: 0, t: 0 },
+                    ],
+                });
+            }
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: 0, s: 0, t: 1 },
+                    HAtom::Role { r: 1, s: 0, t: 1 },
+                ],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "sort-relativized datatype_roles reflexive + DisjointDataProperties clash must defer (kills M37 end-to-end)"
+            );
+        }
+        for builtin in ["owl:topObjectProperty", "owl:bottomObjectProperty"] {
+            let mut t = exact_atomic_datatype_input();
+            let br = t.roles.len();
+            t.roles.push(builtin.into());
+            t.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role { r: br, s: 0, t: 0 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: br, s: 0, t: 1 },
+                    HAtom::Role { r: br, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            assert!(
+                matches!(
+                    audit_clauses_for_data_nodes(&t, None, None, None),
+                    DataNodeAudit::Defer
+                ),
+                "built-in role {builtin} reflexive clash must defer"
+            );
+        }
+
+        // 6. Fail closed when a trailing unrecognized clause, empty clause, missing
+        //    datatype singleton, or `__dt__` role_range accompanies a simple clash
+        //    (kills M39, M40, M45).
+        {
+            let (mut t, r1, _) = make_base();
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            // Trailing unrecognized clause `[eq(0,1)] -> []` after the clash.
+            t.clauses.push(HtClause {
+                body: vec![HAtom::Eq { s: 0, t: 1 }],
+                head: vec![],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "trailing unrecognized clause after simple clash must still defer"
+            );
+        }
+        {
+            let (mut t, r1, _) = make_base();
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            // Drop the boolean two-value cover clause `[__dt__boolean(0)] -> [true(0), false(0)]`
+            // so the post-audit datatype checks must reject the input (kills M40).
+            let pos = t
+                .clauses
+                .iter()
+                .position(|cl| cl.body.len() == 1 && cl.head.len() == 2)
+                .expect("fixture has boolean cover clause");
+            t.clauses.remove(pos);
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Deferred,
+                "missing boolean cover must still defer even on simple reflexive clash"
+            );
+        }
+        {
+            let (mut t, r1, _) = make_base();
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: r1, s: 0, t: 1 },
+                    HAtom::Role { r: r1, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            // Concept 2 is `__dt__boolean`: a `__dt__` side-channel range on a
+            // reflexive role must defer before returning UnconditionallyInconsistent.
+            t.role_ranges.push((r1, 2));
+            assert!(
+                matches!(
+                    audit_clauses_for_data_nodes(&t, None, None, None),
+                    DataNodeAudit::Defer
+                ),
+                "__dt__ role_range on reflexive role must defer"
+            );
+        }
+
+        // 7. Consistent contrasts stay Admitted (never falsely marked inconsistent):
+        //    - sub-role of reflexive role being asymmetric/disjoint with super-role
+        //    - reflexive + functional + inverse-functional
+        {
+            let mut t = exact_atomic_datatype_input();
+            let refl = t.roles.len();
+            t.roles.push("refl_ok".into());
+            let sub = t.roles.len();
+            t.roles.push("sub_ok".into());
+            t.clauses.push(HtClause {
+                body: vec![],
+                head: vec![HAtom::Role { r: refl, s: 0, t: 0 }],
+            });
+            t.clauses.push(HtClause {
+                body: vec![HAtom::Role { r: sub, s: 0, t: 1 }],
+                head: vec![HAtom::Role { r: refl, s: 0, t: 1 }],
+            });
+            // Asymmetric(sub) & Disjoint(sub, refl) & Functional(refl)
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: sub, s: 0, t: 1 },
+                    HAtom::Role { r: sub, s: 1, t: 0 },
+                ],
+                head: vec![],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: sub, s: 0, t: 1 },
+                    HAtom::Role { r: refl, s: 0, t: 1 },
+                ],
+                head: vec![],
+            });
+            t.clauses.push(HtClause {
+                body: vec![
+                    HAtom::Role { r: refl, s: 0, t: 1 },
+                    HAtom::Role { r: refl, s: 0, t: 2 },
+                ],
+                head: vec![HAtom::Eq { s: 1, t: 2 }],
+            });
+            assert_eq!(
+                exact_atomic_datatype_bridge_fragment_status(&t, true),
+                DatatypeBridgeGate::Admitted
+            );
+            let res = bridged_classify_opts_with_trigger_absorption(&t, true, true, true)
+                .expect("consistent reflexive contrast must classify");
+            assert!(res.consistent);
+        }
+        // Also verify `reflexive_role_clause` directly (covers sort-relativized shape).
+        {
+            let mut t = exact_atomic_datatype_input();
+            let r = t.roles.len();
+            t.roles.push("r_sr".into());
+            let data_c = t.concepts.len();
+            t.concepts.push(crate::frontend::sorts::DATA_SORT.into());
+            let cl = HtClause {
+                body: vec![],
+                head: vec![
+                    HAtom::Concept {
+                        neg: false,
+                        c: data_c,
+                        t: 0,
+                    },
+                    HAtom::Role { r, s: 0, t: 0 },
+                ],
+            };
+            assert_eq!(reflexive_role_clause(&t, &cl), Some(r));
+            assert_eq!(reflexive_role_clause_with_mode(&t, &cl, false), None);
         }
     }
 
