@@ -37,10 +37,15 @@ fn run_km_classify_env(
         .args(extra_args)
         .arg(&path)
         .env("KM_THREADS", "1")
-        .env("KM_JSON_GRAPH_EDGES", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    let has_realize_flag = extra_args
+        .iter()
+        .any(|a| matches!(*a, "--realize" | "--values" | "--data-properties" | "--properties"));
+    if !has_realize_flag {
+        cmd.env("KM_JSON_GRAPH_EDGES", "1");
+    }
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -548,6 +553,231 @@ Ontology(<http://example.org/audok>
     assert!(consistent);
     assert!(unsat.is_empty(), "unexpected unsat {unsat:?}");
 }
+
+/// End-to-end tests for unconditional simple reflexive RBox inconsistency
+/// (`MODSCI` Blocker 1 fix) and its fail-closed / consistent contrasts:
+/// - `Asymmetric` / `Irreflexive` / `Disjoint` / empty (`SubObjectPropertyOf(r owl:bottomObjectProperty)`)
+///   on simple reflexive object properties (direct, hierarchy-derived, inverse-derived)
+///   solve directly on `KM_ROUTE=ht_bridge` as `consistent=false` (killing M41..M44);
+/// - chain-derived reflexivity (`r1 o r2 <= s` with `s <= owl:bottomObjectProperty`)
+///   stays fail-closed on `KM_ROUTE=ht_bridge` and resolves `consistent=false` via auto;
+/// - consistent contrasts (`sub <= refl` + `Asymmetric(sub)` / `Disjoint(sub, refl)`,
+///   `Reflexive(r) + Functional(r)`) remain `consistent=true` on `KM_ROUTE=ht_bridge`.
+#[test]
+fn f18_unconditional_simple_reflexive_inconsistency_and_fail_closed() {
+    let inconsistent_simple_cases = [
+        (
+            "asym_refl_domain",
+            r#"Declaration(Class(:ModernScience))
+               Declaration(ObjectProperty(:appliesLawsFrom))
+               Declaration(DataProperty(:label))
+               Declaration(NamedIndividual(:bio))
+               AsymmetricObjectProperty(:appliesLawsFrom)
+               ReflexiveObjectProperty(:appliesLawsFrom)
+               ObjectPropertyDomain(:appliesLawsFrom :ModernScience)
+               ObjectPropertyRange(:appliesLawsFrom :ModernScience)
+               SubClassOf(:ModernScience DataSomeValuesFrom(:label xsd:string))
+               ClassAssertion(:ModernScience :bio)"#,
+        ),
+        (
+            "irrefl_refl_hier",
+            r#"Declaration(Class(:C))
+               Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+               Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a))
+               ReflexiveObjectProperty(:r) SubObjectPropertyOf(:r :s)
+               IrreflexiveObjectProperty(:s)
+               SubClassOf(:C DataSomeValuesFrom(:p xsd:boolean))
+               ClassAssertion(:C :a)"#,
+        ),
+        (
+            "disjoint_refl_inv",
+            r#"Declaration(Class(:C))
+               Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2))
+               Declaration(ObjectProperty(:r2inv))
+               Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a))
+               ReflexiveObjectProperty(:r1) ReflexiveObjectProperty(:r2)
+               InverseObjectProperties(:r2 :r2inv)
+               DisjointObjectProperties(:r1 :r2inv)
+               SubClassOf(:C DataSomeValuesFrom(:p xsd:boolean))
+               ClassAssertion(:C :a)"#,
+        ),
+    ];
+
+    for (tag, body) in inconsistent_simple_cases {
+        let ofn = format!(
+            "Prefix(:=<http://example.org/uncond_{tag}#>)\n\
+             Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+             Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+             Ontology(<http://example.org/uncond_{tag}>\n  {body}\n)\n"
+        );
+        // Must answer directly on `ht_bridge` (kills M41..M44) and in auto + realize!
+        let br = run_km_classify_env(
+            &format!("{tag}_bridge"),
+            &ofn,
+            &[],
+            &[("KM_ROUTE", "ht_bridge")],
+            30,
+        );
+        assert!(
+            br.status.success(),
+            "{tag}: ht_bridge should prove unconditional inconsistency directly; stderr={}",
+            String::from_utf8_lossy(&br.stderr)
+        );
+        let (bcons, _, _) = parse_closure(&br.stdout);
+        assert!(!bcons, "{tag}: ht_bridge must report consistent=false");
+
+        for (mtag, args) in [
+            ("strict_cls", &[][..]),
+            ("len_cls", &["--lenient", "--unknown-datatypes=free"][..]),
+            ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"][..]),
+            ("len_vals", &["--lenient", "--unknown-datatypes=free", "--realize", "--values"][..]),
+        ] {
+            let out = run_km_classify_env(&format!("{tag}_{mtag}"), &ofn, args, &[], 30);
+            assert!(
+                out.status.success(),
+                "{tag} {mtag} failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let (cons, _, _) = parse_closure(&out.stdout);
+            assert!(!cons, "{tag} {mtag} must report consistent=false");
+        }
+    }
+
+    // Exact MODSCI shape with ObjectPropertyAssertion + DataPropertyAssertion +
+    // DLSafeRule: must resolve directly on the fast bridge path (no CB fallback).
+    let modsci_shape_ofn = r#"Prefix(:=<http://example.org/uncond_modsci#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/uncond_modsci>
+  Declaration(Class(:ModernScience))
+  Declaration(ObjectProperty(:appliesLawsFrom))
+  Declaration(DataProperty(:label))
+  Declaration(NamedIndividual(:bio))
+  Declaration(NamedIndividual(:phys))
+  AsymmetricObjectProperty(:appliesLawsFrom)
+  ReflexiveObjectProperty(:appliesLawsFrom)
+  ObjectPropertyDomain(:appliesLawsFrom :ModernScience)
+  ObjectPropertyRange(:appliesLawsFrom :ModernScience)
+  ObjectPropertyAssertion(:appliesLawsFrom :bio :phys)
+  DataPropertyAssertion(:label :bio "Biology"^^xsd:string)
+  DLSafeRule(
+    Body(ClassAtom(:ModernScience Variable(<urn:v#x>)))
+    Head(ClassAtom(:ModernScience Variable(<urn:v#x>)))
+  )
+)"#;
+    let modsci_vals = run_km_classify_env(
+        "modsci_shape_len_vals",
+        modsci_shape_ofn,
+        &["--lenient", "--unknown-datatypes=free", "--realize", "--values"],
+        &[("KM_BRIDGE_PROGRESS", "1")],
+        30,
+    );
+    assert!(
+        modsci_vals.status.success(),
+        "modsci shape len_vals failed: {}",
+        String::from_utf8_lossy(&modsci_vals.stderr)
+    );
+    let (mcons, _, _) = parse_closure(&modsci_vals.stdout);
+    assert!(!mcons, "modsci shape len_vals must report consistent=false");
+    let merr = String::from_utf8_lossy(&modsci_vals.stderr);
+    assert!(
+        merr.contains("BRIDGE-UNCONDITIONAL-INCONSISTENCY"),
+        "modsci shape len_vals should hit BRIDGE-UNCONDITIONAL-INCONSISTENCY fast path; stderr={merr}"
+    );
+
+    // Empty object property (`SubObjectPropertyOf(:r owl:bottomObjectProperty)`)
+    // plus `ReflexiveObjectProperty(:r)`: must return exact `consistent=false`
+    // in all strict/lenient/realize/values modes.
+    let empty_bottom_ofn = r#"Prefix(:=<http://example.org/uncond_bottom#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/uncond_bottom>
+  Declaration(Class(:C))
+  Declaration(ObjectProperty(:r))
+  Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a))
+  ReflexiveObjectProperty(:r)
+  SubObjectPropertyOf(:r owl:bottomObjectProperty)
+  SubClassOf(:C DataSomeValuesFrom(:p xsd:boolean))
+  ClassAssertion(:C :a)
+)"#;
+    for (mtag, args) in [
+        ("strict_cls", &[][..]),
+        ("len_cls", &["--lenient", "--unknown-datatypes=free"][..]),
+        ("len_real", &["--lenient", "--unknown-datatypes=free", "--realize"][..]),
+        ("len_vals", &["--lenient", "--unknown-datatypes=free", "--realize", "--values"][..]),
+    ] {
+        let out = run_km_classify_env(&format!("empty_bottom_{mtag}"), empty_bottom_ofn, args, &[], 30);
+        assert!(
+            out.status.success(),
+            "empty_bottom {mtag} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let (cons, _, _) = parse_closure(&out.stdout);
+        assert!(!cons, "empty_bottom {mtag} must report consistent=false");
+    }
+
+    // Chain-derived reflexivity + empty super-role: valid OWL 2 DL, inconsistent,
+    // but `ht_bridge` must stay fail-closed on chain-derived clashes while auto
+    // still returns exact `consistent=false`.
+    let chain_empty_ofn = r#"Prefix(:=<http://example.org/uncond_chain#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/uncond_chain>
+  Declaration(Class(:C))
+  Declaration(ObjectProperty(:r1)) Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:s))
+  Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a))
+  ReflexiveObjectProperty(:r1) ReflexiveObjectProperty(:r2)
+  SubObjectPropertyOf(ObjectPropertyChain(:r1 :r2) :s)
+  ObjectPropertyRange(:s owl:Nothing)
+  SubClassOf(:C DataSomeValuesFrom(:p xsd:boolean))
+  ClassAssertion(:C :a)
+)"#;
+    let br_chain = run_km_classify_env(
+        "chain_empty_bridge",
+        chain_empty_ofn,
+        &[],
+        &[("KM_ROUTE", "ht_bridge")],
+        30,
+    );
+    assert!(
+        !br_chain.status.success(),
+        "chain-derived reflexivity clash must fail closed on ht_bridge"
+    );
+    let auto_chain = run_km_classify_env("chain_empty_auto", chain_empty_ofn, &[], &[], 30);
+    assert!(auto_chain.status.success());
+    let (cons_chain, _, _) = parse_closure(&auto_chain.stdout);
+    assert!(!cons_chain, "chain-derived reflexivity + Range(owl:Nothing) is inconsistent");
+
+    // Consistent contrasts: must remain consistent=true on ht_bridge and auto.
+    let consistent_contrast_ofn = r#"Prefix(:=<http://example.org/uncond_ok#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/uncond_ok>
+  Declaration(Class(:C))
+  Declaration(ObjectProperty(:sub)) Declaration(ObjectProperty(:refl))
+  Declaration(DataProperty(:p)) Declaration(NamedIndividual(:a))
+  SubObjectPropertyOf(:sub :refl)
+  ReflexiveObjectProperty(:refl)
+  AsymmetricObjectProperty(:sub)
+  DisjointObjectProperties(:sub :refl)
+  FunctionalObjectProperty(:refl)
+  InverseFunctionalObjectProperty(:refl)
+  SubClassOf(:C DataSomeValuesFrom(:p xsd:boolean))
+  ClassAssertion(:C :a)
+)"#;
+    for (tag, env) in [("bridge", &[("KM_ROUTE", "ht_bridge")][..]), ("auto", &[][..])] {
+        let out = run_km_classify_env(&format!("contrast_ok_{tag}"), consistent_contrast_ofn, &[], env, 30);
+        assert!(
+            out.status.success(),
+            "consistent contrast {tag} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let (cons, unsat, _) = parse_closure(&out.stdout);
+        assert!(cons && unsat.is_empty(), "consistent contrast {tag} wrong: cons={cons} unsat={unsat:?}");
+    }
+}
+
 
 
 
