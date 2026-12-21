@@ -15,7 +15,7 @@ All runs use `km classify --lenient --unknown-datatypes=free`, 30 minutes,
 | Classified by KM 2.1.0 | 200 | 1,196 |
 | Classified by Konclude 0.7.0 | 194 | 1,201 |
 | Classified by Sabrina 1.4.11 | 139 | 1,078 |
-| KM at least as fast as Konclude, of those both classify | 113 of 194 | 832 of 1,195 |
+| KM at least as fast as Konclude, of those both classify | 120 of 194 | 870 of 1,195 |
 | Same answer as Konclude, of those both classify | 192 of 194 | 1,143 of 1,195 |
 
 No ontology that 2.1.0 classifies is lost, and no answer of 2.1.0 on the
@@ -29,9 +29,9 @@ the 1,708 ontologies of the ORE pool KM classifies 1,696 (2.1.0: 1,694;
 ontologies, with identical answers.
 
 Most ontologies take less than 0.1 s, so the count "at least as fast as
-Konclude" moves with the load of the cluster: a second run of the same
-binary gave 116 of 194 and 858 of 1,195 (2.1.0: 120 of 194 and 856 of
-1,180). Timed side by side on a reserved node, 31 large ontologies take
+Konclude" moves with the load of the cluster: two runs of the last
+release candidate, which has the same source code, gave 113 and 116 of
+194 and 832 and 858 of 1,195 (2.1.0: 120 of 194 and 856 of 1,180). Timed side by side on a reserved node, 31 large ontologies take
 between 0.69 and 1.03 times the time of 2.1.0.
 
 The differences from Konclude's answers come from input outside OWL 2 DL,
@@ -44,8 +44,8 @@ a five-axiom example shows the difference).
 
 **Sabrina 1.4.11**, run with one worker under the same limits (it is
 designed for 16), classifies 139 OBO and 1,078 BioPortal ontologies; KM
-classifies every one of them. KM is at least as fast on 121 of the 139
-and on 872 of the 1,078 (second run: 126 and 916). The answers are equal
+classifies every one of them. KM is at least as fast on 124 of the 139
+and on 926 of the 1,078. The answers are equal
 on all 139 OBO ontologies and on 1,041 of the 1,078 BioPortal ontologies.
 All 37 differences were traced to axioms outside OWL 2 DL that KM ignores
 with a warning and Sabrina uses.
