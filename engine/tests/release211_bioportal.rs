@@ -12,6 +12,16 @@ fn is_top_or_bot(s: &str) -> bool {
 }
 
 fn run_km_classify(name: &str, ofn: &str, extra_args: &[&str], timeout_secs: u64) -> Output {
+    run_km_classify_env(name, ofn, extra_args, &[], timeout_secs)
+}
+
+fn run_km_classify_env(
+    name: &str,
+    ofn: &str,
+    extra_args: &[&str],
+    extra_env: &[(&str, &str)],
+    timeout_secs: u64,
+) -> Output {
     let dir = std::env::temp_dir().join(format!("km-rel211-bp-a71-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create test temp dir");
     let path = dir.join(format!("{name}.ofn"));
@@ -31,6 +41,9 @@ fn run_km_classify(name: &str, ofn: &str, extra_args: &[&str], timeout_secs: u64
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
 
     let mut child = cmd.spawn().expect("spawn km classify");
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
@@ -312,5 +325,229 @@ Ontology(<http://example.org/b1>
         "max2_unsatC: expected :C <= :A, got {closure:?}"
     );
 }
+
+/// Strict OWL 2 DL regression witnesses from the full `tin.clauses` data-node
+/// audit (F18 rework):
+/// - atomic `ObjectPropertyDomain` / `ObjectPropertyRange` (carried in
+///   `tin.role_domains` / `tin.role_ranges`, not `tin.source_axioms`) on a
+///   reflexive role or a super-role via `SubObjectPropertyOf`,
+///   `InverseObjectProperties`, or `ObjectPropertyChain`;
+/// - complex datatype subclass LHS combining `ObjectHasSelf` on a reflexive
+///   role with `DataMaxCardinality`;
+/// - isolated universal-role hub probe filler leak (`EquivalentClasses(:F
+///   DataMaxCardinality(0 :p xsd:int))` + `EquivalentClasses(:P
+///   ObjectSomeValuesFrom(owl:topObjectProperty :F))`);
+/// - positive reflexive + nominal + datatype ontology with no nominal clash
+///   stays admissible on `KM_ROUTE=ht_bridge`.
+#[test]
+fn bridge_data_node_clause_audit_reflexive_rbox_and_hub_soundness() {
+    let exact_consistent_cases = [
+        (
+            "refl_atomic_domain_nom",
+            "Declaration(Class(:C)) Declaration(Class(:D)) Declaration(ObjectProperty(:r)) \
+             Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) \
+             ObjectPropertyDomain(:r :D) SubClassOf(:D ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "refl_atomic_range_nom",
+            "Declaration(Class(:C)) Declaration(Class(:D)) Declaration(ObjectProperty(:r)) \
+             Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) \
+             ObjectPropertyRange(:r :D) SubClassOf(:D ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "refl_subprop_domain_nom",
+            "Declaration(Class(:C)) Declaration(Class(:D)) \
+             Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) \
+             Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) SubObjectPropertyOf(:r :s) \
+             ObjectPropertyDomain(:s :D) SubClassOf(:D ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "refl_invprop_domain_nom",
+            "Declaration(Class(:C)) Declaration(Class(:D)) \
+             Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) \
+             Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) InverseObjectProperties(:r :s) \
+             ObjectPropertyDomain(:s :D) SubClassOf(:D ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "refl_chain_domain_nom",
+            "Declaration(Class(:C)) Declaration(Class(:D)) \
+             Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) \
+             Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) \
+             SubObjectPropertyOf(ObjectPropertyChain(:r :r) :s) \
+             ObjectPropertyDomain(:s :D) SubClassOf(:D ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "refl_complex_dt_lhs_nom",
+            "Declaration(Class(:C)) Declaration(ObjectProperty(:r)) \
+             Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) \
+             Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) ReflexiveObjectProperty(:r) FunctionalDataProperty(:p) \
+             SubClassOf(ObjectIntersectionOf(ObjectHasSelf(:r) DataMaxCardinality(2 :p xsd:int)) ObjectOneOf(:a)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) ClassAssertion(:C :a)",
+        ),
+        (
+            "hub_filler_dt_leak_incons",
+            "Declaration(Class(:C)) Declaration(Class(:F)) Declaration(Class(:P)) \
+             Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:q2)) \
+             Declaration(NamedIndividual(:a)) \
+             SubDataPropertyOf(:q :q2) \
+             EquivalentClasses(:F DataMaxCardinality(0 :p xsd:int)) \
+             EquivalentClasses(:P ObjectSomeValuesFrom(owl:topObjectProperty :F)) \
+             SubClassOf(:C DataMinCardinality(2 :q xsd:int)) \
+             ClassAssertion(:C :a) ClassAssertion(ObjectComplementOf(:P) :a)",
+        ),
+    ];
+    for (tag, body) in exact_consistent_cases {
+        let ofn = format!(
+            "Prefix(:=<http://example.org/aud#>) \
+             Prefix(owl:=<http://www.w3.org/2002/07/owl#>) \
+             Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+             Ontology(<http://example.org/aud> {body})"
+        );
+        let out = run_km_classify(&format!("audit_{tag}"), &ofn, &[], 30);
+        assert!(
+            out.status.success(),
+            "{tag}: expected rc=0, stderr={}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let (consistent, unsat, _) = parse_closure(&out.stdout);
+        assert!(consistent, "{tag}: satisfiable strict OWL 2 DL ontology wrongly reported inconsistent");
+        if tag == "hub_filler_dt_leak_incons" {
+            // `not :P(:a)` with `:P == exists(owl:topObjectProperty, :F)` entails
+            // `:F == owl:Nothing` and `:P == owl:Nothing`, while the ontology
+            // remains consistent (`:C` is still satisfiable at `:a`).
+            let expected: std::collections::BTreeSet<String> =
+                [":F".to_string(), ":P".to_string()].into_iter().collect();
+            assert_eq!(unsat, expected, "{tag}: unexpected unsat set");
+        } else {
+            assert!(unsat.is_empty(), "{tag}: unexpected unsat {unsat:?}");
+        }
+    }
+
+    // Universal-role hub filler leak without ClassAssertion(not :P, :a):
+    // :C <= :P MUST NOT be entailed (countermodel: Delta_I={a}, p^I={(a,1)}, F^I=empty, P^I=empty).
+    let hub_sub_ofn = r#"
+Prefix(:=<http://example.org/aud#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/aud>
+  Declaration(Class(:C)) Declaration(Class(:F)) Declaration(Class(:P))
+  Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(DataProperty(:q2))
+  Declaration(NamedIndividual(:a))
+  SubDataPropertyOf(:q :q2)
+  EquivalentClasses(:F DataMaxCardinality(0 :p xsd:int))
+  EquivalentClasses(:P ObjectSomeValuesFrom(owl:topObjectProperty :F))
+  SubClassOf(:C DataMinCardinality(2 :q xsd:int))
+  ClassAssertion(:C :a)
+)
+"#;
+    let out = run_km_classify("audit_hub_filler_no_sub", hub_sub_ofn, &[], 30);
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let (consistent, unsat, closure) = parse_closure(&out.stdout);
+    assert!(consistent);
+    assert!(unsat.is_empty(), "unexpected unsat {unsat:?}");
+    assert!(
+        !closure.contains(&(":C".to_string(), ":P".to_string())),
+        "unsound :C <= :P inferred via data-node universal-role hub filler leak; closure={closure:?}"
+    );
+
+    // Positive reflexive + nominal + datatype ontology (ARCONTOLOGY shape, no
+    // nominal clash on data nodes) stays admissible directly on `KM_ROUTE=ht_bridge`.
+    let refl_ok_ofn = r#"
+Prefix(:=<http://example.org/audok#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/audok>
+  Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))
+  Declaration(ObjectProperty(:hasPart))
+  Declaration(DataProperty(:q)) Declaration(DataProperty(:q2))
+  Declaration(NamedIndividual(:a))
+  SubDataPropertyOf(:q :q2)
+  ReflexiveObjectProperty(:hasPart)
+  SubClassOf(:A ObjectAllValuesFrom(:hasPart :B))
+  SubClassOf(:C DataMinCardinality(2 :q xsd:int))
+  ClassAssertion(:C :a)
+)
+"#;
+    let out = run_km_classify_env(
+        "audit_refl_ok_bridge",
+        refl_ok_ofn,
+        &[],
+        &[("KM_ROUTE", "ht_bridge")],
+        30,
+    );
+    assert!(
+        out.status.success(),
+        "safe reflexive+nominal+datatype ontology should stay admissible on ht_bridge; stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let (consistent, unsat, closure) = parse_closure(&out.stdout);
+    assert!(consistent);
+    assert!(unsat.is_empty(), "unexpected unsat {unsat:?}");
+    assert!(
+        closure.contains(&(":A".to_string(), ":B".to_string())),
+        "expected :A <= :B via ReflexiveObjectProperty(:hasPart) + :A <= forall(:hasPart, :B); got {closure:?}"
+    );
+
+    // ORE `ore_ont_10517` shape: 300 unrelated SubClassOf axioms placed BEFORE
+    // a reflexive sub-property whose super-property has a disjunctive domain.
+    // `violated_df_only` search must find the witness in ~10 steps instead of
+    // exhausting the 256-step budget on the 300 unrelated axioms.
+    let mut decls = Vec::new();
+    let mut axs = Vec::new();
+    decls.push("Declaration(Class(:URoot))".to_string());
+    for i in 0..300 {
+        decls.push(format!("Declaration(Class(:U{i}))"));
+        axs.push(format!("SubClassOf(:U{i} :URoot)"));
+    }
+    for d in ["D0", "D1", "D2", "Super", "Feature", "C"] {
+        decls.push(format!("Declaration(Class(:{d}))"));
+    }
+    axs.push("SubObjectPropertyOf(:r :s)".to_string());
+    axs.push("ReflexiveObjectProperty(:r)".to_string());
+    axs.push("ObjectPropertyRange(:r :Feature)".to_string());
+    axs.push("ObjectPropertyDomain(:s ObjectUnionOf(:D0 :D1 :D2))".to_string());
+    axs.push("SubClassOf(:D2 :Super)".to_string());
+    axs.push("SubDataPropertyOf(:q :q2)".to_string());
+    axs.push("SubClassOf(:C DataMinCardinality(2 :q xsd:int))".to_string());
+    axs.push("ClassAssertion(:C :a)".to_string());
+    let ore10517_ofn = format!(
+        "Prefix(:=<http://example.org/ore10517#>)\n\
+         Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
+         Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n\
+         Ontology(<http://example.org/ore10517>\n\
+           Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))\n\
+           Declaration(DataProperty(:q)) Declaration(DataProperty(:q2))\n\
+           Declaration(NamedIndividual(:a))\n  {}\n  {}\n)\n",
+        decls.join("\n  "),
+        axs.join("\n  ")
+    );
+    let out = run_km_classify_env(
+        "audit_ore10517_shape_bridge",
+        &ore10517_ofn,
+        &[],
+        &[("KM_ROUTE", "ht_bridge")],
+        30,
+    );
+    assert!(
+        out.status.success(),
+        "ore_ont_10517 shape (400 unrelated axioms + reflexive disjunctive domain) must stay on ht_bridge; stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let (consistent, unsat, _) = parse_closure(&out.stdout);
+    assert!(consistent);
+    assert!(unsat.is_empty(), "unexpected unsat {unsat:?}");
+}
+
 
 
