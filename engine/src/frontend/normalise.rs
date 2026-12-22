@@ -235,7 +235,9 @@ fn nnf_not(b: &Concept) -> Concept {
                 Concept::AtMost(n - 1, r.clone(), Box::new(nnf(f)))
             }
         }
-        Concept::AtMost(n, r, f) => Concept::AtLeast(n + 1, r.clone(), Box::new(nnf(f))),
+        Concept::AtMost(n, r, f) => {
+            Concept::AtLeast(n.saturating_add(1), r.clone(), Box::new(nnf(f)))
+        }
         Concept::HasSelf(_) => Concept::Not(Box::new(b.clone())),
     }
 }
@@ -1898,6 +1900,509 @@ mod tests {
 // Driver (port of `normalise`)
 // ---------------------------------------------------------------------------
 
+/// Estimated peak process bytes per pairwise inequality clause
+/// (`Q(x) ∧ f_i(x)=f_j(x) → ⊥`) during classification (`Vec<DLClause>` +
+/// engine handoff).
+pub const CLAUSAL_BYTES_PER_INEQ_CLAUSE_CLASSIFY: u64 = 1_450;
+
+/// Estimated peak process bytes per head equality atom (`y_i = y_j`) inside a
+/// single `AtMost` / recognition clause during classification.
+pub const CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_CLASSIFY: u64 = 620;
+
+/// Estimated peak process bytes per linear witness clause during
+/// classification.
+pub const CLAUSAL_BYTES_PER_LINEAR_CLAUSE_CLASSIFY: u64 = 1_000;
+
+/// Estimated peak CB-saturation state bytes per color-encoded cardinality
+/// clause (`KM_CARDINALITY_COLORS=1`) during classification (keeps `n <= 12k`
+/// within the 6.5 GiB budget while refusing `n >= 20k` before CB saturation
+/// explodes in time and memory).
+pub const CLAUSAL_BYTES_PER_COLOR_CLAUSE_CLASSIFY: u64 = 25_000;
+
+/// Estimated peak process bytes per pairwise inequality clause in standalone
+/// `km ofn` (streaming clause dump without an in-process reasoning engine).
+pub const CLAUSAL_BYTES_PER_INEQ_CLAUSE_OFN: u64 = 560;
+
+/// Estimated peak process bytes per head equality atom in standalone `km ofn`.
+pub const CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_OFN: u64 = 320;
+
+/// Estimated peak process bytes per linear witness or role-color clause in
+/// standalone `km ofn`.
+pub const CLAUSAL_BYTES_PER_LINEAR_CLAUSE_OFN: u64 = 560;
+
+/// Exact count of unordered pairs `m * (m - 1) / 2`, saturating at `u64::MAX`.
+#[inline]
+fn saturating_pairs(m: u64) -> u64 {
+    if m < 2 {
+        return 0;
+    }
+    let p = (u128::from(m) * u128::from(m - 1)) / 2;
+    p.min(u128::from(u64::MAX)) as u64
+}
+
+/// Exact clause/atom counts and estimated memory cost (in bytes) of expanding
+/// one distinct normalized cardinality restriction in clausal mode.
+#[allow(clippy::too_many_arguments)]
+pub fn estimate_clausal_cardinality_cost(
+    is_atmost: bool,
+    bound: i64,
+    seen_pos: bool,
+    seen_neg: bool,
+    has_shared_complement: bool,
+    color_cardinality: bool,
+    for_classifier: bool,
+) -> (u64, u64, u64, u64) {
+    let eff: u64 = if is_atmost {
+        (bound as u64).saturating_add(1)
+    } else {
+        bound as u64
+    };
+    if eff < 2 {
+        return (0, 0, 0, 0);
+    }
+    let need_recognition = seen_neg || !seen_pos;
+    let mut ineq_clauses: u64 = 0;
+    let mut head_eq_atoms: u64 = 0;
+    let mut linear_clauses: u64 = 0;
+
+    if color_cardinality {
+        let color_min_clauses = |n: u64| -> u64 {
+            let witnesses = n.saturating_mul(2);
+            let distinct = if n <= 7 {
+                saturating_pairs(n)
+            } else {
+                let bits = u64::from(u64::BITS - (n - 1).leading_zeros());
+                bits.saturating_mul(n.saturating_add(1))
+            };
+            witnesses.saturating_add(distinct)
+        };
+        if !is_atmost {
+            // `AtLeast(n)` with `color_cardinality` (`n > 2` uses color_minimum_distinctness).
+            if eff > 2 {
+                linear_clauses = linear_clauses.saturating_add(color_min_clauses(eff));
+            } else {
+                ineq_clauses = ineq_clauses.saturating_add(saturating_pairs(eff));
+                linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+            }
+            if need_recognition {
+                if eff > 2 {
+                    // `color_maximum(n - 1)`: `n - 1` bucket clauses + 1 disjunction with `n - 1` heads.
+                    linear_clauses = linear_clauses.saturating_add(eff);
+                    head_eq_atoms = head_eq_atoms.saturating_add(eff - 1);
+                } else {
+                    head_eq_atoms = head_eq_atoms.saturating_add(saturating_pairs(eff));
+                    linear_clauses = linear_clauses.saturating_add(1);
+                }
+            }
+        } else {
+            // `AtMost(n)` with `color_cardinality`: `color_maximum(n)` emits `n + 1` clauses.
+            let n = bound as u64;
+            linear_clauses = linear_clauses.saturating_add(n.saturating_add(1));
+            if n >= 2 {
+                head_eq_atoms = head_eq_atoms.saturating_add(n);
+            }
+            if need_recognition && !has_shared_complement {
+                if eff > 2 {
+                    linear_clauses = linear_clauses.saturating_add(color_min_clauses(eff));
+                } else {
+                    ineq_clauses = ineq_clauses.saturating_add(saturating_pairs(eff));
+                    linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+                }
+            }
+        }
+    } else if !is_atmost {
+        // `AtLeast(n)`: definition emits `n*(n-1)/2` pairwise inequality clauses + `2*n` witnesses.
+        let p = saturating_pairs(eff);
+        ineq_clauses = ineq_clauses.saturating_add(p);
+        linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+        if need_recognition {
+            // Recognition emits 1 clause with `n*(n-1)/2` head equality atoms.
+            head_eq_atoms = head_eq_atoms.saturating_add(p);
+            linear_clauses = linear_clauses.saturating_add(1);
+        }
+    } else {
+        // `AtMost(n)`: definition emits 1 clause with `(n+1)*n/2` head equality atoms.
+        let p = saturating_pairs(eff);
+        head_eq_atoms = head_eq_atoms.saturating_add(p);
+        linear_clauses = linear_clauses.saturating_add(1);
+        if need_recognition && !has_shared_complement {
+            // Recognition proxy `NQ ≡ ≥(n+1)` emits `(n+1)*n/2` pairwise inequality clauses + `2*(n+1)` witnesses.
+            ineq_clauses = ineq_clauses.saturating_add(p);
+            linear_clauses = linear_clauses.saturating_add(eff.saturating_mul(2));
+        }
+    }
+
+    let (b_ineq, b_eq, b_lin) = if for_classifier {
+        (
+            CLAUSAL_BYTES_PER_INEQ_CLAUSE_CLASSIFY,
+            CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_CLASSIFY,
+            if color_cardinality {
+                CLAUSAL_BYTES_PER_COLOR_CLAUSE_CLASSIFY
+            } else {
+                CLAUSAL_BYTES_PER_LINEAR_CLAUSE_CLASSIFY
+            },
+        )
+    } else {
+        (
+            CLAUSAL_BYTES_PER_INEQ_CLAUSE_OFN,
+            CLAUSAL_BYTES_PER_HEAD_EQ_ATOM_OFN,
+            CLAUSAL_BYTES_PER_LINEAR_CLAUSE_OFN,
+        )
+    };
+    let estimated_bytes = ineq_clauses
+        .saturating_mul(b_ineq)
+        .saturating_add(head_eq_atoms.saturating_mul(b_eq))
+        .saturating_add(linear_clauses.saturating_mul(b_lin));
+    (ineq_clauses, head_eq_atoms, linear_clauses, estimated_bytes)
+}
+
+/// Pre-allocation cost-based guard for cardinality restrictions before NNF /
+/// clausification.
+///
+/// Computes the exact number of inequality clauses, head equality atoms, linear
+/// witness/color clauses, and estimated memory bytes that clausal expansion
+/// will allocate, and refuses cleanly (exit code 3) before allocating if the
+/// estimate exceeds `budget_bytes` (or if a symbolic bound exceeds `u32::MAX`).
+/// Covers object and data min/max/exact cardinalities, qualified and
+/// unqualified, positive, negative, complemented, and nested occurrences in
+/// both the TBox and ABox.
+pub fn check_cardinality_budget(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+    card: bool,
+    color_cardinality: bool,
+    for_classifier: bool,
+    budget_bytes: u64,
+) -> Result<(), String> {
+    let clausal = !native_cardinality_only || !card;
+    let symbolic_limit = i64::from(u32::MAX);
+    let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
+
+    // Lazily populated only when an ontology contains a cardinality with
+    // effective witness count >= 2 in clausal mode (zero heap allocation on
+    // EL/Horn/small-cardinality ontologies).
+    // Key: (is_atmost, bound, role, filler);
+    // Value: (seen_pos, seen_neg, construct_label, reported_bound).
+    type SeenMap<'a> = FxHashMap<(bool, i64, &'a Role, &'a Concept), (bool, bool, &'static str, i64)>;
+    let mut seen: Option<SeenMap<'_>> = None;
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk<'a>(
+        c: &'a Concept,
+        negated: bool,
+        neg_pol: bool,
+        pos_pol: bool,
+        clausal: bool,
+        card: bool,
+        symbolic_limit: i64,
+        budget_bytes: u64,
+        budget_mib: u64,
+        seen: &mut Option<SeenMap<'a>>,
+    ) -> Result<(), String> {
+        match c {
+            Concept::Name(_)
+            | Concept::Top
+            | Concept::Bottom
+            | Concept::Nominal(_)
+            | Concept::HasSelf(_) => Ok(()),
+            Concept::Not(b) => walk(
+                b,
+                !negated,
+                neg_pol,
+                pos_pol,
+                clausal,
+                card,
+                symbolic_limit,
+                budget_bytes,
+                budget_mib,
+                seen,
+            ),
+            Concept::And(cs) | Concept::Or(cs) => {
+                for d in cs {
+                    walk(
+                        d,
+                        negated,
+                        neg_pol,
+                        pos_pol,
+                        clausal,
+                        card,
+                        symbolic_limit,
+                        budget_bytes,
+                        budget_mib,
+                        seen,
+                    )?;
+                }
+                Ok(())
+            }
+            Concept::Exists(_, f) | Concept::Forall(_, f) => walk(
+                f,
+                negated,
+                neg_pol,
+                pos_pol,
+                clausal,
+                card,
+                symbolic_limit,
+                budget_bytes,
+                budget_mib,
+                seen,
+            ),
+            Concept::AtLeast(n, r, f) => {
+                if *n < 0 {
+                    return Err(format!("invalid negative cardinality {n}"));
+                }
+                if negated && *n == 0 {
+                    // `nnf_not(AtLeast(0, r, f))` simplifies directly to `Bottom`.
+                    return Ok(());
+                }
+                let (is_atmost, bound, eff, label) = if negated {
+                    // `Not(AtLeast(n, r, f))` => `AtMost(n - 1, r, nnf(f))`,
+                    // which requires `(n - 1) + 1 = n` distinct witnesses.
+                    (true, *n - 1, *n, "negated min cardinality")
+                } else {
+                    (false, *n, *n, "min cardinality")
+                };
+                if clausal {
+                    if eff >= 2 {
+                        let map = seen.get_or_insert_with(FxHashMap::default);
+                        let entry = map
+                            .entry((is_atmost, bound, r, f.as_ref()))
+                            .or_insert((false, false, label, *n));
+                        entry.0 |= pos_pol;
+                        entry.1 |= neg_pol;
+                    }
+                } else if card
+                    && (bound > symbolic_limit || (is_atmost && neg_pol && eff > symbolic_limit))
+                {
+                    return Err(format!(
+                        "{label} {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
+                    ));
+                }
+                // `nnf` / `nnf_not` keep the filler unnegated; `mark_polarity`
+                // marks cardinality fillers with both polarities.
+                walk(
+                    f,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    seen,
+                )
+            }
+            Concept::AtMost(n, r, f) => {
+                if *n < 0 {
+                    return Err(format!("invalid negative cardinality {n}"));
+                }
+                let Some(eff) = n.checked_add(1) else {
+                    return if clausal {
+                        Err(format!(
+                            "clausal expansion of max cardinality {n} overflows witness count and exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+                        ))
+                    } else {
+                        Err(format!(
+                            "max cardinality {n} exceeds the symbolic cardinality limit of {symbolic_limit}"
+                        ))
+                    };
+                };
+                let (is_atmost, bound, label) = if negated {
+                    // `Not(AtMost(n, r, f))` => `AtLeast(n + 1, r, nnf(f))`.
+                    (false, eff, "negated max cardinality")
+                } else {
+                    (true, *n, "max cardinality")
+                };
+                if clausal {
+                    if eff >= 2 {
+                        let map = seen.get_or_insert_with(FxHashMap::default);
+                        let entry = map
+                            .entry((is_atmost, bound, r, f.as_ref()))
+                            .or_insert((false, false, label, *n));
+                        entry.0 |= pos_pol;
+                        entry.1 |= neg_pol;
+                    }
+                } else if card {
+                    // Positive-only `AtMost(u32::MAX)` fits in `CardMeta.n: u32`;
+                    // negated or negative-polarity `AtMost(u32::MAX)` needs `n + 1` in `CardMeta`.
+                    let need_eff = negated || neg_pol;
+                    if bound > symbolic_limit || (need_eff && eff > symbolic_limit) {
+                        return Err(format!(
+                            "{label} {n} (requiring {eff} distinct witnesses) exceeds the symbolic cardinality limit of {symbolic_limit}"
+                        ));
+                    }
+                }
+                walk(
+                    f,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    seen,
+                )
+            }
+        }
+    }
+
+    for ax in ontology.tbox() {
+        match ax {
+            Axiom::SubClassOf(sub, sup) => {
+                walk(
+                    sub,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+                walk(
+                    sup,
+                    false,
+                    false,
+                    true,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+            }
+            Axiom::EquivalentClasses(l, r) => {
+                walk(
+                    l,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+                walk(
+                    r,
+                    false,
+                    true,
+                    true,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+            }
+            Axiom::DisjointClasses(l, r) => {
+                walk(
+                    l,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+                walk(
+                    r,
+                    false,
+                    true,
+                    false,
+                    clausal,
+                    card,
+                    symbolic_limit,
+                    budget_bytes,
+                    budget_mib,
+                    &mut seen,
+                )?;
+            }
+            _ => {}
+        }
+    }
+    for ax in ontology.abox() {
+        if let Axiom::ConceptAssertion(c, _) = ax {
+            // ABox concepts are not recorded in `atleast_pos`/`atmost_pos`, so
+            // `define()` emits both definition and recognition clauses.
+            walk(
+                c,
+                false,
+                true,
+                true,
+                clausal,
+                card,
+                symbolic_limit,
+                budget_bytes,
+                budget_mib,
+                &mut seen,
+            )?;
+        }
+    }
+
+    if let Some(map) = seen {
+        let mut total_ineq: u64 = 0;
+        let mut total_eq: u64 = 0;
+        let mut total_lin: u64 = 0;
+        let mut total_bytes: u64 = 0;
+        let mut worst: Option<(&'static str, i64, u64, u64, u64, u64)> = None;
+
+        for (&(is_atmost, bound, role, filler), &(seen_pos, seen_neg, label, reported_n)) in &map {
+            // When `AtMost(n)` needs recognition (`NQ ≡ ≥(n+1)`), `Clausifier`
+            // (`share_equal_restrictions = true`) shares one definer if
+            // `AtLeast(n + 1, role, filler)` is also present.
+            let has_shared_complement = is_atmost
+                && bound
+                    .checked_add(1)
+                    .is_some_and(|eff| map.contains_key(&(false, eff, role, filler)));
+            let (ineq, eq, lin, est_bytes) = estimate_clausal_cardinality_cost(
+                is_atmost,
+                bound,
+                seen_pos,
+                seen_neg,
+                has_shared_complement,
+                color_cardinality,
+                for_classifier,
+            );
+            total_ineq = total_ineq.saturating_add(ineq);
+            total_eq = total_eq.saturating_add(eq);
+            total_lin = total_lin.saturating_add(lin);
+            total_bytes = total_bytes.saturating_add(est_bytes);
+            if worst.map_or(true, |(_, prev_n, _, _, _, prev_b)| {
+                (est_bytes, reported_n) > (prev_b, prev_n)
+            }) {
+                worst = Some((label, reported_n, ineq, eq, lin, est_bytes));
+            }
+        }
+
+        if let Some((label, n, ineq, eq, lin, est_bytes)) = worst {
+            if est_bytes > budget_bytes {
+                let est_mib = crate::mem::bytes_to_mib_ceil(est_bytes);
+                return Err(format!(
+                    "clausal expansion of {label} {n} ({ineq} inequality clauses, {eq} head equality atoms, {lin} linear clauses; estimated {est_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+                ));
+            }
+            if total_bytes > budget_bytes {
+                let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
+                return Err(format!(
+                    "cumulative clausal expansion of cardinality restrictions (largest: {label} {n}; total {total_ineq} inequality clauses, {total_eq} head equality atoms, {total_lin} linear clauses; estimated {total_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Returns `(tbox_clauses, abox_clauses, hooks)`.
 pub fn normalise(ontology: &Ontology) -> (Vec<DLClause>, Vec<DLClause>, GroundHooks) {
     normalise_with_native_cardinality(ontology, false)
@@ -1909,15 +2414,51 @@ pub fn normalise(ontology: &Ontology) -> (Vec<DLClause>, Vec<DLClause>, GroundHo
 /// are declined rather than admitted through the source correspondence gate.
 pub fn normalise_symbolic_cardinality(
     ontology: &Ontology,
-) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), &'static str> {
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
     if std::env::var_os("KM_NO_HT_CARD").is_some() {
-        return Err("symbolic cardinality requires native bound metadata");
+        return Err("symbolic cardinality requires native bound metadata".into());
     }
+    let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+    check_cardinality_budget(ontology, true, true, false, true, budget_bytes)?;
     let output = normalise_with_native_cardinality(ontology, true);
     if !output.2.native_cardinalities_match_provenance() {
-        return Err("symbolic cardinality metadata does not match definer provenance");
+        return Err("symbolic cardinality metadata does not match definer provenance".into());
     }
     Ok(output)
+}
+
+/// Guarded entry point for frontend normalization: estimates real clausal
+/// expansion memory cost and refuses cleanly before allocating when the
+/// estimate exceeds [`crate::mem::expansion_memory_budget_bytes`].
+pub fn try_normalise_with_native_cardinality(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
+    try_normalise_with_native_cardinality_for(ontology, native_cardinality_only, true)
+}
+
+/// Guarded entry point distinguishing in-process classification (`for_classifier
+/// = true`) from standalone `km ofn` clause dumps (`for_classifier = false`).
+pub fn try_normalise_with_native_cardinality_for(
+    ontology: &Ontology,
+    native_cardinality_only: bool,
+    for_classifier: bool,
+) -> Result<(Vec<DLClause>, Vec<DLClause>, GroundHooks), String> {
+    let card = std::env::var_os("KM_NO_HT_CARD").is_none();
+    let color_cardinality = std::env::var_os("KM_CARDINALITY_COLORS").is_some();
+    let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+    check_cardinality_budget(
+        ontology,
+        native_cardinality_only,
+        card,
+        color_cardinality,
+        for_classifier,
+        budget_bytes,
+    )?;
+    Ok(normalise_with_native_cardinality(
+        ontology,
+        native_cardinality_only,
+    ))
 }
 
 /// Normalize while handing qualified number restrictions to the selected

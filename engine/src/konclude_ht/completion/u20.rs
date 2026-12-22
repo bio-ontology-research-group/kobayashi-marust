@@ -324,14 +324,104 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
 
                     let blocking_cand_data = min_blocking_ind_node_cand_data;
-                    let mut blocking_ind_node_linker = if blocking_cand_data.is_some() {
-                        calc_alg_context
-                            .process_context()
-                            .blocking_indi_node_linked_cand_data(blocking_cand_data)
-                            .get_blocking_candidates_individual_node_linker()
+                    let (mut blocking_ind_node_linker, cand_count, raw_last_blocker) =
+                        if blocking_cand_data.is_some() {
+                            let d = calc_alg_context
+                                .process_context()
+                                .blocking_indi_node_linked_cand_data(blocking_cand_data);
+                            (
+                                d.get_blocking_candidates_individual_node_linker(),
+                                d.get_candidate_count(),
+                                d.last_blocker,
+                            )
+                        } else {
+                            (Id::NONE, 0, Id::NONE)
+                        };
+                    // Search-order hint for large candidate lists (>= 64): try
+                    // the most recent successful blocker for this core concept
+                    // first (the linker list is prepended newest-first, putting
+                    // the already-expanded blocker at the tail behind O(n)
+                    // unexpanded siblings). Preserves exact base candidate order
+                    // and avoids COW undo-log writes on small candidate lists.
+                    let use_last_blocker_hint = cand_count >= 64;
+                    let hinted_blocker = if use_last_blocker_hint
+                        && raw_last_blocker.is_some()
+                        && raw_last_blocker.index()
+                            < calc_alg_context.process_context().node_count()
+                    {
+                        raw_last_blocker
                     } else {
                         Id::NONE
                     };
+                    if hinted_blocker.is_some() && blocker_node.is_none() {
+                        let cand_id = calc_alg_context
+                            .process_context()
+                            .node(hinted_blocker)
+                            .individual_node_id();
+                        if cand_id != last_continue_tested_blocking_indi_node_id
+                            && cand_id != blocking_test_indi_id
+                        {
+                            let up_cand = self.get_up_to_date_individual(
+                                hinted_blocker,
+                                calc_alg_context,
+                            );
+                            if up_cand.is_some()
+                                && self.is_individual_node_valid_blocker(
+                                    up_cand,
+                                    calc_alg_context,
+                                )
+                            {
+                                let mut invalid_descendant = false;
+                                if calc_alg_context
+                                    .process_context()
+                                    .node(up_cand)
+                                    .individual_ancestor_depth()
+                                    >= calc_alg_context
+                                        .process_context()
+                                        .node(blocking_test_indi)
+                                        .individual_ancestor_depth()
+                                {
+                                    let mut anc_prev_indi_node = up_cand;
+                                    while !anc_prev_indi_node.is_none()
+                                        && calc_alg_context
+                                            .process_context()
+                                            .node(anc_prev_indi_node)
+                                            .individual_ancestor_depth()
+                                            >= calc_alg_context
+                                                .process_context()
+                                                .node(blocking_test_indi)
+                                                .individual_ancestor_depth()
+                                        && !invalid_descendant
+                                    {
+                                        if calc_alg_context
+                                            .process_context()
+                                            .node(anc_prev_indi_node)
+                                            .individual_node_id()
+                                            == blocking_test_indi_id
+                                        {
+                                            invalid_descendant = true;
+                                        }
+                                        anc_prev_indi_node = self.get_ancestor_individual(
+                                            &mut anc_prev_indi_node,
+                                            calc_alg_context,
+                                        );
+                                    }
+                                }
+                                if !invalid_descendant
+                                    && self.is_individual_node_blocking(
+                                        blocking_test_indi,
+                                        up_cand,
+                                        loc_block_data,
+                                        false,
+                                        &mut block_alt_data,
+                                        calc_alg_context,
+                                    )
+                                {
+                                    blocker_node = up_cand;
+                                }
+                            }
+                        }
+                    }
                     while blocking_ind_node_linker.is_some() && blocker_node.is_none() {
                         let blocker_cand_indi_node = calc_alg_context
                             .process_context()
@@ -424,6 +514,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             .process_context()
                             .blocking_indi_node_linker(blocking_ind_node_linker)
                             .get_next();
+                    }
+                    if use_last_blocker_hint
+                        && blocker_node.is_some()
+                        && blocking_cand_data.is_some()
+                        && blocker_node != hinted_blocker
+                    {
+                        calc_alg_context
+                            .process_context_mut()
+                            .blocking_indi_node_linked_cand_data_mut(blocking_cand_data)
+                            .last_blocker = blocker_node;
                     }
                 }
             }

@@ -2708,6 +2708,102 @@ pub(crate) fn data_range_size(name: &str) -> Option<u128> {
     }
 }
 
+/// Finite upper bound on the number of values in `d` (never returns
+/// `u128::MAX`). Used only for provably sound cardinality simplifications
+/// (`≥n p.F ≡ ⊥` when `n > bound`, `≤n p.F ≡ ⊤` when `n >= bound`).
+fn drange_upper_bound(d: &DRange) -> Option<u128> {
+    if let Some(size) = range_size(d).filter(|&s| s != u128::MAX) {
+        return Some(size);
+    }
+    match d {
+        DRange::Union(members) => {
+            let mut sum: u128 = 0;
+            for m in members {
+                let bound = drange_upper_bound(m)?;
+                sum = sum.checked_add(bound)?;
+                if sum == u128::MAX {
+                    return None;
+                }
+            }
+            Some(sum)
+        }
+        DRange::Intersection(members) => {
+            let mut best: Option<u128> = None;
+            let mut dec: Option<DecimalInterval> = None;
+            for (i, m) in members.iter().enumerate() {
+                if let Some(b) = drange_upper_bound(m) {
+                    best = Some(best.map_or(b, |prev| prev.min(b)));
+                }
+                if let Some(iv) = DecimalInterval::from_drange(m) {
+                    dec = match dec {
+                        None => Some(iv),
+                        Some(prev) => prev.intersect(&iv),
+                    };
+                }
+                for other in &members[i + 1..] {
+                    if range_disjoint(m, other) == Some(true) {
+                        return Some(0);
+                    }
+                }
+            }
+            if let Some(iv) = dec {
+                if let Some(b) = iv.finite_size() {
+                    best = Some(best.map_or(b, |prev| prev.min(b)));
+                }
+            }
+            best
+        }
+        _ => None,
+    }
+}
+
+/// Finite upper bound on the cardinality of the intersection of the given
+/// `__dt__...` data-range or value concepts (never returns `u128::MAX`).
+/// Unrecognized or infinite conjuncts are safely ignored because intersecting
+/// with any set can only shrink cardinality.
+pub(crate) fn data_range_intersection_upper_bound(names: &[&str]) -> Option<u128> {
+    let mut best: Option<u128> = None;
+    let mut dec: Option<DecimalInterval> = None;
+    let mut ranges: Vec<DRange> = Vec::new();
+    for &name in names {
+        let Some(entry) = classify_name(name) else {
+            continue;
+        };
+        match entry {
+            DtEntry::Value(..) => {
+                best = Some(best.map_or(1, |prev| prev.min(1)));
+            }
+            DtEntry::Range(_, range) => {
+                if let Some(b) = drange_upper_bound(&range) {
+                    best = Some(best.map_or(b, |prev| prev.min(b)));
+                }
+                if let Some(iv) = DecimalInterval::from_drange(&range) {
+                    dec = match dec {
+                        None => Some(iv),
+                        Some(prev) => prev.intersect(&iv),
+                    };
+                }
+                ranges.push(range);
+            }
+        }
+    }
+    if let Some(iv) = dec {
+        if let Some(b) = iv.finite_size() {
+            best = Some(best.map_or(b, |prev| prev.min(b)));
+        }
+    }
+    if best != Some(0) && ranges.len() >= 2 && ranges.len() <= 32 {
+        for i in 0..ranges.len() {
+            for j in (i + 1)..ranges.len() {
+                if range_disjoint(&ranges[i], &ranges[j]) == Some(true) {
+                    return Some(0);
+                }
+            }
+        }
+    }
+    best
+}
+
 /// The ranges of `names` that a data count up to `bound` can exhaust but
 /// that the relation clauses cannot cover with `cover_cap` enumerated
 /// values: a finite range larger than the cap and at most `bound`, or a
@@ -3525,6 +3621,44 @@ impl DecimalInterval {
             }
         };
         Some(matches!((lo_int, hi_int), (Some(lo), Some(hi)) if hi < lo))
+    }
+
+    fn finite_size(&self) -> Option<u128> {
+        if self.is_empty() == Some(true) {
+            return Some(0);
+        }
+        if self.strata & STRATA_DENSE != 0 {
+            if let (Some((lo, li)), Some((hi, hi_inc))) = (&self.lo, &self.hi) {
+                if rat_cmp(lo, hi) == Some(std::cmp::Ordering::Equal) {
+                    return Some(if *li && *hi_inc && (self.strata & rat_stratum(lo) != 0) {
+                        1
+                    } else {
+                        0
+                    });
+                }
+            }
+            return None;
+        }
+        let (lo_b, lo_inc) = self.lo?;
+        let (hi_b, hi_inc) = self.hi?;
+        let lo_floor = div_floor_rat(&lo_b)?;
+        let lo_int = if lo_b.is_integer() && lo_inc {
+            lo_floor
+        } else {
+            lo_floor.checked_add(1)?
+        };
+        let hi_floor = div_floor_rat(&hi_b)?;
+        let hi_int = if hi_b.is_integer() && !hi_inc {
+            hi_floor.checked_sub(1)?
+        } else {
+            hi_floor
+        };
+        if hi_int < lo_int {
+            Some(0)
+        } else {
+            let count = hi_int.abs_diff(lo_int).saturating_add(1);
+            (count < u128::MAX).then_some(count)
+        }
     }
 
     fn disjoint(&self, other: &Self) -> Option<bool> {

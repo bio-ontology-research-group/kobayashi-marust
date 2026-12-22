@@ -1708,6 +1708,9 @@ fn ofn_to_clauses_representation_with(
             ));
         }
     }
+    if !symbolic {
+        ontology.simplify_global_cardinality_bounds(true);
+    }
     // Object guard for the native bridge (`object_guard`): an exact rewrite
     // that makes every class axiom hold at a blank data node. Built only on
     // the orchestrator's guarded bridge attempt; every other pass records
@@ -2074,9 +2077,14 @@ fn ofn_to_clauses_representation_with(
     });
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
-            .map_err(|error| parse::OutOfFragment(error.into()))?
+            .map_err(parse::OutOfFragment)?
     } else {
-        normalise::normalise_with_native_cardinality(&ontology, native_cardinality_only)
+        normalise::try_normalise_with_native_cardinality_for(
+            &ontology,
+            native_cardinality_only,
+            enable_extended_atomic,
+        )
+        .map_err(parse::OutOfFragment)?
     };
     let mut nominal_abox = if omit_separable_abox {
         crate::json_io::NominalAboxMeta::default()

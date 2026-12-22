@@ -99,7 +99,154 @@ pub(super) enum NnRuleOutcome {
     Signalled,
 }
 
+/// Estimated bytes per newly materialized distinct-successor individual node
+/// (arena `IndividualProcessNode` + `DistinctHash` + label/queue entries).
+pub const COMPLETION_BYTES_PER_NODE: u64 = 16_384;
+
+/// Estimated bytes per role-successor link (`IndividualLinkEdge` +
+/// `ConnectionSuccessorSet` + `Vec` growth overhead).
+pub const COMPLETION_BYTES_PER_ROLE_LINK: u64 = 2_000;
+
+/// Estimated bytes per member in a shared `DistinctGroup` (`Arc<[Cint64]>` +
+/// per-node `DistinctGroupView`).
+pub const COMPLETION_BYTES_PER_COMPACT_DISTINCT_MEMBER: u64 = 72;
+
+/// Estimated bytes per explicit pairwise `DistinctEdge` (arena entry +
+/// both endpoint `DistinctHash` map entries + `Vec` doubling virtual headroom).
+pub const COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE: u64 = 560;
+
+/// Estimated bytes per live individual node per open COW branch epoch
+/// (`databox_epoch_stack` `ProcessingDataBox` clone + mimalloc VA headroom).
+pub const COMPLETION_BYTES_PER_EPOCH_NODE: u64 = 96;
+
+/// Estimate the memory cost (in bytes) of one completion distinct-successor
+/// expansion: returns `(role_links, explicit_distinct_edges, estimated_bytes)`.
+pub fn estimate_completion_distinct_successor_cost(
+    cardinality: Cint64,
+    role_link_count: usize,
+    use_compact_groups: bool,
+) -> (u64, u64, u64) {
+    if cardinality <= 0 {
+        return (0, 0, 0);
+    }
+    let n = cardinality as u64;
+    let k = (role_link_count.max(1)) as u64;
+    let role_links = n.saturating_mul(k);
+    let node_bytes = n.saturating_mul(COMPLETION_BYTES_PER_NODE);
+    let link_bytes = role_links.saturating_mul(COMPLETION_BYTES_PER_ROLE_LINK);
+    let (explicit_edges, distinct_bytes) = if use_compact_groups && n >= 128 {
+        (0, n.saturating_mul(COMPLETION_BYTES_PER_COMPACT_DISTINCT_MEMBER))
+    } else if n >= 2 {
+        let edges = ((u128::from(n) * u128::from(n - 1)) / 2).min(u128::from(u64::MAX)) as u64;
+        (
+            edges,
+            edges.saturating_mul(COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE),
+        )
+    } else {
+        (0, 0)
+    };
+    let estimated_bytes = node_bytes
+        .saturating_add(link_bytes)
+        .saturating_add(distinct_bytes);
+    (role_links, explicit_edges, estimated_bytes)
+}
+
 impl super::algorithm::CompletionTaskHandleAlgorithm {
+    /// Cost-based pre-allocation guard for `apply_atleast_rule` /
+    /// `ht_create_distinct_successors`. Estimates the memory of THIS expansion
+    /// (nodes + `cardinality * role_linker.len()` role links + compact or
+    /// explicit distinctness evidence) plus the distinct-successor state
+    /// currently live in THIS probe (never accumulated across independent
+    /// probes; truncated on backtracking). Refuses cleanly via `raise_stop`
+    /// before allocating if the estimate exceeds the process memory budget.
+    fn completion_distinct_successor_within_budget(
+        &mut self,
+        cardinality: Cint64,
+        role_link_count: usize,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if cardinality <= 1 {
+            return true;
+        }
+        let use_compact = super::compact_distinct_groups_enabled();
+        let (role_links, explicit_edges, expansion_bytes) =
+            estimate_completion_distinct_successor_cost(cardinality, role_link_count, use_compact);
+
+        // Live cardinality-created state in THIS single probe only (the
+        // transient arenas reset to 0 between independent probes and roll back
+        // on `pop_epoch`). Ordinary existential nodes do not allocate
+        // `DistinctHash`es, so weighting by `distinct_hash_count` bounds depth-2
+        // nested cardinality fan-out (e.g. `4096 -> 4096`) without penalizing
+        // large existential-only ontologies.
+        let pc = calc_alg_context.process_context();
+        let live_distinct_nodes = pc.distinct_hash_count() as u64;
+        let live_explicit_edges = pc.distinct_edges().len() as u64;
+        let live_bytes = live_distinct_nodes
+            .saturating_mul(COMPLETION_BYTES_PER_NODE + COMPLETION_BYTES_PER_ROLE_LINK)
+            .saturating_add(
+                live_explicit_edges.saturating_mul(COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE),
+            );
+
+        let total_bytes = live_bytes.saturating_add(expansion_bytes);
+        let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+        if total_bytes > budget_bytes {
+            let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
+            let exp_mib = crate::mem::bytes_to_mib_ceil(expansion_bytes);
+            let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
+            let distinct_desc = if use_compact && cardinality >= 128 {
+                format!("compact distinct group of {cardinality}")
+            } else {
+                format!("{explicit_edges} explicit distinct edges")
+            };
+            super::super::bridge::note_bridge_defer(format!(
+                "cardinality {cardinality} in completion at-least expansion ({role_links} role links, {distinct_desc}, live distinct nodes {live_distinct_nodes}; estimated {total_mib} MiB, this expansion {exp_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+            ));
+            self.completeness_poisoned = true;
+            calc_alg_context.raise_stop(false);
+            return false;
+        }
+        true
+    }
+
+    /// Cost-based guard before pushing a COW branch epoch (`databox_epoch_stack`
+    /// clone) when many cardinality-created distinct successors are live in this
+    /// probe (`>= 128`). Prevents `O(n^2)` memory blow-up when each of `n`
+    /// distinct successors opens a nested branch epoch (e.g. `SubClassOf(≤20000
+    /// r.⊤, A)`). Inert on ontologies without large live cardinality graphs.
+    pub(super) fn branch_epoch_within_budget(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let pc = calc_alg_context.process_context();
+        let live_distinct_nodes = pc.distinct_hash_count() as u64;
+        if live_distinct_nodes < 128 {
+            return true;
+        }
+        let next_depth = (calc_alg_context.databox_epoch_stack.len() + 1) as u64;
+        let live_nodes = pc.node_count() as u64;
+        let epoch_bytes = next_depth
+            .saturating_mul(live_nodes)
+            .saturating_mul(COMPLETION_BYTES_PER_EPOCH_NODE);
+        let live_explicit_edges = pc.distinct_edges().len() as u64;
+        let distinct_bytes = live_distinct_nodes
+            .saturating_mul(COMPLETION_BYTES_PER_NODE + COMPLETION_BYTES_PER_ROLE_LINK)
+            .saturating_add(
+                live_explicit_edges.saturating_mul(COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE),
+            );
+        let total_bytes = epoch_bytes.saturating_add(distinct_bytes);
+        let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+        if total_bytes > budget_bytes {
+            let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
+            let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
+            super::super::bridge::note_bridge_defer(format!(
+                "cardinality branching with {live_distinct_nodes} live distinct successors at epoch depth {next_depth} ({live_nodes} live nodes; estimated {total_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+            ));
+            self.completeness_poisoned = true;
+            calc_alg_context.raise_stop(false);
+            return false;
+        }
+        true
+    }
     // =======================================================================
     // Datatype value-space implication rules (cpp 14102–14135).
     //
@@ -1517,6 +1664,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         cardinality: Cint64,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if !self.completion_distinct_successor_within_budget(cardinality, 1, calc_alg_context) {
+            return;
+        }
         let is_data_role: bool = calc_alg_context.ontology_arenas().role(role).is_data_role();
         let depth: Cint64 = calc_alg_context
             .process_context()
@@ -2008,6 +2158,46 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// essential for dependency-directed backtracking. A clash containing only
     /// the nominal currently being processed makes an independent distinct
     /// edge or opposite label look like a root-level contradiction.
+    /// Exact deduped wrapper around [`Self::ht_individuals_mergeable_with_clashes`]
+    /// for pairwise merge-check loops: when two nodes are already distinct via a
+    /// dependency track point recorded in `seen_distinct_tps`, returns `false`
+    /// without materializing a redundant `DistinctEdge` and `ClashDesc` carrying
+    /// the same track point. Preserves the exact clash dependency set and
+    /// mergeability verdict while avoiding O(n^2) edge materialization on
+    /// compact `DistinctGroup`s.
+    fn ht_individuals_mergeable_with_clashes_dedup(
+        &mut self,
+        indi1: NodeId,
+        indi2: NodeId,
+        clash_descriptors: &mut ClashDescId,
+        seen_distinct_tps: &mut Vec<TrackPointId>,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let dis_tp = {
+            let pc = calc_alg_context.process_context();
+            let dh = pc.node(indi1).use_distinct_hash;
+            if dh.is_some() {
+                let id2 = pc.node(indi2).individual_node_id();
+                pc.distinct_hash(dh)
+                    .distinct_dependency(id2, pc.distinct_edges())
+            } else {
+                None
+            }
+        };
+        if let Some(tp) = dis_tp {
+            if seen_distinct_tps.contains(&tp) {
+                return false;
+            }
+            seen_distinct_tps.push(tp);
+        }
+        self.ht_individuals_mergeable_with_clashes(
+            indi1,
+            indi2,
+            clash_descriptors,
+            calc_alg_context,
+        )
+    }
+
     pub fn ht_individuals_mergeable_with_clashes(
         &mut self,
         indi1: NodeId,
@@ -3182,6 +3372,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         });
                     let node_count_at_push = calc_alg_context.process_context().node_count();
                     let first_alt_tp = alt_track_points.first().copied().unwrap_or(Id::NONE);
+                    if !self.branch_epoch_within_budget(calc_alg_context) {
+                        return;
+                    }
                     calc_alg_context.push_branch_epoch();
                     self.record_or_branch_open(qsucc, calc_alg_context);
                     self.or_branch_stack.push(OrBranchPoint {
@@ -3329,11 +3522,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let mut candidate = NodeId::NONE;
             let mut candidate_pairs: Vec<(NodeId, NodeId)> = Vec::new();
             let mut representatives: Vec<NodeId> = Vec::new();
+            let mut seen_distinct_tps: Vec<TrackPointId> = Vec::new();
             if canonical {
                 for &s in &succs {
                     for &r in &representatives {
-                        let ok = self.ht_individuals_mergeable_with_clashes(
-                            r, s, &mut merge_causing, calc_alg_context,
+                        let ok = self.ht_individuals_mergeable_with_clashes_dedup(
+                            r,
+                            s,
+                            &mut merge_causing,
+                            &mut seen_distinct_tps,
+                            calc_alg_context,
                         );
                         if calc_alg_context.has_pending_signal() {
                             return;
@@ -3411,8 +3609,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 // The candidate against each representative (cpp 15381-15418):
                 // the causes of every rejected merge join the branch clashes.
                 for &r in reps {
-                    let _ = self.ht_individuals_mergeable_with_clashes(
-                        r, *cand, &mut merge_causing, calc_alg_context,
+                    let _ = self.ht_individuals_mergeable_with_clashes_dedup(
+                        r,
+                        *cand,
+                        &mut merge_causing,
+                        &mut seen_distinct_tps,
+                        calc_alg_context,
                     );
                     if calc_alg_context.has_pending_signal() {
                         return;
@@ -3427,8 +3629,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     // Retain their branch causes even when other pairs can
                     // still merge, so exhausting those alternatives cannot
                     // incorrectly turn a local conflict into a root clash.
-                    let ok = self.ht_individuals_mergeable_with_clashes(
-                        succs[i], succs[j], &mut merge_causing, calc_alg_context,
+                    let ok = self.ht_individuals_mergeable_with_clashes_dedup(
+                        succs[i],
+                        succs[j],
+                        &mut merge_causing,
+                        &mut seen_distinct_tps,
+                        calc_alg_context,
                     );
                     if calc_alg_context.has_pending_signal() {
                         return;
@@ -3591,6 +3797,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
             // the merge epoch: everything from here to this branch point's
             // discard/advance is rolled back by the epoch pop.
+            if !self.branch_epoch_within_budget(calc_alg_context) {
+                return;
+            }
             calc_alg_context.push_branch_epoch();
             self.record_or_branch_open(*process_indi, calc_alg_context);
             self.or_branch_stack.push(OrBranchPoint {
@@ -3980,24 +4189,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let mut seen_tps: Vec<TrackPointId> = Vec::new();
             for (i, &(cand, link)) in max_run.iter().enumerate() {
                 for &(other, _) in &max_run[i + 1..] {
-                    let dh = calc_alg_context
-                        .process_context()
-                        .node(cand)
-                        .use_distinct_hash;
-                    if dh.is_none() {
+                    let dis_tp = {
+                        let pc = calc_alg_context.process_context();
+                        let dh = pc.node(cand).use_distinct_hash;
+                        if dh.is_none() {
+                            continue;
+                        }
+                        let other_id = pc.node(other).individual_node_id();
+                        pc.distinct_hash(dh)
+                            .distinct_dependency(other_id, pc.distinct_edges())
+                    };
+                    let Some(dis_tp) = dis_tp else {
                         continue;
-                    }
-                    let dis_edge = calc_alg_context
-                        .process_context_mut()
-                        .node_materialize_distinct_edge(cand, other);
-                    if dis_edge.is_none() {
-                        continue;
-                    }
-                    let dis_tp = calc_alg_context
-                        .process_context()
-                        .distinct_edge(dis_edge)
-                        .get_dependency_track_point();
+                    };
                     if !seen_tps.contains(&dis_tp) {
+                        let dis_edge = calc_alg_context
+                            .process_context_mut()
+                            .node_materialize_distinct_edge(cand, other);
+                        if dis_edge.is_none() {
+                            continue;
+                        }
                         seen_tps.push(dis_tp);
                         clashes = self.create_clashed_individual_distinct_descriptor(
                             clashes,
@@ -4298,11 +4509,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
+            let mut seen_distinct_tps: Vec<TrackPointId> = Vec::new();
             let mut pairs: Vec<(NodeId, NodeId)> = Vec::new();
             for i in 0..cands.len() {
                 for j in (i + 1)..cands.len() {
-                    let mergeable = self.ht_individuals_mergeable_with_clashes(
-                        cands[i].0, cands[j].0, &mut merge_causing, calc_alg_context,
+                    let mergeable = self.ht_individuals_mergeable_with_clashes_dedup(
+                        cands[i].0,
+                        cands[j].0,
+                        &mut merge_causing,
+                        &mut seen_distinct_tps,
+                        calc_alg_context,
                     );
                     if calc_alg_context.has_pending_signal() {
                         return;
@@ -5186,6 +5402,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     },
                 );
             }
+            if !self.completion_distinct_successor_within_budget(
+                cardinality,
+                role_linker.len(),
+                calc_alg_context,
+            ) {
+                return;
+            }
             let mut created_successors = Vec::new();
             self.create_distinct_successor_individuals(
                 process_indi,
@@ -5373,6 +5596,31 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ) -> bool {
         if !self.conf_atleast_atmost_fast_clash_check || role.is_none() {
             return false;
+        }
+        // Global functional role (or functional super-role): any large `≥n role.C`
+        // (`n >= 64`) is immediately unsatisfiable in O(1) without allocating
+        // `n` distinct successors. Small bounds (`n < 64`) use the standard
+        // `≤1` clash path so existing clash-dependency schedules stay untouched.
+        if cardinality >= 64 {
+            let role_is_functional = {
+                let onto = calc_alg_context.ontology_arenas();
+                let r = onto.role(role);
+                r.is_functional()
+                    || r.get_indirect_super_role_list()
+                        .iter()
+                        .any(|link| !link.negated && onto.role(link.target).is_functional())
+            };
+            if role_is_functional {
+                let clash = self.create_clashed_concept_descriptor(
+                    Id::NONE,
+                    process_indi,
+                    con_des,
+                    dep_track_point,
+                    calc_alg_context,
+                );
+                calc_alg_context.raise_clash(clash);
+                return true;
+            }
         }
         let need_flag = if cardinality <= 1 {
             IndividualProcessNode::PRF_HAS_ZERO_ATMOST_CONCEPT

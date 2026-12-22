@@ -1315,6 +1315,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 ctx.node_count(),merged,self.applied_singleton_merge_count,ctx.branch_epoch_depth());
         }
         if self.conf_inprocess_cow {
+            if !self.branch_epoch_within_budget(calc_alg_context) {
+                return false;
+            }
             calc_alg_context.push_branch_epoch();
         }
 

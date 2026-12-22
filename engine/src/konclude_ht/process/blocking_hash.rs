@@ -169,6 +169,10 @@ pub struct BlockingIndividualNodeLinkedCandidateData {
     pub cand_linker: BlockingIndividualNodeLinkerId,
     /// `cint64 mCandidateCount`.
     pub candidate_count: Cint64,
+    /// Most recent successful blocker found in this candidate list, tried first
+    /// as an O(1) search-order hint before walking the newest-first linker chain
+    /// (preserves exact blocking semantics; rolled back via arena epoch journal).
+    pub last_blocker: NodeId,
     // KONCLUDE-PORT-NOTE[memory-pool]: ambient `CProcessContext* mContext` /
     // `CMemoryAllocationManager* mMemMan` (opaque).
     pub context: Cint64,
@@ -180,6 +184,7 @@ impl Default for BlockingIndividualNodeLinkedCandidateData {
         Self {
             cand_linker: BlockingIndividualNodeLinkerId::NONE,
             candidate_count: 0,
+            last_blocker: NodeId::NONE,
             context: INVALID,
             mem_man: INVALID,
         }
@@ -203,9 +208,11 @@ impl BlockingIndividualNodeLinkedCandidateData {
         if let Some(prev) = prev {
             self.candidate_count = prev.candidate_count;
             self.cand_linker = prev.cand_linker;
+            self.last_blocker = prev.last_blocker;
         } else {
             self.candidate_count = 0;
             self.cand_linker = BlockingIndividualNodeLinkerId::NONE;
+            self.last_blocker = NodeId::NONE;
         }
         self
     }

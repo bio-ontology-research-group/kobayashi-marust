@@ -2789,6 +2789,12 @@ impl ProcessContext {
     pub fn alloc_distinct_hash(&mut self, v: DistinctHash) -> DistinctHashId {
         Id::new(self.distinct_hashes.push(std::sync::Arc::new(v)).raw)
     }
+    /// Number of per-node distinct hashes currently live in this probe's arena
+    /// (reset to 0 between independent probes and truncated on backtracking).
+    #[inline]
+    pub fn distinct_hash_count(&self) -> usize {
+        self.distinct_hashes.len()
+    }
     arena_accessors!(
         conn_succ_sets,
         ConnectionSuccessorSet,
@@ -8435,12 +8441,56 @@ impl ProcessContext {
         destination_indi_id: Cint64,
         locateable: bool,
     ) -> bool {
+        self.node_has_role_successor_to_individual_id_min_locate(
+            source,
+            role,
+            destination_indi_id,
+            locateable,
+            5,
+        )
+    }
+
+    /// Variant of [`Self::node_has_role_successor_to_individual_id`] that only
+    /// materializes the `link_set` hash index when `d.link_count >=
+    /// min_locate_count`, avoiding COW clones and `HashMap` allocations on
+    /// low-degree nodes while still providing O(1) lookups on high-degree
+    /// cardinality fan-out nodes.
+    pub fn node_has_role_successor_to_individual_id_min_locate(
+        &mut self,
+        source: NodeId,
+        role: RoleId,
+        destination_indi_id: Cint64,
+        locateable: bool,
+        min_locate_count: Cint64,
+    ) -> bool {
         let hash = self.node(source).use_reapply_role_succ_hash;
         if hash.is_none() {
             return false;
         }
         let source_indi_id = self.node(source).individual_node_id();
         let locateable = locateable && self.node(source).reapply_role_succ_hash.is_some();
+        let needs_locate = locateable
+            && self
+                .role_succ_hash(hash)
+                .role_successor_data_hash
+                .get(&role)
+                .is_some_and(|d| {
+                    d.link_linker.is_some()
+                        && d.link_set.is_none()
+                        && d.link_count >= min_locate_count
+                });
+        if !needs_locate {
+            return self
+                .role_succ_hash(hash)
+                .get_role_successor_to_individual_link_readonly(
+                    &self.nodes,
+                    &self.edges,
+                    role,
+                    source_indi_id,
+                    destination_indi_id,
+                )
+                .is_some();
+        }
         let ProcessContext {
             ref nodes,
             ref edges,

@@ -801,13 +801,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 .ontology_arenas()
                                 .concept(concept)
                                 .get_role();
-                            if self.has_individuals_link(
-                                &mut v_node,
-                                &mut w_node,
-                                role,
-                                false,
-                                calc_alg_context,
-                            ) {
+                            let w_dest_id = calc_alg_context
+                                .process_context()
+                                .node(w_node)
+                                .individual_node_id();
+                            if calc_alg_context
+                                .process_context_mut()
+                                .node_has_role_successor_to_individual_id_min_locate(
+                                    v_node,
+                                    role,
+                                    w_dest_id,
+                                    true,
+                                    64,
+                                )
+                            {
                                 let op_linker = calc_alg_context
                                     .ontology_arenas()
                                     .concept(concept)
@@ -936,7 +943,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 pc.role_succ_hash(w_pred_succ_hash)
                                     .get_role_successor_link_iterator(pc.edges(), role)
                             };
-                            while succ_it.has_next() {
+                            while succ_it.has_next() && min_role_cardinality < cardinality {
                                 let succ_link = succ_it.next(true);
                                 if succ_link.is_none() {
                                     continue;

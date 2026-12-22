@@ -191,6 +191,66 @@ pub(crate) fn usable_memory_bytes() -> Option<u64> {
     }
 }
 
+/// Default memory budget for a single cardinality expansion (clausal
+/// normalization or completion distinct-successor materialization) when no
+/// tighter process memory limit is in force: 6.5 GiB (6,656 MiB), keeping
+/// peak process RSS safely below 8 GiB while allowing every expansion that
+/// fits within 8 GiB.
+pub const DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES: u64 = 6_656 * 1024 * 1024;
+
+/// Tightest explicit or physical memory limit applicable to this process, in
+/// bytes: minimum of `RLIMIT_AS`, `RLIMIT_DATA`, cgroup `memory.max` /
+/// `memory.limit_in_bytes`, and host `MemTotal`.
+pub fn process_memory_limit_bytes() -> Option<u64> {
+    let mut limit = usable_memory_bytes();
+    #[cfg(unix)]
+    {
+        for resource in [libc::RLIMIT_AS, libc::RLIMIT_DATA] {
+            let mut rl = libc::rlimit {
+                rlim_cur: 0,
+                rlim_max: 0,
+            };
+            if unsafe { libc::getrlimit(resource, &mut rl) } == 0
+                && rl.rlim_cur != libc::RLIM_INFINITY
+                && rl.rlim_cur > 0
+            {
+                let cur = rl.rlim_cur as u64;
+                limit = Some(limit.map_or(cur, |prev| prev.min(cur)));
+            }
+        }
+    }
+    limit
+}
+
+/// Memory budget in bytes for pre-allocation expansion guards.
+///
+/// Honors `KM_EXPANSION_BUDGET_MB` when explicitly set to a positive integer;
+/// otherwise takes 70% of [`process_memory_limit_bytes`] (leaving headroom for
+/// allocator growth, stack, code, and sibling structures), capped at
+/// [`DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES`].
+pub fn expansion_memory_budget_bytes() -> u64 {
+    static BUDGET: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *BUDGET.get_or_init(|| {
+        if let Some(mb) = std::env::var("KM_EXPANSION_BUDGET_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|&v| v > 0)
+        {
+            return mb.saturating_mul(1024 * 1024);
+        }
+        match process_memory_limit_bytes() {
+            Some(limit) => (limit.saturating_mul(7) / 10).min(DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES),
+            None => DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES,
+        }
+    })
+}
+
+/// Ceiling megabytes (MiB) for human-readable budget/estimate messages.
+#[inline]
+pub fn bytes_to_mib_ceil(bytes: u64) -> u64 {
+    bytes.div_ceil(1024 * 1024)
+}
+
 /// Turn transparent huge pages off for this process and every process it
 /// starts (E4). With THP `always`, mimalloc's sparse 64 KiB pages each pull
 /// in a 2 MiB huge page and every km process carries 20 to 30 MiB of extra

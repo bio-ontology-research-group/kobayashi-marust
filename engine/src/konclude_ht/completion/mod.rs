@@ -223,7 +223,26 @@ pub(crate) fn ht_no_b4a_nominal_guard() -> bool {
 }
 cached_completion_flag!(ht_nn_trace_enabled, "KM_HT_NN_TRACE");
 cached_completion_flag!(ht_nn_distinct_first, "KM_HT_NN_DISTINCT_FIRST");
-cached_completion_flag!(compact_distinct_groups_enabled, "KM_COMPACT_DISTINCT_GROUPS");
+
+/// Shared O(n) all-different evidence for counted successor sets (`>= 128`).
+/// Enabled by default (semantically equivalent to explicit pairwise
+/// `DistinctEdge`s with lazy clash materialization). Set
+/// `KM_NO_COMPACT_DISTINCT_GROUPS=1` or `KM_COMPACT_DISTINCT_GROUPS=0` to
+/// force explicit pairwise edges.
+pub(crate) fn compact_distinct_groups_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        if std::env::var_os("KM_NO_COMPACT_DISTINCT_GROUPS")
+            .is_some_and(|v| !v.is_empty() && v != "0")
+        {
+            return false;
+        }
+        if std::env::var_os("KM_COMPACT_DISTINCT_GROUPS").is_some_and(|v| v == "0") {
+            return false;
+        }
+        true
+    })
+}
 
 /// Cached value of `KM_HT_SATEXP_ABSORB_LEGACY` (diagnostic, read by
 /// `satexp_absorb`; docs/HYBRID-CB-HT.md section 23), looked up once: its
