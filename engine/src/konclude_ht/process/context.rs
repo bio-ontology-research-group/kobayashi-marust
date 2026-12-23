@@ -349,6 +349,7 @@ struct EpochReleaseFrame {
     pending: Vec<usize>,
 }
 
+#[derive(Clone)]
 pub struct ProcessContext {
     /// KM saturation look-ahead: the probe nodes of every node that was left
     /// with two or more possible disjuncts (read by the bridge's outcome

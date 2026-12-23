@@ -14716,6 +14716,8 @@ fn reset_classification_algorithm_on_retained_base(
     fresh.conf_atomic_semantic_branching = algo.conf_atomic_semantic_branching;
     fresh.current_rec_proc_depth_limit = algo.current_rec_proc_depth_limit;
     fresh.or_branch_learning_stats = branch_learning;
+    fresh.consistency_cached_node_labels =
+        std::sync::Arc::clone(&algo.consistency_cached_node_labels);
     // Immutable index of the same retained base (u20 `BlockingBaseIndex`).
     fresh.blocking_base_index = algo.blocking_base_index.clone();
     fresh.retained_singleton_base = algo.retained_singleton_base.clone();
@@ -14913,6 +14915,171 @@ struct RetainedConsistencyLeaf {
     blocking_index: Option<std::sync::Arc<super::completion::u20::BlockingBaseIndex>>,
     /// Singleton carrier snapshot of the retained leaf (`u02::RetainedSingletonBase`).
     singleton_base: Option<std::sync::Arc<super::completion::u02::RetainedSingletonBase>>,
+}
+
+/// Detached completion-graph arena state parked alongside the retained base so
+/// switching between the consistency leaf and the resuming base is an O(1)
+/// swap instead of dropping and rebuilding the leaf on every fallback.
+struct DetachedGraphState {
+    process_context: super::process::context::ProcessContext,
+    processing_data_box: super::process::databox::ProcessingDataBox,
+    databox_epoch_stack: Vec<super::process::databox::ProcessingDataBox>,
+    used_branch_tree_node: super::process::BranchNodeId,
+    branch_tree_node: super::process::BranchNodeId,
+    base_dep_node: super::process::DependencyId,
+    used_base_dep_node: super::process::DependencyId,
+    base_independent_track_point: super::process::TrackPointId,
+    retained_spine_watermark: Option<[usize; 6]>,
+}
+
+struct DetachedConsistencyLeaf {
+    leaf: RetainedConsistencyLeaf,
+    state: DetachedGraphState,
+}
+
+fn swap_detached_graph_state(
+    ctx: &mut CalculationAlgorithmContextBase,
+    state: &mut DetachedGraphState,
+) {
+    std::mem::swap(&mut ctx.base.used_process_context, &mut state.process_context);
+    std::mem::swap(
+        &mut ctx.base.used_processing_data_box,
+        &mut state.processing_data_box,
+    );
+    std::mem::swap(&mut ctx.databox_epoch_stack, &mut state.databox_epoch_stack);
+    std::mem::swap(
+        &mut ctx.base.used_branch_tree_node,
+        &mut state.used_branch_tree_node,
+    );
+    std::mem::swap(&mut ctx.branch_tree_node, &mut state.branch_tree_node);
+    std::mem::swap(&mut ctx.base_dep_node, &mut state.base_dep_node);
+    std::mem::swap(&mut ctx.base.used_base_dep_node, &mut state.used_base_dep_node);
+    std::mem::swap(
+        &mut ctx.base_independent_track_point,
+        &mut state.base_independent_track_point,
+    );
+    std::mem::swap(
+        &mut ctx.retained_spine_watermark,
+        &mut state.retained_spine_watermark,
+    );
+    ctx.clear_pending_signal();
+    ctx.base.set_current_individual_node(NodeId::NONE);
+    ctx.base.min_modification_ancestor_depth = 0;
+    ctx.base.min_modification_individual_id = 0;
+    ctx.base.min_modification_updated = false;
+    ctx.base.max_completion_graph_cached_indi_node_id = 0;
+    ctx.base.completion_graph_cached_localization_tag = 0;
+}
+
+fn unwind_live_job_branches(
+    algo: &mut CompletionTaskHandleAlgorithm,
+    ctx: &mut CalculationAlgorithmContextBase,
+) {
+    while let Some(branch) = algo.or_branch_stack.pop() {
+        if branch.own_epoch {
+            ctx.pop_branch_epoch();
+        }
+    }
+}
+
+/// Snapshot the live node labels of a completed consistency model keyed by
+/// `individual_node_id`, feeding Konclude's `disjunctCached` phase-saving
+/// heuristic on subsequent class probes (`strategy.rs:737-768`).
+fn capture_consistency_cached_node_labels(
+    ctx: &CalculationAlgorithmContextBase,
+) -> std::sync::Arc<HashMap<Cint64, HashSet<(ConceptId, bool)>>> {
+    let pc = ctx.process_context();
+    let mut map: HashMap<Cint64, HashSet<(ConceptId, bool)>> = HashMap::default();
+    let node_count = pc.node_count();
+    let con_desc_limit = pc.con_desc_count();
+    for idx in 0..node_count {
+        let node = NodeId::new(idx as Cint64);
+        let n = pc.node(node);
+        if n.has_merged_into_individual_node_id()
+            || n.has_purged_blocked_processing_restriction_flags()
+        {
+            continue;
+        }
+        let ls = n.reapply_con_label_set;
+        if ls.is_none() {
+            continue;
+        }
+        let mut set: HashSet<(ConceptId, bool)> = HashSet::default();
+        let mut cd = pc
+            .label_set(ls)
+            .get_adding_sorted_concept_description_linker();
+        let mut walked = 0usize;
+        while cd.is_some() && cd.index() < con_desc_limit && walked < con_desc_limit {
+            let d = pc.con_desc(cd);
+            let concept = d.get_concept();
+            if concept.is_some() {
+                set.insert((concept, d.is_negated()));
+            }
+            cd = d.get_next_concept_descriptor();
+            walked += 1;
+        }
+        if !set.is_empty() {
+            map.insert(n.individual_node_id(), set);
+        }
+    }
+    std::sync::Arc::new(map)
+}
+
+/// Capture the freshly completed nondeterministic consistency leaf into a
+/// detached `ProcessContext` BEFORE the caller rolls `ctx` back to the first
+/// fork. Leaves `ctx` untouched at its pre-rollback depth.
+fn capture_detached_consistency_leaf(
+    algo: &CompletionTaskHandleAlgorithm,
+    ctx: &mut CalculationAlgorithmContextBase,
+    decisions: usize,
+) -> Option<DetachedConsistencyLeaf> {
+    let mut state = DetachedGraphState {
+        process_context: ctx.base.used_process_context.clone(),
+        processing_data_box: ctx.base.used_processing_data_box.clone(),
+        databox_epoch_stack: Vec::new(),
+        used_branch_tree_node: ctx.base.used_branch_tree_node,
+        branch_tree_node: ctx.branch_tree_node,
+        base_dep_node: ctx.base_dep_node,
+        used_base_dep_node: ctx.base.used_base_dep_node,
+        base_independent_track_point: ctx.base_independent_track_point,
+        retained_spine_watermark: None,
+    };
+    swap_detached_graph_state(ctx, &mut state);
+    ctx.coalesce_branch_epochs_to(0);
+    crate::mem::release_before_worker_wait();
+    let _ = ctx.get_or_create_base_dependency_track_point();
+    let depth = ctx.process_context().branch_epoch_depth();
+    let databox = ctx.processing_data_box().clone();
+    let next_id = ctx.processing_data_box_mut().next_individual_node_id(false);
+    let branch_node = ctx.base.used_branch_tree_node;
+    let blocking_index = std::env::var_os("KM_HT_NO_BLOCKING_BASE_INDEX")
+        .is_none()
+        .then(|| std::sync::Arc::new(algo.build_blocking_base_index(ctx)));
+    let singleton_base = algo.build_retained_singleton_base(ctx);
+    // Spine journal 1: per-job spine changes on the detached leaf, undone on
+    // every restore and whenever the leaf is parked for a base job.
+    ctx.process_context_mut().push_spine_journal_epoch();
+    // Idle job epoch (popped by `restore_retained_consistency_leaf`).
+    ctx.push_branch_epoch();
+    swap_detached_graph_state(ctx, &mut state);
+    if depth != 0 || next_id <= 0 {
+        return None;
+    }
+    let replay = std::sync::Arc::clone(&algo.native_nominal_backend_replay);
+    Some(DetachedConsistencyLeaf {
+        leaf: RetainedConsistencyLeaf {
+            depth,
+            base_depth: 0,
+            databox,
+            branch_node,
+            next_id,
+            decisions,
+            replay,
+            blocking_index,
+            singleton_base,
+        },
+        state,
+    })
 }
 
 /// Counters of the reuse branch point (reported under `KM_BRIDGE_PROGRESS`
@@ -22516,7 +22683,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // branch-epoch journals do NOT restore (see the snapshot site below).
     let mut retained_consistency_branch_node = super::process::BranchNodeId::NONE;
     let mut retained_consistency_databox: Option<super::process::databox::ProcessingDataBox> = None;
+    let mut retained_base_blocking_index: Option<
+        std::sync::Arc<super::completion::u20::BlockingBaseIndex>,
+    > = None;
+    let mut retained_base_singleton_base: Option<
+        std::sync::Arc<super::completion::u02::RetainedSingletonBase>,
+    > = None;
     let mut prebuilt_leaf: Option<RetainedConsistencyLeaf> = None;
+    let mut prebuilt_detached_leaf: Option<DetachedConsistencyLeaf> = None;
     let empty_alternative_witnesses: std::cell::RefCell<
         std::sync::Arc<crate::fxhash::FxHashMap<(usize, bool), bool>>,
     > = Default::default();
@@ -22961,6 +23135,50 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     if owned_epoch_count != ctx.process_context().branch_epoch_depth() {
                         return None;
                     }
+                    // Capture the consistency model as a detached leaf BEFORE
+                    // rolling back the open branch epochs so probes can switch
+                    // between the leaf and the resuming base in O(1) without
+                    // rebuilding or dropping the leaf on fallback.
+                    const DETACHED_LEAF_MAX_NODES: usize = 32_768;
+                    const DETACHED_LEAF_MAX_SAT_NODES: usize = 65_536;
+                    if !leaf_is_deterministic
+                        && !ctx.has_pending_signal()
+                        && !algo.completeness_poisoned
+                        && algo.unrestored_advance_count == 0
+                        && ctx.process_context().node_count() <= DETACHED_LEAF_MAX_NODES
+                        && std::env::var_os("KM_HT_NO_CONSISTENCY_PHASE_SAVING").is_none()
+                    {
+                        algo.consistency_cached_node_labels =
+                            capture_consistency_cached_node_labels(&ctx);
+                    }
+                    if !export_active
+                        && std::env::var_os("KM_BRIDGE_FRESH_ENV").is_none()
+                        && std::env::var_os("KM_BRIDGE_NO_LEAF_REUSE").is_none()
+                        && std::env::var_os("KM_BRIDGE_NO_DETACHED_LEAF").is_none()
+                        && !leaf_is_deterministic
+                        && !ctx.has_pending_signal()
+                        && !algo.completeness_poisoned
+                        && algo.unrestored_advance_count == 0
+                        && algo.saturation_cached_absorbed_disjunction_count == 0
+                        && ctx.process_context().node_count() <= DETACHED_LEAF_MAX_NODES
+                        && ctx.process_context().sat_node_count() <= DETACHED_LEAF_MAX_SAT_NODES
+                    {
+                        let decisions = algo.or_branch_stack.len();
+                        let leaf_nodes = ctx.process_context().node_count();
+                        if let Some(detached) =
+                            capture_detached_consistency_leaf(&algo, &mut ctx, decisions)
+                        {
+                            if progress {
+                                eprintln!(
+                                    "BRIDGE-LEAF built (detached): decisions={} depth={} nodes={}",
+                                    detached.leaf.decisions,
+                                    detached.leaf.depth,
+                                    leaf_nodes,
+                                );
+                            }
+                            prebuilt_detached_leaf = Some(detached);
+                        }
+                    }
                     while let Some(branch) = algo.or_branch_stack.pop() {
                         if branch.own_epoch {
                             ctx.pop_branch_epoch();
@@ -23085,11 +23303,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         let branch = ctx.branch_tree_node;
                         ctx.push_branch_epoch();
                         algo.defer_or_branching = true;
+                        algo.defer_atmost_branching = true;
                         algo.deferred_or_branchings.clear();
                         algo.drain_aborted = false;
+                        algo.drive_deadline =
+                            algo.probe_budget.map(|b| std::time::Instant::now() + b);
                         let consistent = algo.run_completion_on(&mut ctx);
+                        algo.drive_deadline = None;
                         algo.defer_or_branching = false;
+                        algo.defer_atmost_branching = false;
                         let deferred = std::mem::take(&mut algo.deferred_or_branchings);
+                        let drain_deferred_count = deferred.len();
+                        let drain_signal = ctx.pending_signal().clone();
+                        let drain_stack_len = algo.or_branch_stack.len();
                         let ok = consistent
                             && !algo.drain_aborted
                             && !ctx.has_pending_signal()
@@ -23134,7 +23360,15 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             ctx.base.set_current_individual_node(NodeId::NONE);
                         }
                         if progress {
-                            eprintln!("BRIDGE-RETAINED-BASE drain mode={:?} failed={drain_failed}", drain_mode);
+                            eprintln!(
+                                "BRIDGE-RETAINED-BASE drain mode={:?} failed={drain_failed} deferred={} consistent={} aborted={} stack={} signal={:?}",
+                                drain_mode,
+                                drain_deferred_count,
+                                consistent,
+                                algo.drain_aborted,
+                                drain_stack_len,
+                                drain_signal,
+                            );
                         }
                     }
                     install_native_nominal_backend_replay(&mut algo, &bridged);
@@ -23181,9 +23415,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                     started.elapsed().as_secs_f64()
                                 );
                             }
-                            algo.blocking_base_index = Some(std::sync::Arc::new(index));
+                            let arc_index = std::sync::Arc::new(index);
+                            retained_base_blocking_index = Some(std::sync::Arc::clone(&arc_index));
+                            algo.blocking_base_index = Some(arc_index);
                         }
-                        algo.retained_singleton_base = algo.build_retained_singleton_base(&ctx);
+                        let base_singleton = algo.build_retained_singleton_base(&ctx);
+                        retained_base_singleton_base = base_singleton.clone();
+                        algo.retained_singleton_base = base_singleton;
                         ctx.push_branch_epoch();
                         retained_consistency_base = true;
                     } else if progress {
@@ -24084,12 +24322,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 && algo.conf_direct_rule_preprocessing
                 && algo.conf_cache_oriented_or_ordering
         };
+    if !leaf_reuse {
+        prebuilt_detached_leaf = None;
+    }
     let mut initial_leaf_counts = RetainedLeafCounts::default();
-    if prebuilt_leaf.is_some() {
+    if prebuilt_leaf.is_some() || prebuilt_detached_leaf.is_some() {
         initial_leaf_counts.builds = 1;
     }
     let leaf_state: std::cell::RefCell<Option<RetainedConsistencyLeaf>> =
         std::cell::RefCell::new(prebuilt_leaf);
+    let detached_leaf_slot: std::cell::RefCell<Option<DetachedConsistencyLeaf>> =
+        std::cell::RefCell::new(prebuilt_detached_leaf);
+    let on_detached_leaf = std::cell::Cell::new(false);
     let leaf_job = std::cell::Cell::new(false);
     let leaf_job_ran = std::cell::Cell::new(false);
     let leaf_disabled = std::cell::Cell::new(false);
@@ -24108,7 +24352,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let leaf_useful = || {
         let counts = leaf_counts.get();
         !leaf_disabled.get()
-            && (counts.fallbacks() < 256 || counts.fallbacks() * 2 <= counts.attempts)
+            && (detached_leaf_slot.borrow().is_some()
+                || counts.fallbacks() < 256
+                || counts.fallbacks() * 2 <= counts.attempts)
     };
     let mut classify_one = |s: usize,
                             algo: &mut CompletionTaskHandleAlgorithm,
@@ -24178,7 +24424,52 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             // consistency base; otherwise it silently repeats the reuse path
             // it is intended to distinguish from a fresh complete probe.
             leaf_job_ran.set(false);
-            if retained_consistency_base && !fresh_env
+            let mut handled_by_detached_leaf = false;
+            if !fresh_env && detached_leaf_slot.borrow().is_some() {
+                if leaf_job.get() {
+                    if !on_detached_leaf.get() {
+                        unwind_live_job_branches(algo, ctx);
+                        let mut slot = detached_leaf_slot.borrow_mut();
+                        let detached = slot.as_mut()?;
+                        swap_detached_graph_state(ctx, &mut detached.state);
+                        on_detached_leaf.set(true);
+                    }
+                    {
+                        let slot = detached_leaf_slot.borrow();
+                        let detached = slot.as_ref()?;
+                        restore_retained_consistency_leaf(
+                            algo,
+                            ctx,
+                            &bridged,
+                            &detached.leaf,
+                            retained_replay_snapshot.as_ref(),
+                        )?;
+                    }
+                    if !retained_consistency_base {
+                        algo.conf_inprocess_cow = true;
+                    }
+                    leaf_job_ran.set(true);
+                    handled_by_detached_leaf = true;
+                } else if on_detached_leaf.get() {
+                    // Park the detached leaf clean at its idle depth before
+                    // swapping back to the resuming base (never drop/rebuild).
+                    unwind_live_job_branches(algo, ctx);
+                    let mut slot = detached_leaf_slot.borrow_mut();
+                    let detached = slot.as_mut()?;
+                    if ctx.process_context().branch_epoch_depth() != detached.leaf.depth + 1 {
+                        return None;
+                    }
+                    ctx.pop_branch_epoch();
+                    ctx.process_context_mut().pop_spine_journal_epoch();
+                    ctx.process_context_mut().push_spine_journal_epoch();
+                    ctx.push_branch_epoch();
+                    swap_detached_graph_state(ctx, &mut detached.state);
+                    on_detached_leaf.set(false);
+                }
+            }
+            if handled_by_detached_leaf {
+                // Detached leaf restored above.
+            } else if retained_consistency_base && !fresh_env
                 && std::env::var_os("KM_BRIDGE_NO_RETAINED_BASE").is_none()
             {
                 // Leaf jobs (docs/HYBRID-CB-HT.md §16) restore the leaf;
@@ -24209,6 +24500,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         retained_replay_snapshot.as_ref(),
                         cleared_queue_job.get(),
                     )?;
+                    algo.blocking_base_index = retained_base_blocking_index.clone();
+                    algo.retained_singleton_base = retained_base_singleton_base.clone();
                 }
             } else if fresh_env {
                 let budget = algo.probe_budget;
@@ -24334,6 +24627,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             if leaf_job.get() && !leaf_job_ran.get() && leaf_round == 0
                 && !leaf_disabled.get() && leaf_state.borrow().is_none()
+                && detached_leaf_slot.borrow().is_none()
                 && leaf_reuse
             {
                 let base_depth = if retained_consistency_base {
@@ -24368,10 +24662,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             break;
             }
             if leaf_job_ran.get() {
-                let leaf_has_decisions = leaf_state
+                let leaf_has_decisions = detached_leaf_slot
                     .borrow()
                     .as_ref()
-                    .is_some_and(|leaf| leaf.decisions > 0);
+                    .map(|detached| detached.leaf.decisions > 0)
+                    .or_else(|| leaf_state.borrow().as_ref().map(|leaf| leaf.decisions > 0))
+                    .unwrap_or(false);
                 if leaf_has_decisions {
                     // A nondeterministic leaf job publishes nothing to the
                     // shared caches (docs/HYBRID-CB-HT.md §16). A deterministic
@@ -25634,6 +25930,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         }
     }
     drop(classify_one);
+    if on_detached_leaf.get() {
+        if let Some(detached) = detached_leaf_slot.borrow_mut().as_mut() {
+            swap_detached_graph_state(&mut ctx, &mut detached.state);
+        }
+        on_detached_leaf.set(false);
+    }
     if progress {
         eprintln!(
             "BRIDGE-SAT-PHASE verify-total: {:.2}s",
@@ -25680,6 +25982,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     drop(classifier);
     if !export_active {
         let _ = leaf_state.borrow_mut().take();
+        let _ = detached_leaf_slot.borrow_mut().take();
         let _ = retained_consistency_databox.take();
         ctx = CalculationAlgorithmContextBase::new();
         algo = CompletionTaskHandleAlgorithm::new();
