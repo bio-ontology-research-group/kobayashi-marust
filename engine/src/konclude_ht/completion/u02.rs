@@ -549,6 +549,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         if bp.own_epoch {
             calc_alg_context.pop_branch_epoch();
+            self.native_rule_last_det_scan_inserts = u64::MAX;
+            self.native_rule_last_det_scan_edges = usize::MAX;
         } else {
             // No COW: nodes created since the push belong to REFUTED
             // alternatives and linger in the arena as phantoms — record the
@@ -966,6 +968,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if topmost_own_epoch {
             calc_alg_context.pop_branch_epoch();
             calc_alg_context.push_branch_epoch();
+            self.native_rule_last_det_scan_inserts = u64::MAX;
+            self.native_rule_last_det_scan_edges = usize::MAX;
         } else if !self.singleton_concepts.is_empty() {
             // No COW: the FAILED alternative's created nodes linger as
             // phantoms (see `phantom_node_intervals`) — record them before
@@ -1969,26 +1973,61 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return false;
             }
-            // KM-BRIDGE singleton-concept merge: at candidate fixpoint (no next
-            // individual) run the deterministic value-identity merges; a merge
-            // re-queues work, so re-take. True fixpoint only when the scan is
-            // dry. Scan-at-fixpoint (not insert-hooked) is branch-safe by
-            // construction: it is a pure function of the CURRENT branch state,
-            // so backtracking needs no queue rollback.
-            if indi_proc_node.is_none() && !self.singleton_concepts.is_empty() {
-                // Merges union labels ACROSS nodes — no single "current"
-                // individual; every write into a branch-holding node must
-                // count as cross-node.
-                calc_alg_context.base.current_indi_node = Id::NONE;
-                let merged = self.ht_apply_singleton_merges(calc_alg_context);
-                if calc_alg_context.has_pending_signal() {
-                    return false;
-                }
-                if merged {
-                    indi_proc_node = self.take_next_process_individual(calc_alg_context);
+            // KM-BRIDGE singleton-concept merge & native DL-safe rules: at
+            // candidate fixpoint (no next individual) run value-identity
+            // merges and lazy DL-safe rule firing until neither produces new
+            // work (or a clash/stop is raised). Looping while `indi_proc_node`
+            // remains `NONE` ensures chained role-head rules whose edges carry
+            // no TBox concept trigger still reach full fixpoint.
+            while indi_proc_node.is_none() {
+                let mut fired_any = false;
+                if !self.singleton_concepts.is_empty() {
+                    // Merges union labels ACROSS nodes — no single "current"
+                    // individual; every write into a branch-holding node must
+                    // count as cross-node.
+                    calc_alg_context.base.current_indi_node = Id::NONE;
+                    let merged = self.ht_apply_singleton_merges(calc_alg_context);
                     if calc_alg_context.has_pending_signal() {
                         return false;
                     }
+                    if merged {
+                        fired_any = true;
+                        indi_proc_node = self.take_next_process_individual(calc_alg_context);
+                        if calc_alg_context.has_pending_signal() {
+                            return false;
+                        }
+                        if indi_proc_node.is_some() {
+                            break;
+                        }
+                    }
+                }
+                if !self.native_dl_safe_rules.is_empty() {
+                    let cur_inserts = self.stat_con_des_insertion_count as u64;
+                    let cur_edges = calc_alg_context.process_context().edges().len();
+                    let already_clean = self.or_branch_stack.is_empty()
+                        && cur_inserts == self.native_rule_last_det_scan_inserts
+                        && cur_edges == self.native_rule_last_det_scan_edges
+                        && !self.native_rule_last_scan_had_undecided_diff;
+                    if !already_clean {
+                        calc_alg_context.base.current_indi_node = Id::NONE;
+                        let fired = self.ht_apply_native_dl_safe_rules(true, calc_alg_context);
+                        if calc_alg_context.has_pending_signal() {
+                            return false;
+                        }
+                        if fired {
+                            fired_any = true;
+                            indi_proc_node = self.take_next_process_individual(calc_alg_context);
+                            if calc_alg_context.has_pending_signal() {
+                                return false;
+                            }
+                            if indi_proc_node.is_some() {
+                                break;
+                            }
+                        }
+                    }
+                }
+                if !fired_any {
+                    break;
                 }
             }
         }
@@ -3308,6 +3347,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 // Merging can enqueue new deterministic consequences; drain
                 // those before continuing with the lower-priority queues.
                 return self.take_next_process_individual(calc_alg_context);
+            }
+        }
+
+        // Deterministic pre-NonDet DL-safe rule pass: fire fully decided rules
+        // over named individuals before opening the first nondeterministic
+        // branch so deterministic rule consequences land in the retained
+        // depth-0 consistency base rather than being re-derived per probe.
+        if indi_proc_node.is_none()
+            && self.or_branch_stack.is_empty()
+            && !self.native_dl_safe_rules.is_empty()
+        {
+            let cur_inserts = self.stat_con_des_insertion_count as u64;
+            let cur_edges = calc_alg_context.process_context().edges().len();
+            if cur_inserts != self.native_rule_last_det_scan_inserts
+                || cur_edges != self.native_rule_last_det_scan_edges
+            {
+                self.native_rule_last_det_scan_inserts = cur_inserts;
+                self.native_rule_last_det_scan_edges = cur_edges;
+                calc_alg_context.base.current_indi_node = Id::NONE;
+                let fired = self.ht_apply_native_dl_safe_rules(false, calc_alg_context);
+                if calc_alg_context.has_pending_signal() {
+                    return NodeId::NONE;
+                }
+                if fired {
+                    return self.take_next_process_individual(calc_alg_context);
+                }
             }
         }
 

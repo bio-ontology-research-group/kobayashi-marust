@@ -452,3 +452,291 @@ fn large_different_individuals_scales_linearly() {
         assert!(cons && unsat.contains(":C") && !unsat.contains(":A") && !unsat.contains(":B"), "{lbl}: {unsat:?}");
     });
 }
+
+fn check_native_rules_and_auto(
+    name: &str,
+    ofn: &str,
+    check: impl Fn(&str, bool, &BTreeSet<String>, &BTreeSet<(String, String)>),
+) {
+    for (tag, env) in [
+        ("auto", &[][..]),
+        ("native_t1", &[("KM_NATIVE_BRIDGE_RULES", "1"), ("KM_THREADS", "1")][..]),
+        ("native_t4", &[("KM_NATIVE_BRIDGE_RULES", "1"), ("KM_THREADS", "4")][..]),
+    ] {
+        let lbl = format!("{name}_{tag}");
+        let out = run_km(&lbl, ofn, &[], env);
+        let (cons, unsat, subs) = parse_ans(&out, &lbl);
+        check(&lbl, cons, &unsat, &subs);
+    }
+}
+
+#[test]
+fn native_rules_disjunctive_equality_and_non_una_diff_exact() {
+    // 1. Disjunctive role edge -> rule chain -> class entailment across branches
+    let ofn_disj = wrap(
+        r#"
+  Declaration(ObjectProperty(:s))
+  Declaration(ObjectProperty(:t))
+  EquivalentClasses(:A ObjectOneOf(:a))
+  ClassAssertion(ObjectUnionOf(ObjectSomeValuesFrom(:r ObjectOneOf(:b)) ObjectSomeValuesFrom(:s ObjectOneOf(:b))) :a)
+  DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ObjectPropertyAtom(:t Variable(:x) Variable(:y))))
+  DLSafeRule(Body(ObjectPropertyAtom(:s Variable(:x) Variable(:y))) Head(ObjectPropertyAtom(:t Variable(:x) Variable(:y))))
+  DLSafeRule(Body(ObjectPropertyAtom(:t Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_disj_role_chain", &ofn_disj, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}: unsat={unsat:?}");
+        assert!(subs.contains(&(":A".into(), ":C".into())), "{lbl}: {subs:?}");
+    });
+
+    // 2. Dynamic FunctionalObjectProperty merge triggers joint rule + constant
+    let ofn_func = wrap(
+        r#"
+  Declaration(NamedIndividual(:c))
+  EquivalentClasses(:D ObjectOneOf(:a))
+  EquivalentClasses(:E ObjectOneOf(:b))
+  FunctionalObjectProperty(:r)
+  ObjectPropertyAssertion(:r :c :a)
+  ObjectPropertyAssertion(:r :c :b)
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:x))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_func_merge", &ofn_func, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}: unsat={unsat:?}");
+        assert!(subs.contains(&(":D".into(), ":E".into())) && subs.contains(&(":E".into(), ":D".into())), "{lbl}");
+        assert!(subs.contains(&(":D".into(), ":C".into())) && subs.contains(&(":E".into(), ":C".into())), "{lbl}");
+    });
+
+    // 3a. Non-UNA DifferentIndividualsAtom when a=b is satisfiable -> MUST NOT fire
+    let ofn_diff_eq = wrap(
+        r#"
+  EquivalentClasses(:D ObjectOneOf(:a))
+  ClassAssertion(:A :a)
+  ClassAssertion(:A :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:A Variable(:y)) DifferentIndividualsAtom(Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_diff_no_una", &ofn_diff_eq, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}");
+        assert!(!subs.contains(&(":D".into(), ":C".into())), "{lbl}: spurious UNA firing {subs:?}");
+    });
+
+    // 3b. Non-UNA DifferentIndividualsAtom forced by DisjointClasses (no explicit DifferentIndividuals) -> MUST fire
+    let ofn_diff_disj = wrap(
+        r#"
+  EquivalentClasses(:D ObjectOneOf(:a))
+  DisjointClasses(:A :B)
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y)) DifferentIndividualsAtom(Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_diff_implicit_disj", &ofn_diff_disj, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}");
+        assert!(subs.contains(&(":D".into(), ":C".into())), "{lbl}: missed implicit diff {subs:?}");
+    });
+
+    // 3c. DifferentIndividualsAtom in body + owl:Nothing head forces a=b when not disjoint
+    let ofn_diff_bot = wrap(
+        r#"
+  EquivalentClasses(:D ObjectOneOf(:a))
+  EquivalentClasses(:E ObjectOneOf(:b))
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y)) DifferentIndividualsAtom(Variable(:x) Variable(:y))) Head(ClassAtom(owl:Nothing Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_diff_bot_forces_eq", &ofn_diff_bot, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}");
+        assert!(subs.contains(&(":D".into(), ":E".into())) && subs.contains(&(":E".into(), ":D".into())), "{lbl}: {subs:?}");
+    });
+}
+
+#[test]
+fn native_rules_role_head_irref_neg_disjoint_and_inverse_exact() {
+    // Regression for rule-head-only role under IrreflexiveObjectProperty (`forced_nonempty_roles`)
+    let ofn_irref = wrap(
+        r#"
+  IrreflexiveObjectProperty(:r)
+  ClassAssertion(:A :a)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:x))))
+"#,
+    );
+    check_native_rules_and_auto("nr_irref_head", &ofn_irref, |lbl, cons, _, _| {
+        assert!(!cons, "{lbl} must be inconsistent under IrreflexiveObjectProperty");
+    });
+
+    let ofn_neg = wrap(
+        r#"
+  NegativeObjectPropertyAssertion(:r :a :b)
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))
+"#,
+    );
+    check_native_rules_and_auto("nr_neg_assert_head", &ofn_neg, |lbl, cons, _, _| {
+        assert!(!cons, "{lbl} must be inconsistent under NegativeObjectPropertyAssertion");
+    });
+
+    let ofn_disj_r = wrap(
+        r#"
+  Declaration(ObjectProperty(:s))
+  DisjointObjectProperties(:r :s)
+  ObjectPropertyAssertion(:s :a :b)
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))
+"#,
+    );
+    check_native_rules_and_auto("nr_disj_prop_head", &ofn_disj_r, |lbl, cons, _, _| {
+        assert!(!cons, "{lbl} must be inconsistent under DisjointObjectProperties");
+    });
+
+    let ofn_inv_sub = wrap(
+        r#"
+  Declaration(ObjectProperty(:s))
+  Declaration(ObjectProperty(:invr))
+  EquivalentClasses(:D ObjectOneOf(:a))
+  EquivalentClasses(:E ObjectOneOf(:b))
+  SubObjectPropertyOf(:r :s)
+  InverseObjectProperties(:s :invr)
+  ClassAssertion(:A :a)
+  ClassAssertion(:B :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))
+  DLSafeRule(Body(ObjectPropertyAtom(:invr Variable(:y) Variable(:x))) Head(ClassAtom(:C Variable(:y))))
+"#,
+    );
+    check_native_rules_and_auto("nr_inv_sub_chain", &ofn_inv_sub, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}");
+        assert!(subs.contains(&(":E".into(), ":C".into())), "{lbl}: {subs:?}");
+    });
+}
+
+#[test]
+fn native_rules_detached_leaf_atmost_drain_phase_saving_and_realize() {
+    // BIPON-shaped mini-ontology combining ObjectOneOf, DifferentIndividuals,
+    // ObjectExactCardinality(1), ObjectUnionOf, InverseObjectProperties,
+    // hypothetical probe-only rule firing, and --realize.
+    let ofn = wrap(
+        r#"
+  Declaration(ObjectProperty(:f))
+  Declaration(ObjectProperty(:invr))
+  Declaration(NamedIndividual(:c))
+  Declaration(Class(:Na))
+  Declaration(Class(:Nb))
+  Declaration(Class(:Nc))
+  EquivalentClasses(:Na ObjectOneOf(:a))
+  EquivalentClasses(:Nb ObjectOneOf(:b))
+  EquivalentClasses(:Nc ObjectOneOf(:c))
+  DifferentIndividuals(:a :b :c)
+  InverseObjectProperties(:r :invr)
+  SubClassOf(:Na ObjectExactCardinality(1 :f ObjectUnionOf(:Nb :Nc)))
+  SubClassOf(:Nb ObjectUnionOf(:A :B))
+  SubClassOf(:Nc ObjectUnionOf(:A :D))
+  SubClassOf(:E ObjectIntersectionOf(:Na ObjectSomeValuesFrom(:f :Nb) ObjectAllValuesFrom(:f :A)))
+  DLSafeRule(Body(ObjectPropertyAtom(:f Variable(:x) Variable(:y)) ClassAtom(:A Variable(:y))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))
+  DLSafeRule(Body(ObjectPropertyAtom(:invr Variable(:y) Variable(:x)) DifferentIndividualsAtom(Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    let out_default = run_km("nr_bipon_mini_default", &ofn, &[], &[("KM_NATIVE_BRIDGE_RULES", "1")]);
+    let ans_default = parse_ans(&out_default, "nr_bipon_mini_default");
+    assert!(ans_default.0 && ans_default.1.is_empty());
+    assert!(ans_default.2.contains(&(":E".into(), ":C".into())), "probe-only rule firing missed: {:?}", ans_default.2);
+    assert!(!ans_default.2.contains(&(":Na".into(), ":C".into())), "spurious base rule firing: {:?}", ans_default.2);
+
+    // Exact parity when detached leaf, branch-yield, and consistency phase-saving are disabled
+    let out_optout = run_km(
+        "nr_bipon_mini_optout",
+        &ofn,
+        &[],
+        &[
+            ("KM_NATIVE_BRIDGE_RULES", "1"),
+            ("KM_BRIDGE_NO_DETACHED_LEAF", "1"),
+            ("KM_HT_NO_CONSISTENCY_PHASE_SAVING", "1"),
+            ("KM_HT_NO_BRANCH_YIELD", "1"),
+        ],
+    );
+    let ans_optout = parse_ans(&out_optout, "nr_bipon_mini_optout");
+    assert_eq!(ans_default, ans_optout, "detached-leaf/phase-saving/branch-yield must preserve exact answer");
+
+    // --realize on rule-derived individual types
+    let ofn_real = wrap(
+        r#"
+  ClassAssertion(:A :a)
+  ObjectPropertyAssertion(:r :a :b)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x)) ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:y))))
+"#,
+    );
+    let out_real = run_km("nr_realize", &ofn_real, &["--realize"], &[("KM_NATIVE_BRIDGE_RULES", "1")]);
+    assert!(out_real.status.success(), "realize failed: {}", String::from_utf8_lossy(&out_real.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&out_real.stdout).expect("parse realize json");
+    assert_eq!(v["consistent"], serde_json::json!(true));
+    let types = v["types"].as_array().expect("types array");
+    assert!(
+        types.iter().any(|row| {
+            row.as_array().is_some_and(|pair| {
+                pair.len() == 2
+                    && pair[0].as_str().is_some_and(|i| i.ends_with("#b") || i == ":b")
+                    && pair[1].as_str().is_some_and(|c| c.ends_with("#C") || c == ":C")
+            })
+        }),
+        "expected (:b, :C) in realize types, got {types:?}"
+    );
+}
+
+#[test]
+fn native_rules_dl_safety_declared_only_and_fail_closed_non_simple() {
+    // DL-safety: anonymous witness excluded; declared-only individual included
+    let ofn_dlsafe = wrap(
+        r#"
+  Declaration(NamedIndividual(:c))
+  EquivalentClasses(:E ObjectOneOf(:c))
+  SubClassOf(:B ObjectSomeValuesFrom(:r :A))
+  SubClassOf(:D ObjectSomeValuesFrom(:r :C))
+  ClassAssertion(:A :a)
+  DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))
+  DLSafeRule(Body(ObjectPropertyAtom(:r :a Variable(:z))) Head(ClassAtom(:C Variable(:z))))
+"#,
+    );
+    check_native_rules_and_auto("nr_dlsafe_freevar", &ofn_dlsafe, |lbl, cons, unsat, subs| {
+        assert!(cons && unsat.is_empty(), "{lbl}");
+        // :c is declared-only, bound by free var ?y -> r(a, c) -> C(c) -> :E ⊑ :C
+        assert!(subs.contains(&(":E".into(), ":C".into())), "{lbl}: {subs:?}");
+        // Anonymous :A witness in ∃r.:A MUST NOT trigger rule -> :B ⊑ :D must NOT hold
+        assert!(!subs.contains(&(":B".into(), ":D".into())), "{lbl}: DL-safety violated {subs:?}");
+    });
+
+    // Fail closed on non-simple body roles (transitive, chain, super-role of transitive)
+    for (tag, rbox) in [
+        ("transitive", "TransitiveObjectProperty(:t)"),
+        ("chain", "SubObjectPropertyOf(ObjectPropertyChain(:r :s) :t)"),
+        ("super_trans", "TransitiveObjectProperty(:r)\n  SubObjectPropertyOf(:r :t)"),
+    ] {
+        let ofn_fc = wrap(&format!(
+            r#"
+  Declaration(ObjectProperty(:s))
+  Declaration(ObjectProperty(:t))
+  Declaration(ObjectProperty(:f))
+  Declaration(NamedIndividual(:c))
+  {rbox}
+  ObjectPropertyAssertion(:r :a :b)
+  ObjectPropertyAssertion(:s :b :c)
+  ObjectPropertyAssertion(:t :a :b)
+  DLSafeRule(Body(ObjectPropertyAtom(:t Variable(:x) Variable(:y))) Head(ObjectPropertyAtom(:f Variable(:x) Variable(:y))))
+"#
+        ));
+        let out = run_km(
+            &format!("nr_fc_{tag}"),
+            &ofn_fc,
+            &[],
+            &[("KM_NATIVE_BRIDGE_RULES", "1")],
+        );
+        assert!(
+            !out.status.success(),
+            "native rules bridge MUST fail closed on {tag} body role, got stdout={}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}

@@ -4003,6 +4003,7 @@ fn exact_atomic_datatype_bridge_fragment_status(
             && tin.native_abox.different.is_empty()
             && tin.native_abox.role_assertions.is_empty()
             && tin.native_abox.negative_role_assertions.is_empty()
+            && tin.native_abox.rules.is_empty()
             && tin.rule_data_roles.is_none()
             && tin.rule_source_classes.is_none()
             && tin.rule_source_abox.is_none()
@@ -6307,6 +6308,12 @@ pub struct Bridged {
     irreflexive_self_concepts: Vec<ConceptId>,
     /// Two data properties are disjoint (`forced_distinct_data_successors`).
     disjoint_data_roles: bool,
+    /// Compiled DL-safe rules executed lazily inside `konclude_ht` completion.
+    native_rules: std::sync::Arc<Vec<super::completion::native_rules::CompiledNativeRule>>,
+    /// Individual tags in `N_I(O)` bindable by DL-safe rule variables.
+    native_rule_bindable_tags: std::sync::Arc<Vec<Cint64>>,
+    /// Map from native individual tag to its nominal `ConceptId`.
+    native_rule_nominal_concept_by_tag: std::sync::Arc<HashMap<Cint64, ConceptId>>,
 }
 
 #[derive(Clone)]
@@ -6327,6 +6334,10 @@ struct NominalSeed {
 impl Bridged {
     fn has_native_nominals(&self) -> bool {
         !self.nominal_seeds.is_empty()
+    }
+
+    fn has_native_rules(&self) -> bool {
+        !self.native_rules.is_empty()
     }
 
     /// Whether the saturation pass has individual nodes. An ABox decided
@@ -8946,7 +8957,10 @@ fn native_conditional_full_abox_profile(
     allow_non_number: bool,
 ) -> bool {
     native_nominals
-        && (tin.number || allow_non_number || carries_data_values(tin))
+        && (tin.number
+            || allow_non_number
+            || carries_data_values(tin)
+            || !tin.native_abox.rules.is_empty())
         && konclude_full_completion_graph_suggested(
             tin.nominal_abox.individuals.len(),
             tin.concepts.len(),
@@ -9013,6 +9027,7 @@ fn independent_component_abox_profile(
                 && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()));
     native_nominals
         && (role_free || component_enabled)
+        && tin.native_abox.rules.is_empty()
         && tin.nominal_abox.negative_role_assertions.is_empty()
         && tin.nominal_abox.different.is_empty()
         && tin.nominal_abox.same.is_empty()
@@ -9082,6 +9097,7 @@ fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
 
     native_nominals
         && !tin.nominal_abox.individuals.is_empty()
+        && tin.native_abox.rules.is_empty()
         && tin.rule_source_abox.is_none()
         && tin.rule_source_classes.is_none()
         && !has_builtin_top_role(tin)
@@ -9160,6 +9176,15 @@ fn forced_nonempty_roles(tin: &TInput) -> HashSet<usize> {
             .iter()
             .map(|&(role, _, _)| role),
     );
+    // A rule head role can force the role nonempty (e.g. triggering an
+    // irreflexivity clash via `A(?x) -> r(?x, ?x)`).
+    for rule in &tin.native_abox.rules {
+        for atom in &rule.head {
+            if let crate::orchestrate::cb_to_ht::NativeRuleAtomJson::Role { role, .. } = atom {
+                active.insert(*role);
+            }
+        }
+    }
     active.extend(tin.card_defs.iter().map(|card| card.role));
     for clause in &tin.clauses {
         for atom in clause.body.iter().chain(clause.head.iter()) {
@@ -9284,11 +9309,100 @@ fn native_nominal_metadata_covered(tin: &TInput, source_mode: bool) -> bool {
     // one must be accounted for by the typed proxy mapping. In the SHOI case
     // cb_to_ht clears that vector after recording its legacy fence, so the
     // source certificate remains the authoritative mapping.
-    tin.nominals.iter().all(|&id| {
+    if !tin.nominals.iter().all(|&id| {
         tin.concepts
             .get(id)
             .is_some_and(|name| proxies.contains(name.as_str()))
-    })
+    }) {
+        return false;
+    }
+    if !tin.native_abox.rules.is_empty() {
+        use crate::orchestrate::cb_to_ht::{
+            compute_non_simple_roles, NativeRuleAtomJson, NativeRuleTermJson, NATIVE_RULE_MAX_VARS,
+        };
+        if !tin.native_abox.complete
+            || tin.native_abox.individuals.len() != meta.individuals.len()
+            || !tin
+                .native_abox
+                .individuals
+                .iter()
+                .any(|entry| !entry.rule_non_bindable)
+        {
+            return false;
+        }
+        let ind_count = tin.native_abox.individuals.len();
+        let (non_simple_roles, proper_chain_roles) = compute_non_simple_roles(tin);
+        let term_ok = |term: NativeRuleTermJson, num_vars: usize| match term {
+            NativeRuleTermJson::Var(v) => v < num_vars,
+            NativeRuleTermJson::Ind(i) => i < ind_count,
+        };
+        for rule in &tin.native_abox.rules {
+            if rule.num_vars > NATIVE_RULE_MAX_VARS || rule.body.len() > 64 {
+                return false;
+            }
+            for atom in &rule.body {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => {
+                        if concept >= tin.concepts.len() || !term_ok(term, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => {
+                        if role >= tin.roles.len()
+                            || !term_ok(source, rule.num_vars)
+                            || !term_ok(target, rule.num_vars)
+                            || is_builtin_top_role_name(&tin.roles[role])
+                            || is_builtin_bottom_role_name(&tin.roles[role])
+                            || non_simple_roles.contains(&role)
+                        {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Same { left, right }
+                    | NativeRuleAtomJson::Diff { left, right } => {
+                        if !term_ok(left, rule.num_vars) || !term_ok(right, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            for atom in &rule.head {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => {
+                        if concept >= tin.concepts.len() || !term_ok(term, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => {
+                        if role >= tin.roles.len()
+                            || !term_ok(source, rule.num_vars)
+                            || !term_ok(target, rule.num_vars)
+                            || is_builtin_top_role_name(&tin.roles[role])
+                            || is_builtin_bottom_role_name(&tin.roles[role])
+                            || proper_chain_roles.contains(&role)
+                        {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Same { left, right }
+                    | NativeRuleAtomJson::Diff { left, right } => {
+                        if !term_ok(left, rule.num_vars) || !term_ok(right, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Functional/inverse-functional role sets and exact-1 simplified source
@@ -12170,6 +12284,132 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         }
     }
 
+    let (native_rules, native_rule_bindable_tags, native_rule_nominal_concept_by_tag) =
+        if native_nominal_covered && !tin.native_abox.rules.is_empty() {
+            use super::completion::native_rules::{
+                CompiledNativeRule, CompiledRuleAtom, CompiledRuleTerm,
+            };
+            use crate::orchestrate::cb_to_ht::{NativeRuleAtomJson, NativeRuleTermJson};
+            let mut bindable = Vec::new();
+            let mut nom_by_tag: HashMap<Cint64, ConceptId> = HashMap::default();
+            for (idx, seed) in nominal_seeds.iter().enumerate() {
+                nom_by_tag.insert(seed.individual_tag, seed.nominal_concept);
+                if !tin
+                    .native_abox
+                    .individuals
+                    .get(idx)
+                    .is_some_and(|entry| entry.rule_non_bindable)
+                {
+                    bindable.push(seed.individual_tag);
+                }
+            }
+            let compile_term = |t: NativeRuleTermJson| -> Option<CompiledRuleTerm> {
+                match t {
+                    NativeRuleTermJson::Var(v) => Some(CompiledRuleTerm::Var(v)),
+                    NativeRuleTermJson::Ind(i) => {
+                        nominal_seeds.get(i).map(|s| CompiledRuleTerm::Ind(s.individual_tag))
+                    }
+                }
+            };
+            let compile_atom = |atom: &NativeRuleAtomJson| -> Option<CompiledRuleAtom> {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => Some(CompiledRuleAtom::Class {
+                        concept: *named.get(concept)?,
+                        term: compile_term(term)?,
+                    }),
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => Some(CompiledRuleAtom::Role {
+                        role: *roles.get(role)?,
+                        source: compile_term(source)?,
+                        target: compile_term(target)?,
+                    }),
+                    NativeRuleAtomJson::Same { left, right } => Some(CompiledRuleAtom::Same {
+                        left: compile_term(left)?,
+                        right: compile_term(right)?,
+                    }),
+                    NativeRuleAtomJson::Diff { left, right } => Some(CompiledRuleAtom::Diff {
+                        left: compile_term(left)?,
+                        right: compile_term(right)?,
+                    }),
+                }
+            };
+            let mut compiled = Vec::with_capacity(tin.native_abox.rules.len());
+            for rule in &tin.native_abox.rules {
+                let mut body = Vec::with_capacity(rule.body.len());
+                let mut head = Vec::with_capacity(rule.head.len());
+                let mut body_vars = vec![false; rule.num_vars];
+                let mut ok = true;
+                for atom in &rule.body {
+                    let Some(ca) = compile_atom(atom) else {
+                        ok = false;
+                        break;
+                    };
+                    match ca {
+                        CompiledRuleAtom::Class {
+                            term: CompiledRuleTerm::Var(v),
+                            ..
+                        } if v < body_vars.len() => body_vars[v] = true,
+                        CompiledRuleAtom::Role { source, target, .. }
+                        | CompiledRuleAtom::Same {
+                            left: source,
+                            right: target,
+                        }
+                        | CompiledRuleAtom::Diff {
+                            left: source,
+                            right: target,
+                        } => {
+                            if let CompiledRuleTerm::Var(v) = source {
+                                if v < body_vars.len() {
+                                    body_vars[v] = true;
+                                }
+                            }
+                            if let CompiledRuleTerm::Var(v) = target {
+                                if v < body_vars.len() {
+                                    body_vars[v] = true;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    body.push(ca);
+                }
+                if ok {
+                    for atom in &rule.head {
+                        let Some(ca) = compile_atom(atom) else {
+                            ok = false;
+                            break;
+                        };
+                        head.push(ca);
+                    }
+                }
+                if !ok {
+                    unsupported += 1;
+                    continue;
+                }
+                let free_vars: Vec<usize> = (0..rule.num_vars).filter(|&v| !body_vars[v]).collect();
+                compiled.push(CompiledNativeRule {
+                    num_vars: rule.num_vars,
+                    body,
+                    head,
+                    free_vars,
+                });
+            }
+            (
+                std::sync::Arc::new(compiled),
+                std::sync::Arc::new(bindable),
+                std::sync::Arc::new(nom_by_tag),
+            )
+        } else {
+            (
+                std::sync::Arc::new(Vec::new()),
+                std::sync::Arc::new(Vec::new()),
+                std::sync::Arc::new(HashMap::default()),
+            )
+        };
+
     let _ = functional_count;
     certified_unsatisfiable.sort_unstable();
     certified_unsatisfiable.dedup();
@@ -12196,6 +12436,9 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         eq_candidate_markers,
         irreflexive_self_concepts,
         disjoint_data_roles: forced_distinct_data_successors(tin).1,
+        native_rules,
+        native_rule_bindable_tags,
+        native_rule_nominal_concept_by_tag,
     }
 }
 
@@ -14128,6 +14371,7 @@ fn fresh_bridge_env_with_trigger_absorption_precomputed(
     let mut bridged =
         bridge_tinput_with_trigger_absorption_precomputed(&mut ctx, tin, trigger_absorb, precomputed);
     algo.set_singleton_concepts(bridged.singleton_concepts.clone());
+    install_native_rules_on_algo(&mut algo, &bridged);
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
     // added OR is immediately lowered from priority 13 to the delayed queue
@@ -14724,6 +14968,7 @@ fn reset_classification_algorithm_on_retained_base(
     // Immutable per-ontology role-cardinality index (`satexp_absorb::RoleAtmostUnblockIndex`).
     fresh.role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     *algo = fresh;
+    install_native_rules_on_algo(algo, bridged);
     if let Some(snapshot) = replay_snapshot {
         // Only immutable input is shared; every mutable per-job field is fresh.
         algo.native_nominal_backend_replay = std::sync::Arc::clone(snapshot);
@@ -15396,6 +15641,7 @@ fn reset_probe_env_impl(
         a.conf_atomic_semantic_branching = atomic_semantic_branching;
     }
     *algo = a;
+    install_native_rules_on_algo(algo, bridged);
     if card_nominal_profile && !precomputation_replay_disabled(bridged) {
         install_native_nominal_backend_replay(algo, bridged);
     }
@@ -16698,9 +16944,21 @@ fn precompute_native_representative_batches(
     native_representative_coordination_complete(bridged, coordination).then_some(true)
 }
 
+fn install_native_rules_on_algo(
+    algo: &mut CompletionTaskHandleAlgorithm,
+    bridged: &Bridged,
+) {
+    algo.native_dl_safe_rules = std::sync::Arc::clone(&bridged.native_rules);
+    algo.native_rule_bindable_tags = std::sync::Arc::clone(&bridged.native_rule_bindable_tags);
+    algo.native_rule_nominal_concept_by_tag =
+        std::sync::Arc::clone(&bridged.native_rule_nominal_concept_by_tag);
+}
+
 fn empty_role_nominal_model_certificate(tin: &TInput, bridged: &Bridged) -> bool {
     if !bridged.source_tbox
         || !bridged.has_native_nominals()
+        || bridged.has_native_rules()
+        || !tin.native_abox.rules.is_empty()
         || !tin.nominal_abox.complete
         || !tin.nominal_abox.unsupported.is_empty()
         || tin.nominal_abox.individuals.is_empty()
@@ -22813,6 +23071,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         } else {
             let model_certified =
                 !export_active && empty_role_nominal_model_certificate(tin, &bridged);
+            if bridged.has_native_rules() {
+                // Individual-saturation precomputation does not execute DL-safe
+                // rules, so never replay individual-saturation labels into
+                // completion when native rules are active.
+                bridged.precomputation_replay_disabled.set_true();
+            }
             if progress && model_certified {
                 eprintln!("BRIDGE-NOMINAL-CONSISTENCY: exact empty-role source model");
             }
@@ -22942,8 +23206,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         .collect();
                     let fork_resume_allowed =
                         std::env::var_os("KM_BRIDGE_NO_FORK_RESUME").is_none();
+                    let cons_base_budget = if bridged.has_native_rules() && base_budget >= 30 {
+                        base_budget.max(180)
+                    } else {
+                        base_budget
+                    };
                     let total_cons_budget = std::time::Duration::from_secs(
-                        base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
+                        cons_base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
                     );
                     let t_cons_start = std::time::Instant::now();
                     let mut witness_rounds = 0usize;
@@ -23453,11 +23722,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     // all-root fallback the same 180 s floor used by
                     // `ground_rule_source` (`orchestrate/mod.rs`) without
                     // disturbing explicit sub-30 s test budgets.
-                    let consistency_base_budget = if saturation_aborted && base_budget >= 30 {
-                        base_budget.max(180)
-                    } else {
-                        base_budget
-                    };
+                    let consistency_base_budget =
+                        if (saturation_aborted || bridged.has_native_rules()) && base_budget >= 30 {
+                            base_budget.max(180)
+                        } else {
+                            base_budget
+                        };
                     let mut decided = None;
                     for round in 0..=retry_rounds {
                         let round_budget = std::time::Duration::from_secs(
@@ -30880,6 +31150,7 @@ mod tests {
             role_assertions: Vec::new(),
             negative_role_assertions: Vec::new(),
             unsupported: Vec::new(),
+            rule_domain_individuals: Vec::new(),
         }
     }
 
@@ -34371,6 +34642,7 @@ mod tests {
                 role_assertions,
                 negative_role_assertions: Vec::new(),
                 unsupported: Vec::new(),
+                rule_domain_individuals: Vec::new(),
             },
             ..Default::default()
         };

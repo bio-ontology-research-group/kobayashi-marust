@@ -22,6 +22,7 @@ pub mod computed_cons_handler; // W129: CComputedConsequencesCacheHandler type-w
 pub mod context; // W3: CCalculationAlgorithmContext{,Base} — the per-thread context
 pub mod dependency_factory;
 pub mod grounding; // W44: CConceptNominalSchemaGroundingHandler helper methods
+pub mod native_rules; // Lazy/semi-naive DL-safe rule execution over live nominals
 pub mod satexp_absorb; // satisfiable-cached absorption gates (docs/HYBRID-CB-HT.md section 23)
 pub mod satexp_trace; // diagnostic: KM_HT_SATEXP_TRACE (docs/HYBRID-CB-HT.md section 23)
 pub mod sat_node_exp_handler; // W128: CSaturationNodeExpansionCacheHandler concept-unsat queueing

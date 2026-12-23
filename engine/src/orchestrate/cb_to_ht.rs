@@ -457,6 +457,7 @@ mod masked_disjoint_union_shape_tests {
         input.native_abox.individuals.push(NativeIndividualJson {
             proxies: vec![7],
             assertions: vec![],
+            rule_non_bindable: false,
         });
         input.clauses.push(HtClause {
             body: vec![],
@@ -734,6 +735,9 @@ pub struct NativeAboxJson {
     pub role_assertions: Vec<(usize, usize, usize)>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub negative_role_assertions: Vec<(usize, usize, usize)>,
+    /// DL-safe rules to execute lazily inside the native Konclude HT bridge.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<NativeRuleJson>,
 }
 
 impl NativeAboxJson {
@@ -743,7 +747,42 @@ impl NativeAboxJson {
             && self.different.is_empty()
             && self.role_assertions.is_empty()
             && self.negative_role_assertions.is_empty()
+            && self.rules.is_empty()
     }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
+pub enum NativeRuleTermJson {
+    Var(usize),
+    Ind(usize),
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
+pub enum NativeRuleAtomJson {
+    Class {
+        concept: usize,
+        term: NativeRuleTermJson,
+    },
+    Role {
+        role: usize,
+        source: NativeRuleTermJson,
+        target: NativeRuleTermJson,
+    },
+    Same {
+        left: NativeRuleTermJson,
+        right: NativeRuleTermJson,
+    },
+    Diff {
+        left: NativeRuleTermJson,
+        right: NativeRuleTermJson,
+    },
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NativeRuleJson {
+    pub num_vars: usize,
+    pub body: Vec<NativeRuleAtomJson>,
+    pub head: Vec<NativeRuleAtomJson>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -753,6 +792,10 @@ pub struct NativeIndividualJson {
     pub proxies: Vec<usize>,
     /// Positive normalized concept markers for source ClassAssertions.
     pub assertions: Vec<usize>,
+    /// True iff this individual is excluded from DL-safe rule variable
+    /// binding (e.g. an anonymous individual outside `N_I(O)`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rule_non_bindable: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default, Clone)]
@@ -888,6 +931,171 @@ pub fn install_nominal_abox(tin: &mut TInput, meta: &crate::json_io::NominalAbox
     install_nominal_abox_with_same(tin, meta, false)
 }
 
+/// Maximum number of distinct variables admitted in a single native DL-safe rule.
+pub(crate) const NATIVE_RULE_MAX_VARS: usize = 16;
+
+/// Validate and normalize a frontend `NominalAboxMeta` for native DL-safe rule
+/// execution inside `konclude_ht`. Succeeds ONLY when:
+/// 1. Every entry in `meta.unsupported` is the exact DL-safe rule contract marker
+///    (no other ABox omission or mismatch exists).
+/// 2. `meta.rule_domain_individuals` is non-empty (exact certified `N_I(O)`).
+///
+/// Any named individual in `rule_domain_individuals` that carries no explicit
+/// ABox assertion receives a proxy-backed `NominalIndividualMeta` entry so
+/// DL-safe rule variables quantify over the exact domain `N_I(O)`.
+pub(crate) fn nominal_abox_for_native_rules(
+    meta: &crate::json_io::NominalAboxMeta,
+) -> Option<crate::json_io::NominalAboxMeta> {
+    use std::collections::HashSet;
+
+    if meta.rule_domain_individuals.is_empty() {
+        return None;
+    }
+    if meta
+        .unsupported
+        .iter()
+        .any(|reason| !reason.ends_with(crate::frontend::RULES_ABOX_UNSUPPORTED_SUFFIX))
+    {
+        return None;
+    }
+    let mut out = meta.clone();
+    out.unsupported.clear();
+    out.complete = true;
+    let mut existing: HashSet<String> = out
+        .individuals
+        .iter()
+        .map(|entry| entry.individual.clone())
+        .collect();
+    let mut used_proxies: HashSet<String> = out
+        .individuals
+        .iter()
+        .flat_map(|entry| entry.proxies.iter().cloned())
+        .collect();
+    for ind in &meta.rule_domain_individuals {
+        if existing.insert(ind.clone()) {
+            let proxy = format!("__nom__{ind}");
+            if !used_proxies.insert(proxy.clone()) {
+                return None;
+            }
+            out.individuals.push(crate::json_io::NominalIndividualMeta {
+                individual: ind.clone(),
+                proxies: vec![proxy],
+                assertions: Vec::new(),
+                assertion_markers: Vec::new(),
+            });
+        }
+    }
+    out.individuals
+        .sort_unstable_by(|a, b| a.individual.cmp(&b.individual));
+    Some(out)
+}
+
+/// Compute the full upward RBox closure of non-simple roles and the connected
+/// components of proper role chains over `tin`.
+///
+/// A role `R` is non-simple if `R` is transitive, `R` is the head of a role
+/// chain `S o T <= R` (either in `tin.chains` or as a multi-role clause in
+/// `tin.clauses`), or `R` has a non-simple sub-role (including through inverses
+/// and symmetry, since `S` is non-simple iff `S^-` is non-simple).
+pub(crate) fn compute_non_simple_roles(
+    tin: &TInput,
+) -> (std::collections::HashSet<usize>, std::collections::HashSet<usize>) {
+    use std::collections::HashSet;
+
+    let n_roles = tin.roles.len();
+    let mut non_simple: HashSet<usize> = tin.transitive.iter().copied().collect();
+    let mut proper_chain_roles: HashSet<usize> = HashSet::new();
+    let mut super_edges: Vec<(usize, usize)> = Vec::new();
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n_roles];
+
+    for &(left, right, target) in &tin.chains {
+        non_simple.insert(target);
+        if left < n_roles && right < n_roles && target < n_roles {
+            for &(a, b) in &[(left, right), (left, target), (right, target)] {
+                adj[a].push(b);
+                adj[b].push(a);
+            }
+        }
+        if !(left == right && right == target && tin.transitive.contains(&left)) {
+            proper_chain_roles.extend([left, right, target]);
+        }
+    }
+
+    for clause in &tin.clauses {
+        let body_roles: Vec<usize> = clause
+            .body
+            .iter()
+            .filter_map(|atom| match atom {
+                HAtom::Role { r, .. } => Some(*r),
+                _ => None,
+            })
+            .collect();
+        let head_roles: Vec<usize> = clause
+            .head
+            .iter()
+            .filter_map(|atom| match atom {
+                HAtom::Role { r, .. } => Some(*r),
+                _ => None,
+            })
+            .collect();
+        if body_roles.len() == 1 && !head_roles.is_empty() {
+            let sub = body_roles[0];
+            for &sup in &head_roles {
+                if sub != sup {
+                    super_edges.push((sub, sup));
+                    if sub < n_roles && sup < n_roles {
+                        adj[sub].push(sup);
+                        adj[sup].push(sub);
+                    }
+                }
+            }
+        } else if body_roles.len() >= 2 && !head_roles.is_empty() {
+            for &sup in &head_roles {
+                non_simple.insert(sup);
+                proper_chain_roles.insert(sup);
+            }
+            for &sub in &body_roles {
+                proper_chain_roles.insert(sub);
+            }
+            for &a in body_roles.iter().chain(head_roles.iter()) {
+                for &b in body_roles.iter().chain(head_roles.iter()) {
+                    if a != b && a < n_roles && b < n_roles {
+                        adj[a].push(b);
+                    }
+                }
+            }
+        }
+    }
+
+    loop {
+        let before = non_simple.len();
+        for &(sub, sup) in &super_edges {
+            if non_simple.contains(&sub) {
+                non_simple.insert(sup);
+            }
+        }
+        if non_simple.len() == before {
+            break;
+        }
+    }
+
+    // Expand proper_chain_roles across role-clause components (matches
+    // `native_abox_role_automata_separable` in `race.rs`).
+    let mut stack: Vec<usize> = proper_chain_roles.iter().copied().collect();
+    while let Some(r) = stack.pop() {
+        if r >= n_roles {
+            continue;
+        }
+        for &next in &adj[r] {
+            if proper_chain_roles.insert(next) {
+                stack.push(next);
+            }
+        }
+    }
+
+    (non_simple, proper_chain_roles)
+}
+
 /// Install the typed ABox, optionally collapsing source `SameIndividual`
 /// components into one native root.
 ///
@@ -900,7 +1108,44 @@ pub(crate) fn install_nominal_abox_with_same(
     meta: &crate::json_io::NominalAboxMeta,
     allow_same: bool,
 ) -> bool {
+    install_nominal_abox_with_rules(tin, meta, &[], &[], allow_same, false)
+}
+
+/// Install the typed ABox and (when `allow_rules` is true) compile admissible
+/// DL-safe rules into `tin.native_abox.rules` for lazy/semi-naive execution
+/// inside `konclude_ht`. Fails closed on any unsupported rule atom, unresolved
+/// constant, non-simple body role, or incomplete ABox certificate.
+pub(crate) fn install_nominal_abox_with_rules(
+    tin: &mut TInput,
+    meta: &crate::json_io::NominalAboxMeta,
+    rules: &[JRule],
+    data_roles: &[String],
+    allow_same: bool,
+    allow_rules: bool,
+) -> bool {
     use std::collections::{HashMap, HashSet};
+
+    let source_meta = meta;
+    let normalized_rule_meta = if allow_rules && !rules.is_empty() {
+        let Some(norm) = nominal_abox_for_native_rules(meta) else {
+            tin.nominal_abox = source_meta.clone();
+            if std::env::var_os("KM_TIMING").is_some() {
+                eprintln!(
+                    "native ABox+rules conversion declined: {}",
+                    if meta.unsupported.is_empty() {
+                        "missing certified rule domain individuals".to_string()
+                    } else {
+                        meta.unsupported.join("; ")
+                    }
+                );
+            }
+            return false;
+        };
+        Some(norm)
+    } else {
+        None
+    };
+    let effective_source_meta = normalized_rule_meta.as_ref().unwrap_or(meta);
 
     // Pre-merge (docs/HYBRID-CB-HT.md section 13): with equality admitted,
     // install the quotient of the ABox by its `SameIndividual` classes and
@@ -909,23 +1154,22 @@ pub(crate) fn install_nominal_abox_with_same(
     // are the original models up to the renaming. `KM_NO_SAME_PREMERGE=1`
     // keeps the previous encoding (`{b}(a)` assertions merged at run time).
     // Rule inputs carry a second, unrenamed source ABox and keep that path.
-    let source_meta = meta;
     let quotient = if allow_same
-        && !meta.same.is_empty()
+        && !effective_source_meta.same.is_empty()
         && tin.rule_source_abox.is_none()
         && std::env::var_os("KM_NO_SAME_PREMERGE").is_none()
     {
-        quotient_same_individuals(meta)
+        quotient_same_individuals(effective_source_meta)
     } else {
         None
     };
-    let (meta, renamed_axioms) = match &quotient {
+    let (meta, renamed_axioms, quotient_rename) = match &quotient {
         Some((quotient, rename)) => {
             if std::env::var_os("KM_TIMING").is_some() {
                 eprintln!(
                     "native ABox pre-merge: {} SameIndividual pair(s), {} individual(s) to {} class(es)",
-                    meta.same.len(),
-                    meta.individuals.len(),
+                    effective_source_meta.same.len(),
+                    effective_source_meta.individuals.len(),
                     quotient.individuals.len(),
                 );
             }
@@ -938,9 +1182,9 @@ pub(crate) fn install_nominal_abox_with_same(
                     right: rename_concept_individuals(&axiom.right, rename),
                 })
                 .collect();
-            (quotient, Some(axioms))
+            (quotient, Some(axioms), Some(rename))
         }
-        None => (meta, None),
+        None => (effective_source_meta, None, None),
     };
     tin.nominal_abox = meta.clone();
     let has_nominal_input = !meta.individuals.is_empty()
@@ -1035,12 +1279,33 @@ pub(crate) fn install_nominal_abox_with_same(
             groups.entry(root).or_default().push(index);
         }
 
+        let rule_domain_set: HashSet<&str> = if allow_rules && !rules.is_empty() {
+            source_meta
+                .rule_domain_individuals
+                .iter()
+                .map(|name| {
+                    quotient_rename
+                        .and_then(|ren| ren.get(name))
+                        .map(String::as_str)
+                        .unwrap_or(name.as_str())
+                })
+                .collect()
+        } else {
+            HashSet::new()
+        };
+
         for members in groups.values() {
             let native_index = native.individuals.len();
             let mut proxies = Vec::new();
             let mut assertions = Vec::new();
+            let mut has_bindable_member = false;
             for &entry_index in members {
                 let entry = &meta.individuals[entry_index];
+                if !rule_domain_set.is_empty()
+                    && rule_domain_set.contains(entry.individual.as_str())
+                {
+                    has_bindable_member = true;
+                }
                 individual_ids.insert(entry.individual.as_str(), native_index);
                 if entry.proxies.is_empty() {
                     return Err(format!("individual {} has no proxy", entry.individual));
@@ -1103,9 +1368,13 @@ pub(crate) fn install_nominal_abox_with_same(
             proxies.dedup();
             assertions.sort_unstable();
             assertions.dedup();
-            native
-                .individuals
-                .push(NativeIndividualJson { proxies, assertions });
+            let rule_non_bindable =
+                allow_rules && !rules.is_empty() && !has_bindable_member;
+            native.individuals.push(NativeIndividualJson {
+                proxies,
+                assertions,
+                rule_non_bindable,
+            });
         }
 
         for (left, right) in &meta.different {
@@ -1204,6 +1473,272 @@ pub(crate) fn install_nominal_abox_with_same(
             });
         }
 
+        if allow_rules && !rules.is_empty() {
+            let (non_simple, proper_chain_roles) = compute_non_simple_roles(tin);
+            let data_role_set: HashSet<&str> = data_roles.iter().map(String::as_str).collect();
+            let neg_assert_non_simple: HashSet<usize> = native
+                .negative_role_assertions
+                .iter()
+                .map(|&(r, _, _)| r)
+                .filter(|r| non_simple.contains(r))
+                .collect();
+            // Super-role closure for checking whether a head role reaches a
+            // non-simple negative role assertion.
+            let mut super_adj: HashMap<usize, Vec<usize>> = HashMap::new();
+            for clause in &tin.clauses {
+                let mut body_r = None;
+                let mut body_count = 0usize;
+                for atom in &clause.body {
+                    if let HAtom::Role { r, .. } = atom {
+                        body_r = Some(*r);
+                        body_count += 1;
+                    }
+                }
+                if body_count == 1 {
+                    let sub = body_r.unwrap();
+                    for atom in &clause.head {
+                        if let HAtom::Role { r: sup, .. } = atom {
+                            if *sup != sub {
+                                super_adj.entry(sub).or_default().push(*sup);
+                            }
+                        }
+                    }
+                }
+            }
+            let reaches_neg_non_simple = |start: usize| -> bool {
+                if neg_assert_non_simple.is_empty() {
+                    return false;
+                }
+                let mut seen = HashSet::new();
+                let mut stack = vec![start];
+                while let Some(r) = stack.pop() {
+                    if !seen.insert(r) {
+                        continue;
+                    }
+                    if neg_assert_non_simple.contains(&r) {
+                        return true;
+                    }
+                    if let Some(nexts) = super_adj.get(&r) {
+                        stack.extend(nexts.iter().copied());
+                    }
+                }
+                false
+            };
+
+            let mut compiled_rules = Vec::with_capacity(rules.len());
+            for (rule_idx, rule) in rules.iter().enumerate() {
+                let mut var_ids: HashMap<String, usize> = HashMap::new();
+                let mut resolve_term = |term: &JRuleTerm| -> Result<NativeRuleTermJson, String> {
+                    match term {
+                        JRuleTerm::Var { name } => {
+                            let next = var_ids.len();
+                            let id = *var_ids.entry(name.clone()).or_insert(next);
+                            if id >= NATIVE_RULE_MAX_VARS {
+                                return Err(format!(
+                                    "DL-safe rule #{rule_idx} exceeds {NATIVE_RULE_MAX_VARS} variables"
+                                ));
+                            }
+                            Ok(NativeRuleTermJson::Var(id))
+                        }
+                        JRuleTerm::Ind { name } => {
+                            let canonical = quotient_rename
+                                .and_then(|ren| ren.get(name))
+                                .map(String::as_str)
+                                .unwrap_or(name.as_str());
+                            let &ind = individual_ids.get(canonical).ok_or_else(|| {
+                                format!(
+                                    "DL-safe rule #{rule_idx} constant {name} is unresolved in native ABox"
+                                )
+                            })?;
+                            Ok(NativeRuleTermJson::Ind(ind))
+                        }
+                    }
+                };
+
+                let mut body = Vec::with_capacity(rule.body.len());
+                let mut vacuous_body = false;
+                for atom in &rule.body {
+                    match atom {
+                        JRuleAtom::Class { concept, term } => {
+                            let t = resolve_term(term)?;
+                            if matches!(concept.as_str(), "owl:Thing" | "Thing") {
+                                continue;
+                            }
+                            if is_bottom(concept) {
+                                vacuous_body = true;
+                                break;
+                            }
+                            let cid = match concept_ids.get(concept) {
+                                Some(&id) => id,
+                                None if !is_internal(concept) => {
+                                    let id = concepts.len();
+                                    concepts.push(concept.clone());
+                                    concept_ids.insert(concept.clone(), id);
+                                    id
+                                }
+                                None => {
+                                    return Err(format!(
+                                        "DL-safe rule #{rule_idx} body concept {concept} is unresolved"
+                                    ));
+                                }
+                            };
+                            body.push(NativeRuleAtomJson::Class {
+                                concept: cid,
+                                term: t,
+                            });
+                        }
+                        JRuleAtom::Role {
+                            role,
+                            source,
+                            target,
+                        } => {
+                            if is_universal_object_role(role)
+                                || role.ends_with("bottomObjectProperty")
+                                || data_role_set.contains(role.as_str())
+                            {
+                                return Err(format!(
+                                    "DL-safe rule #{rule_idx} body role {role} is unsupported"
+                                ));
+                            }
+                            let s = resolve_term(source)?;
+                            let t = resolve_term(target)?;
+                            let rid = match role_ids.get(role) {
+                                Some(&id) => id,
+                                None => {
+                                    let id = roles.len();
+                                    roles.push(role.clone());
+                                    role_ids.insert(role.clone(), id);
+                                    id
+                                }
+                            };
+                            if non_simple.contains(&rid) {
+                                return Err(format!(
+                                    "DL-safe rule #{rule_idx} body role {role} is non-simple"
+                                ));
+                            }
+                            body.push(NativeRuleAtomJson::Role {
+                                role: rid,
+                                source: s,
+                                target: t,
+                            });
+                        }
+                        JRuleAtom::Same { left, right } => {
+                            let l = resolve_term(left)?;
+                            let r = resolve_term(right)?;
+                            body.push(NativeRuleAtomJson::Same { left: l, right: r });
+                        }
+                        JRuleAtom::Diff { left, right } => {
+                            let l = resolve_term(left)?;
+                            let r = resolve_term(right)?;
+                            body.push(NativeRuleAtomJson::Diff { left: l, right: r });
+                        }
+                    }
+                }
+                if vacuous_body {
+                    continue;
+                }
+                if body.len() > 64 {
+                    return Err(format!(
+                        "DL-safe rule #{rule_idx} has {} body atoms (limit 64)",
+                        body.len()
+                    ));
+                }
+
+                let orig_head_nonempty = !rule.head.is_empty();
+                let mut head = Vec::with_capacity(rule.head.len());
+                let mut head_has_bottom = false;
+                for atom in &rule.head {
+                    match atom {
+                        JRuleAtom::Class { concept, term } => {
+                            let t = resolve_term(term)?;
+                            if matches!(concept.as_str(), "owl:Thing" | "Thing") {
+                                continue;
+                            }
+                            if is_bottom(concept) {
+                                head_has_bottom = true;
+                                continue;
+                            }
+                            let cid = match concept_ids.get(concept) {
+                                Some(&id) => id,
+                                None if !is_internal(concept) => {
+                                    let id = concepts.len();
+                                    concepts.push(concept.clone());
+                                    concept_ids.insert(concept.clone(), id);
+                                    id
+                                }
+                                None => {
+                                    return Err(format!(
+                                        "DL-safe rule #{rule_idx} head concept {concept} is unresolved"
+                                    ));
+                                }
+                            };
+                            head.push(NativeRuleAtomJson::Class {
+                                concept: cid,
+                                term: t,
+                            });
+                        }
+                        JRuleAtom::Role {
+                            role,
+                            source,
+                            target,
+                        } => {
+                            if is_universal_object_role(role)
+                                || role.ends_with("bottomObjectProperty")
+                                || data_role_set.contains(role.as_str())
+                            {
+                                return Err(format!(
+                                    "DL-safe rule #{rule_idx} head role {role} is unsupported"
+                                ));
+                            }
+                            let s = resolve_term(source)?;
+                            let t = resolve_term(target)?;
+                            let rid = match role_ids.get(role) {
+                                Some(&id) => id,
+                                None => {
+                                    let id = roles.len();
+                                    roles.push(role.clone());
+                                    role_ids.insert(role.clone(), id);
+                                    id
+                                }
+                            };
+                            if proper_chain_roles.contains(&rid) || reaches_neg_non_simple(rid) {
+                                return Err(format!(
+                                    "DL-safe rule #{rule_idx} head role {role} interacts with proper role chain or non-simple negative assertion"
+                                ));
+                            }
+                            head.push(NativeRuleAtomJson::Role {
+                                role: rid,
+                                source: s,
+                                target: t,
+                            });
+                        }
+                        JRuleAtom::Same { left, right } => {
+                            let l = resolve_term(left)?;
+                            let r = resolve_term(right)?;
+                            head.push(NativeRuleAtomJson::Same { left: l, right: r });
+                        }
+                        JRuleAtom::Diff { left, right } => {
+                            let l = resolve_term(left)?;
+                            let r = resolve_term(right)?;
+                            head.push(NativeRuleAtomJson::Diff { left: l, right: r });
+                        }
+                    }
+                }
+                if head_has_bottom {
+                    head.clear();
+                } else if orig_head_nonempty && head.is_empty() {
+                    // Every head atom was tautological `owl:Thing`.
+                    continue;
+                }
+                compiled_rules.push(NativeRuleJson {
+                    num_vars: var_ids.len(),
+                    body,
+                    head,
+                });
+            }
+            native.rules = compiled_rules;
+        }
+
         let mut nominals = tin.nominals.clone();
         let mut seen_nominals: HashSet<usize> = nominals.iter().copied().collect();
         for individual in &native.individuals {
@@ -1232,8 +1767,8 @@ pub(crate) fn install_nominal_abox_with_same(
             true
         }
         Err(detail) => {
-            if quotient.is_some() {
-                // Fail closed with the source payload: no renamed state stays.
+            if quotient.is_some() || normalized_rule_meta.is_some() {
+                // Fail closed with the source payload: no renamed/normalized state stays.
                 tin.nominal_abox = source_meta.clone();
             }
             if std::env::var_os("KM_TIMING").is_some() {
@@ -5903,6 +6438,7 @@ mod native_abox_install_tests {
             role_assertions: vec![role.clone()],
             negative_role_assertions: vec![role],
             unsupported: Vec::new(),
+            rule_domain_individuals: Vec::new(),
         };
 
         assert!(install_nominal_abox(&mut tin, &meta));
@@ -6125,6 +6661,7 @@ mod native_abox_install_tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![1],
                     assertions: Vec::new(),
+                    rule_non_bindable: false,
                 }],
                 ..NativeAboxJson::default()
             },

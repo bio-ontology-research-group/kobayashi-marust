@@ -552,6 +552,49 @@ fn encode_impl(
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut enumerated_classes: Vec<(String, Vec<String>)> = Vec::new();
+    let mut singleton_nominal_classes: BTreeSet<String> = BTreeSet::new();
+    let mut class_existential_edges: Vec<(String, String, String)> = Vec::new();
+    fn record_existentials<'src, K, P>(
+        lhs: &str,
+        node: &Node<'src>,
+        key: &K,
+        property_key: &P,
+        out: &mut Vec<(String, String, String)>,
+    ) where
+        K: Fn(&str) -> String,
+        P: Fn(&Node<'src>) -> Option<String>,
+    {
+        match node {
+            Node::List("ObjectIntersectionOf", items) => {
+                for item in items {
+                    record_existentials(lhs, item, key, property_key, out);
+                }
+            }
+            Node::List("ObjectSomeValuesFrom", items) if items.len() == 2 => {
+                if let (Some(p), Some(target)) =
+                    (property_key(&items[0]), items[1].as_atom().map(key))
+                {
+                    out.push((lhs.to_string(), p, target));
+                }
+            }
+            Node::List("ObjectMinCardinality" | "ObjectExactCardinality", items)
+                if items.len() == 3 =>
+            {
+                let n = items[0]
+                    .as_atom()
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(0);
+                if n >= 1 {
+                    if let (Some(p), Some(target)) =
+                        (property_key(&items[1]), items[2].as_atom().map(key))
+                    {
+                        out.push((lhs.to_string(), p, target));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
     let end = loop {
         let token = parser.peek()?;
         if token == ")" { break token.as_ptr() as usize - base; }
@@ -732,6 +775,11 @@ fn encode_impl(
                         return None;
                     }
                 }
+                if allow_general_nominals {
+                    if let Some(lhs) = args[0].as_atom().map(&key) {
+                        record_existentials(&lhs, args[1], &key, &property_key, &mut class_existential_edges);
+                    }
+                }
             }
             "EquivalentClasses" | "DisjointClasses" => {
                 if args.len() < 2 { return None; }
@@ -747,6 +795,14 @@ fn encode_impl(
                         return None;
                     }
                 }
+                if allow_general_nominals && *kind == "EquivalentClasses" && args.len() == 2 {
+                    if let Some(lhs) = args[0].as_atom().map(&key) {
+                        record_existentials(&lhs, args[1], &key, &property_key, &mut class_existential_edges);
+                    }
+                    if let Some(rhs) = args[1].as_atom().map(&key) {
+                        record_existentials(&rhs, args[0], &key, &property_key, &mut class_existential_edges);
+                    }
+                }
                 if allow_one_of && *kind == "EquivalentClasses" && args.len() == 2 {
                     let pair = match (args[0], args[1]) {
                         (Node::Atom(c), Node::List("ObjectOneOf", raw_members))
@@ -757,6 +813,9 @@ fn encode_impl(
                                     .into_iter()
                                     .map(|m| m.as_atom().map(&key))
                                     .collect();
+                                if m_keys.as_ref().is_some_and(|ks| ks.len() == 1) {
+                                    singleton_nominal_classes.insert(c_iri);
+                                }
                                 m_keys.map(|ks| (c.to_string(), ks))
                             } else {
                                 None
@@ -980,6 +1039,40 @@ fn encode_impl(
         }
         if self_loop_properties.len() == before {
             break;
+        }
+    }
+    let mut forced_nominal_edge_properties: BTreeSet<String> = BTreeSet::new();
+    if allow_general_nominals && !singleton_nominal_classes.is_empty() {
+        for (lhs, prop, target) in &class_existential_edges {
+            if singleton_nominal_classes.contains(lhs)
+                && singleton_nominal_classes.contains(target)
+            {
+                forced_nominal_edge_properties.insert(prop.clone());
+                asserted_properties.insert(prop.clone());
+            }
+        }
+        loop {
+            let before = forced_nominal_edge_properties.len();
+            for (sub, sup) in &inclusions {
+                if sub.iter().any(|m| forced_nominal_edge_properties.contains(m)) {
+                    forced_nominal_edge_properties.insert(sup.clone());
+                }
+            }
+            if forced_nominal_edge_properties.len() == before {
+                break;
+            }
+        }
+        if !forced_nominal_edge_properties.is_empty()
+            && candidates.iter().any(|of_rule| {
+                of_rule
+                    .iter()
+                    .all(|c| c.property && forced_nominal_edge_properties.contains(&c.key))
+            })
+        {
+            // Every blocking choice for at least one rule forbids a property
+            // forced between two singleton nominal classes, so `strong` is
+            // unconditionally inconsistent; decline the sandwich immediately.
+            return None;
         }
     }
     loop {

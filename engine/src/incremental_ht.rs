@@ -2098,6 +2098,7 @@ mod typed_tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![2],
                     assertions: vec![0],
+                    rule_non_bindable: false,
                 }],
                 ..NativeAboxJson::default()
             },

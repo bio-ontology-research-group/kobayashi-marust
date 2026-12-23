@@ -1568,6 +1568,7 @@ fn native_nominal_clause_represented(clause: &JClause, index: &NativeNominalInde
             }],
         ) => {
             proxy_maps_to(concept, name)
+                || (matches!(concept.as_str(), "owl:Thing" | "Thing") && entry(name).is_some())
                 || entry(name).is_some_and(|entry| {
                     entry
                         .assertions
@@ -3566,17 +3567,31 @@ pub fn run_ht_bridge_in_process(
         data_roles,
         ..
     } = frontend;
-    if !rules.is_empty() {
+    let allow_native_rules =
+        !rules.is_empty() && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none();
+    if !rules.is_empty() && !allow_native_rules {
         return Err(OrchestrateError::OutOfFragment(
-            "native HT bridge received rules".into(),
+            "native HT bridge received rules (KM_NO_NATIVE_BRIDGE_RULES set)".into(),
         ));
     }
+    let normalized_rule_abox = if allow_native_rules {
+        let Some(norm) = cb_to_ht::nominal_abox_for_native_rules(&nominal_abox) else {
+            return Err(OrchestrateError::OutOfFragment(
+                "native HT bridge rule ABox coverage certificate was incomplete".into(),
+            ));
+        };
+        Some(norm)
+    } else {
+        None
+    };
+    let clause_view_abox = normalized_rule_abox.as_ref().unwrap_or(&nominal_abox);
     let view = native_nominal_bridge_clauses(
         &clauses,
-        &nominal_abox,
+        clause_view_abox,
         &definers,
-        (std::env::var_os("KM_NOMINALS").is_some()
-            && std::env::var_os("KM_TRIGGER_ABSORB").is_some())
+        allow_native_rules
+            || (std::env::var_os("KM_NOMINALS").is_some()
+                && std::env::var_os("KM_TRIGGER_ABSORB").is_some())
             || !nominal_abox.same.is_empty(),
         false,
     );
@@ -3592,9 +3607,16 @@ pub fn run_ht_bridge_in_process(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &data_roles);
-    if !cb_to_ht::install_nominal_abox_with_same(&mut tin, &nominal_abox, true) {
+    if !cb_to_ht::install_nominal_abox_with_rules(
+        &mut tin,
+        &nominal_abox,
+        &rules,
+        &data_roles,
+        true,
+        allow_native_rules,
+    ) {
         return Err(OrchestrateError::OutOfFragment(
-            "native HT bridge ABox conversion was incomplete".into(),
+            "native HT bridge ABox/rule conversion was incomplete".into(),
         ));
     }
     if let Some(id) = &anytime_input {
@@ -4847,6 +4869,7 @@ mod tests {
                 target: "a".into(),
             }],
             unsupported: Vec::new(),
+            rule_domain_individuals: Vec::new(),
         };
         let clauses = vec![
             JClause {
@@ -5203,6 +5226,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
 
         let bridge = native_nominal_bridge_clauses(&clauses, &exact, &[], true, false);
@@ -5281,6 +5305,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
         let top_definer = DefinerMeta {
             marker: "Q_top".into(),
@@ -5521,6 +5546,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
         let source_axioms = vec![
             SourceAxiomMeta {
@@ -5844,10 +5870,12 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![10],
                         assertions: vec![0],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![11],
                         assertions: vec![0],
+                        rule_non_bindable: false,
                     },
                 ],
                 role_assertions: vec![(0, 0, 1)],

@@ -10305,15 +10305,18 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![0],
                         assertions: vec![2],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![1],
                         assertions: Vec::new(),
+                        rule_non_bindable: false,
                     },
                 ],
                 different: vec![(0, 1)],
                 role_assertions: vec![(0, 0, 1)],
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             ..crate::orchestrate::cb_to_ht::TInput::default()
         }
@@ -11333,6 +11336,7 @@ mod tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![2],
                     assertions: vec![0],
+                    rule_non_bindable: false,
                 }],
                 ..NativeAboxJson::default()
             },
@@ -11451,10 +11455,12 @@ mod tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![2],
                     assertions: vec![0],
+                    rule_non_bindable: false,
                 }],
                 different: Vec::new(),
                 role_assertions: Vec::new(),
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             direct_projection_source: Some(Vec::new()),
             card_defs: vec![CardDefJson {
@@ -11839,19 +11845,23 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![0],
                         assertions: vec![3],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![1],
                         assertions: vec![4],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![2],
                         assertions: vec![4],
+                        rule_non_bindable: false,
                     },
                 ],
                 different: vec![(1, 2)],
                 role_assertions: vec![(0, 0, 1), (0, 0, 2)],
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             direct_projection_source: Some(Vec::new()),
             card_defs: vec![CardDefJson {
@@ -11942,10 +11952,12 @@ mod tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![2],
                     assertions: Vec::new(),
+                    rule_non_bindable: false,
                 }],
                 different: Vec::new(),
                 role_assertions: Vec::new(),
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             direct_projection_source: Some(Vec::new()),
             card_defs: vec![CardDefJson {
@@ -12121,19 +12133,23 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![0],
                         assertions: vec![3],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![1],
                         assertions: vec![4],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![2],
                         assertions: vec![4],
+                        rule_non_bindable: false,
                     },
                 ],
                 different: vec![(1, 2)],
                 role_assertions: vec![(0, 0, 1), (0, 0, 2)],
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             mixed_projection_source: Some(MixedProjectionSource {
                 functions: vec!["f".into()],
@@ -12348,19 +12364,23 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![0],
                         assertions: vec![3],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![1],
                         assertions: vec![5],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![2],
                         assertions: vec![5],
+                        rule_non_bindable: false,
                     },
                 ],
                 different: vec![(1, 2)],
                 role_assertions: vec![(0, 0, 1), (0, 0, 2)],
                 negative_role_assertions: Vec::new(),
+                rules: Vec::new(),
             },
             bundle_projection_source: Some(BundleProjectionSource {
                 source_concepts: vec![

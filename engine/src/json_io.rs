@@ -222,6 +222,10 @@ pub struct NominalAboxMeta {
     /// Fail-closed diagnostics explaining why `complete` is false.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unsupported: Vec<String>,
+    /// Exact short names of all named individuals in `N_I(O)` when DL-safe
+    /// rules are present (`ht_rules`). Empty on rule-free ontologies.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rule_domain_individuals: Vec<String>,
 }
 
 impl NominalAboxMeta {
@@ -233,6 +237,7 @@ impl NominalAboxMeta {
             && self.role_assertions.is_empty()
             && self.negative_role_assertions.is_empty()
             && self.unsupported.is_empty()
+            && self.rule_domain_individuals.is_empty()
     }
 }
 

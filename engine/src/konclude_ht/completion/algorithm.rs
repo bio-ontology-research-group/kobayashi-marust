@@ -1135,6 +1135,17 @@ pub struct CompletionTaskHandleAlgorithm {
     /// no intervals are recorded (indices are reused — an interval would be
     /// wrong). Never cleared within a drive: a phantom stays a phantom.
     pub phantom_node_intervals: Vec<(usize, usize)>,
+    /// Compiled DL-safe rules executed lazily over named-individual nodes
+    /// (`completion::native_rules`). Empty on ontologies without native rules.
+    pub native_dl_safe_rules: std::sync::Arc<Vec<super::native_rules::CompiledNativeRule>>,
+    /// Individual tags in `N_I(O)` bindable by DL-safe rule variables.
+    pub native_rule_bindable_tags: std::sync::Arc<Vec<Cint64>>,
+    /// Map from native individual tag to its nominal `ConceptId`.
+    pub native_rule_nominal_concept_by_tag: std::sync::Arc<HashMap<Cint64, ConceptId>>,
+    /// Dirty-check counters for the pre-NonDet deterministic rule pass.
+    pub native_rule_last_det_scan_inserts: u64,
+    pub native_rule_last_det_scan_edges: usize,
+    pub native_rule_last_scan_had_undecided_diff: bool,
 
     // --- variable-binding stats (.h 1504–1513) ---
     pub stat_var_binding_created_count: Cint64,
@@ -1791,6 +1802,12 @@ impl CompletionTaskHandleAlgorithm {
             pruned_neighbours: Vec::new(),
             singleton_base_prepared: false,
             phantom_node_intervals: Vec::new(),
+            native_dl_safe_rules: std::sync::Arc::new(Vec::new()),
+            native_rule_bindable_tags: std::sync::Arc::new(Vec::new()),
+            native_rule_nominal_concept_by_tag: std::sync::Arc::new(HashMap::default()),
+            native_rule_last_det_scan_inserts: u64::MAX,
+            native_rule_last_det_scan_edges: usize::MAX,
+            native_rule_last_scan_had_undecided_diff: true,
 
             stat_var_binding_created_count: 0,
             stat_var_binding_grounding_count: 0,
