@@ -708,6 +708,21 @@ impl Ontology {
         Ok(())
     }
 
+    /// Replace every axiom in the ontology using `f`, preserving all metadata
+    /// fields and re-deduplicating via `add_new`.
+    pub(crate) fn map_axioms(&mut self, mut f: impl FnMut(&Axiom, &mut Vec<Axiom>)) {
+        let old = std::mem::take(&mut self.axioms);
+        self.seen.clear();
+        let mut buf = Vec::new();
+        for axiom in old {
+            buf.clear();
+            f(axiom.as_ref(), &mut buf);
+            for out in buf.drain(..) {
+                self.add_new(out);
+            }
+        }
+    }
+
     /// Provably model-preserving simplification of cardinality restrictions
     /// using global RBox functionality and global finite `DataPropertyRange`
     /// axioms (propagated along `RoleInclusion` and `InverseRoles`):

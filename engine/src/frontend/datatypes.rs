@@ -417,8 +417,8 @@ enum Val {
 /// Top-level value-space partition of the OWL 2 datatype map.  Values from
 /// different partitions are always distinct; named datatypes from different
 /// partitions are disjoint.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Partition {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum Partition {
     Numeric,
     Float32,
     Float64,
@@ -5256,17 +5256,169 @@ pub(crate) fn bridge_value_identity_key(name: &str) -> Option<String> {
 /// which turns a model of the pairwise form into a model of this one; this
 /// form entails every pairwise clause, so the converse holds trivially.
 /// Covers and range relations are the same as in the pairwise form.
-fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: SingletonMode) -> Vec<DLClause> {
+fn emit_ieee_chain_clauses(
+    out: &mut Vec<DLClause>,
+    chains: &[ieee_thresholds::IeeeThresholdChain],
+) {
+    for chain in chains {
+        for (_, canonical, aliases) in &chain.levels {
+            for alias in aliases {
+                out.push(clause([cx(alias)], [cx(canonical)]));
+                out.push(clause([cx(canonical)], [cx(alias)]));
+            }
+        }
+        for i in 0..chain.levels.len().saturating_sub(1) {
+            out.push(clause([cx(&chain.levels[i + 1].1)], [cx(&chain.levels[i].1)]));
+        }
+        if let Some(full0) = chain.full_names.first() {
+            for other_full in &chain.full_names[1..] {
+                out.push(clause([cx(other_full)], [cx(full0)]));
+                out.push(clause([cx(full0)], [cx(other_full)]));
+            }
+            let t0 = &chain.levels[0].1;
+            out.push(clause([cx(t0)], [cx(full0)]));
+            out.push(clause([cx(full0)], [cx(t0), cx(&chain.nan_name)]));
+        }
+    }
+    // Distinct IEEE widths (`Float32` vs `Float64`) are pairwise disjoint via
+    // their topmost chain concepts (`O(1)` instead of `O(m1 * m2)`).
+    for (i, left) in chains.iter().enumerate() {
+        for right in &chains[i + 1..] {
+            out.push(clause([cx(&left.top_name), cx(&right.top_name)], []));
+        }
+    }
+}
+
+fn emit_value_vs_ieee_chain(
+    out: &mut Vec<DLClause>,
+    val_name: &str,
+    val: &Val,
+    chain: &ieee_thresholds::IeeeThresholdChain,
+) {
+    if val_partition(val) == Some(chain.part) {
+        match chain.full.value_bits(val) {
+            Some((_, true)) => {
+                if let Some(full0) = chain.full_names.first() {
+                    out.push(clause([cx(val_name)], [cx(full0)]));
+                }
+                out.push(clause([cx(val_name), cx(&chain.levels[0].1)], []));
+                return;
+            }
+            Some((bits, false)) => {
+                let rank = FloatRange::rank(bits, chain.part);
+                let pos = chain.levels.partition_point(|&(lo, _, _)| lo <= rank);
+                if pos == 0 {
+                    out.push(clause([cx(val_name), cx(&chain.levels[0].1)], []));
+                } else {
+                    let p = pos - 1;
+                    out.push(clause([cx(val_name)], [cx(&chain.levels[p].1)]));
+                    if p + 1 < chain.levels.len() {
+                        out.push(clause([cx(val_name), cx(&chain.levels[p + 1].1)], []));
+                    }
+                }
+                return;
+            }
+            None => {}
+        }
+    } else {
+        let top_r = chain.top_drange();
+        if val_in_range(val, &top_r) == Some(false) {
+            out.push(clause([cx(val_name), cx(&chain.top_name)], []));
+            return;
+        }
+    }
+    // Fallback for undecided / partially overlapping cases.
+    for (_, canonical, _) in &chain.levels {
+        if let Some(DtEntry::Range(_, r)) = classify_name(canonical) {
+            match val_in_range(val, &r) {
+                Some(true) => out.push(clause([cx(val_name)], [cx(canonical)])),
+                Some(false) => out.push(clause([cx(val_name), cx(canonical)], [])),
+                None => {}
+            }
+        }
+    }
+    if let Some(full0) = chain.full_names.first() {
+        if let Some(DtEntry::Range(_, r)) = classify_name(full0) {
+            match val_in_range(val, &r) {
+                Some(true) => out.push(clause([cx(val_name)], [cx(full0)])),
+                Some(false) => out.push(clause([cx(val_name), cx(full0)], [])),
+                None => {}
+            }
+        }
+    }
+}
+
+fn emit_other_range_vs_ieee_chain(
+    out: &mut Vec<DLClause>,
+    other_name: &str,
+    other_r: &DRange,
+    chain: &ieee_thresholds::IeeeThresholdChain,
+) {
+    let top_r = chain.top_drange();
+    if range_disjoint(&top_r, other_r) == Some(true) {
+        out.push(clause([cx(&chain.top_name), cx(other_name)], []));
+        return;
+    }
+    if range_subsumed(&top_r, other_r) == Some(true)
+        && range_subsumed(other_r, &top_r) != Some(true)
+        && range_disjoint(other_r, &top_r) != Some(true)
+    {
+        out.push(clause([cx(&chain.top_name)], [cx(other_name)]));
+        return;
+    }
+    for (_, canonical, _) in &chain.levels {
+        if let Some(DtEntry::Range(_, r)) = classify_name(canonical) {
+            if range_subsumed(&r, other_r) == Some(true) {
+                out.push(clause([cx(canonical)], [cx(other_name)]));
+            }
+            if range_subsumed(other_r, &r) == Some(true) {
+                out.push(clause([cx(other_name)], [cx(canonical)]));
+            }
+            if range_disjoint(&r, other_r) == Some(true) {
+                out.push(clause([cx(canonical), cx(other_name)], []));
+            }
+        }
+    }
+    if let Some(full0) = chain.full_names.first() {
+        if let Some(DtEntry::Range(_, r)) = classify_name(full0) {
+            if range_subsumed(&r, other_r) == Some(true) {
+                out.push(clause([cx(full0)], [cx(other_name)]));
+            }
+            if range_subsumed(other_r, &r) == Some(true) {
+                out.push(clause([cx(other_name)], [cx(full0)]));
+            }
+            if range_disjoint(&r, other_r) == Some(true) {
+                out.push(clause([cx(full0), cx(other_name)], []));
+            }
+        }
+    }
+}
+
+fn linear_value_relation_clauses(
+    entries: &[DtEntry],
+    cap: usize,
+    mode: SingletonMode,
+    ieee_chains: &[ieee_thresholds::IeeeThresholdChain],
+    covered_bodies: &BTreeSet<&str>,
+) -> Vec<DLClause> {
     use std::collections::{BTreeMap, HashMap};
     let mut out: Vec<DLClause> = Vec::new();
+    let in_chain = |name: &str| ieee_chains.iter().any(|c| c.contains_name(name));
+    emit_ieee_chain_clauses(&mut out, ieee_chains);
     let ranges: Vec<(&str, &DRange)> = entries.iter().filter_map(|e| match e {
         DtEntry::Range(n, r) => Some((n.as_str(), r)),
         _ => None,
     }).collect();
-    // Range relations and covers, as in the pairwise form.
+    let non_chain_ranges: Vec<(&str, &DRange)> = ranges
+        .iter()
+        .copied()
+        .filter(|(n, _)| !in_chain(n))
+        .collect();
+    // Range relations and covers, as in the pairwise form (with IEEE chains
+    // handled in linear time via their Hasse chains and topmost representatives).
     let mut cover_values: BTreeSet<String> = BTreeSet::new();
-    for (i, (an, ar)) in ranges.iter().enumerate() {
-        for (bn, br) in ranges.iter().skip(i + 1) {
+    for (i, (an, ar)) in non_chain_ranges.iter().enumerate() {
+        for (bn, br) in non_chain_ranges.iter().skip(i + 1) {
             if range_subsumed(ar, br) == Some(true) {
                 out.push(clause([cx(an)], [cx(bn)]));
             }
@@ -5276,6 +5428,14 @@ fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: Singleto
             if range_disjoint(ar, br) == Some(true) {
                 out.push(clause([cx(an), cx(bn)], []));
             }
+        }
+        for chain in ieee_chains {
+            emit_other_range_vs_ieee_chain(&mut out, an, ar, chain);
+        }
+    }
+    for (an, ar) in &ranges {
+        if covered_bodies.contains(*an) {
+            continue;
         }
         if let Some(vals) = range_cover(an, ar, cap) {
             let head: Vec<Atom> = vals.iter().map(|lit| {
@@ -5350,10 +5510,18 @@ fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: Singleto
             }
         }
     }
-    // Membership profiles.
+    // Membership profiles (over non-chain ranges; IEEE chains use O(1)
+    // binary-search placement per value).
+    if !ieee_chains.is_empty() {
+        for (n, v) in &values {
+            for chain in ieee_chains {
+                emit_value_vs_ieee_chain(&mut out, n, v, chain);
+            }
+        }
+    }
     let mut profiles: BTreeMap<Vec<Option<bool>>, Vec<&str>> = BTreeMap::new();
     for (n, v) in &values {
-        let profile: Vec<Option<bool>> = ranges.iter().map(|(_, r)| val_in_range(v, r)).collect();
+        let profile: Vec<Option<bool>> = non_chain_ranges.iter().map(|(_, r)| val_in_range(v, r)).collect();
         if profile.iter().all(Option::is_none) {
             continue;
         }
@@ -5369,7 +5537,7 @@ fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: Singleto
             }
             name
         };
-        for ((rn, _), member) in ranges.iter().zip(profile) {
+        for ((rn, _), member) in non_chain_ranges.iter().zip(profile) {
             match member {
                 Some(true) => out.push(clause([cx(&carrier)], [cx(rn)])),
                 Some(false) => out.push(clause([cx(&carrier), cx(rn)], [])),
@@ -5606,15 +5774,23 @@ pub(crate) fn datatype_relation_clauses_prepared(
         }
         &with_cells
     };
+    let ieee_chains: Vec<ieee_thresholds::IeeeThresholdChain> = vocabulary
+        .ieee_chained_partitions
+        .iter()
+        .filter_map(|&part| ieee_thresholds::detect_chain(part, names))
+        .collect();
+    let covered_bodies: BTreeSet<&str> = cell_covers.iter().map(|(b, _)| b.as_str()).collect();
     let entries: Vec<DtEntry> = names.iter().filter_map(|n| classify_name(n)).collect();
     let value_count = entries.iter().filter(|e| matches!(e, DtEntry::Value(..))).count();
     if value_count > PAIRWISE_VALUE_LIMIT {
-        let mut out = linear_value_relation_clauses(&entries, cap, mode);
+        let mut out = linear_value_relation_clauses(&entries, cap, mode, &ieee_chains, &covered_bodies);
         append_structure_clauses(&mut out, unions, complements, cell_covers);
         out.extend(vocabulary.extra.iter().cloned());
         return out;
     }
     let mut out: Vec<DLClause> = Vec::new();
+    let in_chain = |name: &str| ieee_chains.iter().any(|c| c.contains_name(name));
+    emit_ieee_chain_clauses(&mut out, &ieee_chains);
     let mut new_val_names: BTreeSet<String> = BTreeSet::new();
     // every value concept is a singleton (a data node IS its value)
     let range_list: Vec<&DRange> = entries.iter().filter_map(|e| match e {
@@ -5639,6 +5815,9 @@ pub(crate) fn datatype_relation_clauses_prepared(
     for e in &entries {
         if let DtEntry::Value(an, av) = e {
             push_singleton(&mut out, an, decided(av), local(av), mode, &mut budget);
+            for chain in &ieee_chains {
+                emit_value_vs_ieee_chain(&mut out, an, av, chain);
+            }
         }
     }
     for (i, a) in entries.iter().enumerate() {
@@ -5657,33 +5836,47 @@ pub(crate) fn datatype_relation_clauses_prepared(
                             }
                             None => {}
                         },
-                        DtEntry::Range(bn, br) => match val_in_range(av, br) {
-                            Some(true) => out.push(clause([cx(an)], [cx(bn)])),
-                            Some(false) => out.push(clause([cx(an), cx(bn)], [])),
-                            None => {}
-                        },
+                        DtEntry::Range(bn, br) => {
+                            if in_chain(bn) {
+                                continue;
+                            }
+                            match val_in_range(av, br) {
+                                Some(true) => out.push(clause([cx(an)], [cx(bn)])),
+                                Some(false) => out.push(clause([cx(an), cx(bn)], [])),
+                                None => {}
+                            }
+                        }
                     }
                 }
             }
             DtEntry::Range(an, ar) => {
-                for b in entries.iter().skip(i + 1) {
-                    match b {
-                        DtEntry::Value(bn, bv) => match val_in_range(bv, ar) {
-                            Some(true) => out.push(clause([cx(bn)], [cx(an)])),
-                            Some(false) => out.push(clause([cx(an), cx(bn)], [])),
-                            None => {}
-                        },
-                        DtEntry::Range(bn, br) => {
-                            match range_subsumed(ar, br) {
-                                Some(true) => out.push(clause([cx(an)], [cx(bn)])),
-                                _ => {}
-                            }
-                            match range_subsumed(br, ar) {
+                let a_in_chain = in_chain(an);
+                if !a_in_chain {
+                    for chain in &ieee_chains {
+                        emit_other_range_vs_ieee_chain(&mut out, an, ar, chain);
+                    }
+                    for b in entries.iter().skip(i + 1) {
+                        match b {
+                            DtEntry::Value(bn, bv) => match val_in_range(bv, ar) {
                                 Some(true) => out.push(clause([cx(bn)], [cx(an)])),
-                                _ => {}
-                            }
-                            if range_disjoint(ar, br) == Some(true) {
-                                out.push(clause([cx(an), cx(bn)], []));
+                                Some(false) => out.push(clause([cx(an), cx(bn)], [])),
+                                None => {}
+                            },
+                            DtEntry::Range(bn, br) => {
+                                if in_chain(bn) {
+                                    continue;
+                                }
+                                match range_subsumed(ar, br) {
+                                    Some(true) => out.push(clause([cx(an)], [cx(bn)])),
+                                    _ => {}
+                                }
+                                match range_subsumed(br, ar) {
+                                    Some(true) => out.push(clause([cx(bn)], [cx(an)])),
+                                    _ => {}
+                                }
+                                if range_disjoint(ar, br) == Some(true) {
+                                    out.push(clause([cx(an), cx(bn)], []));
+                                }
                             }
                         }
                     }
@@ -5691,6 +5884,9 @@ pub(crate) fn datatype_relation_clauses_prepared(
                 // finite cover: __dt__D(x) → ⋁ __dt__val__vi(x); empty cover
                 // means the range is empty (→ ⊥), small covers enable
                 // finite-range counting via the value disjointness above.
+                if covered_bodies.contains(an.as_str()) {
+                    continue;
+                }
                 let cover: Option<Vec<String>> = match ar {
                     DRange::OneOf(_) => {
                         // enumerate via the original serialised literals
@@ -5729,7 +5925,7 @@ pub(crate) fn datatype_relation_clauses_prepared(
     for (complement, operand) in complements {
         out.push(clause([], [cx(complement), cx(operand)]));
     }
-    // Integral cell covers (see `integral_cell_covers_checked` above).
+    // Integral cell covers and IEEE gap covers.
     for (range, heads) in cell_covers {
         out.push(clause([cx(range)], heads.iter().map(|head| cx(head)).collect::<Vec<_>>()));
     }
@@ -5744,6 +5940,9 @@ pub(crate) fn datatype_relation_clauses_prepared(
         for f in &fresh {
             if let DtEntry::Value(fname, fval) = f {
                 push_singleton(&mut out, fname, decided(fval), local(fval), mode, &mut budget);
+                for chain in &ieee_chains {
+                    emit_value_vs_ieee_chain(&mut out, fname, fval, chain);
+                }
             }
         }
         for f in &fresh {
@@ -5761,11 +5960,16 @@ pub(crate) fn datatype_relation_clauses_prepared(
                         Some(false) => out.push(clause([cx(fname), cx(en)], [])),
                         None => {}
                     },
-                    DtEntry::Range(en, er) => match val_in_range(fval, er) {
-                        Some(true) => out.push(clause([cx(fname)], [cx(en)])),
-                        Some(false) => out.push(clause([cx(fname), cx(en)], [])),
-                        None => {}
-                    },
+                    DtEntry::Range(en, er) => {
+                        if in_chain(en) {
+                            continue;
+                        }
+                        match val_in_range(fval, er) {
+                            Some(true) => out.push(clause([cx(fname)], [cx(en)])),
+                            Some(false) => out.push(clause([cx(fname), cx(en)], [])),
+                            None => {}
+                        }
+                    }
                 }
             }
             // and among the fresh values themselves
@@ -7346,6 +7550,7 @@ mod decimal_cell_cover_tests {
     }
 }
 
+pub(crate) mod ieee_thresholds;
 pub(crate) mod numeric_cells;
 pub(crate) mod time;
 pub(crate) mod extent;

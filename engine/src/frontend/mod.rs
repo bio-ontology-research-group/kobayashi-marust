@@ -2075,6 +2075,7 @@ fn ofn_to_clauses_representation_with(
             count("DataPropertyAssertion") + count("NegativeDataPropertyAssertion"),
         )
     });
+    datatypes::ieee_thresholds::rewrite_ontology(&mut ontology);
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
             .map_err(parse::OutOfFragment)?
@@ -2648,8 +2649,22 @@ fn ofn_to_clauses_representation_with(
             // atomic names and cells; a Boolean name is equivalent to the
             // combination of its operands.
             let vocabulary = datatypes::vocabulary::expand(&dt_names, Some(&groups));
-            let (integral_covers, integral_undecided) =
+            let (mut integral_covers, integral_undecided) =
                 datatypes::integral_cells_for_vocabulary(&vocabulary);
+            let has_disjoint_data = profile.source.axiom_types.contains_key("DisjointDataProperties");
+            let has_probe_value = vocabulary
+                .names
+                .iter()
+                .any(|n| datatypes::is_data_property_probe_value(n));
+            let (ieee_gap_covers, ieee_gap_beyond) =
+                datatypes::ieee_thresholds::chain_gap_covers(
+                    &vocabulary,
+                    data_count_bound,
+                    has_disjoint_data,
+                    has_probe_value,
+                    MAX_COUNTED_COVER,
+                );
+            integral_covers.extend(ieee_gap_covers);
             for (reason, name) in vocabulary.undecided.iter().chain(&integral_undecided) {
                 if std::env::var_os("KM_DT_AUDIT").is_some() {
                     eprintln!("KM_DT_AUDIT undecided: {reason}: {name}");
@@ -2673,6 +2688,11 @@ fn ofn_to_clauses_representation_with(
             }
             let mut cover_cap = (data_count_bound.min(MAX_COUNTED_COVER as u64) as usize).max(8);
             let mut beyond = datatypes::ranges_beyond_cover(&atomic_names, cover_cap, data_count_bound);
+            for name in ieee_gap_beyond {
+                if !beyond.contains(&name) {
+                    beyond.push(name);
+                }
+            }
             // A finite range the vocabulary's values plus the count bound
             // can exhaust also needs its cover (`exhaustible_ranges`); one
             // too large to enumerate is published as not represented.
@@ -2682,8 +2702,13 @@ fn ofn_to_clauses_representation_with(
                     cover_cap = cover_cap.max(*size as usize);
                 }
             }
+            let covered_bodies: BTreeSet<&str> =
+                integral_covers.iter().map(|(body, _)| body.as_str()).collect();
             for (name, _) in exhaustible {
-                if !datatypes::range_has_cover(&name, cover_cap) && !beyond.contains(&name) {
+                if !covered_bodies.contains(name.as_str())
+                    && !datatypes::range_has_cover(&name, cover_cap)
+                    && !beyond.contains(&name)
+                {
                     beyond.push(name);
                 }
             }
