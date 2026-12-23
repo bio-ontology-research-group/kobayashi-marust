@@ -9665,6 +9665,13 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                 role_assertions: Vec::new(),
             });
         }
+        // Deduplicate `seed.assertions` and ontology individual assertion linkers
+        // in O(1) via hash sets rather than linear `.contains` scans (a 767-way
+        // `DifferentIndividuals` has 293,761 pairs -> ~225M comparisons linearly).
+        let mut seed_assertion_seen: Vec<crate::fxhash::FxHashSet<(ConceptId, bool)>> =
+            vec![Default::default(); nominal_seeds.len()];
+        let mut linker_assertion_seen: Vec<crate::fxhash::FxHashSet<(ConceptId, bool)>> =
+            vec![Default::default(); nominal_seeds.len()];
         // SameIndividual(a,b) is exactly the positive nominal assertion
         // {b}(a). Retain both source names: native completion merges their
         // nodes and transports all assertions with ordinary merge provenance.
@@ -9674,13 +9681,15 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
             let seed_index = nominal_seed_index_by_name[left];
             let target = nominal_by_name[right];
             let seed = &mut nominal_seeds[seed_index];
-            if !seed.assertions.contains(&(target, false)) {
+            if seed_assertion_seen[seed_index].insert((target, false)) {
                 seed.assertions.push((target, false));
             }
-            let assertion = ConceptAssertion { target, negated: false };
-            let individual = b.ctx.ontology_arenas_mut().individual_mut(seed.individual);
-            if !individual.get_assertion_concept_linker().contains(&assertion) {
-                individual.add_assertion_concept_linker(assertion);
+            if linker_assertion_seen[seed_index].insert((target, false)) {
+                let assertion = ConceptAssertion { target, negated: false };
+                b.ctx
+                    .ontology_arenas_mut()
+                    .individual_mut(seed.individual)
+                    .add_assertion_concept_linker(assertion);
             }
         }
         for (left, right) in &tin.nominal_abox.different {
@@ -9709,19 +9718,18 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                     [(left_index, right_nominal), (right_index, left_nominal)]
                 {
                     let seed = &mut nominal_seeds[seed_index];
-                    if !seed.assertions.contains(&(distinct_nominal, true)) {
+                    if seed_assertion_seen[seed_index].insert((distinct_nominal, true)) {
                         seed.assertions.push((distinct_nominal, true));
                     }
-                    let assertion = ConceptAssertion {
-                        target: distinct_nominal,
-                        negated: true,
-                    };
-                    let individual = b.ctx.ontology_arenas_mut().individual_mut(seed.individual);
-                    if !individual
-                        .get_assertion_concept_linker()
-                        .contains(&assertion)
-                    {
-                        individual.add_assertion_concept_linker(assertion);
+                    if linker_assertion_seen[seed_index].insert((distinct_nominal, true)) {
+                        let assertion = ConceptAssertion {
+                            target: distinct_nominal,
+                            negated: true,
+                        };
+                        b.ctx
+                            .ontology_arenas_mut()
+                            .individual_mut(seed.individual)
+                            .add_assertion_concept_linker(assertion);
                     }
                 }
             }
@@ -12142,10 +12150,21 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                 .individual(seed.individual)
                 .get_assertion_concept_linker()
                 .to_vec();
-            for assertion in model_assertions {
-                let literal = (assertion.target, assertion.negated);
-                if !seed.assertions.contains(&literal) {
-                    seed.assertions.push(literal);
+            if seed.assertions.len() > 16 && model_assertions.len() > 16 {
+                let mut seen: crate::fxhash::FxHashSet<(ConceptId, bool)> =
+                    seed.assertions.iter().copied().collect();
+                for assertion in model_assertions {
+                    let literal = (assertion.target, assertion.negated);
+                    if seen.insert(literal) {
+                        seed.assertions.push(literal);
+                    }
+                }
+            } else {
+                for assertion in model_assertions {
+                    let literal = (assertion.target, assertion.negated);
+                    if !seed.assertions.contains(&literal) {
+                        seed.assertions.push(literal);
+                    }
                 }
             }
         }
@@ -18527,6 +18546,13 @@ fn write_native_abox_representative_cache(
         (usize, bool),
         std::sync::Arc<Vec<NativeAboxConceptValue>>,
     > = HashMap::default();
+    // Pre-index `bridged.nominal_different` by individual tag in a single pass
+    // (avoiding an O(|individuals| * |different_pairs|) scan).
+    let mut different_by_tag: crate::fxhash::FxHashMap<Cint64, Vec<Cint64>> = Default::default();
+    for &(left, right) in &bridged.nominal_different {
+        different_by_tag.entry(left).or_default().push(right);
+        different_by_tag.entry(right).or_default().push(left);
+    }
     for &(individual_tag, node) in nodes {
         if node.is_none() || node.index() >= ctx.process_context().sat_node_count() {
             return None;
@@ -18966,19 +18992,10 @@ fn write_native_abox_representative_cache(
         let deterministic_same_individuals = Vec::new();
         let deterministic_same_label_identity =
             native_individual_label_identity(&deterministic_same_individuals);
-        let mut deterministic_different_individuals: Vec<Cint64> = bridged
-            .nominal_different
-            .iter()
-            .filter_map(|&(left, right)| {
-                if left == individual_tag {
-                    Some(right)
-                } else if right == individual_tag {
-                    Some(left)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let mut deterministic_different_individuals: Vec<Cint64> = different_by_tag
+            .get(&individual_tag)
+            .cloned()
+            .unwrap_or_default();
         if !deterministic_different_individuals.is_empty() {
             deterministic_different_individuals.push(individual_tag);
             deterministic_different_individuals.sort_unstable();

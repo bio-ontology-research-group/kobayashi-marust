@@ -429,3 +429,26 @@ fn ieee_thresholds_onstr_pattern_ranges_abox_and_scale() {
         );
     });
 }
+
+#[test]
+fn large_different_individuals_scales_linearly() {
+    let mut ofn = String::from(
+        "Prefix(:=<http://example.org/a94#>)\n\
+         Ontology(<http://example.org/a94/diff200>\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C))\n",
+    );
+    let mut inds = Vec::new();
+    for i in 0..200 {
+        ofn.push_str(&format!("Declaration(NamedIndividual(:i{i}))\n"));
+        inds.push(format!(":i{i}"));
+    }
+    ofn.push_str(&format!("DifferentIndividuals({})\n", inds.join(" ")));
+    ofn.push_str(
+        "SubClassOf(:A ObjectOneOf(:i0))\n\
+         SubClassOf(:B ObjectOneOf(:i1))\n\
+         SubClassOf(:C ObjectIntersectionOf(:A :B))\n)\n",
+    );
+    check_auto_and_bridge("diff_200", &ofn, |lbl, cons, unsat, _| {
+        assert!(cons && unsat.contains(":C") && !unsat.contains(":A") && !unsat.contains(":B"), "{lbl}: {unsat:?}");
+    });
+}
