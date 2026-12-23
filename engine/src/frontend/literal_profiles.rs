@@ -20,7 +20,7 @@
 use std::collections::BTreeSet;
 
 use super::datatypes;
-use super::syntax::{Axiom, Concept, Role};
+use super::syntax::{Axiom, Concept, Role, RuleAtom};
 
 /// Why the abstraction is not applied to this ontology.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,7 +180,22 @@ pub fn distinct_data_successors_forced(axioms: &[&Axiom]) -> bool {
         Axiom::DisjointClasses(a, b) => forces(a, false, &data) || forces(b, false, &data),
         Axiom::ConceptAssertion(c, _) => forces(c, true, &data),
         Axiom::DisjointRoles(a, b) => !object.contains(a) || !object.contains(b),
-        Axiom::Rule(..) | Axiom::DataRule(..) => true,
+        // Pure-object DL-safe rules leave the data sort untouched: `reading` of
+        // `DataValueSingletonElision.lean` preserves `cls`, `orole`, and `ind`
+        // identically (`reading_sameObjectPart`), so `eval_transfer` preserves
+        // every object rule whose body/head `ClassAtom`s satisfy `forces == false`.
+        Axiom::Rule(body, head) => {
+            body.iter().any(|atom| match atom {
+                RuleAtom::Class(c, _) => forces(c, false, &data),
+                RuleAtom::Role(..) | RuleAtom::Same(..) | RuleAtom::Diff(..) => false,
+                RuleAtom::Data(..) | RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => true,
+            }) || head.iter().any(|atom| match atom {
+                RuleAtom::Class(c, _) => forces(c, true, &data),
+                RuleAtom::Role(..) | RuleAtom::Same(..) | RuleAtom::Diff(..) => false,
+                RuleAtom::Data(..) | RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => true,
+            })
+        }
+        Axiom::DataRule(..) => true,
         _ => false,
     })
 }
@@ -332,6 +347,26 @@ mod tests {
         // An object role (it has an object filler elsewhere) does not count.
         let object = [sub(name("A"), Concept::AtLeast(2, role("r"), Box::new(name("B"))))];
         assert!(!distinct_data_successors_forced(&object.iter().collect::<Vec<_>>()));
+        // Pure-object DL-safe rules without forcing data cardinalities do not force distinct data successors.
+        use super::super::syntax::{RuleAtom, RuleDataTerm, RuleTerm};
+        let obj_rule = Axiom::Rule(
+            vec![
+                RuleAtom::Class(name("A"), RuleTerm::Var("x".into())),
+                RuleAtom::Role("r".into(), RuleTerm::Var("x".into()), RuleTerm::Var("y".into())),
+            ],
+            vec![RuleAtom::Class(name("B"), RuleTerm::Var("y".into()))],
+        );
+        assert!(!distinct_data_successors_forced(&[&obj_rule]));
+        let forcing_obj_rule = Axiom::Rule(
+            vec![RuleAtom::Class(name("A"), RuleTerm::Var("x".into()))],
+            vec![RuleAtom::Class(at_least.clone(), RuleTerm::Var("x".into()))],
+        );
+        assert!(distinct_data_successors_forced(&[&forcing_obj_rule]));
+        let data_rule = Axiom::DataRule(
+            vec![RuleAtom::Data("u".into(), RuleTerm::Var("x".into()), RuleDataTerm::Var("v".into()))],
+            vec![RuleAtom::Class(name("B"), RuleTerm::Var("x".into()))],
+        );
+        assert!(distinct_data_successors_forced(&[&data_rule]));
     }
 
     #[test]

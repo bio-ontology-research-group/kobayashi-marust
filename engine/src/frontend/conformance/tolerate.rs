@@ -143,6 +143,71 @@ fn has_builtin_atom(node: &Node<'_>) -> bool {
     }
 }
 
+/// Whether `atom` is a recognized SQWRL query-output observer atom, accepting
+/// both full `<...>` IRIs and prefixed names resolved through `prefixes`.
+fn is_sqwrl_observer_atom(atom: &Node<'_>, prefixes: &BTreeMap<String, String>) -> bool {
+    const PREFIX: &str = "http://sqwrl.stanford.edu/ontologies/built-ins/3.4/sqwrl.owl#";
+    let Node::List("BuiltInAtom", args) = atom else { return false };
+    let Some(name) = args.first().and_then(Node::as_atom) else { return false };
+    let Some(iri) = super::super::iri::resolve_token(name, prefixes) else { return false };
+    let Some(op) = iri.strip_prefix(PREFIX) else { return false };
+    let values: Vec<_> = args.iter().skip(1).collect();
+    let mut i = 0;
+    let mut arity = 0;
+    while i < values.len() {
+        i += super::super::parse::glue_literal(&values, i).map_or(1, |(_, used)| used);
+        arity += 1;
+    }
+    match op {
+        "select" | "selectDistinct" | "orderBy" | "orderByDescending" | "columnNames" => arity > 0,
+        "count" | "countDistinct" | "min" | "max" | "sum" | "avg" | "median" | "limit"
+        | "first" | "last" | "firstN" | "lastN" | "notFirst" | "notLast"
+        | "notFirstN" | "notLastN" | "nth" | "nthLast" | "notNth" | "notNthLast" => arity == 1,
+        "nthSlice" | "nthLastSlice" | "notNthSlice" | "notNthLastSlice" => arity == 2,
+        _ => false,
+    }
+}
+
+/// Whether `node` is a `DLSafeRule` whose `Head` contains a non-SQWRL SWRL
+/// `BuiltInAtom` (which is forbidden in SWRL / OWL 2 DL-safe rules).
+fn has_head_non_observer_builtin(node: &Node<'_>, prefixes: &BTreeMap<String, String>) -> bool {
+    let Node::List("DLSafeRule", args) = node else { return false };
+    args.iter().any(|part| match part {
+        Node::List("Head", atoms) => atoms.iter().any(|atom| {
+            matches!(atom, Node::List("BuiltInAtom", _))
+                && !is_sqwrl_observer_atom(atom, prefixes)
+        }),
+        _ => false,
+    })
+}
+
+/// Remove non-DL-safe `DLSafeRule` axioms that place a non-SQWRL SWRL
+/// built-in atom in the rule `Head`. Removing them before `data_rule_tables`
+/// lets valid DL-safe built-in rules in the same document be evaluated
+/// exactly instead of failing together as unsupported.
+pub(crate) fn drop_head_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    if !text.contains("BuiltInAtom") {
+        return None;
+    }
+    let layout = Layout::of(text)?;
+    let prefixes = super::super::iri::parse_prefixes(text).ok()?;
+    let victims: Vec<usize> = (0..layout.spans.len())
+        .filter(|&i| {
+            parse_span(text, layout.spans[i])
+                .is_some_and(|node| has_head_non_observer_builtin(&node, &prefixes))
+        })
+        .collect();
+    if victims.is_empty() {
+        return None;
+    }
+    notes.push(format!(
+        "ignored {} non-DL-safe rule(s) with SWRL built-in atom(s) in the rule head; \
+         entailments that need these rules are missing from the answer",
+        victims.len()
+    ));
+    Some(layout.without(text, &victims))
+}
+
 /// Remove the `DLSafeRule` axioms that have a SWRL built-in atom. Such rules
 /// are outside the DL-safe rules over class and property atoms; leaving one
 /// out can only lose entailments, and the note says how many were left out.
@@ -754,5 +819,26 @@ mod tests {
         );
         assert!(!out.contains("http://evil.org/owl#real"), "must drop foreign datatype: {out}");
         assert_eq!(notes.len(), 1, "{notes:?}");
+    }
+
+    #[test]
+    fn drop_head_builtin_rules_keeps_body_builtins_and_sqwrl_observers() {
+        let text = format!("{HEAD}Prefix(sqwrl:=<http://sqwrl.stanford.edu/ontologies/built-ins/3.4/sqwrl.owl#>)\n\
+            Ontology(<http://ex.org/o>\nDeclaration(Class(:A))\n\
+            DLSafeRule(Body(ClassAtom(:A Variable(:x)) DataPropertyAtom(:d Variable(:x) Variable(:v)) \
+              BuiltInAtom(<http://www.w3.org/2003/11/swrlb#greaterThan> Variable(:v) \"3\"^^xsd:integer)) \
+              Head(ClassAtom(:A Variable(:x))))\n\
+            DLSafeRule(Body(ClassAtom(:A Variable(:x))) \
+              Head(BuiltInAtom(sqwrl:select Variable(:x))))\n\
+            DLSafeRule(Body(ClassAtom(:A Variable(:x))) \
+              Head(ClassAtom(:A Variable(:x)) BuiltInAtom(<http://www.w3.org/2003/11/swrlb#notEqual> Variable(:x) Variable(:y))))\n)\n");
+        let mut notes = Vec::new();
+        let out = drop_head_builtin_rules(&text, &mut notes).expect("head-builtin rule dropped");
+        assert_eq!(out.matches("DLSafeRule").count(), 2, "{out}");
+        assert!(out.contains("swrlb#greaterThan"), "body builtin must stay: {out}");
+        assert!(out.contains("sqwrl:select"), "SQWRL observer head must stay: {out}");
+        assert!(!out.contains("swrlb#notEqual"), "non-observer head builtin must be dropped: {out}");
+        assert!(notes[0].starts_with("ignored 1 non-DL-safe rule(s)"), "{notes:?}");
+        assert!(drop_head_builtin_rules(&out, &mut notes).is_none());
     }
 }

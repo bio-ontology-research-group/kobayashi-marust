@@ -834,6 +834,11 @@ fn rewrite_source_uncached(
     // (`free_datatypes`). Rules over data values read the asserted values
     // first.
     if super::conformance::tolerate::full_repair() {
+        if let Some(without) =
+            super::conformance::tolerate::drop_head_builtin_rules(&working, &mut notes)
+        {
+            working = Cow::Owned(without);
+        }
         let skip_opt = std::env::var_os(SKIP_OPT_REWRITES_ENV).is_some();
         if !skip_opt {
             if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
@@ -1095,6 +1100,15 @@ pub fn prepare_user_source_for_explain(text: &str) -> Result<ExplainPreparedSour
         {
             working = repaired;
             stripped_annotations = true;
+        }
+    }
+
+    // Drop non-DL-safe head-builtin rules identically to `prepare_user_source`.
+    if super::conformance::tolerate::full_repair() {
+        if let Some(without) =
+            super::conformance::tolerate::drop_head_builtin_rules(&working, &mut notes)
+        {
+            working = without;
         }
     }
 

@@ -359,13 +359,18 @@ struct Cell {
     name: String,
     /// A value of the cell. Every atomic range of the cell's partition in
     /// the group contains either every value of the cell or none, so the
-    /// representative decides the cell's membership (unless `decimal_band` is set).
+    /// representative decides the cell's membership (unless `decimal_band` or
+    /// `lang` is set).
     rep: Val,
     /// For a non-integer decimal-tower open-gap band `(lo, hi)` at tower
     /// `level` (1 = decimal, 2 = rational, 3 = real): membership in any
     /// numeric range of the group is decided directly by `kind_level >= level`
     /// and interval containment `(lo, hi) ⊆ I_range`.
     decimal_band: Option<(u8, Option<Rat>, Option<Rat>)>,
+    /// For a string-language cell: membership in any atomic range of the group
+    /// is decided arithmetically via `subset_of` / `disjoint_from` without
+    /// materializing a witness string (which could have length >= 10^6).
+    lang: Option<std::sync::Arc<strlang::Lang>>,
     /// The cell is a single value (its name is a value concept).
     point: bool,
     /// Number of values (`u128::MAX` = infinite).
@@ -547,8 +552,15 @@ fn string_cells(ranges: &[(&String, &DRange)]) -> Result<Vec<Cell>, &'static str
                 }
             }
         };
-        let rep = string_value(&atom.witness().ok_or(LARGE)?);
-        cells.push(Cell { name, rep, decimal_band: None, point: false, size: atom.size() });
+        let size = atom.size().ok_or(LARGE)?;
+        cells.push(Cell {
+            name,
+            rep: string_value(""),
+            decimal_band: None,
+            lang: Some(atom),
+            point: false,
+            size,
+        });
     }
     Ok(cells)
 }
@@ -676,7 +688,7 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                         return Err(OVERFLOW);
                     }
                     cells.push(Cell { name, rep: Val::Num(Rat::from_int(rep)),
-                        decimal_band: None, point: first.is_some() && first == last, size });
+                        decimal_band: None, lang: None, point: first.is_some() && first == last, size });
                 }
                 below = Some(0);
                 continue;
@@ -714,6 +726,7 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                 name,
                 rep: Val::Num(Rat::from_int(0)),
                 decimal_band: Some((level, lo.copied(), hi.copied())),
+                lang: None,
                 point: false,
                 size: u128::MAX,
             });
@@ -730,7 +743,7 @@ fn decimal_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
         {
             return Err(OVERFLOW);
         }
-        cells.push(Cell { name: point_name, rep: Val::Num(*cut), decimal_band: None, point: true, size: 1 });
+        cells.push(Cell { name: point_name, rep: Val::Num(*cut), decimal_band: None, lang: None, point: true, size: 1 });
         previous = Some(*cut);
     }
     gap(previous.as_ref(), None, &mut cells)?;
@@ -768,6 +781,28 @@ fn gap_in_num_bounds(lo: Option<&Rat>, hi: Option<&Rat>, range: &NumRange) -> Op
 
 /// Membership of a whole cell in an atomic range (see `Cell`).
 fn cell_member(cell: &Cell, range: &DRange) -> Option<bool> {
+    if let Some(atom) = &cell.lang {
+        return match range {
+            DRange::Top => Some(true),
+            DRange::Named(datatype)
+                if datatype.part == Partition::Strings && datatype.kind == "PlainLiteral" =>
+            {
+                Some(true)
+            }
+            DRange::Named(datatype) if datatype.part != Partition::Strings => Some(false),
+            DRange::Num(_) | DRange::Float(_) | DRange::Time(_) => Some(false),
+            _ => {
+                let (r_lang, _) = string_side(range)?;
+                if atom.subset_of(&r_lang) == Some(true) {
+                    Some(true)
+                } else if atom.disjoint_from(&r_lang) == Some(true) {
+                    Some(false)
+                } else {
+                    None
+                }
+            }
+        };
+    }
     match cell.decimal_band {
         None => val_in_range(&cell.rep, range),
         Some((level, lo, hi)) => match range {
@@ -841,7 +876,7 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
             {
                 return Err("an IEEE cell that its facet name does not denote exactly");
             }
-            cells.push(Cell { name, rep, decimal_band: None, point: true, size: 1 });
+            cells.push(Cell { name, rep, decimal_band: None, lang: None, point: true, size: 1 });
         } else {
             let last = FloatRange::unrank((to - 1) as u64, part);
             let datatype = if part == Partition::Float32 { "xsd:float" } else { "xsd:double" };
@@ -855,7 +890,7 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
                 Some(DRange::Float(range)) if range.lo as u128 == from && range.hi as u128 == to - 1 && !range.nan => {}
                 _ => return Err("an IEEE cell that its facet name does not denote exactly"),
             }
-            cells.push(Cell { name, rep: ieee_value(part, first), decimal_band: None, point: false, size: to - from });
+            cells.push(Cell { name, rep: ieee_value(part, first), decimal_band: None, lang: None, point: false, size: to - from });
         }
     }
     if intervals.iter().any(|range| range.nan) {
@@ -870,7 +905,7 @@ fn ieee_cells(part: Partition, members: &[&DRange]) -> Result<Vec<Cell>, &'stati
         if !super::synthesized_name_valid(&name) || !nan_matches {
             return Err("an IEEE cell that its facet name does not denote exactly");
         }
-        cells.push(Cell { name, rep, decimal_band: None, point: true, size: 1 });
+        cells.push(Cell { name, rep, decimal_band: None, lang: None, point: true, size: 1 });
     }
     Ok(cells)
 }
@@ -931,7 +966,7 @@ fn time_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
                         TimeRange { zoned: Axis::none(), local: axis })
                 };
                 denotes(&name, &expected).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&rep, zoned)), decimal_band: None, point: false, size: u128::MAX });
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&rep, zoned)), decimal_band: None, lang: None, point: false, size: u128::MAX });
             }
             let Some(cut) = cut else { break };
             let at = Axis { present: true, min: Some((cut.clone(), true)), max: Some((cut.clone(), true)) };
@@ -939,12 +974,12 @@ fn time_cells(members: &[&DRange]) -> Result<Vec<Cell>, &'static str> {
             if zoned {
                 let name = format!("__dt__c__DatatypeRestriction(xsd:dateTimeStamp xsd:minInclusive {lexical} xsd:maxInclusive {lexical})");
                 denotes(&name, &TimeRange { zoned: at, local: Axis::none() }).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, true)), decimal_band: None, point: false,
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, true)), decimal_band: None, lang: None, point: false,
                     size: time::VALUES_PER_INSTANT });
             } else {
                 let name = format!("__dt__val__{lexical}");
                 denotes(&name, &TimeRange { zoned: Axis::none(), local: at }).then_some(()).ok_or(LEXICAL)?;
-                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, false)), decimal_band: None, point: true, size: 1 });
+                cells.push(Cell { name, rep: Val::DateTime(time::value_at(&cut, false)), decimal_band: None, lang: None, point: true, size: 1 });
             }
             previous = Some(cut);
         }
@@ -1098,6 +1133,17 @@ mod tests {
             .filter_map(|clause| match &clause.body[..] { [crate::frontend::clauses::Atom::Concept(name, _)] => Some(name.clone()), _ => None })
             .collect();
         assert_eq!(covered, [ab, bc, short].into(), "{:?}", vocabulary.extra);
+    }
+
+    #[test]
+    fn million_length_string_cells_need_no_witness_allocation() {
+        let _test_env = crate::test_env::read();
+        let r1 = "__dt__c__DatatypeRestriction(xsd:string xsd:minLength \"1\"^^xsd:integer xsd:maxLength \"1000000\"^^xsd:integer)".to_string();
+        let r2 = "__dt__c__DatatypeRestriction(xsd:string xsd:minLength \"1000001\"^^xsd:integer)".to_string();
+        let r3 = "__dt__c__DatatypeRestriction(xsd:string xsd:minLength \"500000\"^^xsd:integer xsd:maxLength \"1000000\"^^xsd:integer)".to_string();
+        let names: BTreeSet<String> = [r1, r2, r3].into();
+        let vocabulary = expand(&names, None);
+        assert!(vocabulary.undecided.is_empty(), "{:?}", vocabulary.undecided);
     }
 
     #[test]
