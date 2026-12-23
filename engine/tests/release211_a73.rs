@@ -1093,9 +1093,9 @@ Ontology(
     Declaration(Class(:YP))
     Declaration(Class(:Tag))
     Declaration(Class(:Sup))
+    Declaration(Class(:H))
     Declaration(ObjectProperty(:r))
     Declaration(ObjectProperty(:p))
-    Declaration(ObjectProperty(:q))
     Declaration(NamedIndividual(:a))
     SubClassOf(:Y :YP)
     SubClassOf(:Y ObjectSomeValuesFrom(:r ObjectOneOf(:a)))
@@ -1103,7 +1103,7 @@ Ontology(
     SubClassOf(ObjectSomeValuesFrom(:r :Tag) :Sup)
     DLSafeRule(
         Body(ObjectPropertyAtom(:p Variable(<urn:v#x>) Variable(<urn:v#y>)))
-        Head(ObjectPropertyAtom(:q Variable(<urn:v#x>) Variable(<urn:v#y>)))
+        Head(ClassAtom(:H Variable(<urn:v#x>)))
     )
 )"#;
     let out = classify_with_env(
