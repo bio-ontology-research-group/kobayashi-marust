@@ -395,9 +395,21 @@ pub fn race_absorbed_plain(
     absorbed_path: &Path,
     engine_threads: &ThreadBudget,
 ) -> Result<EngineOut, OrchestrateError> {
+    race_absorbed_plain_with_ieee(cfg, ont, absorbed_path, engine_threads, false)
+}
+
+pub fn race_absorbed_plain_with_ieee(
+    cfg: &Config,
+    ont: &Path,
+    absorbed_path: &Path,
+    engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
+) -> Result<EngineOut, OrchestrateError> {
     let skip_plain_probe = std::fs::metadata(absorbed_path).is_ok_and(|m| m.len() > 50_000_000);
     if !skip_plain_probe {
-        if let Some(plain) = frontend_run::run_ofn_plain(cfg, ont, false) {
+        if let Some(plain) =
+            frontend_run::run_ofn_plain_with_ieee(cfg, ont, false, suppress_ieee_thresholds)
+        {
             let threads = engine_threads.get().map(|t| t.to_string());
             let (engine_prog, engine_pre) = cfg.engine_cmd();
             let res = engine_run::run_engine_supervised(
@@ -498,6 +510,7 @@ fn run_elc_portfolio_cb(
     ont: &Path,
     clauses_path: &Path,
     engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
 ) -> Result<EngineOut, OrchestrateError> {
     // The CB arm must run through the SAME absorbed-plain path `cb_stack` uses
     // (an 8s plain probe, then the absorbed set), NOT `run_engine_adaptive` on
@@ -508,7 +521,13 @@ fn run_elc_portfolio_cb(
     // Both paths are the same sound+complete engine on output-preserving clause
     // encodings, so the CB answer is unchanged.
     if cfg.absorb_portfolio && cfg.absorb_on {
-        race_absorbed_plain(cfg, ont, clauses_path, engine_threads)
+        race_absorbed_plain_with_ieee(
+            cfg,
+            ont,
+            clauses_path,
+            engine_threads,
+            suppress_ieee_thresholds,
+        )
     } else {
         let res = engine_run::run_engine_adaptive(cfg, clauses_path, None, engine_threads.get())?;
         if res.code == 4 {
@@ -538,9 +557,16 @@ fn sequential_elc_then_residue(
     ont: &Path,
     clauses_path: &Path,
     engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
 ) -> Result<EngineOut, OrchestrateError> {
     let Some((mut elc, elc_out)) = spawn_elc_cert(cfg, clauses_path, false) else {
-        return run_elc_portfolio_cb(cfg, ont, clauses_path, engine_threads);
+        return run_elc_portfolio_cb(
+            cfg,
+            ont,
+            clauses_path,
+            engine_threads,
+            suppress_ieee_thresholds,
+        );
     };
     let cap_bytes = (cfg.elc_port_mem_gb * (1u64 << 30) as f64) as u64;
     let status = loop {
@@ -623,23 +649,54 @@ fn sequential_elc_then_residue(
     if trace {
         eprintln!("KM_ROUTE_TRACE sequential_elc falling_back=cb");
     }
-    run_elc_portfolio_cb(cfg, ont, clauses_path, engine_threads)
+    run_elc_portfolio_cb(
+        cfg,
+        ont,
+        clauses_path,
+        engine_threads,
+        suppress_ieee_thresholds,
+    )
 }
 
+#[allow(dead_code)]
 pub fn race_adaptive_vs_elc(
     cfg: &Config,
     ont: &Path,
     clauses_path: &Path,
     engine_threads: ThreadBudget,
 ) -> Result<EngineOut, OrchestrateError> {
+    race_adaptive_vs_elc_with_ieee(cfg, ont, clauses_path, engine_threads, false)
+}
+
+pub fn race_adaptive_vs_elc_with_ieee(
+    cfg: &Config,
+    ont: &Path,
+    clauses_path: &Path,
+    engine_threads: ThreadBudget,
+    suppress_ieee_thresholds: bool,
+) -> Result<EngineOut, OrchestrateError> {
     if std::env::var_os("KM_ELC_SEQUENTIAL").is_some() {
-        return sequential_elc_then_residue(cfg, ont, clauses_path, &engine_threads);
+        return sequential_elc_then_residue(
+            cfg,
+            ont,
+            clauses_path,
+            &engine_threads,
+            suppress_ieee_thresholds,
+        );
     }
     let nice_elc = std::fs::metadata(ont).is_ok_and(|m| m.len() < 1_000_000);
     let (mut elc, elc_out) = match spawn_elc_cert(cfg, clauses_path, nice_elc) {
         Some(x) => x,
         // elc could not start: the engine answers alone.
-        None => return run_elc_portfolio_cb(cfg, ont, clauses_path, &engine_threads),
+        None => {
+            return run_elc_portfolio_cb(
+                cfg,
+                ont,
+                clauses_path,
+                &engine_threads,
+                suppress_ieee_thresholds,
+            )
+        }
     };
     let cap_bytes = (cfg.elc_port_mem_gb * (1u64 << 30) as f64) as u64;
 
@@ -658,7 +715,13 @@ pub fn race_adaptive_vs_elc(
         let cb_synth = parent_synth.clone();
         let cb = s.spawn(move || {
             let _synth = crate::frontend::synthetic::enter_exact(cb_synth);
-            let r = run_elc_portfolio_cb(cfg, ont, clauses_path, &cb_budget);
+            let r = run_elc_portfolio_cb(
+                cfg,
+                ont,
+                clauses_path,
+                &cb_budget,
+                suppress_ieee_thresholds,
+            );
             cd.store(true, Ordering::SeqCst);
             cb_event.notify();
             r

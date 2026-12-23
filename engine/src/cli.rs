@@ -123,6 +123,8 @@ struct OfnMeta {
     route_approximations: std::collections::BTreeMap<String, u64>,
     #[serde(skip_serializing_if = "is_false")]
     one_sorted_data_successors: bool,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    ieee_thresholds_intervals: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     rbox: Vec<Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -145,6 +147,10 @@ struct OfnMeta {
 
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+fn is_zero_usize(value: &usize) -> bool {
+    *value == 0
 }
 
 /// Serialized with [`crate::json_io::write_clause_led_json`]: `clauses` is
@@ -362,6 +368,7 @@ pub fn run_ofn(args: &[String]) {
             dropped_source_axioms: result.dropped_source_axioms,
             route_approximations: result.route_approximations,
             one_sorted_data_successors: result.one_sorted_data_successors,
+            ieee_thresholds_intervals: result.ieee_thresholds_intervals,
             rbox: if export_active {
                 result.rbox.clone()
             } else {

@@ -338,6 +338,32 @@ fn direct_float_range(concept: &Concept, part: Partition) -> Option<FloatRange> 
     }
 }
 
+/// Maximum number of unique IEEE facet intervals for which CB-only / CB-fallback
+/// execution prefers the base cell-partition encoding over monotone upper
+/// thresholds (`T_a ⊓ ¬T_b`). For small interval counts, threshold negation
+/// turns Horn cardinality/universal axioms into multi-literal disjunctions in
+/// CB saturation, whereas base cell encoding stays compact (`<< MAX_CELLS`)
+/// and negation-free.
+pub(crate) const CB_BASE_MAX_INTERVALS: usize = 32;
+
+std::thread_local! {
+    static SUPPRESS_IEEE_THRESHOLDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with IEEE monotone threshold rewriting disabled on the current
+/// thread only (without mutating process environment variables).
+pub(crate) fn with_ieee_thresholds_disabled<R>(f: impl FnOnce() -> R) -> R {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            SUPPRESS_IEEE_THRESHOLDS.with(|flag| flag.set(self.0));
+        }
+    }
+    let prev = SUPPRESS_IEEE_THRESHOLDS.with(|flag| flag.replace(true));
+    let _reset = Reset(prev);
+    f()
+}
+
 /// Plan for rewriting one IEEE width `part` into monotone upper thresholds.
 struct WidthPlan {
     part: Partition,
@@ -346,6 +372,7 @@ struct WidthPlan {
     names: Vec<String>,
     nan_name: String,
     functional_roles: BTreeSet<String>,
+    unique_intervals: usize,
 }
 
 #[inline]
@@ -690,31 +717,43 @@ fn build_width_plan(
         names,
         nan_name,
         functional_roles: functional_roles.clone(),
+        unique_intervals: unique.len(),
     })
 }
 
 /// Rewrite IEEE float/double facet intervals in `ontology` into monotone upper
 /// thresholds `T_a ⊓ ¬T_b` whenever the width has multiple / bounded intervals
-/// that would otherwise expand into disjoint rank cells.
-pub(crate) fn rewrite_ontology(ontology: &mut Ontology) {
-    if std::env::var_os("KM_NO_IEEE_THRESHOLDS").is_some()
+/// (and at least `min_intervals` unique facet intervals) that would otherwise
+/// expand into disjoint rank cells. Returns the total number of rewritten
+/// unique IEEE facet intervals across all rewritten widths (`0` if skipped).
+pub(crate) fn rewrite_ontology_with_min_intervals(
+    ontology: &mut Ontology,
+    min_intervals: usize,
+) -> usize {
+    if SUPPRESS_IEEE_THRESHOLDS.with(|flag| flag.get())
+        || std::env::var_os("KM_NO_IEEE_THRESHOLDS").is_some()
         || ontology.datatype_rules().next().is_some()
     {
-        return;
+        return 0;
     }
     let functional_roles = functional_roles_closed(ontology);
     let mut plans = Vec::new();
     for part in [Partition::Float32, Partition::Float64] {
         if let Some(plan) = build_width_plan(ontology, part, &functional_roles) {
-            plans.push(plan);
+            if plan.unique_intervals >= min_intervals {
+                plans.push(plan);
+            }
         }
     }
     if plans.is_empty() {
-        return;
+        return 0;
     }
+    let total_intervals: usize = plans.iter().map(|plan| plan.unique_intervals).sum();
     for plan in plans {
         ontology.map_axioms(|ax, out| match ax {
-            Axiom::SubClassOf(Concept::Top, Concept::Forall(Role::Name(role), filler)) => {
+            Axiom::SubClassOf(Concept::Top, Concept::Forall(Role::Name(role), filler))
+                if is_data_name(filler) =>
+            {
                 let rewritten = plan.rewrite_concept(filler);
                 if let Concept::And(conjuncts) = rewritten {
                     // Split `⊤ ⊑ ∀p.(T_a ⊓ ¬T_b)` into `⊤ ⊑ ∀p.T_a` and
@@ -756,6 +795,14 @@ pub(crate) fn rewrite_ontology(ontology: &mut Ontology) {
             other => out.push(other.clone()),
         });
     }
+    total_intervals
+}
+
+/// Rewrite IEEE float/double facet intervals in `ontology` into monotone upper
+/// thresholds `T_a ⊓ ¬T_b` whenever the width has multiple / bounded intervals
+/// that would otherwise expand into disjoint rank cells.
+pub(crate) fn rewrite_ontology(ontology: &mut Ontology) -> usize {
+    rewrite_ontology_with_min_intervals(ontology, 0)
 }
 
 /// Detected monotone upper-threshold chain for one IEEE width `part` in a
@@ -1289,6 +1336,70 @@ mod tests {
             find_rhs("ObjAtMost"),
             &Concept::AtMost(1, Role::Name("r".into()), Box::new(Concept::Top)),
             "ObjectMaxCardinality must remain AtMost(1, r, Top)"
+        );
+    }
+
+    #[test]
+    fn rewrite_ontology_respects_min_intervals_thread_suppression_and_object_top_forall() {
+        let _test_env = crate::test_env::read();
+        let make_ont = || {
+            let mut ont = Ontology::new();
+            let r1 = Concept::Name(
+                "__dt__c__DatatypeRestriction(xsd:float xsd:minInclusive \"1.0\"^^xsd:float xsd:maxInclusive \"2.0\"^^xsd:float)"
+                    .into(),
+            );
+            let r2 = Concept::Name(
+                "__dt__c__DatatypeRestriction(xsd:float xsd:minInclusive \"3.0\"^^xsd:float xsd:maxInclusive \"4.0\"^^xsd:float)"
+                    .into(),
+            );
+            ont.add(Axiom::SubClassOf(
+                Concept::Name("S1".into()),
+                Concept::Exists(Role::Name("p".into()), Box::new(r1)),
+            ));
+            ont.add(Axiom::SubClassOf(
+                Concept::Name("S2".into()),
+                Concept::Exists(Role::Name("p".into()), Box::new(r2)),
+            ));
+            // Non-data universal range `⊤ ⊑ ∀r.(A ⊓ ¬∃p.empty)` where `r` is an
+            // object role must not be routed through `data_all` or dropped.
+            let empty_r = Concept::Name(
+                "__dt__c__DatatypeRestriction(xsd:float xsd:minExclusive \"2.0\"^^xsd:float xsd:maxExclusive \"1.0\"^^xsd:float)"
+                    .into(),
+            );
+            let obj_filler = Concept::And(BTreeSet::from([
+                Concept::Name("A".into()),
+                Concept::Not(Box::new(Concept::Exists(
+                    Role::Name("p".into()),
+                    Box::new(empty_r),
+                ))),
+            ]));
+            ont.add(Axiom::SubClassOf(
+                Concept::Top,
+                Concept::Forall(Role::Name("r".into()), Box::new(obj_filler)),
+            ));
+            ont
+        };
+
+        let mut ont_suppressed = make_ont();
+        let n_sup = with_ieee_thresholds_disabled(|| rewrite_ontology(&mut ont_suppressed));
+        assert_eq!(n_sup, 0, "thread-local suppression must skip rewriting");
+
+        let mut ont_min = make_ont();
+        let n_min = rewrite_ontology_with_min_intervals(&mut ont_min, CB_BASE_MAX_INTERVALS + 1);
+        assert_eq!(n_min, 0, "min_intervals above unique count must skip rewriting");
+
+        let mut ont_rw = make_ont();
+        let n_rw = rewrite_ontology(&mut ont_rw);
+        assert_eq!(n_rw, 2, "expected 2 unique float intervals rewritten");
+        let kept_obj_forall = ont_rw.tbox().any(|ax| {
+            matches!(
+                ax,
+                Axiom::SubClassOf(Concept::Top, Concept::Forall(Role::Name(r), _)) if r == "r"
+            )
+        });
+        assert!(
+            kept_obj_forall,
+            "object-role `Top ⊑ ∀r.(...)` must be preserved without data_all splitting"
         );
     }
 }

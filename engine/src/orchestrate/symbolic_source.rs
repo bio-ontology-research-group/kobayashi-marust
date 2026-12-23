@@ -87,6 +87,7 @@ pub(super) fn classify_text(text: String) -> Result<ClassificationEvidence, Orch
             dropped_source_axioms: source.dropped_source_axioms.clone(),
             route_approximations: source.route_approximations.clone(),
             one_sorted_data_successors: source.one_sorted_data_successors,
+            ieee_thresholds_intervals: source.ieee_thresholds_intervals,
             rbox: source.rbox.clone(),
             data_roles: source.data_roles.clone(),
             nominal_abox: source.nominal_abox.clone(),

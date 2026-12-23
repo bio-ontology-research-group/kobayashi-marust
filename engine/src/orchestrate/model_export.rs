@@ -2123,6 +2123,7 @@ fn parse_for_export(
         dropped_source_axioms: result.dropped_source_axioms,
         route_approximations: result.route_approximations,
         one_sorted_data_successors: result.one_sorted_data_successors,
+        ieee_thresholds_intervals: result.ieee_thresholds_intervals,
         rbox: result.rbox.clone(),
         data_roles: result.data_roles.clone(),
         nominal_abox: result.nominal_abox.clone(),

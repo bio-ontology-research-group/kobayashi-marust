@@ -1164,3 +1164,149 @@ Ontology(<http://example.org/a103f/o08165_asserted>
         );
     }
 }
+
+#[test]
+fn ieee_thresholds_cb_fallback_keeps_base_encoding_fast_and_exact() {
+    // Reproduces a102 Finding 1 (`f16_0261` 125x-163x slowdown, `f16_0084` 12x
+    // slowdown): when `ht_bridge` defers a small mixed SROIQ(D) ontology, the
+    // CB fallback must use the negation-free base cell-partition encoding
+    // instead of negated monotone thresholds (`T_a ⊓ ¬T_b`), matching base
+    // answers exactly and completing well under 5 s.
+    let f16_0261 = r#"Prefix(:=<http://example.org/a102#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+
+Ontology(<http://example.org/a102/f16_261>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a3))
+  Declaration(NamedIndividual(:a4))
+  FunctionalDataProperty(:p)
+  InverseObjectProperties(:r :s)
+  DisjointDataProperties(:p :q)
+  DataPropertyRange(:p xsd:double)
+  DifferentIndividuals(:a3 :a1 :a0)
+  SubClassOf(:C0 ObjectUnionOf(DataSomeValuesFrom(:p DatatypeRestriction(xsd:double xsd:minExclusive "2.0"^^xsd:double xsd:maxInclusive "3.0"^^xsd:double)) ObjectUnionOf(:C3 :C1)))
+  SubClassOf(:C1 DataMaxCardinality(1 :q DatatypeRestriction(xsd:double xsd:minInclusive "-2.0"^^xsd:double xsd:maxInclusive "5.0"^^xsd:double)))
+  SubClassOf(:C2 ObjectSomeValuesFrom(:r DataSomeValuesFrom(:q DatatypeRestriction(xsd:double xsd:minExclusive "-0.0"^^xsd:double xsd:maxInclusive "2.0"^^xsd:double))))
+  DisjointClasses(:C3 ObjectComplementOf(ObjectOneOf(:a2)))
+  DisjointClasses(:C4 :C3)
+  DisjointClasses(:C5 DataMaxCardinality(0 :q DatatypeRestriction(xsd:double xsd:minExclusive "-2.0"^^xsd:double xsd:maxExclusive "1.00000000000000022e+00"^^xsd:double)))
+  DataPropertyAssertion(:q :a0 "0.0"^^xsd:double)
+  NegativeDataPropertyAssertion(:p :a1 "5.0"^^xsd:double)
+  ObjectPropertyAssertion(:s :a1 :a0)
+  DataPropertyAssertion(:q :a2 "-2.0"^^xsd:double)
+  NegativeDataPropertyAssertion(:q :a2 "3.0"^^xsd:double)
+  ObjectPropertyAssertion(:r :a2 :a3)
+  ClassAssertion(DataHasValue(:q "-0.0"^^xsd:double) :a2)
+)
+"#;
+
+    let f16_0084 = r#"Prefix(:=<http://example.org/a102#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+
+Ontology(<http://example.org/a102/f16_84>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(DataProperty(:p))
+  Declaration(DataProperty(:q))
+  Declaration(ObjectProperty(:r))
+  Declaration(ObjectProperty(:s))
+  Declaration(NamedIndividual(:a0))
+  Declaration(NamedIndividual(:a1))
+  Declaration(NamedIndividual(:a2))
+  Declaration(NamedIndividual(:a3))
+  Declaration(NamedIndividual(:a4))
+  FunctionalObjectProperty(:r)
+  DisjointDataProperties(:p :q)
+  DifferentIndividuals(:a3 :a0)
+  SubClassOf(DataHasValue(:p "0.0"^^xsd:float) DataAllValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "-2.0"^^xsd:float xsd:maxExclusive "1.000000119e+00"^^xsd:float)))
+  DisjointClasses(:C1 DataHasValue(:q "1.000000119e+00"^^xsd:float))
+  DisjointClasses(:C2 DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "1.0"^^xsd:float xsd:maxInclusive "1.000000119e+00"^^xsd:float)))
+  EquivalentClasses(:C3 ObjectComplementOf(DataHasValue(:q "0.0"^^xsd:float)))
+  SubClassOf(:C4 ObjectUnionOf(DataAllValuesFrom(:q DatatypeRestriction(xsd:float xsd:minInclusive "-0.0"^^xsd:float xsd:maxExclusive "0.0"^^xsd:float)) ObjectIntersectionOf(ObjectOneOf(:a1) ObjectOneOf(:a2))))
+  DisjointClasses(:C5 DataAllValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "-0.0"^^xsd:float xsd:maxExclusive "2.0"^^xsd:float)))
+  SubClassOf(DataMaxCardinality(1 :q DatatypeRestriction(xsd:float xsd:minInclusive "-0.0"^^xsd:float xsd:maxExclusive "3.0"^^xsd:float)) ObjectIntersectionOf(ObjectHasValue(:s :a2) ObjectSomeValuesFrom(:s :C2)))
+  EquivalentClasses(:C1 DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "-0.0"^^xsd:float xsd:maxInclusive "1.000000119e+00"^^xsd:float)))
+  DataPropertyAssertion(:q :a1 "-2.0"^^xsd:float)
+  ClassAssertion(ObjectUnionOf(ObjectOneOf(:a2) :C0) :a1)
+  DataPropertyAssertion(:p :a2 "-2.0"^^xsd:float)
+  ObjectPropertyAssertion(:r :a2 :a1)
+  ClassAssertion(DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "-2.0"^^xsd:float xsd:maxInclusive "3.0"^^xsd:float)) :a2)
+)
+"#;
+
+    for (name, ofn) in [("f16_0261", f16_0261), ("f16_0084", f16_0084)] {
+        let base_out = run_km(
+            &format!("{name}_no_thresh"),
+            ofn,
+            &[],
+            &[("KM_NO_IEEE_THRESHOLDS", "1"), ("KM_THREADS", "1")],
+        );
+        let base_ans = parse_ans(&base_out, &format!("{name}_no_thresh"));
+        for (tag, env) in [
+            ("auto", &[("KM_THREADS", "1")][..]),
+            (
+                "certified_nominals",
+                &[("KM_ROUTE", "certified_nominals"), ("KM_THREADS", "1")][..],
+            ),
+            ("nominals", &[("KM_ROUTE", "nominals"), ("KM_THREADS", "1")][..]),
+        ] {
+            let t0 = std::time::Instant::now();
+            let out = run_km(&format!("{name}_{tag}"), ofn, &[], env);
+            let elapsed = t0.elapsed().as_secs_f64();
+            let ans = parse_ans(&out, &format!("{name}_{tag}"));
+            assert_eq!(ans, base_ans, "{name}_{tag} disagreed with base encoding");
+            // In release builds both finish in < 2s (vs 18-46s with negated thresholds).
+            #[cfg(not(debug_assertions))]
+            assert!(
+                elapsed < 8.0,
+                "{name}_{tag} regressed to {elapsed:.2}s (expected base-encoding speed)"
+            );
+            let _ = elapsed;
+        }
+    }
+
+    // Nominal-free multi-interval float ontology: pure-CB route (`cb_plain1`)
+    // keeps base encoding for <= CB_BASE_MAX_INTERVALS while `ht_bridge` keeps
+    // monotone thresholds; both must agree identically.
+    let small_tbox = wrap(
+        r#"
+  FunctionalDataProperty(:p)
+  DataPropertyRange(:p xsd:float)
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minInclusive "1.0"^^xsd:float xsd:maxInclusive "3.0"^^xsd:float)))
+  SubClassOf(:B DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minInclusive "2.0"^^xsd:float xsd:maxInclusive "4.0"^^xsd:float)))
+  EquivalentClasses(:C DataSomeValuesFrom(:p DatatypeRestriction(xsd:float xsd:minInclusive "1.0"^^xsd:float xsd:maxInclusive "5.0"^^xsd:float)))
+  SubClassOf(:D ObjectIntersectionOf(:A DataAllValuesFrom(:p DatatypeRestriction(xsd:float xsd:minExclusive "3.0"^^xsd:float xsd:maxInclusive "4.0"^^xsd:float))))
+"#,
+    );
+    let out_ht = run_km("ieee_small_ht", &small_tbox, &[], &[("KM_ROUTE", "ht_bridge")]);
+    let out_cb = run_km("ieee_small_cb", &small_tbox, &[], &[("KM_ROUTE", "cb_plain1")]);
+    let out_auto = run_km("ieee_small_auto", &small_tbox, &[], &[]);
+    let ans_ht = parse_ans(&out_ht, "ieee_small_ht");
+    let ans_cb = parse_ans(&out_cb, "ieee_small_cb");
+    let ans_auto = parse_ans(&out_auto, "ieee_small_auto");
+    assert_eq!(ans_ht, ans_cb, "ht_bridge vs cb_plain1 mismatch");
+    assert_eq!(ans_ht, ans_auto, "ht_bridge vs auto mismatch");
+    assert!(ans_ht.0 && ans_ht.1.contains(":D") && ans_ht.2.contains(&(":A".into(), ":C".into())));
+}
