@@ -348,6 +348,11 @@ struct WidthPlan {
     functional_roles: BTreeSet<String>,
 }
 
+#[inline]
+fn is_data_name(concept: &Concept) -> bool {
+    matches!(concept, Concept::Name(name) if name.starts_with("__dt__"))
+}
+
 impl WidthPlan {
     fn encode_range(&self, r: &FloatRange) -> Concept {
         if r.empty() {
@@ -470,7 +475,7 @@ impl WidthPlan {
             Concept::Or(items) => mk_or(items.iter().map(|c| self.rewrite_concept(c))),
             Concept::Exists(role, filler) => {
                 let rewritten = self.rewrite_concept(filler);
-                if rewritten != **filler {
+                if rewritten != **filler && is_data_name(filler) {
                     data_some(role.clone(), rewritten)
                 } else {
                     Concept::Exists(role.clone(), Box::new(rewritten))
@@ -478,7 +483,7 @@ impl WidthPlan {
             }
             Concept::Forall(role, filler) => {
                 let rewritten = self.rewrite_concept(filler);
-                if rewritten != **filler {
+                if rewritten != **filler && is_data_name(filler) {
                     data_all(role.clone(), rewritten)
                 } else {
                     Concept::Forall(role.clone(), Box::new(rewritten))
@@ -486,7 +491,7 @@ impl WidthPlan {
             }
             Concept::AtLeast(n, role, filler) => {
                 let rewritten = self.rewrite_concept(filler);
-                if rewritten != **filler {
+                if rewritten != **filler && is_data_name(filler) {
                     data_at_least(*n, role.clone(), rewritten)
                 } else {
                     Concept::AtLeast(*n, role.clone(), Box::new(rewritten))
@@ -494,7 +499,7 @@ impl WidthPlan {
             }
             Concept::AtMost(n, role, filler) => {
                 let rewritten = self.rewrite_concept(filler);
-                if rewritten != **filler {
+                if rewritten != **filler && is_data_name(filler) {
                     data_at_most(*n, role.clone(), rewritten)
                 } else {
                     Concept::AtMost(*n, role.clone(), Box::new(rewritten))
@@ -1198,6 +1203,92 @@ mod tests {
         assert_eq!(
             bridge_ieee_chain_realizable(&ranges, &inc, &[], 1, &[gap_cover]),
             Some(false)
+        );
+    }
+
+    #[test]
+    fn rewrite_concept_preserves_object_quantifiers_when_nested_float_folds_to_top() {
+        let _test_env = crate::test_env::read();
+        // Two bounded xsd:float intervals trigger WidthPlan on Float32.
+        // The nested `Not(Exists(p, empty_float_range))` simplifies to `Top`
+        // inside object quantifiers over `:r`. Without the `is_data_name(filler)`
+        // guard, `data_some(:r, Top)` would turn `Exists(:r, ...)` into
+        // `AtLeast(1, :r, Top)`, violating the OWL 2 DL AST invariant when `:r`
+        // is a non-simple (transitive/chain) object property.
+        let mut ont = Ontology::new();
+        ont.add(Axiom::TransitiveRole("r".into()));
+        let r1 = Concept::Name(
+            "__dt__c__DatatypeRestriction(xsd:float xsd:minInclusive \"1.0\"^^xsd:float xsd:maxInclusive \"2.0\"^^xsd:float)"
+                .into(),
+        );
+        let r2 = Concept::Name(
+            "__dt__c__DatatypeRestriction(xsd:float xsd:minInclusive \"3.0\"^^xsd:float xsd:maxInclusive \"4.0\"^^xsd:float)"
+                .into(),
+        );
+        // Empty float range `(> 2.0, < 1.0)` rewrites to `Bottom`, so
+        // `data_some(:p, Bottom)` -> `Bottom`, and `Not(Bottom)` -> `Top`.
+        let empty_r = Concept::Name(
+            "__dt__c__DatatypeRestriction(xsd:float xsd:minExclusive \"2.0\"^^xsd:float xsd:maxExclusive \"1.0\"^^xsd:float)"
+                .into(),
+        );
+        let folds_to_top = Concept::Not(Box::new(Concept::Exists(
+            Role::Name("p".into()),
+            Box::new(empty_r.clone()),
+        )));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("S1".into()),
+            Concept::Exists(Role::Name("p".into()), Box::new(r1)),
+        ));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("S2".into()),
+            Concept::Exists(Role::Name("p".into()), Box::new(r2)),
+        ));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("ObjExists".into()),
+            Concept::Exists(Role::Name("r".into()), Box::new(folds_to_top.clone())),
+        ));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("ObjForall".into()),
+            Concept::Forall(Role::Name("r".into()), Box::new(folds_to_top.clone())),
+        ));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("ObjAtLeast".into()),
+            Concept::AtLeast(1, Role::Name("r".into()), Box::new(folds_to_top.clone())),
+        ));
+        ont.add(Axiom::SubClassOf(
+            Concept::Name("ObjAtMost".into()),
+            Concept::AtMost(1, Role::Name("r".into()), Box::new(folds_to_top)),
+        ));
+
+        rewrite_ontology(&mut ont);
+
+        let find_rhs = |lhs_name: &str| -> &Concept {
+            ont.tbox()
+                .find_map(|ax| match ax {
+                    Axiom::SubClassOf(Concept::Name(n), rhs) if n == lhs_name => Some(rhs),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing axiom for {lhs_name}"))
+        };
+        assert_eq!(
+            find_rhs("ObjExists"),
+            &Concept::Exists(Role::Name("r".into()), Box::new(Concept::Top)),
+            "ObjectSomeValuesFrom must NOT be converted into AtLeast(1, r, Top)"
+        );
+        assert_eq!(
+            find_rhs("ObjForall"),
+            &Concept::Forall(Role::Name("r".into()), Box::new(Concept::Top)),
+            "ObjectAllValuesFrom must remain Forall(r, Top)"
+        );
+        assert_eq!(
+            find_rhs("ObjAtLeast"),
+            &Concept::AtLeast(1, Role::Name("r".into()), Box::new(Concept::Top)),
+            "ObjectMinCardinality must remain AtLeast(1, r, Top)"
+        );
+        assert_eq!(
+            find_rhs("ObjAtMost"),
+            &Concept::AtMost(1, Role::Name("r".into()), Box::new(Concept::Top)),
+            "ObjectMaxCardinality must remain AtMost(1, r, Top)"
         );
     }
 }
