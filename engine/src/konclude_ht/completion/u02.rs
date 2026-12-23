@@ -1785,7 +1785,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         self.process_rule_to_task_processing_verification_count = 80;
         self.remain_process_rule_to_task_processing_verification =
             self.process_rule_to_task_processing_verification_count;
-        let branch_yield_enabled = std::env::var_os("KM_HT_NO_BRANCH_YIELD").is_none();
         let cache_task_slicing = calc_alg_context
             .base
             .used_sat_exp_cache_handler_state
@@ -1851,7 +1850,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 if calc_alg_context.has_pending_signal() {
                     return false;
                 }
-                let mut yielded_on_branch = false;
                 while continue_processing_individual {
                     drive_iters += 1;
                     drive_progress!();
@@ -1871,7 +1869,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
                     self.current_rec_proc_depth = 0;
                     self.applied_total_rule_count += 1;
-                    let branch_depth_before = self.or_branch_stack.len();
 
                     // tableauRuleProcessing → tableauRuleChoice → apply_*_rule engine.
                     continue_processing_individual = self.tableau_rule_processing(
@@ -1886,30 +1883,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
 
                     if continue_processing_individual {
-                        if branch_yield_enabled
-                            && !self.defer_or_branching
-                            && self.or_branch_stack.len() > branch_depth_before
-                        {
-                            // Match Konclude's task-fork stop after opening a
-                            // non-deterministic branch: yield out of the current
-                            // node's min_priority=0.0 loop so
-                            // `take_next_process_individual` drains all
-                            // deterministic consequences (including newly created
-                            // successors) before opening another branch.
-                            calc_alg_context
-                                .base
-                                .set_current_individual_node(NodeId::NONE);
-                            let live_node =
-                                self.get_up_to_date_individual(indi_proc_node, calc_alg_context);
-                            if live_node.is_some() {
-                                self.add_individual_to_processing_queue(live_node, calc_alg_context);
-                                if calc_alg_context.has_pending_signal() {
-                                    return false;
-                                }
-                            }
-                            yielded_on_branch = true;
-                            break;
-                        }
                         continue_processing_individual =
                             self.continue_individual_processing(indi_proc_node, calc_alg_context);
                         if calc_alg_context.has_pending_signal() {
@@ -1948,11 +1921,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 }
 
-                if !yielded_on_branch {
-                    self.individual_node_conclusion(indi_proc_node, calc_alg_context);
-                    if calc_alg_context.has_pending_signal() {
-                        return false;
-                    }
+                self.individual_node_conclusion(indi_proc_node, calc_alg_context);
+                if calc_alg_context.has_pending_signal() {
+                    return false;
                 }
             }
             // Eagerly merge duplicate carriers of any value-singleton concept

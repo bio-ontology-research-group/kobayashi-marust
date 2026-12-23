@@ -194,6 +194,7 @@ fn side_hash(input: &crate::json_io::JInput) -> u64 {
         cardinalities,
         definers,
         source_axioms,
+        source_axioms_complete,
         nominal_abox,
         rules,
         data_roles,
@@ -202,7 +203,7 @@ fn side_hash(input: &crate::json_io::JInput) -> u64 {
     let mut w = HashWriter(std::collections::hash_map::DefaultHasher::new());
     let _ = serde_json::to_writer(
         &mut w,
-        &(cb_typed_source, rbox, cardinalities, definers, source_axioms, nominal_abox, rules, data_roles, cbalg_source),
+        &(cb_typed_source, rbox, cardinalities, definers, source_axioms, source_axioms_complete, nominal_abox, rules, data_roles, cbalg_source),
     );
     w.0.finish()
 }
@@ -786,6 +787,7 @@ fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
         cardinalities: result.cardinalities,
         definers: result.definers,
         source_axioms: result.source_axioms,
+        source_axioms_complete: result.source_axioms_complete,
         nominal_abox: result.nominal_abox,
         rules: result.rules,
         data_roles: result.data_roles,
@@ -2225,6 +2227,7 @@ mod tests {
             cardinalities: Vec::new(),
             definers: Vec::new(),
             source_axioms: Vec::new(),
+            source_axioms_complete: false,
             nominal_abox: Default::default(),
             rules: Vec::new(),
             data_roles: Vec::new(),

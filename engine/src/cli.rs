@@ -98,6 +98,8 @@ struct OfnOutput {
     definers: Vec<crate::json_io::DefinerMeta>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    #[serde(skip_serializing_if = "is_false")]
+    source_axioms_complete: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     rules: Vec<crate::json_io::JRule>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -159,6 +161,8 @@ struct OfnClausesOnly {
     definers: Vec<crate::json_io::DefinerMeta>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    #[serde(skip_serializing_if = "is_false")]
+    source_axioms_complete: bool,
     #[serde(skip_serializing_if = "crate::json_io::NominalAboxMeta::is_empty")]
     nominal_abox: crate::json_io::NominalAboxMeta,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -409,6 +413,7 @@ pub fn run_ofn(args: &[String]) {
             cardinalities: result.cardinalities,
             definers: result.definers,
             source_axioms: result.source_axioms,
+            source_axioms_complete: result.source_axioms_complete,
             nominal_abox: result.nominal_abox,
             rules: result.rules,
             data_roles: result.data_roles,
@@ -432,6 +437,7 @@ pub fn run_ofn(args: &[String]) {
             cardinalities: result.cardinalities,
             definers: result.definers,
             source_axioms: result.source_axioms,
+            source_axioms_complete: result.source_axioms_complete,
             rules: result.rules,
             data_roles: result.data_roles,
         };

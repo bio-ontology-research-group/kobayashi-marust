@@ -883,6 +883,11 @@ pub struct TInput {
     /// matching Konclude's preprocessing boundary.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    /// True iff `source_axioms` captured the complete normalized TBox partition
+    /// from a `KM_TRIGGER_ABSORB=1` frontend pass, even when `source_axioms` is
+    /// legitimately empty (zero TBox axioms).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub source_axioms_complete: bool,
     /// Source data properties (role ids), present only when the source also
     /// has individuals or nominals (`FrontendResult::data_roles`). Data
     /// successors share the completion graph with objects, so a role listed
@@ -3724,6 +3729,16 @@ pub fn validate_symbolic_cardinality_handoff(
 
 /// Checked conversion for symbolic normalization; certified publication must
 /// still validate the source and execution evidence independently.
+impl TInput {
+    /// True when the native bridge has the complete normalized source TBox
+    /// (either via an explicit frontend completeness flag or non-empty
+    /// `source_axioms` in legacy fixtures). Never infer completeness on an
+    /// empty `source_axioms` vector without `source_axioms_complete`.
+    pub fn has_complete_source_axioms(&self) -> bool {
+        self.source_axioms_complete || !self.source_axioms.is_empty()
+    }
+}
+
 pub fn convert_symbolic_cardinality(
     clauses: &[JClause],
     rbox: Option<&[Vec<String>]>,
@@ -3827,6 +3842,7 @@ pub fn convert_symbolic_source(
     }
     let mut input = convert(clauses, rbox, named, &hooks.cardinalities,
         &hooks.definers, &hooks.source_axioms, false, &[], false);
+    input.source_axioms_complete = hooks.source_axioms_complete || !hooks.source_axioms.is_empty();
     // Symbolic-only names need not occur in ordinary clauses. Preserve their
     // identity without changing any existing numeric index.
     let (concepts, roles) = symbolic_source_names(hooks);
@@ -5488,6 +5504,7 @@ fn convert_with_rule_abox(
         role_ranges,
         definers: definers.to_vec(),
         source_axioms: source_axioms.to_vec(),
+        source_axioms_complete: !source_axioms.is_empty(),
         data_roles: Vec::new(),
     }
 }

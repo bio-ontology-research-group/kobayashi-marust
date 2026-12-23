@@ -282,6 +282,8 @@ pub struct JInput {
     pub definers: Vec<DefinerMeta>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub source_axioms: Vec<SourceAxiomMeta>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub source_axioms_complete: bool,
     #[serde(default, skip_serializing_if = "NominalAboxMeta::is_empty")]
     pub nominal_abox: NominalAboxMeta,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -612,6 +614,12 @@ pub fn write_clause_led_json<W: Write, T: Serialize>(
     }
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+fn ref_bool_is_false(value: &&bool) -> bool {
+    !**value
+}
 fn ref_vec_is_empty<T>(value: &&Vec<T>) -> bool {
     value.is_empty()
 }
@@ -636,6 +644,8 @@ struct JInputRest<'a> {
     definers: &'a Vec<DefinerMeta>,
     #[serde(skip_serializing_if = "ref_vec_is_empty")]
     source_axioms: &'a Vec<SourceAxiomMeta>,
+    #[serde(skip_serializing_if = "ref_bool_is_false")]
+    source_axioms_complete: &'a bool,
     #[serde(skip_serializing_if = "ref_nominal_abox_is_empty")]
     nominal_abox: &'a NominalAboxMeta,
     #[serde(skip_serializing_if = "ref_vec_is_empty")]
@@ -654,6 +664,7 @@ pub fn write_jinput_json<W: Write>(writer: &mut W, input: &JInput) -> io::Result
         cardinalities: &input.cardinalities,
         definers: &input.definers,
         source_axioms: &input.source_axioms,
+        source_axioms_complete: &input.source_axioms_complete,
         nominal_abox: &input.nominal_abox,
         rules: &input.rules,
         data_roles: &input.data_roles,
@@ -1039,7 +1050,9 @@ mod fast_clause_json_tests {
             let tail = serde_json::to_vec(&JInputRest {
                 cb_typed_source: &input.cb_typed_source, rbox: &input.rbox,
                 cardinalities: &input.cardinalities, definers: &input.definers,
-                source_axioms: &input.source_axioms, nominal_abox: &input.nominal_abox,
+                source_axioms: &input.source_axioms,
+                source_axioms_complete: &input.source_axioms_complete,
+                nominal_abox: &input.nominal_abox,
                 rules: &input.rules, data_roles: &input.data_roles,
                 cbalg_source: &input.cbalg_source }).unwrap();
             let tail_s = started.elapsed().as_secs_f64();
@@ -1058,6 +1071,7 @@ mod fast_clause_json_tests {
             cardinalities: vec![],
             definers: vec![],
             source_axioms: vec![],
+            source_axioms_complete: false,
             nominal_abox: NominalAboxMeta::default(),
             rules: vec![],
             data_roles: vec![],

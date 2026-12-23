@@ -2140,6 +2140,7 @@ fn parse_for_export(
         cardinalities: result.cardinalities,
         definers: result.definers,
         source_axioms: result.source_axioms,
+        source_axioms_complete: result.source_axioms_complete,
         nominal_abox: result.nominal_abox,
         rules: result.rules,
         data_roles: result.data_roles,

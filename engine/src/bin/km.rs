@@ -716,6 +716,8 @@ fn cb_to_ht_cmd() {
         #[serde(default)]
         source_axioms: Vec<kobayashi_marust::json_io::SourceAxiomMeta>,
         #[serde(default)]
+        source_axioms_complete: bool,
+        #[serde(default)]
         nominal_abox: kobayashi_marust::json_io::NominalAboxMeta,
         #[serde(default)]
         rules: Vec<kobayashi_marust::json_io::JRule>,
@@ -754,6 +756,7 @@ fn cb_to_ht_cmd() {
         std::env::var_os("KM_NO_HT_RULES").is_none(),
         &input.synthetic_individuals,
     );
+    tin.source_axioms_complete = input.source_axioms_complete || !tin.source_axioms.is_empty();
     orchestrate::cb_to_ht::install_nominal_abox(&mut tin, &input.nominal_abox);
     let stdout = std::io::stdout();
     if let Err(e) = serde_json::to_writer(stdout.lock(), &tin) {

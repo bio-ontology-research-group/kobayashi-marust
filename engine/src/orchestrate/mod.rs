@@ -3870,6 +3870,10 @@ fn classify_after_source_rewrites(
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
     timing_mark("second source check done");
+    // Capture whether the caller explicitly disabled DL-safe rules BEFORE any
+    // in-process frontend parse (`run_ofn_in_process` calls `route.apply_environment()`,
+    // which sets `KM_NO_HT_RULES=1` for `Route::HtBridge`).
+    let user_no_ht_rules = std::env::var_os("KM_NO_HT_RULES").is_some();
     let automatic_requested = std::env::var("KM_ROUTE")
         .map(|route| route == crate::routing::Route::Auto.as_str())
         .unwrap_or(false);
@@ -5362,35 +5366,44 @@ fn classify_after_source_rewrites(
     // The rule-aware classification ran past its budget: classify the
     // rule-free ontology first, then let the rule worker confirm the rest.
     let mut deferred_rule_taxonomy = false;
-    if cfg.ht_rules && !reference_force_enabled() {
-        let explicit_native_bridge_rules = std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
+    // Explicit native-bridge rule execution (`KM_NATIVE_BRIDGE_RULES=1`,
+    // `KM_ROUTE=ht_bridge`, or manual `KM_HT_ONLY=bridge`). Handled outside
+    // `if cfg.ht_rules` because `Route::HtBridge`'s bundle sets
+    // `KM_NO_HT_RULES=1` to suppress the legacy `rules_consistency` precheck;
+    // respect only a caller-supplied `KM_NO_HT_RULES` (`user_no_ht_rules`).
+    let explicit_native_bridge_rules = !reference_force_enabled()
+        && !user_no_ht_rules
+        && (std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
             || selected_route == crate::routing::Route::HtBridge
             || (selected_route == crate::routing::Route::Manual
-                && std::env::var("KM_HT_ONLY").as_deref() == Ok("bridge"));
-        if explicit_native_bridge_rules
-            && meta.profile.source.rule_axioms > 0
-            && !crate::tableau::ht_lean_certification_requested()
-            && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none()
-        {
-            match try_native_bridge_for_rules(
-                ont,
-                clauses_path.path(),
-                &meta,
-                retain_grouped_output,
-                timing,
-                t_start,
-            )? {
-                NativeBridgeRulesOutcome::Answered(evidence) => return Ok(evidence),
-                NativeBridgeRulesOutcome::NoExecutableRules => {}
-                NativeBridgeRulesOutcome::Declined(reason) => {
-                    if std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some() {
-                        return Err(OrchestrateError::OutOfFragment(format!(
-                            "native HT bridge declined the DL-safe rule input: {reason}"
-                        )));
-                    }
+                && std::env::var("KM_HT_ONLY").as_deref() == Ok("bridge")));
+    if explicit_native_bridge_rules
+        && meta.profile.source.rule_axioms > 0
+        && !crate::tableau::ht_lean_certification_requested()
+        && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none()
+    {
+        match try_native_bridge_for_rules(
+            ont,
+            clauses_path.path(),
+            &meta,
+            retain_grouped_output,
+            timing,
+            t_start,
+        )? {
+            NativeBridgeRulesOutcome::Answered(evidence) => return Ok(evidence),
+            NativeBridgeRulesOutcome::NoExecutableRules => {}
+            NativeBridgeRulesOutcome::Declined(reason) => {
+                if std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
+                    || selected_route == crate::routing::Route::HtBridge
+                {
+                    return Err(OrchestrateError::OutOfFragment(format!(
+                        "native HT bridge declined the DL-safe rule input: {reason}"
+                    )));
                 }
             }
         }
+    }
+    if cfg.ht_rules && !reference_force_enabled() {
         // Rule conclusions about named individuals reach class queries only
         // through a nominal or the universal role. Then the worker classifies
         // the rule-aware input instead of only checking it, and its taxonomy
@@ -7421,12 +7434,32 @@ fn try_native_bridge_for_rules(
                 .into(),
         ));
     }
-    let bytes = std::fs::read(clauses_path)?;
-    let mut input: crate::json_io::JInput = serde_json::from_slice(&bytes)?;
-    drop(bytes);
-    if input.rules.is_empty() {
-        return Ok(NativeBridgeRulesOutcome::NoExecutableRules);
-    }
+    // Only reuse the outer frontend payload when it was produced under the exact
+    // native-bridge frontend environment (trigger-absorb with complete
+    // `source_axioms`, `KM_ABSORB=0`, `KM_NOMINALS=1`, `KM_KEEP_CHAIN_AXIOMS=1`,
+    // and rules enabled) and materialized on disk. Never read `clauses_path`
+    // unconditionally (in-process routes such as `KM_ROUTE=ht_bridge` do not
+    // materialize `clauses_path` to disk) and never skip re-parsing based on
+    // `tbox_axioms == 0`: complex `ObjectPropertyDomain`/`ObjectPropertyRange`,
+    // `ObjectInverseOf` domain/range, `DataPropertyDomain`, `DataPropertyRange`,
+    // and other non-TBox-counted axioms still desugar into `ontology.tbox()`
+    // and thus into `source_axioms`.
+    let outer_env_ready = std::env::var_os("KM_TRIGGER_ABSORB").is_some()
+        && std::env::var("KM_ABSORB").as_deref() == Ok("0")
+        && std::env::var_os("KM_NOMINALS").is_some()
+        && std::env::var_os("KM_KEEP_CHAIN_AXIOMS").is_some()
+        && std::env::var_os("KM_NO_HT_RULES").is_none();
+    let mut input_opt: Option<crate::json_io::JInput> = if outer_env_ready && clauses_path.exists() {
+        let bytes = std::fs::read(clauses_path)?;
+        let parsed: crate::json_io::JInput = serde_json::from_slice(&bytes)?;
+        if parsed.source_axioms_complete && !parsed.rules.is_empty() {
+            Some(parsed)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let mut owned_meta: Option<frontend_run::Meta> = None;
     let out = {
@@ -7445,12 +7478,17 @@ fn try_native_bridge_for_rules(
         if export_active {
             std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
         }
-        // `Route::HtRules` parses without `KM_TRIGGER_ABSORB`, which omits
-        // `source_axioms`. Re-run the in-process frontend once under the
-        // native bridge settings so `source_axioms` and chain axioms are exact.
-        if input.source_axioms.is_empty() && meta.profile.source.tbox_axioms > 0 {
+        let input = if let Some(ready) = input_opt.take() {
+            ready
+        } else {
             let text = std::fs::read_to_string(ont)?;
-            let result = match crate::frontend::ofn_to_clauses_for_classifier_pass(&text, false) {
+            let parse = || crate::frontend::ofn_to_clauses_for_classifier_pass(&text, false);
+            let parsed = if is_trusted_rewrite(ont) {
+                crate::frontend::with_trusted_rewrite(parse)
+            } else {
+                parse()
+            };
+            let mut result = match parsed {
                 Ok(r) => r,
                 Err(e) => {
                     if timing {
@@ -7459,6 +7497,27 @@ fn try_native_bridge_for_rules(
                     return Ok(NativeBridgeRulesOutcome::Declined(e.0));
                 }
             };
+            assert!(
+                result.source_axioms_complete,
+                "native-bridge-rules re-parse under KM_TRIGGER_ABSORB=1 must produce complete source_axioms"
+            );
+            assert_eq!(
+                (
+                    result.profile.source.logical_axioms,
+                    result.profile.source.tbox_axioms,
+                    result.profile.source.rbox_axioms,
+                    result.profile.source.abox_axioms,
+                    result.profile.source.rule_axioms,
+                ),
+                (
+                    meta.profile.source.logical_axioms,
+                    meta.profile.source.tbox_axioms,
+                    meta.profile.source.rbox_axioms,
+                    meta.profile.source.abox_axioms,
+                    meta.profile.source.rule_axioms,
+                ),
+                "native-bridge-rules re-parse must preserve exact source axiom-count parity with the outer frontend pass"
+            );
             if result.one_sorted_data_successors || result.uncarried_data_assertions > 0 {
                 return Ok(NativeBridgeRulesOutcome::Declined(
                     "re-parsed native bridge input had one-sorted data successors or uncarried data assertions".into(),
@@ -7481,7 +7540,26 @@ fn try_native_bridge_for_rules(
                 ));
             }
             if result.rules.is_empty() {
-                return Ok(NativeBridgeRulesOutcome::NoExecutableRules);
+                let all_rules_lowered = result.profile.source.unsupported_rule_axioms == 0
+                    && !result.dropped_source_axioms.contains_key("DLSafeRule")
+                    && !result.abox_inconsistent
+                    && result.profile.normalized_unary_rules
+                        + result.profile.normalized_constant_data_rules
+                        + result.profile.vacuous_named_domain_rules
+                        + result.profile.isolated_named_domain_rules
+                        >= result.profile.source.rule_axioms;
+                if !all_rules_lowered {
+                    return Ok(NativeBridgeRulesOutcome::NoExecutableRules);
+                }
+                // All source rules were exact-lowered into the TBox/ABox of this
+                // pass, so only the raw `source.rule_axioms` marker in
+                // `nominal_abox.unsupported` remains; strip it if no other
+                // ABox omission exists so `run_ht_bridge_in_process` can classify
+                // the lowered ontology directly (e.g. under `KM_ROUTE=ht_bridge`).
+                result.nominal_abox.unsupported.retain(|reason| {
+                    !reason.ends_with(crate::frontend::RULES_ABOX_UNSUPPORTED_SUFFIX)
+                });
+                result.nominal_abox.complete = result.nominal_abox.unsupported.is_empty();
             }
             let fresh_meta = frontend_run::Meta {
                 iri_map: result.iri_map,
@@ -7506,32 +7584,26 @@ fn try_native_bridge_for_rules(
                 synthetic_individuals: result.synthetic_individuals,
                 synthetic_roles: result.synthetic_roles,
             };
-            input = crate::json_io::JInput {
+            owned_meta = Some(fresh_meta);
+            crate::json_io::JInput {
                 clauses: result.clauses,
                 cb_typed_source: None,
                 rbox: result.rbox,
                 cardinalities: result.cardinalities,
                 definers: result.definers,
                 source_axioms: result.source_axioms,
+                source_axioms_complete: result.source_axioms_complete,
                 nominal_abox: result.nominal_abox,
                 rules: result.rules,
                 data_roles: result.data_roles,
                 cbalg_source: result.cbalg_source,
-            };
-            owned_meta = Some(fresh_meta);
-        }
+            }
+        };
+        assert!(
+            input.source_axioms_complete,
+            "native-bridge-rules input must carry complete source_axioms (never synthetic dummy axioms)"
+        );
         let active_meta = owned_meta.as_ref().unwrap_or(meta);
-        // An ABox+rules ontology with zero TBox axioms has an empty
-        // `source_axioms` vector even in trigger-absorb mode. Add a tautology
-        // `⊥ ⊑ ⊤` so `konclude_ht::bridge` enables source-mode native ABox
-        // materialization without changing semantics.
-        if input.source_axioms.is_empty() && active_meta.profile.source.tbox_axioms == 0 {
-            input.source_axioms.push(crate::json_io::SourceAxiomMeta {
-                kind: crate::json_io::SourceAxiomKind::SubClass,
-                left: crate::frontend::syntax::Concept::Bottom,
-                right: crate::frontend::syntax::Concept::Top,
-            });
-        }
         let named_set: HashSet<String> = active_meta.named.iter().cloned().collect();
         match race::run_ht_bridge_in_process(input, &named_set) {
             Ok(out) => out,
@@ -7555,8 +7627,13 @@ fn try_native_bridge_for_rules(
     // The native bridge certified and carried the complete ABox + nominals +
     // DL-safe rules (`out.dropped == 0`, `native_nominal_metadata_covered`).
     // Clear only ABox/nominal items that the frontend recorded as unrepresented
-    // when the outer route lacked `KM_TRIGGER_ABSORB` / `KM_NOMINALS`; keep any
+    // when the outer route lacked `KM_TRIGGER_ABSORB` / `KM_NOMINALS` (and
+    // `DLSafeRule` recorded solely because `Route::HtBridge` pinned
+    // `KM_NO_HT_RULES=1`, when the clean re-parse carried every rule); keep any
     // non-ABox dropped axiom intact so `finish_classify` still fails closed.
+    let reparsed_rules_clean = owned_meta
+        .as_ref()
+        .is_some_and(|m| !m.dropped_source_axioms.contains_key("DLSafeRule"));
     DROPPED_SOURCE_DETAIL.with(|detail| {
         let mut map = detail.borrow_mut();
         let mut removed = 0u64;
@@ -7569,6 +7646,11 @@ fn try_native_bridge_for_rules(
             "ABox assertion",
         ] {
             if let Some(n) = map.remove(kind) {
+                removed = removed.saturating_add(n);
+            }
+        }
+        if reparsed_rules_clean {
+            if let Some(n) = map.remove("DLSafeRule") {
                 removed = removed.saturating_add(n);
             }
         }

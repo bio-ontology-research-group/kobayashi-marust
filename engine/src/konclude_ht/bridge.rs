@@ -9587,7 +9587,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
     precomputed: Option<&PrecomputedExactOne>,
 ) -> Bridged {
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let mut eq_candidate_markers: HashMap<usize, Cint64> = HashMap::default();
     let build_eq_candidates = std::env::var_os("KM_BRIDGE_NO_EQ_CANDIDATES").is_none();
@@ -14972,9 +14972,13 @@ fn reset_classification_algorithm_on_retained_base(
     if let Some(snapshot) = replay_snapshot {
         // Only immutable input is shared; every mutable per-job field is fresh.
         algo.native_nominal_backend_replay = std::sync::Arc::clone(snapshot);
-    } else {
+    } else if !bridged.has_native_rules() && !precomputation_replay_disabled(bridged) {
         install_native_nominal_backend_replay(algo, bridged);
     }
+    debug_assert!(
+        !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+        "native-rule bridge must never install backend replay entries"
+    );
 }
 
 /// Restore the retained deterministic consistency base before the next class
@@ -20631,7 +20635,7 @@ fn bridged_saturate_with_trigger_absorption_precomputed(
         return None;
     }
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     if !datatype_bridge_route_exact(tin, source_mode) {
         return None;
@@ -22698,7 +22702,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         return None;
     }
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let dt_gate = datatype_bridge_route_status(tin, source_mode);
     if dt_gate == DatatypeBridgeGate::Deferred {
@@ -23404,13 +23408,22 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     if owned_epoch_count != ctx.process_context().branch_epoch_depth() {
                         return None;
                     }
-                    // Capture the consistency model as a detached leaf BEFORE
-                    // rolling back the open branch epochs so probes can switch
-                    // between the leaf and the resuming base in O(1) without
-                    // rebuilding or dropping the leaf on fallback.
+                    // Capture the consistency model as a detached leaf and
+                    // phase-saving label snapshot BEFORE rolling back open
+                    // branch epochs when native DL-safe rules are active
+                    // (`bridged.has_native_rules()`). Under native rules,
+                    // rebuilding a rule-closed nominal leaf on every fallback
+                    // re-runs all rule joins across live nominals; keeping a
+                    // detached leaf and consistency-model phase-saving avoids
+                    // repeated rebuilds while leaving non-rule ontologies on
+                    // the adaptive drop-and-rebuild leaf schedule (which learns
+                    // a cleaner post-drain leaf in 1 fallback on CHEAR/AGRO/
+                    // HHEARP/HASCO/CHR/GENO/SWO). Both mechanisms are pure
+                    // search-order/caching schedules (semantically neutral).
                     const DETACHED_LEAF_MAX_NODES: usize = 32_768;
                     const DETACHED_LEAF_MAX_SAT_NODES: usize = 65_536;
-                    if !leaf_is_deterministic
+                    if bridged.has_native_rules()
+                        && !leaf_is_deterministic
                         && !ctx.has_pending_signal()
                         && !algo.completeness_poisoned
                         && algo.unrestored_advance_count == 0
@@ -23420,7 +23433,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         algo.consistency_cached_node_labels =
                             capture_consistency_cached_node_labels(&ctx);
                     }
-                    if !export_active
+                    if bridged.has_native_rules()
+                        && !export_active
                         && std::env::var_os("KM_BRIDGE_FRESH_ENV").is_none()
                         && std::env::var_os("KM_BRIDGE_NO_LEAF_REUSE").is_none()
                         && std::env::var_os("KM_BRIDGE_NO_DETACHED_LEAF").is_none()
@@ -23595,18 +23609,41 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             // last processed node must not shadow the requeue.
                             ctx.base.set_current_individual_node(NodeId::NONE);
                             let konclude = drain_mode.as_deref() == Some("konclude");
+                            let mut deferred_any = false;
                             for (node, descriptor, dependency) in deferred {
+                                deferred_any = true;
                                 let queue = ctx.process_context_mut().node_concept_processing_queue(node, true);
                                 algo.add_concept_preprocessed_to_processing_queue(
                                     descriptor, dependency, queue, node, 0, &mut ctx);
-                                if !konclude {
-                                    algo.add_individual_to_processing_queue(node, &mut ctx);
+                                // Queue every deferred constraint unconditionally in ALL
+                                // drain modes (including `konclude`) so no deferred
+                                // OR/AtMost constraint can ever be lost on subsequent
+                                // probes that do not modify `node`.
+                                algo.add_individual_to_processing_queue(node, &mut ctx);
+                                #[cfg(debug_assertions)]
+                                {
+                                    let n = ctx.process_context().node(node);
+                                    debug_assert!(
+                                        n.has_merged_into_individual_node_id()
+                                            || n.has_purged_blocked_processing_restriction_flags()
+                                            || n.processing_queued
+                                            || n.depth_processing_queued
+                                            || n.det_exp_processing_queued
+                                            || n.immediately_processing_queued
+                                            || n.delayed_nominal_processing_queued,
+                                        "deferred drain node {} was not scheduled in any processing queue",
+                                        node.index(),
+                                    );
                                 }
                             }
-                            if konclude {
+                            if konclude && !deferred_any {
                                 resume_fork = false;
                                 drained_konclude = true;
                             }
+                            debug_assert!(
+                                !deferred_any || resume_fork,
+                                "non-empty deferred drain constraints must remain scheduled on retained base"
+                            );
                             ctx.coalesce_branch_epochs_to(0);
                             crate::mem::release_before_worker_wait();
                             bridged.retained_base_depth.set(0);
@@ -23628,6 +23665,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             ctx.branch_tree_node = branch;
                             ctx.base.set_current_individual_node(NodeId::NONE);
                         }
+                        debug_assert!(
+                            algo.deferred_or_branchings.is_empty(),
+                            "no deferred drain item may survive the end of retained-base drain"
+                        );
                         if progress {
                             eprintln!(
                                 "BRIDGE-RETAINED-BASE drain mode={:?} failed={drain_failed} deferred={} consistent={} aborted={} stack={} signal={:?}",
@@ -23640,7 +23681,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             );
                         }
                     }
-                    install_native_nominal_backend_replay(&mut algo, &bridged);
+                    // Only refresh backend replay if consistency actually ran
+                    // with backend replay active. When native rules or
+                    // precomputation replay disabling caused eager
+                    // initialization (`native_nominal_backend_replay` empty),
+                    // installing replay afterwards would fabricate phantom
+                    // unmaterialized-assertion entries (u02.rs:4181).
+                    if !bridged.has_native_rules() && !algo.native_nominal_backend_replay.is_empty() {
+                        install_native_nominal_backend_replay(&mut algo, &bridged);
+                    }
+                    debug_assert!(
+                        !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+                        "native-rule bridge must never install backend replay entries"
+                    );
                     // PRISTINE BASE SNAPSHOT. Konclude bases EVERY class job on the
                     // deterministic consistency task
                     // (`consTaskData->getDeterministicSatisfiableTask()`), never on the
@@ -23708,7 +23761,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         && !independent_abox_elided
                         && algo.conf_direct_rule_preprocessing
                         && algo.conf_cache_oriented_or_ordering;
-                    if prebuild_leaf_candidate {
+                    if prebuild_leaf_candidate
+                        && !bridged.has_native_rules()
+                        && !precomputation_replay_disabled(&bridged)
+                    {
                         install_native_nominal_backend_replay(&mut algo, &bridged);
                     }
                     if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
@@ -23784,7 +23840,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                     consec_no_true += 1;
                                 }
                                 reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
-                                if prebuild_leaf_candidate {
+                                if prebuild_leaf_candidate
+                                    && !bridged.has_native_rules()
+                                    && !precomputation_replay_disabled(&bridged)
+                                {
                                     install_native_nominal_backend_replay(&mut algo, &bridged);
                                 }
                                 if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
@@ -24471,7 +24530,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // Freeze the final replay input after diagnostic cache removal too; only
     // this immutable view is shared between retained-base class tasks.
     let retained_replay_snapshot = retained_consistency_base.then(|| {
-        install_native_nominal_backend_replay(&mut algo, &bridged);
+        if !bridged.has_native_rules() && !algo.native_nominal_backend_replay.is_empty() {
+            install_native_nominal_backend_replay(&mut algo, &bridged);
+        }
+        debug_assert!(
+            !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+            "native-rule bridge must never install backend replay entries"
+        );
         std::sync::Arc::clone(&algo.native_nominal_backend_replay)
     });
     // KM_BRIDGE_COW_CONFIRM=1 (opt-in): re-run poison-deferred probes under
@@ -24772,6 +24837,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     )?;
                     algo.blocking_base_index = retained_base_blocking_index.clone();
                     algo.retained_singleton_base = retained_base_singleton_base.clone();
+                    debug_assert!(
+                        algo.blocking_base_index.as_ref().is_none_or(|idx| {
+                            idx.base_node_count <= ctx.process_context().node_count()
+                                && idx.base_hi
+                                    <= ctx
+                                        .processing_data_box()
+                                        .individual_process_node_vector()
+                                        .get_item_max_index()
+                                        .max(0)
+                        }),
+                        "resuming base restored a blocking_base_index larger than the base graph"
+                    );
                 }
             } else if fresh_env {
                 let budget = algo.probe_budget;

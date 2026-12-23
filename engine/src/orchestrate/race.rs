@@ -1026,9 +1026,11 @@ pub(crate) fn prepare_incremental_bridge(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &frontend.data_roles);
+    tin.source_axioms_complete =
+        frontend.source_axioms_complete || !tin.source_axioms.is_empty();
     let trigger_bridge = std::env::var_os("KM_TRIGGER_ABSORB").is_some();
     let source_tbox = trigger_bridge
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     bridge_candidate_from(
         &tin,
@@ -2400,12 +2402,13 @@ fn prepare_ht_with_input(
     let (tab_prog, tab_pre) = cfg.tab_cmd();
     let anytime_input: Option<std::sync::Arc<str>>;
     let anytime_tbox_only: bool;
-    let (cl, rbox, cards, definers, source_axioms, nominal_abox, rules, data_roles): (
+    let (cl, rbox, cards, definers, source_axioms, source_axioms_complete, nominal_abox, rules, data_roles): (
         Vec<JClause>,
         Vec<Vec<String>>,
         Vec<crate::json_io::CardMeta>,
         Vec<crate::json_io::DefinerMeta>,
         Vec<crate::json_io::SourceAxiomMeta>,
+        bool,
         crate::json_io::NominalAboxMeta,
         Vec<crate::json_io::JRule>,
         Vec<String>,
@@ -2433,6 +2436,7 @@ fn prepare_ht_with_input(
             v.cardinalities,
             v.definers,
             v.source_axioms,
+            v.source_axioms_complete,
             v.nominal_abox,
             v.rules,
             v.data_roles,
@@ -2483,6 +2487,7 @@ fn prepare_ht_with_input(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &data_roles);
+    tin.source_axioms_complete = source_axioms_complete || !tin.source_axioms.is_empty();
     let card_recog = std::env::var_os("KM_NO_HT_CARD_RECOG").is_none();
     // Native-ABox admission for the cardinality arm (`KM_HT_CARD_PROXY_ABOX`,
     // set by the `certified_card_proxy_abox` route). If the ordinary role-
@@ -2688,7 +2693,7 @@ fn prepare_ht_with_input(
     // typed source/ABox certificate; the worker independently re-checks it.
     let trigger_bridge = std::env::var_os("KM_TRIGGER_ABSORB").is_some();
     let source_tbox = trigger_bridge
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let bridge_candidate = bridge_candidate_from(
         &tin,
@@ -3562,6 +3567,7 @@ pub fn run_ht_bridge_in_process(
         cardinalities,
         definers,
         source_axioms,
+        source_axioms_complete,
         nominal_abox,
         rules,
         data_roles,
@@ -3607,6 +3613,7 @@ pub fn run_ht_bridge_in_process(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &data_roles);
+    tin.source_axioms_complete = source_axioms_complete || !tin.source_axioms.is_empty();
     if !cb_to_ht::install_nominal_abox_with_rules(
         &mut tin,
         &nominal_abox,
@@ -3624,7 +3631,7 @@ pub fn run_ht_bridge_in_process(
         tin.anytime_faithful = anytime_tbox_only && view.len() == clauses.len();
     }
     let source_tbox =
-        !tin.source_axioms.is_empty() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
+        tin.has_complete_source_axioms() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     if let Some(path) = std::env::var_os("KM_DUMP_TIN") {
         if let Ok(bytes) = serde_json::to_vec(&tin) {
             let _ = std::fs::write(path, bytes);

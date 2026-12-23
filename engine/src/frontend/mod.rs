@@ -157,6 +157,9 @@ pub struct FrontendResult {
     pub definers: Vec<crate::json_io::DefinerMeta>,
     /// Normalized source TBox used by pre-clausal triggered absorption.
     pub source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    /// True iff `source_axioms` captured the complete normalized `ontology.tbox()`
+    /// partition (even when legitimately empty).
+    pub source_axioms_complete: bool,
     /// `KM_CBALG_FRONT`: the ontology as `normalise` receives it
     /// (`cbalg_source::export`), for the per-run frontend check.
     pub cbalg_source: Option<serde_json::Value>,
@@ -694,6 +697,7 @@ impl SymbolicFrontendResult {
             cardinalities: evidence.cardinalities.clone(),
             definers: evidence.definers.clone(),
             source_axioms: evidence.source_axioms.clone(),
+            source_axioms_complete: evidence.source_axioms_complete,
             ..Default::default()
         };
         let mut input = crate::orchestrate::cb_to_ht::convert_symbolic_source(
@@ -2034,6 +2038,7 @@ fn ofn_to_clauses_representation_with(
                 cardinalities: Vec::new(),
                 definers: Vec::new(),
                 source_axioms: Vec::new(),
+                source_axioms_complete: false,
                 cbalg_source: None,
                 rules: Vec::new(),
                 profile,
@@ -2226,6 +2231,7 @@ fn ofn_to_clauses_representation_with(
     let cardinalities = std::mem::take(&mut hooks.cardinalities);
     let definers = std::mem::take(&mut hooks.definers);
     let source_axioms = std::mem::take(&mut hooks.source_axioms);
+    let source_axioms_complete = hooks.source_axioms_complete;
     // KM_HT_RULES: keep the ground ABox in the clause set so cb_to_ht can seed the
     // named individuals as nominal nodes (the rules + ABox consistency check runs
     // over that graph). Finite-grounded source rules also require this graph
@@ -3146,6 +3152,7 @@ fn ofn_to_clauses_representation_with(
         cardinalities,
         definers,
         source_axioms,
+        source_axioms_complete,
         cbalg_source,
         rules,
         profile,
