@@ -183,7 +183,7 @@ pub(crate) fn integer(text: &str, kind: &str) -> bool {
     }
 }
 
-pub(super) fn check(quoted: &str, datatype: &str) -> Result<(), String> {
+pub(crate) fn check(quoted: &str, datatype: &str) -> Result<(), String> {
     let Some(body) = quoted.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
         return Err("invalid OWL 2 DL input: unterminated literal".into());
     };

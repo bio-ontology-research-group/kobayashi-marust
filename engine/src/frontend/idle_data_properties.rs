@@ -111,16 +111,19 @@ pub fn encode(text: &str) -> Option<String> {
     encode_impl(text, false)
 }
 
-/// Removes top-level positive `SubClassOf(LHS DataAllValuesFrom(p R))` and
-/// `SubClassOf(LHS DataMaxCardinality(n p [R]))` (`n >= 0`) axioms, along
+/// Removes top-level positive `SubClassOf(LHS DataAllValuesFrom(p R))`,
+/// `SubClassOf(LHS DataMaxCardinality(n p [R]))` (`n >= 0`), and
+/// `SubClassOf(LHS DataMinCardinality(0 p [R]))` axioms, along
 /// with any other idle axioms on `p` and its sub/equivalent properties, when
 /// `p` (and every sub-property of `p`) is otherwise idle. Setting `p^J = ∅`
 /// for those properties (leaving all other properties' interpretations
-/// unchanged) makes every removed axiom hold vacuously while preserving
-/// `N_I(O)` and `N_C(O)` via added declarations. Properties that appear only
-/// in `DataPropertyRange`/`Domain`/`FunctionalDataProperty` without a vacuous
-/// `DataAllValuesFrom`/`DataMaxCardinality` are left untouched so strict
-/// routing and definer numbering remain unchanged on pure-range fixtures.
+/// unchanged) makes every removed axiom hold vacuously (`DataMinCardinality(0)`
+/// holds identically as `owl:Thing`) while preserving `N_I(O)` and `N_C(O)`
+/// via added declarations. Properties that appear only in
+/// `DataPropertyRange`/`Domain`/`FunctionalDataProperty` without a vacuous
+/// `DataAllValuesFrom`/`DataMaxCardinality`/`DataMinCardinality(0)` are left
+/// untouched so strict routing and definer numbering remain unchanged on
+/// pure-range fixtures.
 pub fn encode_vacuous(text: &str) -> Option<String> {
     encode_impl(text, true)
 }
@@ -130,7 +133,10 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
         return None;
     }
     if include_vacuous_restrictions {
-        if !text.contains("DataAllValuesFrom") && !text.contains("DataMaxCardinality") {
+        if !text.contains("DataAllValuesFrom")
+            && !text.contains("DataMaxCardinality")
+            && !text.contains("DataMinCardinality")
+        {
             return None;
         }
     } else if !text.contains("DataProperty") {
@@ -299,6 +305,18 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
                                         .as_atom()
                                         .and_then(|s| s.parse::<u64>().ok())
                                         .is_some() =>
+                            {
+                                inner[1]
+                                    .as_atom()
+                                    .and_then(|t| names.full(t))
+                                    .map(|p| (p, inner.get(2)))
+                            }
+                            Node::List("DataMinCardinality", inner)
+                                if (inner.len() == 2 || inner.len() == 3)
+                                    && inner[0]
+                                        .as_atom()
+                                        .and_then(|s| s.parse::<u64>().ok())
+                                        == Some(0) =>
                             {
                                 inner[1]
                                     .as_atom()
@@ -480,15 +498,41 @@ fn encode_impl(text: &str, include_vacuous_restrictions: bool) -> Option<String>
 /// `DataPropertyDomain`, in `DataPropertyRange(p rdfs:Literal)`, in
 /// `DataSomeValuesFrom(p rdfs:Literal)` and `DataMinCardinality(1 p)`, and in
 /// `SubDataPropertyOf`/`EquivalentDataProperties` with value-blind
-/// properties (or below the top data property). Its assertions of a string
-/// (plain, language-tagged, `xsd:string`, `xsd:anyURI`: every lexical form is
-/// a value) become `ClassAssertion(DataSomeValuesFrom(p rdfs:Literal) a)`.
+/// properties (or below the top data property). Its assertions of any valid
+/// literal in the OWL 2 datatype map (every such literal denotes a value in
+/// `Δ_D = rdfs:Literal^I`) become
+/// `ClassAssertion(DataSomeValuesFrom(p rdfs:Literal) a)`.
 ///
 /// The source entails the result. A model of the result becomes a model of
 /// the source by adding, for each rewritten assertion, the asserted value to
 /// the property and its super-properties: the individual already has a value
 /// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
 /// extension, and no other class expression reads these properties.
+fn valid_owl2_concrete_literal(literal: &str, names: &Names) -> bool {
+    const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
+    const OWL_REAL: &str = "http://www.w3.org/2002/07/owl#real";
+    let Some(close) = literal.rfind('"') else { return false };
+    if !literal.starts_with('"') || close == 0 {
+        return false;
+    }
+    let quoted = &literal[..=close];
+    let rest = &literal[close + 1..];
+    if rest.is_empty() {
+        return super::conformance::lexical::check(quoted, XSD_STRING).is_ok();
+    }
+    if let Some(tag) = rest.strip_prefix('@') {
+        return !tag.is_empty()
+            && oxilangtag::LanguageTag::parse(tag).is_ok()
+            && super::conformance::lexical::check(quoted, XSD_STRING).is_ok();
+    }
+    let Some(dt_tok) = rest.strip_prefix("^^") else { return false };
+    let Some(dt) = names.full(dt_tok) else { return false };
+    if dt == LITERAL || dt == OWL_REAL || !super::conformance::datatypes::builtin(&dt) {
+        return false;
+    }
+    super::conformance::lexical::check(quoted, &dt).is_ok()
+}
+
 pub fn value_blind(text: &str) -> Option<String> {
     if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
         return None;
@@ -532,16 +576,9 @@ pub fn value_blind(text: &str) -> Option<String> {
                             (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
                         {
                             if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
-                                let string = literal.rfind('"').is_some_and(|close| {
-                                    let rest = &literal[close + 1..];
-                                    rest.is_empty()
-                                        || (rest.len() > 1 && rest.starts_with('@')
-                                            && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-                                        || rest.strip_prefix("^^").and_then(|d| names.full(d)).is_some_and(|d| matches!(d.as_str(),
-                                            "http://www.w3.org/2001/XMLSchema#string" | "http://www.w3.org/2001/XMLSchema#anyURI"))
-                                });
+                                let valid = valid_owl2_concrete_literal(&literal, &names);
                                 if args.len() == 2 + used {
-                                    if string && raw.len() == args.len() {
+                                    if valid && raw.len() == args.len() {
                                         assertions.push((kind.as_ptr() as usize - base, p,
                                             format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
                                     }
@@ -1909,12 +1946,21 @@ mod tests {
     #[test]
     fn string_values_of_value_blind_properties_become_some_value() {
         let out = blind("DataPropertyAssertion(:p :a \"x y\"@en) DataPropertyAssertion(:p :b \"z\") \
-            DataPropertyAssertion(:p :c \"7\"^^xsd:integer) DataPropertyDomain(:p :A) SubDataPropertyOf(:p :q) \
+            DataPropertyAssertion(:p :c \"7\"^^xsd:integer) DataPropertyAssertion(:p :d \"4.9\"^^xsd:decimal) \
+            DataPropertyAssertion(:p :e \"90.0\"^^xsd:float) DataPropertyAssertion(:p :bad \"4.9 \"^^xsd:decimal) \
+            DataPropertyAssertion(:p :unk \"v\"^^:customDt) DataPropertyAssertion(:p :lit \"x\"^^rdfs:Literal) \
+            DataPropertyDomain(:p :A) SubDataPropertyOf(:p :q) \
             SubClassOf(DataSomeValuesFrom(:q rdfs:Literal) :B) DataPropertyAssertion(:u :a \"u\"^^xsd:anyURI)").unwrap();
         assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
         assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :c)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :d)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :e)"), "{out}");
         assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:u <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
-        assert!(out.contains("DataPropertyAssertion(:p :c \"7\"^^xsd:integer)"), "{out}");
+        // Ill-typed, unknown-datatype, and rdfs:Literal-typed assertions stay untouched.
+        assert!(out.contains("DataPropertyAssertion(:p :bad \"4.9 \"^^xsd:decimal)"), "{out}");
+        assert!(out.contains("DataPropertyAssertion(:p :unk \"v\"^^:customDt)"), "{out}");
+        assert!(out.contains("DataPropertyAssertion(:p :lit \"x\"^^rdfs:Literal)"), "{out}");
     }
 
     #[test]
@@ -2020,5 +2066,22 @@ mod tests {
                 "prefilter missed keyword {kw}"
             );
         }
+    }
+
+    #[test]
+    fn encode_vacuous_removes_idle_data_min_cardinality_zero_and_keeps_min_one() {
+        let src = "Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> \
+            DataPropertyDomain(:p :UndeclaredDom) \
+            DataPropertyRange(:p xsd:date) \
+            SubClassOf(:UndeclaredLhs DataMinCardinality(0 :p xsd:date)) \
+            DataPropertyRange(:q xsd:date) \
+            SubClassOf(:B DataMinCardinality(1 :q xsd:date)))";
+        let out = encode_vacuous(src).expect("vacuous Min(0) must be removed");
+        assert!(!out.contains("DataMinCardinality(0"), "{out}");
+        assert!(!out.contains("DataPropertyRange(:p"), "{out}");
+        assert!(out.contains("Declaration(Class(:UndeclaredDom))"), "{out}");
+        assert!(out.contains("Declaration(Class(:UndeclaredLhs))"), "{out}");
+        assert!(out.contains("DataMinCardinality(1 :q xsd:date)"), "{out}");
+        assert!(out.contains("DataPropertyRange(:q xsd:date)"), "{out}");
     }
 }

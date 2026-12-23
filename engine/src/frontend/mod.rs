@@ -2178,7 +2178,8 @@ fn ofn_to_clauses_representation_with(
     // singleton as unguarded (reasoner.rs `guarded_neighbours`), so eliding
     // here keeps TBox-only data inputs on the CB route.
     let elide_value_singletons = !profile.source.axiom_types.contains_key("HasKey")
-        && profile.source.rule_axioms == 0
+        && ontology.datatype_rules().next().is_none()
+        && !ontology.dropped_source_axioms().contains_key("DLSafeRule")
         && !literal_profiles::distinct_data_successors_forced(
             &ontology.axioms_iter().collect::<Vec<_>>(),
         );

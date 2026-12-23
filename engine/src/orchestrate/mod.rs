@@ -3313,6 +3313,8 @@ fn classify_with_evidence_inner(
         let schedule_is_automatic = std::env::var("KM_ROUTE")
             .map(|route| route.is_empty() || route == crate::routing::Route::Auto.as_str())
             .unwrap_or(true);
+        let skip_idle_rewrites_pre = crate::tableau::ht_lean_certification_requested()
+            || rules_route_first_requested(|key| std::env::var_os(key));
         let parts = if schedule_is_automatic {
             crate::frontend::rule_components::encode_tracked(&source)
                 .map_err(OrchestrateError::OutOfFragment)?
@@ -3320,6 +3322,68 @@ fn classify_with_evidence_inner(
             None
         };
         if let Some(encoded) = parts {
+            // Splitting an independent body part into its own rule `part -> F(a0)`
+            // can separate an inhabited component from an uninhabited sibling that
+            // made the unsplit rule idle. Before splitting, check whether
+            // `idle_rules` already proves every unsplit rule idle.
+            if !skip_idle_rewrites_pre {
+                let mut tried_pre: Option<String> = None;
+                for prefer_classes in [false, true] {
+                    let Some((rule_free, fresh_class)) =
+                        crate::frontend::idle_rules::encode_with_tracked(&source, prefer_classes)
+                    else {
+                        break;
+                    };
+                    if tried_pre.as_deref() == Some(rule_free.as_str()) {
+                        break;
+                    }
+                    tried_pre = Some(rule_free.clone());
+                    let rewritten = tmpfile::TempPath::new("-idle-rules-pre.ofn");
+                    if let Some(copy) = std::env::var_os("KM_IDLE_RULE_DUMP") {
+                        std::fs::write(copy, &rule_free)?;
+                    }
+                    std::fs::write(rewritten.path(), rule_free)?;
+                    let _trusted = TrustedRewrite::register(rewritten.path());
+                    let _fresh_guard =
+                        crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
+                    let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                    let counters = PublicationCounters::capture();
+                    let attempt = {
+                        let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                        if export_was_active {
+                            std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+                        }
+                        std::env::set_var("KM_NO_INERT_ROLE_ABOX_PROBES", "1");
+                        classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
+                    };
+                    match attempt {
+                        Ok(mut evidence)
+                            if evidence.classification.consistent
+                                && evidence.classification.dropped == 0
+                                && evidence.classification.approximate.is_none()
+                                && PublicationCounters::capture().omitted() == counters.omitted() =>
+                        {
+                            timing_mark("idle rules: rule-free source classified before rule parts");
+                            if export_was_active {
+                                model_export::record_declined(
+                                    "DL-safe SWRL rules are outside the model export fragment"
+                                        .into(),
+                                );
+                            }
+                            debug_assert!(evidence.grouped_subsumptions.is_none());
+                            let fresh = |name: &str| fresh_class.as_deref() == Some(name);
+                            strip_fresh_classes(&mut evidence.classification, fresh);
+                            evidence.grouped_subsumptions = None;
+                            return Ok(evidence);
+                        }
+                        Ok(evidence) if !evidence.classification.consistent => counters.restore(),
+                        _ => {
+                            counters.restore();
+                            break;
+                        }
+                    }
+                }
+            }
             let rewritten = tmpfile::TempPath::new("-rule-parts.ofn");
             std::fs::write(rewritten.path(), encoded.text)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
