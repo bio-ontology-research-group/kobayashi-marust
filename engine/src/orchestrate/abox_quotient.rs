@@ -54,7 +54,7 @@
 //! malformed or unexpected token.
 
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -83,6 +83,13 @@ const XSD_STRING: &str = "<http://www.w3.org/2001/XMLSchema#string>";
 const CANON_PREFIX: &str = "urn:km:abox-quotient:";
 const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
 const OWL_NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
+const OWL_THING_ANGLE: &str = "<http://www.w3.org/2002/07/owl#Thing>";
+const OWL_NOTHING_ANGLE: &str = "<http://www.w3.org/2002/07/owl#Nothing>";
+const OWL_TOP_OBJECT_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#topObjectProperty>";
+const OWL_BOTTOM_OBJECT_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#bottomObjectProperty>";
+const OWL_TOP_DATA_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#topDataProperty>";
+const OWL_BOTTOM_DATA_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#bottomDataProperty>";
+const RDFS_LITERAL_ANGLE: &str = "<http://www.w3.org/2000/01/rdf-schema#Literal>";
 
 /// Built quotient source plus provenance for diagnostics.
 pub(super) struct Quotient {
@@ -499,11 +506,431 @@ const DECLINED_KEYWORDS: &[&str] = &[
     "NegativeDataPropertyAssertion",
 ];
 const UNIVERSAL_ROLES: &[&str] = &[
-    "<http://www.w3.org/2002/07/owl#topObjectProperty>",
-    "<http://www.w3.org/2002/07/owl#topDataProperty>",
-    "<http://www.w3.org/2002/07/owl#bottomObjectProperty>",
-    "<http://www.w3.org/2002/07/owl#bottomDataProperty>",
+    OWL_TOP_OBJECT_PROPERTY,
+    OWL_TOP_DATA_PROPERTY,
+    OWL_BOTTOM_OBJECT_PROPERTY,
+    OWL_BOTTOM_DATA_PROPERTY,
 ];
+
+// ---------------------------------------------------------------------------
+// General sound OWL 2 tautology detection.
+// ---------------------------------------------------------------------------
+
+fn parse_ope(expander: &Expander<'_>, arg: &[Tok<'_>]) -> Option<(String, bool)> {
+    match arg {
+        [tok] => expander.entity(tok).ok().map(|iri| (iri, false)),
+        [Tok::Word("ObjectInverseOf"), Tok::Open, tok, Tok::Close] => {
+            expander.entity(tok).ok().map(|iri| (iri, true))
+        }
+        _ => None,
+    }
+}
+
+fn is_top_ope(expander: &Expander<'_>, arg: &[Tok<'_>]) -> bool {
+    parse_ope(expander, arg).is_some_and(|(iri, _)| iri == OWL_TOP_OBJECT_PROPERTY)
+}
+
+fn is_bottom_ope(expander: &Expander<'_>, arg: &[Tok<'_>]) -> bool {
+    parse_ope(expander, arg).is_some_and(|(iri, _)| iri == OWL_BOTTOM_OBJECT_PROPERTY)
+}
+
+fn canonical_ope(expander: &Expander<'_>, arg: &[Tok<'_>]) -> Option<(String, bool)> {
+    let (iri, inv) = parse_ope(expander, arg)?;
+    if iri == OWL_TOP_OBJECT_PROPERTY || iri == OWL_BOTTOM_OBJECT_PROPERTY {
+        Some((iri, false))
+    } else {
+        Some((iri, inv))
+    }
+}
+
+fn parse_dpe(expander: &Expander<'_>, arg: &[Tok<'_>]) -> Option<String> {
+    match arg {
+        [tok] => expander.entity(tok).ok(),
+        _ => None,
+    }
+}
+
+fn is_top_dpe(expander: &Expander<'_>, arg: &[Tok<'_>]) -> bool {
+    parse_dpe(expander, arg).as_deref() == Some(OWL_TOP_DATA_PROPERTY)
+}
+
+fn is_bottom_dpe(expander: &Expander<'_>, arg: &[Tok<'_>]) -> bool {
+    parse_dpe(expander, arg).as_deref() == Some(OWL_BOTTOM_DATA_PROPERTY)
+}
+
+fn split_call<'t, 'a>(arg: &'t [Tok<'a>]) -> Option<(&'a str, Vec<&'t [Tok<'a>]>)> {
+    if arg.len() < 3 {
+        return None;
+    }
+    let Tok::Word(head) = arg[0] else { return None };
+    if arg[1] != Tok::Open || *arg.last()? != Tok::Close {
+        return None;
+    }
+    let inner = split_args(&arg[2..arg.len() - 1]).ok()?;
+    Some((head, inner))
+}
+
+fn parse_nonneg_int(arg: &[Tok<'_>]) -> Option<u64> {
+    match arg {
+        [Tok::Word(w)] => w.parse().ok(),
+        _ => None,
+    }
+}
+
+fn is_top_data_range(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    if let [tok] = arg {
+        return expander.entity(tok).ok().as_deref() == Some(RDFS_LITERAL_ANGLE);
+    }
+    let Some((head, inner)) = split_call(arg) else { return false };
+    match head {
+        "DataComplementOf" if inner.len() == 1 => is_bottom_data_range(expander, inner[0], depth + 1),
+        "DataUnionOf" if !inner.is_empty() => {
+            inner.iter().any(|d| is_top_data_range(expander, d, depth + 1))
+        }
+        "DataIntersectionOf" if !inner.is_empty() => {
+            inner.iter().all(|d| is_top_data_range(expander, d, depth + 1))
+        }
+        _ => false,
+    }
+}
+
+fn is_bottom_data_range(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    let Some((head, inner)) = split_call(arg) else { return false };
+    match head {
+        "DataComplementOf" if inner.len() == 1 => is_top_data_range(expander, inner[0], depth + 1),
+        "DataIntersectionOf" if !inner.is_empty() => {
+            inner.iter().any(|d| is_bottom_data_range(expander, d, depth + 1))
+        }
+        "DataUnionOf" if !inner.is_empty() => {
+            inner.iter().all(|d| is_bottom_data_range(expander, d, depth + 1))
+        }
+        _ => false,
+    }
+}
+
+fn is_top_class(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    if let [tok] = arg {
+        return expander.entity(tok).ok().as_deref() == Some(OWL_THING_ANGLE);
+    }
+    let Some((head, inner)) = split_call(arg) else { return false };
+    match head {
+        "ObjectComplementOf" if inner.len() == 1 => is_bottom_class(expander, inner[0], depth + 1),
+        "ObjectUnionOf" if !inner.is_empty() => {
+            inner.iter().any(|c| is_top_class(expander, c, depth + 1))
+        }
+        "ObjectIntersectionOf" if !inner.is_empty() => {
+            inner.iter().all(|c| is_top_class(expander, c, depth + 1))
+        }
+        "ObjectAllValuesFrom" if inner.len() == 2 => {
+            is_bottom_ope(expander, inner[0]) || is_top_class(expander, inner[1], depth + 1)
+        }
+        "ObjectHasSelf" if inner.len() == 1 => is_top_ope(expander, inner[0]),
+        "ObjectMinCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]) == Some(0) && parse_ope(expander, inner[1]).is_some()
+        }
+        "ObjectMaxCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]).is_some()
+                && (is_bottom_ope(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_class(expander, inner[2], depth + 1)))
+        }
+        "ObjectExactCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]) == Some(0)
+                && (is_bottom_ope(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_class(expander, inner[2], depth + 1)))
+        }
+        "DataAllValuesFrom" if inner.len() == 2 => {
+            is_bottom_dpe(expander, inner[0]) || is_top_data_range(expander, inner[1], depth + 1)
+        }
+        "DataMinCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]) == Some(0) && parse_dpe(expander, inner[1]).is_some()
+        }
+        "DataMaxCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]).is_some()
+                && (is_bottom_dpe(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_data_range(expander, inner[2], depth + 1)))
+        }
+        "DataExactCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]) == Some(0)
+                && (is_bottom_dpe(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_data_range(expander, inner[2], depth + 1)))
+        }
+        _ => false,
+    }
+}
+
+fn is_bottom_class(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    if let [tok] = arg {
+        return expander.entity(tok).ok().as_deref() == Some(OWL_NOTHING_ANGLE);
+    }
+    let Some((head, inner)) = split_call(arg) else { return false };
+    match head {
+        "ObjectComplementOf" if inner.len() == 1 => is_top_class(expander, inner[0], depth + 1),
+        "ObjectIntersectionOf" if !inner.is_empty() => {
+            inner.iter().any(|c| is_bottom_class(expander, c, depth + 1))
+        }
+        "ObjectUnionOf" if !inner.is_empty() => {
+            inner.iter().all(|c| is_bottom_class(expander, c, depth + 1))
+        }
+        "ObjectSomeValuesFrom" if inner.len() == 2 => {
+            is_bottom_ope(expander, inner[0]) || is_bottom_class(expander, inner[1], depth + 1)
+        }
+        "ObjectHasValue" if inner.len() == 2 => is_bottom_ope(expander, inner[0]),
+        "ObjectHasSelf" if inner.len() == 1 => is_bottom_ope(expander, inner[0]),
+        "ObjectMinCardinality" | "ObjectExactCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]).is_some_and(|n| n >= 1)
+                && (is_bottom_ope(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_class(expander, inner[2], depth + 1)))
+        }
+        "DataSomeValuesFrom" if inner.len() == 2 => {
+            is_bottom_dpe(expander, inner[0]) || is_bottom_data_range(expander, inner[1], depth + 1)
+        }
+        "DataHasValue" if inner.len() == 2 => is_bottom_dpe(expander, inner[0]),
+        "DataMinCardinality" | "DataExactCardinality" if inner.len() == 2 || inner.len() == 3 => {
+            parse_nonneg_int(inner[0]).is_some_and(|n| n >= 1)
+                && (is_bottom_dpe(expander, inner[1])
+                    || (inner.len() == 3 && is_bottom_data_range(expander, inner[2], depth + 1)))
+        }
+        _ => false,
+    }
+}
+
+fn is_haskey_tautology(expander: &Expander<'_>, tokens: &[Tok<'_>]) -> bool {
+    let mut i = 0usize;
+    let next_expr = |tokens: &[Tok<'_>], idx: &mut usize| -> Option<(usize, usize)> {
+        let start = *idx;
+        if start >= tokens.len() {
+            return None;
+        }
+        match tokens[start] {
+            Tok::Word(w) if !w.contains(':') && tokens.get(start + 1) == Some(&Tok::Open) => {
+                let end = matching_close(tokens, start + 1).ok()? + 1;
+                *idx = end;
+                Some((start, end))
+            }
+            Tok::Open => {
+                let end = matching_close(tokens, start).ok()? + 1;
+                *idx = end;
+                Some((start, end))
+            }
+            Tok::Close => None,
+            _ => {
+                *idx = start + 1;
+                Some((start, start + 1))
+            }
+        }
+    };
+    let mut parts: Vec<&[Tok<'_>]> = Vec::new();
+    while i < tokens.len() {
+        let Some((s, e)) = next_expr(tokens, &mut i) else { return false };
+        let slice = &tokens[s..e];
+        if !is_annotation(slice) {
+            parts.push(slice);
+        }
+    }
+    if parts.len() != 3 {
+        return false;
+    }
+    if is_bottom_class(expander, parts[0], 0) {
+        return true;
+    }
+    let has_bottom_ope = parts[1].first() == Some(&Tok::Open)
+        && parts[1].last() == Some(&Tok::Close)
+        && split_args(&parts[1][1..parts[1].len() - 1])
+            .is_ok_and(|opes| opes.iter().any(|o| is_bottom_ope(expander, o)));
+    let has_bottom_dpe = parts[2].first() == Some(&Tok::Open)
+        && parts[2].last() == Some(&Tok::Close)
+        && split_args(&parts[2][1..parts[2].len() - 1])
+            .is_ok_and(|dpes| dpes.iter().any(|d| is_bottom_dpe(expander, d)));
+    has_bottom_ope || has_bottom_dpe
+}
+
+/// Whether `item` is an OWL 2 Direct Semantics tautology (satisfied by every
+/// interpretation). Soundness-first: returns `false` on any doubt.
+fn is_tautology_item(expander: &Expander<'_>, item: &Item<'_>) -> bool {
+    if item.keyword == "HasKey" {
+        return is_haskey_tautology(expander, &item.tokens);
+    }
+    let Ok(raw_args) = split_args(&item.tokens) else { return false };
+    let args: Vec<_> = raw_args.into_iter().filter(|a| !is_annotation(a)).collect();
+    match item.keyword {
+        "SubObjectPropertyOf" if args.len() == 2 => {
+            if is_top_ope(expander, args[1]) || is_bottom_ope(expander, args[0]) {
+                return true;
+            }
+            if let Some(("ObjectPropertyChain", members)) = split_call(args[0]) {
+                if !members.is_empty() && members.iter().any(|m| is_bottom_ope(expander, m)) {
+                    return true;
+                }
+            }
+            canonical_ope(expander, args[0])
+                .zip(canonical_ope(expander, args[1]))
+                .is_some_and(|(a, b)| a == b)
+        }
+        "EquivalentObjectProperties" if args.len() >= 2 => {
+            let Some(first) = canonical_ope(expander, args[0]) else { return false };
+            args[1..].iter().all(|a| canonical_ope(expander, a).as_ref() == Some(&first))
+        }
+        "InverseObjectProperties" if args.len() == 2 => {
+            (is_top_ope(expander, args[0]) && is_top_ope(expander, args[1]))
+                || (is_bottom_ope(expander, args[0]) && is_bottom_ope(expander, args[1]))
+        }
+        "DisjointObjectProperties" if args.len() >= 2 => {
+            args.iter().filter(|a| !is_bottom_ope(expander, a)).count() <= 1
+        }
+        "ReflexiveObjectProperty" if args.len() == 1 => is_top_ope(expander, args[0]),
+        "SymmetricObjectProperty" | "TransitiveObjectProperty" if args.len() == 1 => {
+            is_top_ope(expander, args[0]) || is_bottom_ope(expander, args[0])
+        }
+        "FunctionalObjectProperty"
+        | "InverseFunctionalObjectProperty"
+        | "IrreflexiveObjectProperty"
+        | "AsymmetricObjectProperty"
+            if args.len() == 1 =>
+        {
+            is_bottom_ope(expander, args[0])
+        }
+        "ObjectPropertyDomain" | "ObjectPropertyRange" if args.len() == 2 => {
+            is_bottom_ope(expander, args[0]) || is_top_class(expander, args[1], 0)
+        }
+        "SubDataPropertyOf" if args.len() == 2 => {
+            is_top_dpe(expander, args[1])
+                || is_bottom_dpe(expander, args[0])
+                || parse_dpe(expander, args[0])
+                    .zip(parse_dpe(expander, args[1]))
+                    .is_some_and(|(a, b)| a == b)
+        }
+        "EquivalentDataProperties" if args.len() >= 2 => {
+            let Some(first) = parse_dpe(expander, args[0]) else { return false };
+            args[1..].iter().all(|a| parse_dpe(expander, a).as_ref() == Some(&first))
+        }
+        "DisjointDataProperties" if args.len() >= 2 => {
+            args.iter().filter(|a| !is_bottom_dpe(expander, a)).count() <= 1
+        }
+        "FunctionalDataProperty" if args.len() == 1 => is_bottom_dpe(expander, args[0]),
+        "DataPropertyDomain" if args.len() == 2 => {
+            is_bottom_dpe(expander, args[0]) || is_top_class(expander, args[1], 0)
+        }
+        "DataPropertyRange" if args.len() == 2 => {
+            is_bottom_dpe(expander, args[0]) || is_top_data_range(expander, args[1], 0)
+        }
+        "SubClassOf" if args.len() == 2 => {
+            if is_bottom_class(expander, args[0], 0) || is_top_class(expander, args[1], 0) {
+                return true;
+            }
+            if let (Ok(l), Ok(r)) = (expander.expression(args[0]), expander.expression(args[1])) {
+                if l == r {
+                    return true;
+                }
+            }
+            if let Some(("ObjectSomeValuesFrom", inner)) = split_call(args[1]) {
+                if inner.len() == 2 && is_top_ope(expander, inner[0]) {
+                    if let (Ok(l), Ok(f)) =
+                        (expander.expression(args[0]), expander.expression(inner[1]))
+                    {
+                        if l == f {
+                            return true;
+                        }
+                    }
+                }
+            }
+            if let Some(("ObjectAllValuesFrom", inner)) = split_call(args[0]) {
+                if inner.len() == 2 && is_top_ope(expander, inner[0]) {
+                    if let (Ok(f), Ok(r)) =
+                        (expander.expression(inner[1]), expander.expression(args[1]))
+                    {
+                        if f == r {
+                            return true;
+                        }
+                    }
+                }
+            }
+            false
+        }
+        "EquivalentClasses" if args.len() >= 2 => {
+            if args.iter().all(|c| is_top_class(expander, c, 0))
+                || args.iter().all(|c| is_bottom_class(expander, c, 0))
+            {
+                return true;
+            }
+            let Ok(first) = expander.expression(args[0]) else { return false };
+            args[1..].iter().all(|c| expander.expression(c).ok().as_deref() == Some(first.as_str()))
+        }
+        "DisjointClasses" if args.len() >= 2 => {
+            args.iter().filter(|c| !is_bottom_class(expander, c, 0)).count() <= 1
+        }
+        "DisjointUnion" if args.len() >= 3 => {
+            args.iter().all(|c| is_bottom_class(expander, c, 0))
+        }
+        "ClassAssertion" if args.len() == 2 => is_top_class(expander, args[0], 0),
+        "ObjectPropertyAssertion" if args.len() == 3 => is_top_ope(expander, args[0]),
+        "NegativeObjectPropertyAssertion" if args.len() == 3 => is_bottom_ope(expander, args[0]),
+        "DataPropertyAssertion" if args.len() == 3 => {
+            is_top_dpe(expander, args[0]) && matches!(args[2], [Tok::Lit(_)])
+        }
+        "NegativeDataPropertyAssertion" if args.len() == 3 => {
+            is_bottom_dpe(expander, args[0]) && matches!(args[2], [Tok::Lit(_)])
+        }
+        "SameIndividual" if args.len() >= 2 => {
+            let Ok(first) = individual(expander, args[0]) else { return false };
+            args[1..].iter().all(|a| individual(expander, a).ok().as_deref() == Some(first.as_str()))
+        }
+        _ => false,
+    }
+}
+
+fn data_range_has_unknown_datatype(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
+    if depth > 32 {
+        return true;
+    }
+    if let [tok] = arg {
+        return match expander.entity(tok) {
+            Ok(name) => !DATATYPE_NAMESPACES.iter().any(|ns| name.starts_with(ns)),
+            Err(()) => true,
+        };
+    }
+    let Some((head, inner)) = split_call(arg) else { return true };
+    match head {
+        "DataComplementOf" if inner.len() == 1 => {
+            data_range_has_unknown_datatype(expander, inner[0], depth + 1)
+        }
+        "DataIntersectionOf" | "DataUnionOf" if !inner.is_empty() => {
+            inner.iter().any(|d| data_range_has_unknown_datatype(expander, d, depth + 1))
+        }
+        "DataOneOf" => false,
+        "DatatypeRestriction" => true,
+        _ => true,
+    }
+}
+
+fn matching_close(tokens: &[Tok<'_>], open_idx: usize) -> Result<usize, ()> {
+    let mut depth = 0usize;
+    let mut end = open_idx;
+    loop {
+        match tokens.get(end).ok_or(())? {
+            Tok::Open => depth += 1,
+            Tok::Close => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(end);
+                }
+            }
+            _ => {}
+        }
+        end += 1;
+    }
+}
 /// Datatypes whose membership of an `xsd:string` value depends on the value.
 const STRING_DERIVED: &[&str] = &[
     "normalizedString",
@@ -551,18 +978,21 @@ struct Screen {
     data_edges: Vec<(String, String)>,
     /// (sub, super) object-property edges, inverse pairs in both directions.
     role_edges: Vec<(String, String)>,
+    /// Oriented (sub, super) object-property edges `((r, inv), (s, inv))`
+    /// for identifying individuals with asserted incoming/outgoing guarded edges.
+    oriented_role_edges: Vec<((String, bool), (String, bool))>,
+    /// Oriented object property expressions `(role_iri, is_inv)` subject to an
+    /// upper/exact (>=1) or lower (>=2) cardinality restriction or
+    /// functionality / inverse-functionality. Every block duplicated by S3
+    /// value abstraction receives `∀(r, !is_inv).⊥` so no guarded edge can
+    /// enter a duplicated element in any model of the quotient.
+    guarded_roles: BTreeSet<(String, bool)>,
     /// Lexical forms of literals outside data-property assertions.
     literals: HashSet<String>,
-    /// A data range may distinguish string values.
+    /// A data range may distinguish values of one datatype class.
     string_sensitive: bool,
     /// Individuals occurring in TBox nominals (`ObjectOneOf`, `ObjectHasValue`).
     nominal_individuals: HashSet<String>,
-    /// A construct that a fresh copy of an individual need not satisfy as
-    /// its original does: inverse roles, symmetric, reflexive or inverse
-    /// functional properties, `Self`, or disjoint data properties (which
-    /// compare the values of two properties). Blocks the value abstraction
-    /// of count-restricted data properties (`abstract_counted_values`).
-    copy_unsafe: bool,
     /// Datatype names occurring outside data-property assertions.
     datatypes: HashSet<String>,
     /// Object roles under a min cardinality (a `≤` under negation, or a
@@ -570,7 +1000,10 @@ struct Screen {
     min_card_roles: HashSet<String>,
     /// Data properties declared functional.
     functional_data: HashSet<String>,
-    /// Data properties under a data max or exact cardinality.
+    /// Data properties declared disjoint with another data property.
+    disjoint_data: HashSet<String>,
+    /// Data properties under a non-trivial data cardinality restriction
+    /// (max, exact, min >= 2, or qualified min 1 with range != rdfs:Literal).
     cardinality_data: HashSet<String>,
 }
 
@@ -596,26 +1029,38 @@ impl Screen {
                 .map(|arg| if arg.len() == 1 { expander.entity(&arg[0]) } else { Err(()) })
                 .collect()
         };
-        if matches!(keyword, "SymmetricObjectProperty" | "ReflexiveObjectProperty" | "InverseObjectProperties"
-            | "InverseFunctionalObjectProperty" | "DisjointDataProperties")
-        {
-            self.copy_unsafe = true;
-        }
         match keyword {
-            "FunctionalDataProperty" | "DisjointDataProperties" => {
+            "FunctionalDataProperty" => {
                 let names = entities(&args)?;
-                if keyword == "FunctionalDataProperty" {
-                    self.functional_data.extend(names.iter().cloned());
-                }
+                self.functional_data.extend(names.iter().cloned());
                 self.counted_data.extend(names);
             }
-            "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" => {
+            "DisjointDataProperties" => {
+                let names = entities(&args)?;
+                self.disjoint_data.extend(names.iter().cloned());
+                self.counted_data.extend(names);
+            }
+            "DataPropertyRange" => {
+                if args.len() == 2 && data_range_has_unknown_datatype(expander, args[1], 0) {
+                    self.string_sensitive = true;
+                }
+            }
+            "FunctionalObjectProperty" => {
                 if let [arg] = args.as_slice() {
-                    // Note: `FunctionalObjectProperty(ObjectInverseOf(r))`
-                    // (i.e. `InverseFunctional(r)`) sets `copy_unsafe = true`
-                    // unconditionally in the nested-constructor pass below
-                    // whenever any `ObjectInverseOf` token is encountered.
-                    self.counted_roles.insert(role_name(expander, arg)?);
+                    let (r, is_inv) = parse_ope(expander, arg).ok_or(())?;
+                    self.counted_roles.insert(r.clone());
+                    self.guarded_roles.insert((r, is_inv));
+                } else {
+                    return Err(());
+                }
+            }
+            "InverseFunctionalObjectProperty" => {
+                if let [arg] = args.as_slice() {
+                    let (r, is_inv) = parse_ope(expander, arg).ok_or(())?;
+                    self.counted_roles.insert(r.clone());
+                    self.guarded_roles.insert((r, !is_inv));
+                } else {
+                    return Err(());
                 }
             }
             "SubDataPropertyOf" => {
@@ -633,16 +1078,55 @@ impl Screen {
                     }
                 }
             }
-            "SubObjectPropertyOf" | "EquivalentObjectProperties" | "InverseObjectProperties" => {
-                let names: Vec<String> = args
+            "SubObjectPropertyOf" => {
+                if args.len() != 2 {
+                    return Err(());
+                }
+                let sup_ope = parse_ope(expander, args[1]).ok_or(())?;
+                if !matches!(args[0].first(), Some(Tok::Word("ObjectPropertyChain"))) {
+                    let sub_ope = parse_ope(expander, args[0]).ok_or(())?;
+                    self.role_edges.push((sub_ope.0.clone(), sup_ope.0.clone()));
+                    self.role_edges.push((sup_ope.0.clone(), sub_ope.0.clone()));
+                    self.oriented_role_edges
+                        .push(((sub_ope.0.clone(), sub_ope.1), (sup_ope.0.clone(), sup_ope.1)));
+                    self.oriented_role_edges
+                        .push(((sub_ope.0, !sub_ope.1), (sup_ope.0, !sup_ope.1)));
+                }
+            }
+            "EquivalentObjectProperties" => {
+                let opes: Vec<(String, bool)> = args
                     .iter()
-                    .filter(|arg| !matches!(arg.first(), Some(Tok::Word("ObjectPropertyChain"))))
-                    .map(|arg| role_name(expander, arg))
+                    .map(|arg| parse_ope(expander, arg).ok_or(()))
                     .collect::<Result<_, _>>()?;
-                for left in &names {
-                    for right in &names {
-                        self.role_edges.push((left.clone(), right.clone()));
+                for left in &opes {
+                    for right in &opes {
+                        self.role_edges.push((left.0.clone(), right.0.clone()));
+                        if left != right {
+                            self.oriented_role_edges.push((left.clone(), right.clone()));
+                            self.oriented_role_edges
+                                .push(((left.0.clone(), !left.1), (right.0.clone(), !right.1)));
+                        }
                     }
+                }
+            }
+            "InverseObjectProperties" => {
+                if args.len() != 2 {
+                    return Err(());
+                }
+                let a = parse_ope(expander, args[0]).ok_or(())?;
+                let b = parse_ope(expander, args[1]).ok_or(())?;
+                self.role_edges.push((a.0.clone(), b.0.clone()));
+                self.role_edges.push((b.0.clone(), a.0.clone()));
+                self.oriented_role_edges.push((a.clone(), (b.0.clone(), !b.1)));
+                self.oriented_role_edges.push(((b.0.clone(), !b.1), a.clone()));
+                self.oriented_role_edges.push(((a.0.clone(), !a.1), b.clone()));
+                self.oriented_role_edges.push((b, (a.0, !a.1)));
+            }
+            "SymmetricObjectProperty" => {
+                if let [arg] = args.as_slice() {
+                    let a = parse_ope(expander, arg).ok_or(())?;
+                    self.oriented_role_edges.push((a.clone(), (a.0.clone(), !a.1)));
+                    self.oriented_role_edges.push(((a.0.clone(), !a.1), a));
                 }
             }
             _ => {}
@@ -651,27 +1135,10 @@ impl Screen {
         for (index, tok) in tokens.iter().enumerate() {
             match *tok {
                 Tok::Word(word) if tokens.get(index + 1) == Some(&Tok::Open) => {
-                    if matches!(word, "ObjectInverseOf" | "ObjectHasSelf") {
-                        self.copy_unsafe = true;
-                    }
                     if allow_nominals && matches!(word, "ObjectOneOf" | "ObjectHasValue") {
                         // TBox nominal: record its individuals; the caller
                         // pins them and requires the TBox sandwich check.
-                        let mut depth = 0usize;
-                        let mut end = index + 1;
-                        loop {
-                            match tokens.get(end).ok_or(())? {
-                                Tok::Open => depth += 1,
-                                Tok::Close => {
-                                    depth -= 1;
-                                    if depth == 0 {
-                                        break;
-                                    }
-                                }
-                                _ => {}
-                            }
-                            end += 1;
-                        }
+                        let end = matching_close(tokens, index + 1)?;
                         let inner = split_args(&tokens[index + 2..end])?;
                         let members: &[&[Tok<'_>]] = if word == "ObjectHasValue" {
                             if inner.len() != 2 {
@@ -691,29 +1158,61 @@ impl Screen {
                     }
                     match word {
                         "DatatypeRestriction" | "DatatypeDefinition" => self.string_sensitive = true,
+                        "DataSomeValuesFrom" | "DataAllValuesFrom" => {
+                            let end = matching_close(tokens, index + 1)?;
+                            let inner = split_args(&tokens[index + 2..end])?;
+                            if inner.len() != 2
+                                || data_range_has_unknown_datatype(expander, inner[1], 0)
+                            {
+                                self.string_sensitive = true;
+                            }
+                        }
                         "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" => {
-                            if let Some(tok) = tokens.get(index + 3) {
-                                let name = expander.entity(tok)?;
+                            let end = matching_close(tokens, index + 1)?;
+                            let inner = split_args(&tokens[index + 2..end])?;
+                            if inner.len() != 2 && inner.len() != 3 {
+                                return Err(());
+                            }
+                            let n = parse_nonneg_int(inner[0]);
+                            let name = parse_dpe(expander, inner[1]).ok_or(())?;
+                            if inner.len() == 3
+                                && data_range_has_unknown_datatype(expander, inner[2], 0)
+                            {
+                                self.string_sensitive = true;
+                            }
+                            let unqual_min01 = word == "DataMinCardinality"
+                                && matches!(n, Some(0 | 1))
+                                && (inner.len() == 2
+                                    || is_top_data_range(expander, inner[2], 0));
+                            if !unqual_min01 {
                                 self.cardinality_data.insert(name.clone());
                                 self.counted_data.insert(name);
                             }
                         }
                         "ObjectMinCardinality" => {
-                            let role = match tokens.get(index + 3) {
-                                Some(Tok::Word("ObjectInverseOf")) => tokens.get(index + 5),
-                                other => other,
-                            };
-                            if let Some(tok) = role {
-                                self.min_card_roles.insert(expander.entity(tok)?);
+                            let end = matching_close(tokens, index + 1)?;
+                            let inner = split_args(&tokens[index + 2..end])?;
+                            if inner.len() != 2 && inner.len() != 3 {
+                                return Err(());
+                            }
+                            let n = parse_nonneg_int(inner[0]);
+                            let (r_iri, is_inv) = parse_ope(expander, inner[1]).ok_or(())?;
+                            self.min_card_roles.insert(r_iri.clone());
+                            if !matches!(n, Some(0 | 1)) {
+                                self.guarded_roles.insert((r_iri, is_inv));
                             }
                         }
                         "ObjectMaxCardinality" | "ObjectExactCardinality" => {
-                            let role = match tokens.get(index + 3) {
-                                Some(Tok::Word("ObjectInverseOf")) => tokens.get(index + 5),
-                                other => other,
-                            };
-                            if let Some(tok) = role {
-                                self.counted_roles.insert(expander.entity(tok)?);
+                            let end = matching_close(tokens, index + 1)?;
+                            let inner = split_args(&tokens[index + 2..end])?;
+                            if inner.len() != 2 && inner.len() != 3 {
+                                return Err(());
+                            }
+                            let n = parse_nonneg_int(inner[0]);
+                            let (r_iri, is_inv) = parse_ope(expander, inner[1]).ok_or(())?;
+                            self.counted_roles.insert(r_iri.clone());
+                            if n != Some(0) {
+                                self.guarded_roles.insert((r_iri, is_inv));
                             }
                         }
                         _ => {}
@@ -780,13 +1279,27 @@ impl Screen {
     fn restricted_roles(&self) -> HashSet<String> {
         downward_closure(&self.counted_roles, &self.role_edges)
     }
-}
 
-fn role_name(expander: &Expander<'_>, arg: &[Tok<'_>]) -> Result<String, ()> {
-    match arg {
-        [tok] => expander.entity(tok),
-        [Tok::Word("ObjectInverseOf"), Tok::Open, tok, Tok::Close] => expander.entity(tok),
-        _ => Err(()),
+    fn closed_guarded_roles(&self) -> HashSet<(String, bool)> {
+        let mut subs: HashMap<(&str, bool), Vec<(&str, bool)>> = HashMap::new();
+        for ((sub_r, sub_i), (sup_r, sup_i)) in &self.oriented_role_edges {
+            subs.entry((sup_r.as_str(), *sup_i))
+                .or_default()
+                .push((sub_r.as_str(), *sub_i));
+        }
+        let mut closed: HashSet<(String, bool)> = self.guarded_roles.iter().cloned().collect();
+        let mut stack: Vec<(String, bool)> = self.guarded_roles.iter().cloned().collect();
+        while let Some((r, inv)) = stack.pop() {
+            if let Some(children) = subs.get(&(r.as_str(), inv)) {
+                for &(cr, cinv) in children {
+                    let key = (cr.to_string(), cinv);
+                    if closed.insert(key.clone()) {
+                        stack.push(key);
+                    }
+                }
+            }
+        }
+        closed
     }
 }
 
@@ -1263,31 +1776,50 @@ pub(super) fn same_taxonomy(left: &super::Classification, right: &super::Classif
 // S1: homomorphic merging; thinning; output.
 // ---------------------------------------------------------------------------
 
-/// Value abstraction of count-restricted data properties (S3).
+/// Value abstraction of count-restricted data properties (S3) via guarded
+/// `π`-pullback.
 ///
-/// Under the conditions checked here, a model `I` of `T ∪ Q` yields a model
-/// of `T ∪ A` in which every individual is a fresh copy of its quotient
-/// element (with that element's concept memberships, its outgoing edges, the
-/// asserted edges between copies in place of their images, and its data
-/// values) and carries its own value of each count-restricted data property
-/// in place of the representative value of the same datatype class
-/// (docs/DATATYPES.md, "Functional data values in the ABox quotient").
-/// Returns the representative of every `(property, value)` of a restricted
-/// property, or `None` when a condition fails:
+/// Given a model `I` of `T ∪ Q_guarded`, define a model `J` of `T ∪ A` with
+/// surjective projection `π : Δ^J → Δ^I` that keeps `(e, 0)` for every
+/// element `e ∈ Δ^I` and introduces one fresh copy `(q^I, id_x)` (`id_x >= 1`)
+/// for each individual `x` belonging to a *duplicated block* `q` (a block
+/// merging two or more distinct original values of some abstracted functional
+/// data property `p`). Classes and object properties pull back along `π`:
+/// `u ∈ A^J ⟺ π(u) ∈ A^I` and `(u, v) ∈ r^J ⟺ (π(u), π(v)) ∈ r^I`. Each
+/// copy `(q^I, id_x)` replaces its `p^I(q^I) = {rep^I}` with `{v_x^I}` for
+/// its abstracted property `p` (leaving all other data properties unchanged).
 ///
-/// * the TBox has no nominal, no inverse role, no symmetric, reflexive or
-///   inverse functional property, no `Self`, no disjoint data properties,
-///   and the ABox no `SameIndividual`;
-/// * no literal occurs outside data-property assertions, no facet or
-///   derived string type occurs (`string_sensitive`), and no TBox datatype
-///   separates two values of one class (an integer subtype for integers;
-///   `xsd:integer` or a subtype for decimals);
-/// * every value of a restricted property is a well-formed `xsd:string`,
-///   language-tagged, `xsd:integer`, `xsd:decimal` or `xsd:boolean` literal;
-/// * the abstracted properties are functional, have no sub- or
-///   super-property and no data cardinality restriction; no individual has
-///   two values of one of them, and no individual has two asserted
-///   successors of one counted object role (through sub-roles).
+/// For every duplicated block `q`, `Q_guarded` emits:
+/// * `ClassAssertion(ObjectComplementOf(ObjectOneOf(o1 ... ok)) q)` for the
+///   TBox nominals (so `q^I != o_j^I` and `|π^{-1}(o_j^I)| = 1`), and
+/// * `ClassAssertion(ObjectAllValuesFrom(ObjectInverseOf(r) owl:Nothing) q)`
+///   for each forward-counted `(r, false) ∈ screen.guarded_roles`, and
+///   `ClassAssertion(ObjectAllValuesFrom(r owl:Nothing) q)` for each
+///   inverse-counted `(r, true) ∈ screen.guarded_roles` (so no counted role
+///   enters `q^I` in `I`, making `π` a bijection on every counted role's
+///   successor set).
+///
+/// By structural induction, `u ∈ C^J ⟺ π(u) ∈ C^I` for every SROIQ(D) class
+/// expression `C` in `T`, every RBox axiom (including inverses, symmetric,
+/// reflexive, irreflexive, asymmetric, transitive, chains, disjointness,
+/// `ObjectHasSelf`, functionality, and inverse-functionality) holds in `J`,
+/// and every ABox assertion in `A` holds in `J`.
+///
+/// Returns the representative of every `(property, value)` of an abstracted
+/// functional data property, or `None` when a condition fails:
+///
+/// * no `SameIndividual` in the ABox, no anonymous TBox nominals, no literal
+///   outside data-property assertions, no facet/derived/unknown datatype or
+///   n-ary data restriction (`string_sensitive`), and no TBox datatype splits
+///   two values of one class;
+/// * every value of an abstracted property is a well-formed `xsd:string`,
+///   language-tagged, `xsd:integer` subtype, `xsd:decimal`, `xsd:float`,
+///   `xsd:double`, or `xsd:boolean` literal;
+/// * the abstracted properties are functional, not in `DisjointDataProperties`,
+///   have no sub-/super-property and no non-trivial data cardinality
+///   restriction (unqualified `DataMinCardinality(0|1 p)` / `rdfs:Literal`
+///   is equivalent to `owl:Thing` / `DataSomeValuesFrom(p rdfs:Literal)`), and
+///   no individual has two distinct asserted values of one of them.
 fn abstract_counted_values(
     abox: &Abox,
     screen: &Screen,
@@ -1296,17 +1828,17 @@ fn abstract_counted_values(
     let trace = std::env::var_os("KM_QUOTIENT_TRACE").is_some();
     if std::env::var_os("KM_QUOTIENT_NO_VALUE_ABSTRACTION").is_some()
         || restricted_data.is_empty()
-        || screen.copy_unsafe
-        || !screen.nominal_individuals.is_empty()
         || !screen.literals.is_empty()
         || screen.string_sensitive
+        || screen.nominal_individuals.iter().any(|n| n.starts_with("_:"))
         || abox.identities.iter().any(|(same, _)| *same)
     {
         if trace {
             eprintln!(
-                "KM_QUOTIENT_TRACE abstraction off: copy_unsafe={} nominals={} literals={:?} string_sensitive={}",
-                screen.copy_unsafe, screen.nominal_individuals.len(),
-                screen.literals.iter().take(5).collect::<Vec<_>>(), screen.string_sensitive,
+                "KM_QUOTIENT_TRACE abstraction off: nominals={} literals={:?} string_sensitive={}",
+                screen.nominal_individuals.len(),
+                screen.literals.iter().take(5).collect::<Vec<_>>(),
+                screen.string_sensitive,
             );
         }
         return None;
@@ -1382,17 +1914,19 @@ fn abstract_counted_values(
                 }).flatten()
             }
             "decimal" if !decimal_split && decimal_lexical(lexical.trim()) => Some("decimal"),
+            "float" if crate::frontend::conformance::lexical::ieee_float(lexical) => Some("float"),
+            "double" if crate::frontend::conformance::lexical::ieee_float(lexical) => Some("double"),
             "boolean" if matches!(lexical, "true" | "false" | "1" | "0") => Some("boolean"),
             _ => None,
         }
     };
-    // Abstracted: functional data properties without a sub- or
-    // super-property and without a data cardinality restriction. A copy's
-    // element then has exactly one value of the property, which is replaced
-    // by the individual's own value; no other property sees the change.
+    // Abstracted: functional data properties without disjointness, without a
+    // sub- or super-property, and without a non-trivial data cardinality
+    // restriction.
     let abstracted: HashSet<u32> = abox.properties.names.iter().enumerate()
         .filter(|(_, name)| screen.functional_data.contains(*name)
             && !screen.cardinality_data.contains(*name)
+            && !screen.disjoint_data.contains(*name)
             && !screen.data_edges.iter().any(|(sub, sup)| sub == *name || sup == *name))
         .map(|(i, _)| i as u32)
         .filter(|p| restricted_data.contains(p))
@@ -1412,28 +1946,6 @@ fn abstract_counted_values(
             }
             Some(_) => {}
             None => { seen_value.insert((p, x), v); }
-        }
-    }
-    let closure = |edges: &[(String, String)], root: &str| -> HashSet<String> {
-        let mut one = HashSet::new();
-        one.insert(root.to_string());
-        downward_closure(&one, edges)
-    };
-    let mut seen_object: HashMap<(u32, u32), u32> = HashMap::new();
-    for (root_index, root) in screen.counted_roles.iter().chain(&screen.min_card_roles).enumerate() {
-        let family = closure(&screen.role_edges, root);
-        for &(r, a, b) in &abox.role_assertions {
-            if !family.contains(&abox.roles.names[r as usize]) {
-                continue;
-            }
-            match seen_object.get(&(root_index as u32, a)) {
-                Some(previous) if *previous != b => {
-                if trace { eprintln!("KM_QUOTIENT_TRACE abstraction off: two successors of counted role {root}"); }
-                return None;
-            }
-                Some(_) => {}
-                None => { seen_object.insert((root_index as u32, a), b); }
-            }
         }
     }
     let mut representative: HashMap<(u32, &'static str), Value> = HashMap::new();
@@ -1457,6 +1969,7 @@ fn merge_blocks(
     restricted_data: &HashSet<u32>,
     restricted_roles: &HashSet<u32>,
     mut pinned: Vec<bool>,
+    guard_blocked: &[bool],
     abstraction: Option<&HashMap<(u32, Value), Value>>,
 ) -> Vec<u32> {
     let n = abox.individuals.names.len();
@@ -1475,7 +1988,11 @@ fn merge_blocks(
     for &(p, x, v) in &abox.data_assertions {
         present[x as usize] = true;
         if restricted_data.contains(&p) {
-            let v = abstraction.and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v);
+            let v = if !pinned[x as usize] && !guard_blocked[x as usize] {
+                abstraction.and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v)
+            } else {
+                v
+            };
             counted[x as usize].push((p, v));
         }
     }
@@ -1493,7 +2010,8 @@ fn merge_blocks(
             present[m as usize] = true;
         }
     }
-    let mut keys: HashMap<(Vec<u32>, Vec<(u32, Value)>, Option<u32>), u32> = HashMap::new();
+    let split_guarded = abstraction.is_some();
+    let mut keys: HashMap<(Vec<u32>, Vec<(u32, Value)>, Option<u32>, bool), u32> = HashMap::new();
     let mut block = vec![u32::MAX; n];
     for x in 0..n {
         if !present[x] {
@@ -1506,8 +2024,9 @@ fn merge_blocks(
         dat.sort_unstable();
         dat.dedup();
         let pin = pinned[x].then_some(x as u32);
+        let gb = split_guarded && guard_blocked[x];
         let next = keys.len() as u32;
-        block[x] = *keys.entry((cls, dat, pin)).or_insert(next);
+        block[x] = *keys.entry((cls, dat, pin, gb)).or_insert(next);
     }
     let mut blocks = keys.len();
     for _ in 0..64 {
@@ -1626,6 +2145,10 @@ fn build_from_text(
     let mut pending = Vec::new();
     let mut abox_spans = Vec::new();
     for item in &document.items {
+        if !IGNORED_ITEMS.contains(&item.keyword) && is_tautology_item(&expander, item) {
+            abox_spans.push((item.start, item.end));
+            continue;
+        }
         let result = if is_abox_keyword(item.keyword) {
             abox_spans.push((item.start, item.end));
             read_abox_item(&mut abox, &mut screen, &expander, item, &mut pending)
@@ -1706,7 +2229,27 @@ fn build_from_text(
     if std::env::var_os("KM_TIMING").is_some() && abstraction.is_some() {
         eprintln!("KM_TIMING ABox quotient: count-restricted data values abstracted to their datatype class");
     }
-    let block = merge_blocks(&abox, &restricted_data, &restricted_roles, pinned, abstraction.as_ref());
+    let mut guard_blocked = vec![false; abox.individuals.names.len()];
+    if abstraction.is_some() && !screen.guarded_roles.is_empty() {
+        let closed_guarded = screen.closed_guarded_roles();
+        for &(r, a, b) in &abox.role_assertions {
+            let r_name = &abox.roles.names[r as usize];
+            if closed_guarded.contains(&(r_name.clone(), false)) {
+                guard_blocked[b as usize] = true;
+            }
+            if closed_guarded.contains(&(r_name.clone(), true)) {
+                guard_blocked[a as usize] = true;
+            }
+        }
+    }
+    let block = merge_blocks(
+        &abox,
+        &restricted_data,
+        &restricted_roles,
+        pinned,
+        &guard_blocked,
+        abstraction.as_ref(),
+    );
     // Representative: first individual (in source order) of each block.
     let mut representative: HashMap<u32, u32> = HashMap::new();
     for (x, &b) in block.iter().enumerate() {
@@ -1714,9 +2257,29 @@ fn build_from_text(
             representative.entry(b).or_insert(x as u32);
         }
     }
+    // Only blocks that actually merge >= 2 distinct original values of some
+    // abstracted functional data property require `π`-pullback duplication
+    // and guards; every other block retains its exact original value.
+    let mut block_prop_values: HashMap<(u32, u32), HashSet<Value>> = HashMap::new();
+    if let Some(ref map) = abstraction {
+        for &(p, x, v) in &abox.data_assertions {
+            if map.contains_key(&(p, v)) {
+                let b = block[x as usize];
+                if b != u32::MAX {
+                    block_prop_values.entry((b, p)).or_default().insert(v);
+                }
+            }
+        }
+    }
+    let merged_block_props: HashSet<(u32, u32)> = block_prop_values
+        .into_iter()
+        .filter(|(_, vals)| vals.len() >= 2)
+        .map(|(k, _)| k)
+        .collect();
+    let duplicated_blocks: BTreeSet<u32> = merged_block_props.iter().map(|&(b, _)| b).collect();
     let h = |x: u32| -> &str { &abox.individuals.names[representative[&block[x as usize]] as usize] };
     let rep_id = |x: u32| -> u32 { representative[&block[x as usize]] };
-    let mut subset_of_source = true;
+    let mut subset_of_source = duplicated_blocks.is_empty();
 
     let mut lines: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -1739,7 +2302,8 @@ fn build_from_text(
     // Thinning: keep one renamable value per (node, unrestricted property).
     let mut thinned: HashMap<(u32, u32), Value> = HashMap::new();
     for &(p, x, v) in &abox.data_assertions {
-        let node = representative[&block[x as usize]];
+        let b = block[x as usize];
+        let node = representative[&b];
         if !export_active && !restricted_data.contains(&p) && abox.is_renamable(v) {
             let slot = thinned.entry((node, p)).or_insert(v);
             if v < *slot {
@@ -1747,7 +2311,11 @@ fn build_from_text(
             }
             continue;
         }
-        let v = abstraction.as_ref().and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v);
+        let v = if merged_block_props.contains(&(b, p)) {
+            abstraction.as_ref().and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v)
+        } else {
+            v
+        };
         subset_of_source &= source_data.contains(&(p, rep_id(x), v));
         push(
             format!(
@@ -1786,6 +2354,40 @@ fn build_from_text(
             ),
             &mut lines,
         );
+    }
+    if !duplicated_blocks.is_empty() {
+        let mut sorted_nominals: Vec<&str> =
+            screen.nominal_individuals.iter().map(String::as_str).collect();
+        sorted_nominals.sort_unstable();
+        for &b in &duplicated_blocks {
+            let q = &abox.individuals.names[representative[&b] as usize];
+            if !sorted_nominals.is_empty() {
+                push(
+                    format!(
+                        "ClassAssertion(ObjectComplementOf(ObjectOneOf({})) {q})",
+                        sorted_nominals.join(" ")
+                    ),
+                    &mut lines,
+                );
+            }
+            for (role_iri, is_inv) in &screen.guarded_roles {
+                if !*is_inv {
+                    push(
+                        format!(
+                            "ClassAssertion(ObjectAllValuesFrom(ObjectInverseOf({role_iri}) {OWL_NOTHING_ANGLE}) {q})"
+                        ),
+                        &mut lines,
+                    );
+                } else {
+                    push(
+                        format!(
+                            "ClassAssertion(ObjectAllValuesFrom({role_iri} {OWL_NOTHING_ANGLE}) {q})"
+                        ),
+                        &mut lines,
+                    );
+                }
+            }
+        }
     }
     let blocks = representative.len();
     if sandwich && blocks > 64 && lines.len().saturating_mul(64) > assertions {
@@ -1983,7 +2585,12 @@ mod tests {
         let _test_env = crate::test_env::write();
         for axiom in [
             "HasKey(:A () (:p))",
-            "SubObjectPropertyOf(:r owl:topObjectProperty)",
+            "SubObjectPropertyOf(owl:topObjectProperty :r)",
+            "SubObjectPropertyOf(:r owl:bottomObjectProperty)",
+            "SubClassOf(:A ObjectSomeValuesFrom(owl:topObjectProperty :B))",
+            "ReflexiveObjectProperty(owl:bottomObjectProperty)",
+            "FunctionalObjectProperty(owl:topObjectProperty)",
+            "FunctionalDataProperty(owl:topDataProperty)",
             "NegativeObjectPropertyAssertion(:r :a0 :a1)",
         ] {
             let text = format!(
@@ -2003,6 +2610,60 @@ mod tests {
             many("ClassAssertion(:A :a{i})", 20)
         );
         assert!(build(&abox_nominal).is_none());
+    }
+
+    #[test]
+    fn tautologies_are_excised_from_quotient_and_tbox() {
+        let _test_env = crate::test_env::write();
+        for tautology in [
+            "SubObjectPropertyOf(:r owl:topObjectProperty)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:r :s) owl:topObjectProperty)",
+            "SubObjectPropertyOf(owl:bottomObjectProperty :r)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:r owl:bottomObjectProperty) :s)",
+            "SubObjectPropertyOf(owl:topObjectProperty ObjectInverseOf(owl:topObjectProperty))",
+            "EquivalentObjectProperties(owl:topObjectProperty ObjectInverseOf(owl:topObjectProperty))",
+            "InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)",
+            "InverseObjectProperties(owl:bottomObjectProperty owl:bottomObjectProperty)",
+            "DisjointObjectProperties(:r owl:bottomObjectProperty)",
+            "ReflexiveObjectProperty(owl:topObjectProperty)",
+            "SymmetricObjectProperty(owl:topObjectProperty)",
+            "TransitiveObjectProperty(owl:bottomObjectProperty)",
+            "FunctionalObjectProperty(owl:bottomObjectProperty)",
+            "InverseFunctionalObjectProperty(owl:bottomObjectProperty)",
+            "IrreflexiveObjectProperty(owl:bottomObjectProperty)",
+            "AsymmetricObjectProperty(owl:bottomObjectProperty)",
+            "ObjectPropertyDomain(owl:bottomObjectProperty :A)",
+            "ObjectPropertyRange(owl:topObjectProperty owl:Thing)",
+            "SubDataPropertyOf(:p owl:topDataProperty)",
+            "SubDataPropertyOf(owl:bottomDataProperty :p)",
+            "DisjointDataProperties(:p owl:bottomDataProperty)",
+            "FunctionalDataProperty(owl:bottomDataProperty)",
+            "DataPropertyDomain(owl:bottomDataProperty :A)",
+            "DataPropertyRange(owl:topDataProperty <http://www.w3.org/2000/01/rdf-schema#Literal>)",
+            "SubClassOf(:A ObjectSomeValuesFrom(owl:topObjectProperty :A))",
+            "SubClassOf(ObjectAllValuesFrom(owl:topObjectProperty :A) :A)",
+            "SubClassOf(ObjectSomeValuesFrom(owl:bottomObjectProperty :A) :B)",
+            "SubClassOf(:A ObjectAllValuesFrom(owl:bottomObjectProperty :B))",
+            "HasKey(owl:Nothing (:r) ())",
+            "HasKey(:A (owl:bottomObjectProperty) ())",
+            "ObjectPropertyAssertion(owl:topObjectProperty :a0 :a1)",
+            "NegativeObjectPropertyAssertion(owl:bottomObjectProperty :a0 :a1)",
+            "DataPropertyAssertion(owl:topDataProperty :a0 \"x\"^^xsd:string)",
+            "NegativeDataPropertyAssertion(owl:bottomDataProperty :a0 \"x\"^^xsd:string)",
+        ] {
+            let text = format!(
+                "Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n{HEAD}{tautology}\n{}\n)\n",
+                many("ClassAssertion(:A :a{i})", 20)
+            );
+            let out = build(&text).unwrap_or_else(|| panic!("tautology declined: {tautology}"));
+            assert!(
+                !out.contains("topObjectProperty")
+                    && !out.contains("bottomObjectProperty")
+                    && !out.contains("topDataProperty")
+                    && !out.contains("bottomDataProperty"),
+                "tautology survived in quotient for {tautology}:\n{out}"
+            );
+        }
     }
 
     #[test]
@@ -2135,25 +2796,102 @@ mod tests {
             many("ClassAssertion(:A :a{i})", 20),
             many("DataPropertyAssertion(:f :a{i} \"{i}\"^^xsd:integer)", 20)
         );
-        let classes = |text: &str| quotient_lines(text).iter().filter(|l| l.starts_with("ClassAssertion")).count();
+        let a_classes = |text: &str| {
+            quotient_lines(text)
+                .iter()
+                .filter(|l| l.starts_with("ClassAssertion(<http://e/A> "))
+                .count()
+        };
         // No construct can make two individuals coincide or tell two integers
         // apart: one block, one value.
-        assert_eq!(classes(&base("")), 1);
+        assert_eq!(a_classes(&base("")), 1);
         let lines = quotient_lines(&base(""));
         assert_eq!(lines.iter().filter(|l| l.starts_with("DataPropertyAssertion")).count(), 1, "{lines:?}");
+        assert!(!build_from_text(&base(""), 1, 1).unwrap().unwrap().subset_of_source);
         // An integer subtype separates integers.
-        assert_eq!(classes(&base("SubClassOf(:A DataSomeValuesFrom(:f xsd:nonNegativeInteger))\n")), 20);
-        // An inverse role breaks the copy construction.
-        assert_eq!(classes(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n")), 20);
-        // `Functional(r⁻)` is `InverseFunctional(r)`, which also breaks the copy construction.
-        assert_eq!(classes(&base("FunctionalObjectProperty(ObjectInverseOf(:r))\n")), 20);
-        // `DataMinCardinality` records `:f` in `cardinality_data`, disabling value abstraction (A49_M13).
-        assert_eq!(classes(&base("SubClassOf(:A DataMinCardinality(1 :f xsd:integer))\n")), 20);
+        assert_eq!(a_classes(&base("SubClassOf(:A DataSomeValuesFrom(:f xsd:nonNegativeInteger))\n")), 20);
+        // Disjoint data properties block abstraction of :f.
+        assert_eq!(a_classes(&base("DisjointDataProperties(:f :g)\n")), 20);
+        // `DataMinCardinality` qualified by a concrete datatype records `:f` in `cardinality_data` (A49_M13).
+        assert_eq!(a_classes(&base("SubClassOf(:A DataMinCardinality(1 :f xsd:integer))\n")), 20);
+        // Unqualified `DataMinCardinality(1 :f)` is equivalent to `DataSomeValuesFrom(:f rdfs:Literal)`.
+        assert_eq!(a_classes(&base("SubClassOf(:A DataMinCardinality(1 :f))\n")), 1);
         // A TBox literal names one value.
-        assert_eq!(classes(&base("SubClassOf(:B DataHasValue(:f \"3\"^^xsd:integer))\n")), 20);
-        // Two asserted successors of a functional role may coincide.
+        assert_eq!(a_classes(&base("SubClassOf(:B DataHasValue(:f \"3\"^^xsd:integer))\n")), 20);
+        // Inverse roles are sound under π-pullback without extra guards.
+        assert_eq!(a_classes(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n")), 1);
+        // `Functional(r⁻)` (= `InverseFunctional(r)`) emits an exact π-pullback guard `∀r.⊥` on the duplicated block.
+        let inv_func = base("FunctionalObjectProperty(ObjectInverseOf(:r))\n");
+        assert_eq!(a_classes(&inv_func), 1);
+        let inv_func_lines = quotient_lines(&inv_func);
+        assert!(
+            inv_func_lines.iter().any(|l| l.contains("ObjectAllValuesFrom(<http://e/r> <http://www.w3.org/2002/07/owl#Nothing>)")),
+            "expected ∀r.⊥ guard: {inv_func_lines:?}"
+        );
+        // Asserted incoming edges of a functional role keep their target
+        // individuals unabstracted (separate from the duplicated block).
         let two = "FunctionalObjectProperty(:r)\nObjectPropertyAssertion(:r :s :a1)\nObjectPropertyAssertion(:r :s :a2)\n";
-        assert_eq!(classes(&base(two)), 20);
+        let two_lines = quotient_lines(&base(two));
+        assert!(two_lines.iter().any(|l| l.contains("DataPropertyAssertion(<http://e/f> <http://e/a1> \"1\"^^")));
+        assert!(two_lines.iter().any(|l| l.contains("DataPropertyAssertion(<http://e/f> <http://e/a2> \"2\"^^")));
+        assert!(
+            two_lines.iter().any(|l| l.contains("ObjectAllValuesFrom(ObjectInverseOf(<http://e/r>) <http://www.w3.org/2002/07/owl#Nothing>) <http://e/a0>")),
+            "duplicated block :a0 must carry ∀r⁻.⊥ guard: {two_lines:?}"
+        );
+        assert!(
+            !two_lines.iter().any(|l| l.contains("ObjectInverseOf(<http://e/r>)") && (l.contains("<http://e/a1>") || l.contains("<http://e/a2>"))),
+            "unabstracted individuals must not receive guards: {two_lines:?}"
+        );
+    }
+
+    #[test]
+    fn guarded_double_and_float_abstraction_with_nominals_and_blank_nodes_passes_conformance() {
+        let _test_env = crate::test_env::write();
+        let src = format!(
+            "{HEAD}\
+             Declaration(Class(:A))\n\
+             Declaration(ObjectProperty(:r))\n\
+             Declaration(ObjectProperty(:u))\n\
+             Declaration(DataProperty(:val))\n\
+             Declaration(NamedIndividual(:unit))\n\
+             FunctionalObjectProperty(:u)\n\
+             InverseFunctionalObjectProperty(:r)\n\
+             FunctionalDataProperty(:val)\n\
+             DataPropertyRange(:val xsd:double)\n\
+             SubClassOf(:A DataMinCardinality(1 :val))\n\
+             SubClassOf(:A ObjectHasValue(:u :unit))\n\
+             {}\n{}\n{}\n)\n",
+            many("ClassAssertion(:A _:b{i})", 20),
+            many("ObjectPropertyAssertion(:u _:b{i} :unit)", 20),
+            many("DataPropertyAssertion(:val _:b{i} \"{i}.5\"^^xsd:double)", 20),
+        );
+        crate::frontend::conformance::check_source(&src).expect("fixture valid");
+        let built = build_from_text(&src, 1, 1).unwrap().expect("quotient built");
+        assert!(!built.subset_of_source);
+        assert!(built.tbox.is_some());
+        crate::frontend::conformance::check_source(&built.source)
+            .unwrap_or_else(|e| panic!("guarded quotient rejected: {e}\n{}", built.source));
+        let dpa_count = built
+            .source
+            .lines()
+            .filter(|l| l.starts_with("DataPropertyAssertion("))
+            .count();
+        assert_eq!(dpa_count, 1, "{}", built.source);
+        assert!(
+            built.source.contains("ClassAssertion(ObjectComplementOf(ObjectOneOf(<http://e/unit>)) _:b0)"),
+            "{}",
+            built.source
+        );
+        assert!(
+            built.source.contains("ClassAssertion(ObjectAllValuesFrom(ObjectInverseOf(<http://e/u>) <http://www.w3.org/2002/07/owl#Nothing>) _:b0)"),
+            "{}",
+            built.source
+        );
+        assert!(
+            built.source.contains("ClassAssertion(ObjectAllValuesFrom(<http://e/r> <http://www.w3.org/2002/07/owl#Nothing>) _:b0)"),
+            "{}",
+            built.source
+        );
     }
 
     #[test]
