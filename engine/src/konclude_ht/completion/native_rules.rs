@@ -320,6 +320,7 @@ impl CompletionTaskHandleAlgorithm {
                 negated: false,
             });
         }
+        let edges_before = calc_alg_context.process_context().edges().len();
         let link: EdgeId = self.create_new_individuals_links_reapplyed(
             source,
             target,
@@ -332,7 +333,7 @@ impl CompletionTaskHandleAlgorithm {
         if calc_alg_context.has_pending_signal() {
             return true;
         }
-        if link.is_some() {
+        if link.is_some() || calc_alg_context.process_context().edges().len() > edges_before {
             self.retest_native_nominal_after_new_links(source, calc_alg_context);
             self.propagate_individual_node_modified(&mut source, calc_alg_context);
             self.add_individual_to_processing_queue(source, calc_alg_context);

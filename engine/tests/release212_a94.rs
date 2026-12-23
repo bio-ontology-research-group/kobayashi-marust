@@ -1079,3 +1079,88 @@ Ontology(<http://example.org/a94/m05_{tag}>
     assert!(ans_det.2.contains(&(":ProbeQ".into(), ":Hit".into())));
     assert_eq!(ans_det, ans_no);
 }
+
+#[test]
+fn symmetric_irreflexive_self_loop_derived_by_native_rule_clashes() {
+    // Reproduces `o08165_f2_rbox_zero_tbox` discovered by our full 8,800-ontology
+    // adversarial sweep: a symmetric, irreflexive role `:r2` receiving a self-loop
+    // `:r2(:i2, :i2)` from a DL-safe rule (`SameIndividualAtom(:i2, ?x) -> :r2(?x, :i2)`).
+    // Previously `create_new_individuals_links_reapplyed` clobbered `anc_role_link`
+    // back to `Id::NONE` on the duplicate inverse entry `(r2, negated=true)` of the
+    // symmetric super-role chain, making `ht_install_rule_role_edge` return `false`
+    // and leaving `:i2`'s re-queued `¬∃r2.Self` unprocessed at fixpoint.
+    let ofn_o08165 = r#"Prefix(:=<http://example.org/a103f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a103f/o08165>
+  Declaration(Class(:C0))
+  Declaration(Class(:C1))
+  Declaration(Class(:C2))
+  Declaration(Class(:C3))
+  Declaration(Class(:C4))
+  Declaration(Class(:C5))
+  Declaration(ObjectProperty(:r0))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(NamedIndividual(:i0))
+  Declaration(NamedIndividual(:i1))
+  Declaration(NamedIndividual(:i2))
+  Declaration(NamedIndividual(:i3))
+  Declaration(NamedIndividual(:i4))
+  ObjectPropertyAssertion(:r2 :i2 :i0)
+  DLSafeRule(Body(SameIndividualAtom(:i2 Variable(:x)) SameIndividualAtom(Variable(:x) Variable(:y))) Head(ObjectPropertyAtom(:r2 Variable(:x) :i2)))
+  NegativeObjectPropertyAssertion(:r2 :i4 :i1)
+  SymmetricObjectProperty(:r2)
+  TransitiveObjectProperty(:r0)
+  IrreflexiveObjectProperty(:r2)
+)
+"#;
+    for (mode, args, env) in [
+        ("auto", &[][..], &[][..]),
+        ("native", &[][..], &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+        ("ht_bridge", &[][..], &[("KM_ROUTE", "ht_bridge")][..]),
+        (
+            "native_realize",
+            &["--realize"][..],
+            &[("KM_NATIVE_BRIDGE_RULES", "1")][..],
+        ),
+    ] {
+        let lbl = format!("o08165_{mode}");
+        let out = run_km(&lbl, ofn_o08165, args, env);
+        let (cons, _, _) = parse_ans(&out, &lbl);
+        assert!(
+            !cons,
+            "{lbl}: symmetric irreflexive role receiving rule-derived self-loop must be inconsistent"
+        );
+    }
+
+    // Direct asserted self-loop on a symmetric irreflexive role with a live rule.
+    let ofn_asserted = r#"Prefix(:=<http://example.org/a103f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a103f/o08165_asserted>
+  Declaration(Class(:C0))
+  Declaration(ObjectProperty(:r2))
+  Declaration(NamedIndividual(:i0))
+  Declaration(NamedIndividual(:i2))
+  ObjectPropertyAssertion(:r2 :i2 :i2)
+  SymmetricObjectProperty(:r2)
+  IrreflexiveObjectProperty(:r2)
+  DLSafeRule(Body(ClassAtom(:C0 Variable(:x))) Head(ObjectPropertyAtom(:r2 Variable(:x) :i0)))
+)
+"#;
+    for (mode, env) in [
+        ("auto", &[][..]),
+        ("native", &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+        ("ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+    ] {
+        let lbl = format!("o08165_asserted_{mode}");
+        let out = run_km(&lbl, ofn_asserted, &[], env);
+        let (cons, _, _) = parse_ans(&out, &lbl);
+        assert!(
+            !cons,
+            "{lbl}: symmetric irreflexive role with asserted self-loop must be inconsistent"
+        );
+    }
+}
