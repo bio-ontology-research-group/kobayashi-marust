@@ -37,6 +37,21 @@ pub struct Observables {
     pub names: Vec<String>,
 }
 
+/// `true` when `concept` is a pure data-range filler: an internal `__dt__`
+/// concept, `⊤`/`⊥`, or a Boolean combination of them (such as the monotone
+/// IEEE threshold conjunctions `T_a ⊓ ¬T_b`).
+fn is_data_filler(concept: &Concept) -> bool {
+    match concept {
+        Concept::Name(n) => n.starts_with("__dt__"),
+        Concept::Top | Concept::Bottom => true,
+        Concept::Not(inner) => is_data_filler(inner),
+        Concept::And(items) | Concept::Or(items) => {
+            !items.is_empty() && items.iter().all(is_data_filler)
+        }
+        _ => false,
+    }
+}
+
 /// Roles that are certainly object properties: they occur in an object
 /// assertion, a role axiom only object properties have, as an inverse, or
 /// with an object filler. Every other role is treated as a data property.
@@ -55,14 +70,9 @@ fn object_roles(axioms: &[&Axiom]) -> BTreeSet<String> {
                         object.insert(name.clone());
                     }
                     Role::Name(name) => {
-                        // A data range, its complement (`∀u.¬{v}`, the
-                        // form of a negative data assertion) or `⊤`/`⊥`.
-                        let data_filler = matches!(filler.as_ref(),
-                            Concept::Name(n) if n.starts_with("__dt__"))
-                            || matches!(filler.as_ref(), Concept::Not(inner)
-                                if matches!(inner.as_ref(), Concept::Name(n) if n.starts_with("__dt__")))
-                            || matches!(filler.as_ref(), Concept::Top | Concept::Bottom);
-                        if !data_filler {
+                        // A data range, Boolean combination of data ranges
+                        // (such as `∀u.¬{v}` or `T_a ⊓ ¬T_b`), or `⊤`/`⊥`.
+                        if !is_data_filler(filler) {
                             object.insert(name.clone());
                         }
                     }

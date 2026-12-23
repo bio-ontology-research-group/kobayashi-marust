@@ -65,6 +65,9 @@ pub(crate) struct DataVocabulary {
     /// Indices of role groups for which `decimal_cells` emitted a full
     /// decimal-tower cell partition (so `integral_cell_covers` is redundant).
     pub(crate) decimal_celled_groups: BTreeSet<usize>,
+    /// IEEE widths (`Float32` / `Float64`) whose ranges form a monotone
+    /// upper-threshold chain (no disjoint rank cells emitted).
+    pub(crate) ieee_chained_partitions: BTreeSet<Partition>,
     /// Names outside the decided fragment, with the reason.
     pub(crate) undecided: Vec<(&'static str, String)>,
 }
@@ -301,6 +304,38 @@ pub(crate) fn expand(names: &BTreeSet<String>, groups: Option<&[BTreeSet<String>
             out.undecided.push(("a literal with an undecided membership in a data range", format!("{name} in {range}")));
         }
     }
+    // 2a. Detect monotone IEEE upper-threshold chains before running
+    // cell partitioning: when all non-value ranges of an IEEE width form a
+    // chain `T_m ⊂ … ⊂ T_0` (plus optional `FULL`), we emit O(m) Hasse chain
+    // clauses + exact small-gap covers instead of O(m) disjoint rank cells and
+    // O(m)-wide cell-cover disjunctions.
+    for part in [Partition::Float32, Partition::Float64] {
+        if let Some(chain) = super::ieee_thresholds::detect_chain(part, &all) {
+            let mut chain_extras: Vec<String> = Vec::new();
+            if !chain.full_names.is_empty() {
+                if chain.levels[0].0 != chain.full.lo {
+                    let Some(t0) = super::ieee_thresholds::canonical_threshold_name(part, chain.full.lo) else {
+                        continue;
+                    };
+                    chain_extras.push(t0);
+                }
+                chain_extras.push(chain.nan_name.clone());
+            }
+            for extra in &chain_extras {
+                all.insert(extra.clone());
+            }
+            if let Some(groups) = expanded_groups.as_mut() {
+                if !chain_extras.is_empty() {
+                    for group in groups.iter_mut() {
+                        if chain.full_names.iter().any(|f| group.contains(f)) {
+                            group.extend(chain_extras.iter().cloned());
+                        }
+                    }
+                }
+            }
+            out.ieee_chained_partitions.insert(part);
+        }
+    }
     // 2. Ordered cells, per role group.
     let cell_groups: Vec<BTreeSet<String>> = match &expanded_groups {
         Some(groups) => groups.clone(),
@@ -315,6 +350,9 @@ pub(crate) fn expand(names: &BTreeSet<String>, groups: Option<&[BTreeSet<String>
             .collect();
         let mut group_cells: Vec<String> = Vec::new();
         for partition in [Partition::Numeric, Partition::Float32, Partition::Float64, Partition::Time, Partition::Strings] {
+            if out.ieee_chained_partitions.contains(&partition) {
+                continue;
+            }
             match partition_cells(partition, &ranges) {
                 Ok(None) => {}
                 Ok(Some(cells)) => {
@@ -822,11 +860,11 @@ fn cell_member(cell: &Cell, range: &DRange) -> Option<bool> {
     }
 }
 
-fn ieee_value(part: Partition, bits: u64) -> Val {
+pub(super) fn ieee_value(part: Partition, bits: u64) -> Val {
     if part == Partition::Float32 { Val::Float32(bits as u32) } else { Val::Float64(bits) }
 }
 
-fn ieee_lexical(part: Partition, bits: u64) -> String {
+pub(super) fn ieee_lexical(part: Partition, bits: u64) -> String {
     let datatype = if part == Partition::Float32 { "float" } else { "double" };
     let value = if part == Partition::Float32 { f32::from_bits(bits as u32) as f64 } else { f64::from_bits(bits) };
     let text = if value.is_nan() {
