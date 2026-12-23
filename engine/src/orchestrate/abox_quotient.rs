@@ -53,6 +53,7 @@
 //! nominals (`ObjectOneOf`, `ObjectHasValue`) anywhere, comments, and any
 //! malformed or unexpected token.
 
+use std::borrow::Cow;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -437,20 +438,26 @@ impl<'a> Expander<'a> {
         }
     }
 
-    /// Full IRI (with brackets) for an IRI or prefixed-name entity token.
-    fn entity(&self, tok: &Tok<'a>) -> Result<String, ()> {
+    /// Full IRI (with brackets) for an IRI or prefixed-name entity token,
+    /// borrowing zero-copy when the token is already an IRI or blank node.
+    fn entity_cow(&self, tok: &Tok<'a>) -> Result<Cow<'a, str>, ()> {
         match *tok {
-            Tok::Iri(iri) => Ok(iri.to_string()),
+            Tok::Iri(iri) => Ok(Cow::Borrowed(iri)),
             Tok::Word(word) => {
                 if word.starts_with("_:") {
-                    return Ok(word.to_string());
+                    return Ok(Cow::Borrowed(word));
                 }
                 let colon = word.find(':').ok_or(())?;
                 let base = self.prefixes.get(&word[..colon]).ok_or(())?;
-                Ok(format!("<{}{}>", base, &word[colon + 1..]))
+                Ok(Cow::Owned(format!("<{}{}>", base, &word[colon + 1..])))
             }
             _ => Err(()),
         }
+    }
+
+    /// Full IRI (with brackets) for an IRI or prefixed-name entity token.
+    fn entity(&self, tok: &Tok<'a>) -> Result<String, ()> {
+        self.entity_cow(tok).map(Cow::into_owned)
     }
 
     /// Canonical literal text: prefixed datatypes expanded, plain literals
@@ -1416,6 +1423,17 @@ impl Interner {
         self.names.push(name);
         id
     }
+
+    fn id_ref(&mut self, name: &str) -> u32 {
+        if let Some(&id) = self.ids.get(name) {
+            return id;
+        }
+        let owned = name.to_string();
+        let id = self.names.len() as u32;
+        self.ids.insert(owned.clone(), id);
+        self.names.push(owned);
+        id
+    }
 }
 
 /// A data value in the (possibly renamed) ABox.
@@ -1473,6 +1491,98 @@ fn read_abox_item(
     item: &Item<'_>,
     pending_literals: &mut Vec<(String, String)>,
 ) -> Result<(), ()> {
+    // Zero-allocation fast paths for ordinary unannotated ABox items.
+    match (item.keyword, item.tokens.as_slice()) {
+        (
+            "ClassAssertion",
+            [c_tok @ (Tok::Iri(_) | Tok::Word(_)), i_tok @ (Tok::Iri(_) | Tok::Word(_))],
+        ) => {
+            if !matches!(c_tok, Tok::Word(w) if w.bytes().all(|b| b.is_ascii_digit())) {
+                let class_name = expander.entity_cow(c_tok)?;
+                if UNIVERSAL_ROLES.contains(&class_name.as_ref()) {
+                    return Err(());
+                }
+                if is_owl2_datatype_angle(&class_name) {
+                    screen.datatypes.insert(class_name.to_string());
+                }
+                if let Some(local) = class_name
+                    .strip_prefix('<')
+                    .and_then(|n| n.strip_prefix(XSD))
+                    .and_then(|n| n.strip_suffix('>'))
+                {
+                    if STRING_DERIVED.contains(&local) {
+                        screen.string_sensitive = true;
+                    }
+                }
+                let ind_name = expander.entity_cow(i_tok)?;
+                let class = abox.classes.id_ref(&class_name);
+                let ind = abox.individuals.id_ref(&ind_name);
+                abox.class_assertions.push((ind, class));
+                return Ok(());
+            }
+        }
+        (
+            "ObjectPropertyAssertion",
+            [
+                r_tok @ (Tok::Iri(_) | Tok::Word(_)),
+                a_tok @ (Tok::Iri(_) | Tok::Word(_)),
+                b_tok @ (Tok::Iri(_) | Tok::Word(_)),
+            ],
+        ) => {
+            let a_name = expander.entity_cow(a_tok)?;
+            let b_name = expander.entity_cow(b_tok)?;
+            let subject = abox.individuals.id_ref(&a_name);
+            let object = abox.individuals.id_ref(&b_name);
+            let role_name = expander.entity_cow(r_tok)?;
+            if UNIVERSAL_ROLES.contains(&role_name.as_ref()) {
+                return Err(());
+            }
+            let role = abox.roles.id_ref(&role_name);
+            abox.role_assertions.push((role, subject, object));
+            return Ok(());
+        }
+        (
+            "DataPropertyAssertion",
+            [
+                p_tok @ (Tok::Iri(_) | Tok::Word(_)),
+                a_tok @ (Tok::Iri(_) | Tok::Word(_)),
+                Tok::Lit(literal),
+            ],
+        ) => {
+            let prop_name = expander.entity_cow(p_tok)?;
+            if UNIVERSAL_ROLES.contains(&prop_name.as_ref()) {
+                return Err(());
+            }
+            let canonical = expander.literal(literal)?;
+            let (lexical, _) = split_literal(&canonical).ok_or(())?;
+            let lexical = lexical.to_string();
+            let ind_name = expander.entity_cow(a_tok)?;
+            let property = abox.properties.id_ref(&prop_name);
+            let ind = abox.individuals.id_ref(&ind_name);
+            let literal_id = abox.literals.id(canonical.clone());
+            if literal_id as usize == abox.renamable.len() {
+                abox.renamable.push(false);
+                pending_literals.push((canonical, lexical));
+            }
+            abox.data_assertions.push((property, ind, Value::Exact(literal_id)));
+            return Ok(());
+        }
+        ("SameIndividual" | "DifferentIndividuals", toks)
+            if toks.len() >= 2 && !toks.contains(&Tok::Open) =>
+        {
+            let mut members = Vec::with_capacity(toks.len());
+            for tok in toks {
+                let name = match tok {
+                    Tok::Iri(_) | Tok::Word(_) => expander.entity_cow(tok)?,
+                    _ => return Err(()),
+                };
+                members.push(abox.individuals.id_ref(&name));
+            }
+            abox.identities.push((item.keyword == "SameIndividual", members));
+            return Ok(());
+        }
+        _ => {}
+    }
     let args: Vec<_> = split_args(&item.tokens)?
         .into_iter()
         .filter(|arg| !is_annotation(arg))
@@ -1612,23 +1722,44 @@ fn canonicalize_components(abox: &mut Abox) -> Vec<u32> {
     for x in 0..n as u32 {
         members.entry(component[x as usize]).or_default().push(x);
     }
-    // Per-individual adjacency.
+    let mut in_small = vec![false; n];
+    let mut any_small = false;
+    for comp in members.values() {
+        if comp.len() <= MAX_CANONICAL_COMPONENT {
+            any_small = true;
+            for &x in comp {
+                in_small[x as usize] = true;
+            }
+        }
+    }
+    if !any_small {
+        return iso_target;
+    }
+    // Per-individual adjacency (populated only for small canonicalisable components).
     let mut classes: Vec<Vec<u32>> = vec![Vec::new(); n];
     for &(ind, class) in &abox.class_assertions {
-        classes[ind as usize].push(class);
+        if in_small[ind as usize] {
+            classes[ind as usize].push(class);
+        }
     }
     let mut data: Vec<Vec<(u32, Value)>> = vec![Vec::new(); n];
     for &(p, ind, v) in &abox.data_assertions {
-        data[ind as usize].push((p, v));
+        if in_small[ind as usize] {
+            data[ind as usize].push((p, v));
+        }
     }
     let mut edges: Vec<Vec<(u32, bool, u32)>> = vec![Vec::new(); n];
     for &(r, a, b) in &abox.role_assertions {
-        edges[a as usize].push((r, true, b));
-        edges[b as usize].push((r, false, a));
+        if in_small[a as usize] {
+            edges[a as usize].push((r, true, b));
+            edges[b as usize].push((r, false, a));
+        }
     }
     let mut identities: HashMap<u32, Vec<usize>> = HashMap::new();
     for (index, (_, m)) in abox.identities.iter().enumerate() {
-        identities.entry(component[m[0] as usize]).or_default().push(index);
+        if in_small[m[0] as usize] {
+            identities.entry(component[m[0] as usize]).or_default().push(index);
+        }
     }
     let renamable = abox.renamable.clone();
     let value_shape = |v: Value| -> Option<Value> {
@@ -1641,57 +1772,73 @@ fn canonicalize_components(abox: &mut Abox) -> Vec<u32> {
     let mut seen_forms: HashMap<Vec<FormItem>, Vec<u32>> = HashMap::new();
     let mut keep = vec![true; n];
     let mut renamed: HashMap<(u32, u32, Value), Value> = HashMap::new();
-    let mut roots: Vec<u32> = members.keys().copied().collect();
+    let mut roots: Vec<u32> = members
+        .iter()
+        .filter(|(_, comp)| comp.len() <= MAX_CANONICAL_COMPONENT)
+        .map(|(&root, _)| root)
+        .collect();
     roots.sort_unstable();
+    let mut colour: HashMap<u32, u64> = HashMap::new();
+    let mut next_colour: HashMap<u32, u64> = HashMap::new();
+    let mut index_map: HashMap<u32, u32> = HashMap::new();
+    let mut value_numbers: HashMap<u32, u32> = HashMap::new();
+    let mut cls_buf: Vec<u32> = Vec::new();
+    let mut dat_shape_buf: Vec<(u32, Option<Value>)> = Vec::new();
+    let mut dat_buf: Vec<(u32, Value)> = Vec::new();
+    let mut adj_buf: Vec<(u32, bool, u64)> = Vec::new();
+    let mut renames: Vec<((u32, u32, Value), Value)> = Vec::new();
     for root in roots {
         let comp = &members[&root];
-        if comp.len() > MAX_CANONICAL_COMPONENT {
-            continue;
+        let mut order: Vec<u32>;
+        if comp.len() == 1 {
+            order = comp.clone();
+            index_map.clear();
+            index_map.insert(comp[0], 0);
+        } else {
+            // Weisfeiler-Leman colours give an isomorphism-invariant order up to
+            // ties; ties only reduce sharing, never soundness.
+            colour.clear();
+            for &x in comp {
+                cls_buf.clear();
+                cls_buf.extend_from_slice(&classes[x as usize]);
+                cls_buf.sort_unstable();
+                dat_shape_buf.clear();
+                dat_shape_buf.extend(data[x as usize].iter().map(|&(p, v)| (p, value_shape(v))));
+                dat_shape_buf.sort_unstable();
+                colour.insert(x, hash64(&(&cls_buf, &dat_shape_buf)));
+            }
+            for _ in 0..3 {
+                next_colour.clear();
+                for &x in comp {
+                    adj_buf.clear();
+                    adj_buf.extend(edges[x as usize].iter().map(|&(r, d, y)| (r, d, colour[&y])));
+                    adj_buf.sort_unstable();
+                    next_colour.insert(x, hash64(&(colour[&x], &adj_buf)));
+                }
+                std::mem::swap(&mut colour, &mut next_colour);
+            }
+            order = comp.clone();
+            order.sort_by_key(|&x| (colour[&x], x));
+            index_map.clear();
+            for (i, &x) in order.iter().enumerate() {
+                index_map.insert(x, i as u32);
+            }
         }
-        // Weisfeiler-Leman colours give an isomorphism-invariant order up to
-        // ties; ties only reduce sharing, never soundness.
-        let mut colour: HashMap<u32, u64> = comp
-            .iter()
-            .map(|&x| {
-                let mut cls = classes[x as usize].clone();
-                cls.sort_unstable();
-                let mut dat: Vec<(u32, Option<Value>)> = data[x as usize]
-                    .iter()
-                    .map(|&(p, v)| (p, value_shape(v)))
-                    .collect();
-                dat.sort_unstable();
-                (x, hash64(&(cls, dat)))
-            })
-            .collect();
-        for _ in 0..3 {
-            colour = comp
-                .iter()
-                .map(|&x| {
-                    let mut adj: Vec<(u32, bool, u64)> = edges[x as usize]
-                        .iter()
-                        .map(|&(r, d, y)| (r, d, colour[&y]))
-                        .collect();
-                    adj.sort_unstable();
-                    (x, hash64(&(colour[&x], adj)))
-                })
-                .collect();
-        }
-        let mut order = comp.clone();
-        order.sort_by_key(|&x| (colour[&x], x));
-        let index: HashMap<u32, u32> = order.iter().enumerate().map(|(i, &x)| (x, i as u32)).collect();
-        let mut value_numbers: HashMap<u32, u32> = HashMap::new();
+        value_numbers.clear();
         let mut form = Vec::new();
-        let mut renames = Vec::new();
+        renames.clear();
         for &x in &order {
-            let i = index[&x];
-            let mut cls = classes[x as usize].clone();
-            cls.sort_unstable();
-            cls.dedup();
-            form.extend(cls.into_iter().map(|c| FormItem::Class(i, c)));
-            let mut dat = data[x as usize].clone();
-            dat.sort_by_key(|&(p, v)| (p, value_shape(v), v));
-            dat.dedup();
-            for (p, v) in dat {
+            let i = index_map[&x];
+            cls_buf.clear();
+            cls_buf.extend_from_slice(&classes[x as usize]);
+            cls_buf.sort_unstable();
+            cls_buf.dedup();
+            form.extend(cls_buf.iter().map(|&c| FormItem::Class(i, c)));
+            dat_buf.clear();
+            dat_buf.extend_from_slice(&data[x as usize]);
+            dat_buf.sort_by_key(|&(p, v)| (p, value_shape(v), v));
+            dat_buf.dedup();
+            for &(p, v) in &dat_buf {
                 let canonical = match v {
                     Value::Exact(id) if renamable[id as usize] => {
                         let next = value_numbers.len() as u32;
@@ -1706,14 +1853,14 @@ fn canonicalize_components(abox: &mut Abox) -> Vec<u32> {
             }
             for &(r, out, y) in &edges[x as usize] {
                 if out {
-                    form.push(FormItem::Role(r, i, index[&y]));
+                    form.push(FormItem::Role(r, i, index_map[&y]));
                 }
             }
         }
         if let Some(list) = identities.get(&root) {
             for &k in list {
                 let (same, m) = &abox.identities[k];
-                let mut idx: Vec<u32> = m.iter().map(|x| index[x]).collect();
+                let mut idx: Vec<u32> = m.iter().map(|x| index_map[x]).collect();
                 idx.sort_unstable();
                 idx.dedup();
                 form.push(FormItem::Identity(*same, idx));
@@ -1730,7 +1877,7 @@ fn canonicalize_components(abox: &mut Abox) -> Vec<u32> {
             }
         } else {
             seen_forms.insert(form, order);
-            renamed.extend(renames);
+            renamed.extend(renames.iter().copied());
         }
     }
     component.clear();
@@ -2289,6 +2436,23 @@ fn build_from_text(
     if assertions < min_assertions {
         return { decline_trace(6); Ok(None) };
     }
+    // Exact lower bound: every asserted class, role, and data property appears
+    // at least once in the reduced quotient (S2 only drops components isomorphic
+    // to a kept component, S1 is surjective on present individuals, and thinning
+    // keeps at least one assertion per (node, p)). Decline early before running
+    // canonicalisation or block merging when reduction cannot meet `min_reduction`.
+    let min_distinct_lines = abox.classes.names.len()
+        + abox.roles.names.len()
+        + abox.properties.names.len();
+    if min_distinct_lines.saturating_mul(min_reduction) > assertions {
+        if std::env::var_os("KM_TIMING").is_some() {
+            eprintln!(
+                "KM_TIMING ABox quotient reduction too small (early): assertions={} min_distinct_lines={}",
+                assertions, min_distinct_lines
+            );
+        }
+        return { decline_trace(7); Ok(None) };
+    }
     // Renamability of every ABox literal against the complete literal set.
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let canon_clash = screen.literals.iter().any(|l| l.starts_with(CANON_PREFIX))
@@ -2305,12 +2469,11 @@ fn build_from_text(
     // nominal individual remains sound for consistency; publication then
     // additionally requires the TBox sandwich check (see `Quotient::tbox`).
     let sandwich = !screen.nominal_individuals.is_empty();
-    // Source assertions by id, before canonicalisation drops duplicate
-    // components and renames string values. Individual, class, role and
-    // property ids are stable across canonicalisation.
-    let source_classes: HashSet<(u32, u32)> = abox.class_assertions.iter().copied().collect();
-    let source_roles: HashSet<(u32, u32, u32)> = abox.role_assertions.iter().copied().collect();
-    let source_data: HashSet<(u32, u32, Value)> = abox.data_assertions.iter().copied().collect();
+    // Cheap snapshots of pre-canonicalisation assertions; hash sets for
+    // `subset_of_source` are built only if the quotient passes `min_reduction`.
+    let orig_classes = abox.class_assertions.clone();
+    let orig_roles = abox.role_assertions.clone();
+    let orig_data = abox.data_assertions.clone();
     let iso_target = if !sandwich {
         canonicalize_components(&mut abox)
     } else {
@@ -2373,11 +2536,21 @@ fn build_from_text(
         guarded_pullback,
         abstraction_map,
     );
-    // Representative: first individual (in source order) of each block.
-    let mut representative: HashMap<u32, u32> = HashMap::new();
-    for (x, &b) in block.iter().enumerate() {
+    // Representative: first individual (in source order) of each dense block id.
+    let mut max_block = 0usize;
+    let mut has_block = false;
+    for &b in &block {
         if b != u32::MAX {
-            representative.entry(b).or_insert(x as u32);
+            has_block = true;
+            max_block = max_block.max(b as usize);
+        }
+    }
+    let mut rep_of_block = if has_block { vec![u32::MAX; max_block + 1] } else { Vec::new() };
+    let mut blocks = 0usize;
+    for (x, &b) in block.iter().enumerate() {
+        if b != u32::MAX && rep_of_block[b as usize] == u32::MAX {
+            rep_of_block[b as usize] = x as u32;
+            blocks += 1;
         }
     }
     // In guarded `π`-pullback mode, only blocks that actually merge >= 2
@@ -2405,33 +2578,46 @@ fn build_from_text(
         .map(|(k, _)| k)
         .collect();
     let duplicated_blocks: BTreeSet<u32> = merged_block_props.iter().map(|&(b, _)| b).collect();
-    let h = |x: u32| -> &str { &abox.individuals.names[representative[&block[x as usize]] as usize] };
-    let rep_id = |x: u32| -> u32 { representative[&block[x as usize]] };
-    let mut subset_of_source = duplicated_blocks.is_empty();
+    let rep_id = |x: u32| -> u32 { rep_of_block[block[x as usize] as usize] };
 
-    let mut lines: Vec<String> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut push = |line: String, lines: &mut Vec<String>| {
-        if seen.insert(line.clone()) {
-            lines.push(line);
-        }
+    // Deduplicate quotient assertions as integer tuples and abort early at
+    // `site 7` before formatting any `String` lines or building `source_*` sets.
+    let too_many = |count: usize| -> bool {
+        count.saturating_mul(min_reduction) > assertions
+            || (sandwich && blocks > 64 && count.saturating_mul(64) > assertions)
     };
+    let mut unique_count = 0usize;
+    let mut seen_classes: HashSet<(u32, u32)> = HashSet::new();
+    let mut ordered_classes: Vec<(u32, u32)> = Vec::new();
     for &(x, c) in &abox.class_assertions {
-        subset_of_source &= source_classes.contains(&(rep_id(x), c));
-        push(format!("ClassAssertion({} {})", abox.classes.names[c as usize], h(x)), &mut lines);
+        let pair = (rep_id(x), c);
+        if seen_classes.insert(pair) {
+            ordered_classes.push(pair);
+            unique_count += 1;
+            if too_many(unique_count) {
+                return { decline_trace(7); Ok(None) };
+            }
+        }
     }
+    let mut seen_roles: HashSet<(u32, u32, u32)> = HashSet::new();
+    let mut ordered_roles: Vec<(u32, u32, u32)> = Vec::new();
     for &(r, a, b) in &abox.role_assertions {
-        subset_of_source &= source_roles.contains(&(r, rep_id(a), rep_id(b)));
-        push(
-            format!("ObjectPropertyAssertion({} {} {})", abox.roles.names[r as usize], h(a), h(b)),
-            &mut lines,
-        );
+        let triple = (r, rep_id(a), rep_id(b));
+        if seen_roles.insert(triple) {
+            ordered_roles.push(triple);
+            unique_count += 1;
+            if too_many(unique_count) {
+                return { decline_trace(7); Ok(None) };
+            }
+        }
     }
     // Thinning: keep one renamable value per (node, unrestricted property).
     let mut thinned: HashMap<(u32, u32), Value> = HashMap::new();
+    let mut seen_data: HashSet<(u32, u32, Value)> = HashSet::new();
+    let mut ordered_data: Vec<(u32, u32, Value)> = Vec::new();
     for &(p, x, v) in &abox.data_assertions {
         let b = block[x as usize];
-        let node = representative[&b];
+        let node = rep_of_block[b as usize];
         if !export_active && !restricted_data.contains(&p) && abox.is_renamable(v) {
             let slot = thinned.entry((node, p)).or_insert(v);
             if v < *slot {
@@ -2444,20 +2630,80 @@ fn build_from_text(
         } else {
             v
         };
-        subset_of_source &= source_data.contains(&(p, rep_id(x), v));
-        push(
-            format!(
-                "DataPropertyAssertion({} {} {})",
-                abox.properties.names[p as usize],
-                h(x),
-                render_value(&abox, v)
-            ),
-            &mut lines,
-        );
+        let triple = (p, node, v);
+        if seen_data.insert(triple) {
+            ordered_data.push(triple);
+            unique_count += 1;
+            if too_many(unique_count) {
+                return { decline_trace(7); Ok(None) };
+            }
+        }
     }
     let mut thinned: Vec<_> = thinned.into_iter().collect();
     thinned.sort_unstable();
     for ((node, p), v) in thinned {
+        let triple = (p, node, v);
+        if seen_data.insert(triple) {
+            ordered_data.push(triple);
+            unique_count += 1;
+            if too_many(unique_count) {
+                return { decline_trace(7); Ok(None) };
+            }
+        }
+    }
+    let mut seen_identities: HashSet<(bool, Vec<u32>)> = HashSet::new();
+    let mut ordered_identities: Vec<(bool, Vec<u32>)> = Vec::new();
+    let mut identities_subset = true;
+    for (same, members) in &abox.identities {
+        // An identity axiom is a source axiom only if no member was renamed
+        // to its block representative.
+        identities_subset &= members.iter().all(|&m| rep_id(m) == m);
+        let mapped: Vec<u32> = members.iter().map(|&m| rep_id(m)).collect();
+        let key = (*same, mapped);
+        if seen_identities.insert(key.clone()) {
+            ordered_identities.push(key);
+            unique_count += 1;
+            if too_many(unique_count) {
+                return { decline_trace(7); Ok(None) };
+            }
+        }
+    }
+
+    let source_classes: HashSet<(u32, u32)> = orig_classes.into_iter().collect();
+    let source_roles: HashSet<(u32, u32, u32)> = orig_roles.into_iter().collect();
+    let source_data: HashSet<(u32, u32, Value)> = orig_data.into_iter().collect();
+    let mut subset_of_source = duplicated_blocks.is_empty() && identities_subset;
+
+    let mut lines: Vec<String> = Vec::with_capacity(unique_count + duplicated_blocks.len() * (screen.guarded_roles.len() + 1));
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut push = |line: String, lines: &mut Vec<String>| {
+        if seen.insert(line.clone()) {
+            lines.push(line);
+        }
+    };
+    for &(rep, c) in &ordered_classes {
+        subset_of_source &= source_classes.contains(&(rep, c));
+        push(
+            format!(
+                "ClassAssertion({} {})",
+                abox.classes.names[c as usize], abox.individuals.names[rep as usize]
+            ),
+            &mut lines,
+        );
+    }
+    for &(r, rep_a, rep_b) in &ordered_roles {
+        subset_of_source &= source_roles.contains(&(r, rep_a, rep_b));
+        push(
+            format!(
+                "ObjectPropertyAssertion({} {} {})",
+                abox.roles.names[r as usize],
+                abox.individuals.names[rep_a as usize],
+                abox.individuals.names[rep_b as usize]
+            ),
+            &mut lines,
+        );
+    }
+    for &(p, node, v) in &ordered_data {
         subset_of_source &= source_data.contains(&(p, node, v));
         push(
             format!(
@@ -2469,11 +2715,8 @@ fn build_from_text(
             &mut lines,
         );
     }
-    for (same, members) in &abox.identities {
-        // An identity axiom is a source axiom only if no member was renamed
-        // to its block representative.
-        subset_of_source &= members.iter().all(|&m| rep_id(m) == m);
-        let names: Vec<&str> = members.iter().map(|&m| h(m)).collect();
+    for (same, mapped) in &ordered_identities {
+        let names: Vec<&str> = mapped.iter().map(|&m| abox.individuals.names[m as usize].as_str()).collect();
         push(
             format!(
                 "{}({})",
@@ -2488,7 +2731,7 @@ fn build_from_text(
             screen.nominal_individuals.iter().map(String::as_str).collect();
         sorted_nominals.sort_unstable();
         for &b in &duplicated_blocks {
-            let q = &abox.individuals.names[representative[&b] as usize];
+            let q = &abox.individuals.names[rep_of_block[b as usize] as usize];
             if !sorted_nominals.is_empty() {
                 push(
                     format!(
@@ -2517,7 +2760,6 @@ fn build_from_text(
             }
         }
     }
-    let blocks = representative.len();
     if sandwich && blocks > 64 && lines.len().saturating_mul(64) > assertions {
         return { decline_trace(7); Ok(None) };
     }
@@ -2525,7 +2767,7 @@ fn build_from_text(
         if std::env::var_os("KM_TIMING").is_some() {
             eprintln!(
                 "KM_TIMING ABox quotient reduction too small: individuals={} blocks={} assertions={} lines={} roles={} classes={} data={} restricted_roles={} restricted_data={}",
-                individuals, representative.len(), assertions, lines.len(),
+                individuals, blocks, assertions, lines.len(),
                 abox.role_assertions.len(), abox.class_assertions.len(), abox.data_assertions.len(),
                 restricted_roles.len(), restricted_data.len()
             );
@@ -2544,7 +2786,7 @@ fn build_from_text(
     .then(|| {
         let mut per_node: HashMap<u32, HashSet<u32>> = HashMap::new();
         for &(x, c) in &abox.class_assertions {
-            per_node.entry(representative[&block[x as usize]]).or_default().insert(c);
+            per_node.entry(rep_of_block[block[x as usize] as usize]).or_default().insert(c);
         }
         let mut classes = Vec::new();
         for set in per_node.values() {
@@ -2608,7 +2850,7 @@ fn build_from_text(
                 if b == u32::MAX {
                     continue;
                 }
-                if let Some(&rep) = representative.get(&b) {
+                if let Some(&rep) = rep_of_block.get(b as usize).filter(|&&r| r != u32::MAX) {
                     let rep_iri = strip_angle(&abox.individuals.names[rep as usize]);
                     let ind_iri = strip_angle(&abox.individuals.names[x]);
                     by_rep.entry(rep_iri).or_default().push(ind_iri);
