@@ -21,9 +21,12 @@
 //! 2. Outside `Φ_i`, declarations, and annotations, every `p ∈ P_i` occurs
 //!    only in `SubDataPropertyOf(p q)` (`q ∈ P_i ∪ {owl:topDataProperty}`),
 //!    `EquivalentDataProperties` within `P_i`, named-class
-//!    `DataPropertyDomain(p C)`, and `DataPropertyRange(p R)` with `R` equal to
-//!    `rdfs:Literal` or an atomic unknown non-defined datatype `U`. (In
-//!    particular, no assertions, `FunctionalDataProperty`,
+//!    `DataPropertyDomain(p C)`, and `DataPropertyRange(p R)` where `R` is
+//!    `rdfs:Literal`, an atomic unknown non-defined datatype `U`, or (when
+//!    `Φ_i` contains no `DataOneOf`/`DataHasValue` literals) a built-in OWL 2
+//!    data range whose component-wide intersection `I_comp = ⋂ R` has exact
+//!    value-space size at least the number of distinct witness values used by
+//!    `S_1`. (In particular, no assertions, `FunctionalDataProperty`,
 //!    `DisjointDataProperties`, `HasKey`, `DLSafeRule`, or other class
 //!    expressions mention any `p ∈ P_i`.)
 //! 3. Every unknown datatype `U` occurring in any accepted `Φ_i` or in any
@@ -66,7 +69,7 @@ use crate::fxhash::FxHashSet;
 
 use super::closed_enumerations::axiom_end;
 use super::free_datatypes::{owl2_datatype, Names};
-use super::parse::{glue_literal, strip_annotations};
+use super::parse::{glue_literal, glue_literal_resolved, strip_annotations};
 use super::sexpr::{Node, Parser};
 
 const NAMESPACE_STEM: &str = "urn:km:internal:private-data-expr";
@@ -380,7 +383,8 @@ fn to_dnf_branches(nnf: &Nnf) -> Option<Vec<Vec<&Nnf>>> {
 
 /// Synthesize and independently verify a finite pointwise witness assignment
 /// `S_1 = (V_p)_{p ∈ comp}` satisfying `target`, RBox closure, and domain
-/// safety (`!V_p.is_empty() ⇒ Dom(p) ⊆ d_req`).
+/// safety (`!V_p.is_empty() ⇒ Dom(p) ⊆ d_req`). Returns `Some(used_values)`
+/// giving the exact count of distinct witness values occurring in `⋃ V_p`.
 fn verify_witness(
     target: &DataExpr,
     target_nnf: &Nnf,
@@ -388,13 +392,11 @@ fn verify_witness(
     above: &BTreeMap<String, Vec<String>>,
     dom_of_prop: &BTreeMap<String, BTreeSet<String>>,
     d_req: &BTreeSet<String>,
-) -> bool {
+) -> Option<usize> {
     if target.max_card() > MAX_WITNESS_CARD {
-        return false;
+        return None;
     }
-    let Some(branches) = to_dnf_branches(target_nnf) else {
-        return false;
-    };
+    let branches = to_dnf_branches(target_nnf)?;
     let mut lits = BTreeSet::new();
     target.collect_lits(&mut lits);
     let lit_ids: BTreeMap<(String, String), usize> = lits
@@ -566,10 +568,108 @@ fn verify_witness(
             .iter()
             .all(|p| assign[p].is_empty() || domain_safe[p.as_str()]);
         if rbox_ok && dom_ok && target.eval(&assign, &lit_ids) {
-            return true;
+            let distinct_vals: BTreeSet<usize> = assign.values().flatten().copied().collect();
+            return Some(distinct_vals.len().max(1));
         }
     }
-    false
+    None
+}
+
+/// Serialize a pure built-in OWL 2 data range (containing only built-in OWL 2
+/// datatypes and literals, no unknown or defined datatypes) into canonical
+/// resolved functional syntax for `datatypes::exact_builtin_ranges_intersection_size`.
+fn serialize_builtin_owl2_range(node: &Node<'_>, names: &Names) -> Option<String> {
+    fn is_builtin_literal(canon_lit: &str) -> bool {
+        let Some(close) = canon_lit.rfind('"') else {
+            return false;
+        };
+        let suffix = &canon_lit[close + 1..];
+        if suffix.is_empty() || suffix.starts_with('@') {
+            return true;
+        }
+        let Some(dt_tok) = suffix.strip_prefix("^^") else {
+            return false;
+        };
+        // `glue_literal_resolved` wraps non-builtin datatypes in `<...>` and
+        // maps every standard OWL 2 built-in datatype to its canonical CURIE.
+        !dt_tok.starts_with('<')
+            && !matches!(
+                dt_tok,
+                "rdfs:Literal"
+                    | "xsd:date"
+                    | "xsd:time"
+                    | "xsd:gYear"
+                    | "xsd:gMonth"
+                    | "xsd:gDay"
+                    | "xsd:gYearMonth"
+                    | "xsd:gMonthDay"
+                    | "xsd:duration"
+            )
+    }
+    match node {
+        Node::Atom(tok) => {
+            if tok.starts_with('"') || tok.starts_with("^^") || tok.starts_with('@') {
+                return None;
+            }
+            let iri = names.full(tok)?;
+            if !owl2_datatype(&iri) {
+                return None;
+            }
+            Some(format!("<{iri}>"))
+        }
+        Node::List(kind, raw) => {
+            let args = strip_annotations(raw);
+            match *kind {
+                "DatatypeRestriction" if args.len() >= 3 => {
+                    let base_tok = args[0].as_atom()?;
+                    let base_iri = names.full(base_tok)?;
+                    if !owl2_datatype(&base_iri) {
+                        return None;
+                    }
+                    let mut parts = vec![format!("<{base_iri}>")];
+                    let mut i = 1usize;
+                    while i < args.len() {
+                        let facet_tok = args[i].as_atom()?;
+                        let facet_iri = names.full(facet_tok)?;
+                        let (canon_lit, used) =
+                            glue_literal_resolved(&args, i + 1, &names.prefixes)?;
+                        if !is_builtin_literal(&canon_lit) {
+                            return None;
+                        }
+                        parts.push(format!("<{facet_iri}>"));
+                        parts.push(canon_lit);
+                        i += 1 + used;
+                    }
+                    Some(format!("DatatypeRestriction({})", parts.join(" ")))
+                }
+                "DataIntersectionOf" | "DataUnionOf" if args.len() >= 2 => {
+                    let parts: Option<Vec<String>> = args
+                        .iter()
+                        .map(|a| serialize_builtin_owl2_range(a, names))
+                        .collect();
+                    Some(format!("{kind}({})", parts?.join(" ")))
+                }
+                "DataComplementOf" if args.len() == 1 => {
+                    let inner = serialize_builtin_owl2_range(args[0], names)?;
+                    Some(format!("DataComplementOf({inner})"))
+                }
+                "DataOneOf" if !args.is_empty() => {
+                    let mut parts = Vec::new();
+                    let mut i = 0usize;
+                    while i < args.len() {
+                        let (canon_lit, used) = glue_literal_resolved(&args, i, &names.prefixes)?;
+                        if !is_builtin_literal(&canon_lit) {
+                            return None;
+                        }
+                        parts.push(canon_lit);
+                        i += used;
+                    }
+                    Some(format!("DataOneOf({})", parts.join(" ")))
+                }
+                _ => None,
+            }
+        }
+    }
 }
 
 fn parse_unknown_literal(raw_lit: &str, names: &Names) -> Option<(String, String)> {
@@ -890,6 +990,7 @@ pub fn encode_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
         end: usize,
         prop: String,
         unknown_dt: Option<String>,
+        builtin_range: Option<String>,
     }
 
     let mut scan = ScanCtx {
@@ -1045,6 +1146,7 @@ pub fn encode_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
                                     end,
                                     prop,
                                     unknown_dt: None,
+                                    builtin_range: None,
                                 });
                             }
                             (Some(prop), Some(dt_iri)) if !owl2_datatype(&dt_iri) => {
@@ -1054,7 +1156,24 @@ pub fn encode_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
                                     end,
                                     prop,
                                     unknown_dt: Some(dt_iri),
+                                    builtin_range: None,
                                 });
+                            }
+                            (Some(prop), _) => {
+                                if let Some(resolved) =
+                                    serialize_builtin_owl2_range(args[1], &names)
+                                {
+                                    let end = axiom_end(text, start)?;
+                                    range_axioms.push(RangeAx {
+                                        start,
+                                        end,
+                                        prop,
+                                        unknown_dt: None,
+                                        builtin_range: Some(resolved),
+                                    });
+                                } else {
+                                    collect_atom_tokens(&node, &mut scan.killed_tokens);
+                                }
                             }
                             _ => collect_atom_tokens(&node, &mut scan.killed_tokens),
                         }
@@ -1116,14 +1235,21 @@ pub fn encode_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
         }
     }
 
-    // Index unknown datatypes mentioned in `DataPropertyRange(p U)`.
+    // Index unknown datatypes and built-in OWL 2 ranges mentioned in `DataPropertyRange`.
     let mut range_dts_by_prop: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut builtin_ranges_by_prop: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for r in &range_axioms {
         if let Some(dt) = &r.unknown_dt {
             range_dts_by_prop
                 .entry(r.prop.as_str())
                 .or_default()
                 .push(dt.as_str());
+        }
+        if let Some(br) = &r.builtin_range {
+            builtin_ranges_by_prop
+                .entry(r.prop.as_str())
+                .or_default()
+                .push(br.as_str());
         }
     }
 
@@ -1279,11 +1405,37 @@ pub fn encode_tracked(text: &str) -> Option<(String, BTreeSet<String>)> {
             alive[i] = false;
             continue;
         };
-        if verify_witness(&target, &target_nnf, &comps[i], &above, &dom_of_prop, &d_req) {
-            plans[i] = Some(VerifiedPlan { b0, d_req });
-        } else {
+        let Some(witness_used) =
+            verify_witness(&target, &target_nnf, &comps[i], &above, &dom_of_prop, &d_req)
+        else {
             alive[i] = false;
+            continue;
+        };
+        let mut comp_builtin_ranges: Vec<String> = Vec::new();
+        for p in &comps[i] {
+            for &br in builtin_ranges_by_prop.get(p.as_str()).into_iter().flatten() {
+                comp_builtin_ranges.push(br.to_string());
+            }
         }
+        if !comp_builtin_ranges.is_empty() {
+            let mut lits = BTreeSet::new();
+            scan.candidates[i].expr.collect_lits(&mut lits);
+            if !lits.is_empty() {
+                alive[i] = false;
+                continue;
+            }
+            let Some(cap) =
+                super::datatypes::exact_builtin_ranges_intersection_size(&comp_builtin_ranges)
+            else {
+                alive[i] = false;
+                continue;
+            };
+            if cap < (witness_used as u128) {
+                alive[i] = false;
+                continue;
+            }
+        }
+        plans[i] = Some(VerifiedPlan { b0, d_req });
     }
 
     propagate_kills(&mut alive, &mut killed);
@@ -1502,8 +1654,16 @@ mod tests {
             // Property used in DLSafeRule!
             "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:B Variable(:x)))) \
              EquivalentClasses(:A DataAllValuesFrom(:p DataOneOf(\"0\"^^:u)))",
-            // Built-in OWL 2 DataPropertyRange on private property!
+            // Built-in OWL 2 DataPropertyRange too small for required witness (boolean size 2 < 3)!
             "DataPropertyRange(:p xsd:boolean) EquivalentClasses(:A DataMinCardinality(3 :p :u))",
+            // Empty built-in OWL 2 DataPropertyRange (size 0 < 1)!
+            "DataPropertyRange(:p DatatypeRestriction(xsd:string xsd:minLength \"5\"^^xsd:integer xsd:maxLength \"3\"^^xsd:integer)) \
+             SubClassOf(:A DataExactCardinality(1 :p :u))",
+            // Singleton built-in OWL 2 DataPropertyRange (length 0 -> size 1) with Max(1) (target Min(2) needs 2 > 1)!
+            "DataPropertyRange(:p DatatypeRestriction(xsd:string xsd:length \"0\"^^xsd:integer)) \
+             EquivalentClasses(:A DataMaxCardinality(1 :p :u))",
+            // Built-in OWL 2 DataPropertyRange alongside DataOneOf unknown literal!
+            "DataPropertyRange(:p xsd:string) EquivalentClasses(:A DataAllValuesFrom(:p DataOneOf(\"0\"^^:u)))",
             // HasKey using private property!
             "HasKey(:A () (:p)) EquivalentClasses(:B DataSomeValuesFrom(:p :u))",
             // Complex DataPropertyDomain!
@@ -1528,5 +1688,24 @@ mod tests {
         assert_eq!(fresh.len(), 1);
         assert!(out.contains("Declaration(Class(<urn:t#UnusedUndeclaredDom>))"), "{out}");
         assert!(out.contains("Declaration(Class(<urn:t#UsedUndeclaredDom>))"), "{out}");
+    }
+
+    #[test]
+    fn abstracts_exact_one_unknown_dt_with_nonempty_owl2_string_facet_range() {
+        let (out, fresh) = run(
+            "Declaration(Class(:C1)) Declaration(Class(:C2)) \
+             DataPropertyDomain(:p1 :C1) \
+             DataPropertyRange(:p1 DatatypeRestriction(xsd:string xsd:minLength \"1\"^^xsd:integer xsd:maxLength \"300\"^^xsd:integer)) \
+             SubClassOf(:C1 DataExactCardinality(1 :p1 :Error642)) \
+             DataPropertyDomain(:p2 :C2) \
+             DataPropertyRange(:p2 DatatypeRestriction(xsd:string xsd:pattern \"\\\\d{8}\")) \
+             SubClassOf(:C2 DataExactCardinality(1 :p2 :Error23))",
+        )
+        .expect("non-empty OWL 2 string-facet ranges with private Exact(1) must abstract");
+        assert_eq!(fresh.len(), 2);
+        assert!(!out.contains("Error642"), "{out}");
+        assert!(!out.contains("Error23"), "{out}");
+        assert!(!out.contains("DataPropertyRange"), "{out}");
+        assert!(!out.contains("DataExactCardinality"), "{out}");
     }
 }

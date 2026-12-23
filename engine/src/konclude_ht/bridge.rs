@@ -1089,12 +1089,14 @@ fn pure_datatype_relation_is_exact(tin: &TInput, clause: &HtClause) -> bool {
                     == Some(true)
                     || crate::frontend::datatypes::bridge_exact_integral_cover(sub_name, &[sup_name])
                     || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(sub_name, &[sup_name])
+                    || crate::frontend::datatypes::bridge_exact_string_cell_cover(sub_name, &[sup_name])
             }
-            // A one-value range (e.g. `[0,0]`) is covered by its value cell.
+            // A one-value range (e.g. `[0,0]` or `length 0`) is covered by its value cell.
             (false, true) => crate::frontend::datatypes::bridge_exact_atomic_subsumed(sub_name, sup_name)
                 == Some(true)
                 || crate::frontend::datatypes::bridge_exact_integral_cover(sub_name, &[sup_name])
-                || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(sub_name, &[sup_name]),
+                || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(sub_name, &[sup_name])
+                || crate::frontend::datatypes::bridge_exact_string_cell_cover(sub_name, &[sup_name]),
         };
     }
     // The excluded middle `→ ¬A(x) ∨ A(x)` of an admitted complement.
@@ -1170,7 +1172,8 @@ fn pure_datatype_relation_is_exact(tin: &TInput, clause: &HtClause) -> bool {
                 || crate::frontend::datatypes::bridge_exact_union_cover(range_name, heads)
                 || crate::frontend::datatypes::exact_enumerated_cover(range_name, heads)
                 || crate::frontend::datatypes::bridge_exact_ieee_cell_cover(range_name, heads)
-                || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(range_name, heads)) {
+                || crate::frontend::datatypes::bridge_exact_decimal_cell_cover(range_name, heads)
+                || crate::frontend::datatypes::bridge_exact_string_cell_cover(range_name, heads)) {
             return true;
         }
         if crate::frontend::datatypes::bridge_tbox_finite_values(range_name).is_some() {
@@ -3449,7 +3452,16 @@ fn exact_atomic_datatype_bridge_fragment_status(
                     matches!(
                         crate::frontend::datatypes::bridge_tbox_atomic_family(range),
                         Some("finite" | "boolean")
-                    )
+                    ) || concept_index
+                        .get(range)
+                        .and_then(|id| parsed_atomic.get(id))
+                        .is_some_and(|p| {
+                            p.is_string_lang
+                                && crate::frontend::datatypes::bridge_string_free_capacity(
+                                    range,
+                                    &[],
+                                ) != Some(u128::MAX)
+                        })
                 })
             }) {
                 defer!("a data-property probe occurs on a role with a finite range");
@@ -3472,7 +3484,10 @@ fn exact_atomic_datatype_bridge_fragment_status(
                             return false;
                         }
                         let overlapping_intervals = ((dt_p.is_ieee_range && rng_p.is_ieee_range)
-                            || (dt_p.is_decimal_range && rng_p.is_decimal_range))
+                            || (dt_p.is_decimal_range && rng_p.is_decimal_range)
+                            || ((dt_p.is_string_lang || rng_p.is_string_lang)
+                                && dt_p.is_decided_string_range
+                                && rng_p.is_decided_string_range))
                             && dt_p.family == rng_p.family;
                         let complement_overlap = |comp: &crate::frontend::datatypes::ParsedBridgeAtomic,
                                                   oth: &crate::frontend::datatypes::ParsedBridgeAtomic| {
@@ -4142,9 +4157,13 @@ fn exact_atomic_datatype_bridge_fragment_status(
                 && datatype_ids.iter().any(|&c| dt::bridge_ieee_facet_range(&tin.concepts[c])
                     && parsed_atomic[&c].family == member_p.family);
             let decimal = member_p.is_decimal_range && other_p.is_decimal_range;
+            let string_lang = (member_p.is_string_lang || other_p.is_string_lang)
+                && member_p.is_decided_string_range
+                && other_p.is_decided_string_range;
             let finite = !decided
                 && !ieee
                 && !decimal
+                && !string_lang
                 && (member_p.family == "finite" || other_p.family == "finite")
                 && {
                     let sensitive = local_forall_sensitive
@@ -4169,7 +4188,7 @@ fn exact_atomic_datatype_bridge_fragment_status(
                         member_p,
                     )
                 };
-            if !decided && !ieee && !decimal && !finite {
+            if !decided && !ieee && !decimal && !string_lang && !finite {
                 if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
                     eprintln!("BRIDGE-DATATYPE-DEFER: local={left} other={right}");
                 }
@@ -4207,6 +4226,21 @@ fn exact_atomic_datatype_bridge_fragment_status(
             .into_iter()
             .flatten()
             .chain(ranges.get("boolean").into_iter().flatten())
+            .chain(
+                ranges
+                    .get("string")
+                    .into_iter()
+                    .flatten()
+                    .filter(|&&idx| {
+                        parsed_atomic.get(&idx).is_some_and(|p| {
+                            p.is_string_lang
+                                && crate::frontend::datatypes::bridge_string_free_capacity(
+                                    &tin.concepts[idx],
+                                    &[],
+                                ) != Some(u128::MAX)
+                        })
+                    }),
+            )
             .map(|&idx| tin.concepts[idx].as_str())
             .collect();
         if finite_or_bool.is_empty() {
@@ -4420,6 +4454,16 @@ fn exact_atomic_datatype_bridge_fragment_status(
         tin,
         &datatype_ids,
         &relations,
+        &datatype_role_names,
+        &mut role_groups_cache,
+    ) {
+        return DatatypeBridgeGate::Deferred;
+    }
+    if !string_cells_exact(
+        tin,
+        &datatype_ids,
+        &relations,
+        &parsed_atomic,
         &datatype_role_names,
         &mut role_groups_cache,
     ) {
@@ -5025,6 +5069,360 @@ fn decimal_cells_exact(
     true
 }
 
+/// Exact realizability of untagged string-language vocabularies (`DRange::Lang`
+/// length/pattern restrictions and their role-group companions `xsd:string` /
+/// `xsd:normalizedString` / `xsd:token`): the counterpart of
+/// [`decimal_cells_exact`]. Only activates when at least one `DRange::Lang`
+/// concept occurs in `tin`.
+fn string_cells_exact(
+    tin: &TInput,
+    datatype_ids: &[usize],
+    relations: &DatatypeRelationIndex,
+    parsed_atomic: &crate::fxhash::FxHashMap<
+        usize,
+        crate::frontend::datatypes::ParsedBridgeAtomic,
+    >,
+    known_data_roles: &crate::fxhash::FxHashSet<&str>,
+    role_groups_cache: &mut Option<Vec<DatatypeRoleGroupSpec>>,
+) -> bool {
+    use crate::frontend::datatypes as dt;
+    let members: Vec<usize> = datatype_ids
+        .iter()
+        .copied()
+        .filter(|&concept| {
+            !tin.concepts[concept].starts_with("__dt__val__")
+                && parsed_atomic.get(&concept).map(|p| p.family) == Some("string")
+        })
+        .collect();
+    if !members
+        .iter()
+        .any(|&concept| parsed_atomic.get(&concept).is_some_and(|p| p.is_string_lang))
+    {
+        return true;
+    }
+    let sensitive = body_sensitive_datatype_names(tin);
+    let names: Vec<&str> = members
+        .iter()
+        .map(|&concept| tin.concepts[concept].as_str())
+        .collect();
+    let flags: Vec<bool> = names.iter().map(|name| sensitive.contains(name)).collect();
+    let (literals, required) = cell_literals_and_requirement(tin, datatype_ids, &sensitive);
+    let inclusion = |i: usize, j: usize| relations.includes(members[i], members[j]);
+    let disjoint = |i: usize, j: usize| relations.separated(members[i], members[j]);
+    let member_index: HashMap<usize, usize> = members
+        .iter()
+        .enumerate()
+        .map(|(index, &concept)| (concept, index))
+        .collect();
+    let mut covers: Vec<(usize, Vec<usize>)> = Vec::new();
+    for clause in &tin.clauses {
+        let ([HAtom::Concept { neg: false, c, t }], head) =
+            (clause.body.as_slice(), clause.head.as_slice())
+        else {
+            continue;
+        };
+        let Some(&body) = member_index.get(c) else {
+            continue;
+        };
+        let heads: Option<Vec<usize>> = head
+            .iter()
+            .map(|atom| match atom {
+                HAtom::Concept {
+                    neg: false,
+                    c,
+                    t: ht,
+                } if ht == t => Some(*c),
+                _ => None,
+            })
+            .collect();
+        let Some(heads) = heads else {
+            continue;
+        };
+        let names_of: Vec<&str> = heads.iter().map(|&h| tin.concepts[h].as_str()).collect();
+        if !dt::bridge_exact_string_cell_cover(&tin.concepts[*c], &names_of) {
+            continue;
+        }
+        covers.push((
+            body,
+            heads
+                .iter()
+                .filter_map(|h| member_index.get(h).copied())
+                .collect(),
+        ));
+    }
+    let (distinct, disjoint_data) = forced_distinct_data_successors(tin);
+    let has_probe_value = datatype_ids.iter().any(|&concept| {
+        crate::frontend::datatypes::is_data_property_probe_value(&tin.concepts[concept])
+    });
+    let groups = role_groups_cache
+        .get_or_insert_with(|| compute_datatype_role_groups(tin, known_data_roles));
+    let any_high_required = groups
+        .iter()
+        .any(|group| group.required(required, has_probe_value) > 2);
+    let all_concrete_literals: Vec<&str> = if any_high_required {
+        datatype_ids
+            .iter()
+            .map(|&concept| tin.concepts[concept].as_str())
+            .filter(|name| {
+                name.starts_with("__dt__val__")
+                    && !crate::frontend::datatypes::is_data_property_probe_value(name)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let group_finite_vals: Vec<Vec<String>> = groups
+        .iter()
+        .map(|group| {
+            let group_required = group.required(required, has_probe_value);
+            group
+                .names
+                .iter()
+                .filter(|name| {
+                    distinct || group_required > 2 || sensitive.contains(name.as_str())
+                })
+                .filter_map(|name| dt::bridge_tbox_finite_values(name))
+                .flatten()
+                .collect()
+        })
+        .collect();
+    let (placed_literals, placed_all_literals) = if disjoint_data {
+        (
+            crate::fxhash::FxHashSet::default(),
+            crate::fxhash::FxHashSet::default(),
+        )
+    } else {
+        let mut all_placed: crate::fxhash::FxHashSet<&str> = Default::default();
+        for g in groups.iter() {
+            for name in &g.names {
+                all_placed.insert(name.as_str());
+            }
+        }
+        for fv in &group_finite_vals {
+            for s in fv {
+                all_placed.insert(s.as_str());
+            }
+        }
+        let pl: crate::fxhash::FxHashSet<&str> = literals
+            .iter()
+            .copied()
+            .filter(|&lit| all_placed.contains(lit))
+            .collect();
+        let pal: crate::fxhash::FxHashSet<&str> = if any_high_required {
+            all_concrete_literals
+                .iter()
+                .copied()
+                .filter(|&lit| all_placed.contains(lit))
+                .collect()
+        } else {
+            Default::default()
+        };
+        (pl, pal)
+    };
+    let check_subset = |subset: &[usize],
+                        req: u128,
+                        lits: &[&str],
+                        covered: &mut [bool]|
+     -> bool {
+        if !subset
+            .iter()
+            .all(|&index| parsed_atomic[&members[index]].is_decided_string_range)
+        {
+            note_bridge_defer(
+                "datatype gate: a string-language range shares a role group with an undecided string subtype",
+            );
+            return false;
+        }
+        for &index in subset {
+            covered[index] = true;
+        }
+        let atomic = |member: usize| {
+            subset.iter().all(|&other| {
+                other == member || inclusion(member, other) || disjoint(member, other)
+            })
+        };
+        let mut cells: Vec<usize> = subset
+            .iter()
+            .copied()
+            .filter(|&member| atomic(member))
+            .collect();
+        let mut cell_path = true;
+        for &member in subset {
+            if atomic(member) {
+                continue;
+            }
+            match covers
+                .iter()
+                .find(|(body, heads)| *body == member && heads.iter().all(|&head| atomic(head)))
+            {
+                Some((_, heads)) => cells.extend(heads.iter().copied()),
+                None => {
+                    cell_path = false;
+                    break;
+                }
+            }
+        }
+        if cell_path {
+            cells.sort_unstable();
+            cells.dedup();
+            for &cell in &cells {
+                covered[cell] = true;
+                if covers
+                    .iter()
+                    .any(|(body, heads)| *body == cell && heads.is_empty())
+                {
+                    continue;
+                }
+                if dt::bridge_string_free_capacity(names[cell], lits)
+                    .is_none_or(|free| free < req)
+                {
+                    note_bridge_defer(format!(
+                        "datatype gate: a string-language cell lacks realizing values ({})",
+                        names[cell]
+                    ));
+                    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                        eprintln!(
+                            "BRIDGE-DATATYPE-DEFER: a string-language cell lacks realizing values; cell={} required={req}",
+                            names[cell]
+                        );
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }
+        let local_names: Vec<&str> = subset.iter().map(|&index| names[index]).collect();
+        let local_flags: Vec<bool> = subset.iter().map(|&index| flags[index]).collect();
+        let position: HashMap<usize, usize> = subset
+            .iter()
+            .enumerate()
+            .map(|(at, &index)| (index, at))
+            .collect();
+        let local_covers: Vec<(usize, Vec<usize>)> = covers
+            .iter()
+            .filter_map(|(body, heads)| {
+                let body = *position.get(body)?;
+                let heads: Option<Vec<usize>> = heads
+                    .iter()
+                    .map(|head| position.get(head).copied())
+                    .collect();
+                Some((body, heads?))
+            })
+            .collect();
+        let local_inclusion = |i: usize, j: usize| inclusion(subset[i], subset[j]);
+        let local_disjoint = |i: usize, j: usize| disjoint(subset[i], subset[j]);
+        if dt::bridge_string_cells_realizable(
+            &local_names,
+            &local_flags,
+            &local_inclusion,
+            &local_disjoint,
+            lits,
+            req,
+            &local_covers,
+        ) != Some(true)
+        {
+            note_bridge_defer(format!(
+                "datatype gate: a string-language vocabulary has a label set without {req} \
+                 realizing values (group {local_names:?})"
+            ));
+            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                eprintln!(
+                    "BRIDGE-DATATYPE-DEFER: a string-language vocabulary has a label set without \
+                     {req} realizing values; group={local_names:?}"
+                );
+            }
+            return false;
+        }
+        true
+    };
+
+    let mut covered_lang_members = vec![false; members.len()];
+    for (group, finite_vals) in groups.iter().zip(&group_finite_vals) {
+        let relevant: Vec<usize> = (0..members.len())
+            .filter(|&index| group.names.contains(names[index]))
+            .collect();
+        if !relevant
+            .iter()
+            .any(|&index| parsed_atomic[&members[index]].is_string_lang)
+        {
+            continue;
+        }
+        let group_required = group.required(required, has_probe_value);
+        let (base_lits, placed) = if group_required > 2 {
+            (&all_concrete_literals, &placed_all_literals)
+        } else {
+            (&literals, &placed_literals)
+        };
+        let group_literals: Vec<&str> = if disjoint_data {
+            let mut gl = base_lits.clone();
+            for fv in &group_finite_vals {
+                for s in fv {
+                    if !gl.contains(&s.as_str()) {
+                        gl.push(s.as_str());
+                    }
+                }
+            }
+            gl
+        } else {
+            let mut gl: Vec<&str> = base_lits
+                .iter()
+                .copied()
+                .filter(|&lit| {
+                    group.names.contains(lit)
+                        || finite_vals.iter().any(|s| s == lit)
+                        || !placed.contains(lit)
+                })
+                .collect();
+            for s in finite_vals {
+                if !gl.contains(&s.as_str()) {
+                    gl.push(s.as_str());
+                }
+            }
+            gl
+        };
+        if !check_subset(
+            &relevant,
+            group_required,
+            &group_literals,
+            &mut covered_lang_members,
+        ) {
+            return false;
+        }
+    }
+    if (0..members.len()).any(|index| {
+        parsed_atomic[&members[index]].is_string_lang && !covered_lang_members[index]
+    }) {
+        let global_required = groups
+            .iter()
+            .map(|group| group.required(required, has_probe_value))
+            .max()
+            .unwrap_or(required)
+            .max(required);
+        let mut global_literals: Vec<&str> = if global_required > 2 {
+            all_concrete_literals.clone()
+        } else {
+            literals.clone()
+        };
+        for fv in &group_finite_vals {
+            for s in fv {
+                if !global_literals.contains(&s.as_str()) {
+                    global_literals.push(s.as_str());
+                }
+            }
+        }
+        let all_members: Vec<usize> = (0..members.len()).collect();
+        if !check_subset(
+            &all_members,
+            global_required,
+            &global_literals,
+            &mut covered_lang_members,
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
 struct DatatypeRoleGroupSpec {
     names: std::collections::HashSet<String>,
     in_disjoint: bool,
@@ -5562,10 +5960,14 @@ fn tbox_extension_evidence_exact(
                     defer!("an extension datatype pair lacks its disjointness clause");
                 }
             }
-            // Overlapping intervals of one numeric family are decided by the
-            // IEEE/decimal cell certificates, against the present clauses.
+            // Overlapping intervals of one numeric family or decided string-language
+            // family are decided by the IEEE/decimal/string cell certificates,
+            // against the present clauses.
             let overlapping_intervals = ((left_p.is_ieee_range && right_p.is_ieee_range)
-                || (left_p.is_decimal_range && right_p.is_decimal_range))
+                || (left_p.is_decimal_range && right_p.is_decimal_range)
+                || ((left_p.is_string_lang || right_p.is_string_lang)
+                    && left_p.is_decided_string_range
+                    && right_p.is_decided_string_range))
                 && left_p.family == right_p.family;
             // A complement `¬A` overlaps another range `B` partially. The
             // label `{¬A, B}` is decided by `B`'s own exact cover when `B` is
@@ -31242,7 +31644,7 @@ mod tests {
             "cardinalities outside the certified bound must still defer"
         );
 
-        let unsupported_range = bridge_ofn(
+        let supported_string_lang = bridge_ofn(
             r#"Prefix(:=<http://x#>)
                Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
                Ontology(
@@ -31250,6 +31652,20 @@ mod tests {
                  Declaration(DataProperty(:p))
                  DataPropertyRange(:p DatatypeRestriction(xsd:string xsd:pattern "[0-9]+"))
                  SubClassOf(:A DataMinCardinality(1 :p DatatypeRestriction(xsd:string xsd:pattern "[0-9]+"))))"#,
+        );
+        assert!(
+            exact_atomic_datatype_bridge_fragment(&supported_string_lang.tin, true),
+            "a certified xsd:string pattern/length language must be admitted"
+        );
+
+        let unsupported_range = bridge_ofn(
+            r#"Prefix(:=<http://x#>)
+               Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+               Ontology(
+                 Declaration(Class(:A))
+                 Declaration(DataProperty(:p))
+                 DataPropertyRange(:p DatatypeRestriction(xsd:dateTime xsd:minInclusive "2020-01-01T00:00:00Z"^^xsd:dateTime))
+                 SubClassOf(:A DataMinCardinality(1 :p DatatypeRestriction(xsd:dateTime xsd:minInclusive "2020-01-01T00:00:00Z"^^xsd:dateTime))))"#,
         );
         assert!(
             !exact_atomic_datatype_bridge_fragment(&unsupported_range.tin, true),

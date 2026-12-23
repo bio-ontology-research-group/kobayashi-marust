@@ -1523,6 +1523,9 @@ fn string_facets(facets: &[String]) -> Option<std::sync::Arc<strlang::Lang>> {
         return None;
     }
     let mut langs: Vec<std::sync::Arc<strlang::Lang>> = Vec::new();
+    let mut min_len: u32 = 0;
+    let mut max_len: Option<u32> = None;
+    let mut has_len = false;
     for pair in facets.chunks_exact(2) {
         let abs = resolve_standard_iri(&pair[0]);
         let facet = abs.strip_prefix(XSD_NS)?;
@@ -1531,13 +1534,38 @@ fn string_facets(facets: &[String]) -> Option<std::sync::Arc<strlang::Lang>> {
             Val::Num(n) if n.is_integer() => u32::try_from(n.num).ok(),
             _ => None,
         };
-        langs.push(match (facet, &value) {
-            ("pattern", Val::Str(pattern, None)) => strlang::Lang::pattern(&unescaped(pattern))?,
-            ("length", value) => { let n = count(value)?; strlang::Lang::length(n, Some(n))? }
-            ("minLength", value) => strlang::Lang::length(count(value)?, None)?,
-            ("maxLength", value) => strlang::Lang::length(0, Some(count(value)?))?,
+        match (facet, &value) {
+            ("pattern", Val::Str(pattern, None)) => {
+                langs.push(strlang::Lang::pattern(&unescaped(pattern))?);
+            }
+            ("length", value) => {
+                let n = count(value)?;
+                min_len = min_len.max(n);
+                max_len = Some(max_len.map_or(n, |cur| cur.min(n)));
+                has_len = true;
+            }
+            ("minLength", value) => {
+                let n = count(value)?;
+                min_len = min_len.max(n);
+                has_len = true;
+            }
+            ("maxLength", value) => {
+                let n = count(value)?;
+                max_len = Some(max_len.map_or(n, |cur| cur.min(n)));
+                has_len = true;
+            }
             _ => return None,
-        });
+        }
+    }
+    if has_len {
+        if let Some(hi) = max_len {
+            if hi < min_len {
+                return Some(strlang::Lang::empty());
+            }
+        }
+        if min_len > 0 || max_len.is_some() {
+            langs.push(strlang::Lang::length(min_len, max_len)?);
+        }
     }
     match langs.len() {
         0 => Some(strlang::Lang::all()),
@@ -1552,7 +1580,7 @@ fn string_facets(facets: &[String]) -> Option<std::sync::Arc<strlang::Lang>> {
 /// The untagged strings of `d` as a language, and whether `d` has a value
 /// that is not an untagged string. `None` when either is not decided.
 fn string_side(d: &DRange) -> Option<(std::sync::Arc<strlang::Lang>, bool)> {
-    let none = || strlang::Lang::words(&[]);
+    let none = || Some(strlang::Lang::empty());
     match d {
         DRange::Lang(lang) => Some((lang.clone(), false)),
         DRange::Top => Some((strlang::Lang::all(), true)),
@@ -2559,7 +2587,7 @@ fn range_size(d: &DRange) -> Option<u128> {
             _ => Some(u128::MAX),
         },
         DRange::Time(r) => Some(r.size()),
-        DRange::Lang(lang) => Some(lang.size()),
+        DRange::Lang(lang) => lang.size(),
         DRange::Float(r) => Some(if r.empty() { 0 } else {
             (r.hi.saturating_sub(r.lo) as u128 + 1) + u128::from(r.nan)
         }),
@@ -2575,7 +2603,12 @@ fn range_size(d: &DRange) -> Option<u128> {
         // through its finite values only.
         DRange::Complement(inner) => match inner.as_ref() {
             DRange::Top => Some(0),
-            DRange::Named(_) | DRange::Num(_) | DRange::Float(_) | DRange::Time(_) | DRange::OneOf(_) => Some(u128::MAX),
+            DRange::Named(_)
+            | DRange::Num(_)
+            | DRange::Float(_)
+            | DRange::Time(_)
+            | DRange::Lang(_)
+            | DRange::OneOf(_) => Some(u128::MAX),
             _ => None,
         },
         // Exact: an infinite member makes the union infinite; finite members
@@ -2679,12 +2712,13 @@ pub(crate) fn literal_identity_key(literal: &str) -> Option<String> {
     value_key(&parse_literal(literal)?.0)
 }
 
-/// `heads` are exactly the values of the finite IEEE interval or bounded
-/// integer datatype `range`, as `enumerate_range` lists them for a counted
-/// cover: the cover clause `range → ⋁ heads` is then exact.
+/// `heads` are exactly the values of the finite IEEE interval, bounded
+/// integer datatype, or finite string language `range`, as `enumerate_range`
+/// lists them for a counted cover: the cover clause `range → ⋁ heads` is then
+/// exact.
 pub(crate) fn exact_enumerated_cover(range: &str, heads: &[&str]) -> bool {
     let Some(DtEntry::Range(_, parsed)) = classify_name(range) else { return false };
-    if !matches!(parsed, DRange::Float(_) | DRange::Named(_)) {
+    if !matches!(parsed, DRange::Float(_) | DRange::Named(_) | DRange::Lang(_)) {
         return false;
     }
     let Some(values) = enumerate_range(&parsed, heads.len()) else { return false };
@@ -2697,6 +2731,29 @@ pub(crate) fn exact_enumerated_cover(range: &str, heads: &[&str]) -> bool {
     let expected = keys(&mut values.into_iter().map(|literal| format!("__dt__val__{literal}")));
     let present = keys(&mut heads.iter().map(|name| name.to_string()));
     expected.is_some() && expected == present
+}
+
+/// Exact value-space size of the intersection of built-in OWL 2 data ranges
+/// given in resolved canonical functional syntax (e.g.
+/// `<http://www.w3.org/2001/XMLSchema#string>`,
+/// `DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#string> ...)`).
+/// Returns `Some(u128::MAX)` when infinite, `Some(n)` when finite with exact
+/// size `n`, and `None` whenever the intersection size is undecided (fail
+/// closed).
+pub(crate) fn exact_builtin_ranges_intersection_size(resolved_ranges: &[String]) -> Option<u128> {
+    if resolved_ranges.is_empty() {
+        return Some(u128::MAX);
+    }
+    let expr = if resolved_ranges.len() == 1 {
+        resolved_ranges[0].clone()
+    } else {
+        format!("DataIntersectionOf({})", resolved_ranges.join(" "))
+    };
+    let parsed = parse_complex(&expr);
+    if matches!(parsed, DRange::Unknown) {
+        return None;
+    }
+    range_size(&parsed)
 }
 
 /// The number of values of the data range named `name` (a `__dt__` range
@@ -3314,6 +3371,11 @@ pub(crate) fn bridge_tbox_atomic_family(name: &str) -> Option<&'static str> {
             // Dense band cells of the decimal tower (`I ⊓ ¬K_below` emitted by
             // `vocabulary::decimal_cells`, e.g. `owl:real(-1,1) ⊓ ¬integer`).
             DRange::Intersection(members) if dense_band(&members) => Some("decimal"),
+            // Regular string languages (`DatatypeRestriction(xsd:string ...)`
+            // with length/pattern facets and the exact cells emitted by
+            // `vocabulary::string_cells`). Their realizability is certified by
+            // `bridge_string_cells_realizable` / `string_cells_exact`.
+            DRange::Lang(_) => Some("string"),
             // A union of named datatypes from the exact map. Its semantics
             // reaches the bridge through the member inclusions and the union
             // cover clause, both checked by the bridge.
@@ -4241,6 +4303,8 @@ pub(crate) struct ParsedBridgeAtomic {
     range: Option<DRange>,
     pub is_ieee_range: bool,
     pub is_decimal_range: bool,
+    pub is_string_lang: bool,
+    pub is_decided_string_range: bool,
     pub is_facet_range: bool,
     pub has_tbox_finite_values: bool,
     pub complement_operand_family: Option<&'static str>,
@@ -4272,9 +4336,20 @@ impl ParsedBridgeAtomic {
                 Some(DRange::Intersection(members)) if dense_band(members) => true,
                 _ => false,
             };
+        let is_string_lang = !is_val && matches!(range.as_ref(), Some(DRange::Lang(_)));
+        let is_decided_string_range = !is_val
+            && family == "string"
+            && match range.as_ref() {
+                Some(DRange::Lang(_)) => true,
+                Some(DRange::Named(datatype)) => matches!(
+                    datatype.kind,
+                    "string" | "normalizedString" | "token"
+                ),
+                _ => false,
+            };
         let is_facet_range = is_complex
             && match range.as_ref() {
-                Some(DRange::Float(_) | DRange::Num(_)) => true,
+                Some(DRange::Float(_) | DRange::Num(_) | DRange::Lang(_)) => true,
                 Some(DRange::Intersection(members)) if dense_band(members) => true,
                 _ => false,
             };
@@ -4287,6 +4362,8 @@ impl ParsedBridgeAtomic {
             range,
             is_ieee_range,
             is_decimal_range,
+            is_string_lang,
+            is_decided_string_range,
             is_facet_range,
             has_tbox_finite_values,
             complement_operand_family,
@@ -4813,6 +4890,184 @@ pub(crate) fn bridge_exact_decimal_cell_cover(range: &str, heads: &[&str]) -> bo
         previous = Some(*cut);
     }
     gap_covered(previous.as_ref(), None)
+}
+
+/// `true` when `range` is an untagged string range of the bridge map
+/// (`DRange::Lang`, `xsd:string`, `xsd:normalizedString`, or `xsd:token`) and
+/// the untagged string ranges / string values in `heads` together cover every
+/// value of `range` (`range ⊆ ⋃ heads`). In particular, `heads = &[]` holds
+/// iff `range` is empty (certifying empty-range clauses `L(x) → ⊥`).
+pub(crate) fn bridge_exact_string_cell_cover(range: &str, heads: &[&str]) -> bool {
+    if range.starts_with("__dt__val__") || bridge_tbox_atomic_family(range) != Some("string") {
+        return false;
+    }
+    let Some(outer_range) = bridge_exact_atomic_range(range) else {
+        return false;
+    };
+    let Some((outer_lang, false)) = string_side(&outer_range) else {
+        return false;
+    };
+    if heads.is_empty() {
+        return outer_lang.is_empty();
+    }
+    let mut part_langs: Vec<std::sync::Arc<strlang::Lang>> = Vec::with_capacity(heads.len());
+    for head in heads {
+        if !bridge_tbox_atomic_name(head) {
+            return false;
+        }
+        let Some(inner_range) = bridge_exact_atomic_range(head) else {
+            return false;
+        };
+        let Some((inner_lang, false)) = string_side(&inner_range) else {
+            return false;
+        };
+        part_langs.push(inner_lang);
+    }
+    let refs: Vec<&strlang::Lang> = part_langs.iter().map(|l| l.as_ref()).collect();
+    let Some(union_lang) = strlang::Lang::combine(&refs, |inside| inside.iter().any(|&b| b)) else {
+        return false;
+    };
+    outer_lang.subset_of(&union_lang) == Some(true)
+}
+
+/// Collect deduplicated untagged string literal values from `literals`
+/// (`__dt__val__...`). Returns `None` if an opaque string-partition literal
+/// is encountered (fail closed).
+fn bridge_string_literal_values(literals: &[&str]) -> Option<BTreeSet<String>> {
+    let mut values = BTreeSet::new();
+    for literal in literals {
+        let Some(token) = literal.strip_prefix("__dt__val__") else {
+            continue;
+        };
+        match parse_literal(token) {
+            Some((Val::Str(word, None), _)) => {
+                values.insert(unescaped(&word));
+            }
+            Some((Val::Opaque(_), datatype))
+                if datatype
+                    .as_deref()
+                    .and_then(builtin_datatype_key)
+                    .and_then(named_dt_kind)
+                    .is_some_and(|d| d.part == Partition::Strings) =>
+            {
+                return None;
+            }
+            _ => {}
+        }
+    }
+    Some(values)
+}
+
+/// Number of untagged string values of `name` that are not among `literals`.
+/// Returns `Some(u128::MAX)` for infinite languages and `None` when `name` is
+/// outside the decided untagged string fragment or an opaque string literal
+/// prevents exact counting (fail closed).
+pub(crate) fn bridge_string_free_capacity(name: &str, literals: &[&str]) -> Option<u128> {
+    if name.starts_with("__dt__val__") || bridge_tbox_atomic_family(name) != Some("string") {
+        return None;
+    }
+    let (lang, false) = string_side(&bridge_exact_atomic_range(name)?)? else {
+        return None;
+    };
+    let size = lang.size()?;
+    let values = bridge_string_literal_values(literals)?;
+    if size == u128::MAX {
+        return Some(u128::MAX);
+    }
+    let occupied = values.iter().filter(|s| lang.contains(s)).count() as u128;
+    Some(size.saturating_sub(occupied))
+}
+
+/// Exact cell realizability certificate for untagged string ranges (including
+/// `DRange::Lang` length/pattern restrictions and `xsd:string` /
+/// `xsd:normalizedString` / `xsd:token`): the counterpart of
+/// [`bridge_decimal_cells_realizable`] and [`bridge_ieee_cells_realizable`].
+/// Every non-empty label set `S` closed under `inclusion`, clash-free under
+/// `disjoint`, and consistent with `covers` must have at least `required`
+/// concrete string values lying in every range of `S`, in no body-sensitive
+/// range outside `S`, and distinct from every literal in `literals`.
+pub(crate) fn bridge_string_cells_realizable(
+    ranges: &[&str],
+    body_sensitive: &[bool],
+    inclusion: &dyn Fn(usize, usize) -> bool,
+    disjoint: &dyn Fn(usize, usize) -> bool,
+    literals: &[&str],
+    required: u128,
+    covers: &[(usize, Vec<usize>)],
+) -> Option<bool> {
+    if ranges.is_empty() {
+        return Some(true);
+    }
+    if ranges.len() > 16 || body_sensitive.len() != ranges.len() {
+        return None;
+    }
+    let mut langs: Vec<std::sync::Arc<strlang::Lang>> = Vec::with_capacity(ranges.len());
+    for &name in ranges {
+        let (lang, false) = string_side(&bridge_exact_atomic_range(name)?)? else {
+            return None;
+        };
+        langs.push(lang);
+    }
+    let values = bridge_string_literal_values(literals)?;
+    let k = ranges.len();
+    let sensitive = body_sensitive
+        .iter()
+        .enumerate()
+        .fold(0u32, |mask, (index, &flag)| if flag { mask | (1 << index) } else { mask });
+
+    for set in 1u32..(1u32 << k) {
+        let member = |index: usize| set & (1 << index) != 0;
+        let closed = (0..k).all(|i| !member(i) || (0..k).all(|j| member(j) || !inclusion(i, j)));
+        if !closed {
+            continue;
+        }
+        if (0..k).any(|i| member(i) && (i..k).any(|j| member(j) && disjoint(i, j))) {
+            continue;
+        }
+        if covers
+            .iter()
+            .any(|(body, heads)| member(*body) && !heads.iter().any(|&h| member(h)))
+        {
+            continue;
+        }
+        let excluded = sensitive & !set;
+        let mut active_indices: Vec<(usize, bool)> = Vec::new();
+        for i in 0..k {
+            if member(i) {
+                active_indices.push((i, true));
+            } else if excluded & (1 << i) != 0 {
+                active_indices.push((i, false));
+            }
+        }
+        let cell_lang = if active_indices.len() == 1 && active_indices[0].1 {
+            langs[active_indices[0].0].clone()
+        } else {
+            let active_refs: Vec<&strlang::Lang> =
+                active_indices.iter().map(|&(i, _)| langs[i].as_ref()).collect();
+            let want: Vec<bool> = active_indices.iter().map(|&(_, pos)| pos).collect();
+            strlang::Lang::combine(&active_refs, |inside| inside == want.as_slice())?
+        };
+        let size = cell_lang.size()?;
+        let available = if size == u128::MAX {
+            u128::MAX
+        } else {
+            let occupied = values.iter().filter(|s| cell_lang.contains(s)).count() as u128;
+            size.saturating_sub(occupied)
+        };
+        if available < required {
+            if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+                let labels: Vec<&str> = (0..k)
+                    .filter(|&index| member(index))
+                    .map(|index| ranges[index])
+                    .collect();
+                eprintln!(
+                    "BRIDGE-STRING-CELL: label={labels:?} available={available} required={required}"
+                );
+            }
+            return Some(false);
+        }
+    }
+    Some(true)
 }
 
 /// Upper bound on the cells of one integral role group; larger non-laminar
@@ -7342,6 +7597,101 @@ mod decimal_cell_cover_tests {
         assert_eq!(
             integral_difference((None, Some(0)), &[(Some(i128::MIN), Some(0))], 0),
             None
+        );
+    }
+
+    #[test]
+    fn bridge_string_lang_helpers_and_builtin_intersection_size() {
+        use super::{
+            bridge_exact_string_cell_cover, bridge_string_cells_realizable,
+            bridge_string_free_capacity, bridge_tbox_atomic_family,
+            exact_builtin_ranges_intersection_size,
+        };
+        let _test_env = crate::test_env::read();
+        let max10k = "__dt__c__DatatypeRestriction(xsd:string xsd:maxLength \"10000\"^^xsd:integer)";
+        let empty = "__dt__c__DatatypeRestriction(xsd:string xsd:minLength \"5\"^^xsd:integer xsd:maxLength \"3\"^^xsd:integer)";
+        let len0 = "__dt__c__DatatypeRestriction(xsd:string xsd:length \"0\"^^xsd:integer)";
+        let min1 = "__dt__c__DatatypeRestriction(xsd:string xsd:minLength \"1\"^^xsd:integer)";
+        let pat_ab = "__dt__c__DatatypeRestriction(xsd:string xsd:pattern \"a|b\")";
+        let empty_val = "__dt__val__\"\"^^xsd:string";
+        let a_val = "__dt__val__\"a\"^^xsd:string";
+        let b_val = "__dt__val__\"b\"^^xsd:string";
+
+        assert_eq!(bridge_tbox_atomic_family(max10k), Some("string"));
+        assert_eq!(bridge_tbox_atomic_family(empty), Some("string"));
+        assert_eq!(bridge_string_free_capacity(max10k, &[]), Some(u128::MAX));
+        assert_eq!(bridge_string_free_capacity(empty, &[]), Some(0));
+        assert_eq!(bridge_string_free_capacity(len0, &[]), Some(1));
+        assert_eq!(bridge_string_free_capacity(len0, &[empty_val]), Some(0));
+        assert_eq!(bridge_string_free_capacity(pat_ab, &[a_val]), Some(1));
+
+        // Exact string cell covers (empty, singleton, union).
+        assert!(bridge_exact_string_cell_cover(empty, &[]));
+        assert!(!bridge_exact_string_cell_cover(len0, &[]));
+        assert!(bridge_exact_string_cell_cover(len0, &[empty_val]));
+        assert!(bridge_exact_string_cell_cover(pat_ab, &[a_val, b_val]));
+        assert!(!bridge_exact_string_cell_cover(pat_ab, &[a_val]));
+
+        // `xsd:string \ minLength(1) = {""}` has only 1 value, so required=2 MUST fail!
+        let inc = |i: usize, j: usize| i == j || (i == 1 && j == 0);
+        let disj = |_: usize, _: usize| false;
+        assert_eq!(
+            bridge_string_cells_realizable(
+                &["__dt__string", min1],
+                &[false, true],
+                &inc,
+                &disj,
+                &[],
+                2,
+                &[],
+            ),
+            Some(false)
+        );
+        // With `maxLength 10000`, `xsd:string \ maxLength(10000)` is infinite -> realizable!
+        assert_eq!(
+            bridge_string_cells_realizable(
+                &["__dt__string", max10k],
+                &[false, true],
+                &inc,
+                &disj,
+                &[],
+                2,
+                &[],
+            ),
+            Some(true)
+        );
+        // Built-in OWL 2 range intersection size helper (for `private_data_expr`).
+        assert_eq!(
+            exact_builtin_ranges_intersection_size(&[
+                "DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#string> <http://www.w3.org/2001/XMLSchema#minLength> \"1\"^^xsd:integer <http://www.w3.org/2001/XMLSchema#maxLength> \"300\"^^xsd:integer)".into()
+            ]),
+            Some(u128::MAX)
+        );
+        // XSD `\d` matches all Unicode decimal digits (`\p{Nd}`, 770 chars), while
+        // ASCII `[0-9]{8}` has exactly 10^8 = 100,000,000 strings.
+        assert_eq!(
+            exact_builtin_ranges_intersection_size(&[
+                "DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#string> <http://www.w3.org/2001/XMLSchema#pattern> \"[0-9]{8}\")".into()
+            ]),
+            Some(100_000_000)
+        );
+        assert_eq!(
+            exact_builtin_ranges_intersection_size(&[
+                "DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#string> <http://www.w3.org/2001/XMLSchema#pattern> \"\\\\d{8}\")".into()
+            ]),
+            Some(770u128.pow(8))
+        );
+        assert_eq!(
+            exact_builtin_ranges_intersection_size(&[
+                "<http://www.w3.org/2001/XMLSchema#boolean>".into()
+            ]),
+            Some(2)
+        );
+        assert_eq!(
+            exact_builtin_ranges_intersection_size(&[
+                "DatatypeRestriction(<http://www.w3.org/2001/XMLSchema#string> <http://www.w3.org/2001/XMLSchema#minLength> \"5\"^^xsd:integer <http://www.w3.org/2001/XMLSchema#maxLength> \"3\"^^xsd:integer)".into()
+            ]),
+            Some(0)
         );
     }
 }

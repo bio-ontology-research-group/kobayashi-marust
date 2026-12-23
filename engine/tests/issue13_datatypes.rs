@@ -433,7 +433,7 @@ Ontology(
     assert!(!ans.2.contains("OkFrac"), "7.5 lies in decimal[>=5] \\ integer[>6]");
     assert!(ans.2.contains("BadInt"), "7 does not lie in decimal[>=5] \\ integer[>6]");
 
-    // Fail-closed check: non-idle string regex pattern MUST decline on `ht_bridge`.
+    // Certified xsd:string regex pattern now runs on `ht_bridge` matching `cb_plain1`.
     let ofn_pat = r#"
 Prefix(:=<http://example.org/pat#>)
 Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
@@ -443,8 +443,23 @@ Ontology(
   SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:string xsd:pattern "[0-9]{4}")))
 )
 "#;
-    let (code, _, err, _) = run_km(ofn_pat, "ht_bridge", &[], &[], Duration::from_secs(15));
-    assert_eq!(code, Some(3), "pattern facet must fail closed on ht_bridge: {err}");
+    assert_eq!(
+        classify_strict_ok(ofn_pat, "ht_bridge"),
+        classify_strict_ok(ofn_pat, "cb_plain1")
+    );
+
+    // Fail-closed check: unsupported non-xsd:string regex pattern MUST still decline on `ht_bridge`.
+    let ofn_unsupported_pat = r#"
+Prefix(:=<http://example.org/pat#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+  Declaration(DataProperty(:p))
+  Declaration(Class(:A))
+  SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:token xsd:pattern "[0-9]{4}")))
+)
+"#;
+    let (code, _, err, _) = run_km(ofn_unsupported_pat, "ht_bridge", &[], &[], Duration::from_secs(15));
+    assert_eq!(code, Some(3), "unsupported token pattern facet must fail closed on ht_bridge: {err}");
 
     // MINOR-01: `DataOneOf` deduplication must be invariant under literal order
     // so forced `ht_bridge` admits both `("en"^^xsd:string "en"^^xsd:language)`
