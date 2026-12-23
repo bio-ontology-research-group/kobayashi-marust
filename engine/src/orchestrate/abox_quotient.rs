@@ -85,6 +85,8 @@ const OWL_THING: &str = "http://www.w3.org/2002/07/owl#Thing";
 const OWL_NOTHING: &str = "http://www.w3.org/2002/07/owl#Nothing";
 const OWL_THING_ANGLE: &str = "<http://www.w3.org/2002/07/owl#Thing>";
 const OWL_NOTHING_ANGLE: &str = "<http://www.w3.org/2002/07/owl#Nothing>";
+const OWL_TOP_OBJECT_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
+const OWL_TOP_DATA_PROPERTY_IRI: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const OWL_TOP_OBJECT_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#topObjectProperty>";
 const OWL_BOTTOM_OBJECT_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#bottomObjectProperty>";
 const OWL_TOP_DATA_PROPERTY: &str = "<http://www.w3.org/2002/07/owl#topDataProperty>";
@@ -415,6 +417,26 @@ struct Expander<'a> {
 }
 
 impl<'a> Expander<'a> {
+    /// Zero-allocation check whether an entity token expands to
+    /// `target_no_brackets`.
+    fn is_iri(&self, tok: &Tok<'a>, target_no_brackets: &str) -> bool {
+        match *tok {
+            Tok::Iri(iri) => {
+                iri.len() == target_no_brackets.len() + 2
+                    && &iri[1..iri.len() - 1] == target_no_brackets
+            }
+            Tok::Word(word) => {
+                let Some(colon) = word.find(':') else { return false };
+                let Some(&base) = self.prefixes.get(&word[..colon]) else { return false };
+                let local = &word[colon + 1..];
+                base.len() + local.len() == target_no_brackets.len()
+                    && target_no_brackets.starts_with(base)
+                    && &target_no_brackets[base.len()..] == local
+            }
+            _ => false,
+        }
+    }
+
     /// Full IRI (with brackets) for an IRI or prefixed-name entity token.
     fn entity(&self, tok: &Tok<'a>) -> Result<String, ()> {
         match *tok {
@@ -890,13 +912,37 @@ fn is_tautology_item(expander: &Expander<'_>, item: &Item<'_>) -> bool {
     }
 }
 
+/// Fast zero-allocation prefilter so large ABoxes avoid allocating `split_args`
+/// vectors inside [`is_tautology_item`] on ordinary ground assertions.
+fn may_be_tautology_item(expander: &Expander<'_>, item: &Item<'_>) -> bool {
+    match item.keyword {
+        "DifferentIndividuals" => false,
+        "ClassAssertion" => {
+            item.tokens.len() != 2 || expander.is_iri(&item.tokens[0], OWL_THING)
+        }
+        "ObjectPropertyAssertion" => {
+            item.tokens.len() != 3 || expander.is_iri(&item.tokens[0], OWL_TOP_OBJECT_PROPERTY_IRI)
+        }
+        "DataPropertyAssertion" => {
+            item.tokens.len() != 3 || expander.is_iri(&item.tokens[0], OWL_TOP_DATA_PROPERTY_IRI)
+        }
+        _ => true,
+    }
+}
+
+fn is_owl2_datatype_angle(name: &str) -> bool {
+    name.strip_prefix('<')
+        .and_then(|s| s.strip_suffix('>'))
+        .is_some_and(crate::frontend::free_datatypes::owl2_datatype)
+}
+
 fn data_range_has_unknown_datatype(expander: &Expander<'_>, arg: &[Tok<'_>], depth: usize) -> bool {
     if depth > 32 {
         return true;
     }
     if let [tok] = arg {
         return match expander.entity(tok) {
-            Ok(name) => !DATATYPE_NAMESPACES.iter().any(|ns| name.starts_with(ns)),
+            Ok(name) => !is_owl2_datatype_angle(&name),
             Err(()) => true,
         };
     }
@@ -908,7 +954,23 @@ fn data_range_has_unknown_datatype(expander: &Expander<'_>, arg: &[Tok<'_>], dep
         "DataIntersectionOf" | "DataUnionOf" if !inner.is_empty() => {
             inner.iter().any(|d| data_range_has_unknown_datatype(expander, d, depth + 1))
         }
-        "DataOneOf" => false,
+        "DataOneOf" => inner.iter().any(|member| {
+            let [Tok::Lit(lit)] = member else { return true };
+            let Some((_, suffix)) = split_literal(lit) else { return true };
+            if suffix.is_empty() || suffix.starts_with('@') {
+                return false;
+            }
+            let Some(datatype) = suffix.strip_prefix("^^") else { return true };
+            let dt_angle = if datatype.starts_with('<') {
+                datatype.to_string()
+            } else {
+                match expander.entity(&Tok::Word(datatype)) {
+                    Ok(name) => name,
+                    Err(()) => return true,
+                }
+            };
+            !is_owl2_datatype_angle(&dt_angle) || dt_angle == RDFS_LITERAL_ANGLE
+        }),
         "DatatypeRestriction" => true,
         _ => true,
     }
@@ -945,14 +1007,6 @@ const STRING_DERIVED: &[&str] = &[
     "IDREFS",
     "ENTITY",
     "ENTITIES",
-];
-/// Namespaces of the datatype names of the OWL 2 datatype map.
-const DATATYPE_NAMESPACES: &[&str] = &[
-    "<http://www.w3.org/2001/XMLSchema#",
-    "<http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-    "<http://www.w3.org/2000/01/rdf-schema#",
-    "<http://www.w3.org/2002/07/owl#real>",
-    "<http://www.w3.org/2002/07/owl#rational>",
 ];
 /// The integer datatypes, as `'static` class names of the value abstraction.
 const INTEGER_CLASSES: &[&str] = &[
@@ -993,6 +1047,13 @@ struct Screen {
     string_sensitive: bool,
     /// Individuals occurring in TBox nominals (`ObjectOneOf`, `ObjectHasValue`).
     nominal_individuals: HashSet<String>,
+    /// A construct that breaks the unguarded copy construction of S3:
+    /// inverse roles, symmetric, reflexive or inverse-functional properties,
+    /// `ObjectHasSelf`, or disjoint data properties. When false (and no TBox
+    /// nominals and at most one asserted successor per counted object role),
+    /// S3 runs the unguarded copy-safe mode; otherwise it falls back to
+    /// guarded `π`-pullback.
+    copy_unsafe: bool,
     /// Datatype names occurring outside data-property assertions.
     datatypes: HashSet<String>,
     /// Object roles under a min cardinality (a `≤` under negation, or a
@@ -1029,6 +1090,16 @@ impl Screen {
                 .map(|arg| if arg.len() == 1 { expander.entity(&arg[0]) } else { Err(()) })
                 .collect()
         };
+        if matches!(
+            keyword,
+            "SymmetricObjectProperty"
+                | "ReflexiveObjectProperty"
+                | "InverseObjectProperties"
+                | "InverseFunctionalObjectProperty"
+                | "DisjointDataProperties"
+        ) {
+            self.copy_unsafe = true;
+        }
         match keyword {
             "FunctionalDataProperty" => {
                 let names = entities(&args)?;
@@ -1135,6 +1206,9 @@ impl Screen {
         for (index, tok) in tokens.iter().enumerate() {
             match *tok {
                 Tok::Word(word) if tokens.get(index + 1) == Some(&Tok::Open) => {
+                    if matches!(word, "ObjectInverseOf" | "ObjectHasSelf") {
+                        self.copy_unsafe = true;
+                    }
                     if allow_nominals && matches!(word, "ObjectOneOf" | "ObjectHasValue") {
                         // TBox nominal: record its individuals; the caller
                         // pins them and requires the TBox sandwich check.
@@ -1231,7 +1305,7 @@ impl Screen {
                     if UNIVERSAL_ROLES.contains(&name.as_str()) {
                         return Err(());
                     }
-                    if DATATYPE_NAMESPACES.iter().any(|ns| name.starts_with(ns)) {
+                    if is_owl2_datatype_angle(&name) {
                         self.datatypes.insert(name.clone());
                     }
                     if let Some(local) = name
@@ -1820,11 +1894,22 @@ pub(super) fn same_taxonomy(left: &super::Classification, right: &super::Classif
 ///   restriction (unqualified `DataMinCardinality(0|1 p)` / `rdfs:Literal`
 ///   is equivalent to `owl:Thing` / `DataSomeValuesFrom(p rdfs:Literal)`), and
 ///   no individual has two distinct asserted values of one of them.
+struct ValueAbstraction {
+    map: HashMap<(u32, Value), Value>,
+    /// True when the unguarded copy construction (`docs/DATATYPES.md`,
+    /// "Functional data values in the ABox quotient") applies: no TBox
+    /// nominals, `!screen.copy_unsafe`, and at most one asserted successor per
+    /// individual under every counted / min-card object role family. When
+    /// `false`, the quotient uses guarded `π`-pullback (`guard_blocked` +
+    /// nominal / guarded-role `ClassAssertion` guards on duplicated blocks).
+    copy_safe: bool,
+}
+
 fn abstract_counted_values(
     abox: &Abox,
     screen: &Screen,
     restricted_data: &HashSet<u32>,
-) -> Option<HashMap<(u32, Value), Value>> {
+) -> Option<ValueAbstraction> {
     let trace = std::env::var_os("KM_QUOTIENT_TRACE").is_some();
     if std::env::var_os("KM_QUOTIENT_NO_VALUE_ABSTRACTION").is_some()
         || restricted_data.is_empty()
@@ -1961,7 +2046,39 @@ fn abstract_counted_values(
         let rep = *representative.entry((p, class)).or_insert(v);
         map.insert((p, v), rep);
     }
-    Some(map)
+    let mut copy_safe = !screen.copy_unsafe && screen.nominal_individuals.is_empty();
+    if copy_safe {
+        let closure = |edges: &[(String, String)], root: &str| -> HashSet<String> {
+            let mut one = HashSet::new();
+            one.insert(root.to_string());
+            downward_closure(&one, edges)
+        };
+        let mut seen_object: HashMap<(u32, u32), u32> = HashMap::new();
+        'check_copy: for (root_index, root) in screen
+            .counted_roles
+            .iter()
+            .chain(&screen.min_card_roles)
+            .enumerate()
+        {
+            let family = closure(&screen.role_edges, root);
+            for &(r, a, b) in &abox.role_assertions {
+                if !family.contains(&abox.roles.names[r as usize]) {
+                    continue;
+                }
+                match seen_object.get(&(root_index as u32, a)) {
+                    Some(previous) if *previous != b => {
+                        copy_safe = false;
+                        break 'check_copy;
+                    }
+                    Some(_) => {}
+                    None => {
+                        seen_object.insert((root_index as u32, a), b);
+                    }
+                }
+            }
+        }
+    }
+    Some(ValueAbstraction { map, copy_safe })
 }
 
 fn merge_blocks(
@@ -1970,6 +2087,7 @@ fn merge_blocks(
     restricted_roles: &HashSet<u32>,
     mut pinned: Vec<bool>,
     guard_blocked: &[bool],
+    split_guarded: bool,
     abstraction: Option<&HashMap<(u32, Value), Value>>,
 ) -> Vec<u32> {
     let n = abox.individuals.names.len();
@@ -1988,7 +2106,7 @@ fn merge_blocks(
     for &(p, x, v) in &abox.data_assertions {
         present[x as usize] = true;
         if restricted_data.contains(&p) {
-            let v = if !pinned[x as usize] && !guard_blocked[x as usize] {
+            let v = if !split_guarded || (!pinned[x as usize] && !guard_blocked[x as usize]) {
                 abstraction.and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v)
             } else {
                 v
@@ -2010,7 +2128,6 @@ fn merge_blocks(
             present[m as usize] = true;
         }
     }
-    let split_guarded = abstraction.is_some();
     let mut keys: HashMap<(Vec<u32>, Vec<(u32, Value)>, Option<u32>, bool), u32> = HashMap::new();
     let mut block = vec![u32::MAX; n];
     for x in 0..n {
@@ -2145,7 +2262,10 @@ fn build_from_text(
     let mut pending = Vec::new();
     let mut abox_spans = Vec::new();
     for item in &document.items {
-        if !IGNORED_ITEMS.contains(&item.keyword) && is_tautology_item(&expander, item) {
+        if !IGNORED_ITEMS.contains(&item.keyword)
+            && may_be_tautology_item(&expander, item)
+            && is_tautology_item(&expander, item)
+        {
             abox_spans.push((item.start, item.end));
             continue;
         }
@@ -2229,8 +2349,10 @@ fn build_from_text(
     if std::env::var_os("KM_TIMING").is_some() && abstraction.is_some() {
         eprintln!("KM_TIMING ABox quotient: count-restricted data values abstracted to their datatype class");
     }
+    let guarded_pullback = abstraction.as_ref().is_some_and(|a| !a.copy_safe);
+    let abstraction_map = abstraction.as_ref().map(|a| &a.map);
     let mut guard_blocked = vec![false; abox.individuals.names.len()];
-    if abstraction.is_some() && !screen.guarded_roles.is_empty() {
+    if guarded_pullback && !screen.guarded_roles.is_empty() {
         let closed_guarded = screen.closed_guarded_roles();
         for &(r, a, b) in &abox.role_assertions {
             let r_name = &abox.roles.names[r as usize];
@@ -2248,7 +2370,8 @@ fn build_from_text(
         &restricted_roles,
         pinned,
         &guard_blocked,
-        abstraction.as_ref(),
+        guarded_pullback,
+        abstraction_map,
     );
     // Representative: first individual (in source order) of each block.
     let mut representative: HashMap<u32, u32> = HashMap::new();
@@ -2257,16 +2380,21 @@ fn build_from_text(
             representative.entry(b).or_insert(x as u32);
         }
     }
-    // Only blocks that actually merge >= 2 distinct original values of some
-    // abstracted functional data property require `π`-pullback duplication
-    // and guards; every other block retains its exact original value.
+    // In guarded `π`-pullback mode, only blocks that actually merge >= 2
+    // distinct original values of some abstracted functional data property
+    // require `π`-pullback duplication and guards; every other block retains
+    // its exact original value. In copy-safe mode, every abstracted value is
+    // replaced by its datatype-class representative with no extra guards
+    // (matching BASE's exact reduction on ontologies like ore_ont_4572 and DERMLEX).
     let mut block_prop_values: HashMap<(u32, u32), HashSet<Value>> = HashMap::new();
-    if let Some(ref map) = abstraction {
-        for &(p, x, v) in &abox.data_assertions {
-            if map.contains_key(&(p, v)) {
-                let b = block[x as usize];
-                if b != u32::MAX {
-                    block_prop_values.entry((b, p)).or_default().insert(v);
+    if guarded_pullback {
+        if let Some(map) = abstraction_map {
+            for &(p, x, v) in &abox.data_assertions {
+                if map.contains_key(&(p, v)) {
+                    let b = block[x as usize];
+                    if b != u32::MAX {
+                        block_prop_values.entry((b, p)).or_default().insert(v);
+                    }
                 }
             }
         }
@@ -2311,8 +2439,8 @@ fn build_from_text(
             }
             continue;
         }
-        let v = if merged_block_props.contains(&(b, p)) {
-            abstraction.as_ref().and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v)
+        let v = if !guarded_pullback || merged_block_props.contains(&(b, p)) {
+            abstraction_map.and_then(|map| map.get(&(p, v)).copied()).unwrap_or(v)
         } else {
             v
         };
@@ -2803,11 +2931,26 @@ mod tests {
                 .count()
         };
         // No construct can make two individuals coincide or tell two integers
-        // apart: one block, one value.
+        // apart: copy-safe mode merges all 20 into one block with one value
+        // and no extra guards (quotient is a literal subset of source).
         assert_eq!(a_classes(&base("")), 1);
         let lines = quotient_lines(&base(""));
         assert_eq!(lines.iter().filter(|l| l.starts_with("DataPropertyAssertion")).count(), 1, "{lines:?}");
-        assert!(!build_from_text(&base(""), 1, 1).unwrap().unwrap().subset_of_source);
+        assert!(build_from_text(&base(""), 1, 1).unwrap().unwrap().subset_of_source);
+        // Copy-safe mode with one asserted functional-role successor per source
+        // individual (ore_ont_4572 / DERMLEX pattern) must merge `:a1`, `:a2`,
+        // `:a3` into one block rather than guard-blocking each target apart.
+        let one_succ = "FunctionalObjectProperty(:r)\n\
+            ObjectPropertyAssertion(:r :s1 :a1)\n\
+            ObjectPropertyAssertion(:r :s2 :a2)\n\
+            ObjectPropertyAssertion(:r :s3 :a3)\n";
+        assert_eq!(a_classes(&base(one_succ)), 2);
+        assert!(
+            !quotient_lines(&base(one_succ))
+                .iter()
+                .any(|l| l.contains("ObjectAllValuesFrom")),
+            "copy-safe mode must not emit pi-pullback guards"
+        );
         // An integer subtype separates integers.
         assert_eq!(a_classes(&base("SubClassOf(:A DataSomeValuesFrom(:f xsd:nonNegativeInteger))\n")), 20);
         // Disjoint data properties block abstraction of :f.
@@ -2818,18 +2961,20 @@ mod tests {
         assert_eq!(a_classes(&base("SubClassOf(:A DataMinCardinality(1 :f))\n")), 1);
         // A TBox literal names one value.
         assert_eq!(a_classes(&base("SubClassOf(:B DataHasValue(:f \"3\"^^xsd:integer))\n")), 20);
-        // Inverse roles are sound under π-pullback without extra guards.
+        // Inverse roles fall back to guarded π-pullback without needing extra role guards.
         assert_eq!(a_classes(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n")), 1);
-        // `Functional(r⁻)` (= `InverseFunctional(r)`) emits an exact π-pullback guard `∀r.⊥` on the duplicated block.
+        assert!(!build_from_text(&base("SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n"), 1, 1).unwrap().unwrap().subset_of_source);
+        // `Functional(r⁻)` (= `InverseFunctional(r)`) falls back to guarded π-pullback and emits `∀r.⊥`.
         let inv_func = base("FunctionalObjectProperty(ObjectInverseOf(:r))\n");
         assert_eq!(a_classes(&inv_func), 1);
+        assert!(!build_from_text(&inv_func, 1, 1).unwrap().unwrap().subset_of_source);
         let inv_func_lines = quotient_lines(&inv_func);
         assert!(
             inv_func_lines.iter().any(|l| l.contains("ObjectAllValuesFrom(<http://e/r> <http://www.w3.org/2002/07/owl#Nothing>)")),
             "expected ∀r.⊥ guard: {inv_func_lines:?}"
         );
-        // Asserted incoming edges of a functional role keep their target
-        // individuals unabstracted (separate from the duplicated block).
+        // Two asserted successors of a functional role fail copy-safe `seen_object`,
+        // falling back to guarded π-pullback where `:a1` and `:a2` stay unabstracted.
         let two = "FunctionalObjectProperty(:r)\nObjectPropertyAssertion(:r :s :a1)\nObjectPropertyAssertion(:r :s :a2)\n";
         let two_lines = quotient_lines(&base(two));
         assert!(two_lines.iter().any(|l| l.contains("DataPropertyAssertion(<http://e/f> <http://e/a1> \"1\"^^")));
@@ -2841,6 +2986,59 @@ mod tests {
         assert!(
             !two_lines.iter().any(|l| l.contains("ObjectInverseOf(<http://e/r>)") && (l.contains("<http://e/a1>") || l.contains("<http://e/a2>"))),
             "unabstracted individuals must not receive guards: {two_lines:?}"
+        );
+    }
+
+    #[test]
+    fn non_owl2_datatypes_in_standard_namespaces_disable_abstraction() {
+        let _test_env = crate::test_env::write();
+        // Regression test for a99 Defect #2: non-OWL-2 datatypes in xsd:/rdf:
+        // namespaces (`xsd:date`, `xsd:time`, `xsd:gYear`, `xsd:duration`,
+        // `rdf:HTML`, `xsd:customType`) MUST set `string_sensitive = true` so
+        // `abox_quotient` never abstracts `:f` across `:x1` and `:x2`.
+        for dt in [
+            "xsd:date",
+            "xsd:time",
+            "xsd:gYear",
+            "xsd:duration",
+            "rdf:HTML",
+            "xsd:customType",
+        ] {
+            let src = format!(
+                "Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)\n{HEAD}\
+                 FunctionalDataProperty(:f)\n\
+                 SubClassOf(:A DataSomeValuesFrom(:f {dt}))\n\
+                 SubClassOf(:B DataAllValuesFrom(:f DataComplementOf({dt})))\n\
+                 ClassAssertion(:A :x1)\n\
+                 DataPropertyAssertion(:f :x1 \"1.5\"^^xsd:double)\n\
+                 ClassAssertion(:A :x2)\n\
+                 DataPropertyAssertion(:f :x2 \"2.5\"^^xsd:double)\n\
+                 ClassAssertion(:B :z)\n\
+                 DataPropertyAssertion(:f :z \"2.5\"^^xsd:double)\n)\n"
+            );
+            let lines = quotient_lines(&src);
+            assert!(
+                lines.iter().any(|l| l.contains("<http://e/x1>") && l.contains("\"1.5\"")),
+                "non-OWL-2 datatype {dt} must not abstract :x1: {lines:?}"
+            );
+            assert!(
+                lines.iter().any(|l| l.contains("<http://e/x2>") && l.contains("\"2.5\"")),
+                "non-OWL-2 datatype {dt} must not merge :x2 into :x1: {lines:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_haskey_is_not_excised_as_tautology() {
+        let _test_env = crate::test_env::write();
+        // Kills M07_aq_haskey_empty_lists_taut directly on `build_from_text`.
+        let src = format!(
+            "{HEAD}HasKey(:A () ())\n{}\n)\n",
+            many("ClassAssertion(:A :a{i})", 20)
+        );
+        assert!(
+            build(&src).is_none(),
+            "HasKey(:A () ()) is not a tautology and must cause abox_quotient to decline"
         );
     }
 

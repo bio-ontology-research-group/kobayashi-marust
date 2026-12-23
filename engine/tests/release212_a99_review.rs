@@ -851,7 +851,6 @@ Ontology(
 /// Ground truth (HermiT 1.4.5.519, Konclude 1138, KM base 7ebc75187): INCONSISTENT.
 /// `a96` (`69ada9161`): UNSOUNDLY returns `consistent = true`.
 #[test]
-#[ignore = "reproduces unfixed a96 defect #1 (idle_rules.rs:907 topObjectProperty chain)"]
 fn a99_defect1_top_object_property_chain_unsound_consistency() {
     let witness = r#"Prefix(:=<http://example.org/a99_bug1#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
@@ -880,7 +879,6 @@ Ontology(<http://example.org/a99_bug1>
 /// `:A <= :B` and `(:a, :B)` are entailed by HermiT 1.4.5.519, Konclude 1138,
 /// and KM base `7ebc75187`, but omitted by `a96` (`69ada9161`).
 #[test]
-#[ignore = "reproduces unfixed a96 defect #1 (idle_rules.rs:907 topObjectProperty chain)"]
 fn a99_defect1_top_object_property_chain_incomplete_classify_and_realize() {
     let witness = r#"Prefix(:=<http://example.org/a99_bug1s#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)

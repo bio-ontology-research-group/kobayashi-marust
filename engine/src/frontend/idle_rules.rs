@@ -905,37 +905,44 @@ fn encode_impl(
             }
             "SubObjectPropertyOf" => {
                 if args.len() != 2 { return None; }
-                if top(args[0]) {
-                    if !allow_general_nominals { return None; }
-                    let sup = property_key(args[1])?;
-                    asserted_properties.insert(sup.clone());
-                    self_loop_properties.insert(sup);
-                } else {
-                    let sup = property_key(args[1])?;
-                    let sup_oriented = oriented_property(args[1])?;
-                    match args[0] {
-                        Node::List("ObjectPropertyChain", members) => {
-                            if members.is_empty() { return None; }
-                            let mut sub = Vec::with_capacity(members.len());
-                            let mut oriented = Vec::with_capacity(members.len());
-                            for m in members {
-                                if !check_obj_prop_expr(m, allow_general_nominals, &names) {
-                                    return None;
-                                }
-                                let pk = property_key(m)?;
-                                tainted_roles.insert(pk.clone());
-                                sub.push(pk);
-                                oriented.push(oriented_property(m)?);
-                            }
-                            inclusions.push((sub, sup.clone()));
-                            oriented_chains.push((oriented, sup));
-                        }
-                        single => {
-                            if !check_obj_prop_expr(single, allow_general_nominals, &names) {
+                let sup = property_key(args[1])?;
+                let sup_oriented = oriented_property(args[1])?;
+                match args[0] {
+                    Node::List("ObjectPropertyChain", members) => {
+                        if members.is_empty() { return None; }
+                        let mut sub = Vec::with_capacity(members.len());
+                        let mut oriented = Vec::with_capacity(members.len());
+                        let mut has_top = false;
+                        for m in members {
+                            if !check_obj_prop_expr(m, allow_general_nominals, &names) {
                                 return None;
                             }
-                            let sub = property_key(single)?;
-                            let sub_oriented = oriented_property(single)?;
+                            let pk = property_key(m)?;
+                            if pk == TOP {
+                                has_top = true;
+                            }
+                            tainted_roles.insert(pk.clone());
+                            sub.push(pk);
+                            oriented.push(oriented_property(m)?);
+                        }
+                        if has_top {
+                            asserted_properties.insert(sup.clone());
+                            self_loop_properties.insert(sup.clone());
+                        }
+                        inclusions.push((sub, sup.clone()));
+                        oriented_chains.push((oriented, sup));
+                    }
+                    single => {
+                        if !check_obj_prop_expr(single, allow_general_nominals, &names) {
+                            return None;
+                        }
+                        let sub = property_key(single)?;
+                        let sub_oriented = oriented_property(single)?;
+                        if sub == TOP {
+                            tainted_roles.insert(sup.clone());
+                            asserted_properties.insert(sup.clone());
+                            self_loop_properties.insert(sup.clone());
+                        } else {
                             inclusions.push((vec![sub.clone()], sup.clone()));
                             unary_inclusions.push((sub, sup));
                             oriented_sub_axioms.push((sub_oriented.clone(), sup_oriented.clone()));
@@ -1027,15 +1034,22 @@ fn encode_impl(
                 tainted_roles.insert(p.clone());
                 transitive_properties.insert(p);
             }
-            "DisjointObjectProperties"
-            | "FunctionalObjectProperty"
-            | "InverseFunctionalObjectProperty"
-            | "IrreflexiveObjectProperty"
-            | "AsymmetricObjectProperty" => {
-                if !allow_general_nominals && top(&node) { return None; }
+            "DisjointObjectProperties" => {
+                if args.len() < 2 || (!allow_general_nominals && top(&node)) {
+                    return None;
+                }
                 for a in &args {
                     tainted_roles.insert(property_key(a)?);
                 }
+            }
+            "FunctionalObjectProperty"
+            | "InverseFunctionalObjectProperty"
+            | "IrreflexiveObjectProperty"
+            | "AsymmetricObjectProperty" => {
+                if args.len() != 1 || (!allow_general_nominals && top(&node)) {
+                    return None;
+                }
+                tainted_roles.insert(property_key(args[0])?);
             }
             "ObjectPropertyDomain" | "ObjectPropertyRange" => {
                 if args.len() != 2 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
@@ -1053,8 +1067,7 @@ fn encode_impl(
                     return None;
                 }
                 let o = oriented_property(args[0])?;
-                if let Some(cls_tok) = args[1].as_atom() {
-                    let cls_iri = key(cls_tok);
+                if let Some(cls_iri) = args[1].as_atom().and_then(|cls_tok| names.full(cls_tok)) {
                     if cls_iri != THING {
                         if *kind == "ObjectPropertyDomain" {
                             prop_domains.push((o, cls_iri));
@@ -1558,10 +1571,18 @@ mod tests {
             "SubObjectPropertyOf(:qof :other_super)",
             "SubObjectPropertyOf(:hq :qof)",
             "SubObjectPropertyOf(ObjectPropertyChain(:hq :has_char) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:hq owl:bottomObjectProperty) :other_super)",
+            "SubObjectPropertyOf(:hq owl:bottomObjectProperty)",
+            "SubClassOf(:X ObjectHasSelf(:hq))",
+            "SubClassOf(:X ObjectHasSelf(:qof))",
+            "SubClassOf(:X ObjectMinCardinality(1 :hq :Quality))",
+            "SubClassOf(:X ObjectMaxCardinality(1 :hq))",
+            "SubClassOf(:X ObjectExactCardinality(1 :hq))",
             "EquivalentObjectProperties(:hq :other_super)",
             "DisjointObjectProperties(:hq :other_super)",
             "FunctionalObjectProperty(:hq)",
             "InverseFunctionalObjectProperty(:hq)",
+            "ReflexiveObjectProperty(:hq)",
             "IrreflexiveObjectProperty(:hq)",
             "AsymmetricObjectProperty(:hq)",
             "SymmetricObjectProperty(:hq)",
@@ -1586,6 +1607,41 @@ mod tests {
             assert!(
                 out.contains(class),
                 "trap `{trap}` must block conservative elimination and emit Unrelated:\n{out}"
+            );
+        }
+
+        // Sandwich-only traps (involving owl:topObjectProperty or ObjectHasValue):
+        // every chain containing owl:topObjectProperty MUST taint all chain members
+        // (regression test for a99 Defect #1).
+        for sandwich_trap in [
+            "SubObjectPropertyOf(ObjectPropertyChain(:hq owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(owl:topObjectProperty :hq) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(ObjectInverseOf(:hq) owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:qof owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(owl:topObjectProperty :hq)",
+            "SubClassOf(:X ObjectHasValue(:hq :d0))",
+            "SubClassOf(:X ObjectHasValue(:qof :e0))",
+        ] {
+            let src = ontology(&format!(
+                "InverseObjectProperties(:char_of :has_char)\n\
+                 InverseObjectProperties(:qof :hq)\n\
+                 SubObjectPropertyOf(:hq :has_char)\n\
+                 SubObjectPropertyOf(:qof :char_of)\n\
+                 ObjectPropertyRange(:hq :Quality)\n\
+                 ObjectPropertyAssertion(:has_char :e0 :d0)\n\
+                 ClassAssertion(:Quality :d0)\n\
+                 {sandwich_trap}\n\
+                 DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Quality Variable(:d))) \
+                            Head(ObjectPropertyAtom(:hq Variable(:e) Variable(:d))))"
+            ));
+            let (weak, strong) = encode_sandwich(&src, false).unwrap();
+            assert_ne!(
+                weak, strong,
+                "sandwich trap `{sandwich_trap}` must NOT eliminate :hq rule as conservative:\n{strong}"
+            );
+            assert!(
+                strong.contains(class),
+                "sandwich trap `{sandwich_trap}` must emit Unrelated:\n{strong}"
             );
         }
     }
