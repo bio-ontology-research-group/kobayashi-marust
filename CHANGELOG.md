@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [2.1.1] - 2026-12-21
+## [2.1.1] - 2026-12-22
 
 This release classifies more BioPortal ontologies than Konclude, corrects
 two kinds of wrong answer of 2.1.0, and compares KM with Sabrina 1.4.11.
