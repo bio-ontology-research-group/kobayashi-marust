@@ -740,3 +740,342 @@ fn native_rules_dl_safety_declared_only_and_fail_closed_non_simple() {
         );
     }
 }
+
+#[test]
+fn native_rules_zero_tbox_non_tbox_axioms_and_ht_bridge_route_exact() {
+    // Defect #1 & #5: zero-TBox rule ontologies with axioms counted outside
+    // `tbox_axioms` (complex ObjectPropertyDomain/Range, ObjectInverseOf
+    // domain/range, DataPropertyDomain, DataPropertyRange, simple named
+    // domain/range, HasKey, declared-only individuals) MUST preserve every
+    // axiom under zero-env auto, KM_NATIVE_BRIDGE_RULES=1, and KM_ROUTE=ht_bridge.
+    let base_prefix = "\
+Prefix(:=<http://example.org/a94#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/a94/zero_tbox>
+";
+
+    let cycle_rule = r#"
+  Declaration(Class(:Q))
+  Declaration(Class(:A))
+  Declaration(ObjectProperty(:p))
+  Declaration(ObjectProperty(:q))
+  Declaration(ObjectProperty(:qinv))
+  Declaration(ObjectProperty(:r))
+  Declaration(DataProperty(:dp))
+  Declaration(NamedIndividual(:i0))
+  Declaration(NamedIndividual(:i1))
+  Declaration(NamedIndividual(:i2))
+  Declaration(NamedIndividual(:i3))
+  Declaration(NamedIndividual(:i4))
+  Declaration(NamedIndividual(:i5))
+  InverseObjectProperties(:q :qinv)
+  ObjectPropertyDomain(:q ObjectOneOf(:i0))
+  ClassAssertion(ObjectExactCardinality(1 :q :Q) :i0)
+  ObjectPropertyAssertion(:p :i0 :i1)
+  ObjectPropertyAssertion(:p :i1 :i2)
+  ObjectPropertyAssertion(:p :i2 :i3)
+  ObjectPropertyAssertion(:p :i3 :i4)
+  ObjectPropertyAssertion(:p :i4 :i5)
+  ObjectPropertyAssertion(:p :i5 :i0)
+  DifferentIndividuals(:i0 :i1 :i2 :i3 :i4 :i5)
+  DLSafeRule(
+    Body(
+      ObjectPropertyAtom(:p Variable(:v0) Variable(:v1))
+      ObjectPropertyAtom(:p Variable(:v1) Variable(:v2))
+      ObjectPropertyAtom(:p Variable(:v2) Variable(:v3))
+      ObjectPropertyAtom(:p Variable(:v3) Variable(:v4))
+      ObjectPropertyAtom(:p Variable(:v4) Variable(:v5))
+      ObjectPropertyAtom(:p Variable(:v5) Variable(:v0))
+      DifferentIndividualsAtom(Variable(:v0) Variable(:v1))
+    )
+    Head(
+      ClassAtom(:Q Variable(:v0))
+      ClassAtom(:A Variable(:v0))
+    )
+  )
+"#;
+
+    let unsat_cases: &[(&str, &str)] = &[
+        (
+            "complex_obj_domain",
+            "  ObjectPropertyDomain(:r ObjectComplementOf(:A))\n  ObjectPropertyAssertion(:r :i0 :i1)\n",
+        ),
+        (
+            "complex_obj_range",
+            "  ObjectPropertyRange(:r ObjectComplementOf(:A))\n  ObjectPropertyAssertion(:r :i1 :i0)\n",
+        ),
+        (
+            "complex_data_domain",
+            "  DataPropertyDomain(:dp ObjectComplementOf(:A))\n  DataPropertyAssertion(:dp :i0 \"1\"^^xsd:integer)\n",
+        ),
+        (
+            "data_property_range_conflict",
+            "  DataPropertyRange(:dp xsd:string)\n  DataPropertyAssertion(:dp :i0 \"1\"^^xsd:integer)\n",
+        ),
+        (
+            "haskey_zero_tbox_complex_domain",
+            "  Declaration(Class(:K))\n  Declaration(ObjectProperty(:k))\n  HasKey(:K (:k) ())\n  ClassAssertion(:K :i0)\n  ClassAssertion(:K :i1)\n  ObjectPropertyAssertion(:k :i0 :i2)\n  ObjectPropertyAssertion(:k :i1 :i2)\n  ObjectPropertyDomain(:r ObjectComplementOf(:A))\n  ObjectPropertyAssertion(:r :i0 :i3)\n",
+        ),
+    ];
+
+    for &(tag, extra) in unsat_cases {
+        let ofn = format!("{base_prefix}{cycle_rule}{extra})\n");
+        for (mode, env) in [
+            ("auto", &[][..]),
+            ("native", &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+            ("ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+        ] {
+            let lbl = format!("zt_{tag}_{mode}");
+            let out = run_km(&lbl, &ofn, &[], env);
+            let (cons, _, _) = parse_ans(&out, &lbl);
+            assert!(
+                !cons,
+                "{lbl}: zero-TBox ontology with {tag} must be INCONSISTENT, got consistent=true"
+            );
+        }
+    }
+
+    // ObjectInverseOf in ObjectPropertyDomain/Range is intentionally fenced
+    // (`inverse-role`) in `rbox.rs`; verify it NEVER returns unsound `consistent=true`
+    // (must either fail closed or report inconsistent).
+    for &(tag, extra) in &[
+        (
+            "inv_obj_domain",
+            "  ObjectPropertyDomain(ObjectInverseOf(:r) ObjectComplementOf(:A))\n  ObjectPropertyAssertion(:r :i1 :i0)\n",
+        ),
+        (
+            "inv_obj_range",
+            "  ObjectPropertyRange(ObjectInverseOf(:r) ObjectComplementOf(:A))\n  ObjectPropertyAssertion(:r :i0 :i1)\n",
+        ),
+    ] {
+        let ofn = format!("{base_prefix}{cycle_rule}{extra})\n");
+        for (mode, env) in [
+            ("auto", &[][..]),
+            ("native", &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+            ("ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+        ] {
+            let lbl = format!("zt_{tag}_{mode}");
+            let out = run_km(&lbl, &ofn, &[], env);
+            if out.status.success() {
+                let (cons, _, _) = parse_ans(&out, &lbl);
+                assert!(
+                    !cons,
+                    "{lbl}: zero-TBox ontology with {tag} returned unsound consistent=true"
+                );
+            }
+        }
+    }
+
+    // Pure zero-TBox ontology (ZERO SubClassOf/EquivalentClasses/DisjointClasses
+    // AND ZERO complex domain/range -> `source_axioms.is_empty()` AND
+    // `source_axioms_complete == true` without any dummy axiom!): simple named
+    // ObjectPropertyDomain + ObjectPropertyRange + DisjointClasses via empty
+    // rule head must still fire accurately on every route.
+    let pure_zero_tbox = format!(
+        "{base_prefix}
+  Declaration(Class(:A))
+  Declaration(Class(:B))
+  Declaration(Class(:C))
+  Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a))
+  Declaration(NamedIndividual(:b))
+  ObjectPropertyDomain(:r :A)
+  ObjectPropertyRange(:r :B)
+  ObjectPropertyAssertion(:r :a :b)
+  DLSafeRule(
+    Body(ClassAtom(:A Variable(:x)) ClassAtom(:B Variable(:y)))
+    Head(ClassAtom(owl:Nothing Variable(:x)))
+  )
+)\n"
+    );
+    for (mode, env) in [
+        ("auto", &[][..]),
+        ("native", &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+        ("ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+    ] {
+        let lbl = format!("zt_pure_rbox_named_dom_rng_{mode}");
+        let out = run_km(&lbl, &pure_zero_tbox, &[], env);
+        let (cons, _, _) = parse_ans(&out, &lbl);
+        assert!(
+            !cons,
+            "{lbl}: simple named domain/range with zero TBox axioms must remain active in source_mode"
+        );
+    }
+
+    // Explicit KM_ROUTE=ht_bridge must fail closed on non-simple body role
+    let fc_ht_bridge = wrap(
+        r#"
+  TransitiveObjectProperty(:r)
+  ObjectPropertyAssertion(:r :a :b)
+  DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:x) Variable(:y))) Head(ClassAtom(:C Variable(:x))))
+"#,
+    );
+    let out_fc = run_km(
+        "ht_bridge_fc_non_simple",
+        &fc_ht_bridge,
+        &[],
+        &[("KM_ROUTE", "ht_bridge")],
+    );
+    assert!(
+        !out_fc.status.success(),
+        "KM_ROUTE=ht_bridge must fail closed on non-simple body role"
+    );
+
+    // Caller-supplied KM_NO_HT_RULES=1 must still be respected under KM_ROUTE=ht_bridge
+    // (failing closed on dropped DLSafeRule rather than silently executing rules).
+    let out_user_no_rules = run_km(
+        "ht_bridge_user_no_ht_rules",
+        &pure_zero_tbox,
+        &[],
+        &[("KM_ROUTE", "ht_bridge"), ("KM_NO_HT_RULES", "1")],
+    );
+    assert!(
+        !out_user_no_rules.status.success(),
+        "caller-supplied KM_NO_HT_RULES=1 must suppress native bridge rule execution and fail closed on dropped rules"
+    );
+}
+
+#[test]
+fn mutant_killers_m05_ghost_edge_merge_tp_and_m22_detached_leaf_base_blocking_index() {
+    // Kills M05 (`native_rules.rs` `target_merge_tp` on ghost role edges):
+    // `cb_to_ht` sorts native nominal seeds alphabetically, assigning
+    // `individual_node_id`s: `:a_src=0`, `:b_one=-1`, `:c_two=-2`, `:z_merged=-3`.
+    // Test BOTH polarities (`:Flag` on `:b_one` and `:Flag` on `:c_two`) so
+    // whichever disjunct consistency explores first merges `:z_merged (-3)` into
+    // the `:Flag`-carrying survivor (`-1` or `-2`). Because `SuccessorRoleHash`
+    // iterates keys ascending, `-3` (depth-0 ghost edge, `target_merge_tp` =
+    // depth 1) is visited BEFORE `-1`/`-2` (relocated edge, `edge_tp` = depth 1).
+    // Dropping `target_merge_tp` attributes the rule clash to depth 0 and
+    // falsely declares the consistent ontology inconsistent.
+    for &(tag, flag_ind, expected_eq_class) in &[
+        ("flag_b", ":b_one", ":Nc"),
+        ("flag_c", ":c_two", ":Nb"),
+    ] {
+        let ofn_m05 = format!(
+            "\
+Prefix(:=<http://example.org/a94#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/a94/m05_{tag}>
+  Declaration(Class(:Flag))
+  Declaration(Class(:Nz))
+  Declaration(Class(:Nb))
+  Declaration(Class(:Nc))
+  Declaration(ObjectProperty(:r))
+  Declaration(NamedIndividual(:a_src))
+  Declaration(NamedIndividual(:b_one))
+  Declaration(NamedIndividual(:c_two))
+  Declaration(NamedIndividual(:z_merged))
+  EquivalentClasses(:Nz ObjectOneOf(:z_merged))
+  EquivalentClasses(:Nb ObjectOneOf(:b_one))
+  EquivalentClasses(:Nc ObjectOneOf(:c_two))
+  DifferentIndividuals(:a_src :b_one :c_two)
+  ObjectPropertyAssertion(:r :a_src :z_merged)
+  ClassAssertion(:Flag {flag_ind})
+  ClassAssertion(ObjectUnionOf(ObjectOneOf(:b_one) ObjectOneOf(:c_two)) :z_merged)
+  DLSafeRule(
+    Body(ObjectPropertyAtom(:r Variable(:s) Variable(:t)) ClassAtom(:Flag Variable(:t)))
+    Head(ClassAtom(owl:Nothing Variable(:s)))
+  )
+)
+"
+        );
+        for (mode, env) in [
+            ("auto", &[][..]),
+            ("native", &[("KM_NATIVE_BRIDGE_RULES", "1")][..]),
+            ("ht_bridge", &[("KM_ROUTE", "ht_bridge")][..]),
+        ] {
+            let lbl = format!("m05_{tag}_{mode}");
+            let out = run_km(&lbl, &ofn_m05, &[], env);
+            let (cons, unsat, subs) = parse_ans(&out, &lbl);
+            assert!(
+                cons,
+                "{lbl}: consistent ontology falsely declared inconsistent (M05 ghost-edge target_merge_tp)"
+            );
+            assert!(unsat.is_empty(), "{lbl}: {unsat:?}");
+            assert!(
+                subs.contains(&(":Nz".into(), expected_eq_class.into())),
+                "{lbl}: {subs:?}"
+            );
+        }
+    }
+
+    // Kills M22 (`bridge.rs` restoring `retained_base_blocking_index` and
+    // `retained_base_singleton_base` when switching from detached leaf back to
+    // resuming base): native rules keep detached leaf active; BOTH `:P` and `:Q`
+    // create 5 anonymous `:E1` nodes in the detached leaf (recording leaf
+    // `NodeId`s past `base.node_count()` under `(:E1, false)` in the leaf's
+    // `blocking_base_index`). Probing both `:ProbeP` and `:ProbeQ` guarantees
+    // whichever branch was NOT chosen in the leaf falls back to the resuming
+    // base and runs anywhere-blocking on `:E1`, panicking out-of-bounds if the
+    // leaf's `blocking_base_index` was not replaced with `retained_base_blocking_index`.
+    let ofn_m22 = wrap(
+        r#"
+  Declaration(Class(:P))
+  Declaration(Class(:Q))
+  Declaration(Class(:E1))
+  Declaration(Class(:E2))
+  Declaration(Class(:Hit))
+  Declaration(Class(:Na))
+  Declaration(Class(:ProbeP))
+  Declaration(Class(:ProbeQ))
+  Declaration(ObjectProperty(:r1))
+  Declaration(ObjectProperty(:r2))
+  Declaration(ObjectProperty(:r3))
+  Declaration(ObjectProperty(:r4))
+  Declaration(ObjectProperty(:r5))
+  Declaration(ObjectProperty(:s1))
+  Declaration(ObjectProperty(:s2))
+  Declaration(ObjectProperty(:s3))
+  Declaration(ObjectProperty(:s4))
+  Declaration(ObjectProperty(:s5))
+  Declaration(ObjectProperty(:t))
+  EquivalentClasses(:Na ObjectOneOf(:a))
+  DisjointClasses(:P :Q)
+  ClassAssertion(ObjectUnionOf(:P :Q) :a)
+  SubClassOf(:P ObjectSomeValuesFrom(:r1 :E1))
+  SubClassOf(:P ObjectSomeValuesFrom(:r2 :E1))
+  SubClassOf(:P ObjectSomeValuesFrom(:r3 :E1))
+  SubClassOf(:P ObjectSomeValuesFrom(:r4 :E1))
+  SubClassOf(:P ObjectSomeValuesFrom(:r5 :E1))
+  SubClassOf(:Q ObjectSomeValuesFrom(:s1 :E1))
+  SubClassOf(:Q ObjectSomeValuesFrom(:s2 :E1))
+  SubClassOf(:Q ObjectSomeValuesFrom(:s3 :E1))
+  SubClassOf(:Q ObjectSomeValuesFrom(:s4 :E1))
+  SubClassOf(:Q ObjectSomeValuesFrom(:s5 :E1))
+  SubClassOf(:E1 ObjectSomeValuesFrom(:r :E2))
+  SubClassOf(:E2 ObjectSomeValuesFrom(:r :E1))
+  SubClassOf(:ProbeP ObjectIntersectionOf(:Na :P ObjectSomeValuesFrom(:t :E1)))
+  SubClassOf(:ProbeQ ObjectIntersectionOf(:Na :Q ObjectSomeValuesFrom(:t :E1)))
+  ObjectPropertyAssertion(:r :a :b)
+  DLSafeRule(
+    Body(ClassAtom(:Q Variable(:x)) ObjectPropertyAtom(:r Variable(:x) Variable(:y)))
+    Head(ClassAtom(:Hit Variable(:x)))
+  )
+"#,
+    );
+    let out_det = run_km(
+        "m22_nr_detached",
+        &ofn_m22,
+        &[],
+        &[("KM_NATIVE_BRIDGE_RULES", "1"), ("KM_BRIDGE_PROGRESS", "1")],
+    );
+    let stderr_det = String::from_utf8_lossy(&out_det.stderr);
+    assert!(
+        stderr_det.contains("BRIDGE-LEAF built (detached):"),
+        "ofn_m22 must exercise the detached consistency leaf:\n{stderr_det}"
+    );
+    let ans_det = parse_ans(&out_det, "m22_nr_detached");
+    let out_no = run_km(
+        "m22_nr_nodetach",
+        &ofn_m22,
+        &[],
+        &[("KM_NATIVE_BRIDGE_RULES", "1"), ("KM_BRIDGE_NO_DETACHED_LEAF", "1")],
+    );
+    let ans_no = parse_ans(&out_no, "m22_nr_nodetach");
+    assert!(ans_det.0 && ans_det.1.is_empty());
+    assert!(ans_det.2.contains(&(":ProbeQ".into(), ":Hit".into())));
+    assert_eq!(ans_det, ans_no);
+}

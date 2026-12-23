@@ -948,7 +948,6 @@ fn a103_transitive_head_reflexive_body_haskey_and_head_only_clashes() {
 /// `DataPropertyDomain` axioms (counted as `rbox_axioms`, not `tbox_axioms`).
 /// Reproduces with ZERO `KM_*` env vars (plain `km classify witness.ofn`)!
 #[test]
-#[ignore = "CONFIRMED DEFECT #1 on f3b7a5b77 (ZERO-ENV SOUNDNESS): zero-TBox silently drops complex ObjectPropertyDomain/Range"]
 fn defect_1_zero_tbox_drops_complex_domain_and_range_soundness() {
     let ofn = wrap(
         r#"
@@ -1019,7 +1018,6 @@ fn defect_1_zero_tbox_drops_complex_domain_and_range_soundness() {
 /// individual under `drain_mode == "konclude"`, silently dropping the `AtMost`
 /// constraint.
 #[test]
-#[ignore = "CONFIRMED DEFECT #2 on 98278d66c/f3b7a5b77: KM_BRIDGE_FORK_DRAIN=konclude drops deferred AtMost"]
 fn defect_2_fork_drain_konclude_drops_deferred_atmost_regression() {
     let ofn = wrap(
         r#"
@@ -1071,7 +1069,6 @@ fn defect_2_fork_drain_konclude_drops_deferred_atmost_regression() {
 /// causing the first classification probe to panic with SIGABRT at `u02.rs:4181`
 /// under `-C debug-assertions=on`.
 #[test]
-#[ignore = "CONFIRMED DEFECT #3 on f3b7a5b77: debug_assert SIGABRT at u02.rs:4181 on DisjointObjectProperties + role assertion + native rules"]
 fn defect_3_native_rules_disjoint_prop_unmaterialized_debug_assert_abort() {
     let ofn = wrap(
         r#"
@@ -1116,7 +1113,6 @@ fn defect_3_native_rules_disjoint_prop_unmaterialized_debug_assert_abort() {
 /// `ht_rules == true`, so `KM_ROUTE=ht_bridge` leaves `rule_domain_individuals`
 /// empty and refuses every rule ontology (`rc=3`).
 #[test]
-#[ignore = "CONFIRMED DEFECT #4 on f3b7a5b77: explicit KM_ROUTE=ht_bridge refuses rule ontologies"]
 fn defect_4_explicit_route_ht_bridge_refuses_native_rules() {
     let ofn = wrap(
         r#"
