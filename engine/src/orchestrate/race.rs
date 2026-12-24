@@ -395,9 +395,21 @@ pub fn race_absorbed_plain(
     absorbed_path: &Path,
     engine_threads: &ThreadBudget,
 ) -> Result<EngineOut, OrchestrateError> {
+    race_absorbed_plain_with_ieee(cfg, ont, absorbed_path, engine_threads, false)
+}
+
+pub fn race_absorbed_plain_with_ieee(
+    cfg: &Config,
+    ont: &Path,
+    absorbed_path: &Path,
+    engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
+) -> Result<EngineOut, OrchestrateError> {
     let skip_plain_probe = std::fs::metadata(absorbed_path).is_ok_and(|m| m.len() > 50_000_000);
     if !skip_plain_probe {
-        if let Some(plain) = frontend_run::run_ofn_plain(cfg, ont, false) {
+        if let Some(plain) =
+            frontend_run::run_ofn_plain_with_ieee(cfg, ont, false, suppress_ieee_thresholds)
+        {
             let threads = engine_threads.get().map(|t| t.to_string());
             let (engine_prog, engine_pre) = cfg.engine_cmd();
             let res = engine_run::run_engine_supervised(
@@ -498,6 +510,7 @@ fn run_elc_portfolio_cb(
     ont: &Path,
     clauses_path: &Path,
     engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
 ) -> Result<EngineOut, OrchestrateError> {
     // The CB arm must run through the SAME absorbed-plain path `cb_stack` uses
     // (an 8s plain probe, then the absorbed set), NOT `run_engine_adaptive` on
@@ -508,7 +521,13 @@ fn run_elc_portfolio_cb(
     // Both paths are the same sound+complete engine on output-preserving clause
     // encodings, so the CB answer is unchanged.
     if cfg.absorb_portfolio && cfg.absorb_on {
-        race_absorbed_plain(cfg, ont, clauses_path, engine_threads)
+        race_absorbed_plain_with_ieee(
+            cfg,
+            ont,
+            clauses_path,
+            engine_threads,
+            suppress_ieee_thresholds,
+        )
     } else {
         let res = engine_run::run_engine_adaptive(cfg, clauses_path, None, engine_threads.get())?;
         if res.code == 4 {
@@ -538,9 +557,16 @@ fn sequential_elc_then_residue(
     ont: &Path,
     clauses_path: &Path,
     engine_threads: &ThreadBudget,
+    suppress_ieee_thresholds: bool,
 ) -> Result<EngineOut, OrchestrateError> {
     let Some((mut elc, elc_out)) = spawn_elc_cert(cfg, clauses_path, false) else {
-        return run_elc_portfolio_cb(cfg, ont, clauses_path, engine_threads);
+        return run_elc_portfolio_cb(
+            cfg,
+            ont,
+            clauses_path,
+            engine_threads,
+            suppress_ieee_thresholds,
+        );
     };
     let cap_bytes = (cfg.elc_port_mem_gb * (1u64 << 30) as f64) as u64;
     let status = loop {
@@ -623,23 +649,54 @@ fn sequential_elc_then_residue(
     if trace {
         eprintln!("KM_ROUTE_TRACE sequential_elc falling_back=cb");
     }
-    run_elc_portfolio_cb(cfg, ont, clauses_path, engine_threads)
+    run_elc_portfolio_cb(
+        cfg,
+        ont,
+        clauses_path,
+        engine_threads,
+        suppress_ieee_thresholds,
+    )
 }
 
+#[allow(dead_code)]
 pub fn race_adaptive_vs_elc(
     cfg: &Config,
     ont: &Path,
     clauses_path: &Path,
     engine_threads: ThreadBudget,
 ) -> Result<EngineOut, OrchestrateError> {
+    race_adaptive_vs_elc_with_ieee(cfg, ont, clauses_path, engine_threads, false)
+}
+
+pub fn race_adaptive_vs_elc_with_ieee(
+    cfg: &Config,
+    ont: &Path,
+    clauses_path: &Path,
+    engine_threads: ThreadBudget,
+    suppress_ieee_thresholds: bool,
+) -> Result<EngineOut, OrchestrateError> {
     if std::env::var_os("KM_ELC_SEQUENTIAL").is_some() {
-        return sequential_elc_then_residue(cfg, ont, clauses_path, &engine_threads);
+        return sequential_elc_then_residue(
+            cfg,
+            ont,
+            clauses_path,
+            &engine_threads,
+            suppress_ieee_thresholds,
+        );
     }
     let nice_elc = std::fs::metadata(ont).is_ok_and(|m| m.len() < 1_000_000);
     let (mut elc, elc_out) = match spawn_elc_cert(cfg, clauses_path, nice_elc) {
         Some(x) => x,
         // elc could not start: the engine answers alone.
-        None => return run_elc_portfolio_cb(cfg, ont, clauses_path, &engine_threads),
+        None => {
+            return run_elc_portfolio_cb(
+                cfg,
+                ont,
+                clauses_path,
+                &engine_threads,
+                suppress_ieee_thresholds,
+            )
+        }
     };
     let cap_bytes = (cfg.elc_port_mem_gb * (1u64 << 30) as f64) as u64;
 
@@ -658,7 +715,13 @@ pub fn race_adaptive_vs_elc(
         let cb_synth = parent_synth.clone();
         let cb = s.spawn(move || {
             let _synth = crate::frontend::synthetic::enter_exact(cb_synth);
-            let r = run_elc_portfolio_cb(cfg, ont, clauses_path, &cb_budget);
+            let r = run_elc_portfolio_cb(
+                cfg,
+                ont,
+                clauses_path,
+                &cb_budget,
+                suppress_ieee_thresholds,
+            );
             cd.store(true, Ordering::SeqCst);
             cb_event.notify();
             r
@@ -1026,9 +1089,11 @@ pub(crate) fn prepare_incremental_bridge(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &frontend.data_roles);
+    tin.source_axioms_complete =
+        frontend.source_axioms_complete || !tin.source_axioms.is_empty();
     let trigger_bridge = std::env::var_os("KM_TRIGGER_ABSORB").is_some();
     let source_tbox = trigger_bridge
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     bridge_candidate_from(
         &tin,
@@ -1568,6 +1633,7 @@ fn native_nominal_clause_represented(clause: &JClause, index: &NativeNominalInde
             }],
         ) => {
             proxy_maps_to(concept, name)
+                || (matches!(concept.as_str(), "owl:Thing" | "Thing") && entry(name).is_some())
                 || entry(name).is_some_and(|entry| {
                     entry
                         .assertions
@@ -2399,12 +2465,13 @@ fn prepare_ht_with_input(
     let (tab_prog, tab_pre) = cfg.tab_cmd();
     let anytime_input: Option<std::sync::Arc<str>>;
     let anytime_tbox_only: bool;
-    let (cl, rbox, cards, definers, source_axioms, nominal_abox, rules, data_roles): (
+    let (cl, rbox, cards, definers, source_axioms, source_axioms_complete, nominal_abox, rules, data_roles): (
         Vec<JClause>,
         Vec<Vec<String>>,
         Vec<crate::json_io::CardMeta>,
         Vec<crate::json_io::DefinerMeta>,
         Vec<crate::json_io::SourceAxiomMeta>,
+        bool,
         crate::json_io::NominalAboxMeta,
         Vec<crate::json_io::JRule>,
         Vec<String>,
@@ -2432,6 +2499,7 @@ fn prepare_ht_with_input(
             v.cardinalities,
             v.definers,
             v.source_axioms,
+            v.source_axioms_complete,
             v.nominal_abox,
             v.rules,
             v.data_roles,
@@ -2482,6 +2550,7 @@ fn prepare_ht_with_input(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &data_roles);
+    tin.source_axioms_complete = source_axioms_complete || !tin.source_axioms.is_empty();
     let card_recog = std::env::var_os("KM_NO_HT_CARD_RECOG").is_none();
     // Native-ABox admission for the cardinality arm (`KM_HT_CARD_PROXY_ABOX`,
     // set by the `certified_card_proxy_abox` route). If the ordinary role-
@@ -2687,7 +2756,7 @@ fn prepare_ht_with_input(
     // typed source/ABox certificate; the worker independently re-checks it.
     let trigger_bridge = std::env::var_os("KM_TRIGGER_ABSORB").is_some();
     let source_tbox = trigger_bridge
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let bridge_candidate = bridge_candidate_from(
         &tin,
@@ -3561,22 +3630,37 @@ pub fn run_ht_bridge_in_process(
         cardinalities,
         definers,
         source_axioms,
+        source_axioms_complete,
         nominal_abox,
         rules,
         data_roles,
         ..
     } = frontend;
-    if !rules.is_empty() {
+    let allow_native_rules =
+        !rules.is_empty() && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none();
+    if !rules.is_empty() && !allow_native_rules {
         return Err(OrchestrateError::OutOfFragment(
-            "native HT bridge received rules".into(),
+            "native HT bridge received rules (KM_NO_NATIVE_BRIDGE_RULES set)".into(),
         ));
     }
+    let normalized_rule_abox = if allow_native_rules {
+        let Some(norm) = cb_to_ht::nominal_abox_for_native_rules(&nominal_abox) else {
+            return Err(OrchestrateError::OutOfFragment(
+                "native HT bridge rule ABox coverage certificate was incomplete".into(),
+            ));
+        };
+        Some(norm)
+    } else {
+        None
+    };
+    let clause_view_abox = normalized_rule_abox.as_ref().unwrap_or(&nominal_abox);
     let view = native_nominal_bridge_clauses(
         &clauses,
-        &nominal_abox,
+        clause_view_abox,
         &definers,
-        (std::env::var_os("KM_NOMINALS").is_some()
-            && std::env::var_os("KM_TRIGGER_ABSORB").is_some())
+        allow_native_rules
+            || (std::env::var_os("KM_NOMINALS").is_some()
+                && std::env::var_os("KM_TRIGGER_ABSORB").is_some())
             || !nominal_abox.same.is_empty(),
         false,
     );
@@ -3592,9 +3676,17 @@ pub fn run_ht_bridge_in_process(
         false,
     );
     cb_to_ht::attach_data_roles(&mut tin, &data_roles);
-    if !cb_to_ht::install_nominal_abox_with_same(&mut tin, &nominal_abox, true) {
+    tin.source_axioms_complete = source_axioms_complete || !tin.source_axioms.is_empty();
+    if !cb_to_ht::install_nominal_abox_with_rules(
+        &mut tin,
+        &nominal_abox,
+        &rules,
+        &data_roles,
+        true,
+        allow_native_rules,
+    ) {
         return Err(OrchestrateError::OutOfFragment(
-            "native HT bridge ABox conversion was incomplete".into(),
+            "native HT bridge ABox/rule conversion was incomplete".into(),
         ));
     }
     if let Some(id) = &anytime_input {
@@ -3602,7 +3694,7 @@ pub fn run_ht_bridge_in_process(
         tin.anytime_faithful = anytime_tbox_only && view.len() == clauses.len();
     }
     let source_tbox =
-        !tin.source_axioms.is_empty() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
+        tin.has_complete_source_axioms() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     if let Some(path) = std::env::var_os("KM_DUMP_TIN") {
         if let Ok(bytes) = serde_json::to_vec(&tin) {
             let _ = std::fs::write(path, bytes);
@@ -4847,6 +4939,7 @@ mod tests {
                 target: "a".into(),
             }],
             unsupported: Vec::new(),
+            rule_domain_individuals: Vec::new(),
         };
         let clauses = vec![
             JClause {
@@ -5203,6 +5296,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
 
         let bridge = native_nominal_bridge_clauses(&clauses, &exact, &[], true, false);
@@ -5281,6 +5375,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
         let top_definer = DefinerMeta {
             marker: "Q_top".into(),
@@ -5521,6 +5616,7 @@ mod tests {
             role_assertions: vec![],
             negative_role_assertions: vec![],
             unsupported: vec![],
+            rule_domain_individuals: Vec::new(),
         };
         let source_axioms = vec![
             SourceAxiomMeta {
@@ -5844,10 +5940,12 @@ mod tests {
                     NativeIndividualJson {
                         proxies: vec![10],
                         assertions: vec![0],
+                        rule_non_bindable: false,
                     },
                     NativeIndividualJson {
                         proxies: vec![11],
                         assertions: vec![0],
+                        rule_non_bindable: false,
                     },
                 ],
                 role_assertions: vec![(0, 0, 1)],

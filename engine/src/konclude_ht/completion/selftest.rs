@@ -16422,6 +16422,102 @@ fn create_new_individuals_links_reapplyed_installs_inverse_role_edge() {
 }
 
 #[test]
+fn create_new_individuals_links_reapplyed_symmetric_preserves_anc_role_link() {
+    let _test_env = crate::test_env::read();
+    use super::super::model::role::Role;
+    use super::super::model::substrate::NegLink;
+
+    let mut env = build_env();
+    let source = env.root;
+    let destination = env
+        .ctx
+        .process_context_mut()
+        .alloc_node(IndividualProcessNode::new(Id::NONE));
+    env.ctx
+        .process_context_mut()
+        .node_mut(destination)
+        .set_individual_node_id(5);
+    env.ctx
+        .processing_data_box_mut()
+        .individual_process_node_vector_mut()
+        .set_local_data(5, destination);
+
+    let role_r = {
+        let mut r = Role::new();
+        r.set_role_tag(75);
+        env.ctx.ontology_arenas_mut().alloc_role(r)
+    };
+    let sym_chain = [
+        NegLink {
+            target: role_r,
+            negated: false,
+        },
+        NegLink {
+            target: role_r,
+            negated: true,
+        },
+    ];
+
+    // Self-loop on a symmetric role with check_role_existing=true: the inverse
+    // entry sees the link just created by the forward entry and must NOT
+    // clobber `anc_role_link` back to Id::NONE.
+    let self_edge = env.algo.create_new_individuals_links_reapplyed(
+        source,
+        source,
+        &sym_chain,
+        role_r,
+        TrackPointId::NONE,
+        true,
+        &mut env.ctx,
+    );
+    assert!(
+        self_edge.is_some(),
+        "symmetric self-loop must return the created anc_role edge"
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .edge(self_edge)
+            .get_source_individual(),
+        source
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .edge(self_edge)
+            .get_destination_individual(),
+        source
+    );
+
+    // Distinct endpoints on a symmetric role: keep the forward (source -> destination)
+    // edge rather than overwriting it with the reverse (destination -> source) edge.
+    let fwd_edge = env.algo.create_new_individuals_links_reapplyed(
+        source,
+        destination,
+        &sym_chain,
+        role_r,
+        TrackPointId::NONE,
+        true,
+        &mut env.ctx,
+    );
+    assert!(fwd_edge.is_some());
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .edge(fwd_edge)
+            .get_source_individual(),
+        source
+    );
+    assert_eq!(
+        env.ctx
+            .process_context()
+            .edge(fwd_edge)
+            .get_destination_individual(),
+        destination
+    );
+}
+
+#[test]
 fn create_new_individuals_link_reapplyed_installs_single_role_edge() {
     let _test_env = crate::test_env::read();
     use super::super::model::role::Role;

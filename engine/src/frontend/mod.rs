@@ -72,6 +72,12 @@ const MAX_COUNTED_COVER: usize = 4096;
 /// Coverage diagnostic for data-property assertions the clause set does not
 /// carry (`"<n> data-property assertion axiom(s) are unsupported"`).
 pub const DATA_ASSERTIONS_UNSUPPORTED_SUFFIX: &str = " data-property assertion axiom(s) are unsupported";
+/// Suffix of the `NominalAboxMeta::unsupported` diagnostic flagging DL-safe
+/// rules. Rule-free native-bridge consumers see `complete = false`; the
+/// native-rule bridge strips only this exact entry once every rule passes
+/// admission.
+pub const RULES_ABOX_UNSUPPORTED_SUFFIX: &str =
+    " DL-safe rule axiom(s) require a separate ABox contract";
 
 /// Provenance of an ABox elided by `omit_separable_abox`, retained only when
 /// `KM_EXPORT_MODEL_ACTIVE` is set so `--export-model` can reconstruct the
@@ -151,6 +157,12 @@ pub struct FrontendResult {
     pub definers: Vec<crate::json_io::DefinerMeta>,
     /// Normalized source TBox used by pre-clausal triggered absorption.
     pub source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    /// True iff `source_axioms` captured the complete normalized `ontology.tbox()`
+    /// partition (even when legitimately empty).
+    pub source_axioms_complete: bool,
+    /// Number of unique IEEE-754 facet intervals rewritten by `ieee_thresholds`
+    /// in this frontend pass (`0` when monotone threshold rewriting did not run).
+    pub ieee_thresholds_intervals: usize,
     /// `KM_CBALG_FRONT`: the ontology as `normalise` receives it
     /// (`cbalg_source::export`), for the per-run frontend check.
     pub cbalg_source: Option<serde_json::Value>,
@@ -504,7 +516,7 @@ fn collect_nominal_abox(
     }
     if source.rule_axioms != 0 {
         unsupported.insert(format!(
-            "{} DL-safe rule axiom(s) require a separate ABox contract",
+            "{}{RULES_ABOX_UNSUPPORTED_SUFFIX}",
             source.rule_axioms
         ));
     }
@@ -526,6 +538,7 @@ fn collect_nominal_abox(
         role_assertions: sorted_unique(role_assertions),
         negative_role_assertions: sorted_unique(negative_role_assertions),
         unsupported,
+        rule_domain_individuals: Vec::new(),
     }
 }
 
@@ -687,6 +700,7 @@ impl SymbolicFrontendResult {
             cardinalities: evidence.cardinalities.clone(),
             definers: evidence.definers.clone(),
             source_axioms: evidence.source_axioms.clone(),
+            source_axioms_complete: evidence.source_axioms_complete,
             ..Default::default()
         };
         let mut input = crate::orchestrate::cb_to_ht::convert_symbolic_source(
@@ -2027,6 +2041,8 @@ fn ofn_to_clauses_representation_with(
                 cardinalities: Vec::new(),
                 definers: Vec::new(),
                 source_axioms: Vec::new(),
+                source_axioms_complete: false,
+                ieee_thresholds_intervals: 0,
                 cbalg_source: None,
                 rules: Vec::new(),
                 profile,
@@ -2075,7 +2091,32 @@ fn ofn_to_clauses_representation_with(
             count("DataPropertyAssertion") + count("NegativeDataPropertyAssertion"),
         )
     });
-    datatypes::ieee_thresholds::rewrite_ontology(&mut ontology);
+    let pure_cb_route = matches!(
+        route,
+        crate::routing::Route::CbPlain16
+            | crate::routing::Route::CbPlain8
+            | crate::routing::Route::CbPlain1
+            | crate::routing::Route::CbAbsorb16
+            | crate::routing::Route::CbAbsorb8
+            | crate::routing::Route::CbAbsorb1
+            | crate::routing::Route::CbTrigger16
+            | crate::routing::Route::CbTrigger8
+            | crate::routing::Route::CbTrigger1
+            | crate::routing::Route::CbAbsorbPortfolio16
+            | crate::routing::Route::CbPortfolio16
+            | crate::routing::Route::Nominals
+            | crate::routing::Route::SeqOn
+            | crate::routing::Route::SeqOff
+    );
+    let ieee_thresholds_intervals =
+        if pure_cb_route && std::env::var_os("KM_FORCE_IEEE_THRESHOLDS").is_none() {
+            datatypes::ieee_thresholds::rewrite_ontology_with_min_intervals(
+                &mut ontology,
+                datatypes::ieee_thresholds::CB_BASE_MAX_INTERVALS + 1,
+            )
+        } else {
+            datatypes::ieee_thresholds::rewrite_ontology(&mut ontology)
+        };
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
             .map_err(parse::OutOfFragment)?
@@ -2220,6 +2261,7 @@ fn ofn_to_clauses_representation_with(
     let cardinalities = std::mem::take(&mut hooks.cardinalities);
     let definers = std::mem::take(&mut hooks.definers);
     let source_axioms = std::mem::take(&mut hooks.source_axioms);
+    let source_axioms_complete = hooks.source_axioms_complete;
     // KM_HT_RULES: keep the ground ABox in the clause set so cb_to_ht can seed the
     // named individuals as nominal nodes (the rules + ABox consistency check runs
     // over that graph). Finite-grounded source rules also require this graph
@@ -2539,6 +2581,19 @@ fn ofn_to_clauses_representation_with(
         declared.dedup();
     }
     if ht_rules && !rule_individual_names.is_empty() {
+        nominal_abox.rule_domain_individuals = sorted_unique(
+            rule_individual_names
+                .iter()
+                .map(|raw| reg.short(raw))
+                .collect(),
+        );
+        if nominal_abox.unsupported.is_empty() && profile.source.rule_axioms != 0 {
+            nominal_abox.unsupported.push(format!(
+                "{}{RULES_ABOX_UNSUPPORTED_SUFFIX}",
+                profile.source.rule_axioms
+            ));
+            nominal_abox.complete = false;
+        }
         // DL-safe rules quantify over every named individual in the ontology,
         // including declared-only (`Declaration(NamedIndividual(a))`) and
         // nominal-only individuals that carry no ABox assertion. Emit a
@@ -3127,6 +3182,8 @@ fn ofn_to_clauses_representation_with(
         cardinalities,
         definers,
         source_axioms,
+        source_axioms_complete,
+        ieee_thresholds_intervals,
         cbalg_source,
         rules,
         profile,

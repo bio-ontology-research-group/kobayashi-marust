@@ -59,6 +59,12 @@ pub struct GroundHooks {
     /// absorption or symbolic-cardinality source binding. Empty unless trigger
     /// absorption or native-only cardinality normalization is active.
     pub source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    /// True iff `source_axioms` captured the complete normalized `ontology.tbox()`
+    /// partition (even when `ontology.tbox()` is legitimately empty, e.g. pure
+    /// ABox + RBox + DL-safe rules). Distinguishes an empty TBox parsed under
+    /// `KM_TRIGGER_ABSORB=1` from a non-trigger-absorb parse whose TBox axioms
+    /// live only in `clauses`.
+    pub source_axioms_complete: bool,
 }
 
 impl GroundHooks {
@@ -2498,12 +2504,17 @@ pub fn normalise_with_native_cardinality(
     }
 
     // TBox.
+    let capture_source_axioms =
+        clausifier.trigger_absorb || (clausifier.native_cardinality_only && clausifier.card);
+    clausifier.hooks.source_axioms_complete = capture_source_axioms;
+    let mut expected_tbox_axioms = 0usize;
     for ax in ontology.tbox() {
         match ax {
             Axiom::SubClassOf(sub, sup) => {
+                expected_tbox_axioms += 1;
                 let s = nnf_cow(sub);
                 let p = nnf_cow(sup);
-                if clausifier.trigger_absorb || (clausifier.native_cardinality_only && clausifier.card) {
+                if capture_source_axioms {
                     clausifier
                         .hooks
                         .source_axioms
@@ -2516,9 +2527,10 @@ pub fn normalise_with_native_cardinality(
                 clausifier.subclass_clauses(&s, &p);
             }
             Axiom::EquivalentClasses(l, r) => {
+                expected_tbox_axioms += 1;
                 let nl = nnf_cow(l);
                 let nr = nnf_cow(r);
-                if clausifier.trigger_absorb || (clausifier.native_cardinality_only && clausifier.card) {
+                if capture_source_axioms {
                     clausifier
                         .hooks
                         .source_axioms
@@ -2532,9 +2544,10 @@ pub fn normalise_with_native_cardinality(
                 clausifier.subclass_clauses(&nr, &nl);
             }
             Axiom::DisjointClasses(l, r) => {
+                expected_tbox_axioms += 1;
                 let nl = nnf(l);
                 let nr = nnf(r);
-                if clausifier.trigger_absorb || (clausifier.native_cardinality_only && clausifier.card) {
+                if capture_source_axioms {
                     clausifier
                         .hooks
                         .source_axioms
@@ -2547,8 +2560,20 @@ pub fn normalise_with_native_cardinality(
                 let conj = mk_and([nl, nr]);
                 clausifier.subclass_clauses(&conj, &Concept::Bottom);
             }
-            _ => {}
+            other => {
+                debug_assert!(
+                    false,
+                    "unexpected axiom variant in ontology.tbox(): {other:?}"
+                );
+            }
         }
+    }
+    if capture_source_axioms {
+        assert_eq!(
+            clausifier.hooks.source_axioms.len(),
+            expected_tbox_axioms,
+            "source_axioms must capture every normalized ontology.tbox() axiom"
+        );
     }
 
     // RBox.

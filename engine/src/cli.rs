@@ -98,6 +98,8 @@ struct OfnOutput {
     definers: Vec<crate::json_io::DefinerMeta>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    #[serde(skip_serializing_if = "is_false")]
+    source_axioms_complete: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     rules: Vec<crate::json_io::JRule>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -121,6 +123,8 @@ struct OfnMeta {
     route_approximations: std::collections::BTreeMap<String, u64>,
     #[serde(skip_serializing_if = "is_false")]
     one_sorted_data_successors: bool,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    ieee_thresholds_intervals: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     rbox: Vec<Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -145,6 +149,10 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+fn is_zero_usize(value: &usize) -> bool {
+    *value == 0
+}
+
 /// Serialized with [`crate::json_io::write_clause_led_json`]: `clauses` is
 /// written first by the fast clause writer, the remaining fields by serde.
 #[derive(serde::Serialize)]
@@ -159,6 +167,8 @@ struct OfnClausesOnly {
     definers: Vec<crate::json_io::DefinerMeta>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    #[serde(skip_serializing_if = "is_false")]
+    source_axioms_complete: bool,
     #[serde(skip_serializing_if = "crate::json_io::NominalAboxMeta::is_empty")]
     nominal_abox: crate::json_io::NominalAboxMeta,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -358,6 +368,7 @@ pub fn run_ofn(args: &[String]) {
             dropped_source_axioms: result.dropped_source_axioms,
             route_approximations: result.route_approximations,
             one_sorted_data_successors: result.one_sorted_data_successors,
+            ieee_thresholds_intervals: result.ieee_thresholds_intervals,
             rbox: if export_active {
                 result.rbox.clone()
             } else {
@@ -409,6 +420,7 @@ pub fn run_ofn(args: &[String]) {
             cardinalities: result.cardinalities,
             definers: result.definers,
             source_axioms: result.source_axioms,
+            source_axioms_complete: result.source_axioms_complete,
             nominal_abox: result.nominal_abox,
             rules: result.rules,
             data_roles: result.data_roles,
@@ -432,6 +444,7 @@ pub fn run_ofn(args: &[String]) {
             cardinalities: result.cardinalities,
             definers: result.definers,
             source_axioms: result.source_axioms,
+            source_axioms_complete: result.source_axioms_complete,
             rules: result.rules,
             data_roles: result.data_roles,
         };

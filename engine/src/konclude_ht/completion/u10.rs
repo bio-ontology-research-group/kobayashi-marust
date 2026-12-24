@@ -1331,7 +1331,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     );
                 }
             }
-            if anc_role == role {
+            if anc_role == role
+                && individual_link.is_some()
+                && (!inv_role || anc_role_link.is_none())
+            {
                 anc_role_link = individual_link;
             }
         }

@@ -101,6 +101,7 @@ impl<T> std::fmt::Debug for Id<T> {
 /// id for the object's whole life. `truncate_to` rewinds allocation on backtrack
 /// (the pool-reset analogue) — callers must ensure no live id past the watermark
 /// survives, exactly as Konclude relies on the branch structure to guarantee.
+#[derive(Clone)]
 pub struct Arena<T, S: ArenaStore<T> = Vec<T>> {
     items: S,
     /// Use bounded geometric growth for exceptionally large append-only pools.
@@ -233,6 +234,7 @@ pub type ChunkedArena<T> = Arena<T, ChunkStore<T>>;
 /// growth step: on ore_ont_7361 that memmove was a third of the HT worker's
 /// CPU (the 1.2 GB successor-record arena growing by 25 % at a time), and it
 /// briefly held the old and new pool together.
+#[derive(Clone)]
 pub struct ChunkStore<T> {
     chunks: Vec<Vec<T>>,
     len: usize,
@@ -371,6 +373,7 @@ impl<'a, T> ExactSizeIterator for ChunkIter<'a, T> {}
 /// [`Arena::get_mut_journaled`]). Only the innermost depth `hi` of the run can
 /// receive saves: the shallower depths of the run were never touched while
 /// they were innermost.
+#[derive(Clone)]
 pub struct EpochJournalFrame<T> {
     lo: usize,
     hi: usize,

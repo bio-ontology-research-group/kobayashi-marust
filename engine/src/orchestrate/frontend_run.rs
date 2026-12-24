@@ -46,6 +46,9 @@ pub struct Meta {
     /// See `FrontendResult::one_sorted_data_successors`.
     #[serde(default)]
     pub one_sorted_data_successors: bool,
+    /// See `FrontendResult::ieee_thresholds_intervals`.
+    #[serde(default)]
+    pub ieee_thresholds_intervals: usize,
     #[serde(default)]
     pub rbox: Vec<Vec<String>>,
     #[serde(default)]
@@ -319,6 +322,7 @@ fn run_ofn_in_process(
         dropped_source_axioms: result.dropped_source_axioms,
         route_approximations: result.route_approximations,
         one_sorted_data_successors: result.one_sorted_data_successors,
+        ieee_thresholds_intervals: result.ieee_thresholds_intervals,
         rbox: if export_active {
             result.rbox.clone()
         } else {
@@ -353,6 +357,7 @@ fn run_ofn_in_process(
         cardinalities: result.cardinalities,
         definers: result.definers,
         source_axioms: result.source_axioms,
+        source_axioms_complete: result.source_axioms_complete,
         nominal_abox: result.nominal_abox,
         rules: result.rules,
         data_roles: result.data_roles,
@@ -778,6 +783,7 @@ pub fn run_ofn_for_reference(
                 dropped_source_axioms: result.dropped_source_axioms,
                 route_approximations: result.route_approximations,
                 one_sorted_data_successors: result.one_sorted_data_successors,
+                ieee_thresholds_intervals: result.ieee_thresholds_intervals,
                 rbox: result.rbox,
                 nominal_abox: result.nominal_abox,
                 data_roles: result.data_roles,
@@ -802,6 +808,18 @@ pub fn run_ofn_for_reference(
 /// absorption portfolio to obtain the *plain* clause set. Port of
 /// `_ofn_clauses_file`; returns None on any failure.
 pub fn run_ofn_plain(cfg: &Config, ont: &Path, absorb: bool) -> Option<TempPath> {
+    run_ofn_plain_with_ieee(cfg, ont, absorb, false)
+}
+
+/// Like [`run_ofn_plain`], optionally disabling IEEE monotone threshold
+/// rewriting in the spawned `ofn` probe so CB fallback arms stay on the
+/// negation-free base cell encoding for small interval counts.
+pub fn run_ofn_plain_with_ieee(
+    cfg: &Config,
+    ont: &Path,
+    absorb: bool,
+    suppress_ieee_thresholds: bool,
+) -> Option<TempPath> {
     let prepared = super::input::prepare_for_reasoning(ont).ok()?;
     let ont = prepared.path();
     let clauses = TempPath::new(".clauses.json");
@@ -818,6 +836,9 @@ pub fn run_ofn_plain(cfg: &Config, ont: &Path, absorb: bool) -> Option<TempPath>
         .stderr(Stdio::null())
         .env_remove(crate::frontend::CLASSIFIER_EXTENDED_ATOMIC_ABOX_ENV)
         .env("KM_ABSORB", if absorb { "1" } else { "0" });
+    if suppress_ieee_thresholds {
+        command.env("KM_NO_IEEE_THRESHOLDS", "1");
+    }
     crate::frontend::synthetic::attach_to_command(&mut command);
     let status = crate::orchestrate::engine_run::status_cancellable(&mut command)?;
     if status.code() == Some(0) {

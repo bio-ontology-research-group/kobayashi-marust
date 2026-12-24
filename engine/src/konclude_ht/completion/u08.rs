@@ -3345,6 +3345,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     // choose branching: alternative 0 = ¬C (qualNeg = true first),
                     // alternative 1 = C. Own-epoch: the qualification's downstream
                     // derivations must be undone before the sibling alternative.
+                    if self.defer_atmost_branching && con_des.is_some() {
+                        self.deferred_or_branchings.push((
+                            *process_indi,
+                            con_des,
+                            dep_track_point,
+                        ));
+                        return;
+                    }
                     let parent_branch: BranchNodeId = self
                         .or_branch_stack
                         .last()
@@ -3756,6 +3764,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // Records that belong to the PARENT state (dependency node,
             // alternative track points) are created BEFORE the epoch opens,
             // mirroring the OR-rule push (u03).
+            if self.defer_atmost_branching && con_des.is_some() {
+                self.deferred_or_branchings
+                    .push((*process_indi, con_des, base_tp));
+                return;
+            }
             let parent_branch: BranchNodeId = self
                 .or_branch_stack
                 .last()
@@ -4400,6 +4413,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     continue;
                 }
+                if self.defer_atmost_branching && con_des.is_some() {
+                    self.deferred_or_branchings
+                        .push((*process_indi, con_des, dep_track_point));
+                    return;
+                }
                 let parent_branch: BranchNodeId = self
                     .or_branch_stack
                     .last()
@@ -4537,6 +4555,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
                 calc_alg_context.raise_clash(clash);
+                return;
+            }
+            if self.defer_atmost_branching && con_des.is_some() {
+                self.deferred_or_branchings
+                    .push((*process_indi, con_des, dep_track_point));
                 return;
             }
             let parent_branch: BranchNodeId = self

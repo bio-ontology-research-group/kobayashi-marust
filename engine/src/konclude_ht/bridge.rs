@@ -4018,6 +4018,7 @@ fn exact_atomic_datatype_bridge_fragment_status(
             && tin.native_abox.different.is_empty()
             && tin.native_abox.role_assertions.is_empty()
             && tin.native_abox.negative_role_assertions.is_empty()
+            && tin.native_abox.rules.is_empty()
             && tin.rule_data_roles.is_none()
             && tin.rule_source_classes.is_none()
             && tin.rule_source_abox.is_none()
@@ -6732,6 +6733,12 @@ pub struct Bridged {
     irreflexive_self_concepts: Vec<ConceptId>,
     /// Two data properties are disjoint (`forced_distinct_data_successors`).
     disjoint_data_roles: bool,
+    /// Compiled DL-safe rules executed lazily inside `konclude_ht` completion.
+    native_rules: std::sync::Arc<Vec<super::completion::native_rules::CompiledNativeRule>>,
+    /// Individual tags in `N_I(O)` bindable by DL-safe rule variables.
+    native_rule_bindable_tags: std::sync::Arc<Vec<Cint64>>,
+    /// Map from native individual tag to its nominal `ConceptId`.
+    native_rule_nominal_concept_by_tag: std::sync::Arc<HashMap<Cint64, ConceptId>>,
 }
 
 #[derive(Clone)]
@@ -6752,6 +6759,10 @@ struct NominalSeed {
 impl Bridged {
     fn has_native_nominals(&self) -> bool {
         !self.nominal_seeds.is_empty()
+    }
+
+    fn has_native_rules(&self) -> bool {
+        !self.native_rules.is_empty()
     }
 
     /// Whether the saturation pass has individual nodes. An ABox decided
@@ -9371,7 +9382,10 @@ fn native_conditional_full_abox_profile(
     allow_non_number: bool,
 ) -> bool {
     native_nominals
-        && (tin.number || allow_non_number || carries_data_values(tin))
+        && (tin.number
+            || allow_non_number
+            || carries_data_values(tin)
+            || !tin.native_abox.rules.is_empty())
         && konclude_full_completion_graph_suggested(
             tin.nominal_abox.individuals.len(),
             tin.concepts.len(),
@@ -9438,6 +9452,7 @@ fn independent_component_abox_profile(
                 && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()));
     native_nominals
         && (role_free || component_enabled)
+        && tin.native_abox.rules.is_empty()
         && tin.nominal_abox.negative_role_assertions.is_empty()
         && tin.nominal_abox.different.is_empty()
         && tin.nominal_abox.same.is_empty()
@@ -9507,6 +9522,7 @@ fn disjoint_union_abox_profile(tin: &TInput, native_nominals: bool) -> bool {
 
     native_nominals
         && !tin.nominal_abox.individuals.is_empty()
+        && tin.native_abox.rules.is_empty()
         && tin.rule_source_abox.is_none()
         && tin.rule_source_classes.is_none()
         && !has_builtin_top_role(tin)
@@ -9585,6 +9601,15 @@ fn forced_nonempty_roles(tin: &TInput) -> HashSet<usize> {
             .iter()
             .map(|&(role, _, _)| role),
     );
+    // A rule head role can force the role nonempty (e.g. triggering an
+    // irreflexivity clash via `A(?x) -> r(?x, ?x)`).
+    for rule in &tin.native_abox.rules {
+        for atom in &rule.head {
+            if let crate::orchestrate::cb_to_ht::NativeRuleAtomJson::Role { role, .. } = atom {
+                active.insert(*role);
+            }
+        }
+    }
     active.extend(tin.card_defs.iter().map(|card| card.role));
     for clause in &tin.clauses {
         for atom in clause.body.iter().chain(clause.head.iter()) {
@@ -9709,11 +9734,100 @@ fn native_nominal_metadata_covered(tin: &TInput, source_mode: bool) -> bool {
     // one must be accounted for by the typed proxy mapping. In the SHOI case
     // cb_to_ht clears that vector after recording its legacy fence, so the
     // source certificate remains the authoritative mapping.
-    tin.nominals.iter().all(|&id| {
+    if !tin.nominals.iter().all(|&id| {
         tin.concepts
             .get(id)
             .is_some_and(|name| proxies.contains(name.as_str()))
-    })
+    }) {
+        return false;
+    }
+    if !tin.native_abox.rules.is_empty() {
+        use crate::orchestrate::cb_to_ht::{
+            compute_non_simple_roles, NativeRuleAtomJson, NativeRuleTermJson, NATIVE_RULE_MAX_VARS,
+        };
+        if !tin.native_abox.complete
+            || tin.native_abox.individuals.len() != meta.individuals.len()
+            || !tin
+                .native_abox
+                .individuals
+                .iter()
+                .any(|entry| !entry.rule_non_bindable)
+        {
+            return false;
+        }
+        let ind_count = tin.native_abox.individuals.len();
+        let (non_simple_roles, proper_chain_roles) = compute_non_simple_roles(tin);
+        let term_ok = |term: NativeRuleTermJson, num_vars: usize| match term {
+            NativeRuleTermJson::Var(v) => v < num_vars,
+            NativeRuleTermJson::Ind(i) => i < ind_count,
+        };
+        for rule in &tin.native_abox.rules {
+            if rule.num_vars > NATIVE_RULE_MAX_VARS || rule.body.len() > 64 {
+                return false;
+            }
+            for atom in &rule.body {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => {
+                        if concept >= tin.concepts.len() || !term_ok(term, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => {
+                        if role >= tin.roles.len()
+                            || !term_ok(source, rule.num_vars)
+                            || !term_ok(target, rule.num_vars)
+                            || is_builtin_top_role_name(&tin.roles[role])
+                            || is_builtin_bottom_role_name(&tin.roles[role])
+                            || non_simple_roles.contains(&role)
+                        {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Same { left, right }
+                    | NativeRuleAtomJson::Diff { left, right } => {
+                        if !term_ok(left, rule.num_vars) || !term_ok(right, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            for atom in &rule.head {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => {
+                        if concept >= tin.concepts.len() || !term_ok(term, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => {
+                        if role >= tin.roles.len()
+                            || !term_ok(source, rule.num_vars)
+                            || !term_ok(target, rule.num_vars)
+                            || is_builtin_top_role_name(&tin.roles[role])
+                            || is_builtin_bottom_role_name(&tin.roles[role])
+                            || proper_chain_roles.contains(&role)
+                        {
+                            return false;
+                        }
+                    }
+                    NativeRuleAtomJson::Same { left, right }
+                    | NativeRuleAtomJson::Diff { left, right } => {
+                        if !term_ok(left, rule.num_vars) || !term_ok(right, rule.num_vars) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Functional/inverse-functional role sets and exact-1 simplified source
@@ -9898,7 +10012,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
     precomputed: Option<&PrecomputedExactOne>,
 ) -> Bridged {
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let mut eq_candidate_markers: HashMap<usize, Cint64> = HashMap::default();
     let build_eq_candidates = std::env::var_os("KM_BRIDGE_NO_EQ_CANDIDATES").is_none();
@@ -12595,6 +12709,132 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         }
     }
 
+    let (native_rules, native_rule_bindable_tags, native_rule_nominal_concept_by_tag) =
+        if native_nominal_covered && !tin.native_abox.rules.is_empty() {
+            use super::completion::native_rules::{
+                CompiledNativeRule, CompiledRuleAtom, CompiledRuleTerm,
+            };
+            use crate::orchestrate::cb_to_ht::{NativeRuleAtomJson, NativeRuleTermJson};
+            let mut bindable = Vec::new();
+            let mut nom_by_tag: HashMap<Cint64, ConceptId> = HashMap::default();
+            for (idx, seed) in nominal_seeds.iter().enumerate() {
+                nom_by_tag.insert(seed.individual_tag, seed.nominal_concept);
+                if !tin
+                    .native_abox
+                    .individuals
+                    .get(idx)
+                    .is_some_and(|entry| entry.rule_non_bindable)
+                {
+                    bindable.push(seed.individual_tag);
+                }
+            }
+            let compile_term = |t: NativeRuleTermJson| -> Option<CompiledRuleTerm> {
+                match t {
+                    NativeRuleTermJson::Var(v) => Some(CompiledRuleTerm::Var(v)),
+                    NativeRuleTermJson::Ind(i) => {
+                        nominal_seeds.get(i).map(|s| CompiledRuleTerm::Ind(s.individual_tag))
+                    }
+                }
+            };
+            let compile_atom = |atom: &NativeRuleAtomJson| -> Option<CompiledRuleAtom> {
+                match *atom {
+                    NativeRuleAtomJson::Class { concept, term } => Some(CompiledRuleAtom::Class {
+                        concept: *named.get(concept)?,
+                        term: compile_term(term)?,
+                    }),
+                    NativeRuleAtomJson::Role {
+                        role,
+                        source,
+                        target,
+                    } => Some(CompiledRuleAtom::Role {
+                        role: *roles.get(role)?,
+                        source: compile_term(source)?,
+                        target: compile_term(target)?,
+                    }),
+                    NativeRuleAtomJson::Same { left, right } => Some(CompiledRuleAtom::Same {
+                        left: compile_term(left)?,
+                        right: compile_term(right)?,
+                    }),
+                    NativeRuleAtomJson::Diff { left, right } => Some(CompiledRuleAtom::Diff {
+                        left: compile_term(left)?,
+                        right: compile_term(right)?,
+                    }),
+                }
+            };
+            let mut compiled = Vec::with_capacity(tin.native_abox.rules.len());
+            for rule in &tin.native_abox.rules {
+                let mut body = Vec::with_capacity(rule.body.len());
+                let mut head = Vec::with_capacity(rule.head.len());
+                let mut body_vars = vec![false; rule.num_vars];
+                let mut ok = true;
+                for atom in &rule.body {
+                    let Some(ca) = compile_atom(atom) else {
+                        ok = false;
+                        break;
+                    };
+                    match ca {
+                        CompiledRuleAtom::Class {
+                            term: CompiledRuleTerm::Var(v),
+                            ..
+                        } if v < body_vars.len() => body_vars[v] = true,
+                        CompiledRuleAtom::Role { source, target, .. }
+                        | CompiledRuleAtom::Same {
+                            left: source,
+                            right: target,
+                        }
+                        | CompiledRuleAtom::Diff {
+                            left: source,
+                            right: target,
+                        } => {
+                            if let CompiledRuleTerm::Var(v) = source {
+                                if v < body_vars.len() {
+                                    body_vars[v] = true;
+                                }
+                            }
+                            if let CompiledRuleTerm::Var(v) = target {
+                                if v < body_vars.len() {
+                                    body_vars[v] = true;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    body.push(ca);
+                }
+                if ok {
+                    for atom in &rule.head {
+                        let Some(ca) = compile_atom(atom) else {
+                            ok = false;
+                            break;
+                        };
+                        head.push(ca);
+                    }
+                }
+                if !ok {
+                    unsupported += 1;
+                    continue;
+                }
+                let free_vars: Vec<usize> = (0..rule.num_vars).filter(|&v| !body_vars[v]).collect();
+                compiled.push(CompiledNativeRule {
+                    num_vars: rule.num_vars,
+                    body,
+                    head,
+                    free_vars,
+                });
+            }
+            (
+                std::sync::Arc::new(compiled),
+                std::sync::Arc::new(bindable),
+                std::sync::Arc::new(nom_by_tag),
+            )
+        } else {
+            (
+                std::sync::Arc::new(Vec::new()),
+                std::sync::Arc::new(Vec::new()),
+                std::sync::Arc::new(HashMap::default()),
+            )
+        };
+
     let _ = functional_count;
     certified_unsatisfiable.sort_unstable();
     certified_unsatisfiable.dedup();
@@ -12621,6 +12861,9 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         eq_candidate_markers,
         irreflexive_self_concepts,
         disjoint_data_roles: forced_distinct_data_successors(tin).1,
+        native_rules,
+        native_rule_bindable_tags,
+        native_rule_nominal_concept_by_tag,
     }
 }
 
@@ -14553,6 +14796,7 @@ fn fresh_bridge_env_with_trigger_absorption_precomputed(
     let mut bridged =
         bridge_tinput_with_trigger_absorption_precomputed(&mut ctx, tin, trigger_absorb, precomputed);
     algo.set_singleton_concepts(bridged.singleton_concepts.clone());
+    install_native_rules_on_algo(&mut algo, &bridged);
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
     // added OR is immediately lowered from priority 13 to the delayed queue
@@ -15141,18 +15385,25 @@ fn reset_classification_algorithm_on_retained_base(
     fresh.conf_atomic_semantic_branching = algo.conf_atomic_semantic_branching;
     fresh.current_rec_proc_depth_limit = algo.current_rec_proc_depth_limit;
     fresh.or_branch_learning_stats = branch_learning;
+    fresh.consistency_cached_node_labels =
+        std::sync::Arc::clone(&algo.consistency_cached_node_labels);
     // Immutable index of the same retained base (u20 `BlockingBaseIndex`).
     fresh.blocking_base_index = algo.blocking_base_index.clone();
     fresh.retained_singleton_base = algo.retained_singleton_base.clone();
     // Immutable per-ontology role-cardinality index (`satexp_absorb::RoleAtmostUnblockIndex`).
     fresh.role_atmost_unblock_index = algo.role_atmost_unblock_index.clone();
     *algo = fresh;
+    install_native_rules_on_algo(algo, bridged);
     if let Some(snapshot) = replay_snapshot {
         // Only immutable input is shared; every mutable per-job field is fresh.
         algo.native_nominal_backend_replay = std::sync::Arc::clone(snapshot);
-    } else {
+    } else if !bridged.has_native_rules() && !precomputation_replay_disabled(bridged) {
         install_native_nominal_backend_replay(algo, bridged);
     }
+    debug_assert!(
+        !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+        "native-rule bridge must never install backend replay entries"
+    );
 }
 
 /// Restore the retained deterministic consistency base before the next class
@@ -15338,6 +15589,171 @@ struct RetainedConsistencyLeaf {
     blocking_index: Option<std::sync::Arc<super::completion::u20::BlockingBaseIndex>>,
     /// Singleton carrier snapshot of the retained leaf (`u02::RetainedSingletonBase`).
     singleton_base: Option<std::sync::Arc<super::completion::u02::RetainedSingletonBase>>,
+}
+
+/// Detached completion-graph arena state parked alongside the retained base so
+/// switching between the consistency leaf and the resuming base is an O(1)
+/// swap instead of dropping and rebuilding the leaf on every fallback.
+struct DetachedGraphState {
+    process_context: super::process::context::ProcessContext,
+    processing_data_box: super::process::databox::ProcessingDataBox,
+    databox_epoch_stack: Vec<super::process::databox::ProcessingDataBox>,
+    used_branch_tree_node: super::process::BranchNodeId,
+    branch_tree_node: super::process::BranchNodeId,
+    base_dep_node: super::process::DependencyId,
+    used_base_dep_node: super::process::DependencyId,
+    base_independent_track_point: super::process::TrackPointId,
+    retained_spine_watermark: Option<[usize; 6]>,
+}
+
+struct DetachedConsistencyLeaf {
+    leaf: RetainedConsistencyLeaf,
+    state: DetachedGraphState,
+}
+
+fn swap_detached_graph_state(
+    ctx: &mut CalculationAlgorithmContextBase,
+    state: &mut DetachedGraphState,
+) {
+    std::mem::swap(&mut ctx.base.used_process_context, &mut state.process_context);
+    std::mem::swap(
+        &mut ctx.base.used_processing_data_box,
+        &mut state.processing_data_box,
+    );
+    std::mem::swap(&mut ctx.databox_epoch_stack, &mut state.databox_epoch_stack);
+    std::mem::swap(
+        &mut ctx.base.used_branch_tree_node,
+        &mut state.used_branch_tree_node,
+    );
+    std::mem::swap(&mut ctx.branch_tree_node, &mut state.branch_tree_node);
+    std::mem::swap(&mut ctx.base_dep_node, &mut state.base_dep_node);
+    std::mem::swap(&mut ctx.base.used_base_dep_node, &mut state.used_base_dep_node);
+    std::mem::swap(
+        &mut ctx.base_independent_track_point,
+        &mut state.base_independent_track_point,
+    );
+    std::mem::swap(
+        &mut ctx.retained_spine_watermark,
+        &mut state.retained_spine_watermark,
+    );
+    ctx.clear_pending_signal();
+    ctx.base.set_current_individual_node(NodeId::NONE);
+    ctx.base.min_modification_ancestor_depth = 0;
+    ctx.base.min_modification_individual_id = 0;
+    ctx.base.min_modification_updated = false;
+    ctx.base.max_completion_graph_cached_indi_node_id = 0;
+    ctx.base.completion_graph_cached_localization_tag = 0;
+}
+
+fn unwind_live_job_branches(
+    algo: &mut CompletionTaskHandleAlgorithm,
+    ctx: &mut CalculationAlgorithmContextBase,
+) {
+    while let Some(branch) = algo.or_branch_stack.pop() {
+        if branch.own_epoch {
+            ctx.pop_branch_epoch();
+        }
+    }
+}
+
+/// Snapshot the live node labels of a completed consistency model keyed by
+/// `individual_node_id`, feeding Konclude's `disjunctCached` phase-saving
+/// heuristic on subsequent class probes (`strategy.rs:737-768`).
+fn capture_consistency_cached_node_labels(
+    ctx: &CalculationAlgorithmContextBase,
+) -> std::sync::Arc<HashMap<Cint64, HashSet<(ConceptId, bool)>>> {
+    let pc = ctx.process_context();
+    let mut map: HashMap<Cint64, HashSet<(ConceptId, bool)>> = HashMap::default();
+    let node_count = pc.node_count();
+    let con_desc_limit = pc.con_desc_count();
+    for idx in 0..node_count {
+        let node = NodeId::new(idx as Cint64);
+        let n = pc.node(node);
+        if n.has_merged_into_individual_node_id()
+            || n.has_purged_blocked_processing_restriction_flags()
+        {
+            continue;
+        }
+        let ls = n.reapply_con_label_set;
+        if ls.is_none() {
+            continue;
+        }
+        let mut set: HashSet<(ConceptId, bool)> = HashSet::default();
+        let mut cd = pc
+            .label_set(ls)
+            .get_adding_sorted_concept_description_linker();
+        let mut walked = 0usize;
+        while cd.is_some() && cd.index() < con_desc_limit && walked < con_desc_limit {
+            let d = pc.con_desc(cd);
+            let concept = d.get_concept();
+            if concept.is_some() {
+                set.insert((concept, d.is_negated()));
+            }
+            cd = d.get_next_concept_descriptor();
+            walked += 1;
+        }
+        if !set.is_empty() {
+            map.insert(n.individual_node_id(), set);
+        }
+    }
+    std::sync::Arc::new(map)
+}
+
+/// Capture the freshly completed nondeterministic consistency leaf into a
+/// detached `ProcessContext` BEFORE the caller rolls `ctx` back to the first
+/// fork. Leaves `ctx` untouched at its pre-rollback depth.
+fn capture_detached_consistency_leaf(
+    algo: &CompletionTaskHandleAlgorithm,
+    ctx: &mut CalculationAlgorithmContextBase,
+    decisions: usize,
+) -> Option<DetachedConsistencyLeaf> {
+    let mut state = DetachedGraphState {
+        process_context: ctx.base.used_process_context.clone(),
+        processing_data_box: ctx.base.used_processing_data_box.clone(),
+        databox_epoch_stack: Vec::new(),
+        used_branch_tree_node: ctx.base.used_branch_tree_node,
+        branch_tree_node: ctx.branch_tree_node,
+        base_dep_node: ctx.base_dep_node,
+        used_base_dep_node: ctx.base.used_base_dep_node,
+        base_independent_track_point: ctx.base_independent_track_point,
+        retained_spine_watermark: None,
+    };
+    swap_detached_graph_state(ctx, &mut state);
+    ctx.coalesce_branch_epochs_to(0);
+    crate::mem::release_before_worker_wait();
+    let _ = ctx.get_or_create_base_dependency_track_point();
+    let depth = ctx.process_context().branch_epoch_depth();
+    let databox = ctx.processing_data_box().clone();
+    let next_id = ctx.processing_data_box_mut().next_individual_node_id(false);
+    let branch_node = ctx.base.used_branch_tree_node;
+    let blocking_index = std::env::var_os("KM_HT_NO_BLOCKING_BASE_INDEX")
+        .is_none()
+        .then(|| std::sync::Arc::new(algo.build_blocking_base_index(ctx)));
+    let singleton_base = algo.build_retained_singleton_base(ctx);
+    // Spine journal 1: per-job spine changes on the detached leaf, undone on
+    // every restore and whenever the leaf is parked for a base job.
+    ctx.process_context_mut().push_spine_journal_epoch();
+    // Idle job epoch (popped by `restore_retained_consistency_leaf`).
+    ctx.push_branch_epoch();
+    swap_detached_graph_state(ctx, &mut state);
+    if depth != 0 || next_id <= 0 {
+        return None;
+    }
+    let replay = std::sync::Arc::clone(&algo.native_nominal_backend_replay);
+    Some(DetachedConsistencyLeaf {
+        leaf: RetainedConsistencyLeaf {
+            depth,
+            base_depth: 0,
+            databox,
+            branch_node,
+            next_id,
+            decisions,
+            replay,
+            blocking_index,
+            singleton_base,
+        },
+        state,
+    })
 }
 
 /// Counters of the reuse branch point (reported under `KM_BRIDGE_PROGRESS`
@@ -15654,6 +16070,7 @@ fn reset_probe_env_impl(
         a.conf_atomic_semantic_branching = atomic_semantic_branching;
     }
     *algo = a;
+    install_native_rules_on_algo(algo, bridged);
     if card_nominal_profile && !precomputation_replay_disabled(bridged) {
         install_native_nominal_backend_replay(algo, bridged);
     }
@@ -16956,9 +17373,21 @@ fn precompute_native_representative_batches(
     native_representative_coordination_complete(bridged, coordination).then_some(true)
 }
 
+fn install_native_rules_on_algo(
+    algo: &mut CompletionTaskHandleAlgorithm,
+    bridged: &Bridged,
+) {
+    algo.native_dl_safe_rules = std::sync::Arc::clone(&bridged.native_rules);
+    algo.native_rule_bindable_tags = std::sync::Arc::clone(&bridged.native_rule_bindable_tags);
+    algo.native_rule_nominal_concept_by_tag =
+        std::sync::Arc::clone(&bridged.native_rule_nominal_concept_by_tag);
+}
+
 fn empty_role_nominal_model_certificate(tin: &TInput, bridged: &Bridged) -> bool {
     if !bridged.source_tbox
         || !bridged.has_native_nominals()
+        || bridged.has_native_rules()
+        || !tin.native_abox.rules.is_empty()
         || !tin.nominal_abox.complete
         || !tin.nominal_abox.unsupported.is_empty()
         || tin.nominal_abox.individuals.is_empty()
@@ -20631,7 +21060,7 @@ fn bridged_saturate_with_trigger_absorption_precomputed(
         return None;
     }
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     if !datatype_bridge_route_exact(tin, source_mode) {
         return None;
@@ -22698,7 +23127,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         return None;
     }
     let source_mode = trigger_absorb
-        && !tin.source_axioms.is_empty()
+        && tin.has_complete_source_axioms()
         && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     let dt_gate = datatype_bridge_route_status(tin, source_mode);
     if dt_gate == DatatypeBridgeGate::Deferred {
@@ -22941,7 +23370,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // branch-epoch journals do NOT restore (see the snapshot site below).
     let mut retained_consistency_branch_node = super::process::BranchNodeId::NONE;
     let mut retained_consistency_databox: Option<super::process::databox::ProcessingDataBox> = None;
+    let mut retained_base_blocking_index: Option<
+        std::sync::Arc<super::completion::u20::BlockingBaseIndex>,
+    > = None;
+    let mut retained_base_singleton_base: Option<
+        std::sync::Arc<super::completion::u02::RetainedSingletonBase>,
+    > = None;
     let mut prebuilt_leaf: Option<RetainedConsistencyLeaf> = None;
+    let mut prebuilt_detached_leaf: Option<DetachedConsistencyLeaf> = None;
     let empty_alternative_witnesses: std::cell::RefCell<
         std::sync::Arc<crate::fxhash::FxHashMap<(usize, bool), bool>>,
     > = Default::default();
@@ -23064,6 +23500,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         } else {
             let model_certified =
                 !export_active && empty_role_nominal_model_certificate(tin, &bridged);
+            if bridged.has_native_rules() {
+                // Individual-saturation precomputation does not execute DL-safe
+                // rules, so never replay individual-saturation labels into
+                // completion when native rules are active.
+                bridged.precomputation_replay_disabled.set_true();
+            }
             if progress && model_certified {
                 eprintln!("BRIDGE-NOMINAL-CONSISTENCY: exact empty-role source model");
             }
@@ -23193,8 +23635,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         .collect();
                     let fork_resume_allowed =
                         std::env::var_os("KM_BRIDGE_NO_FORK_RESUME").is_none();
+                    let cons_base_budget = if bridged.has_native_rules() && base_budget >= 30 {
+                        base_budget.max(180)
+                    } else {
+                        base_budget
+                    };
                     let total_cons_budget = std::time::Duration::from_secs(
-                        base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
+                        cons_base_budget.saturating_mul(4u64.saturating_pow(retry_rounds)),
                     );
                     let t_cons_start = std::time::Instant::now();
                     let mut witness_rounds = 0usize;
@@ -23386,6 +23833,60 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     if owned_epoch_count != ctx.process_context().branch_epoch_depth() {
                         return None;
                     }
+                    // Capture the consistency model as a detached leaf and
+                    // phase-saving label snapshot BEFORE rolling back open
+                    // branch epochs when native DL-safe rules are active
+                    // (`bridged.has_native_rules()`). Under native rules,
+                    // rebuilding a rule-closed nominal leaf on every fallback
+                    // re-runs all rule joins across live nominals; keeping a
+                    // detached leaf and consistency-model phase-saving avoids
+                    // repeated rebuilds while leaving non-rule ontologies on
+                    // the adaptive drop-and-rebuild leaf schedule (which learns
+                    // a cleaner post-drain leaf in 1 fallback on CHEAR/AGRO/
+                    // HHEARP/HASCO/CHR/GENO/SWO). Both mechanisms are pure
+                    // search-order/caching schedules (semantically neutral).
+                    const DETACHED_LEAF_MAX_NODES: usize = 32_768;
+                    const DETACHED_LEAF_MAX_SAT_NODES: usize = 65_536;
+                    if bridged.has_native_rules()
+                        && !leaf_is_deterministic
+                        && !ctx.has_pending_signal()
+                        && !algo.completeness_poisoned
+                        && algo.unrestored_advance_count == 0
+                        && ctx.process_context().node_count() <= DETACHED_LEAF_MAX_NODES
+                        && std::env::var_os("KM_HT_NO_CONSISTENCY_PHASE_SAVING").is_none()
+                    {
+                        algo.consistency_cached_node_labels =
+                            capture_consistency_cached_node_labels(&ctx);
+                    }
+                    if bridged.has_native_rules()
+                        && !export_active
+                        && std::env::var_os("KM_BRIDGE_FRESH_ENV").is_none()
+                        && std::env::var_os("KM_BRIDGE_NO_LEAF_REUSE").is_none()
+                        && std::env::var_os("KM_BRIDGE_NO_DETACHED_LEAF").is_none()
+                        && !leaf_is_deterministic
+                        && !ctx.has_pending_signal()
+                        && !algo.completeness_poisoned
+                        && algo.unrestored_advance_count == 0
+                        && algo.saturation_cached_absorbed_disjunction_count == 0
+                        && ctx.process_context().node_count() <= DETACHED_LEAF_MAX_NODES
+                        && ctx.process_context().sat_node_count() <= DETACHED_LEAF_MAX_SAT_NODES
+                    {
+                        let decisions = algo.or_branch_stack.len();
+                        let leaf_nodes = ctx.process_context().node_count();
+                        if let Some(detached) =
+                            capture_detached_consistency_leaf(&algo, &mut ctx, decisions)
+                        {
+                            if progress {
+                                eprintln!(
+                                    "BRIDGE-LEAF built (detached): decisions={} depth={} nodes={}",
+                                    detached.leaf.decisions,
+                                    detached.leaf.depth,
+                                    leaf_nodes,
+                                );
+                            }
+                            prebuilt_detached_leaf = Some(detached);
+                        }
+                    }
                     while let Some(branch) = algo.or_branch_stack.pop() {
                         if branch.own_epoch {
                             ctx.pop_branch_epoch();
@@ -23510,11 +24011,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         let branch = ctx.branch_tree_node;
                         ctx.push_branch_epoch();
                         algo.defer_or_branching = true;
+                        algo.defer_atmost_branching = true;
                         algo.deferred_or_branchings.clear();
                         algo.drain_aborted = false;
+                        algo.drive_deadline =
+                            algo.probe_budget.map(|b| std::time::Instant::now() + b);
                         let consistent = algo.run_completion_on(&mut ctx);
+                        algo.drive_deadline = None;
                         algo.defer_or_branching = false;
+                        algo.defer_atmost_branching = false;
                         let deferred = std::mem::take(&mut algo.deferred_or_branchings);
+                        let drain_deferred_count = deferred.len();
+                        let drain_signal = ctx.pending_signal().clone();
+                        let drain_stack_len = algo.or_branch_stack.len();
                         let ok = consistent
                             && !algo.drain_aborted
                             && !ctx.has_pending_signal()
@@ -23525,18 +24034,41 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             // last processed node must not shadow the requeue.
                             ctx.base.set_current_individual_node(NodeId::NONE);
                             let konclude = drain_mode.as_deref() == Some("konclude");
+                            let mut deferred_any = false;
                             for (node, descriptor, dependency) in deferred {
+                                deferred_any = true;
                                 let queue = ctx.process_context_mut().node_concept_processing_queue(node, true);
                                 algo.add_concept_preprocessed_to_processing_queue(
                                     descriptor, dependency, queue, node, 0, &mut ctx);
-                                if !konclude {
-                                    algo.add_individual_to_processing_queue(node, &mut ctx);
+                                // Queue every deferred constraint unconditionally in ALL
+                                // drain modes (including `konclude`) so no deferred
+                                // OR/AtMost constraint can ever be lost on subsequent
+                                // probes that do not modify `node`.
+                                algo.add_individual_to_processing_queue(node, &mut ctx);
+                                #[cfg(debug_assertions)]
+                                {
+                                    let n = ctx.process_context().node(node);
+                                    debug_assert!(
+                                        n.has_merged_into_individual_node_id()
+                                            || n.has_purged_blocked_processing_restriction_flags()
+                                            || n.processing_queued
+                                            || n.depth_processing_queued
+                                            || n.det_exp_processing_queued
+                                            || n.immediately_processing_queued
+                                            || n.delayed_nominal_processing_queued,
+                                        "deferred drain node {} was not scheduled in any processing queue",
+                                        node.index(),
+                                    );
                                 }
                             }
-                            if konclude {
+                            if konclude && !deferred_any {
                                 resume_fork = false;
                                 drained_konclude = true;
                             }
+                            debug_assert!(
+                                !deferred_any || resume_fork,
+                                "non-empty deferred drain constraints must remain scheduled on retained base"
+                            );
                             ctx.coalesce_branch_epochs_to(0);
                             crate::mem::release_before_worker_wait();
                             bridged.retained_base_depth.set(0);
@@ -23558,11 +24090,35 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             ctx.branch_tree_node = branch;
                             ctx.base.set_current_individual_node(NodeId::NONE);
                         }
+                        debug_assert!(
+                            algo.deferred_or_branchings.is_empty(),
+                            "no deferred drain item may survive the end of retained-base drain"
+                        );
                         if progress {
-                            eprintln!("BRIDGE-RETAINED-BASE drain mode={:?} failed={drain_failed}", drain_mode);
+                            eprintln!(
+                                "BRIDGE-RETAINED-BASE drain mode={:?} failed={drain_failed} deferred={} consistent={} aborted={} stack={} signal={:?}",
+                                drain_mode,
+                                drain_deferred_count,
+                                consistent,
+                                algo.drain_aborted,
+                                drain_stack_len,
+                                drain_signal,
+                            );
                         }
                     }
-                    install_native_nominal_backend_replay(&mut algo, &bridged);
+                    // Only refresh backend replay if consistency actually ran
+                    // with backend replay active. When native rules or
+                    // precomputation replay disabling caused eager
+                    // initialization (`native_nominal_backend_replay` empty),
+                    // installing replay afterwards would fabricate phantom
+                    // unmaterialized-assertion entries (u02.rs:4181).
+                    if !bridged.has_native_rules() && !algo.native_nominal_backend_replay.is_empty() {
+                        install_native_nominal_backend_replay(&mut algo, &bridged);
+                    }
+                    debug_assert!(
+                        !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+                        "native-rule bridge must never install backend replay entries"
+                    );
                     // PRISTINE BASE SNAPSHOT. Konclude bases EVERY class job on the
                     // deterministic consistency task
                     // (`consTaskData->getDeterministicSatisfiableTask()`), never on the
@@ -23606,9 +24162,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                     started.elapsed().as_secs_f64()
                                 );
                             }
-                            algo.blocking_base_index = Some(std::sync::Arc::new(index));
+                            let arc_index = std::sync::Arc::new(index);
+                            retained_base_blocking_index = Some(std::sync::Arc::clone(&arc_index));
+                            algo.blocking_base_index = Some(arc_index);
                         }
-                        algo.retained_singleton_base = algo.build_retained_singleton_base(&ctx);
+                        let base_singleton = algo.build_retained_singleton_base(&ctx);
+                        retained_base_singleton_base = base_singleton.clone();
+                        algo.retained_singleton_base = base_singleton;
                         ctx.push_branch_epoch();
                         retained_consistency_base = true;
                     } else if progress {
@@ -23626,7 +24186,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         && !independent_abox_elided
                         && algo.conf_direct_rule_preprocessing
                         && algo.conf_cache_oriented_or_ordering;
-                    if prebuild_leaf_candidate {
+                    if prebuild_leaf_candidate
+                        && !bridged.has_native_rules()
+                        && !precomputation_replay_disabled(&bridged)
+                    {
                         install_native_nominal_backend_replay(&mut algo, &bridged);
                     }
                     if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
@@ -23640,11 +24203,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     // all-root fallback the same 180 s floor used by
                     // `ground_rule_source` (`orchestrate/mod.rs`) without
                     // disturbing explicit sub-30 s test budgets.
-                    let consistency_base_budget = if saturation_aborted && base_budget >= 30 {
-                        base_budget.max(180)
-                    } else {
-                        base_budget
-                    };
+                    let consistency_base_budget =
+                        if (saturation_aborted || bridged.has_native_rules()) && base_budget >= 30 {
+                            base_budget.max(180)
+                        } else {
+                            base_budget
+                        };
                     let mut decided = None;
                     for round in 0..=retry_rounds {
                         let round_budget = std::time::Duration::from_secs(
@@ -23701,7 +24265,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                                     consec_no_true += 1;
                                 }
                                 reset_probe_env_impl(&mut algo, &mut ctx, &bridged, false, false);
-                                if prebuild_leaf_candidate {
+                                if prebuild_leaf_candidate
+                                    && !bridged.has_native_rules()
+                                    && !precomputation_replay_disabled(&bridged)
+                                {
                                     install_native_nominal_backend_replay(&mut algo, &bridged);
                                 }
                                 if !initialize_native_nominal_state(&mut algo, &mut ctx, &bridged) {
@@ -24388,7 +24955,13 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // Freeze the final replay input after diagnostic cache removal too; only
     // this immutable view is shared between retained-base class tasks.
     let retained_replay_snapshot = retained_consistency_base.then(|| {
-        install_native_nominal_backend_replay(&mut algo, &bridged);
+        if !bridged.has_native_rules() && !algo.native_nominal_backend_replay.is_empty() {
+            install_native_nominal_backend_replay(&mut algo, &bridged);
+        }
+        debug_assert!(
+            !bridged.has_native_rules() || algo.native_nominal_backend_replay.is_empty(),
+            "native-rule bridge must never install backend replay entries"
+        );
         std::sync::Arc::clone(&algo.native_nominal_backend_replay)
     });
     // KM_BRIDGE_COW_CONFIRM=1 (opt-in): re-run poison-deferred probes under
@@ -24509,12 +25082,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 && algo.conf_direct_rule_preprocessing
                 && algo.conf_cache_oriented_or_ordering
         };
+    if !leaf_reuse {
+        prebuilt_detached_leaf = None;
+    }
     let mut initial_leaf_counts = RetainedLeafCounts::default();
-    if prebuilt_leaf.is_some() {
+    if prebuilt_leaf.is_some() || prebuilt_detached_leaf.is_some() {
         initial_leaf_counts.builds = 1;
     }
     let leaf_state: std::cell::RefCell<Option<RetainedConsistencyLeaf>> =
         std::cell::RefCell::new(prebuilt_leaf);
+    let detached_leaf_slot: std::cell::RefCell<Option<DetachedConsistencyLeaf>> =
+        std::cell::RefCell::new(prebuilt_detached_leaf);
+    let on_detached_leaf = std::cell::Cell::new(false);
     let leaf_job = std::cell::Cell::new(false);
     let leaf_job_ran = std::cell::Cell::new(false);
     let leaf_disabled = std::cell::Cell::new(false);
@@ -24533,7 +25112,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let leaf_useful = || {
         let counts = leaf_counts.get();
         !leaf_disabled.get()
-            && (counts.fallbacks() < 256 || counts.fallbacks() * 2 <= counts.attempts)
+            && (detached_leaf_slot.borrow().is_some()
+                || counts.fallbacks() < 256
+                || counts.fallbacks() * 2 <= counts.attempts)
     };
     let mut classify_one = |s: usize,
                             algo: &mut CompletionTaskHandleAlgorithm,
@@ -24603,7 +25184,52 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             // consistency base; otherwise it silently repeats the reuse path
             // it is intended to distinguish from a fresh complete probe.
             leaf_job_ran.set(false);
-            if retained_consistency_base && !fresh_env
+            let mut handled_by_detached_leaf = false;
+            if !fresh_env && detached_leaf_slot.borrow().is_some() {
+                if leaf_job.get() {
+                    if !on_detached_leaf.get() {
+                        unwind_live_job_branches(algo, ctx);
+                        let mut slot = detached_leaf_slot.borrow_mut();
+                        let detached = slot.as_mut()?;
+                        swap_detached_graph_state(ctx, &mut detached.state);
+                        on_detached_leaf.set(true);
+                    }
+                    {
+                        let slot = detached_leaf_slot.borrow();
+                        let detached = slot.as_ref()?;
+                        restore_retained_consistency_leaf(
+                            algo,
+                            ctx,
+                            &bridged,
+                            &detached.leaf,
+                            retained_replay_snapshot.as_ref(),
+                        )?;
+                    }
+                    if !retained_consistency_base {
+                        algo.conf_inprocess_cow = true;
+                    }
+                    leaf_job_ran.set(true);
+                    handled_by_detached_leaf = true;
+                } else if on_detached_leaf.get() {
+                    // Park the detached leaf clean at its idle depth before
+                    // swapping back to the resuming base (never drop/rebuild).
+                    unwind_live_job_branches(algo, ctx);
+                    let mut slot = detached_leaf_slot.borrow_mut();
+                    let detached = slot.as_mut()?;
+                    if ctx.process_context().branch_epoch_depth() != detached.leaf.depth + 1 {
+                        return None;
+                    }
+                    ctx.pop_branch_epoch();
+                    ctx.process_context_mut().pop_spine_journal_epoch();
+                    ctx.process_context_mut().push_spine_journal_epoch();
+                    ctx.push_branch_epoch();
+                    swap_detached_graph_state(ctx, &mut detached.state);
+                    on_detached_leaf.set(false);
+                }
+            }
+            if handled_by_detached_leaf {
+                // Detached leaf restored above.
+            } else if retained_consistency_base && !fresh_env
                 && std::env::var_os("KM_BRIDGE_NO_RETAINED_BASE").is_none()
             {
                 // Leaf jobs (docs/HYBRID-CB-HT.md §16) restore the leaf;
@@ -24634,6 +25260,20 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         retained_replay_snapshot.as_ref(),
                         cleared_queue_job.get(),
                     )?;
+                    algo.blocking_base_index = retained_base_blocking_index.clone();
+                    algo.retained_singleton_base = retained_base_singleton_base.clone();
+                    debug_assert!(
+                        algo.blocking_base_index.as_ref().is_none_or(|idx| {
+                            idx.base_node_count <= ctx.process_context().node_count()
+                                && idx.base_hi
+                                    <= ctx
+                                        .processing_data_box()
+                                        .individual_process_node_vector()
+                                        .get_item_max_index()
+                                        .max(0)
+                        }),
+                        "resuming base restored a blocking_base_index larger than the base graph"
+                    );
                 }
             } else if fresh_env {
                 let budget = algo.probe_budget;
@@ -24759,6 +25399,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             if leaf_job.get() && !leaf_job_ran.get() && leaf_round == 0
                 && !leaf_disabled.get() && leaf_state.borrow().is_none()
+                && detached_leaf_slot.borrow().is_none()
                 && leaf_reuse
             {
                 let base_depth = if retained_consistency_base {
@@ -24793,10 +25434,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             break;
             }
             if leaf_job_ran.get() {
-                let leaf_has_decisions = leaf_state
+                let leaf_has_decisions = detached_leaf_slot
                     .borrow()
                     .as_ref()
-                    .is_some_and(|leaf| leaf.decisions > 0);
+                    .map(|detached| detached.leaf.decisions > 0)
+                    .or_else(|| leaf_state.borrow().as_ref().map(|leaf| leaf.decisions > 0))
+                    .unwrap_or(false);
                 if leaf_has_decisions {
                     // A nondeterministic leaf job publishes nothing to the
                     // shared caches (docs/HYBRID-CB-HT.md §16). A deterministic
@@ -26059,6 +26702,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         }
     }
     drop(classify_one);
+    if on_detached_leaf.get() {
+        if let Some(detached) = detached_leaf_slot.borrow_mut().as_mut() {
+            swap_detached_graph_state(&mut ctx, &mut detached.state);
+        }
+        on_detached_leaf.set(false);
+    }
     if progress {
         eprintln!(
             "BRIDGE-SAT-PHASE verify-total: {:.2}s",
@@ -26105,6 +26754,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     drop(classifier);
     if !export_active {
         let _ = leaf_state.borrow_mut().take();
+        let _ = detached_leaf_slot.borrow_mut().take();
         let _ = retained_consistency_databox.take();
         ctx = CalculationAlgorithmContextBase::new();
         algo = CompletionTaskHandleAlgorithm::new();
@@ -31002,6 +31652,7 @@ mod tests {
             role_assertions: Vec::new(),
             negative_role_assertions: Vec::new(),
             unsupported: Vec::new(),
+            rule_domain_individuals: Vec::new(),
         }
     }
 
@@ -34507,6 +35158,7 @@ mod tests {
                 role_assertions,
                 negative_role_assertions: Vec::new(),
                 unsupported: Vec::new(),
+                rule_domain_individuals: Vec::new(),
             },
             ..Default::default()
         };

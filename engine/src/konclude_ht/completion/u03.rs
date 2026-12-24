@@ -1195,8 +1195,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         )
         .unwrap_or(0)
         .max(operands.len());
-        let alternative_order =
-            self.ht_or_branch_alternative_order(concept, &operands, negate, original_operand_count);
+        let alternative_order = self.ht_or_branch_alternative_order_for_node(
+            process_indi,
+            concept,
+            &operands,
+            negate,
+            original_operand_count,
+            calc_alg_context,
+        );
         let first_alt = alternative_order[0];
         let first_sem_branch: Vec<NegLink<ConceptId>> =
             if self.conf_semantic_branching || self.conf_atomic_semantic_branching {
@@ -1421,12 +1427,60 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// the ordinary (non-completion-graph-cached) `0.2` sub-offset are equal
     /// for siblings, so this reproduces the remaining branch-number and
     /// learned-statistics terms exactly.
+    fn ht_or_branch_alternative_order_for_node(
+        &self,
+        process_indi: NodeId,
+        concept: ConceptId,
+        operands: &[NegLink<ConceptId>],
+        negate: bool,
+        original_operand_count: usize,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Vec<usize> {
+        let cached = if self.conf_cache_oriented_or_ordering
+            && !self.consistency_cached_node_labels.is_empty()
+            && process_indi.is_some()
+            && process_indi.index() < calc_alg_context.process_context().node_count()
+        {
+            let indi_id = calc_alg_context
+                .process_context()
+                .node(process_indi)
+                .individual_node_id();
+            self.consistency_cached_node_labels.get(&indi_id)
+        } else {
+            None
+        };
+        self.ht_or_branch_alternative_order_with_cached(
+            concept,
+            operands,
+            negate,
+            original_operand_count,
+            cached,
+        )
+    }
+
     fn ht_or_branch_alternative_order(
         &self,
         concept: ConceptId,
         operands: &[NegLink<ConceptId>],
         negate: bool,
         original_operand_count: usize,
+    ) -> Vec<usize> {
+        self.ht_or_branch_alternative_order_with_cached(
+            concept,
+            operands,
+            negate,
+            original_operand_count,
+            None,
+        )
+    }
+
+    fn ht_or_branch_alternative_order_with_cached(
+        &self,
+        concept: ConceptId,
+        operands: &[NegLink<ConceptId>],
+        negate: bool,
+        original_operand_count: usize,
+        cached_node_labels: Option<&crate::fxhash::FxHashSet<(ConceptId, bool)>>,
     ) -> Vec<usize> {
         let alternative_count = operands.len();
         let mut order: Vec<usize> = (0..alternative_count).collect();
@@ -1438,9 +1492,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         let score = |alternative: usize| {
             let operand = operands[alternative];
+            let effective_neg = operand.negated ^ negate;
+            // Konclude's `disjunctCached` sub-offset: 0.3 vs 0.2 (+0.1 boost)
+            // when the candidate disjunct holds on the same node id in the
+            // completed consistency model (`strategy.rs:737-768`).
+            let cached_bonus = if cached_node_labels
+                .is_some_and(|set| set.contains(&(operand.target, effective_neg)))
+            {
+                0.1
+            } else {
+                0.0
+            };
             let statistics = self
                 .or_branch_learning_stats
-                .get(&(concept, operand.target, operand.negated ^ negate))
+                .get(&(concept, operand.target, effective_neg))
                 .copied()
                 .unwrap_or_default();
             // Konclude's priority strategy normalizes against the original
@@ -1449,7 +1514,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let max_branch_count = original_operand_count.max(1) as f64;
             let branch_number = (alternative + 1) as f64;
             if statistics.expanded == 0 && statistics.clashed == 0 && statistics.satisfiable == 0 {
-                return -branch_number / (10.0 * max_branch_count);
+                return cached_bonus - branch_number / (10.0 * max_branch_count);
             }
 
             let expanded = statistics.expanded as f64;
@@ -1472,7 +1537,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             } else {
                 0.0
             };
-            (satisfiable_factor - clash_factor) / 10.0 + expansion_bonus
+            cached_bonus
+                + (satisfiable_factor - clash_factor) / 10.0
+                + expansion_bonus
                 - branch_number / (100_000.0 * max_branch_count)
         };
         order.sort_by(|left, right| {

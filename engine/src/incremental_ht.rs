@@ -583,6 +583,7 @@ fn bridge_side_fingerprint(input: &TInput) -> Result<Vec<u8>, IncrementalReasoni
         inverse_cardinality_role_separable, nominals, nominal_abox, native_abox,
         card_defs, cardinality_exact_pairs, cardinality_projection_complete,
         chains, transitive, role_domains, role_ranges, data_roles,
+        source_axioms_complete,
         clauses: _, queries: _, source_axioms: _, definers: _,
         direct_projection_source: _, mixed_projection_source: _, bundle_projection_source: _,
         anytime_input: _, anytime_faithful: _,
@@ -613,6 +614,7 @@ fn bridge_side_fingerprint(input: &TInput) -> Result<Vec<u8>, IncrementalReasoni
     field!(chains, !chains.is_empty()); field!(transitive, !transitive.is_empty());
     field!(role_domains, !role_domains.is_empty()); field!(role_ranges, !role_ranges.is_empty());
     field!(data_roles, !data_roles.is_empty());
+    field!(source_axioms_complete, *source_axioms_complete);
     serde_json::to_vec(&side).map_err(|error| IncrementalReasoningError::HtDeferred {
         detail: format!("cannot encode typed bridge fingerprint: {error}"),
     })
@@ -658,6 +660,7 @@ fn positive_source_side_fingerprint(input: &TInput) -> Option<Vec<u8>> {
         // its proof provenance. They are NOT certified by this side key.
         clauses: _, direct_projection_source: _, mixed_projection_source: _,
         bundle_projection_source: _, definers: _, source_axioms: _,
+        source_axioms_complete: _,
         anytime_input: _, anytime_faithful: _,
     } = input;
     if rule_data_roles.is_some() || rule_source_classes.is_some() || rule_source_abox.is_some()
@@ -2098,6 +2101,7 @@ mod typed_tests {
                 individuals: vec![NativeIndividualJson {
                     proxies: vec![2],
                     assertions: vec![0],
+                    rule_non_bindable: false,
                 }],
                 ..NativeAboxJson::default()
             },

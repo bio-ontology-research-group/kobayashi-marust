@@ -984,6 +984,12 @@ pub struct CompletionTaskHandleAlgorithm {
     /// instead, so the completion runs every deterministic rule to its
     /// fixpoint first. Any other branch kind sets `drain_aborted`.
     pub defer_or_branching: bool,
+    /// KM-BRIDGE drain: while set alongside `defer_or_branching`, a
+    /// non-deterministic at-most qualify/merge branch is also recorded in
+    /// `deferred_or_branchings` (parent, descriptor, dependency) so the drain
+    /// completes every deterministic consequence even when the ABox contains
+    /// cardinality restrictions.
+    pub defer_atmost_branching: bool,
     pub deferred_or_branchings: Vec<(NodeId, super::super::process::ConDescId, TrackPointId)>,
     pub drain_aborted: bool,
     /// KM-BRIDGE (Stage 8): OR branch points opened on a node that already
@@ -1129,6 +1135,17 @@ pub struct CompletionTaskHandleAlgorithm {
     /// no intervals are recorded (indices are reused — an interval would be
     /// wrong). Never cleared within a drive: a phantom stays a phantom.
     pub phantom_node_intervals: Vec<(usize, usize)>,
+    /// Compiled DL-safe rules executed lazily over named-individual nodes
+    /// (`completion::native_rules`). Empty on ontologies without native rules.
+    pub native_dl_safe_rules: std::sync::Arc<Vec<super::native_rules::CompiledNativeRule>>,
+    /// Individual tags in `N_I(O)` bindable by DL-safe rule variables.
+    pub native_rule_bindable_tags: std::sync::Arc<Vec<Cint64>>,
+    /// Map from native individual tag to its nominal `ConceptId`.
+    pub native_rule_nominal_concept_by_tag: std::sync::Arc<HashMap<Cint64, ConceptId>>,
+    /// Dirty-check counters for the pre-NonDet deterministic rule pass.
+    pub native_rule_last_det_scan_inserts: u64,
+    pub native_rule_last_det_scan_edges: usize,
+    pub native_rule_last_scan_had_undecided_diff: bool,
 
     // --- variable-binding stats (.h 1504–1513) ---
     pub stat_var_binding_created_count: Cint64,
@@ -1233,6 +1250,13 @@ pub struct CompletionTaskHandleAlgorithm {
     /// carries this map across per-task resets while all completion-graph
     /// state is rebuilt.
     pub or_branch_learning_stats: HashMap<(ConceptId, ConceptId, bool), OrBranchLearningStats>,
+    /// Konclude's `compGraphCachedCalcTask` phase-saving labels: maps each
+    /// live `individual_node_id` from the completed consistency model to the
+    /// `(ConceptId, negated)` literals in its label, feeding `disjunctCached`
+    /// (`+0.1` priority) in `ht_or_branch_alternative_order`. Pure alternative
+    /// reordering; never drops an alternative.
+    pub consistency_cached_node_labels:
+        std::sync::Arc<HashMap<Cint64, crate::fxhash::FxHashSet<(ConceptId, bool)>>>,
     /// Enable Konclude's cache-oriented sibling-task ordering over the
     /// in-process OR alternatives. Kept separate from the statistics map so
     /// routes that have not opted into the representative-task profile retain
@@ -1746,6 +1770,7 @@ impl CompletionTaskHandleAlgorithm {
             first_fork_databox: None,
             first_fork_node: NodeId::NONE,
             defer_or_branching: false,
+            defer_atmost_branching: false,
             deferred_or_branchings: Vec::new(),
             drain_aborted: false,
             or_branch_open_retained_node_count: 0,
@@ -1777,6 +1802,12 @@ impl CompletionTaskHandleAlgorithm {
             pruned_neighbours: Vec::new(),
             singleton_base_prepared: false,
             phantom_node_intervals: Vec::new(),
+            native_dl_safe_rules: std::sync::Arc::new(Vec::new()),
+            native_rule_bindable_tags: std::sync::Arc::new(Vec::new()),
+            native_rule_nominal_concept_by_tag: std::sync::Arc::new(HashMap::default()),
+            native_rule_last_det_scan_inserts: u64::MAX,
+            native_rule_last_det_scan_edges: usize::MAX,
+            native_rule_last_scan_had_undecided_diff: true,
 
             stat_var_binding_created_count: 0,
             stat_var_binding_grounding_count: 0,
@@ -1844,6 +1875,7 @@ impl CompletionTaskHandleAlgorithm {
             or_backtrack_count: 0,
             or_branch_open_count: 0,
             or_branch_learning_stats: HashMap::default(),
+            consistency_cached_node_labels: std::sync::Arc::new(HashMap::default()),
             conf_cache_oriented_or_ordering: false,
             native_nominal_backend_replay: std::sync::Arc::new(HashMap::default()),
             native_selective_neighbour_expansion_declined: false,

@@ -268,6 +268,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 #[cfg(debug_assertions)]
                 if !self.defer_or_branching && !self.completeness_poisoned {
                     self.debug_assert_native_backend_no_phantom_nominals(calc_alg_context);
+                    self.debug_assert_fixpoint_queue_and_self_invariants(calc_alg_context);
                     if !self.native_nominal_backend_replay.is_empty() {
                         self.debug_assert_native_backend_fixpoint_invariants(calc_alg_context);
                     }
@@ -549,6 +550,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         if bp.own_epoch {
             calc_alg_context.pop_branch_epoch();
+            self.native_rule_last_det_scan_inserts = u64::MAX;
+            self.native_rule_last_det_scan_edges = usize::MAX;
         } else {
             // No COW: nodes created since the push belong to REFUTED
             // alternatives and linger in the arena as phantoms — record the
@@ -966,6 +969,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if topmost_own_epoch {
             calc_alg_context.pop_branch_epoch();
             calc_alg_context.push_branch_epoch();
+            self.native_rule_last_det_scan_inserts = u64::MAX;
+            self.native_rule_last_det_scan_edges = usize::MAX;
         } else if !self.singleton_concepts.is_empty() {
             // No COW: the FAILED alternative's created nodes linger as
             // phantoms (see `phantom_node_intervals`) — record them before
@@ -1940,26 +1945,61 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return false;
             }
-            // KM-BRIDGE singleton-concept merge: at candidate fixpoint (no next
-            // individual) run the deterministic value-identity merges; a merge
-            // re-queues work, so re-take. True fixpoint only when the scan is
-            // dry. Scan-at-fixpoint (not insert-hooked) is branch-safe by
-            // construction: it is a pure function of the CURRENT branch state,
-            // so backtracking needs no queue rollback.
-            if indi_proc_node.is_none() && !self.singleton_concepts.is_empty() {
-                // Merges union labels ACROSS nodes — no single "current"
-                // individual; every write into a branch-holding node must
-                // count as cross-node.
-                calc_alg_context.base.current_indi_node = Id::NONE;
-                let merged = self.ht_apply_singleton_merges(calc_alg_context);
-                if calc_alg_context.has_pending_signal() {
-                    return false;
-                }
-                if merged {
-                    indi_proc_node = self.take_next_process_individual(calc_alg_context);
+            // KM-BRIDGE singleton-concept merge & native DL-safe rules: at
+            // candidate fixpoint (no next individual) run value-identity
+            // merges and lazy DL-safe rule firing until neither produces new
+            // work (or a clash/stop is raised). Looping while `indi_proc_node`
+            // remains `NONE` ensures chained role-head rules whose edges carry
+            // no TBox concept trigger still reach full fixpoint.
+            while indi_proc_node.is_none() {
+                let mut fired_any = false;
+                if !self.singleton_concepts.is_empty() {
+                    // Merges union labels ACROSS nodes — no single "current"
+                    // individual; every write into a branch-holding node must
+                    // count as cross-node.
+                    calc_alg_context.base.current_indi_node = Id::NONE;
+                    let merged = self.ht_apply_singleton_merges(calc_alg_context);
                     if calc_alg_context.has_pending_signal() {
                         return false;
                     }
+                    if merged {
+                        fired_any = true;
+                        indi_proc_node = self.take_next_process_individual(calc_alg_context);
+                        if calc_alg_context.has_pending_signal() {
+                            return false;
+                        }
+                        if indi_proc_node.is_some() {
+                            break;
+                        }
+                    }
+                }
+                if !self.native_dl_safe_rules.is_empty() {
+                    let cur_inserts = self.stat_con_des_insertion_count as u64;
+                    let cur_edges = calc_alg_context.process_context().edges().len();
+                    let already_clean = self.or_branch_stack.is_empty()
+                        && cur_inserts == self.native_rule_last_det_scan_inserts
+                        && cur_edges == self.native_rule_last_det_scan_edges
+                        && !self.native_rule_last_scan_had_undecided_diff;
+                    if !already_clean {
+                        calc_alg_context.base.current_indi_node = Id::NONE;
+                        let fired = self.ht_apply_native_dl_safe_rules(true, calc_alg_context);
+                        if calc_alg_context.has_pending_signal() {
+                            return false;
+                        }
+                        if fired {
+                            fired_any = true;
+                            indi_proc_node = self.take_next_process_individual(calc_alg_context);
+                            if calc_alg_context.has_pending_signal() {
+                                return false;
+                            }
+                            if indi_proc_node.is_some() {
+                                break;
+                            }
+                        }
+                    }
+                }
+                if !fired_any {
+                    break;
                 }
             }
         }
@@ -3282,6 +3322,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
 
+        // Deterministic pre-NonDet DL-safe rule pass: fire fully decided rules
+        // over named individuals before opening the first nondeterministic
+        // branch so deterministic rule consequences land in the retained
+        // depth-0 consistency base rather than being re-derived per probe.
+        if indi_proc_node.is_none()
+            && self.or_branch_stack.is_empty()
+            && !self.native_dl_safe_rules.is_empty()
+        {
+            let cur_inserts = self.stat_con_des_insertion_count as u64;
+            let cur_edges = calc_alg_context.process_context().edges().len();
+            if cur_inserts != self.native_rule_last_det_scan_inserts
+                || cur_edges != self.native_rule_last_det_scan_edges
+            {
+                self.native_rule_last_det_scan_inserts = cur_inserts;
+                self.native_rule_last_det_scan_edges = cur_edges;
+                calc_alg_context.base.current_indi_node = Id::NONE;
+                let fired = self.ht_apply_native_dl_safe_rules(false, calc_alg_context);
+                if calc_alg_context.has_pending_signal() {
+                    return NodeId::NONE;
+                }
+                if fired {
+                    return self.take_next_process_individual(calc_alg_context);
+                }
+            }
+        }
+
         // --- Probe 7: distinct value-space sat-checking queue (cpp 2259-2270). LIVE. ---
         if indi_proc_node.is_none() {
             let q = calc_alg_context.get_distinct_value_space_satisfiability_checking_queue(false);
@@ -4054,6 +4120,92 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 "native-nominal completion fabricated temporary phantom nominal individual tag {}",
                 ind.get_individual_id()
             );
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    fn debug_assert_fixpoint_queue_and_self_invariants(
+        &self,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) {
+        let imm_q = calc_alg_context
+            .processing_data_box()
+            .use_indi_imm_process_queue;
+        debug_assert!(
+            imm_q.is_none()
+                || calc_alg_context
+                    .process_context()
+                    .indi_unsorted_proc_queue(imm_q)
+                    .is_empty(),
+            "fixpoint reached with non-empty individual_immediately_processing_queue"
+        );
+        let indi_vec = calc_alg_context
+            .processing_data_box()
+            .individual_process_node_vector();
+        let indi_start = indi_vec.get_item_min_index();
+        let indi_count = indi_vec.get_item_count();
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        for indi_idx in indi_start..indi_count {
+            let node = indi_vec.get_data(indi_idx);
+            if node.is_none() || node.index() >= pc.node_count() {
+                continue;
+            }
+            let n = pc.node(node);
+            if n.has_merged_into_individual_node_id()
+                || n.has_purged_blocked_processing_restriction_flags()
+                || n.use_succ_role_hash.is_none()
+            {
+                continue;
+            }
+            let con_set = n.use_reapply_con_label_set;
+            if con_set.is_none() {
+                continue;
+            }
+            let self_id = n.individual_node_id();
+            let mut has_any_self_edge = false;
+            {
+                let mut it = pc.node_successor_role_iterator(node, self_id);
+                if it.has_next() {
+                    has_any_self_edge = true;
+                }
+            }
+            if !has_any_self_edge {
+                continue;
+            }
+            let mut con_des_it = pc
+                .label_set(con_set)
+                .get_adding_sorted_concept_description_linker();
+            let mut walked = 0usize;
+            while con_des_it.is_some()
+                && con_des_it.index() < pc.con_desc_count()
+                && walked <= pc.con_desc_count()
+            {
+                let des = pc.con_desc(con_des_it);
+                let concept = des.get_concept();
+                if des.is_negated()
+                    && concept.is_some()
+                    && concept.index() < onto.concept_count() as usize
+                    && onto.concept(concept).get_operator_code()
+                        == super::super::model::op::CCSELF
+                {
+                    let role = onto.concept(concept).get_role();
+                    let mut it = pc.node_successor_role_iterator(node, self_id);
+                    while it.has_next() {
+                        let e = it.next(true);
+                        if e.is_some() {
+                            debug_assert!(
+                                pc.edge(e).get_link_role() != role,
+                                "fixpoint reached with negated CCSELF(role={}) on node id={} despite live self-edge",
+                                role.raw,
+                                self_id
+                            );
+                        }
+                    }
+                }
+                con_des_it = des.get_next_concept_descriptor();
+                walked += 1;
+            }
         }
     }
 

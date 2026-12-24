@@ -539,18 +539,32 @@ fn cb_stack(
     cfg: &Config,
     ont: &std::path::Path,
     clauses_path: &std::path::Path,
+    absorbed_clauses: &std::path::Path,
     engine_clauses: &std::path::Path,
     named: &HashSet<String>,
     engine_threads: race::ThreadBudget,
     allow_plain_ofn_probe: bool,
+    suppress_ieee_thresholds: bool,
 ) -> Result<EngineOut, OrchestrateError> {
     if allow_plain_ofn_probe && cfg.absorb_portfolio && cfg.absorb_on {
         if cfg.tab_race {
             return race::race_cb_vs_tableau(cfg, clauses_path, named, || {
-                race::race_absorbed_plain(cfg, ont, clauses_path, &engine_threads)
+                race::race_absorbed_plain_with_ieee(
+                    cfg,
+                    ont,
+                    absorbed_clauses,
+                    &engine_threads,
+                    suppress_ieee_thresholds,
+                )
             });
         }
-        return race::race_absorbed_plain(cfg, ont, clauses_path, &engine_threads);
+        return race::race_absorbed_plain_with_ieee(
+            cfg,
+            ont,
+            absorbed_clauses,
+            &engine_threads,
+            suppress_ieee_thresholds,
+        );
     }
     if cfg.tab_race {
         return race::race_cb_vs_tableau(cfg, clauses_path, named, || {
@@ -820,6 +834,183 @@ fn nominal_cb_clause_input_or_keep(
             Ok(None)
         }
     }
+}
+
+/// Maximum prepared source size (bytes) for which the orchestrator builds a
+/// base (non-threshold) CB clause fallback file when `ieee_thresholds` rewrote
+/// a small number of IEEE-754 facet intervals (`<= CB_BASE_MAX_INTERVALS`).
+/// Keeping this cap at 512 KiB ensures the lazy `ofn` re-parse stays
+/// sub-second (a few milliseconds on compact expressive DL ontologies) and
+/// never adds a multi-second frontend pass on multi-megabyte ontologies whose
+/// CB fallback runs after an HT defer. Pure CB routes already skip threshold
+/// rewriting during the first frontend pass regardless of source size.
+const CB_BASE_IEEE_MAX_SOURCE_BYTES: u64 = 512 << 10;
+
+/// Shared eligibility gate for building a negation-free base cell-partition CB
+/// fallback clause file when the frontend applied monotone IEEE-754 thresholds
+/// (`1..=CB_BASE_MAX_INTERVALS`) for an HT/hybrid route.
+fn cb_base_ieee_eligible(meta: &frontend_run::Meta) -> bool {
+    meta.ieee_thresholds_intervals > 0
+        && meta.ieee_thresholds_intervals
+            <= crate::frontend::datatypes::ieee_thresholds::CB_BASE_MAX_INTERVALS
+        && meta.profile.source.file_bytes <= CB_BASE_IEEE_MAX_SOURCE_BYTES
+        && std::env::var_os("KM_NO_IEEE_THRESHOLDS").is_none()
+        && std::env::var_os("KM_FORCE_IEEE_THRESHOLDS").is_none()
+        && !meta.profile.inert_role_abox_probe_candidate
+        && meta.separable_abox_export.is_none()
+}
+
+/// When the frontend rewrote `1..=CB_BASE_MAX_INTERVALS` IEEE-754 facet
+/// intervals into monotone upper thresholds (`T_a ⊓ ¬T_b`) for an HT/hybrid
+/// route, and execution runs the atomic CB mechanism on the main thread, build
+/// a temporary clause file using the negation-free base cell-partition encoding.
+///
+/// Always returns `None` (zero work) when `ieee_thresholds` did not activate,
+/// when the interval count exceeds `CB_BASE_MAX_INTERVALS` (where base cell
+/// partitioning would explode), or when the user forced or disabled thresholds
+/// explicitly. Must be called on the main thread.
+fn cb_base_clauses_if_ieee_thresholds(
+    ont: &Path,
+    meta: &frontend_run::Meta,
+) -> Option<tmpfile::TempPath> {
+    if !cb_base_ieee_eligible(meta) {
+        return None;
+    }
+    let trusted = is_trusted_rewrite(ont);
+    let prepared = input::prepare_for_reasoning(ont).ok()?;
+    let trusted = trusted && prepared.path() == ont;
+    let source_path = prepared.path();
+    let source_bytes = std::fs::metadata(source_path).ok()?.len();
+    if source_bytes > CB_BASE_IEEE_MAX_SOURCE_BYTES {
+        return None;
+    }
+    let text = std::fs::read_to_string(source_path).ok()?;
+    let result = {
+        let _guard = crate::routing::EnvironmentGuard::capture();
+        let parse_base = || {
+            crate::frontend::datatypes::ieee_thresholds::with_ieee_thresholds_disabled(|| {
+                crate::frontend::ofn_to_clauses_for_classifier_pass(&text, false)
+            })
+        };
+        if trusted {
+            crate::frontend::with_trusted_rewrite(parse_base)
+        } else {
+            parse_base()
+        }
+    }
+    .ok()?;
+    // Fail closed to the existing threshold clauses if any public symbol or
+    // metadata contract differs between passes.
+    if result.clauses.is_empty()
+        || result.ieee_thresholds_intervals != 0
+        || result.iri_map != meta.iri_map
+        || result.named != meta.named
+        || result.declared != meta.declared
+        || result.abox_inconsistent != meta.abox_inconsistent
+        || result.asserted_classes != meta.asserted_classes
+        || result.uncarried_data_assertions != meta.uncarried_data_assertions
+        || result.dropped_source_axioms != meta.dropped_source_axioms
+        || result.route_approximations != meta.route_approximations
+        || result.one_sorted_data_successors != meta.one_sorted_data_successors
+    {
+        return None;
+    }
+    let input = crate::json_io::JInput {
+        clauses: result.clauses,
+        cb_typed_source: None,
+        rbox: result.rbox,
+        cardinalities: result.cardinalities,
+        definers: result.definers,
+        source_axioms: result.source_axioms,
+        source_axioms_complete: result.source_axioms_complete,
+        nominal_abox: result.nominal_abox,
+        rules: result.rules,
+        data_roles: result.data_roles,
+        cbalg_source: result.cbalg_source,
+    };
+    let out = tmpfile::TempPath::new(".cb_base.clauses.json");
+    let file = File::create(out.path()).ok()?;
+    let mut writer = std::io::BufWriter::with_capacity(1 << 20, file);
+    crate::json_io::write_jinput_json(&mut writer, &input).ok()?;
+    writer.flush().ok()?;
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!(
+            "KM_TIMING CB base IEEE clause fallback built (intervals={}, clauses={})",
+            meta.ieee_thresholds_intervals,
+            input.clauses.len()
+        );
+    }
+    Some(out)
+}
+
+/// Thread-safe, cancellable subprocess variant of
+/// [`cb_base_clauses_if_ieee_thresholds`] called lazily ONLY when a CB arm
+/// actually starts (after `HT-first` defers or declines), so schedules solved
+/// by HT/bridge without starting CB pay zero re-parse overhead and parent
+/// process environment variables are never mutated from a worker thread.
+fn cb_base_clauses_via_ofn_if_ieee_thresholds(
+    cfg: &Config,
+    ont: &Path,
+    meta: &frontend_run::Meta,
+) -> Option<tmpfile::TempPath> {
+    if !cb_base_ieee_eligible(meta) {
+        return None;
+    }
+    let trusted = is_trusted_rewrite(ont);
+    let prepared = input::prepare_for_reasoning(ont).ok()?;
+    let trusted = trusted && prepared.path() == ont;
+    let source_path = prepared.path();
+    let source_bytes = std::fs::metadata(source_path).ok()?.len();
+    if source_bytes > CB_BASE_IEEE_MAX_SOURCE_BYTES {
+        return None;
+    }
+    let clauses = tmpfile::TempPath::new(".cb_base.clauses.json");
+    let meta_tmp = tmpfile::TempPath::new(".cb_base.meta.json");
+    let (ofn_prog, ofn_pre) = cfg.ofn_cmd();
+    let mut command = std::process::Command::new(&ofn_prog);
+    command
+        .args(&ofn_pre)
+        .arg(source_path)
+        .arg("--meta")
+        .arg(meta_tmp.path())
+        .stdin(std::process::Stdio::null())
+        .stdout(File::create(clauses.path()).ok()?)
+        .stderr(std::process::Stdio::null())
+        .env(crate::frontend::CLASSIFIER_EXTENDED_ATOMIC_ABOX_ENV, "1")
+        .env("KM_NO_IEEE_THRESHOLDS", "1");
+    if trusted {
+        command.env(TRUSTED_REWRITE_ENV, source_path);
+    } else {
+        command.env_remove(TRUSTED_REWRITE_ENV);
+    }
+    crate::frontend::synthetic::attach_to_command(&mut command);
+    let status = engine_run::status_cancellable(&mut command)?;
+    if status.code() != Some(0) {
+        return None;
+    }
+    let meta_bytes = std::fs::read(meta_tmp.path()).ok()?;
+    let base_meta: frontend_run::Meta = serde_json::from_slice(&meta_bytes).ok()?;
+    if std::fs::metadata(clauses.path()).ok()?.len() == 0
+        || base_meta.ieee_thresholds_intervals != 0
+        || base_meta.iri_map != meta.iri_map
+        || base_meta.named != meta.named
+        || base_meta.declared != meta.declared
+        || base_meta.abox_inconsistent != meta.abox_inconsistent
+        || base_meta.asserted_classes != meta.asserted_classes
+        || base_meta.uncarried_data_assertions != meta.uncarried_data_assertions
+        || base_meta.dropped_source_axioms != meta.dropped_source_axioms
+        || base_meta.route_approximations != meta.route_approximations
+        || base_meta.one_sorted_data_successors != meta.one_sorted_data_successors
+    {
+        return None;
+    }
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!(
+            "KM_TIMING CB base IEEE clause fallback built lazily (intervals={})",
+            meta.ieee_thresholds_intervals
+        );
+    }
+    Some(clauses)
 }
 
 /// Run a CB arm on its nominal clause input (`nominal_cb_clause_input`), made
@@ -1101,6 +1292,7 @@ pub(crate) fn bounded_bridge_first_scheduled(
 /// answer or an honest out-of-fragment/error result, never a fallback answer.
 fn run_atomic_mechanism(
     cfg: &Config,
+    ont: &Path,
     clauses_path: &Path,
     elc_input_path: &Path,
     named: &HashSet<String>,
@@ -1134,9 +1326,11 @@ fn run_atomic_mechanism(
         }
         Mechanism::Cb => {
             drop(cached_input.take());
+            let base_ieee = cb_base_clauses_if_ieee_thresholds(ont, meta);
+            let cb_source = base_ieee.as_ref().map_or(clauses_path, |copy| copy.path());
             // The nominal CB input copy (`nominal_cb_clause_input`): the
             // atomic CB worker reads only the clauses.
-            with_nominal_cb_input(clauses_path, meta, &|path| run_atomic_cb(cfg, path)).map(Some)
+            with_nominal_cb_input(cb_source, meta, &|path| run_atomic_cb(cfg, path)).map(Some)
         }
         // Bridge-only worker inside a bounded speculative attempt. Identify it
         // by its bridge-only specialist selection rather than by the route
@@ -3450,7 +3644,8 @@ fn classify_with_evidence_inner(
         // the rules worker and any certificate checker see the exact source
         // axioms unchanged.
         let skip_idle_rewrites = crate::tableau::ht_lean_certification_requested()
-            || rules_route_first_requested(|key| std::env::var_os(key));
+            || rules_route_first_requested(|key| std::env::var_os(key))
+            || std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some();
         // Unconstrained `rdfs:Literal`-only data properties (`existence_only`)
         // and positive-only object properties (`idle_object_properties`) run
         // in memory before `idle_rules`, removing inert data/object roles
@@ -3981,6 +4176,10 @@ fn classify_after_source_rewrites(
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
     timing_mark("second source check done");
+    // Capture whether the caller explicitly disabled DL-safe rules BEFORE any
+    // in-process frontend parse (`run_ofn_in_process` calls `route.apply_environment()`,
+    // which sets `KM_NO_HT_RULES=1` for `Route::HtBridge`).
+    let user_no_ht_rules = std::env::var_os("KM_NO_HT_RULES").is_some();
     let automatic_requested = std::env::var("KM_ROUTE")
         .map(|route| route == crate::routing::Route::Auto.as_str())
         .unwrap_or(false);
@@ -4104,6 +4303,7 @@ fn classify_after_source_rewrites(
     if automatic_requested
         && !reference_force_enabled()
         && !crate::tableau::ht_lean_certification_requested()
+        && std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_none()
     {
         let candidate = data_source::automatic_candidate(ont)?;
         // A rule ontology under a certificate request takes the certified
@@ -5472,6 +5672,43 @@ fn classify_after_source_rewrites(
     // The rule-aware classification ran past its budget: classify the
     // rule-free ontology first, then let the rule worker confirm the rest.
     let mut deferred_rule_taxonomy = false;
+    // Explicit native-bridge rule execution (`KM_NATIVE_BRIDGE_RULES=1`,
+    // `KM_ROUTE=ht_bridge`, or manual `KM_HT_ONLY=bridge`). Handled outside
+    // `if cfg.ht_rules` because `Route::HtBridge`'s bundle sets
+    // `KM_NO_HT_RULES=1` to suppress the legacy `rules_consistency` precheck;
+    // respect only a caller-supplied `KM_NO_HT_RULES` (`user_no_ht_rules`).
+    let explicit_native_bridge_rules = !reference_force_enabled()
+        && !user_no_ht_rules
+        && (std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
+            || selected_route == crate::routing::Route::HtBridge
+            || (selected_route == crate::routing::Route::Manual
+                && std::env::var("KM_HT_ONLY").as_deref() == Ok("bridge")));
+    if explicit_native_bridge_rules
+        && meta.profile.source.rule_axioms > 0
+        && !crate::tableau::ht_lean_certification_requested()
+        && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none()
+    {
+        match try_native_bridge_for_rules(
+            ont,
+            clauses_path.path(),
+            &meta,
+            retain_grouped_output,
+            timing,
+            t_start,
+        )? {
+            NativeBridgeRulesOutcome::Answered(evidence) => return Ok(evidence),
+            NativeBridgeRulesOutcome::NoExecutableRules => {}
+            NativeBridgeRulesOutcome::Declined(reason) => {
+                if std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
+                    || selected_route == crate::routing::Route::HtBridge
+                {
+                    return Err(OrchestrateError::OutOfFragment(format!(
+                        "native HT bridge declined the DL-safe rule input: {reason}"
+                    )));
+                }
+            }
+        }
+    }
     if cfg.ht_rules && !reference_force_enabled() {
         // Rule conclusions about named individuals reach class queries only
         // through a nominal or the universal role. Then the worker classifies
@@ -5496,7 +5733,11 @@ fn classify_after_source_rewrites(
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| v.is_finite() && *v >= 0.0)
             .unwrap_or(10.0);
-        let mut verdict = rules_consistency(
+        let native_rules_fallback_allowed = !crate::tableau::ht_lean_certification_requested()
+            && !rules_route_first_requested(|key| std::env::var_os(key))
+            && std::env::var_os("KM_RULES_INERT_CERT").is_none()
+            && std::env::var_os("KM_NO_NATIVE_BRIDGE_RULES").is_none();
+        let mut verdict = match rules_consistency(
             cfg,
             clauses_path.path(),
             &meta,
@@ -5506,8 +5747,36 @@ fn classify_after_source_rewrites(
                 budget: Some(std::time::Duration::from_secs_f64(budget)),
                 known: None,
             },
-        )?;
+        ) {
+            Ok(v) => v,
+            Err(err @ OrchestrateError::OutOfFragment(_)) if native_rules_fallback_allowed => {
+                if let NativeBridgeRulesOutcome::Answered(evidence) = try_native_bridge_for_rules(
+                    ont,
+                    clauses_path.path(),
+                    &meta,
+                    retain_grouped_output,
+                    timing,
+                    t_start,
+                )? {
+                    return Ok(evidence);
+                }
+                return Err(err);
+            }
+            Err(err) => return Err(err),
+        };
         if verdict.as_ref().is_some_and(|v| v.timed_out) {
+            if native_rules_fallback_allowed {
+                if let NativeBridgeRulesOutcome::Answered(evidence) = try_native_bridge_for_rules(
+                    ont,
+                    clauses_path.path(),
+                    &meta,
+                    retain_grouped_output,
+                    timing,
+                    t_start,
+                )? {
+                    return Ok(evidence);
+                }
+            }
             deferred_rule_taxonomy = true;
             verdict = rules_consistency(cfg, clauses_path.path(), &meta, false, RuleTaxonomyRequest::default())?;
         }
@@ -5672,6 +5941,7 @@ fn classify_after_source_rewrites(
             .unwrap_or_else(|| {
                 run_atomic_mechanism(
                     cfg,
+                    ont,
                     clauses_path.path(),
                     elc_input_path,
                     &named_set,
@@ -5683,6 +5953,7 @@ fn classify_after_source_rewrites(
     } else {
         run_atomic_mechanism(
             cfg,
+            ont,
             clauses_path.path(),
             elc_input_path,
             &named_set,
@@ -5870,17 +6141,26 @@ fn classify_after_source_rewrites(
                     out = handle_elc_result(cfg, res, clauses_path.path())?;
                 }
             }
-            // Nominal mode: the CB engine reads a copy of the clause set with
-            // the inert object sorts released and the universal definers
-            // eliminated (same named answers; see `nominal_cb_clause_input`).
-            // The copy is made by each CB arm when it starts, so a schedule
-            // that answers without the CB engine (the sequential bridge of a
-            // large typed ABox) never pays for it. HT workers keep
-            // `clauses_path`; the EL certificate racer gets the copy only when
-            // it does not run.
-            let cb_input = |run: &dyn Fn(&Path) -> Result<EngineOut, OrchestrateError>| {
-                with_nominal_cb_input(clauses_path.path(), &meta, run)
-            };
+            // Nominal mode + small-interval IEEE CB fallback: the CB engine
+            // reads a copy of the clause set with the negation-free base cell
+            // encoding (when `ieee_thresholds` rewrote `1..=CB_BASE_MAX_INTERVALS`
+            // intervals for the HT/hybrid route) and with the inert object sorts
+            // released and universal definers eliminated (same named answers;
+            // see `nominal_cb_clause_input`). Both copies are built lazily ONLY
+            // when a CB arm actually starts, so schedules answered by HT/bridge
+            // never pay for them. HT workers keep `clauses_path`; the EL
+            // certificate racer gets the un-released CB base copy when it runs.
+            let cb_input =
+                |run: &dyn Fn(&Path, &Path, bool) -> Result<EngineOut, OrchestrateError>| {
+                    let cb_base_ieee = cb_base_clauses_via_ofn_if_ieee_thresholds(cfg, ont, &meta);
+                    let cb_base_path = cb_base_ieee
+                        .as_ref()
+                        .map_or(clauses_path.path(), |copy| copy.path());
+                    let suppress_ieee = cb_base_ieee.is_some();
+                    with_nominal_cb_input(cb_base_path, &meta, &|path| {
+                        run(cb_base_path, path, suppress_ieee)
+                    })
+                };
             // In-process CB engine fast path for SMALL NON-EL HORN ontologies: run
             // the trusted CB engine as a library call and, when it finishes, skip
             // the fork/race entirely. Eligible when the ont is small (same file
@@ -5943,9 +6223,15 @@ fn classify_after_source_rewrites(
                             &named_set,
                             ht_mode,
                             |budget| {
-                                cb_input(&|path| {
-                                    let path = if cfg.elc { clauses_path.path() } else { path };
-                                    race::race_adaptive_vs_elc(cfg, ont, path, budget.clone())
+                                cb_input(&|cb_base_path, path, suppress_ieee| {
+                                    let path = if cfg.elc { cb_base_path } else { path };
+                                    race::race_adaptive_vs_elc_with_ieee(
+                                        cfg,
+                                        ont,
+                                        path,
+                                        budget.clone(),
+                                        suppress_ieee,
+                                    )
                                 })
                             },
                         )?
@@ -5954,9 +6240,15 @@ fn classify_after_source_rewrites(
                         // are sound+complete so the first finisher wins. Reserve a core
                         // (only when KM_THREADS is unset) for the certificate racer.
                         let th = race::elc_portfolio_threads(cfg);
-                        cb_input(&|path| {
-                            let path = if cfg.elc { clauses_path.path() } else { path };
-                            race::race_adaptive_vs_elc(cfg, ont, path, race::ThreadBudget::ready(th))
+                        cb_input(&|cb_base_path, path, suppress_ieee| {
+                            let path = if cfg.elc { cb_base_path } else { path };
+                            race::race_adaptive_vs_elc_with_ieee(
+                                cfg,
+                                ont,
+                                path,
+                                race::ThreadBudget::ready(th),
+                                suppress_ieee,
+                            )
                         })?
                     } else if cfg.ht_race {
                         // race the whole CB stack against the KM_HT hypertableau.
@@ -5971,30 +6263,34 @@ fn classify_after_source_rewrites(
                             &named_set,
                             ht_mode,
                             |budget| {
-                                cb_input(&|path| {
+                                cb_input(&|cb_base_path, path, suppress_ieee| {
                                     cb_stack(
                                         cfg,
                                         ont,
                                         clauses_path.path(),
+                                        cb_base_path,
                                         path,
                                         &named_set,
                                         budget.clone(),
                                         allow_plain_ofn_probe,
+                                        suppress_ieee,
                                     )
                                 })
                             },
                         )?
                     } else {
                         let allow_plain_ofn_probe = !meta.profile.inert_role_abox_probe_candidate;
-                        cb_input(&|path| {
+                        cb_input(&|cb_base_path, path, suppress_ieee| {
                             cb_stack(
                                 cfg,
                                 ont,
                                 clauses_path.path(),
+                                cb_base_path,
                                 path,
                                 &named_set,
                                 race::ThreadBudget::ready(cfg.threads),
                                 allow_plain_ofn_probe,
+                                suppress_ieee,
                             )
                         })?
                     }
@@ -7437,6 +7733,300 @@ fn write_rules_inert_certificate(
         }
     }
     Ok(())
+}
+
+enum NativeBridgeRulesOutcome {
+    Answered(ClassificationEvidence),
+    NoExecutableRules,
+    Declined(String),
+}
+
+/// Run the native `konclude_ht` completion bridge with lazy/semi-naive DL-safe
+/// rule execution. When the outer frontend pass did not emit `source_axioms`
+/// (e.g. `route=ht_rules` without `KM_TRIGGER_ABSORB`), re-parses `ont` once
+/// in-process with `KM_TRIGGER_ABSORB=1 KM_ABSORB=0 KM_NOMINALS=1
+/// KM_KEEP_CHAIN_AXIOMS=1` so `konclude_ht::bridge` receives the exact source
+/// TBox + typed ABox + DL-safe rules. Fails closed on any unsupported axiom.
+fn try_native_bridge_for_rules(
+    ont: &Path,
+    clauses_path: &Path,
+    meta: &frontend_run::Meta,
+    retain_grouped_output: bool,
+    timing: bool,
+    t_start: std::time::Instant,
+) -> Result<NativeBridgeRulesOutcome, OrchestrateError> {
+    if meta.profile.source.rule_axioms == 0 {
+        return Ok(NativeBridgeRulesOutcome::NoExecutableRules);
+    }
+    if meta.profile.source.unsupported_rule_axioms > 0
+        || meta.one_sorted_data_successors
+        || meta.uncarried_data_assertions > 0
+    {
+        return Ok(NativeBridgeRulesOutcome::Declined(
+            "unsupported rule axioms, one-sorted data successors, or uncarried data assertions"
+                .into(),
+        ));
+    }
+    // Only reuse the outer frontend payload when it was produced under the exact
+    // native-bridge frontend environment (trigger-absorb with complete
+    // `source_axioms`, `KM_ABSORB=0`, `KM_NOMINALS=1`, `KM_KEEP_CHAIN_AXIOMS=1`,
+    // and rules enabled) and materialized on disk. Never read `clauses_path`
+    // unconditionally (in-process routes such as `KM_ROUTE=ht_bridge` do not
+    // materialize `clauses_path` to disk) and never skip re-parsing based on
+    // `tbox_axioms == 0`: complex `ObjectPropertyDomain`/`ObjectPropertyRange`,
+    // `ObjectInverseOf` domain/range, `DataPropertyDomain`, `DataPropertyRange`,
+    // and other non-TBox-counted axioms still desugar into `ontology.tbox()`
+    // and thus into `source_axioms`.
+    let outer_env_ready = std::env::var_os("KM_TRIGGER_ABSORB").is_some()
+        && std::env::var("KM_ABSORB").as_deref() == Ok("0")
+        && std::env::var_os("KM_NOMINALS").is_some()
+        && std::env::var_os("KM_KEEP_CHAIN_AXIOMS").is_some()
+        && std::env::var_os("KM_NO_HT_RULES").is_none();
+    let mut input_opt: Option<crate::json_io::JInput> = if outer_env_ready && clauses_path.exists() {
+        let bytes = std::fs::read(clauses_path)?;
+        let parsed: crate::json_io::JInput = serde_json::from_slice(&bytes)?;
+        if parsed.source_axioms_complete && !parsed.rules.is_empty() {
+            Some(parsed)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+    let mut owned_meta: Option<frontend_run::Meta> = None;
+    let out = {
+        let _guard = crate::routing::EnvironmentGuard::capture();
+        std::env::set_var("KM_ROUTE", "manual");
+        std::env::set_var("KM_MECHANISM", "ht");
+        std::env::set_var("KM_HT_ONLY", "bridge");
+        std::env::set_var("KM_TRIGGER_ABSORB", "1");
+        std::env::set_var("KM_ABSORB", "0");
+        std::env::set_var("KM_NOMINALS", "1");
+        std::env::set_var("KM_KEEP_CHAIN_AXIOMS", "1");
+        std::env::remove_var("KM_NO_HT_RULES");
+        if std::env::var_os("KM_BRIDGE_PROBE_BUDGET_S").is_none() {
+            std::env::set_var("KM_BRIDGE_PROBE_BUDGET_S", "180");
+        }
+        if export_active {
+            std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+        }
+        let input = if let Some(ready) = input_opt.take() {
+            ready
+        } else {
+            let text = std::fs::read_to_string(ont)?;
+            let parse = || crate::frontend::ofn_to_clauses_for_classifier_pass(&text, false);
+            let parsed = if is_trusted_rewrite(ont) {
+                crate::frontend::with_trusted_rewrite(parse)
+            } else {
+                parse()
+            };
+            let mut result = match parsed {
+                Ok(r) => r,
+                Err(e) => {
+                    if timing {
+                        eprintln!("KM_TIMING native-bridge-rules frontend declined: {}", e.0);
+                    }
+                    return Ok(NativeBridgeRulesOutcome::Declined(e.0));
+                }
+            };
+            assert!(
+                result.source_axioms_complete,
+                "native-bridge-rules re-parse under KM_TRIGGER_ABSORB=1 must produce complete source_axioms"
+            );
+            assert_eq!(
+                (
+                    result.profile.source.logical_axioms,
+                    result.profile.source.tbox_axioms,
+                    result.profile.source.rbox_axioms,
+                    result.profile.source.abox_axioms,
+                    result.profile.source.rule_axioms,
+                ),
+                (
+                    meta.profile.source.logical_axioms,
+                    meta.profile.source.tbox_axioms,
+                    meta.profile.source.rbox_axioms,
+                    meta.profile.source.abox_axioms,
+                    meta.profile.source.rule_axioms,
+                ),
+                "native-bridge-rules re-parse must preserve exact source axiom-count parity with the outer frontend pass"
+            );
+            if result.one_sorted_data_successors || result.uncarried_data_assertions > 0 {
+                return Ok(NativeBridgeRulesOutcome::Declined(
+                    "re-parsed native bridge input had one-sorted data successors or uncarried data assertions".into(),
+                ));
+            }
+            let non_abox_dropped = result.dropped_source_axioms.keys().any(|k| {
+                !matches!(
+                    k.as_str(),
+                    "ClassAssertion"
+                        | "ObjectPropertyAssertion"
+                        | "SameIndividual"
+                        | "DifferentIndividuals"
+                        | "NegativeObjectPropertyAssertion"
+                        | "ABox assertion"
+                )
+            });
+            if non_abox_dropped {
+                return Ok(NativeBridgeRulesOutcome::Declined(
+                    "re-parsed native bridge input had non-ABox dropped source axioms".into(),
+                ));
+            }
+            if result.rules.is_empty() {
+                let all_rules_lowered = result.profile.source.unsupported_rule_axioms == 0
+                    && !result.dropped_source_axioms.contains_key("DLSafeRule")
+                    && !result.abox_inconsistent
+                    && result.profile.normalized_unary_rules
+                        + result.profile.normalized_constant_data_rules
+                        + result.profile.vacuous_named_domain_rules
+                        + result.profile.isolated_named_domain_rules
+                        >= result.profile.source.rule_axioms;
+                if !all_rules_lowered {
+                    return Ok(NativeBridgeRulesOutcome::NoExecutableRules);
+                }
+                // All source rules were exact-lowered into the TBox/ABox of this
+                // pass, so only the raw `source.rule_axioms` marker in
+                // `nominal_abox.unsupported` remains; strip it if no other
+                // ABox omission exists so `run_ht_bridge_in_process` can classify
+                // the lowered ontology directly (e.g. under `KM_ROUTE=ht_bridge`).
+                result.nominal_abox.unsupported.retain(|reason| {
+                    !reason.ends_with(crate::frontend::RULES_ABOX_UNSUPPORTED_SUFFIX)
+                });
+                result.nominal_abox.complete = result.nominal_abox.unsupported.is_empty();
+            }
+            let fresh_meta = frontend_run::Meta {
+                iri_map: result.iri_map,
+                named: result.named,
+                declared: result.declared,
+                el_rbox_safe: result.el_rbox_safe,
+                abox_inconsistent: result.abox_inconsistent,
+                asserted_classes: result.asserted_classes,
+                profile: result.profile,
+                route: result.route,
+                uncarried_data_assertions: result.uncarried_data_assertions,
+                dropped_source_axioms: result.dropped_source_axioms,
+                route_approximations: result.route_approximations,
+                one_sorted_data_successors: result.one_sorted_data_successors,
+                ieee_thresholds_intervals: result.ieee_thresholds_intervals,
+                rbox: Vec::new(),
+                data_roles: Vec::new(),
+                nominal_abox: crate::json_io::NominalAboxMeta::default(),
+                separable_abox_export: result.separable_abox_export,
+                synthetic: result.synthetic,
+                synthetic_classes: result.synthetic_classes,
+                ground_private_classes: result.ground_private_classes,
+                synthetic_individuals: result.synthetic_individuals,
+                synthetic_roles: result.synthetic_roles,
+            };
+            owned_meta = Some(fresh_meta);
+            crate::json_io::JInput {
+                clauses: result.clauses,
+                cb_typed_source: None,
+                rbox: result.rbox,
+                cardinalities: result.cardinalities,
+                definers: result.definers,
+                source_axioms: result.source_axioms,
+                source_axioms_complete: result.source_axioms_complete,
+                nominal_abox: result.nominal_abox,
+                rules: result.rules,
+                data_roles: result.data_roles,
+                cbalg_source: result.cbalg_source,
+            }
+        };
+        assert!(
+            input.source_axioms_complete,
+            "native-bridge-rules input must carry complete source_axioms (never synthetic dummy axioms)"
+        );
+        let active_meta = owned_meta.as_ref().unwrap_or(meta);
+        let named_set: HashSet<String> = active_meta.named.iter().cloned().collect();
+        match race::run_ht_bridge_in_process(input, &named_set) {
+            Ok(out) => out,
+            Err(OrchestrateError::OutOfFragment(reason)) => {
+                if timing {
+                    eprintln!("KM_TIMING native-bridge-rules declined: {reason}");
+                }
+                return Ok(NativeBridgeRulesOutcome::Declined(reason));
+            }
+            Err(err) => return Err(err),
+        }
+    };
+    if out.dropped != 0 {
+        let reason = format!("worker dropped {} clause(s)", out.dropped);
+        if timing {
+            eprintln!("KM_TIMING native-bridge-rules declined: {reason}");
+        }
+        return Ok(NativeBridgeRulesOutcome::Declined(reason));
+    }
+    let active_meta = owned_meta.as_ref().unwrap_or(meta);
+    // The native bridge certified and carried the complete ABox + nominals +
+    // DL-safe rules (`out.dropped == 0`, `native_nominal_metadata_covered`).
+    // Clear only ABox/nominal items that the frontend recorded as unrepresented
+    // when the outer route lacked `KM_TRIGGER_ABSORB` / `KM_NOMINALS` (and
+    // `DLSafeRule` recorded solely because `Route::HtBridge` pinned
+    // `KM_NO_HT_RULES=1`, when the clean re-parse carried every rule); keep any
+    // non-ABox dropped axiom intact so `finish_classify` still fails closed.
+    let reparsed_rules_clean = owned_meta
+        .as_ref()
+        .is_some_and(|m| !m.dropped_source_axioms.contains_key("DLSafeRule"));
+    DROPPED_SOURCE_DETAIL.with(|detail| {
+        let mut map = detail.borrow_mut();
+        let mut removed = 0u64;
+        for kind in [
+            "ClassAssertion",
+            "ObjectPropertyAssertion",
+            "SameIndividual",
+            "DifferentIndividuals",
+            "NegativeObjectPropertyAssertion",
+            "ABox assertion",
+        ] {
+            if let Some(n) = map.remove(kind) {
+                removed = removed.saturating_add(n);
+            }
+        }
+        if reparsed_rules_clean {
+            if let Some(n) = map.remove("DLSafeRule") {
+                removed = removed.saturating_add(n);
+            }
+        }
+        if removed > 0 {
+            DROPPED_SOURCE_AXIOMS.with(|total| total.set(total.get().saturating_sub(removed)));
+        }
+    });
+    ROUTE_APPROXIMATIONS.with(|approx| {
+        let mut map = approx.borrow_mut();
+        for kind in [
+            "ClassAssertion",
+            "ObjectPropertyAssertion",
+            "SameIndividual",
+            "DifferentIndividuals",
+            "NegativeObjectPropertyAssertion",
+            "ABox assertion",
+            "Nominal",
+        ] {
+            map.remove(kind);
+        }
+    });
+    let evidence =
+        map_engine_out_to_evidence(out, active_meta, retain_grouped_output, true, timing)?;
+    if export_active {
+        if !evidence.classification.consistent {
+            model_export::record_inconsistent();
+        } else {
+            model_export::record_declined(
+                "DL-safe SWRL rules are outside the model export fragment".into(),
+            );
+        }
+    }
+    if timing {
+        eprintln!(
+            "KM_TIMING native-bridge-rules done @ {:.2}s consistent={} subsumptions={} unsatisfiable={}",
+            t_start.elapsed().as_secs_f64(),
+            evidence.classification.consistent,
+            evidence.classification.subsumptions.len(),
+            evidence.classification.unsatisfiable.len(),
+        );
+    }
+    Ok(NativeBridgeRulesOutcome::Answered(evidence))
 }
 
 fn rules_consistency(
@@ -9001,5 +9591,37 @@ Ontology(<http://example.org/a62o1>
             std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none(),
             "KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED leaked out of rule probe"
         );
+    }
+
+    #[test]
+    fn cb_base_ieee_eligible_respects_interval_and_source_size_caps() {
+        let _lock = crate::test_env::write();
+        let _no = crate::test_env::EnvVar::remove("KM_NO_IEEE_THRESHOLDS");
+        let _force = crate::test_env::EnvVar::remove("KM_FORCE_IEEE_THRESHOLDS");
+
+        let mut meta = super::frontend_run::Meta {
+            ieee_thresholds_intervals: 1,
+            ..Default::default()
+        };
+        meta.profile.source.file_bytes = 2_048;
+        assert!(super::cb_base_ieee_eligible(&meta));
+
+        // Zero intervals or more than CB_BASE_MAX_INTERVALS never re-parse.
+        meta.ieee_thresholds_intervals = 0;
+        assert!(!super::cb_base_ieee_eligible(&meta));
+        meta.ieee_thresholds_intervals =
+            crate::frontend::datatypes::ieee_thresholds::CB_BASE_MAX_INTERVALS;
+        assert!(super::cb_base_ieee_eligible(&meta));
+        meta.ieee_thresholds_intervals =
+            crate::frontend::datatypes::ieee_thresholds::CB_BASE_MAX_INTERVALS + 1;
+        assert!(!super::cb_base_ieee_eligible(&meta));
+
+        // Multi-megabyte prepared ontologies (e.g. large BioPortal inputs with
+        // a single float range) must not pay a multi-second `ofn` re-parse.
+        meta.ieee_thresholds_intervals = 1;
+        meta.profile.source.file_bytes = super::CB_BASE_IEEE_MAX_SOURCE_BYTES;
+        assert!(super::cb_base_ieee_eligible(&meta));
+        meta.profile.source.file_bytes = super::CB_BASE_IEEE_MAX_SOURCE_BYTES + 1;
+        assert!(!super::cb_base_ieee_eligible(&meta));
     }
 }
