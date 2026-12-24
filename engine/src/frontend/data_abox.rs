@@ -680,10 +680,10 @@ impl<'a> DataAbox<'a> {
             "EquivalentDataProperties" => {
                 let args = strip_annotations(args);
                 let props: Vec<&str> = args.iter().filter_map(|n| n.as_atom()).collect();
-                for i in 0..props.len() {
-                    for j in (i + 1)..props.len() {
-                        self.supers.entry(props[i]).or_default().push(props[j]);
-                        self.supers.entry(props[j]).or_default().push(props[i]);
+                for k in 0..props.len().saturating_sub(1) {
+                    if props[k] != props[k + 1] {
+                        self.supers.entry(props[k]).or_default().push(props[k + 1]);
+                        self.supers.entry(props[k + 1]).or_default().push(props[k]);
                     }
                 }
                 self.global_omission_unsafe |=
@@ -816,22 +816,36 @@ impl<'a> DataAbox<'a> {
                     }
                 }
                 if all_plain {
-                    for i in 0..roles.len() {
-                        for j in (i + 1)..roles.len() {
-                            self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
-                            self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
+                    for k in 0..roles.len().saturating_sub(1) {
+                        if roles[k].0 != roles[k + 1].0 {
+                            self.osupers.entry(roles[k].0).or_default().push(roles[k + 1].0);
+                            self.osupers.entry(roles[k + 1].0).or_default().push(roles[k].0);
                         }
                     }
                 } else {
-                    for i in 0..roles.len() {
-                        for j in (i + 1)..roles.len() {
-                            if roles[i].1 == roles[j].1 {
-                                self.osupers.entry(roles[i].0).or_default().push(roles[j].0);
-                                self.osupers.entry(roles[j].0).or_default().push(roles[i].0);
-                            } else {
-                                self.inverses.push((roles[i].0, roles[j].0));
-                            }
+                    let mut plain: Vec<&str> = Vec::new();
+                    let mut inv: Vec<&str> = Vec::new();
+                    for &(r, is_inv) in &roles {
+                        if is_inv {
+                            inv.push(r);
+                        } else {
+                            plain.push(r);
                         }
+                    }
+                    for k in 0..plain.len().saturating_sub(1) {
+                        if plain[k] != plain[k + 1] {
+                            self.osupers.entry(plain[k]).or_default().push(plain[k + 1]);
+                            self.osupers.entry(plain[k + 1]).or_default().push(plain[k]);
+                        }
+                    }
+                    for k in 0..inv.len().saturating_sub(1) {
+                        if inv[k] != inv[k + 1] {
+                            self.osupers.entry(inv[k]).or_default().push(inv[k + 1]);
+                            self.osupers.entry(inv[k + 1]).or_default().push(inv[k]);
+                        }
+                    }
+                    if let (Some(&p0), Some(&q0)) = (plain.first(), inv.first()) {
+                        self.inverses.push((p0, q0));
                     }
                     self.global_omission_unsafe = true;
                 }
@@ -1727,24 +1741,39 @@ impl<'a> DataAbox<'a> {
         // OWL 2 §9.3.3 defines DisjointDataProperties over a SET of data
         // property expressions: duplicate operands collapse, so only pairs of
         // strictly distinct resolved property IRIs constrain the model.
-        if !self.disjoint_data.is_empty() {
-            let mut disj_pairs: Vec<(String, String)> = Vec::new();
+        if !self.disjoint_data.is_empty() && !pos_by_ind_lit.is_empty() {
+            // Index each resolved property to the disjoint groups containing it
+            // (linear in total operands; avoids O(N^2) pairwise expansion).
+            let mut prop_groups: HashMap<String, Vec<usize>> = HashMap::default();
+            let mut group_count = 0usize;
             for group in &self.disjoint_data {
-                let unique: std::collections::BTreeSet<String> =
-                    group.iter().map(|&p| resolve(p)).collect();
-                let resolved: Vec<String> = unique.into_iter().collect();
-                for i in 0..resolved.len() {
-                    for j in (i + 1)..resolved.len() {
-                        debug_assert_ne!(resolved[i], resolved[j]);
-                        disj_pairs.push((resolved[i].clone(), resolved[j].clone()));
-                    }
+                let unique: HashSet<String> = group.iter().map(|&p| resolve(p)).collect();
+                if unique.len() < 2 {
+                    continue;
+                }
+                let gid = group_count;
+                group_count += 1;
+                for prop in unique {
+                    prop_groups.entry(prop).or_default().push(gid);
                 }
             }
-            if !disj_pairs.is_empty() {
+            if group_count > 0 {
+                let mut seen_group: Vec<u32> = vec![0; group_count];
+                let mut epoch = 0u32;
                 for sups in pos_by_ind_lit.values() {
-                    for (r1, r2) in &disj_pairs {
-                        if sups.contains(r1) && sups.contains(r2) {
-                            return true;
+                    epoch = epoch.wrapping_add(1);
+                    if epoch == 0 {
+                        seen_group.fill(0);
+                        epoch = 1;
+                    }
+                    for prop in sups {
+                        if let Some(gids) = prop_groups.get(prop) {
+                            for &gid in gids {
+                                if seen_group[gid] == epoch {
+                                    return true;
+                                }
+                                seen_group[gid] = epoch;
+                            }
                         }
                     }
                 }

@@ -473,17 +473,36 @@ impl BottomPrepass {
         if self.names.is_empty() {
             return BottomPrepassResult::default();
         }
+        // Without any clash source (disjointness, explicit bottom, universal
+        // restrictions, functional value clashes, or role domain/range
+        // constraints), the prepass cannot derive any empty class or forced
+        // incompatibility; skip building the O(|V|^2) ancestor closure.
+        let has_clash_source = !self.disjoint.is_empty()
+            || !self.explicit_bottom.is_empty()
+            || !role_constraints.domains.is_empty()
+            || !role_constraints.ranges.is_empty()
+            || self.universals.iter().any(|v| !v.is_empty())
+            || self.direct_values.iter().any(|v| !v.is_empty());
+        if !has_clash_source {
+            return BottomPrepassResult::default();
+        }
         let mut disjoint_partners = vec![Vec::new(); self.names.len()];
         for &(left, right) in &self.disjoint {
             disjoint_partners[left].push(right);
             disjoint_partners[right].push(left);
         }
         self.disjoint_partners = disjoint_partners;
+        // Bound the optional prepass's transitive-closure memory (~128 MiB of
+        // usize indices). On huge equivalence cliques (e.g. EquivalentClasses
+        // over 200k classes) or long chains, aborting this sound-only prepass
+        // preserves exactness and prevents OOM in the frontend.
+        const MAX_CLOSURE_ENTRIES: usize = 16_000_000;
         let n_classes = self.names.len();
         let mut ancestors = vec![Vec::new(); n_classes];
         let mut seen = vec![0u32; n_classes];
         let mut epoch = 0u32;
         let mut stack = Vec::new();
+        let mut total_ancestors = 0usize;
         for start in 0..n_classes {
             epoch = epoch.wrapping_add(1);
             if epoch == 0 {
@@ -495,6 +514,10 @@ impl BottomPrepass {
             let mut closure = Vec::new();
             while let Some(class) = stack.pop() {
                 closure.push(class);
+                total_ancestors += 1;
+                if total_ancestors > MAX_CLOSURE_ENTRIES {
+                    return BottomPrepassResult::default();
+                }
                 for &sup in &self.supers[class] {
                     if seen[sup] != epoch {
                         seen[sup] = epoch;
@@ -507,6 +530,7 @@ impl BottomPrepass {
         }
         let mut ancestor_disjoint = vec![Vec::new(); n_classes];
         let mut self_disjoint = vec![false; n_classes];
+        let mut total_disjoint = 0usize;
         for class in 0..n_classes {
             epoch = epoch.wrapping_add(1);
             if epoch == 0 {
@@ -519,6 +543,10 @@ impl BottomPrepass {
                     if partner != anc && seen[partner] != epoch {
                         seen[partner] = epoch;
                         partners.push(partner);
+                        total_disjoint += 1;
+                        if total_disjoint > MAX_CLOSURE_ENTRIES {
+                            return BottomPrepassResult::default();
+                        }
                     }
                 }
             }

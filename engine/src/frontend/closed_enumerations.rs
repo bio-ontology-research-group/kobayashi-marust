@@ -251,12 +251,22 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
             listed_by.entry(m.as_str()).or_default().insert(e.class.as_str());
         }
     }
+    let mut assertions_by_ind: crate::fxhash::FxHashMap<&str, Vec<&str>> =
+        crate::fxhash::FxHashMap::default();
+    for (class, ind) in &assertions {
+        assertions_by_ind
+            .entry(ind.as_str())
+            .or_default()
+            .push(class.as_str());
+    }
     let mut spans: BTreeMap<usize, (usize, &str)> = BTreeMap::new();
     let mut inequalities: Vec<usize> = Vec::new();
     let mut closed_told_supers: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (class, group_of_class) in &by_class {
         let Some(core) = group_of_class.iter().min_by_key(|e| e.members.len()) else { continue };
-        let member = |individual: &String| core.members.contains(individual);
+        let core_set: crate::fxhash::FxHashSet<&str> =
+            core.members.iter().map(String::as_str).collect();
+        let member = |individual: &String| core_set.contains(individual.as_str());
         let mut extras: BTreeSet<&String> = BTreeSet::new();
         for e in group_of_class {
             extras.extend(e.members.iter().filter(|m| !member(m)));
@@ -273,11 +283,21 @@ pub fn encode_tracked(text: &str) -> Option<ClosedEnumerationsEncoded> {
         let own = |individual: &String| {
             !used.contains(individual)
                 && listed_by.get(individual.as_str()).is_none_or(|classes| classes.len() == 1 && classes.contains(class))
-                && assertions.iter().all(|(c, i)| i != individual || supers.contains(c.as_str()))
+                && assertions_by_ind
+                    .get(individual.as_str())
+                    .is_none_or(|cs| cs.iter().all(|c| supers.contains(c)))
         };
+        let all_contain_core = group_of_class.iter().all(|e| {
+            if std::ptr::eq(*e, *core) {
+                return true;
+            }
+            let e_set: crate::fxhash::FxHashSet<&str> =
+                e.members.iter().map(String::as_str).collect();
+            core.members.iter().all(|m| e_set.contains(m.as_str()))
+        });
         let closed = !class.starts_with(BUILTIN)
             && !used.contains(*class)
-            && group_of_class.iter().all(|e| core.members.iter().all(|m| e.members.contains(m)))
+            && all_contain_core
             && core.members.iter().all(own)
             && extras.iter().all(|extra| own(extra))
             && different.iter().all(|(_, group)| {

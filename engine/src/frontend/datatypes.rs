@@ -4505,6 +4505,30 @@ pub(crate) fn exact_literal_value_equal(left: &str, right: &str) -> Option<bool>
     val_eq(&left, &right)
 }
 
+/// Canonical value key in the exact narrow literal fragment of
+/// [`exact_literal_value_equal`]. Two literals with keys are equal iff their
+/// keys are equal (`Some(true)` / `Some(false)`); `None` when outside the exact
+/// fragment.
+pub(crate) fn exact_literal_value_key(literal: &str) -> Option<String> {
+    let (value, datatype) = parse_literal(literal)?;
+    let builtin = datatype.as_deref().and_then(builtin_datatype_key);
+    let exact = match (&value, builtin) {
+        (Val::Bool(_), Some("boolean")) => true,
+        (Val::Num(number), Some("integer")) if number.is_integer() => true,
+        (Val::Str(_, None), Some("string")) => true,
+        (Val::Str(_, None), None) if datatype.is_none() => true,
+        _ => false,
+    };
+    exact.then(|| value_key(&value)).flatten()
+}
+
+/// Canonical value key for [`literal_value_equal`]: two non-opaque literals
+/// have `literal_value_equal(a, b) == Some(key(a) == key(b))`.
+pub(crate) fn literal_value_key(literal: &str) -> Option<String> {
+    let (value, _) = parse_literal(literal)?;
+    value_key(&value)
+}
+
 /// Value equality of two literals of any datatype the literal parser knows.
 pub(crate) fn literal_value_equal(left: &str, right: &str) -> Option<bool> {
     let left = parse_literal(left)?.0;
@@ -5420,7 +5444,7 @@ fn range_cover(an: &str, ar: &DRange, cap: usize) -> Option<Vec<String>> {
 /// `Some(false)` otherwise. `None` for an opaque value, whose relation to
 /// every other value is undecided (`val_eq` returns `None`), except to the
 /// identical token, which is the same value concept.
-fn value_key(value: &Val) -> Option<String> {
+pub(super) fn value_key(value: &Val) -> Option<String> {
     match value {
         Val::Opaque(_) => None,
         // `Val` derives `PartialEq` and `Debug` over the same fields, and
@@ -5429,6 +5453,122 @@ fn value_key(value: &Val) -> Option<String> {
         // pairwise different partitions).
         other => Some(format!("{other:?}")),
     }
+}
+
+/// Pre-indexed view of a `DRange` so `OneOf` membership checks run in O(1)
+/// instead of O(|OneOf|) when classifying large `DataOneOf` vocabularies.
+enum IndexedRange<'a> {
+    Direct(&'a DRange),
+    OneOf {
+        keys: crate::fxhash::FxHashSet<String>,
+        opaque: crate::fxhash::FxHashSet<String>,
+        empty: bool,
+    },
+    Union(Vec<IndexedRange<'a>>),
+    Intersection(Vec<IndexedRange<'a>>),
+    Complement(Box<IndexedRange<'a>>),
+}
+
+impl<'a> IndexedRange<'a> {
+    fn from_range(d: &'a DRange) -> Self {
+        match d {
+            DRange::OneOf(vals) => {
+                let mut keys = crate::fxhash::FxHashSet::default();
+                let mut opaque = crate::fxhash::FxHashSet::default();
+                for v in vals {
+                    match value_key(v) {
+                        Some(k) => {
+                            keys.insert(k);
+                        }
+                        None => {
+                            if let Val::Opaque(tok) = v {
+                                opaque.insert(tok.clone());
+                            }
+                        }
+                    }
+                }
+                Self::OneOf {
+                    keys,
+                    opaque,
+                    empty: vals.is_empty(),
+                }
+            }
+            DRange::Union(members) => {
+                Self::Union(members.iter().map(Self::from_range).collect())
+            }
+            DRange::Intersection(members) => {
+                Self::Intersection(members.iter().map(Self::from_range).collect())
+            }
+            DRange::Complement(inner) => Self::Complement(Box::new(Self::from_range(inner))),
+            other => Self::Direct(other),
+        }
+    }
+
+    fn contains(&self, v: &Val, v_key: Option<&str>) -> Option<bool> {
+        match self {
+            Self::Direct(d) => val_in_range(v, d),
+            Self::OneOf {
+                keys,
+                opaque,
+                empty,
+            } => {
+                if *empty {
+                    return Some(false);
+                }
+                if let Some(k) = v_key {
+                    if keys.contains(k) {
+                        Some(true)
+                    } else if !opaque.is_empty() {
+                        None
+                    } else {
+                        Some(false)
+                    }
+                } else if let Val::Opaque(tok) = v {
+                    if opaque.contains(tok.as_str()) {
+                        Some(true)
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            Self::Union(members) => {
+                let mut unknown = false;
+                for m in members {
+                    match m.contains(v, v_key) {
+                        Some(true) => return Some(true),
+                        Some(false) => {}
+                        None => unknown = true,
+                    }
+                }
+                if unknown { None } else { Some(false) }
+            }
+            Self::Intersection(members) => {
+                let mut unknown = false;
+                for m in members {
+                    match m.contains(v, v_key) {
+                        Some(false) => return Some(false),
+                        Some(true) => {}
+                        None => unknown = true,
+                    }
+                }
+                if unknown { None } else { Some(true) }
+            }
+            Self::Complement(inner) => inner.contains(v, v_key).map(|b| !b),
+        }
+    }
+}
+
+fn value_fully_decided_indexed(
+    value: &Val,
+    v_key: Option<&str>,
+    ranges: &[IndexedRange<'_>],
+    undecided: &[&Val],
+) -> bool {
+    v_key.is_some()
+        && ranges.iter().all(|range| range.contains(value, v_key).is_some())
+        && undecided.iter().all(|other| val_eq(value, other).is_some())
 }
 
 /// A value whose identity (`value_key`), whose membership in each of
@@ -5720,29 +5860,51 @@ fn linear_value_relation_clauses(
             values.push((n, v));
         }
     }
-    let undecided: Vec<&Val> = values.iter().map(|(_, v)| v).filter(|v| value_key(v).is_none()).collect();
-    let undecided_np: Vec<&Val> = values.iter().filter(|(n, v)| value_key(v).is_none()
-        && !is_data_property_probe_value(n)).map(|(_, v)| v).collect();
+    let indexed_ranges: Vec<IndexedRange<'_>> = ranges
+        .iter()
+        .map(|(_, r)| IndexedRange::from_range(r))
+        .collect();
+    let non_chain_positions: Vec<usize> = ranges
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, (n, _))| (!in_chain(n)).then_some(idx))
+        .collect();
+    let value_keys: Vec<Option<String>> = values.iter().map(|(_, v)| value_key(v)).collect();
+    let undecided: Vec<&Val> = values
+        .iter()
+        .zip(&value_keys)
+        .filter_map(|((_, v), k)| k.is_none().then_some(v))
+        .collect();
+    let undecided_np: Vec<&Val> = values
+        .iter()
+        .zip(&value_keys)
+        .filter_map(|((n, v), k)| {
+            (k.is_none() && !is_data_property_probe_value(n)).then_some(v)
+        })
+        .collect();
     let mut budget = LOCAL_SINGLETON_LIMIT;
-    for (n, v) in &values {
+    for ((n, v), k) in values.iter().zip(&value_keys) {
         let keep = matches!(mode, SingletonMode::Keep);
-        let decided = !keep && value_fully_decided(v, ranges.iter().map(|(_, r)| *r), &undecided);
-        let local = !keep && (decided || value_fully_decided(v, ranges.iter().map(|(_, r)| *r), &undecided_np));
+        let decided = !keep
+            && value_fully_decided_indexed(v, k.as_deref(), &indexed_ranges, &undecided);
+        let local = !keep
+            && (decided
+                || value_fully_decided_indexed(v, k.as_deref(), &indexed_ranges, &undecided_np));
         push_singleton(&mut out, n, decided, local, mode, &mut budget);
     }
     // Identity classes.
     let mut class_of_key: HashMap<String, usize> = HashMap::new();
     let mut representatives: Vec<&str> = Vec::new();
-    for (n, v) in &values {
-        let Some(key) = value_key(v) else { continue };
-        match class_of_key.get(&key) {
+    for ((n, _), k) in values.iter().zip(&value_keys) {
+        let Some(key) = k.as_ref() else { continue };
+        match class_of_key.get(key) {
             Some(&class) => {
                 let rep = representatives[class];
                 out.push(clause([cx(n)], [cx(rep)]));
                 out.push(clause([cx(rep)], [cx(n)]));
             }
             None => {
-                class_of_key.insert(key, representatives.len());
+                class_of_key.insert(key.clone(), representatives.len());
                 representatives.push(n.as_str());
             }
         }
@@ -5775,8 +5937,11 @@ fn linear_value_relation_clauses(
         }
     }
     let mut profiles: BTreeMap<Vec<Option<bool>>, Vec<&str>> = BTreeMap::new();
-    for (n, v) in &values {
-        let profile: Vec<Option<bool>> = non_chain_ranges.iter().map(|(_, r)| val_in_range(v, r)).collect();
+    for ((n, v), k) in values.iter().zip(&value_keys) {
+        let profile: Vec<Option<bool>> = non_chain_positions
+            .iter()
+            .map(|&idx| indexed_ranges[idx].contains(v, k.as_deref()))
+            .collect();
         if profile.iter().all(Option::is_none) {
             continue;
         }
@@ -6036,7 +6201,15 @@ pub(crate) fn datatype_relation_clauses_prepared(
         .collect();
     let covered_bodies: BTreeSet<&str> = cell_covers.iter().map(|(b, _)| b.as_str()).collect();
     let entries: Vec<DtEntry> = names.iter().filter_map(|n| classify_name(n)).collect();
-    let value_count = entries.iter().filter(|e| matches!(e, DtEntry::Value(..))).count();
+    // Include explicit `DataOneOf` cover widths in the value count so a large
+    // `DataOneOf(v1..vN)` (`N > PAIRWISE_VALUE_LIMIT`) routes directly to the
+    // O(N log N) linear value encoding instead of expanding N*(N-1)/2 pairwise
+    // clauses in the fresh-cover loop below.
+    let value_count: usize = entries.iter().fold(0usize, |acc, e| match e {
+        DtEntry::Value(..) => acc.saturating_add(1),
+        DtEntry::Range(_, DRange::OneOf(vals)) => acc.saturating_add(vals.len()),
+        DtEntry::Range(..) => acc,
+    });
     if value_count > PAIRWISE_VALUE_LIMIT {
         let mut out = linear_value_relation_clauses(&entries, cap, mode, &ieee_chains, &covered_bodies);
         append_structure_clauses(&mut out, unions, complements, cell_covers);

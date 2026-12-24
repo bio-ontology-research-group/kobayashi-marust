@@ -298,15 +298,33 @@ fn one_of_literal_rank(lit: &str) -> (u8, usize, &str) {
 
 fn simplify_one_of(lits: Vec<String>) -> SimpRange {
     let mut kept: Vec<String> = Vec::with_capacity(lits.len());
+    let mut by_key: crate::fxhash::FxHashMap<String, usize> = crate::fxhash::FxHashMap::default();
+    let mut by_exact: crate::fxhash::FxHashMap<String, usize> = crate::fxhash::FxHashMap::default();
+    let mut opaque_slots: Vec<usize> = Vec::new();
     for lit in lits {
-        if let Some(slot) = kept
-            .iter_mut()
-            .find(|existing| literal_equal(existing, &lit) == Some(true))
-        {
-            if one_of_literal_rank(&lit) < one_of_literal_rank(slot) {
-                *slot = lit;
+        let parsed_key = parse_literal(&lit).and_then(|(v, _)| super::value_key(&v));
+        let existing_idx = if let Some(ref k) = parsed_key {
+            by_key.get(k).copied()
+        } else if let Some(&idx) = by_exact.get(&lit) {
+            Some(idx)
+        } else {
+            opaque_slots
+                .iter()
+                .copied()
+                .find(|&idx| literal_equal(&kept[idx], &lit) == Some(true))
+        };
+        if let Some(idx) = existing_idx {
+            if one_of_literal_rank(&lit) < one_of_literal_rank(&kept[idx]) {
+                kept[idx] = lit;
             }
         } else {
+            let idx = kept.len();
+            if let Some(k) = parsed_key {
+                by_key.insert(k, idx);
+            } else {
+                by_exact.insert(lit.clone(), idx);
+                opaque_slots.push(idx);
+            }
             kept.push(lit);
         }
     }

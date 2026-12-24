@@ -868,14 +868,18 @@ fn scan_axiom(scan: &mut Scan, node: &Node, saw_mirror: &mut bool) -> Result<(),
             for a in args {
                 roles.push(scan.role_iri(a)?);
             }
-            for a in &roles {
-                for b in &roles {
-                    if a != b {
-                        scan.super_roles
-                            .entry(a.clone())
-                            .or_default()
-                            .insert(b.clone());
-                    }
+            for k in 0..roles.len().saturating_sub(1) {
+                let a = &roles[k];
+                let b = &roles[k + 1];
+                if a != b {
+                    scan.super_roles
+                        .entry(a.clone())
+                        .or_default()
+                        .insert(b.clone());
+                    scan.super_roles
+                        .entry(b.clone())
+                        .or_default()
+                        .insert(a.clone());
                 }
             }
         }

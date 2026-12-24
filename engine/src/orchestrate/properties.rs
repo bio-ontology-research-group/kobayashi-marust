@@ -675,13 +675,14 @@ fn syntactic_universal_object_properties(
             }
             "EquivalentObjectProperties" => {
                 let members: Vec<String> = plain.iter().filter_map(|n| resolve(n)).collect();
-                for i in 0..members.len() {
-                    for j in 0..members.len() {
-                        if i != j {
-                            fwd.entry(members[i].clone())
-                                .or_default()
-                                .push(members[j].clone());
-                        }
+                for k in 0..members.len().saturating_sub(1) {
+                    if members[k] != members[k + 1] {
+                        fwd.entry(members[k].clone())
+                            .or_default()
+                            .push(members[k + 1].clone());
+                        fwd.entry(members[k + 1].clone())
+                            .or_default()
+                            .push(members[k].clone());
                     }
                 }
             }
