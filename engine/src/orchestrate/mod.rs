@@ -2114,6 +2114,34 @@ impl JsonClassification {
         serde::Serialize::serialize(self, &mut ser)
     }
 
+    /// Stream the dependency-free line format (`--lines`, used by the CLI and
+    /// Protégé plugin) directly from grouped or graph-backed rows without
+    /// materializing every pair in memory first.
+    pub fn write_lines<W: Write>(&self, writer: &mut W) -> std::io::Result<()> {
+        let c = &self.classification;
+        writeln!(writer, "CONSISTENT {}", if c.consistent { 1 } else { 0 })?;
+        writeln!(writer, "DROPPED {}", c.dropped)?;
+        if let Some(reason) = &c.approximate {
+            writeln!(writer, "APPROXIMATE\t{}", reason.replace(['\t', '\n'], " "))?;
+        }
+        for note in crate::frontend::lenient::published_notes() {
+            writeln!(writer, "LENIENT\t{}", note.replace(['\t', '\n'], " "))?;
+        }
+        if let Some(grouped) = &self.grouped_subsumptions {
+            grouped.try_for_each_pair(false, |subject, superclass| {
+                writeln!(writer, "SUB\t{subject}\t{superclass}")
+            })?;
+        } else {
+            for p in &c.subsumptions {
+                writeln!(writer, "SUB\t{}\t{}", p[0], p[1])?;
+            }
+        }
+        for u in &c.unsatisfiable {
+            writeln!(writer, "UNSAT\t{u}")?;
+        }
+        Ok(())
+    }
+
     /// `KM_FRONTEND_CHECK=1` on this answer ([`frontend_check::gate`]):
     /// `Err(message)` when the OWL reference procedure disagrees, in which
     /// case the caller publishes nothing. Returns at once when the check is
