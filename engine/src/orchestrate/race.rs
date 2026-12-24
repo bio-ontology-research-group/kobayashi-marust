@@ -4089,7 +4089,7 @@ pub fn race_cb_vs_ht<F>(
     engine_run: F,
 ) -> Result<EngineOut, OrchestrateError>
 where
-    F: FnOnce(ThreadBudget) -> Result<EngineOut, OrchestrateError> + Send,
+    F: Fn(ThreadBudget) -> Result<EngineOut, OrchestrateError> + Send + Sync,
 {
     // The completion bridge is complete-answer-or-defer. Certified portfolios
     // can therefore run it before allocating their exact CB fallback, avoiding
@@ -4147,23 +4147,26 @@ where
     // while a worker whose answer is accepted at once runs alone.
     let ht_first = (race_mode != "race").then(ht_first_deadline).flatten();
     let parent_synth = crate::frontend::synthetic::current();
+    let engine_run_ref = &engine_run;
     let result: Result<EngineOut, OrchestrateError> = thread::scope(|s| {
-        let mut pending_cb = Some(engine_run);
+        let mut cb_started_flag = false;
+        let mut cb_handle: Option<thread::ScopedJoinHandle<'_, ()>> = None;
         let mut cb_t0: Option<Instant> = None;
         macro_rules! start_cb {
             () => {
-                if let Some(engine_run) = pending_cb.take() {
+                if !cb_started_flag {
+                    cb_started_flag = true;
                     let slot = cb_slot.clone();
                     let cb_event = event.clone();
                     let cb_budget = budget_cell.clone();
                     let cb_synth = parent_synth.clone();
                     cb_t0 = Some(Instant::now());
-                    s.spawn(move || {
+                    cb_handle = Some(s.spawn(move || {
                         let _synth = crate::frontend::synthetic::enter_exact(cb_synth);
-                        let r = engine_run(cb_budget);
+                        let r = engine_run_ref(cb_budget);
                         *slot.lock().unwrap() = Some(r);
                         cb_event.notify();
-                    });
+                    }));
                 }
             };
         }
@@ -4319,7 +4322,7 @@ where
         // contains nominals (`!cb_first_source`), the native bridge is the
         // primary arm and runs HT-first before starting the CB stack.
         if let Some(deadline) = ht_first.filter(|_| !(typed_nominal_exclusive && cb_first_source)) {
-            if pending_cb.is_some()
+            if !cb_started_flag
                 && (budget == 0.0
                     || bridge_answer_marker.is_some()
                     || proxy_abox_certificate.is_some())
@@ -4382,11 +4385,29 @@ where
         // The CB preference window is measured from the moment CB starts.
         let t0 = cb_t0.unwrap_or(t0);
 
+        let concurrent_shed_bytes = crate::mem::detect_process_memory_limit(None)
+            .ok()
+            .flatten()
+            .map(|l| (l.bytes.saturating_mul(72) / 100).max(1));
+        let mut cb_shed_for_ht = false;
+        let mut ht_shed_for_cb = false;
+        let mut last_tree_rss_check = Instant::now();
+        let self_pid = std::process::id() as i32;
+
         let mut interval = Duration::from_millis(1);
         loop {
             let seen = event.epoch();
-            // watchdog the still-running HT racer's RSS
+            // Watchdog the still-running HT racer's individual RSS and shed
+            // the secondary concurrent arm when combined HT+CB RSS crosses 72%
+            // of the physical memory limit (before the sum of both arms hits
+            // the cgroup/memory ceiling). When HT is the primary bridge or
+            // typed-nominal arm (`budget == 0.0 || typed_nominal_exclusive ||
+            // proxy_abox_certificate`), shed CB so primary HT (OHPI, mondo,
+            // phipo, KTAO, upheno, SEDI) keeps running solo, and fall back to
+            // solo CB if primary HT ends without an answer. Otherwise shed the
+            // secondary helper HT arm so primary CB keeps full memory.
             if !ht_polled {
+                let mut ht_over_cap = false;
                 if let Some(rss) = engine_run::read_rss(ht.id()) {
                     if rss > ht_cap_bytes {
                         if timing {
@@ -4397,6 +4418,45 @@ where
                             );
                         }
                         let _ = ht.kill();
+                        ht_over_cap = true;
+                    }
+                }
+                if !ht_over_cap
+                    && !cb_shed_for_ht
+                    && !ht_shed_for_cb
+                    && last_tree_rss_check.elapsed() >= Duration::from_millis(100)
+                {
+                    if let Some(shed_bytes) = concurrent_shed_bytes {
+                        last_tree_rss_check = Instant::now();
+                        let tree_rss = crate::mem::tree_rss_bytes(self_pid);
+                        if tree_rss > shed_bytes {
+                            let ht_primary = budget == 0.0
+                                || typed_nominal_exclusive
+                                || proxy_abox_certificate.is_some();
+                            if ht_primary {
+                                if timing {
+                                    eprintln!(
+                                        "KM_TIMING race: combined RSS {} MB > concurrent cap {} MB @ {:.2}s, shedding CB to preserve primary HT",
+                                        tree_rss >> 20,
+                                        shed_bytes >> 20,
+                                        t0.elapsed().as_secs_f64()
+                                    );
+                                }
+                                engine_run::cancel_and_kill_engines();
+                                cb_shed_for_ht = true;
+                            } else {
+                                if timing {
+                                    eprintln!(
+                                        "KM_TIMING race: combined RSS {} MB > concurrent cap {} MB @ {:.2}s, shedding helper HT",
+                                        tree_rss >> 20,
+                                        shed_bytes >> 20,
+                                        t0.elapsed().as_secs_f64()
+                                    );
+                                }
+                                let _ = ht.kill();
+                                ht_shed_for_cb = true;
+                            }
+                        }
                     }
                 }
             }
@@ -4476,17 +4536,49 @@ where
                     return Ok(w);
                 }
                 if cb_errored && ht_polled {
+                    if cb_shed_for_ht {
+                        if let Some(h) = cb_handle.take() {
+                            let _ = h.join();
+                        }
+                        if let Some(Ok(out)) = cb_slot.lock().unwrap().take() {
+                            return Ok(out);
+                        }
+                        engine_run::reset_cancel();
+                        if timing {
+                            eprintln!(
+                                "KM_TIMING race: primary HT ended without answer after CB shed @ {:.2}s; retrying CB solo",
+                                t0.elapsed().as_secs_f64()
+                            );
+                        }
+                        return engine_run_ref(ThreadBudget::ready(cfg.threads));
+                    }
                     // CB failed and HT produced no valid answer: surface CB's error.
                     return cb_slot.lock().unwrap().take().unwrap();
                 }
             } else {
                 // fallback mode
-                if cb_errored {
+                if cb_errored || cb_shed_for_ht {
                     if let Some(w) = ht_res.take() {
                         let _ = ht.wait();
                         return Ok(w);
                     }
-                    if ht_polled {
+                    if cb_errored && ht_polled {
+                        if cb_shed_for_ht {
+                            if let Some(h) = cb_handle.take() {
+                                let _ = h.join();
+                            }
+                            if let Some(Ok(out)) = cb_slot.lock().unwrap().take() {
+                                return Ok(out);
+                            }
+                            engine_run::reset_cancel();
+                            if timing {
+                                eprintln!(
+                                    "KM_TIMING race: primary HT ended without answer after CB shed @ {:.2}s; retrying CB solo",
+                                    t0.elapsed().as_secs_f64()
+                                );
+                            }
+                            return engine_run_ref(ThreadBudget::ready(cfg.threads));
+                        }
                         return cb_slot.lock().unwrap().take().unwrap();
                     }
                 } else if t0.elapsed().as_secs_f64() > budget {

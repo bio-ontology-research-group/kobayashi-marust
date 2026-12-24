@@ -141,54 +141,278 @@ pub(crate) fn current_rss_kib() -> Option<u64> {
     }
 }
 
-/// The memory this process may use, in bytes: the physical memory, or the
-/// limit of its control group (v2 `memory.max`, v1 `memory.limit_in_bytes`,
-/// on the group or one above it) when that is less.
-pub(crate) fn usable_memory_bytes() -> Option<u64> {
+/// Environment variable for an explicit physical memory limit (in GiB,
+/// 1024^3 bytes). Set to `0` / `off` / `none` to disable automatic memory
+/// limit detection for concurrent race shedding.
+pub const MAX_MEMORY_ENV: &str = "KM_MAX_MEMORY_GB";
+
+/// Origin of the active process memory limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemoryLimitSource {
+    Flag,
+    Env,
+    Rlimit,
+    Cgroup,
+    Host,
+}
+
+impl std::fmt::Display for MemoryLimitSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Flag => f.write_str("--max-memory"),
+            Self::Env => f.write_str("KM_MAX_MEMORY_GB"),
+            Self::Rlimit => f.write_str("RLIMIT"),
+            Self::Cgroup => f.write_str("cgroup"),
+            Self::Host => f.write_str("host RAM"),
+        }
+    }
+}
+
+/// Detected hard memory limit and where it came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemoryLimit {
+    pub bytes: u64,
+    pub source: MemoryLimitSource,
+}
+
+/// Host physical memory (`MemTotal`) in bytes, Linux only (cached once per process).
+pub(crate) fn host_memory_bytes() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
-        use std::path::Path;
-        let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
-        let total_kib: u64 = meminfo
-            .lines()
-            .find_map(|line| line.strip_prefix("MemTotal:"))?
-            .split_whitespace()
-            .next()?
-            .parse()
-            .ok()?;
-        let mut usable = total_kib.saturating_mul(1024);
-        let groups = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-        for line in groups.lines() {
-            let mut fields = line.splitn(3, ':');
-            let (Some(_), Some(controllers), Some(group)) =
-                (fields.next(), fields.next(), fields.next())
-            else {
-                continue;
-            };
-            let (root, file) = match controllers {
-                "" => ("/sys/fs/cgroup", "memory.max"),
-                c if c.split(',').any(|c| c == "memory") => {
-                    ("/sys/fs/cgroup/memory", "memory.limit_in_bytes")
-                }
-                _ => continue,
-            };
-            let mut dir = Path::new(root).join(group.trim_start_matches('/'));
-            while dir.starts_with(root) {
-                let limit = std::fs::read_to_string(dir.join(file))
-                    .ok()
-                    .and_then(|s| s.trim().parse::<u64>().ok());
-                usable = usable.min(limit.unwrap_or(u64::MAX));
-                if !dir.pop() {
-                    break;
-                }
-            }
-        }
-        Some(usable)
+        static CACHED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+        *CACHED.get_or_init(|| {
+            let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+            let total_kib: u64 = meminfo
+                .lines()
+                .find_map(|line| line.strip_prefix("MemTotal:"))?
+                .split_whitespace()
+                .next()?
+                .parse()
+                .ok()?;
+            Some(total_kib.saturating_mul(1024))
+        })
     }
     #[cfg(not(target_os = "linux"))]
     {
         None
     }
+}
+
+/// Tightest finite cgroup memory limit (v2 `memory.max` or v1
+/// `memory.limit_in_bytes`, walking ancestor cgroups), Linux only (cached once per process).
+pub(crate) fn cgroup_memory_limit_bytes() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        static CACHED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+        *CACHED.get_or_init(|| {
+            use std::path::Path;
+            let groups = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+            let mut best: Option<u64> = None;
+            for line in groups.lines() {
+                let mut fields = line.splitn(3, ':');
+                let (Some(_), Some(controllers), Some(group)) =
+                    (fields.next(), fields.next(), fields.next())
+                else {
+                    continue;
+                };
+                let (root, file) = match controllers {
+                    "" => ("/sys/fs/cgroup", "memory.max"),
+                    c if c.split(',').any(|c| c == "memory") => {
+                        ("/sys/fs/cgroup/memory", "memory.limit_in_bytes")
+                    }
+                    _ => continue,
+                };
+                let mut dir = Path::new(root).join(group.trim_start_matches('/'));
+                while dir.starts_with(root) {
+                    if let Some(limit) = std::fs::read_to_string(dir.join(file))
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u64>().ok())
+                        .filter(|&v| v > 0 && v < (1u64 << 60))
+                    {
+                        best = Some(best.map_or(limit, |prev| prev.min(limit)));
+                    }
+                    if !dir.pop() {
+                        break;
+                    }
+                }
+            }
+            best
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// Tightest finite `RLIMIT_AS` / `RLIMIT_DATA` limit in bytes (cached once per process).
+pub(crate) fn rlimit_memory_bytes() -> Option<u64> {
+    #[cfg(unix)]
+    {
+        static CACHED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+        *CACHED.get_or_init(|| {
+            let mut best: Option<u64> = None;
+            for resource in [libc::RLIMIT_AS, libc::RLIMIT_DATA] {
+                let mut rl = libc::rlimit {
+                    rlim_cur: 0,
+                    rlim_max: 0,
+                };
+                if unsafe { libc::getrlimit(resource, &mut rl) } == 0
+                    && rl.rlim_cur != libc::RLIM_INFINITY
+                    && rl.rlim_cur > 0
+                {
+                    let cur = rl.rlim_cur as u64;
+                    best = Some(best.map_or(cur, |prev| prev.min(cur)));
+                }
+            }
+            best
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+/// The memory this process may use, in bytes: the physical memory, or the
+/// limit of its control group (v2 `memory.max`, v1 `memory.limit_in_bytes`,
+/// on the group or one above it) when that is less.
+pub(crate) fn usable_memory_bytes() -> Option<u64> {
+    let host = host_memory_bytes()?;
+    Some(match cgroup_memory_limit_bytes() {
+        Some(cg) => host.min(cg),
+        None => host,
+    })
+}
+
+/// Parse a GiB limit (`> 0` enables; `0` / `off` / `none` disables).
+fn parse_max_memory_gib(raw: &str, what: &str) -> Result<Option<u64>, String> {
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("off") || trimmed.eq_ignore_ascii_case("none") {
+        return Ok(None);
+    }
+    match trimmed.parse::<f64>() {
+        Ok(v) if v == 0.0 => Ok(None),
+        Ok(v) if v.is_finite() && v > 0.0 => {
+            let bytes = (v * (1u64 << 30) as f64).round();
+            if !bytes.is_finite() || bytes < 1.0 || bytes > u64::MAX as f64 {
+                return Err(format!("{what} out of range: {raw:?}"));
+            }
+            Ok(Some(bytes as u64))
+        }
+        _ => Err(format!(
+            "{what} requires a non-negative number of GiB (or 0/off to disable), got {raw:?}"
+        )),
+    }
+}
+
+/// Read-only detection of the active hard physical memory limit.
+///
+/// Precedence:
+/// 1. Explicit `flag_gb` (`Some(0.0)` disables).
+/// 2. Explicit `KM_MAX_MEMORY_GB` environment variable (`0`/`off`/`none` disables).
+/// 3. Hard Linux cgroup memory limit (`memory.max` / `memory.limit_in_bytes`).
+///
+/// Never treats `RLIMIT_AS`/`RLIMIT_DATA` or unconstrained host RAM as a hard
+/// cgroup cap.
+pub fn detect_process_memory_limit(flag_gb: Option<f64>) -> Result<Option<MemoryLimit>, String> {
+    if let Some(gb) = flag_gb {
+        if gb == 0.0 {
+            return Ok(None);
+        }
+        if !gb.is_finite() || gb < 0.0 {
+            return Err(format!(
+                "--max-memory requires a non-negative number of GiB, got {gb}"
+            ));
+        }
+        let bytes = (gb * (1u64 << 30) as f64).round().clamp(1.0, u64::MAX as f64) as u64;
+        return Ok(Some(MemoryLimit {
+            bytes,
+            source: MemoryLimitSource::Flag,
+        }));
+    }
+    if let Ok(raw) = std::env::var(MAX_MEMORY_ENV) {
+        if !raw.trim().is_empty() {
+            return match parse_max_memory_gib(&raw, MAX_MEMORY_ENV)? {
+                Some(bytes) => Ok(Some(MemoryLimit {
+                    bytes,
+                    source: MemoryLimitSource::Env,
+                })),
+                None => Ok(None),
+            };
+        }
+    }
+    if let Some(bytes) = cgroup_memory_limit_bytes() {
+        return Ok(Some(MemoryLimit {
+            bytes,
+            source: MemoryLimitSource::Cgroup,
+        }));
+    }
+    Ok(None)
+}
+
+/// Resident set size in bytes of `root` and all of its live descendants
+/// (Linux `/proc`, read-only). Returns `0` outside Linux.
+#[cfg(target_os = "linux")]
+pub fn tree_rss_bytes(root: i32) -> u64 {
+    if root <= 0 {
+        return 0;
+    }
+    static PAGE_BYTES: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let page = *PAGE_BYTES.get_or_init(|| {
+        let bytes = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        if bytes > 0 { bytes as u64 } else { 4096 }
+    });
+    let mut pids = Vec::with_capacity(16);
+    pids.push(root);
+    let mut saw_children_file = false;
+    let mut cursor = 0usize;
+    while cursor < pids.len() && pids.len() < 256 {
+        let pid = pids[cursor];
+        cursor += 1;
+        let Ok(entries) = std::fs::read_dir(format!("/proc/{pid}/task")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(text) = std::fs::read_to_string(entry.path().join("children")) else {
+                continue;
+            };
+            saw_children_file = true;
+            for tok in text.split_whitespace() {
+                if let Ok(child) = tok.parse::<i32>() {
+                    if child > 0 && !pids.contains(&child) && pids.len() < 256 {
+                        pids.push(child);
+                    }
+                }
+            }
+        }
+    }
+    if !saw_children_file {
+        for pid in crate::orchestrate::engine_run::live_engine_pids() {
+            if pid > 0 && !pids.contains(&pid) && pids.len() < 256 {
+                pids.push(pid);
+            }
+        }
+    }
+    let mut total = 0u64;
+    for pid in pids {
+        let Ok(statm) = std::fs::read_to_string(format!("/proc/{pid}/statm")) else {
+            continue;
+        };
+        if let Some(pages) = statm
+            .split_whitespace()
+            .nth(1)
+            .and_then(|s| s.parse::<u64>().ok())
+        {
+            total = total.saturating_add(pages.saturating_mul(page));
+        }
+    }
+    total
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn tree_rss_bytes(_root: i32) -> u64 {
+    0
 }
 
 /// Default memory budget for a single cardinality expansion (clausal
@@ -199,24 +423,16 @@ pub(crate) fn usable_memory_bytes() -> Option<u64> {
 pub const DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES: u64 = 6_656 * 1024 * 1024;
 
 /// Tightest explicit or physical memory limit applicable to this process, in
-/// bytes: minimum of `RLIMIT_AS`, `RLIMIT_DATA`, cgroup `memory.max` /
-/// `memory.limit_in_bytes`, and host `MemTotal`.
+/// bytes: minimum of `KM_MAX_MEMORY_GB`, `RLIMIT_AS`, `RLIMIT_DATA`, cgroup
+/// `memory.max` / `memory.limit_in_bytes`, and host `MemTotal`.
 pub fn process_memory_limit_bytes() -> Option<u64> {
     let mut limit = usable_memory_bytes();
-    #[cfg(unix)]
-    {
-        for resource in [libc::RLIMIT_AS, libc::RLIMIT_DATA] {
-            let mut rl = libc::rlimit {
-                rlim_cur: 0,
-                rlim_max: 0,
-            };
-            if unsafe { libc::getrlimit(resource, &mut rl) } == 0
-                && rl.rlim_cur != libc::RLIM_INFINITY
-                && rl.rlim_cur > 0
-            {
-                let cur = rl.rlim_cur as u64;
-                limit = Some(limit.map_or(cur, |prev| prev.min(cur)));
-            }
+    if let Some(rl) = rlimit_memory_bytes() {
+        limit = Some(limit.map_or(rl, |prev| prev.min(rl)));
+    }
+    if let Ok(raw) = std::env::var(MAX_MEMORY_ENV) {
+        if let Ok(Some(explicit)) = parse_max_memory_gib(&raw, MAX_MEMORY_ENV) {
+            limit = Some(limit.map_or(explicit, |prev| prev.min(explicit)));
         }
     }
     limit
@@ -326,6 +542,62 @@ mod tests {
         match previous {
             Some(value) => std::env::set_var("KM_CODE_RELEASE", value),
             None => std::env::remove_var("KM_CODE_RELEASE"),
+        }
+    }
+
+    #[test]
+    fn detect_process_memory_limit_precedence_and_tree_rss() {
+        let _test_env = crate::test_env::write();
+        let prev = std::env::var_os(super::MAX_MEMORY_ENV);
+        std::env::remove_var(super::MAX_MEMORY_ENV);
+
+        let flag = super::detect_process_memory_limit(Some(4.0))
+            .expect("valid flag")
+            .expect("limit present");
+        assert_eq!(flag.source, super::MemoryLimitSource::Flag);
+        assert_eq!(flag.bytes, 4 * (1u64 << 30));
+
+        assert_eq!(
+            super::detect_process_memory_limit(Some(0.0)).expect("0 disables"),
+            None
+        );
+
+        std::env::set_var(super::MAX_MEMORY_ENV, "8");
+        let env_lim = super::detect_process_memory_limit(None)
+            .expect("valid env")
+            .expect("env limit");
+        assert_eq!(env_lim.source, super::MemoryLimitSource::Env);
+        assert_eq!(env_lim.bytes, 8 * (1u64 << 30));
+
+        let override_lim = super::detect_process_memory_limit(Some(2.0))
+            .expect("valid flag")
+            .expect("flag limit");
+        assert_eq!(override_lim.source, super::MemoryLimitSource::Flag);
+        assert_eq!(override_lim.bytes, 2 * (1u64 << 30));
+
+        std::env::set_var(super::MAX_MEMORY_ENV, "0");
+        assert_eq!(
+            super::detect_process_memory_limit(None).expect("0 disables"),
+            None
+        );
+
+        std::env::set_var(super::MAX_MEMORY_ENV, "bogus");
+        assert!(super::detect_process_memory_limit(None).is_err());
+
+        std::env::remove_var(super::MAX_MEMORY_ENV);
+        if let Ok(Some(auto_lim)) = super::detect_process_memory_limit(None) {
+            assert_eq!(auto_lim.source, super::MemoryLimitSource::Cgroup);
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            let rss = super::tree_rss_bytes(std::process::id() as i32);
+            assert!(rss > 0, "tree_rss_bytes should report positive RSS");
+        }
+
+        match prev {
+            Some(v) => std::env::set_var(super::MAX_MEMORY_ENV, v),
+            None => std::env::remove_var(super::MAX_MEMORY_ENV),
         }
     }
 }

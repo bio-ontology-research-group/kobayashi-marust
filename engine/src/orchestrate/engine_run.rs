@@ -214,6 +214,16 @@ fn deregister(pid: u32) {
         g.remove(i);
     }
 }
+/// Snapshot of registered live engine PIDs (fallback for `tree_rss_bytes` when
+/// `/proc/<pid>/task/*/children` is unavailable).
+#[cfg(target_os = "linux")]
+pub(crate) fn live_engine_pids() -> Vec<i32> {
+    LIVE.lock()
+        .unwrap()
+        .iter()
+        .filter_map(|&pid| i32::try_from(pid).ok().filter(|&p| p > 0))
+        .collect()
+}
 
 /// Run a helper subprocess of a race arm (not an engine) under the same
 /// cancellation set as the engines: it is not started once a race has been
