@@ -11050,6 +11050,9 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                         }
                         SourceEncoding::Unsupported => source_unsupported += 1,
                     }
+                    Some(encoding)
+                } else {
+                    None
                 }
             }};
         }
@@ -11099,6 +11102,47 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                 }
             }
         }
+        /// `DisjointClasses(N, ∃R.F)` with a named class `N`, a positively
+        /// triggerable `∃R.F` and a non-simple `R` (a role with a chain or
+        /// transitivity below it). The axiom is `N ⊓ ∃R.F ⊑ ⊥`. Its two
+        /// inclusion forms `N ⊑ ∀R.¬F` and `∃R.F ⊑ ¬N` are each logically
+        /// equivalent to the axiom, so one of them is enough. The first is a
+        /// universal over a non-simple role: every `N` node pushes automaton
+        /// states of `∀R.¬F` to all successors reachable through the chains
+        /// below `R`, and saturation copies each of them. The second is a
+        /// trigger propagated from `F` nodes back to their predecessors, as
+        /// for an EL definition, and copies nothing.
+        fn disjoint_named_side_is_redundant(
+            b: &Builder<'_>,
+            named_side: &SourceConcept,
+            other: &SourceConcept,
+            non_triggerable_hosts: &crate::fxhash::FxHashSet<&str>,
+            role_index: &HashMap<&str, usize>,
+            roles: &[RoleId],
+            inv_roles: &[RoleId],
+        ) -> bool {
+            let SourceConcept::Name(_) = named_side else {
+                return false;
+            };
+            let SourceConcept::Exists(role, filler) = other else {
+                return false;
+            };
+            if matches!(filler.as_ref(), SourceConcept::Top) {
+                return false;
+            }
+            if !syntactically_triggerable(named_side, true, non_triggerable_hosts)
+                || !syntactically_triggerable(other, true, non_triggerable_hosts)
+            {
+                return false;
+            }
+            let Some(role) = source_role_id(role, role_index, roles, inv_roles) else {
+                return false;
+            };
+            b.ctx.ontology_arenas().role(role).is_complex_role()
+        }
+        let disjoint_both_directions =
+            std::env::var_os("KM_HT_DISJOINT_BOTH_DIRECTIONS").is_some();
+        let mut disjoint_backward_only = 0usize;
         let mut non_triggerable_hosts: crate::fxhash::FxHashSet<&str> = Default::default();
         loop {
             let before = non_triggerable_hosts.len();
@@ -11336,14 +11380,80 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
                     }
                 }
                 crate::json_io::SourceAxiomKind::Disjoint => {
-                    encode!(
-                        &axiom.left,
-                        &SourceConcept::Not(Box::new(axiom.right.clone())),
-                    );
-                    encode!(
-                        &axiom.right,
-                        &SourceConcept::Not(Box::new(axiom.left.clone())),
-                    );
+                    let mut handled = false;
+                    for (named_side, other) in
+                        [(&axiom.left, &axiom.right), (&axiom.right, &axiom.left)]
+                    {
+                        if disjoint_both_directions
+                            || !disjoint_named_side_is_redundant(
+                                &b,
+                                named_side,
+                                other,
+                                &non_triggerable_hosts,
+                                &role_index,
+                                &roles,
+                                &inv_roles,
+                            )
+                        {
+                            continue;
+                        }
+                        // Retained form first: `other ⊑ ¬named_side`.
+                        let kept = encode!(
+                            other,
+                            &SourceConcept::Not(Box::new(named_side.clone())),
+                        );
+                        // The retained form carries the whole axiom only if
+                        // it was absorbed completely: both sides must have a
+                        // full trigger (then the combined trigger implies ⊥
+                        // and nothing of the axiom is left behind a partial
+                        // gate). Otherwise install the other form as before.
+                        let mut complete = matches!(kept, Some(SourceEncoding::AbsorbedGci));
+                        if complete {
+                            for side in [named_side, other] {
+                                let full = build_source_concept(
+                                    &mut b,
+                                    side,
+                                    &concept_index,
+                                    &role_index,
+                                    &named,
+                                    &roles,
+                                    &inv_roles,
+                                    &nominal_by_name,
+                                    &mut concept_cache,
+                                )
+                                .is_some_and(|built| {
+                                    full_absorption_trigger(
+                                        &mut b,
+                                        built,
+                                        &role_inverses,
+                                        &mut trigger_caches,
+                                    )
+                                    .is_some()
+                                });
+                                complete &= full;
+                            }
+                        }
+                        if complete {
+                            disjoint_backward_only += 1;
+                        } else {
+                            encode!(
+                                named_side,
+                                &SourceConcept::Not(Box::new(other.clone())),
+                            );
+                        }
+                        handled = true;
+                        break;
+                    }
+                    if !handled {
+                        encode!(
+                            &axiom.left,
+                            &SourceConcept::Not(Box::new(axiom.right.clone())),
+                        );
+                        encode!(
+                            &axiom.right,
+                            &SourceConcept::Not(Box::new(axiom.left.clone())),
+                        );
+                    }
                 }
             }
             if bridge_phase_trace && axiom_index > 0 && axiom_index % 4096 == 0 {
@@ -11555,6 +11665,12 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
             }
         }
         bridge_phase!("source-build");
+        if disjoint_backward_only > 0 && std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!(
+                "BRIDGE-DISJOINT-BACKWARD-ONLY: {} disjointness axiom(s) over a non-simple role encoded by the trigger form alone",
+                disjoint_backward_only
+            );
+        }
         unsupported += source_unsupported;
         if std::env::var_os("KM_HT_STATS").is_some() {
             eprintln!(
