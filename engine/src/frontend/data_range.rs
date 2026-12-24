@@ -80,14 +80,31 @@ impl DataRanges {
             if sets.len() < 2 {
                 continue;
             }
-            let disjoint_pair = sets.iter().enumerate().any(|(index, left)| {
-                sets.iter().skip(index + 1).any(|right| {
-                    left.iter().all(|left_value| {
-                        right.iter().all(|right_value| {
-                            super::datatypes::exact_literal_value_equal(left_value, right_value)
-                                == Some(false)
-                        })
-                    })
+            // Pre-index each DataOneOf set in O(|set|): `exact_literal_value_equal`
+            // returns `Some(false)` for every pair of two sets iff every literal in
+            // both sets lies in the exact fragment and their canonical value keys
+            // are disjoint.
+            let indexed: Vec<Option<HashSet<String>>> = sets
+                .iter()
+                .map(|set| {
+                    let mut keys = HashSet::default();
+                    for lit in set {
+                        let k = super::datatypes::exact_literal_value_key(lit)?;
+                        keys.insert(k);
+                    }
+                    Some(keys)
+                })
+                .collect();
+            let disjoint_pair = indexed.iter().enumerate().any(|(index, left_opt)| {
+                let Some(left) = left_opt else { return false };
+                indexed.iter().skip(index + 1).any(|right_opt| {
+                    let Some(right) = right_opt else { return false };
+                    let (small, big) = if left.len() <= right.len() {
+                        (left, right)
+                    } else {
+                        (right, left)
+                    };
+                    small.iter().all(|k| !big.contains(k))
                 })
             });
             if disjoint_pair {

@@ -590,10 +590,10 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
                                 .iter()
                                 .filter_map(|n| obj_role_token(n).and_then(&resolve))
                                 .collect();
-                            for i in 0..iris.len() {
-                                for j in (i + 1)..iris.len() {
-                                    obj_rev.entry(iris[i].clone()).or_default().push(iris[j].clone());
-                                    obj_rev.entry(iris[j].clone()).or_default().push(iris[i].clone());
+                            for k in 0..iris.len().saturating_sub(1) {
+                                if iris[k] != iris[k + 1] {
+                                    obj_rev.entry(iris[k].clone()).or_default().push(iris[k + 1].clone());
+                                    obj_rev.entry(iris[k + 1].clone()).or_default().push(iris[k].clone());
                                 }
                             }
                         }
@@ -623,10 +623,10 @@ pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
                                 .iter()
                                 .filter_map(|n| n.as_atom().and_then(&resolve))
                                 .collect();
-                            for i in 0..iris.len() {
-                                for j in (i + 1)..iris.len() {
-                                    data_rev.entry(iris[i].clone()).or_default().push(iris[j].clone());
-                                    data_rev.entry(iris[j].clone()).or_default().push(iris[i].clone());
+                            for k in 0..iris.len().saturating_sub(1) {
+                                if iris[k] != iris[k + 1] {
+                                    data_rev.entry(iris[k].clone()).or_default().push(iris[k + 1].clone());
+                                    data_rev.entry(iris[k + 1].clone()).or_default().push(iris[k].clone());
                                 }
                             }
                         }

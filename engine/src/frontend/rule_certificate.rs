@@ -79,8 +79,10 @@ pub(super) struct RuleCertificateScan {
     query_only_rules: u64,
     class_assertions: Vec<(String, String)>,
     role_assertions: Vec<(String, String, String)>,
-    disjoint_classes: HashSet<(String, String)>,
-    different_individuals: HashSet<(String, String)>,
+    disjoint_class_groups: HashMap<String, Vec<u32>>,
+    next_disjoint_class_group: u32,
+    different_ind_groups: HashMap<String, Vec<u32>>,
+    next_different_ind_group: u32,
     exact_one_roles: HashSet<(String, String)>,
     named_subclasses: Vec<(String, String)>,
     rules: Vec<Rule>,
@@ -186,18 +188,38 @@ impl RuleCertificateScan {
                 }
             }
             "DisjointClasses" => {
-                let names: Vec<_> = args.iter().filter_map(Node::as_atom).collect();
-                for (i, left) in names.iter().enumerate() {
-                    for right in names.iter().skip(i + 1) {
-                        self.disjoint_classes.insert(ordered_pair(left, right));
+                let mut seen: HashSet<&str> = HashSet::default();
+                let names: Vec<&str> = args
+                    .iter()
+                    .filter_map(Node::as_atom)
+                    .filter(|name| seen.insert(*name))
+                    .collect();
+                if names.len() >= 2 {
+                    let gid = self.next_disjoint_class_group;
+                    self.next_disjoint_class_group += 1;
+                    for name in names {
+                        self.disjoint_class_groups
+                            .entry(name.to_string())
+                            .or_default()
+                            .push(gid);
                     }
                 }
             }
             "DifferentIndividuals" => {
-                let names: Vec<_> = args.iter().filter_map(Node::as_atom).collect();
-                for (i, left) in names.iter().enumerate() {
-                    for right in names.iter().skip(i + 1) {
-                        self.different_individuals.insert(ordered_pair(left, right));
+                let mut seen: HashSet<&str> = HashSet::default();
+                let names: Vec<&str> = args
+                    .iter()
+                    .filter_map(Node::as_atom)
+                    .filter(|name| seen.insert(*name))
+                    .collect();
+                if names.len() >= 2 {
+                    let gid = self.next_different_ind_group;
+                    self.next_different_ind_group += 1;
+                    for name in names {
+                        self.different_ind_groups
+                            .entry(name.to_string())
+                            .or_default()
+                            .push(gid);
                     }
                 }
             }
@@ -356,14 +378,29 @@ impl RuleCertificateScan {
         }
     }
 
+    fn share_group(groups: &HashMap<String, Vec<u32>>, left: &str, right: &str) -> bool {
+        if left == right {
+            return false;
+        }
+        let (Some(ga), Some(gb)) = (groups.get(left), groups.get(right)) else {
+            return false;
+        };
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < ga.len() && j < gb.len() {
+            match ga[i].cmp(&gb[j]) {
+                std::cmp::Ordering::Equal => return true,
+                std::cmp::Ordering::Less => i += 1,
+                std::cmp::Ordering::Greater => j += 1,
+            }
+        }
+        false
+    }
+
     fn known_different(&self, left: &str, right: &str) -> bool {
         if left == right {
             return false;
         }
-        if self
-            .different_individuals
-            .contains(&ordered_pair(left, right))
-        {
+        if Self::share_group(&self.different_ind_groups, left, right) {
             return true;
         }
         let left_types: Vec<_> = self
@@ -380,8 +417,7 @@ impl RuleCertificateScan {
             .collect();
         left_types.iter().any(|left_class| {
             right_types.iter().any(|right_class| {
-                self.disjoint_classes
-                    .contains(&ordered_pair(left_class, right_class))
+                Self::share_group(&self.disjoint_class_groups, left_class, right_class)
             })
         })
     }
@@ -496,14 +532,6 @@ impl RuleCertificateScan {
             result.insert(start, seen);
         }
         result
-    }
-}
-
-fn ordered_pair(left: &str, right: &str) -> (String, String) {
-    if left <= right {
-        (left.to_string(), right.to_string())
-    } else {
-        (right.to_string(), left.to_string())
     }
 }
 

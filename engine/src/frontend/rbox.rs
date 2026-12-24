@@ -334,10 +334,10 @@ pub fn rbox_node(reg: &mut IriRegistry, node: &Node, out: &mut Vec<RboxRecord>) 
                         format!("EquivalentObjectProperties {:?}", args),
                     ));
                 } else {
-                    for k in 0..roles.len() {
-                        for l in (k + 1)..roles.len() {
-                            let a = roles[k].clone().unwrap();
-                            let b = roles[l].clone().unwrap();
+                    for k in 0..roles.len().saturating_sub(1) {
+                        let a = roles[k].clone().unwrap();
+                        let b = roles[k + 1].clone().unwrap();
+                        if a != b {
                             out.push(RboxRecord::Subrole(a.clone(), b.clone()));
                             out.push(RboxRecord::Subrole(b, a));
                         }

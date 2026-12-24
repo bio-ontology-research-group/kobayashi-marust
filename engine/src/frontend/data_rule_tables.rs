@@ -568,9 +568,16 @@ struct Rule<'a> {
 /// data atoms that stay in the body (atom index, literal), data bindings.
 type Instance<'a> = (Vec<(&'a str, &'a str)>, Vec<(&'a str, &'a str)>, Vec<(usize, String)>, Vec<(String, String)>);
 
+struct TableIndex {
+    all: Vec<usize>,
+    by_key: HashMap<String, Vec<usize>>,
+    unkeyed: Vec<usize>,
+}
+
 struct Join<'a, 'r> {
     rows: &'r [Row<'a>],
-    tables: Vec<Vec<usize>>,
+    row_keys: &'r [Option<String>],
+    tables: Vec<TableIndex>,
     names: &'r Names,
     equality_free: bool,
     rule: &'r Rule<'a>,
@@ -586,6 +593,32 @@ impl<'a> Join<'a, '_> {
         let known = *self.equal.entry(key)
             .or_insert_with(|| super::datatypes::literal_value_equal(a, b));
         known.ok_or_else(|| format!("literals {a} and {b} cannot be compared exactly"))
+    }
+
+    fn is_tautological_same_head(
+        &self,
+        objects: &[(&'a str, &'a str)],
+    ) -> bool {
+        if self.rule.head.is_empty() {
+            return false;
+        }
+        let resolve_term = |n: &Node<'a>| -> Option<String> {
+            if let Some(v) = variable(n) {
+                let ind = objects.iter().find(|(var, _)| *var == v).map(|(_, ind)| *ind)?;
+                Some(self.names.full(ind))
+            } else {
+                n.as_atom().map(|t| self.names.full(t))
+            }
+        };
+        self.rule.head.iter().all(|atom| match atom {
+            Node::List("SameIndividualAtom", args) if args.len() == 2 => {
+                match (resolve_term(&args[0]), resolve_term(&args[1])) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => false,
+                }
+            }
+            _ => false,
+        })
     }
 
     fn run(
@@ -621,6 +654,9 @@ impl<'a> Join<'a, '_> {
                 BuiltinEvaluation::Deferred => return Err(format!(
                     "a built-in atom cannot be evaluated: {:?} with {:?}", self.rule.builtins, data)),
                 BuiltinEvaluation::Satisfied(values) => {
+                    if self.is_tautological_same_head(objects) {
+                        return Ok(());
+                    }
                     let mut objects = objects.clone();
                     objects.sort();
                     let mut same = same.clone();
@@ -631,8 +667,30 @@ impl<'a> Join<'a, '_> {
             }
             return Ok(());
         }
-        for index in 0..self.tables[at].len() {
-            let row = &self.rows[self.tables[at][index]];
+        // Hash-join when this atom's data value is already fixed (either a
+        // constant literal or a data variable bound by an earlier body atom).
+        let bound_target: Option<String> = match &self.rule.atoms[at].value {
+            Value::Lit(expected) => Some(expected.clone()),
+            Value::Var(v) => data.get(*v).cloned(),
+        };
+        let bound_key = bound_target
+            .as_deref()
+            .and_then(super::datatypes::literal_value_key);
+        let candidate_rows: Vec<usize> = match (&bound_target, &bound_key) {
+            (Some(_), Some(key)) => {
+                let mut rows_out = Vec::new();
+                if let Some(bucket) = self.tables[at].by_key.get(key) {
+                    rows_out.extend_from_slice(bucket);
+                }
+                if !self.tables[at].unkeyed.is_empty() {
+                    rows_out.extend_from_slice(&self.tables[at].unkeyed);
+                }
+                rows_out
+            }
+            _ => self.tables[at].all.clone(),
+        };
+        for row_idx in candidate_rows {
+            let row = &self.rows[row_idx];
             let (individual, individual_iri, literal, asserted) =
                 (row.individual, row.individual_iri.clone(), row.literal.clone(), row.asserted);
             // Subject.
@@ -656,12 +714,24 @@ impl<'a> Join<'a, '_> {
             }
             // Value.
             let mut value_bound: Option<String> = None;
-            let matches = match &self.rule.atoms[at].value {
-                Value::Lit(expected) => { let expected = expected.clone(); self.literal_equal(&expected, &literal)? }
-                Value::Var(v) => match data.get(*v).cloned() {
-                    Some(current) => self.literal_equal(&current, &literal)?,
-                    None => { data.insert((*v).to_string(), literal.clone()); value_bound = Some((*v).to_string()); true }
+            let matches = match (&self.rule.atoms[at].value, &bound_target, &bound_key) {
+                (_, Some(target), Some(tk)) => match self.row_keys[row_idx].as_deref() {
+                    Some(rk) => rk == tk.as_str(),
+                    None => self.literal_equal(target, &literal)?,
                 },
+                (Value::Lit(expected), _, _) => {
+                    let expected = expected.clone();
+                    self.literal_equal(&expected, &literal)?
+                }
+                (Value::Var(v), Some(current), _) => {
+                    let _ = v;
+                    self.literal_equal(current, &literal)?
+                }
+                (Value::Var(v), None, _) => {
+                    data.insert((*v).to_string(), literal.clone());
+                    value_bound = Some((*v).to_string());
+                    true
+                }
             };
             if matches {
                 // A derived value must still hold in the model: its atom stays.
@@ -842,12 +912,12 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
             "EquivalentDataProperties" => {
                 let all: Option<Vec<String>> = args.iter().map(|n| n.as_atom().map(|t| names.full(t))).collect();
                 let all = all.ok_or("malformed EquivalentDataProperties")?;
-                for a in &all {
-                    for b in &all {
-                        if a != b {
-                            supers.entry(a.clone()).or_default().push(b.clone());
-                            subs.entry(b.clone()).or_default().push(a.clone());
-                        }
+                for k in 0..all.len().saturating_sub(1) {
+                    if all[k] != all[k + 1] {
+                        supers.entry(all[k].clone()).or_default().push(all[k + 1].clone());
+                        subs.entry(all[k + 1].clone()).or_default().push(all[k].clone());
+                        supers.entry(all[k + 1].clone()).or_default().push(all[k].clone());
+                        subs.entry(all[k].clone()).or_default().push(all[k + 1].clone());
                     }
                 }
             }
@@ -1049,16 +1119,29 @@ fn rewrite(text: &str) -> Result<Option<String>, String> {
         if round > 64 { return Err("the rules keep producing new data values".into()); }
         outputs.clear();
         let mut added: Vec<(String, Row<'_>)> = Vec::new();
+        let row_keys: Vec<Option<String>> = rows
+            .iter()
+            .map(|r| super::datatypes::literal_value_key(&r.literal))
+            .collect();
         for rule in &rules {
-            let tables: Vec<Vec<usize>> = rule.atoms.iter().map(|atom| {
+            let tables: Vec<TableIndex> = rule.atoms.iter().map(|atom| {
                 let mut found: Vec<usize> = below(&atom.property_iri, &known_properties).iter()
                     .flat_map(|p| by_property.get(p).into_iter().flatten().copied()).collect();
                 found.sort_unstable();
                 found.dedup();
-                found
+                let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+                let mut unkeyed: Vec<usize> = Vec::new();
+                for &idx in &found {
+                    if let Some(ref k) = row_keys[idx] {
+                        by_key.entry(k.clone()).or_default().push(idx);
+                    } else {
+                        unkeyed.push(idx);
+                    }
+                }
+                TableIndex { all: found, by_key, unkeyed }
             }).collect();
             let mut join = Join {
-                rows: &rows, tables, names: &names, equality_free, rule,
+                rows: &rows, row_keys: &row_keys, tables, names: &names, equality_free, rule,
                 equal: &mut equal, steps: 0, out: BTreeSet::new(),
             };
             join.run(0, &mut Vec::new(), &mut Vec::new(), &mut Vec::new(), &mut BTreeMap::new())?;

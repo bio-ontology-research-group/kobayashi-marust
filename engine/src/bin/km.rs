@@ -1455,25 +1455,32 @@ fn classify_cmd(rest: &[String]) {
             }
         }
     }
-    if !lines {
-        orchestrate::request_full_repair();
-        let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));
-        lean_gate(lean_run);
-        el_front_gate(&el_front_log);
-        cbalg_gate(&cbalg_log);
-        match classified {
-            Ok((mut res, source_abbrev)) => {
-                frontend_gate(res.frontend_check_gate(Path::new(ontology)));
-                cbalg_audit(&cbalg_log, &|| res.cbalg_published());
-                if std::env::var_os("KM_TIMING").is_some() {
-                    eprintln!("KM_TIMING mark: classify_json returned");
+    orchestrate::request_full_repair();
+    let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));
+    lean_gate(lean_run);
+    el_front_gate(&el_front_log);
+    cbalg_gate(&cbalg_log);
+    match classified {
+        Ok((mut res, source_abbrev)) => {
+            frontend_gate(res.frontend_check_gate(Path::new(ontology)));
+            cbalg_audit(&cbalg_log, &|| res.cbalg_published());
+            if !lines && std::env::var_os("KM_TIMING").is_some() {
+                eprintln!("KM_TIMING mark: classify_json returned");
+            }
+            if abbreviate_source {
+                source_abbrev.json(&mut res);
+            }
+            use std::io::{BufWriter, Write};
+            let stdout = std::io::stdout();
+            let mut w = BufWriter::new(stdout.lock());
+            if lines {
+                if let Err(error) = res.write_lines(&mut w).and_then(|()| w.flush()) {
+                    if error.kind() != std::io::ErrorKind::BrokenPipe {
+                        eprintln!("classification serialise error: {error}");
+                        exit(1);
+                    }
                 }
-                if abbreviate_source {
-                    source_abbrev.json(&mut res);
-                }
-                use std::io::{BufWriter, Write};
-                let stdout = std::io::stdout();
-                let mut w = BufWriter::new(stdout.lock());
+            } else {
                 let written = if graph_edges {
                     res.write_graph_json(&mut w)
                 } else {
@@ -1485,44 +1492,10 @@ fn classify_cmd(rest: &[String]) {
                 }
                 let _ = w.write_all(b"\n");
                 let _ = w.flush();
-                if std::env::var_os("KM_TIMING").is_some() {
-                    eprintln!("KM_TIMING mark: output written");
-                }
-                drop(w);
-                export(&cfg);
-                return;
             }
-            Err(OrchestrateError::OutOfFragment(e)) => {
-                eprintln!("unsupported: {e}");
-                exit(3);
+            if !lines && std::env::var_os("KM_TIMING").is_some() {
+                eprintln!("KM_TIMING mark: output written");
             }
-            Err(e) => {
-                eprintln!("{e}");
-                lenient_hint(e.exit_code());
-                exit(e.exit_code());
-            }
-        }
-    }
-    orchestrate::request_full_repair();
-    let classified = orchestrate::classify_with_abbrev(&cfg, Path::new(ontology));
-    lean_gate(lean_run);
-    el_front_gate(&el_front_log);
-    cbalg_gate(&cbalg_log);
-    match classified {
-        Ok((mut res, source_abbrev)) => {
-            frontend_gate(res.frontend_check_gate(Path::new(ontology)));
-            cbalg_audit(&cbalg_log, &|| res.cbalg_published());
-            if abbreviate_source {
-                source_abbrev.classification(&mut res);
-            }
-            use std::io::{BufWriter, Write};
-            let stdout = std::io::stdout();
-            // serde emits many small writes. Buffer them so direct streaming
-            // remains fast when stdout is a network-backed harness file, while
-            // still avoiding a whole-classification byte vector.
-            let mut w = BufWriter::new(stdout.lock());
-            let _ = writeln!(w, "{}", res.to_lines());
-            let _ = w.flush();
             drop(w);
             export(&cfg);
         }

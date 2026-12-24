@@ -799,10 +799,11 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             // `OWLDataFactoryImpl.getOWLDisjointClassesAxiom` (4.5.29) adds
             // `owl:Thing` to it, so `A` is unsatisfiable, as in Protégé
             // and HermiT (docs/V1.7.0-LENIENT-INPUT.md, section 2.7).
-            let mut cs = Vec::new();
+            let mut cs = Vec::with_capacity(args.len());
+            let mut seen = crate::fxhash::FxHashSet::default();
             for a in &args {
                 let c = cls(reg, a)?;
-                if !cs.contains(&c) {
+                if seen.insert(c.clone()) {
                     cs.push(c);
                 }
             }
@@ -825,10 +826,11 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             // clausifier already handles.
             let a = cls(reg, op(&args, 0)?)?;
             // The disjoint operands form a set, as in DisjointClasses.
-            let mut cs = Vec::new();
+            let mut cs = Vec::with_capacity(args.len().saturating_sub(1));
+            let mut seen = crate::fxhash::FxHashSet::default();
             for arg in &args[1..] {
                 let c = cls(reg, arg)?;
-                if !cs.contains(&c) {
+                if seen.insert(c.clone()) {
                     cs.push(c);
                 }
             }
@@ -868,14 +870,15 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             o.add(Axiom::RoleInclusion(roles[0].clone(), roles[1].clone()));
         }
         "EquivalentObjectProperties" => {
-            // R1 ≡ ... ≡ Rn  ⟹  pairwise Ri ⊑ Rj and Rj ⊑ Ri, with inverted
+            // R1 ≡ ... ≡ Rn  ⟹  bidirectional chain Rk ⊑ Rk+1 and Rk+1 ⊑ Rk
+            // (linear in n, same transitive closure as pairwise), with inverted
             // operands as in SubObjectPropertyOf.
             let operands: Vec<&Node> = args.iter().copied().collect();
             let rs = property_axiom_roles(reg, &operands, o)?;
-            for k in 0..rs.len() {
-                for l in (k + 1)..rs.len() {
-                    o.add(Axiom::RoleInclusion(rs[k].clone(), rs[l].clone()));
-                    o.add(Axiom::RoleInclusion(rs[l].clone(), rs[k].clone()));
+            for k in 0..rs.len().saturating_sub(1) {
+                if rs[k] != rs[k + 1] {
+                    o.add(Axiom::RoleInclusion(rs[k].clone(), rs[k + 1].clone()));
+                    o.add(Axiom::RoleInclusion(rs[k + 1].clone(), rs[k].clone()));
                 }
             }
         }
@@ -985,10 +988,11 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
         "DifferentIndividuals" => {
             // A set of individuals: `DifferentIndividuals(a a b)` does not
             // make `a` different from itself.
-            let mut ids: Vec<String> = Vec::new();
+            let mut ids: Vec<String> = Vec::with_capacity(args.len());
+            let mut seen = crate::fxhash::FxHashSet::default();
             for a in &args {
                 let id = reg.short(a.as_atom().unwrap_or(""));
-                if !ids.contains(&id) {
+                if seen.insert(id.clone()) {
                     ids.push(id);
                 }
             }
@@ -1169,8 +1173,8 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             let operands: Vec<&Node> = args.iter().copied().collect();
             let mut roles = property_axiom_roles(reg, &operands, o)?;
             // A set of properties: a repeated operand is not disjoint from itself.
-            let mut seen = Vec::new();
-            roles.retain(|r| if seen.contains(r) { false } else { seen.push(r.clone()); true });
+            let mut seen = crate::fxhash::FxHashSet::default();
+            roles.retain(|r| seen.insert(r.clone()));
             for left in 0..roles.len() {
                 for right in (left + 1)..roles.len() {
                     o.add(Axiom::DisjointRoles(
@@ -1210,18 +1214,19 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
                 .iter()
                 .map(|a| reg.short(a.as_atom().unwrap_or("")))
                 .collect();
-            for i in 0..ps.len() {
-                for j in (i + 1)..ps.len() {
-                    o.add(Axiom::RoleInclusion(ps[i].clone(), ps[j].clone()));
-                    o.add(Axiom::RoleInclusion(ps[j].clone(), ps[i].clone()));
+            for k in 0..ps.len().saturating_sub(1) {
+                if ps[k] != ps[k + 1] {
+                    o.add(Axiom::RoleInclusion(ps[k].clone(), ps[k + 1].clone()));
+                    o.add(Axiom::RoleInclusion(ps[k + 1].clone(), ps[k].clone()));
                 }
             }
         }
         "DisjointDataProperties" => {
-            let mut ps: Vec<String> = Vec::new();
+            let mut ps: Vec<String> = Vec::with_capacity(args.len());
+            let mut seen = crate::fxhash::FxHashSet::default();
             for a in &args {
                 let p = reg.short(a.as_atom().unwrap_or(""));
-                if !ps.contains(&p) {
+                if seen.insert(p.clone()) {
                     ps.push(p);
                 }
             }

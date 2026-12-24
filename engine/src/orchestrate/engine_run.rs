@@ -184,8 +184,11 @@ pub(crate) fn notify_on_exit(_pid: u32, _event: Arc<ArmEvent>) {}
 
 /// A race was won elsewhere: SIGKILL every live engine child and block new spawns.
 pub fn cancel_and_kill_engines() {
-    CANCEL.store(true, Ordering::SeqCst);
-    let pids = LIVE.lock().unwrap().clone();
+    let pids = {
+        let g = LIVE.lock().unwrap();
+        CANCEL.store(true, Ordering::SeqCst);
+        g.clone()
+    };
     for pid in pids {
         #[cfg(unix)]
         unsafe {
@@ -203,16 +206,40 @@ pub fn cancel_and_kill_engines() {
 }
 /// Clear the race-won flag (mirrors `_RACE_WON.clear()` before residue resolution).
 pub fn reset_cancel() {
+    let _g = LIVE.lock().unwrap();
     CANCEL.store(false, Ordering::SeqCst);
 }
-fn register(pid: u32) {
-    LIVE.lock().unwrap().push(pid);
+/// Whether a concurrent race has already cancelled the CB engine stack.
+pub(crate) fn is_cancelled() -> bool {
+    CANCEL.load(Ordering::SeqCst)
+}
+/// Atomically register `pid` in `LIVE` if `CANCEL` is not set; otherwise
+/// return `false` so the caller immediately kills and reaps the child. Because
+/// `cancel_and_kill_engines` sets `CANCEL` and snapshots `LIVE` under the same
+/// mutex, no spawned child can slip past a concurrent cancellation.
+fn register_or_cancel(pid: u32) -> bool {
+    let mut g = LIVE.lock().unwrap();
+    if CANCEL.load(Ordering::SeqCst) {
+        return false;
+    }
+    g.push(pid);
+    true
 }
 fn deregister(pid: u32) {
     let mut g = LIVE.lock().unwrap();
     if let Some(i) = g.iter().position(|&p| p == pid) {
         g.remove(i);
     }
+}
+/// Snapshot of registered live engine PIDs (fallback for `tree_rss_bytes` when
+/// `/proc/<pid>/task/*/children` is unavailable).
+#[cfg(target_os = "linux")]
+pub(crate) fn live_engine_pids() -> Vec<i32> {
+    LIVE.lock()
+        .unwrap()
+        .iter()
+        .filter_map(|&pid| i32::try_from(pid).ok().filter(|&p| p > 0))
+        .collect()
 }
 
 /// Run a helper subprocess of a race arm (not an engine) under the same
@@ -228,11 +255,11 @@ pub(crate) fn status_cancellable(cmd: &mut std::process::Command) -> Option<std:
     crate::mem::release_code_pages();
     let mut child = cmd.spawn().ok()?;
     let pid = child.id();
-    register(pid);
-    // A winner that cancelled between the check above and `register` did not
-    // see this pid; honour its cancellation here.
-    if CANCEL.load(Ordering::SeqCst) {
+    // Atomically register or honour a concurrent cancellation with zero TOCTOU.
+    if !register_or_cancel(pid) {
         let _ = child.kill();
+        let _ = child.wait();
+        return None;
     }
     let status = child.wait();
     deregister(pid);
@@ -425,7 +452,19 @@ fn run_engine_with_context(
         source: e,
     })?;
     let pid = child.id();
-    register(pid);
+    // Atomically register or honour a concurrent cancellation so no worker
+    // spawned during `cancel_and_kill_engines()` can survive and hang a scope join.
+    if !register_or_cancel(pid) {
+        let _ = child.kill();
+        let status = child.wait()?;
+        return Ok(EngineResult {
+            code: exit_status_code(&status),
+            stdout: stdout_tmp,
+            stderr: "race won: killed after spawn".into(),
+            oom: false,
+            timed_out: false,
+        });
+    }
     let pidfd = open_pidfd(pid);
     // This process now idles until the worker exits, and the harness sums
     // resident pages over the whole process tree. Freed frontend and

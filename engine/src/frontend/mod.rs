@@ -1531,9 +1531,12 @@ fn ofn_to_clauses_representation_with(
         && std::env::var_os("KM_NO_FAST_SEPARABLE_ABOX_PARSE").is_none()
         && text.len() >= (8 << 20)
         && (likely_separable_positive_abox(text) || likely_atomic_class_only_abox(text));
+    let has_dl_safe_rule = text.contains("DLSafeRule");
     let mut ontology = parse::parse_axioms_observed_filtered(&mut reg, text, |node| {
         profile_builder.observe(node);
-        rule_certificate_scan.observe(node);
+        if has_dl_safe_rule {
+            rule_certificate_scan.observe(node);
+        }
         unary_rule_scan.observe(node);
         if integer_rules_enabled || constant_rules_enabled || finite_rule_scan.is_some() { integer_rule_scan.observe(node); }
         if let Some(scan) = &mut finite_rule_scan { scan.observe(node); }

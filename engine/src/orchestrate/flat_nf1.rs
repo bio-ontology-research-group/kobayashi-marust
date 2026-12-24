@@ -1571,6 +1571,12 @@ fn classify_sparse_horn_reader<R: BufRead>(
             continue;
         }
         if let Some(iris) = disjoint_classes_iris(text) {
+            // Avoid O(N^2) pairwise SparseHornRule blow-up on large n-ary
+            // DisjointClasses; decline to classify_reader (which checks groups
+            // linearly) or the main pipeline.
+            if iris.len() > 16 {
+                return Ok(None);
+            }
             saw_logical_axiom = true;
             let mut operands = Vec::with_capacity(iris.len());
             for iri in iris {
@@ -1974,6 +1980,7 @@ fn classify_reader<R: BufRead>(
     let mut names: Vec<Arc<str>> = Vec::new();
     let mut outgoing: Vec<Vec<u32>> = Vec::new();
     let mut disjoint: Vec<(Arc<str>, Arc<str>)> = Vec::new();
+    let mut disjoint_groups: Vec<Vec<Arc<str>>> = Vec::new();
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
     let mut role_set: HashSet<Arc<str>> = HashSet::new();
     let mut raw_existentials: Vec<(Arc<str>, String, Arc<str>)> = Vec::new();
@@ -2070,6 +2077,7 @@ fn classify_reader<R: BufRead>(
         }
         if let Some(iris) = disjoint_classes_iris(text) {
             saw_logical_axiom = true;
+            let mut group: Vec<Arc<str>> = Vec::with_capacity(iris.len());
             for iri in &iris {
                 let Some((_, inserted)) = intern_class(iri, &mut ids, &mut names) else {
                     return Ok(None);
@@ -2077,11 +2085,12 @@ fn classify_reader<R: BufRead>(
                 if inserted {
                     outgoing.push(Vec::new());
                 }
+                group.push(Arc::from(*iri));
             }
-            for left in 0..iris.len() {
-                for right in left + 1..iris.len() {
-                    disjoint.push((Arc::from(iris[left]), Arc::from(iris[right])));
-                }
+            if group.len() == 2 {
+                disjoint.push((Arc::clone(&group[0]), Arc::clone(&group[1])));
+            } else {
+                disjoint_groups.push(group);
             }
             continue;
         }
@@ -2184,6 +2193,16 @@ fn classify_reader<R: BufRead>(
         .map(|(left, right)| Some((*ids.get(&left)?, *ids.get(&right)?)))
         .collect::<Option<_>>()
         .ok_or_else(|| io::Error::other("lost disjoint operand during canonicalization"))?;
+    let disjoint_groups: Vec<Vec<u32>> = disjoint_groups
+        .into_iter()
+        .map(|group| {
+            group
+                .into_iter()
+                .map(|iri| ids.get(&iri).copied())
+                .collect::<Option<Vec<u32>>>()
+        })
+        .collect::<Option<_>>()
+        .ok_or_else(|| io::Error::other("lost disjoint group operand during canonicalization"))?;
 
     let n = names.len();
     for successors in &mut outgoing {
@@ -2227,6 +2246,50 @@ fn classify_reader<R: BufRead>(
             gen_right = next_right;
             if common {
                 return Ok(None);
+            }
+        }
+    }
+    // Check n-ary DisjointClasses groups in O(|V| + |E|) per group: reverse-BFS
+    // from every distinct operand simultaneously; if any class is reached by two
+    // distinct operands (or a singleton duplicate group makes a class unsat),
+    // decline to the general reasoner.
+    if !disjoint_groups.is_empty() {
+        let mut owner_epoch = vec![0u32; n];
+        let mut owner_id = vec![u32::MAX; n];
+        let mut epoch = 0u32;
+        let mut stack: Vec<(u32, u32)> = Vec::new();
+        for mut group in disjoint_groups {
+            group.sort_unstable();
+            group.dedup();
+            if group.len() < 2 {
+                return Ok(None);
+            }
+            epoch = epoch.wrapping_add(1);
+            if epoch == 0 {
+                owner_epoch.fill(0);
+                epoch = 1;
+            }
+            stack.clear();
+            for &op in &group {
+                let idx = op as usize;
+                if owner_epoch[idx] == epoch && owner_id[idx] != op {
+                    return Ok(None);
+                }
+                owner_epoch[idx] = epoch;
+                owner_id[idx] = op;
+                stack.push((op, op));
+            }
+            while let Some((node, src)) = stack.pop() {
+                for &pred in &incoming[node as usize] {
+                    let pidx = pred as usize;
+                    if owner_epoch[pidx] != epoch {
+                        owner_epoch[pidx] = epoch;
+                        owner_id[pidx] = src;
+                        stack.push((pred, src));
+                    } else if owner_id[pidx] != src {
+                        return Ok(None);
+                    }
+                }
             }
         }
     }
