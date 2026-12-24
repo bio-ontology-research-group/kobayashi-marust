@@ -4385,7 +4385,7 @@ where
         // The CB preference window is measured from the moment CB starts.
         let t0 = cb_t0.unwrap_or(t0);
 
-        let concurrent_shed_bytes = crate::mem::detect_process_memory_limit(None)
+        let concurrent_shed_bytes = crate::mem::detect_concurrent_memory_limit()
             .ok()
             .flatten()
             .map(|l| (l.bytes.saturating_mul(72) / 100).max(1));
