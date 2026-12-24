@@ -6201,15 +6201,7 @@ pub(crate) fn datatype_relation_clauses_prepared(
         .collect();
     let covered_bodies: BTreeSet<&str> = cell_covers.iter().map(|(b, _)| b.as_str()).collect();
     let entries: Vec<DtEntry> = names.iter().filter_map(|n| classify_name(n)).collect();
-    // Include explicit `DataOneOf` cover widths in the value count so a large
-    // `DataOneOf(v1..vN)` (`N > PAIRWISE_VALUE_LIMIT`) routes directly to the
-    // O(N log N) linear value encoding instead of expanding N*(N-1)/2 pairwise
-    // clauses in the fresh-cover loop below.
-    let value_count: usize = entries.iter().fold(0usize, |acc, e| match e {
-        DtEntry::Value(..) => acc.saturating_add(1),
-        DtEntry::Range(_, DRange::OneOf(vals)) => acc.saturating_add(vals.len()),
-        DtEntry::Range(..) => acc,
-    });
+    let value_count = entries.iter().filter(|e| matches!(e, DtEntry::Value(..))).count();
     if value_count > PAIRWISE_VALUE_LIMIT {
         let mut out = linear_value_relation_clauses(&entries, cap, mode, &ieee_chains, &covered_bodies);
         append_structure_clauses(&mut out, unions, complements, cell_covers);
