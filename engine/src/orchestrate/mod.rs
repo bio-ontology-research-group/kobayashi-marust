@@ -3566,6 +3566,19 @@ fn classify_with_evidence_inner(
         // `KM_RULES_INERT_CERT`, etc.) is requested so the rules worker and
         // its certificates are not bypassed.
         let skip_idle_rules = skip_idle_rewrites;
+        // When rules contain data/built-in atoms (or lenient step 6b did not
+        // run), `free_datatypes::encode` had to leave unknown-datatype
+        // assertions alone while rules were present. Once `idle_rules` strips
+        // all rules to build a rule-free ontology (`S` or `O \ R`), applying
+        // exact W7 free-datatype rewriting preserves satisfiability and class
+        // taxonomy on that rule-free ontology without adding overhead to
+        // ontologies that have no data/built-in rule atoms.
+        let apply_rule_free_datatypes = crate::frontend::conformance::unknown_datatypes_free()
+            && crate::frontend::conformance::tolerate::full_repair()
+            && std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_none()
+            && (!crate::frontend::lenient::enabled()
+                || source.contains("DataPropertyAtom")
+                || source.contains("BuiltInAtom"));
         let mut tried: Option<String> = None;
         let mut single_run_idle_attempted = false;
         for prefer_classes in [false, true] {
@@ -3582,6 +3595,14 @@ fn classify_with_evidence_inner(
                 break;
             }
             tried = Some(rule_free.clone());
+            let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+            let mut free_notes = Vec::new();
+            let rule_free = if apply_rule_free_datatypes && !export_was_active {
+                crate::frontend::free_datatypes::encode(&rule_free, &mut free_notes)
+                    .unwrap_or(rule_free)
+            } else {
+                rule_free
+            };
             let rewritten = tmpfile::TempPath::new("-idle-rules.ofn");
             if let Some(copy) = std::env::var_os("KM_IDLE_RULE_DUMP") {
                 std::fs::write(copy, &rule_free)?;
@@ -3589,7 +3610,6 @@ fn classify_with_evidence_inner(
             std::fs::write(rewritten.path(), rule_free)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
             let _fresh_guard = crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-            let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
             let counters = PublicationCounters::capture();
             let attempt = {
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
@@ -3607,6 +3627,7 @@ fn classify_with_evidence_inner(
                         && PublicationCounters::capture().omitted() == counters.omitted() =>
                 {
                     timing_mark("idle rules: rule-free source classified");
+                    crate::frontend::lenient::record_published_notes(free_notes);
                     if export_was_active {
                         model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
                     }
@@ -3651,6 +3672,14 @@ fn classify_with_evidence_inner(
                     break;
                 }
                 tried_closed = Some(strong_src.clone());
+                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+                let mut free_notes = Vec::new();
+                let strong_src = if apply_rule_free_datatypes && !export_was_active {
+                    crate::frontend::free_datatypes::encode(&strong_src, &mut free_notes)
+                        .unwrap_or(strong_src)
+                } else {
+                    strong_src
+                };
                 let (candidate_src, mut guarded_told_supers, closed_removed, all_closed) =
                     if apply_closed_enums && strong_src.contains("ObjectOneOf") {
                         match crate::frontend::closed_enumerations::encode_tracked(&strong_src) {
@@ -3685,7 +3714,6 @@ fn classify_with_evidence_inner(
                 let _trusted = TrustedRewrite::register(rewritten.path());
                 let _fresh_guard =
                     crate::frontend::synthetic::enter_fresh_classes(fresh_class.iter());
-                let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
                 let counters = PublicationCounters::capture();
                 let attempt = {
                     let _probe_environment = crate::routing::EnvironmentGuard::capture();
@@ -3709,14 +3737,17 @@ fn classify_with_evidence_inner(
                         let fresh = |name: &str| fresh_class.as_deref() == Some(name);
                         strip_fresh_classes(&mut evidence.classification, fresh);
                         evidence.grouped_subsumptions = None;
-                        if closed_enumerations_exact_in_strong(
-                            &evidence.classification,
-                            &guarded_told_supers,
-                            fresh_class.as_deref(),
-                        ) {
+                        if (fresh_class.is_none() && !closed_removed)
+                            || closed_enumerations_exact_in_strong(
+                                &evidence.classification,
+                                &guarded_told_supers,
+                                fresh_class.as_deref(),
+                            )
+                        {
                             timing_mark(
                                 "idle rules (closed-enums): single-run exact taxonomy verified",
                             );
+                            crate::frontend::lenient::record_published_notes(free_notes);
                             if export_was_active {
                                 model_export::record_declined(
                                     "DL-safe SWRL rules are outside the model export fragment"
@@ -3759,6 +3790,13 @@ fn classify_with_evidence_inner(
                 let zero_named_individuals = weak_src == strong0_src;
                 let apply_closed_enums = crate::frontend::lenient::enabled()
                     && crate::frontend::conformance::tolerate::full_repair();
+                let mut weak_free_notes = Vec::new();
+                let weak_src = if apply_rule_free_datatypes && !export_was_active {
+                    crate::frontend::free_datatypes::encode(&weak_src, &mut weak_free_notes)
+                        .unwrap_or(weak_src)
+                } else {
+                    weak_src
+                };
                 let (weak_src, weak_closed_removed) = if apply_closed_enums {
                     match crate::frontend::closed_enumerations::encode(&weak_src) {
                         Some(plain) => (plain, true),
@@ -3791,6 +3829,7 @@ fn classify_with_evidence_inner(
                     {
                         if !weak_evidence.classification.consistent {
                             timing_mark("idle rules sandwich: rule-free subset inconsistent");
+                            crate::frontend::lenient::record_published_notes(weak_free_notes);
                             if export_was_active {
                                 model_export::record_inconsistent();
                             }
@@ -3798,6 +3837,7 @@ fn classify_with_evidence_inner(
                         }
                         if zero_named_individuals {
                             timing_mark("idle rules sandwich: zero named individuals");
+                            crate::frontend::lenient::record_published_notes(weak_free_notes);
                             if export_was_active {
                                 model_export::record_declined(
                                     "DL-safe SWRL rules are outside the model export fragment"
@@ -3820,6 +3860,12 @@ fn classify_with_evidence_inner(
                                 break;
                             }
                             tried_strong = Some(strong_src.clone());
+                            let strong_src = if apply_rule_free_datatypes && !export_was_active {
+                                crate::frontend::free_datatypes::encode(&strong_src, &mut Vec::new())
+                                    .unwrap_or(strong_src)
+                            } else {
+                                strong_src
+                            };
                             let (strong_src, strong_closed_removed) = if apply_closed_enums {
                                 match crate::frontend::closed_enumerations::encode(&strong_src) {
                                     Some(plain) => (plain, true),
@@ -3837,6 +3883,7 @@ fn classify_with_evidence_inner(
                                 if same_taxonomy_closure(&weak_evidence.classification, cached_cls)
                                 {
                                     timing_mark("idle rules sandwich: exact taxonomy verified (cached strong)");
+                                    crate::frontend::lenient::record_published_notes(weak_free_notes);
                                     if export_was_active {
                                         model_export::record_declined(
                                             "DL-safe SWRL rules are outside the model export fragment"
@@ -3887,6 +3934,7 @@ fn classify_with_evidence_inner(
                                         timing_mark(
                                             "idle rules sandwich: exact taxonomy verified",
                                         );
+                                        crate::frontend::lenient::record_published_notes(weak_free_notes);
                                         if export_was_active {
                                             model_export::record_declined(
                                                 "DL-safe SWRL rules are outside the model export fragment"

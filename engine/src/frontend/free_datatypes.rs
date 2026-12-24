@@ -100,7 +100,7 @@ const TOP_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const BOTTOM_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
 const RDFS_LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
 
-pub(super) fn owl2_datatype(iri: &str) -> bool {
+pub(crate) fn owl2_datatype(iri: &str) -> bool {
     if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
         return matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN"
             | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger" | "positiveInteger"

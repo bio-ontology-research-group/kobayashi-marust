@@ -6226,7 +6226,7 @@ fn tbox_extension_evidence_exact(
     }
     let included = |left: usize, right: usize| relations.includes(left, right);
     let separated = |left: usize, right: usize| relations.separated(left, right);
-    let keyed_values: HashSet<usize> = datatype_ids
+    let keyed_values: crate::fxhash::FxHashSet<usize> = datatype_ids
         .iter()
         .copied()
         .filter(|&concept| {
@@ -6234,16 +6234,39 @@ fn tbox_extension_evidence_exact(
                 && dt::bridge_value_identity_key(&tin.concepts[concept]).is_some()
         })
         .collect();
-    for &member in datatype_ids.iter().filter(|&&concept| is_extension(concept) && !literal(concept)) {
+    let extension_set: crate::fxhash::FxHashSet<usize> = datatype_ids
+        .iter()
+        .copied()
+        .filter(|&concept| is_extension(concept))
+        .collect();
+    let other_candidates: Vec<usize> = datatype_ids
+        .iter()
+        .copied()
+        .filter(|&other| !literal(other) && !probe_value(other))
+        .collect();
+    let non_keyed_others: Vec<usize> = other_candidates
+        .iter()
+        .copied()
+        .filter(|other| !keyed_values.contains(other))
+        .collect();
+    for &member in datatype_ids
+        .iter()
+        .filter(|&&concept| extension_set.contains(&concept) && !literal(concept))
+    {
         let Some(left_p) = parsed.get(&member) else {
             defer!("an extension datatype pair has no exact decided relation");
         };
         let member_is_keyed_val = keyed_values.contains(&member);
-        for &other in datatype_ids.iter().filter(|&&other| other != member && !literal(other) && !probe_value(other)) {
-            if is_extension(other) && other < member {
+        let others: &[usize] = if member_is_keyed_val {
+            &non_keyed_others
+        } else {
+            &other_candidates
+        };
+        for &other in others {
+            if other == member {
                 continue;
             }
-            if member_is_keyed_val && keyed_values.contains(&other) {
+            if extension_set.contains(&other) && other < member {
                 continue;
             }
             let Some(right_p) = parsed.get(&other) else {

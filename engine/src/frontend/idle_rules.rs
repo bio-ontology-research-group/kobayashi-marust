@@ -65,7 +65,47 @@ const NAMESPACE_STEM: &str = "urn:km:internal:idle-rules";
 pub const NAMESPACE: &str = "urn:km:internal:idle-rules#";
 
 const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
+const BOTTOM_OBJ: &str = "http://www.w3.org/2002/07/owl#bottomObjectProperty";
 const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum RuleIndTerm {
+    Var(String),
+    Ind(String),
+}
+
+fn parse_rule_ind_term(
+    node: &Node<'_>,
+    key: &impl Fn(&str) -> String,
+    individuals: &mut BTreeMap<String, String>,
+) -> Option<RuleIndTerm> {
+    match node {
+        Node::List("Variable", inner) if inner.len() == 1 => {
+            inner[0].as_atom().map(|tok| RuleIndTerm::Var(key(tok)))
+        }
+        Node::Atom(tok) => {
+            if tok.starts_with("_:")
+                || tok.starts_with('"')
+                || super::lenient::is_tracked_skolem_anon_iri(&key(tok))
+            {
+                return None;
+            }
+            record_named_individual(tok, key, individuals);
+            Some(RuleIndTerm::Ind(key(tok)))
+        }
+        _ => None,
+    }
+}
+
+fn ope_key(node: &Node<'_>, key: &impl Fn(&str) -> String) -> Option<String> {
+    match node {
+        Node::Atom(tok) => Some(key(tok)),
+        Node::List("ObjectInverseOf", inner) if inner.len() == 1 => {
+            inner[0].as_atom().map(key)
+        }
+        _ => None,
+    }
+}
 
 /// A body atom that S can make false for every named individual.
 struct Candidate {
@@ -158,6 +198,7 @@ fn walk_class_expr(
     key: &impl Fn(&str) -> String,
     individuals: &mut BTreeMap<String, String>,
     self_loop_properties: &mut BTreeSet<String>,
+    mentioned_roles: &mut BTreeSet<String>,
 ) -> bool {
     let allow_top = mode == NominalMode::All;
     match node {
@@ -176,6 +217,7 @@ fn walk_class_expr(
                                 key,
                                 individuals,
                                 self_loop_properties,
+                                mentioned_roles,
                             )
                         })
                 }
@@ -188,19 +230,25 @@ fn walk_class_expr(
                             key,
                             individuals,
                             self_loop_properties,
+                            mentioned_roles,
                         )
                 }
                 "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => {
-                    args.len() == 2
-                        && check_obj_prop_expr(args[0], allow_top, names)
-                        && walk_class_expr(
-                            args[1],
-                            mode,
-                            names,
-                            key,
-                            individuals,
-                            self_loop_properties,
-                        )
+                    if args.len() != 2 || !check_obj_prop_expr(args[0], allow_top, names) {
+                        return false;
+                    }
+                    if let Some(prop) = ope_key(args[0], key) {
+                        mentioned_roles.insert(prop);
+                    }
+                    walk_class_expr(
+                        args[1],
+                        mode,
+                        names,
+                        key,
+                        individuals,
+                        self_loop_properties,
+                        mentioned_roles,
+                    )
                 }
                 "ObjectHasSelf" => {
                     if args.len() != 1 || !check_obj_prop_expr(args[0], allow_top, names) {
@@ -211,22 +259,30 @@ fn walk_class_expr(
                         Node::List("ObjectInverseOf", inner) => key(inner[0].as_atom().unwrap()),
                         _ => unreachable!(),
                     };
+                    mentioned_roles.insert(prop.clone());
                     self_loop_properties.insert(prop);
                     true
                 }
                 "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" => {
-                    (args.len() == 2 || args.len() == 3)
-                        && args[0].as_atom().is_some()
-                        && check_obj_prop_expr(args[1], allow_top, names)
-                        && (args.len() == 2
-                            || walk_class_expr(
-                                args[2],
-                                mode,
-                                names,
-                                key,
-                                individuals,
-                                self_loop_properties,
-                            ))
+                    if (args.len() != 2 && args.len() != 3)
+                        || args[0].as_atom().is_none()
+                        || !check_obj_prop_expr(args[1], allow_top, names)
+                    {
+                        return false;
+                    }
+                    if let Some(prop) = ope_key(args[1], key) {
+                        mentioned_roles.insert(prop);
+                    }
+                    args.len() == 2
+                        || walk_class_expr(
+                            args[2],
+                            mode,
+                            names,
+                            key,
+                            individuals,
+                            self_loop_properties,
+                            mentioned_roles,
+                        )
                 }
                 "ObjectOneOf" => {
                     if mode == NominalMode::None || args.is_empty() {
@@ -247,6 +303,9 @@ fn walk_class_expr(
                         || !check_obj_prop_expr(args[0], allow_top, names)
                     {
                         return false;
+                    }
+                    if let Some(prop) = ope_key(args[0], key) {
+                        mentioned_roles.insert(prop);
                     }
                     let Some(tok) = args[1].as_atom() else { return false };
                     if tok.starts_with("_:") || tok.starts_with('"') {
@@ -539,8 +598,16 @@ fn encode_impl(
         }
         Node::List(..) => None,
     };
+    struct RuleInfo {
+        candidates: Vec<Candidate>,
+        body_mentioned_roles: BTreeSet<String>,
+        body_obj_atoms: Vec<((String, bool), RuleIndTerm, RuleIndTerm)>,
+        body_class_atoms: Vec<(String, RuleIndTerm)>,
+        head_obj_atoms: Option<Vec<((String, bool), RuleIndTerm, RuleIndTerm)>>,
+        head_mentioned_roles: BTreeSet<String>,
+    }
     let mut rules: Vec<(usize, usize)> = Vec::new();
-    let mut candidates: Vec<Vec<Candidate>> = Vec::new();
+    let mut rule_infos: Vec<RuleInfo> = Vec::new();
     let mut asserted_properties: BTreeSet<String> = BTreeSet::new();
     let mut inclusions: Vec<(Vec<String>, String)> = Vec::new();
     let mut self_loop_properties: BTreeSet<String> = BTreeSet::new();
@@ -552,6 +619,13 @@ fn encode_impl(
     let mut asserted_classes: BTreeSet<String> = BTreeSet::new();
     let mut individuals: BTreeMap<String, String> = BTreeMap::new();
     let mut enumerated_classes: Vec<(String, Vec<String>)> = Vec::new();
+    // Tracking for exact conservative head-role rule elimination.
+    let mut tainted_roles: BTreeSet<String> = BTreeSet::new();
+    let mut named_inverse_edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut oriented_sub_axioms: Vec<((String, bool), (String, bool))> = Vec::new();
+    let mut rbox_oriented_edges: Vec<((String, bool), (String, bool))> = Vec::new();
+    let mut prop_domains: Vec<((String, bool), String)> = Vec::new();
+    let mut prop_ranges: Vec<((String, bool), String)> = Vec::new();
     let end = loop {
         let token = parser.peek()?;
         if token == ")" { break token.as_ptr() as usize - base; }
@@ -597,6 +671,12 @@ fn encode_impl(
                 let start = kind.as_ptr() as usize - base;
                 rules.push((start, axiom_end(text, start)?));
                 let mut of_rule = Vec::new();
+                let mut body_mentioned_roles: BTreeSet<String> = BTreeSet::new();
+                let mut body_obj_atoms: Vec<((String, bool), RuleIndTerm, RuleIndTerm)> = Vec::new();
+                let mut body_class_atoms: Vec<(String, RuleIndTerm)> = Vec::new();
+                let mut head_obj_atoms_vec: Vec<((String, bool), RuleIndTerm, RuleIndTerm)> = Vec::new();
+                let mut head_only_obj = true;
+                let mut head_mentioned_roles: BTreeSet<String> = BTreeSet::new();
                 let mut has_body = false;
                 let mut has_head = false;
                 for part in &args {
@@ -612,6 +692,12 @@ fn encode_impl(
                         match *atom_kind {
                             "ClassAtom" => {
                                 if terms.len() != 2 { return None; }
+                                let role_sink = if *side == "Body" {
+                                    &mut body_mentioned_roles
+                                } else {
+                                    head_only_obj = false;
+                                    &mut head_mentioned_roles
+                                };
                                 if !walk_class_expr(
                                     terms[0],
                                     mode,
@@ -619,16 +705,18 @@ fn encode_impl(
                                     &key,
                                     &mut individuals,
                                     &mut self_loop_properties,
+                                    role_sink,
                                 ) {
                                     return None;
                                 }
-                                if !is_valid_rule_ind_term(terms[1], &key, &mut individuals) {
+                                let Some(term) = parse_rule_ind_term(terms[1], &key, &mut individuals) else {
                                     return None;
-                                }
+                                };
                                 if *side == "Body" {
                                     if let Some(token) = terms[0].as_atom() {
                                         let cls_key = key(token);
                                         if cls_key != THING {
+                                            body_class_atoms.push((cls_key.clone(), term));
                                             of_rule.push(Candidate {
                                                 property: false,
                                                 text: token.to_string(),
@@ -643,12 +731,16 @@ fn encode_impl(
                                 if !check_obj_prop_expr(terms[0], true, &names) {
                                     return None;
                                 }
-                                if !is_valid_rule_ind_term(terms[1], &key, &mut individuals)
-                                    || !is_valid_rule_ind_term(terms[2], &key, &mut individuals)
-                                {
+                                let Some(t1) = parse_rule_ind_term(terms[1], &key, &mut individuals) else {
                                     return None;
-                                }
+                                };
+                                let Some(t2) = parse_rule_ind_term(terms[2], &key, &mut individuals) else {
+                                    return None;
+                                };
+                                let oriented = oriented_property(terms[0])?;
                                 if *side == "Body" {
+                                    body_mentioned_roles.insert(oriented.0.clone());
+                                    body_obj_atoms.push((oriented, t1, t2));
                                     if let Some(pk) = property_key(terms[0]).filter(|_| !top(terms[0])) {
                                         of_rule.push(Candidate {
                                             property: true,
@@ -656,6 +748,9 @@ fn encode_impl(
                                             key: pk,
                                         });
                                     }
+                                } else {
+                                    head_mentioned_roles.insert(oriented.0.clone());
+                                    head_obj_atoms_vec.push((oriented, t1, t2));
                                 }
                             }
                             "DataPropertyAtom" => {
@@ -665,6 +760,9 @@ fn encode_impl(
                                 if !is_valid_rule_ind_term(terms[1], &key, &mut individuals) {
                                     return None;
                                 }
+                                if *side == "Head" {
+                                    head_only_obj = false;
+                                }
                             }
                             "SameIndividualAtom" | "DifferentIndividualsAtom" => {
                                 if terms.len() != 2 { return None; }
@@ -673,13 +771,22 @@ fn encode_impl(
                                 {
                                     return None;
                                 }
+                                if *side == "Head" {
+                                    head_only_obj = false;
+                                }
                             }
                             "DataRangeAtom" => {
                                 if terms.len() != 2 { return None; }
+                                if *side == "Head" {
+                                    head_only_obj = false;
+                                }
                             }
                             "BuiltInAtom" => {
                                 if terms.len() < 2 || terms[0].as_atom().is_none() {
                                     return None;
+                                }
+                                if *side == "Head" {
+                                    head_only_obj = false;
                                 }
                                 let mut i = 1;
                                 while i < terms.len() {
@@ -713,10 +820,19 @@ fn encode_impl(
                         }
                     }
                 }
-                if !has_body || !has_head || of_rule.is_empty() {
+                if !has_body || !has_head {
                     return None;
                 }
-                candidates.push(of_rule);
+                let head_obj_atoms = (head_only_obj && !head_obj_atoms_vec.is_empty())
+                    .then_some(head_obj_atoms_vec);
+                rule_infos.push(RuleInfo {
+                    candidates: of_rule,
+                    body_mentioned_roles,
+                    body_obj_atoms,
+                    body_class_atoms,
+                    head_obj_atoms,
+                    head_mentioned_roles,
+                });
             }
             "SubClassOf" => {
                 if args.len() != 2 { return None; }
@@ -728,6 +844,7 @@ fn encode_impl(
                         &key,
                         &mut individuals,
                         &mut self_loop_properties,
+                        &mut tainted_roles,
                     ) {
                         return None;
                     }
@@ -743,6 +860,7 @@ fn encode_impl(
                         &key,
                         &mut individuals,
                         &mut self_loop_properties,
+                        &mut tainted_roles,
                     ) {
                         return None;
                     }
@@ -779,6 +897,7 @@ fn encode_impl(
                         &key,
                         &mut individuals,
                         &mut self_loop_properties,
+                        &mut tainted_roles,
                     ) {
                         return None;
                     }
@@ -786,35 +905,52 @@ fn encode_impl(
             }
             "SubObjectPropertyOf" => {
                 if args.len() != 2 { return None; }
-                if top(args[0]) {
-                    if !allow_general_nominals { return None; }
-                    let sup = property_key(args[1])?;
-                    asserted_properties.insert(sup.clone());
-                    self_loop_properties.insert(sup);
-                } else {
-                    let sup = property_key(args[1])?;
-                    match args[0] {
-                        Node::List("ObjectPropertyChain", members) => {
-                            if members.is_empty() { return None; }
-                            let mut sub = Vec::with_capacity(members.len());
-                            let mut oriented = Vec::with_capacity(members.len());
-                            for m in members {
-                                if !check_obj_prop_expr(m, allow_general_nominals, &names) {
-                                    return None;
-                                }
-                                sub.push(property_key(m)?);
-                                oriented.push(oriented_property(m)?);
-                            }
-                            inclusions.push((sub, sup.clone()));
-                            oriented_chains.push((oriented, sup));
-                        }
-                        single => {
-                            if !check_obj_prop_expr(single, allow_general_nominals, &names) {
+                let sup = property_key(args[1])?;
+                let sup_oriented = oriented_property(args[1])?;
+                match args[0] {
+                    Node::List("ObjectPropertyChain", members) => {
+                        if members.is_empty() { return None; }
+                        let mut sub = Vec::with_capacity(members.len());
+                        let mut oriented = Vec::with_capacity(members.len());
+                        let mut has_top = false;
+                        for m in members {
+                            if !check_obj_prop_expr(m, allow_general_nominals, &names) {
                                 return None;
                             }
-                            let sub = property_key(single)?;
+                            let pk = property_key(m)?;
+                            if pk == TOP {
+                                has_top = true;
+                            }
+                            tainted_roles.insert(pk.clone());
+                            sub.push(pk);
+                            oriented.push(oriented_property(m)?);
+                        }
+                        if has_top {
+                            asserted_properties.insert(sup.clone());
+                            self_loop_properties.insert(sup.clone());
+                        }
+                        inclusions.push((sub, sup.clone()));
+                        oriented_chains.push((oriented, sup));
+                    }
+                    single => {
+                        if !check_obj_prop_expr(single, allow_general_nominals, &names) {
+                            return None;
+                        }
+                        let sub = property_key(single)?;
+                        let sub_oriented = oriented_property(single)?;
+                        if sub == TOP {
+                            tainted_roles.insert(sup.clone());
+                            asserted_properties.insert(sup.clone());
+                            self_loop_properties.insert(sup.clone());
+                        } else {
                             inclusions.push((vec![sub.clone()], sup.clone()));
                             unary_inclusions.push((sub, sup));
+                            oriented_sub_axioms.push((sub_oriented.clone(), sup_oriented.clone()));
+                            rbox_oriented_edges.push((sub_oriented.clone(), sup_oriented.clone()));
+                            rbox_oriented_edges.push((
+                                (sub_oriented.0, !sub_oriented.1),
+                                (sup_oriented.0, !sup_oriented.1),
+                            ));
                         }
                     }
                 }
@@ -827,6 +963,9 @@ fn encode_impl(
                 }
                 let keys: Option<Vec<String>> = args.iter().map(|n| property_key(n)).collect();
                 let keys = keys?;
+                let oriented_args: Option<Vec<(String, bool)>> =
+                    args.iter().map(|n| oriented_property(n)).collect();
+                let oriented_args = oriented_args?;
                 let has_top = keys.iter().any(|k| k == TOP);
                 for sup in &keys {
                     if has_top && sup != TOP {
@@ -843,28 +982,74 @@ fn encode_impl(
                 if *kind == "InverseObjectProperties" {
                     inverse_pairs.insert((keys[0].clone(), keys[1].clone()));
                     inverse_pairs.insert((keys[1].clone(), keys[0].clone()));
+                    let a = &oriented_args[0];
+                    let b = &oriented_args[1];
+                    rbox_oriented_edges.push((a.clone(), (b.0.clone(), !b.1)));
+                    rbox_oriented_edges.push(((b.0.clone(), !b.1), a.clone()));
+                    rbox_oriented_edges.push(((a.0.clone(), !a.1), b.clone()));
+                    rbox_oriented_edges.push((b.clone(), (a.0.clone(), !a.1)));
+                    if !a.1 && !b.1 && a.0 != b.0 && a.0 != TOP && a.0 != BOTTOM_OBJ && b.0 != TOP && b.0 != BOTTOM_OBJ {
+                        named_inverse_edges.entry(a.0.clone()).or_default().insert(b.0.clone());
+                        named_inverse_edges.entry(b.0.clone()).or_default().insert(a.0.clone());
+                    } else {
+                        tainted_roles.insert(a.0.clone());
+                        tainted_roles.insert(b.0.clone());
+                    }
+                } else {
+                    for k in &keys {
+                        tainted_roles.insert(k.clone());
+                    }
+                    for left in &oriented_args {
+                        for right in &oriented_args {
+                            if left != right {
+                                rbox_oriented_edges.push((left.clone(), right.clone()));
+                                rbox_oriented_edges.push((
+                                    (left.0.clone(), !left.1),
+                                    (right.0.clone(), !right.1),
+                                ));
+                            }
+                        }
+                    }
                 }
             }
             "ReflexiveObjectProperty" => {
                 if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
                 let p = property_key(args[0])?;
+                tainted_roles.insert(p.clone());
                 asserted_properties.insert(p.clone());
                 self_loop_properties.insert(p);
             }
             "SymmetricObjectProperty" => {
                 if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
-                symmetric_properties.insert(property_key(args[0])?);
+                let p = property_key(args[0])?;
+                let o = oriented_property(args[0])?;
+                tainted_roles.insert(p.clone());
+                symmetric_properties.insert(p);
+                rbox_oriented_edges.push((o.clone(), (o.0.clone(), !o.1)));
+                rbox_oriented_edges.push(((o.0.clone(), !o.1), o));
             }
             "TransitiveObjectProperty" => {
                 if args.len() != 1 || (!allow_general_nominals && top(&node)) { return None; }
-                transitive_properties.insert(property_key(args[0])?);
+                let p = property_key(args[0])?;
+                tainted_roles.insert(p.clone());
+                transitive_properties.insert(p);
             }
-            "DisjointObjectProperties"
-            | "FunctionalObjectProperty"
+            "DisjointObjectProperties" => {
+                if args.len() < 2 || (!allow_general_nominals && top(&node)) {
+                    return None;
+                }
+                for a in &args {
+                    tainted_roles.insert(property_key(a)?);
+                }
+            }
+            "FunctionalObjectProperty"
             | "InverseFunctionalObjectProperty"
             | "IrreflexiveObjectProperty"
             | "AsymmetricObjectProperty" => {
-                if !allow_general_nominals && top(&node) { return None; }
+                if args.len() != 1 || (!allow_general_nominals && top(&node)) {
+                    return None;
+                }
+                tainted_roles.insert(property_key(args[0])?);
             }
             "ObjectPropertyDomain" | "ObjectPropertyRange" => {
                 if args.len() != 2 || !check_obj_prop_expr(args[0], allow_general_nominals, &names) {
@@ -877,8 +1062,21 @@ fn encode_impl(
                     &key,
                     &mut individuals,
                     &mut self_loop_properties,
+                    &mut tainted_roles,
                 ) {
                     return None;
+                }
+                let o = oriented_property(args[0])?;
+                if let Some(cls_iri) = args[1].as_atom().and_then(|cls_tok| names.full(cls_tok)) {
+                    if cls_iri != THING {
+                        if *kind == "ObjectPropertyDomain" {
+                            prop_domains.push((o, cls_iri));
+                        } else {
+                            prop_ranges.push((o, cls_iri));
+                        }
+                    }
+                } else {
+                    tainted_roles.insert(o.0);
                 }
             }
             "DataPropertyDomain" => {
@@ -890,6 +1088,7 @@ fn encode_impl(
                     &key,
                     &mut individuals,
                     &mut self_loop_properties,
+                    &mut tainted_roles,
                 ) {
                     return None;
                 }
@@ -909,6 +1108,7 @@ fn encode_impl(
                     &key,
                     &mut individuals,
                     &mut self_loop_properties,
+                    &mut tainted_roles,
                 ) {
                     return None;
                 }
@@ -924,8 +1124,11 @@ fn encode_impl(
                     let tok = a.as_atom()?;
                     record_named_individual(tok, &key, &mut individuals);
                 }
+                let pk = property_key(args[0])?;
                 if *kind == "ObjectPropertyAssertion" {
-                    asserted_properties.insert(property_key(args[0])?);
+                    asserted_properties.insert(pk);
+                } else {
+                    tainted_roles.insert(pk);
                 }
             }
             "DataPropertyAssertion" | "NegativeDataPropertyAssertion" => {
@@ -951,6 +1154,219 @@ fn encode_impl(
         }
     };
     if rules.is_empty() { return None; }
+    // Exact conservative head-role rule elimination (iterated to fixed point):
+    // a group `G` of 1 property (or 2 mutually unique declared inverses) that
+    // occurs only in its own `InverseObjectProperties`, positive assertions,
+    // incoming `SubObjectPropertyOf`, outgoing `SubObjectPropertyOf` entailed
+    // by each rule's body via non-`G` RBox axioms, `Domain`/`Range` named
+    // classes present in each rule's body, and pure `G`-headed rule heads can
+    // have its rules removed without changing satisfiability or any named
+    // class extension (every model of `O \ R_G` extends to `O` by adding the
+    // rule head pairs to `G`).
+    let closed_group = |p: &str| -> Option<(String, Option<String>)> {
+        if p == TOP || p == BOTTOM_OBJ || tainted_roles.contains(p) {
+            return None;
+        }
+        match named_inverse_edges.get(p) {
+            None => Some((p.to_string(), None)),
+            Some(invs) if invs.len() == 1 => {
+                let q = invs.iter().next().unwrap();
+                if q == p
+                    || q == TOP
+                    || q == BOTTOM_OBJ
+                    || tainted_roles.contains(q)
+                    || named_inverse_edges
+                        .get(q)
+                        .is_none_or(|back| back.len() != 1 || !back.contains(p))
+                {
+                    return None;
+                }
+                if p < q.as_str() {
+                    Some((p.to_string(), Some(q.clone())))
+                } else {
+                    Some((q.clone(), Some(p.to_string())))
+                }
+            }
+            Some(_) => None,
+        }
+    };
+    let mut eliminated_rule = vec![false; rule_infos.len()];
+    let mut conservative_count = 0usize;
+    loop {
+        let mut candidate_groups: BTreeSet<(String, Option<String>)> = BTreeSet::new();
+        for (idx, info) in rule_infos.iter().enumerate() {
+            if eliminated_rule[idx] {
+                continue;
+            }
+            if let Some(head_atoms) = &info.head_obj_atoms {
+                for ((r, _), _, _) in head_atoms {
+                    if let Some(group) = closed_group(r) {
+                        candidate_groups.insert(group);
+                    }
+                }
+            }
+        }
+        let mut changed = false;
+        for (p_fwd, p_inv_opt) in candidate_groups {
+            let in_g = |r: &str| r == p_fwd.as_str() || p_inv_opt.as_deref() == Some(r);
+            let rel_dir = |r: &str, inv: bool| if r == p_fwd.as_str() { inv } else { !inv };
+            // Check every remaining rule's interaction with `G`.
+            let mut group_rule_indices: Vec<usize> = Vec::new();
+            let mut group_ok = true;
+            for (idx, info) in rule_infos.iter().enumerate() {
+                if eliminated_rule[idx] {
+                    continue;
+                }
+                if info.body_mentioned_roles.iter().any(|r| in_g(r)) {
+                    group_ok = false;
+                    break;
+                }
+                match &info.head_obj_atoms {
+                    Some(head_atoms) => {
+                        let any_in = head_atoms.iter().any(|((r, _), _, _)| in_g(r));
+                        if any_in {
+                            let all_in = head_atoms.iter().all(|((r, _), _, _)| in_g(r));
+                            if !all_in {
+                                group_ok = false;
+                                break;
+                            }
+                            group_rule_indices.push(idx);
+                        }
+                    }
+                    None => {
+                        if info.head_mentioned_roles.iter().any(|r| in_g(r)) {
+                            group_ok = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !group_ok || group_rule_indices.is_empty() {
+                continue;
+            }
+            // Collect super-property, domain, and range requirements on `p_fwd`.
+            let mut required_supers: Vec<(String, bool)> = Vec::new();
+            for ((sub_r, sub_inv), (sup_r, sup_inv)) in &oriented_sub_axioms {
+                if !in_g(sub_r) {
+                    continue;
+                }
+                if in_g(sup_r) {
+                    if rel_dir(sub_r, *sub_inv) != rel_dir(sup_r, *sup_inv) {
+                        group_ok = false;
+                        break;
+                    }
+                    continue;
+                }
+                if sup_r == TOP {
+                    continue;
+                }
+                if sup_r == BOTTOM_OBJ {
+                    group_ok = false;
+                    break;
+                }
+                required_supers.push((sup_r.clone(), *sup_inv ^ rel_dir(sub_r, *sub_inv)));
+            }
+            if !group_ok {
+                continue;
+            }
+            let mut required_dom_classes: Vec<&str> = Vec::new();
+            let mut required_ran_classes: Vec<&str> = Vec::new();
+            for ((r, is_inv), cls_iri) in &prop_domains {
+                if in_g(r) {
+                    if !rel_dir(r, *is_inv) {
+                        required_dom_classes.push(cls_iri.as_str());
+                    } else {
+                        required_ran_classes.push(cls_iri.as_str());
+                    }
+                }
+            }
+            for ((r, is_inv), cls_iri) in &prop_ranges {
+                if in_g(r) {
+                    if !rel_dir(r, *is_inv) {
+                        required_ran_classes.push(cls_iri.as_str());
+                    } else {
+                        required_dom_classes.push(cls_iri.as_str());
+                    }
+                }
+            }
+            // Verify every head atom of every rule in `group_rule_indices`.
+            for &idx in &group_rule_indices {
+                let info = &rule_infos[idx];
+                let head_atoms = info.head_obj_atoms.as_ref().unwrap();
+                for ((hr, hinv), t1, t2) in head_atoms {
+                    let (u, v) = if !rel_dir(hr, *hinv) { (t1, t2) } else { (t2, t1) };
+                    if !required_dom_classes
+                        .iter()
+                        .all(|&c| info.body_class_atoms.iter().any(|(bc, bt)| bc == c && bt == u))
+                    {
+                        group_ok = false;
+                        break;
+                    }
+                    if !required_ran_classes
+                        .iter()
+                        .all(|&c| info.body_class_atoms.iter().any(|(bc, bt)| bc == c && bt == v))
+                    {
+                        group_ok = false;
+                        break;
+                    }
+                    if !required_supers.is_empty() {
+                        let mut entailed: BTreeSet<(String, bool)> = BTreeSet::new();
+                        let mut stack: Vec<(String, bool)> = Vec::new();
+                        for ((br, binv), s1, s2) in &info.body_obj_atoms {
+                            if s1 == u && s2 == v {
+                                let key_pair = (br.clone(), *binv);
+                                if entailed.insert(key_pair.clone()) {
+                                    stack.push(key_pair);
+                                }
+                            }
+                            if s1 == v && s2 == u {
+                                let key_pair = (br.clone(), !*binv);
+                                if entailed.insert(key_pair.clone()) {
+                                    stack.push(key_pair);
+                                }
+                            }
+                        }
+                        while let Some(cur) = stack.pop() {
+                            for (src, dst) in &rbox_oriented_edges {
+                                if !in_g(&src.0) && !in_g(&dst.0) && *src == cur {
+                                    if entailed.insert(dst.clone()) {
+                                        stack.push(dst.clone());
+                                    }
+                                }
+                            }
+                        }
+                        if !required_supers.iter().all(|req| entailed.contains(req)) {
+                            group_ok = false;
+                            break;
+                        }
+                    }
+                }
+                if !group_ok {
+                    break;
+                }
+            }
+            if group_ok {
+                for idx in group_rule_indices {
+                    eliminated_rule[idx] = true;
+                    conservative_count += 1;
+                }
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut candidates: Vec<Vec<Candidate>> = Vec::new();
+    for (idx, info) in rule_infos.into_iter().enumerate() {
+        if eliminated_rule[idx] {
+            continue;
+        }
+        if info.candidates.is_empty() {
+            return None;
+        }
+        candidates.push(info.candidates);
+    }
     for p in symmetric_properties.intersection(&transitive_properties) {
         self_loop_properties.insert(p.clone());
     }
@@ -1025,7 +1441,7 @@ fn encode_impl(
     } else {
         String::new()
     };
-    let tracked_fresh = if !individuals.is_empty() {
+    let tracked_fresh = if !individuals.is_empty() && !candidates.is_empty() {
         let ns = super::fresh_iri::fresh_namespace(text, NAMESPACE_STEM, "#");
         let class_iri = format!("{ns}Unrelated");
         let class = format!("<{class_iri}>");
@@ -1057,14 +1473,15 @@ fn encode_impl(
     strong.push_str(&text[end..]);
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!(
-            "KM_TIMING idle rules{}: {} rule(s) removed, {} individual(s) unrelated",
+            "KM_TIMING idle rules{}: {} rule(s) removed ({} conservative), {} individual(s) unrelated",
             match mode {
                 NominalMode::None => "",
                 NominalMode::ClosedEnumsOnly => " (closed-enums)",
                 NominalMode::All => " (sandwich)",
             },
             rules.len(),
-            individuals.len()
+            conservative_count,
+            if tracked_fresh.is_some() { individuals.len() } else { 0 }
         );
     }
     Some((weak, strong, tracked_fresh))
@@ -1079,7 +1496,155 @@ mod tests {
     }
 
     const RULE: &str = "DLSafeRule(Body(ClassAtom(:C Variable(:x)) ObjectPropertyAtom(ObjectInverseOf(:r) Variable(:x) :b)) \
-                        Head(ObjectPropertyAtom(:s Variable(:x) Variable(:x))))";
+                        Head(ClassAtom(:D Variable(:x))))";
+
+    #[test]
+    fn conservative_head_role_rules_are_eliminated_and_non_conservative_stay_blocked() {
+        let class = "<urn:km:internal:idle-rules#Unrelated>";
+        // BFO/RO-style pattern (like GEO's R2): head role `:hq` and its unique
+        // declared inverse `:qof` appear only in their own inverse axiom,
+        // super-properties entailed by the rule body via non-group RBox axioms,
+        // and a range class present in the rule body.
+        let geo_like = ontology(
+            "InverseObjectProperties(:char_of :has_char)\n\
+             InverseObjectProperties(:qof :hq)\n\
+             SubObjectPropertyOf(:hq :has_char)\n\
+             SubObjectPropertyOf(:qof :char_of)\n\
+             ObjectPropertyRange(:hq :Quality)\n\
+             ObjectPropertyAssertion(:has_char :e0 :d0)\n\
+             ClassAssertion(:Quality :d0)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Quality Variable(:d))) \
+                        Head(ObjectPropertyAtom(:hq Variable(:e) Variable(:d))))\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Role Variable(:d))) \
+                        Head(ObjectPropertyAtom(:hr Variable(:e) Variable(:d))))\n\
+             ObjectPropertyDomain(:hr :Bearer)\n\
+             SubObjectPropertyOf(:hr :has_char)\n\
+             ObjectPropertyRange(:hr :Role)",
+        );
+        let out = encode(&geo_like).unwrap();
+        assert!(!out.contains("DLSafeRule"));
+        // R_hq is conservative so :Quality is NOT forbidden on :d0;
+        // R_hr is non-conservative (domain :Bearer not in body) so :Role IS blocked.
+        assert!(!out.contains("ObjectComplementOf(:Quality)"), "{out}");
+        assert!(out.contains(&format!("SubClassOf({class} ObjectComplementOf(:Role))")), "{out}");
+
+        // When ALL rules are conservative, no `Unrelated` class is needed at all
+        // and sandwich `weak == strong`.
+        let all_cons = ontology(
+            "InverseObjectProperties(:char_of :has_char)\n\
+             InverseObjectProperties(:qof :hq)\n\
+             SubObjectPropertyOf(:hq :has_char)\n\
+             SubObjectPropertyOf(:qof :char_of)\n\
+             ObjectPropertyRange(:hq :Quality)\n\
+             ObjectPropertyAssertion(:has_char :e0 :d0)\n\
+             ClassAssertion(:Quality :d0)\n\
+             SubClassOf(:A ObjectHasValue(:u :e0))\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Quality Variable(:d))) \
+                        Head(ObjectPropertyAtom(:hq Variable(:e) Variable(:d))))",
+        );
+        let (weak, strong) = encode_sandwich(&all_cons, false).unwrap();
+        assert_eq!(weak, strong);
+        assert!(!strong.contains("DLSafeRule"));
+        assert!(!strong.contains(class));
+
+        // Chained conservative rules (fixed point): removing R_p2 makes R_p1 conservative too.
+        let chained = ontology(
+            "ObjectPropertyAssertion(:base :a :b)\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:base Variable(:x) Variable(:y))) \
+                        Head(ObjectPropertyAtom(:p1 Variable(:x) Variable(:y))))\n\
+             DLSafeRule(Body(ObjectPropertyAtom(:p1 Variable(:x) Variable(:y))) \
+                        Head(ObjectPropertyAtom(:p2 Variable(:x) Variable(:y))))",
+        );
+        let out = encode(&chained).unwrap();
+        assert!(!out.contains(class), "fixed point must eliminate both chained conservative rules: {out}");
+
+        // Every non-conservative constraint on `:hq` or `:qof` MUST prevent
+        // conservative elimination and force `Unrelated` blocking.
+        for trap in [
+            "SubClassOf(:X ObjectSomeValuesFrom(:hq :Y))",
+            "SubClassOf(:X ObjectSomeValuesFrom(:qof :Y))",
+            "SubClassOf(:X ObjectAllValuesFrom(:hq :Y))",
+            "ObjectPropertyDomain(:hq :Bearer)",
+            "ObjectPropertyRange(:qof :Bearer)",
+            "ObjectPropertyRange(:hq ObjectIntersectionOf(:Quality :Other))",
+            "SubObjectPropertyOf(:hq :other_super)",
+            "SubObjectPropertyOf(:qof :other_super)",
+            "SubObjectPropertyOf(:hq :qof)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:hq :has_char) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:hq owl:bottomObjectProperty) :other_super)",
+            "SubObjectPropertyOf(:hq owl:bottomObjectProperty)",
+            "SubClassOf(:X ObjectHasSelf(:hq))",
+            "SubClassOf(:X ObjectHasSelf(:qof))",
+            "SubClassOf(:X ObjectMinCardinality(1 :hq :Quality))",
+            "SubClassOf(:X ObjectMaxCardinality(1 :hq))",
+            "SubClassOf(:X ObjectExactCardinality(1 :hq))",
+            "EquivalentObjectProperties(:hq :other_super)",
+            "DisjointObjectProperties(:hq :other_super)",
+            "FunctionalObjectProperty(:hq)",
+            "InverseFunctionalObjectProperty(:hq)",
+            "ReflexiveObjectProperty(:hq)",
+            "IrreflexiveObjectProperty(:hq)",
+            "AsymmetricObjectProperty(:hq)",
+            "SymmetricObjectProperty(:hq)",
+            "TransitiveObjectProperty(:hq)",
+            "NegativeObjectPropertyAssertion(:hq :e0 :d0)",
+            "InverseObjectProperties(:hq :qof2)",
+            "DLSafeRule(Body(ObjectPropertyAtom(:hq Variable(:x) Variable(:y))) Head(ClassAtom(:Bad Variable(:x))))",
+        ] {
+            let src = ontology(&format!(
+                "InverseObjectProperties(:char_of :has_char)\n\
+                 InverseObjectProperties(:qof :hq)\n\
+                 SubObjectPropertyOf(:hq :has_char)\n\
+                 SubObjectPropertyOf(:qof :char_of)\n\
+                 ObjectPropertyRange(:hq :Quality)\n\
+                 ObjectPropertyAssertion(:has_char :e0 :d0)\n\
+                 ClassAssertion(:Quality :d0)\n\
+                 {trap}\n\
+                 DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Quality Variable(:d))) \
+                            Head(ObjectPropertyAtom(:hq Variable(:e) Variable(:d))))"
+            ));
+            let out = encode(&src).unwrap();
+            assert!(
+                out.contains(class),
+                "trap `{trap}` must block conservative elimination and emit Unrelated:\n{out}"
+            );
+        }
+
+        // Sandwich-only traps (involving owl:topObjectProperty or ObjectHasValue):
+        // every chain containing owl:topObjectProperty MUST taint all chain members
+        // (regression test for a99 Defect #1).
+        for sandwich_trap in [
+            "SubObjectPropertyOf(ObjectPropertyChain(:hq owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(owl:topObjectProperty :hq) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(ObjectInverseOf(:hq) owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(ObjectPropertyChain(:qof owl:topObjectProperty) :other_super)",
+            "SubObjectPropertyOf(owl:topObjectProperty :hq)",
+            "SubClassOf(:X ObjectHasValue(:hq :d0))",
+            "SubClassOf(:X ObjectHasValue(:qof :e0))",
+        ] {
+            let src = ontology(&format!(
+                "InverseObjectProperties(:char_of :has_char)\n\
+                 InverseObjectProperties(:qof :hq)\n\
+                 SubObjectPropertyOf(:hq :has_char)\n\
+                 SubObjectPropertyOf(:qof :char_of)\n\
+                 ObjectPropertyRange(:hq :Quality)\n\
+                 ObjectPropertyAssertion(:has_char :e0 :d0)\n\
+                 ClassAssertion(:Quality :d0)\n\
+                 {sandwich_trap}\n\
+                 DLSafeRule(Body(ObjectPropertyAtom(:has_char Variable(:e) Variable(:d)) ClassAtom(:Quality Variable(:d))) \
+                            Head(ObjectPropertyAtom(:hq Variable(:e) Variable(:d))))"
+            ));
+            let (weak, strong) = encode_sandwich(&src, false).unwrap();
+            assert_ne!(
+                weak, strong,
+                "sandwich trap `{sandwich_trap}` must NOT eliminate :hq rule as conservative:\n{strong}"
+            );
+            assert!(
+                strong.contains(class),
+                "sandwich trap `{sandwich_trap}` must emit Unrelated:\n{strong}"
+            );
+        }
+    }
 
     #[test]
     fn rules_are_removed_and_individuals_unrelated() {
