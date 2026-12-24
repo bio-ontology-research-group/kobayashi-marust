@@ -1474,9 +1474,11 @@ fn classify_cmd(rest: &[String]) {
             let stdout = std::io::stdout();
             let mut w = BufWriter::new(stdout.lock());
             if lines {
-                if let Err(error) = res.write_lines(&mut w) {
-                    eprintln!("classification serialise error: {error}");
-                    exit(1);
+                if let Err(error) = res.write_lines(&mut w).and_then(|()| w.flush()) {
+                    if error.kind() != std::io::ErrorKind::BrokenPipe {
+                        eprintln!("classification serialise error: {error}");
+                        exit(1);
+                    }
                 }
             } else {
                 let written = if graph_edges {
@@ -1489,8 +1491,8 @@ fn classify_cmd(rest: &[String]) {
                     exit(1);
                 }
                 let _ = w.write_all(b"\n");
+                let _ = w.flush();
             }
-            let _ = w.flush();
             if !lines && std::env::var_os("KM_TIMING").is_some() {
                 eprintln!("KM_TIMING mark: output written");
             }
