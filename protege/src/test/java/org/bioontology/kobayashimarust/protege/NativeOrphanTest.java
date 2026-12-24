@@ -57,7 +57,13 @@ public class NativeOrphanTest {
         return s.toString();
     }
 
-    static final String SLOW = pigeonhole(6);
+    /**
+     * An input the engine works on for minutes, so that there is a worker to
+     * interrupt. KM 2.1.2 decides pigeonhole(6) and (7) in under a second
+     * (inconsistent, the right answer); from 9 holes on it runs for more than
+     * two minutes.
+     */
+    static final String SLOW = pigeonhole(12);
     static final String SMALL = IndividualsTest.SMALL;
 
     /** Live processes below {@code root} whose command line names the km executable or contains {@code text}. */
