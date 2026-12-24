@@ -4361,6 +4361,29 @@ pub(super) fn from_exported_model(
             } else {
                 &edge_set
             };
+            // Normalised ends of every base edge of a large DisjointObjectProperties
+            // group, per group: the first member seen there and whether a second,
+            // different member was seen. The pairwise check below consults
+            // `base_e` as well as the active edges; this index gives the group
+            // check the same reach.
+            let mut base_group_ends: HashMap<(usize, usize, usize), (usize, bool)> = HashMap::new();
+            if !disjoint_role_groups.is_empty() {
+                for &(s, ref r, t) in base_e.iter() {
+                    if let Some(memberships) = disjoint_group_by_role.get(r.as_str()) {
+                        for &(gid, member_idx, inv) in memberships {
+                            let (es, et) = if inv { (t, s) } else { (s, t) };
+                            base_group_ends
+                                .entry((gid, es, et))
+                                .and_modify(|e| {
+                                    if e.0 != member_idx {
+                                        e.1 = true;
+                                    }
+                                })
+                                .or_insert((member_idx, false));
+                        }
+                    }
+                }
+            }
             let base_adj = if horn_only {
                 &adj_edges_h
             } else {
@@ -4890,6 +4913,12 @@ pub(super) fn from_exported_model(
                         if let Some(memberships) = disjoint_group_by_role.get(r.as_str()) {
                             for &(gid, member_idx, inv) in memberships {
                                 let (es, et) = if inv { (t, s) } else { (s, t) };
+                                if base_group_ends
+                                    .get(&(gid, es, et))
+                                    .is_some_and(|&(first, more)| more || first != member_idx)
+                                {
+                                    return horn_clash!();
+                                }
                                 if let Some(&prev_idx) = group_seen.get(&(gid, es, et)) {
                                     if prev_idx != member_idx {
                                         return horn_clash!();
