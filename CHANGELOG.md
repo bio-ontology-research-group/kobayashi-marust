@@ -2,6 +2,90 @@
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-24
+
+This release classifies every OBO and BioPortal ontology that Konclude
+classifies, and no longer runs out of memory on the large inputs where
+2.1.1 did. All runs use `km classify --lenient --unknown-datatypes=free`,
+30 minutes, 64 GB and one thread.
+
+| | OBO (213) | BioPortal (1,239) |
+|---|---|---|
+| Classified by KM 2.1.2 | 201 | 1,221 |
+| Classified by KM 2.1.1 | 200 | 1,213 |
+| Classified by Konclude 0.7.0 | 194 | 1,201 |
+| Classified by Sabrina 1.4.11 | 139 | 1,078 |
+| KM at least as fast as Konclude, of those both classify | 114 of 194 | 784 of 1,201 |
+| Same answer as Konclude, of those both classify | 192 of 194 | 1,148 of 1,201 |
+
+No ontology that 2.1.1 classifies is lost, and no answer of 2.1.1 on the
+1,452 OBO and BioPortal ontologies changed. Newly classified: upheno
+(OBO) and BIPON, GEO, GS1GDSN, OF, ONSTR, SEDI, SITBAC and UPHENO
+(BioPortal). The six that only Konclude classified in 2.1.1 (BIPON, GEO,
+GS1GDSN, OF, ONSTR, SITBAC) are among them; KM now classifies 7 OBO and
+20 BioPortal ontologies that Konclude does not, and Konclude none that
+KM does not. On GEO, GS1GDSN, OF, ONSTR and SITBAC the answer equals
+Konclude's. On BIPON, Konclude's run gave no result that can be
+compared; KM's answer passed 1,247 of 1,247 entailment checks with
+HermiT. The other differences from Konclude's answers are those of
+2.1.1. On the 1,708 ontologies of the ORE pool KM classifies 1,697
+(2.1.1: 1,696; `ore_ont_15753` is new), and all 480 random ontologies,
+with identical answers.
+
+The count "at least as fast as Konclude" moves with the load of the
+cluster (2.1.1: 120 of 194 and 870 of 1,195). Timed side by side on one
+node, 158 OBO ontologies take 303 s with 2.1.2 and 316 s with 2.1.1,
+with a median ratio of 1.00, and seven large ontologies that looked
+slower in the full run take at most 1.04 times the time of the previous
+build.
+
+**Sabrina 1.4.11** classifies 139 OBO and 1,078 BioPortal ontologies; KM
+classifies every one of them, is at least as fast on 120 of the 139 and
+on 798 of the 1,078 (same remark on cluster load), and the answers
+compare as in 2.1.1.
+
+### Added
+
+- **DL-safe rules in the tableau procedure.** SWRL rules that are DL-safe
+  are executed natively during model construction, including rules with
+  valid built-ins (BIPON, OF).
+- **String length facets** (`xsd:length`, `xsd:minLength`,
+  `xsd:maxLength`) are decided arithmetically (GS1GDSN).
+- **Floating-point thresholds.** Bounds on `xsd:float` and `xsd:double`
+  are encoded by their IEEE 754 order (ONSTR).
+- **Tautologies and value abstraction.** Axioms that are true in every
+  model are removed before reasoning, data values that no axiom
+  distinguishes are treated as one, and datatype restrictions without
+  rules are rewritten once (SITBAC, GEO).
+- **Memory limit.** When two procedures run side by side and memory use
+  reaches 72% of the limit (the control group of the process, or
+  `KM_MAX_MEMORY_GB`), the secondary procedure is stopped and, if the
+  other one does not finish, started again alone (SEDI, upheno).
+- **`--lines` writes its output as a stream** and stops quietly when the
+  reader closes the pipe.
+
+### Changed
+
+- **Large axioms use linear instead of quadratic space:**
+  `EquivalentObjectProperties` and `EquivalentDataProperties` with many
+  operands, `DisjointObjectProperties` with more than 16 operands,
+  `DifferentIndividuals`, enumerations of data values, and the removal
+  of duplicate axioms while reading.
+- **Number restrictions with very large bounds** are either handled by
+  compact groups of distinct individuals or refused with a message,
+  instead of exhausting memory.
+
+### Known limits
+
+- 12 of the 213 OBO ontologies are not classified (aism, cl, ecao,
+  ecocore, flopo, fovt, oba, ovae, pato, prefer, rbo, uberon), and 18 of
+  the 1,239 BioPortal ontologies. Uberon is not classified within 30
+  minutes.
+- A `DisjointClasses` or `DisjointUnion` axiom with several thousand
+  operands can still use a large amount of memory. No wrong answer
+  results.
+- The other known limits of 2.1.1 still apply.
+
 ## [2.1.1] - 2026-12-22
 
 This release classifies more BioPortal ontologies than Konclude, corrects
