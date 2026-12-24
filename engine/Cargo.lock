@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "kobayashi-marust"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "dhat",
  "horned-owl",
