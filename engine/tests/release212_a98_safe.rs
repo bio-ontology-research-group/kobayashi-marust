@@ -286,8 +286,8 @@ fn has_key_hash_join_exactness_mismatched_keys_lexical_aliases_and_cascade() {
 
 #[test]
 fn data_one_of_boundary_128_129_opaque_literal_and_lexical_dedup() {
-    // 1. Opaque literal inside DataOneOf(>128): directly exercise IndexedRange::OneOf::contains()
-    //    via datatype_relation_clauses().
+    // 1. Opaque literal inside DataOneOf with >128 explicit values: directly
+    //    exercise IndexedRange::OneOf::contains() in linear_value_relation_clauses().
     let lits130: String = (0..130)
         .map(|i| format!("\"{i}\"^^xsd:integer"))
         .collect::<Vec<_>>()
@@ -296,7 +296,11 @@ fn data_one_of_boundary_128_129_opaque_literal_and_lexical_dedup() {
     let open_oneof = format!("__dt__c__DataOneOf({lits130} \"<a/>\"^^rdf:XMLLiteral)");
     let closed_oneof = format!("__dt__c__DataOneOf({lits130})");
 
-    let open_names = BTreeSet::from([val_tok.clone(), open_oneof.clone()]);
+    let mut open_names: BTreeSet<String> = (0..130)
+        .map(|i| format!("__dt__val__\"{i}\"^^xsd:integer"))
+        .collect();
+    open_names.insert(val_tok.clone());
+    open_names.insert(open_oneof.clone());
     let open_clauses =
         kobayashi_marust::frontend::datatypes::datatype_relation_clauses(&open_names, 256);
     let has_clash = |clauses: &[kobayashi_marust::frontend::clauses::DLClause], rng: &str| {
@@ -314,7 +318,11 @@ fn data_one_of_boundary_128_129_opaque_literal_and_lexical_dedup() {
         !has_clash(&open_clauses, &open_oneof),
         "DataOneOf with opaque literal must NOT emit a clash for an unrelated value (kills M17)"
     );
-    let closed_names = BTreeSet::from([val_tok.clone(), closed_oneof.clone()]);
+    let mut closed_names: BTreeSet<String> = (0..130)
+        .map(|i| format!("__dt__val__\"{i}\"^^xsd:integer"))
+        .collect();
+    closed_names.insert(val_tok.clone());
+    closed_names.insert(closed_oneof.clone());
     let closed_clauses =
         kobayashi_marust::frontend::datatypes::datatype_relation_clauses(&closed_names, 256);
     assert!(
@@ -755,4 +763,167 @@ fn rule_certificate_linear_groups_detect_exact_one_clash() {
         false,
         "rule_certificate must detect exact-1 clash via linear different_ind_groups"
     );
+}
+
+// ============================================================================
+// Addendum 4 (a108 review) defect regression tests (Defects #1-#4, Finding #5)
+// ============================================================================
+
+#[test]
+fn defect3_data_one_of_complement_128_and_140_solve_fast() {
+    use std::time::{Duration, Instant};
+    for n in [128usize, 140] {
+        let lits: String = (0..n)
+            .map(|i| format!("\"{i}\"^^xsd:integer"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let ofn = format!(
+            "{HDR}\
+             Declaration(Class(:C0))\n\
+             Declaration(DataProperty(:d0))\n\
+             DataPropertyRange(:d0 DataComplementOf(DataOneOf({lits})))\n\
+             SubClassOf(:C0 DataSomeValuesFrom(:d0 DataOneOf(\"0\"^^xsd:integer)))\n)\n"
+        );
+        let t0 = Instant::now();
+        let v = classify_json_ofn(&ofn, &[], &[]);
+        assert!(
+            t0.elapsed() < Duration::from_secs(10),
+            "DataComplementOf(DataOneOf({n})) took {:?}",
+            t0.elapsed()
+        );
+        assert_eq!(v["consistent"], true);
+        assert!(
+            str_set(&v, "unsatisfiable").contains(":C0"),
+            "expected :C0 unsatisfiable for N={n}, got {v}"
+        );
+    }
+}
+
+#[test]
+fn defect4_km_max_memory_gb_isolated_from_process_memory_limit() {
+    let prev = std::env::var_os(kobayashi_marust::mem::MAX_MEMORY_ENV);
+    std::env::remove_var(kobayashi_marust::mem::MAX_MEMORY_ENV);
+    let base_limit = kobayashi_marust::mem::process_memory_limit_bytes();
+    std::env::set_var(kobayashi_marust::mem::MAX_MEMORY_ENV, "0.02");
+    let env_limit = kobayashi_marust::mem::process_memory_limit_bytes();
+    match prev {
+        Some(v) => std::env::set_var(kobayashi_marust::mem::MAX_MEMORY_ENV, v),
+        None => std::env::remove_var(kobayashi_marust::mem::MAX_MEMORY_ENV),
+    }
+    assert_eq!(
+        base_limit, env_limit,
+        "KM_MAX_MEMORY_GB must not alter process_memory_limit_bytes()"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn finding5_streaming_lines_broken_pipe_and_enospc_consistency() {
+    use std::io::Read;
+    use std::process::Stdio;
+
+    // Small ontology (output << 8 KiB BufWriter buffer) and large chain (output >> 16 KiB).
+    let small_ofn = format!("{HDR}Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n");
+    let mut big_ofn = decls(120, 0, 0, 0);
+    for i in 0..119 {
+        big_ofn.push_str(&format!("SubClassOf(:C{i} :C{})\n", i + 1));
+    }
+    big_ofn.push_str(")\n");
+
+    for (label, ofn) in [("small", small_ofn.as_str()), ("large", big_ofn.as_str())] {
+        let tmp = TempPath::new(&format!("-finding5-{label}.ofn"));
+        std::fs::write(tmp.path(), ofn).expect("write ofn");
+
+        // 1. /dev/full (ENOSPC) must fail non-zero regardless of output size.
+        let dev_full = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .expect("open /dev/full");
+        let out_full = clean_cmd()
+            .args(["classify", "--lines"])
+            .arg(tmp.path())
+            .stdout(Stdio::from(dev_full))
+            .output()
+            .expect("spawn km /dev/full");
+        assert!(
+            !out_full.status.success(),
+            "finding5 ({label}): --lines must exit non-zero on /dev/full"
+        );
+
+        // 2. Closed downstream pipe (BrokenPipe, e.g. `| head -n 1`) must exit 0 silently.
+        let mut child = clean_cmd()
+            .args(["classify", "--lines"])
+            .arg(tmp.path())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn km broken pipe");
+        let mut stdout = child.stdout.take().expect("piped stdout");
+        let mut first = [0u8; 16];
+        let _ = stdout.read(&mut first);
+        drop(stdout);
+        let out_pipe = child.wait_with_output().expect("wait km broken pipe");
+        assert!(
+            out_pipe.status.success(),
+            "finding5 ({label}): --lines on BrokenPipe must exit 0, got rc={:?} stderr={}",
+            out_pipe.status.code(),
+            String::from_utf8_lossy(&out_pipe.stderr)
+        );
+        assert!(
+            out_pipe.stderr.is_empty(),
+            "finding5 ({label}): --lines on BrokenPipe must be silent, got stderr={}",
+            String::from_utf8_lossy(&out_pipe.stderr)
+        );
+    }
+}
+
+#[test]
+fn defect1_and_2_cb_shed_and_cancel_finishes_fast_without_hang() {
+    use std::time::{Duration, Instant};
+
+    // Disjunctive + inverse ontology that triggers concurrent race_cb_vs_ht under
+    // KM_HT_FIRST_S=0 KM_NO_INPROC_ENGINE=1 and low KM_MAX_MEMORY_GB=0.02, where
+    // CB is shed to preserve primary HT. Repeated runs exercise the cancel/spawn
+    // window and verify zero hang and exact answer every time.
+    let mut ofn = decls(80, 2, 0, 0);
+    ofn.push_str("InverseObjectProperties(:r0 :r1)\n");
+    for i in 0..75 {
+        ofn.push_str(&format!(
+            "SubClassOf(:C{i} ObjectSomeValuesFrom(:r0 ObjectUnionOf(:C{} :C{})))\n\
+             SubClassOf(:C{i} ObjectAllValuesFrom(:r1 :C{}))\n",
+            (i + 1) % 75,
+            (i + 2) % 75,
+            (i + 3) % 75,
+        ));
+    }
+    ofn.push_str("SubClassOf(:C79 :C78)\n)\n");
+    let baseline = classify_json_ofn(&ofn, &[], &[]);
+
+    let tmp = TempPath::new("-defect12-shed.ofn");
+    std::fs::write(tmp.path(), &ofn).expect("write ofn");
+    for run in 0..5 {
+        let t0 = Instant::now();
+        let out = clean_cmd()
+            .arg("classify")
+            .arg(tmp.path())
+            .env("KM_HT_FIRST_S", "0")
+            .env("KM_NO_INPROC_ENGINE", "1")
+            .env("KM_MAX_MEMORY_GB", "0.02")
+            .output()
+            .expect("spawn km");
+        assert!(
+            t0.elapsed() < Duration::from_secs(15),
+            "run {run}: hung for {:?} under CB shedding",
+            t0.elapsed()
+        );
+        assert!(
+            out.status.success(),
+            "run {run}: failed rc={:?} stderr={}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let parsed: serde_json::Value =
+            serde_json::from_slice(&out.stdout).expect("valid JSON");
+        assert_eq!(parsed, baseline, "run {run}: answer mismatch vs baseline");
+    }
 }
