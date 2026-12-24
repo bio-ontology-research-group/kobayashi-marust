@@ -881,34 +881,39 @@ fn finding5_streaming_lines_broken_pipe_and_enospc_consistency() {
 fn defect1_and_2_cb_shed_and_cancel_finishes_fast_without_hang() {
     use std::time::{Duration, Instant};
 
-    // Disjunctive + inverse ontology that triggers concurrent race_cb_vs_ht under
-    // KM_HT_FIRST_S=0 KM_NO_INPROC_ENGINE=1 and low KM_MAX_MEMORY_GB=0.02, where
-    // CB is shed to preserve primary HT. Repeated runs exercise the cancel/spawn
-    // window and verify zero hang and exact answer every time.
-    let mut ofn = decls(80, 2, 0, 0);
+    // Acyclic non-EL ontology (inverse + disjunction) that solves quickly in
+    // both CB and HT (~0.1s) while exceeding KM_MAX_MEMORY_GB=0.01 (7.2 MiB)
+    // when racing concurrently under KM_HT_FIRST_S=0 KM_NO_INPROC_ENGINE=1.
+    // Repeated runs stress the cancel/spawn window and verify zero hang and
+    // exact answer parity with baseline.
+    let mut ofn = decls(250, 2, 0, 0);
     ofn.push_str("InverseObjectProperties(:r0 :r1)\n");
-    for i in 0..75 {
+    for i in 0..240 {
         ofn.push_str(&format!(
-            "SubClassOf(:C{i} ObjectSomeValuesFrom(:r0 ObjectUnionOf(:C{} :C{})))\n\
-             SubClassOf(:C{i} ObjectAllValuesFrom(:r1 :C{}))\n",
-            (i + 1) % 75,
-            (i + 2) % 75,
-            (i + 3) % 75,
+            "SubClassOf(:C{i} ObjectSomeValuesFrom(:r0 :C{}))\n\
+             SubClassOf(:C{i} :C{})\n",
+            i + 1,
+            i + 2,
         ));
     }
-    ofn.push_str("SubClassOf(:C79 :C78)\n)\n");
+    ofn.push_str(
+        "SubClassOf(:C0 ObjectUnionOf(:C245 :C246))\n\
+         SubClassOf(:C245 :C247)\n\
+         SubClassOf(:C246 :C247)\n\
+         SubClassOf(:C10 ObjectAllValuesFrom(:r1 :C248))\n)\n",
+    );
     let baseline = classify_json_ofn(&ofn, &[], &[]);
 
     let tmp = TempPath::new("-defect12-shed.ofn");
     std::fs::write(tmp.path(), &ofn).expect("write ofn");
-    for run in 0..5 {
+    for run in 0..8 {
         let t0 = Instant::now();
         let out = clean_cmd()
             .arg("classify")
             .arg(tmp.path())
             .env("KM_HT_FIRST_S", "0")
             .env("KM_NO_INPROC_ENGINE", "1")
-            .env("KM_MAX_MEMORY_GB", "0.02")
+            .env("KM_MAX_MEMORY_GB", "0.01")
             .output()
             .expect("spawn km");
         assert!(
