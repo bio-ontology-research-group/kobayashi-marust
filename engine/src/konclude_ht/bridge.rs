@@ -12571,7 +12571,26 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
     // built. It rewrites complex-role restrictions to AQCHOOSE/AQAND/AQALL
     // automata consumed by the ported completion and saturation rules.
     let mut role_automata = RoleChainAutomataTransformationPreProcess::new();
+    // KM extension: reduced role automata (same language, fewer states; see
+    // `reduce_recorded_automaton`). `KM_HT_AUTOMATON_REDUCE=0` builds
+    // Konclude's automata.
+    role_automata.reduce_automata =
+        std::env::var_os("KM_HT_AUTOMATON_REDUCE").map_or(true, |v| v != "0");
     role_automata.preprocess(ctx.ontology_arenas_mut());
+    if std::env::var_os("KM_HT_STATS").is_some()
+        || std::env::var_os("KM_HT_AUTOMATON_STATS").is_some()
+    {
+        eprintln!(
+            "bridge [role-automata] restrictions={} states={} transitions={} templates reduced={} unreduced={} template-nodes {} -> {}",
+            role_automata.stat_automate_transformed_concept_count,
+            role_automata.stat_automate_state_concept_count,
+            role_automata.stat_automate_transition_concept_count,
+            role_automata.stat_reduced_templates,
+            role_automata.stat_unreduced_templates,
+            role_automata.stat_template_nodes_before,
+            role_automata.stat_template_nodes_after
+        );
+    }
     if role_automata.stat_skipped_chain_elements > 0 {
         if let Some(path) = std::env::var_os("KM_CHAIN_SKIP_DEBUG") {
             use std::io::Write;

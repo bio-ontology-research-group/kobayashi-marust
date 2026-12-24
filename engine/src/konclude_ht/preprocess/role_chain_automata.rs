@@ -156,6 +156,314 @@ pub struct RoleChainAutomataTransformationPreProcess {
     pub stat_propagation_already_in_domain_range_count: Cint64,
     /// `mStatPropagatedAlreadyInDomainRangeCount`.
     pub stat_propagated_already_in_domain_range_count: Cint64,
+
+    /// KM extension (not Konclude): build each automaton once per
+    /// (role, translation type) as an abstract NFA, reduce it by a
+    /// language-preserving simulation quotient, and instantiate the reduced
+    /// NFA for every restriction. Off by default so the structure tests of
+    /// the port keep describing Konclude's output; the bridge switches it on.
+    pub reduce_automata: bool,
+    /// Recording buffer: while `Some`, the three building-block functions
+    /// write abstract nodes here instead of arena concepts.
+    recorder: Option<Vec<RecNode>>,
+    /// Set when the recorder met something the reducer does not model.
+    recorder_invalid: bool,
+    /// Reduced automaton per (role, translation type); `None` = build the
+    /// unreduced Konclude automaton for this key.
+    template_cache: HashMap<(RoleId, u8), Option<std::rc::Rc<AutomatonTemplate>>>,
+    /// `Some(true)` once the indirect-super-role lists were checked to be
+    /// transitively closed (the reducer's premise), `Some(false)` if not.
+    super_role_lists_closed: Option<bool>,
+    /// Reducer statistics: templates built / label entries of the begin
+    /// state's closure before and after.
+    pub stat_reduced_templates: Cint64,
+    pub stat_unreduced_templates: Cint64,
+    pub stat_template_nodes_before: Cint64,
+    pub stat_template_nodes_after: Cint64,
+}
+
+/// Fake concept ids handed out while recording start here.
+const RECORD_BASE: Cint64 = 1 << 44;
+
+/// One abstract automaton node while recording: a state (`role == NONE`) or
+/// a transition on `role`; `ops` are indexes of its operand nodes in order.
+#[derive(Clone, Debug)]
+struct RecNode {
+    role: RoleId,
+    is_transition: bool,
+    ops: Vec<usize>,
+}
+
+/// A reduced, ε-free automaton: state 0 is the begin state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AutomatonTemplate {
+    /// Per state: the transitions `(role, target state)` and whether the
+    /// state is final (carries the filler operands).
+    pub states: Vec<(Vec<(RoleId, usize)>, bool)>,
+}
+
+/// Language-preserving reduction of a recorded automaton.
+///
+/// Input: `nodes` (states with ε-operands and transition operands; every
+/// transition has exactly one state operand), the begin and end state, and
+/// `covers(a, b)` = "a transition on `b` fires on every link on which a
+/// transition on `a` fires" (reflexive and transitive).
+///
+/// A word is a sequence of links; a link is identified with the set `E` of
+/// roles whose transitions fire on it, and `E` is closed under `covers`.
+/// `L(q)` is the set of words on which a run from `q` ends in a state whose
+/// ε-closure contains `end`. The steps, each of which keeps `L(begin)`:
+///  1. ε-elimination: `T(p)` = all transitions of the ε-closure of `p`,
+///     `F(p)` = the ε-closure of `p` contains `end`.
+///  2. Greatest simulation `p ≼ q`: `F(p) ⇒ F(q)` and every `(a, p') ∈ T(p)`
+///     has a `(b, q') ∈ T(q)` with `covers(a, b)` and `p' ≼ q'`. Then
+///     `L(p) ⊆ L(q)` (induction on the word length).
+///  3. Quotient by `≼ ∩ ≽`, each class taking the transitions of one
+///     representative.
+///  4. Removal, one at a time, of a transition `(a, q)` of a state that has
+///     another transition `(b, q')` with `covers(a, b)` and `q ≼ q'`.
+///  5. Removal of states not reachable from the begin state.
+/// Returns `None` if the input is not of the expected shape or too large.
+fn reduce_recorded_automaton(
+    nodes: &[RecNode],
+    begin: usize,
+    end: usize,
+    covers: &dyn Fn(RoleId, RoleId) -> bool,
+) -> Option<AutomatonTemplate> {
+    const MAX_STATES: usize = 3000;
+    // shape check and state numbering
+    let mut state_no: Vec<usize> = vec![usize::MAX; nodes.len()];
+    let mut state_nodes: Vec<usize> = Vec::new();
+    for (i, node) in nodes.iter().enumerate() {
+        if node.is_transition {
+            if node.ops.len() != 1 || nodes[node.ops[0]].is_transition {
+                return None;
+            }
+        } else {
+            state_no[i] = state_nodes.len();
+            state_nodes.push(i);
+        }
+    }
+    let n = state_nodes.len();
+    if n == 0 || n > MAX_STATES || nodes[begin].is_transition || nodes[end].is_transition {
+        return None;
+    }
+    let begin_s = state_no[begin];
+    let end_s = state_no[end];
+
+    // 1. ε-closure, T and F
+    let mut eps: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut own: Vec<Vec<(RoleId, usize)>> = vec![Vec::new(); n];
+    for (s, &ni) in state_nodes.iter().enumerate() {
+        for &o in &nodes[ni].ops {
+            if nodes[o].is_transition {
+                own[s].push((nodes[o].role, state_no[nodes[o].ops[0]]));
+            } else {
+                eps[s].push(state_no[o]);
+            }
+        }
+    }
+    let mut trans: Vec<Vec<(RoleId, usize)>> = vec![Vec::new(); n];
+    let mut fin: Vec<bool> = vec![false; n];
+    for s in 0..n {
+        let mut seen = vec![false; n];
+        let mut stack = vec![s];
+        let mut order = Vec::new();
+        seen[s] = true;
+        while let Some(x) = stack.pop() {
+            order.push(x);
+            for &y in &eps[x] {
+                if !seen[y] {
+                    seen[y] = true;
+                    stack.push(y);
+                }
+            }
+        }
+        order.sort_unstable();
+        for x in order {
+            if x == end_s {
+                fin[s] = true;
+            }
+            for &t in &own[x] {
+                if !trans[s].contains(&t) {
+                    trans[s].push(t);
+                }
+            }
+        }
+    }
+    // only states reachable from begin through T matter
+    let mut reach = vec![false; n];
+    {
+        let mut stack = vec![begin_s];
+        reach[begin_s] = true;
+        while let Some(x) = stack.pop() {
+            for &(_, y) in &trans[x] {
+                if !reach[y] {
+                    reach[y] = true;
+                    stack.push(y);
+                }
+            }
+        }
+    }
+    let live: Vec<usize> = (0..n).filter(|&s| reach[s]).collect();
+
+    // role cover table over the roles that occur
+    let mut roles: Vec<RoleId> = Vec::new();
+    for &s in &live {
+        for &(r, _) in &trans[s] {
+            if !roles.contains(&r) {
+                roles.push(r);
+            }
+        }
+    }
+    let role_ix = |r: RoleId| roles.iter().position(|&x| x == r).unwrap();
+    let k = roles.len();
+    let mut cov = vec![false; k * k];
+    for (i, &a) in roles.iter().enumerate() {
+        for (j, &b) in roles.iter().enumerate() {
+            cov[i * k + j] = i == j || covers(a, b);
+        }
+    }
+    let itrans: Vec<Vec<(usize, usize)>> = trans
+        .iter()
+        .enumerate()
+        .map(|(s, ts)| {
+            if reach[s] {
+                ts.iter().map(|&(r, t)| (role_ix(r), t)).collect()
+            } else {
+                Vec::new()
+            }
+        })
+        .collect();
+
+    // 2. greatest simulation
+    let mut sim = vec![false; n * n];
+    for &p in &live {
+        for &q in &live {
+            sim[p * n + q] = !fin[p] || fin[q];
+        }
+    }
+    // Deterministic work bound: beyond it the automaton stays unreduced.
+    const MAX_WORK: usize = 200_000_000;
+    let mut work: usize = 0;
+    loop {
+        let mut changed = false;
+        for &p in &live {
+            for &q in &live {
+                if !sim[p * n + q] || p == q {
+                    continue;
+                }
+                work += 1 + itrans[p].len() * itrans[q].len();
+                if work > MAX_WORK {
+                    return None;
+                }
+                let ok = itrans[p].iter().all(|&(a, p2)| {
+                    itrans[q]
+                        .iter()
+                        .any(|&(b, q2)| cov[a * k + b] && sim[p2 * n + q2])
+                });
+                if !ok {
+                    sim[p * n + q] = false;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    // 3. quotient: representative = smallest member, except that the begin
+    // state represents its own class.
+    let mut rep: Vec<usize> = (0..n).collect();
+    for &p in &live {
+        let mut r = p;
+        for &q in &live {
+            if sim[p * n + q] && sim[q * n + p] {
+                if q == begin_s {
+                    r = q;
+                    break;
+                }
+                if q < r {
+                    r = q;
+                }
+            }
+        }
+        rep[p] = r;
+    }
+    let mut qtrans: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
+    for &p in &live {
+        if rep[p] != p {
+            continue;
+        }
+        for &(a, t) in &itrans[p] {
+            let e = (a, rep[t]);
+            if !qtrans[p].contains(&e) {
+                qtrans[p].push(e);
+            }
+        }
+    }
+
+    // 4. dominated transitions, one at a time
+    for &p in &live {
+        if rep[p] != p {
+            continue;
+        }
+        loop {
+            let ts = &qtrans[p];
+            let mut victim = None;
+            'find: for i in 0..ts.len() {
+                for j in 0..ts.len() {
+                    if i == j {
+                        continue;
+                    }
+                    let (a, q) = ts[i];
+                    let (b, q2) = ts[j];
+                    if cov[a * k + b] && sim[q * n + q2] {
+                        victim = Some(i);
+                        break 'find;
+                    }
+                }
+            }
+            match victim {
+                Some(i) => {
+                    qtrans[p].remove(i);
+                }
+                None => break,
+            }
+        }
+    }
+
+    // 5. reachable part, begin first
+    let b = rep[begin_s];
+    debug_assert_eq!(b, begin_s);
+    let mut new_no = vec![usize::MAX; n];
+    let mut order = vec![b];
+    new_no[b] = 0;
+    let mut i = 0;
+    while i < order.len() {
+        let p = order[i];
+        i += 1;
+        for &(_, t) in &qtrans[p] {
+            if new_no[t] == usize::MAX {
+                new_no[t] = order.len();
+                order.push(t);
+            }
+        }
+    }
+    let states = order
+        .iter()
+        .map(|&p| {
+            (
+                qtrans[p]
+                    .iter()
+                    .map(|&(a, t)| (roles[a], new_no[t]))
+                    .collect::<Vec<_>>(),
+                fin[p],
+            )
+        })
+        .collect();
+    Some(AutomatonTemplate { states })
 }
 
 impl RoleChainAutomataTransformationPreProcess {
@@ -180,6 +488,15 @@ impl RoleChainAutomataTransformationPreProcess {
             stat_created_domain_propagation_count: 0,
             stat_propagation_already_in_domain_range_count: 0,
             stat_propagated_already_in_domain_range_count: 0,
+            reduce_automata: false,
+            recorder: None,
+            recorder_invalid: false,
+            template_cache: HashMap::default(),
+            super_role_lists_closed: None,
+            stat_reduced_templates: 0,
+            stat_unreduced_templates: 0,
+            stat_template_nodes_before: 0,
+            stat_template_nodes_after: 0,
         }
     }
 
@@ -483,6 +800,10 @@ impl RoleChainAutomataTransformationPreProcess {
             TranslationType::BackProp => op::CCVARPBACKAQAND,
             TranslationType::VarBind => op::CCVARBINDAQAND,
         };
+        if let Some(rec) = self.recorder.as_mut() {
+            rec.push(RecNode { role: RoleId::NONE, is_transition: false, ops: Vec::new() });
+            return ConceptId::new(RECORD_BASE + (rec.len() as Cint64 - 1));
+        }
         let con_tag = self.next_concept_tag;
         self.next_concept_tag += 1;
         let mut concept = super::super::model::concept::Concept::new();
@@ -508,6 +829,10 @@ impl RoleChainAutomataTransformationPreProcess {
             TranslationType::BackProp => op::CCVARPBACKAQALL,
             TranslationType::VarBind => op::CCVARBINDAQALL,
         };
+        if let Some(rec) = self.recorder.as_mut() {
+            rec.push(RecNode { role, is_transition: true, ops: Vec::new() });
+            return ConceptId::new(RECORD_BASE + (rec.len() as Cint64 - 1));
+        }
         let con_tag = self.next_concept_tag;
         self.next_concept_tag += 1;
         let mut concept = super::super::model::concept::Concept::new();
@@ -552,6 +877,16 @@ impl RoleChainAutomataTransformationPreProcess {
         operand: ConceptId,
         negation: bool,
     ) {
+        if let Some(rec) = self.recorder.as_mut() {
+            let (c, o) = (concept.raw - RECORD_BASE, operand.raw - RECORD_BASE);
+            let len = rec.len() as Cint64;
+            if negation || c < 0 || o < 0 || c >= len || o >= len {
+                self.recorder_invalid = true;
+            } else {
+                rec[c as usize].ops.push(o as usize);
+            }
+            return;
+        }
         let c = arenas.concept_mut(concept);
         c.add_operand_linker(operand, negation);
         c.inc_operand_count(1);
@@ -1028,6 +1363,22 @@ impl RoleChainAutomataTransformationPreProcess {
             c.set_operand_count(0);
         }
 
+        if let Some(template) = self.automaton_template(arenas, role, trans_type) {
+            if trans_type == TranslationType::Normal {
+                self.append_transition_operand(arenas, concept_id, generating_concept, !exist_negation);
+                self.append_transition_operand(arenas, concept_id, begin_state, exist_negation);
+            }
+            self.instantiate_template(
+                arenas,
+                &template,
+                begin_state,
+                &op_con_linker,
+                exist_negation,
+                trans_type,
+            );
+            return;
+        }
+
         let prop_con = self.create_transition_concept(arenas, role, trans_type);
         let end_state = self.create_state_concept(arenas, trans_type);
 
@@ -1062,6 +1413,166 @@ impl RoleChainAutomataTransformationPreProcess {
                 end_state,
                 trans_type,
             );
+        }
+    }
+
+    /// The indirect-super-role lists are transitively closed (with the
+    /// inversion flags composed). The reducer's `covers` relation and the
+    /// rules that fire a transition both read these lists; the reduction is
+    /// only valid if "fires on `a`" implies "fires on every listed super role
+    /// of `a`", which is this closure property.
+    fn super_role_lists_are_closed(&mut self, arenas: &OntologyArenas) -> bool {
+        if let Some(v) = self.super_role_lists_closed {
+            return v;
+        }
+        let mut closed = true;
+        'outer: for i in 0..arenas.role_count() {
+            let r = arenas.role(RoleId::new(i));
+            if !r.indirect_super_roles.iter().any(|l| l.target == RoleId::new(i) && !l.negated) {
+                closed = false;
+                break;
+            }
+            let have: HashSet<(RoleId, bool)> =
+                r.indirect_super_roles.iter().map(|l| (l.target, l.negated)).collect();
+            for l1 in &r.indirect_super_roles {
+                for l2 in &arenas.role(l1.target).indirect_super_roles {
+                    if !have.contains(&(l2.target, l1.negated ^ l2.negated)) {
+                        closed = false;
+                        break 'outer;
+                    }
+                }
+            }
+        }
+        self.super_role_lists_closed = Some(closed);
+        closed
+    }
+
+    /// The reduced automaton for `(role, trans_type)`, built on first use by
+    /// running Konclude's generator in recording mode and reducing the
+    /// result (`reduce_recorded_automaton`). `None`: use the unreduced
+    /// Konclude construction (reduction off, a translation type or shape the
+    /// reducer does not model, or the top role).
+    fn automaton_template(
+        &mut self,
+        arenas: &mut OntologyArenas,
+        role: RoleId,
+        trans_type: TranslationType,
+    ) -> Option<std::rc::Rc<AutomatonTemplate>> {
+        if !self.reduce_automata || self.recorder.is_some() {
+            return None;
+        }
+        let type_key = match trans_type {
+            TranslationType::Normal => 0u8,
+            TranslationType::Impl => 1,
+            TranslationType::Branch => 2,
+            _ => return None,
+        };
+        if arenas.role(role).get_role_tag() == 1 {
+            return None;
+        }
+        if let Some(cached) = self.template_cache.get(&(role, type_key)) {
+            return cached.clone();
+        }
+        let mut result = None;
+        if self.super_role_lists_are_closed(arenas) {
+            self.recorder = Some(Vec::new());
+            self.recorder_invalid = false;
+            let begin = self.create_state_concept(arenas, trans_type);
+            let prop = self.create_transition_concept(arenas, role, trans_type);
+            let end = self.create_state_concept(arenas, trans_type);
+            self.append_transition_operand(arenas, begin, prop, false);
+            self.append_transition_operand(arenas, prop, end, false);
+            let rec_trav_item = self
+                .role_rec_trav_sub_role_chain_data_hash
+                .get(&role)
+                .cloned()
+                .unwrap_or_default();
+            let mut loc_unfold: HashSet<RoleId> = HashSet::default();
+            self.generate_role_chain_automat_concept_rec(
+                arenas,
+                role,
+                &rec_trav_item,
+                &mut loc_unfold,
+                begin,
+                end,
+                trans_type,
+            );
+            let nodes = self.recorder.take().unwrap_or_default();
+            if !self.recorder_invalid {
+                let covers = |a: RoleId, b: RoleId| {
+                    a == b
+                        || arenas
+                            .role(a)
+                            .indirect_super_roles
+                            .iter()
+                            .any(|l| l.target == b && !l.negated)
+                };
+                result = reduce_recorded_automaton(&nodes, 0, 2, &covers).map(std::rc::Rc::new);
+            }
+            if let Some(t) = &result {
+                self.stat_reduced_templates += 1;
+                self.stat_template_nodes_before += nodes.len() as Cint64;
+                let after: usize = t.states.len()
+                    + t.states.iter().map(|(ts, _)| ts.len()).sum::<usize>();
+                self.stat_template_nodes_after += after as Cint64;
+                if std::env::var_os("KM_HT_AUTOMATON_STATS").is_some() {
+                    eprintln!(
+                        "role-automaton role-tag={} type={} nodes {} -> {} (states {}, begin transitions {})",
+                        arenas.role(role).get_role_tag(),
+                        type_key,
+                        nodes.len(),
+                        after,
+                        t.states.len(),
+                        t.states[0].0.len()
+                    );
+                }
+            }
+        }
+        if result.is_none() {
+            self.stat_unreduced_templates += 1;
+        }
+        self.template_cache.insert((role, type_key), result.clone());
+        result
+    }
+
+    /// Create the concepts of a reduced automaton: state 0 is `begin_state`;
+    /// a final state carries the filler operands; equal `(role, target)`
+    /// transitions of different states share one transition concept.
+    fn instantiate_template(
+        &mut self,
+        arenas: &mut OntologyArenas,
+        template: &AutomatonTemplate,
+        begin_state: ConceptId,
+        op_con_linker: &[(ConceptId, bool)],
+        exist_negation: bool,
+        trans_type: TranslationType,
+    ) {
+        let mut state_concepts: Vec<ConceptId> = Vec::with_capacity(template.states.len());
+        state_concepts.push(begin_state);
+        for _ in 1..template.states.len() {
+            let c = self.create_state_concept(arenas, trans_type);
+            state_concepts.push(c);
+        }
+        let mut transition_concepts: HashMap<(RoleId, usize), ConceptId> = HashMap::default();
+        for (s, (transitions, is_final)) in template.states.iter().enumerate() {
+            let state = state_concepts[s];
+            if *is_final {
+                for &(op_concept, op_neg) in op_con_linker {
+                    self.append_transition_operand(arenas, state, op_concept, op_neg ^ exist_negation);
+                }
+            }
+            for &(role, target) in transitions {
+                let t = match transition_concepts.get(&(role, target)) {
+                    Some(&t) => t,
+                    None => {
+                        let t = self.create_transition_concept(arenas, role, trans_type);
+                        self.append_transition_operand(arenas, t, state_concepts[target], false);
+                        transition_concepts.insert((role, target), t);
+                        t
+                    }
+                };
+                self.append_transition_operand(arenas, state, t, false);
+            }
         }
     }
 
@@ -1840,5 +2351,202 @@ impl RoleChainAutomataTransformationPreProcess {
 impl Default for RoleChainAutomataTransformationPreProcess {
     fn default() -> Self {
         RoleChainAutomataTransformationPreProcess::new()
+    }
+}
+
+#[cfg(test)]
+mod reduce_tests {
+    use super::*;
+
+    fn st(ops: &[usize]) -> RecNode {
+        RecNode { role: RoleId::NONE, is_transition: false, ops: ops.to_vec() }
+    }
+    fn tr(role: i64, target: usize) -> RecNode {
+        RecNode { role: RoleId::new(role), is_transition: true, ops: vec![target] }
+    }
+
+    /// Acceptance by the recorded automaton (with ε-operands). A letter is a
+    /// set of roles (bit mask) closed under `covers`.
+    fn accepts_recorded(nodes: &[RecNode], begin: usize, end: usize, word: &[u32]) -> bool {
+        let closure = |set: &mut Vec<bool>| loop {
+            let mut changed = false;
+            for i in 0..nodes.len() {
+                if set[i] && !nodes[i].is_transition {
+                    for &o in &nodes[i].ops {
+                        if !nodes[o].is_transition && !set[o] {
+                            set[o] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        };
+        let mut cur = vec![false; nodes.len()];
+        cur[begin] = true;
+        closure(&mut cur);
+        for &letter in word {
+            let mut next = vec![false; nodes.len()];
+            for i in 0..nodes.len() {
+                if cur[i] && !nodes[i].is_transition {
+                    for &o in &nodes[i].ops {
+                        if nodes[o].is_transition && letter & (1 << nodes[o].role.raw) != 0 {
+                            next[nodes[o].ops[0]] = true;
+                        }
+                    }
+                }
+            }
+            closure(&mut next);
+            cur = next;
+        }
+        cur[end]
+    }
+
+    fn accepts_template(t: &AutomatonTemplate, word: &[u32]) -> bool {
+        let mut cur = vec![false; t.states.len()];
+        cur[0] = true;
+        for &letter in word {
+            let mut next = vec![false; t.states.len()];
+            for (s, (ts, _)) in t.states.iter().enumerate() {
+                if cur[s] {
+                    for &(r, target) in ts {
+                        if letter & (1 << r.raw) != 0 {
+                            next[target] = true;
+                        }
+                    }
+                }
+            }
+            cur = next;
+        }
+        t.states.iter().enumerate().any(|(s, (_, f))| cur[s] && *f)
+    }
+
+    #[test]
+    fn transitive_role_keeps_two_states() {
+        // begin -R-> end, end -ε-> begin
+        let nodes = vec![st(&[1]), tr(0, 2), st(&[0])];
+        let t = reduce_recorded_automaton(&nodes, 0, 2, &|a, b| a == b).unwrap();
+        assert_eq!(t.states.len(), 2);
+        assert_eq!(t.states[0], (vec![(RoleId::new(0), 1)], false));
+        assert_eq!(t.states[1], (vec![(RoleId::new(0), 1)], true));
+    }
+
+    #[test]
+    fn left_recursive_chain_with_decomposable_sub_automaton_collapses() {
+        // P (role 0), O (role 1), H (role 2), Q (role 3); H ⊑ O, Q ⊑ O;
+        // O o P ⊑ P and H o Q ⊑ O.
+        // begin(0) -P-> end(2); begin -ε-> sb(3) -O-> se(5) -ε-> begin;
+        // sb -ε-> c1(6) -H-> c2(8) -ε-> c3(9) -Q-> c4(11) -ε-> se.
+        let nodes = vec![
+            st(&[1, 3]),
+            tr(0, 2),
+            st(&[]),
+            st(&[4, 6]),
+            tr(1, 5),
+            st(&[0]),
+            st(&[7]),
+            tr(2, 8),
+            st(&[9]),
+            st(&[10]),
+            tr(3, 11),
+            st(&[5]),
+        ];
+        let covers = |a: RoleId, b: RoleId| a == b || ((a.raw == 2 || a.raw == 3) && b.raw == 1);
+        let t = reduce_recorded_automaton(&nodes, 0, 2, &covers).unwrap();
+        // begin loops on O and reaches the final state on P; the state between
+        // H and Q is simulated by begin and its entry is dominated.
+        assert_eq!(t.states.len(), 2);
+        assert_eq!(t.states[0].0.len(), 2);
+        assert!(t.states[1].1 && t.states[1].0.is_empty());
+    }
+
+    #[test]
+    fn random_automata_keep_their_language() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move |m: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % m) as usize
+        };
+        const ROLES: usize = 4;
+        for round in 0..3000 {
+            // random reflexive-transitive cover relation
+            let mut cov = [[false; ROLES]; ROLES];
+            for (i, row) in cov.iter_mut().enumerate() {
+                row[i] = true;
+            }
+            for _ in 0..next(5) {
+                cov[next(ROLES as u64)][next(ROLES as u64)] = true;
+            }
+            for k in 0..ROLES {
+                for i in 0..ROLES {
+                    for j in 0..ROLES {
+                        if cov[i][k] && cov[k][j] {
+                            cov[i][j] = true;
+                        }
+                    }
+                }
+            }
+            // random automaton: states 0 and 2 are begin and end
+            let n_states = 2 + next(5);
+            let mut nodes: Vec<RecNode> = vec![st(&[]), tr(next(ROLES as u64) as i64, 2), st(&[])];
+            nodes[0].ops.push(1);
+            let mut states = vec![0usize, 2];
+            for _ in 2..n_states {
+                nodes.push(st(&[]));
+                states.push(nodes.len() - 1);
+            }
+            for _ in 0..(1 + next(10)) {
+                let from = states[next(states.len() as u64)];
+                let to = states[next(states.len() as u64)];
+                if next(3) == 0 {
+                    if from != to {
+                        nodes[from].ops.push(to);
+                    }
+                } else {
+                    nodes.push(tr(next(ROLES as u64) as i64, to));
+                    let t = nodes.len() - 1;
+                    nodes[from].ops.push(t);
+                }
+            }
+            let covers = |a: RoleId, b: RoleId| cov[a.raw as usize][b.raw as usize];
+            let t = reduce_recorded_automaton(&nodes, 0, 2, &covers)
+                .unwrap_or_else(|| panic!("round {round}: not reduced"));
+            // letters: every role set closed under the cover relation
+            let letters: Vec<u32> = (1u32..(1 << ROLES))
+                .filter(|&m| {
+                    (0..ROLES).all(|i| {
+                        m & (1 << i) == 0 || (0..ROLES).all(|j| !cov[i][j] || m & (1 << j) != 0)
+                    })
+                })
+                .collect();
+            let mut words: Vec<Vec<u32>> = vec![Vec::new()];
+            let mut frontier: Vec<Vec<u32>> = vec![Vec::new()];
+            for _ in 0..4 {
+                let mut nf = Vec::new();
+                for w in &frontier {
+                    for &l in &letters {
+                        let mut w2 = w.clone();
+                        w2.push(l);
+                        nf.push(w2);
+                    }
+                }
+                words.extend(nf.iter().cloned());
+                frontier = nf;
+                if words.len() > 4000 {
+                    break;
+                }
+            }
+            for w in &words {
+                assert_eq!(
+                    accepts_recorded(&nodes, 0, 2, w),
+                    accepts_template(&t, w),
+                    "round {round}: word {w:?} nodes {nodes:?} template {t:?}"
+                );
+            }
+        }
     }
 }
