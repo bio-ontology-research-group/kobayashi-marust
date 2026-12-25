@@ -142,6 +142,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .concept(concept)
             .get_operator_code();
 
+        if self.w4_census {
+            if matches!(
+                con_op_code,
+                10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48
+            ) {
+                self.w4_rule_automaton += 1;
+            } else {
+                self.w4_rule_other += 1;
+            }
+        }
         if !con_negation && self.value_singletons.contains(&concept) {
             // KM-BRIDGE: a value singleton merges every node that carries it
             // (u02 `ht_apply_singleton_merges`); saturation has no such merge.

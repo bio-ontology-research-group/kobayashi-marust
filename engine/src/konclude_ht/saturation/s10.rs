@@ -751,6 +751,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut resolved_node = calc_alg_context
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(INVALID));
+        if self.w4_census {
+            self.w4_copies.insert(resolved_node.raw);
+        }
         let processing_individual_node_id = calc_alg_context
             .process_context()
             .sat_indi_node_ext_resolve_data(resolve_data)

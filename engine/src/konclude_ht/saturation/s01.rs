@@ -313,6 +313,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.predecessor_merged_extension_dependents.clear();
             self.predecessor_merged_extension_dep_verified_src_count.clear();
             self.resolved_copy_base_snapshot.clear();
+            self.w4_bounce_memo.clear();
+            self.w4_bounce_pending.clear();
+            self.w4_copies.clear();
+            self.w4_ext_owner.clear();
 
             self.cached_completion_graph_loaded = false; // 284
             self.representative_data_loaded = false; // 285
@@ -711,6 +715,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     this.added_sub_concepts,
                     this.added_else_concepts,
                 );
+                this.w4_report(stage, ctx);
                 if this.diagnostic_counters_enabled {
                     eprintln!(
                         "BRIDGE-SATURATION-COUNTERS: concept-adds={} concept-new={} all-rule={} all-back-prop={} successor-create={} direct-status={} indirect-status={} successor-nominal={} max-cardinality={} max-label={}",
@@ -1257,6 +1262,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     }
 
                     watch_phase(5);
+                    if self.w4_census && self.w4_census_interval > 0 {
+                        let now = std::time::Instant::now();
+                        let due = match self.w4_last_census {
+                            Some(last) => {
+                                now.duration_since(last).as_secs() >= self.w4_census_interval
+                            }
+                            None => true,
+                        };
+                        if due {
+                            self.w4_report("interval", calc_alg_context);
+                            self.w4_last_census = Some(std::time::Instant::now());
+                        }
+                    }
+                    let w4_ext_started = self.w4_census.then(std::time::Instant::now);
                     rss_check_extensions += 1;
                     if (rss_check_extensions & 255) == 0
                         && check_rss_exceeded("successor-extension", self, calc_alg_context)
@@ -1284,6 +1303,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         }
                         return false;
                     } // 396
+                    if let Some(started) = w4_ext_started {
+                        self.w4_ns_ext_step += started.elapsed().as_nanos() as u64;
+                    }
                 }
 
                 if self.conf_check_critical_concepts
@@ -1391,6 +1413,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return false;
         }
 
+        self.w4_report("fixpoint", calc_alg_context);
         self.complete_saturated_individual_nodes(calc_alg_context); // 438
         // Diagnostic only (`KM_SAT_COUNTERS` with `KM_BRIDGE_PROGRESS`): the
         // same counter lines as an aborted pass, labelled `stage=completed`,
@@ -1452,6 +1475,37 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             );
         }
         !concept_nodes.is_empty() || !successor_nodes.is_empty()
+    }
+
+    /// Diagnostic only (`KM_SAT_W4_CENSUS`).
+    pub(super) fn w4_report(&self, stage: &str, calc_alg_context: &CalculationAlgorithmContextBase) {
+        if !self.w4_census {
+            return;
+        }
+        let census = calc_alg_context.process_context().w4_saturation_census(
+            calc_alg_context.ontology_arenas(),
+            &self.w4_copies,
+            &self.w4_ext_owner,
+        );
+        eprintln!(
+            "BRIDGE-SATURATION-W4: stage={} rules={} rules-automaton={} rules-other={} bounce={} bounce-offered={} bounce-defers={} bounce-memo={} resolve-calls={} resolve-changed={} resolve-superseded={} resolve-map-entries={} s-ext-step={:.2} s-role-update={:.2} s-resolve={:.2} {}",
+            stage,
+            self.applied_total_rule_count,
+            self.w4_rule_automaton,
+            self.w4_rule_other,
+            self.w4_bounce,
+            self.w4_bounce_offered,
+            self.w4_bounce_defers,
+            self.w4_bounce_memo.len(),
+            self.w4_resolve_calls,
+            self.w4_resolve_changed,
+            self.w4_resolve_superseded,
+            self.w4_resolve_map_entries,
+            self.w4_ns_ext_step as f64 / 1e9,
+            self.w4_ns_role_update as f64 / 1e9,
+            self.w4_ns_resolve as f64 / 1e9,
+            census,
+        );
     }
 
     /// Port of `hasRemainingExtensionProcessingNodes` (.cpp 689-698).

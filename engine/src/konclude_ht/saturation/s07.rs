@@ -1098,6 +1098,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut initialized = false;
 
         self.collect_linked_successor_nodes(indi_proc_sat_node, calc_alg_context, -1);
+        let w4_started = self.w4_census.then(std::time::Instant::now);
+        let w4_label_count_before = if self.w4_bounce {
+            Self::w4_label_count(*indi_proc_sat_node, calc_alg_context)
+        } else {
+            0
+        };
 
         if !calc_alg_context
             .process_context()
@@ -1161,10 +1167,42 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .sat_indi_node_all_concept_ext_data_mut(all_concepts_extension)
                 .set_extension_processing_queued(false);
         }
+        if let Some(started) = w4_started {
+            self.w4_ns_role_update += started.elapsed().as_nanos() as u64;
+        }
+        if self.w4_bounce
+            && Self::w4_label_count(*indi_proc_sat_node, calc_alg_context) > w4_label_count_before
+        {
+            // The node's own label grew while its universal restrictions were
+            // collected for the successors. Let the rule loop saturate the label
+            // first: the node stays the current item of the extension queue and
+            // is visited again, so its successors are resolved once, against
+            // the larger set. The label is finite, so this ends.
+            self.w4_bounce_defers += 1;
+            return true;
+        }
         let updated =
             self.update_successor_all_concepts_extensions(indi_proc_sat_node, calc_alg_context);
         let _ = initialized;
         updated
+    }
+
+    fn w4_label_count(
+        node: SatNodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Cint64 {
+        let label = calc_alg_context
+            .process_context()
+            .sat_node(node)
+            .reapply_con_sat_label_set;
+        if label.is_some() {
+            calc_alg_context
+                .process_context()
+                .reapply_con_sat_label_set(label)
+                .get_concept_count()
+        } else {
+            0
+        }
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addSuccessorExtensionToProcessingQueue`.

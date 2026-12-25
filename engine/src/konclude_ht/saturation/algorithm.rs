@@ -255,6 +255,31 @@ pub struct SaturationTaskHandleAlgorithm {
     pub diagnostic_all_back_prop_count: Cint64,
     pub diagnostic_successor_create_count: Cint64,
     pub diagnostic_max_label_count: Cint64,
+    // --- w4: role-chain automaton state propagation (opt-in, see s06) ---
+    /// `KM_SAT_W4_BOUNCE`: add the there-and-back image of pushed universal
+    /// operands to the pushing node before its successors are resolved.
+    pub w4_bounce: bool,
+    /// `KM_SAT_W4_CENSUS`: diagnostic counters and node census.
+    pub w4_census: bool,
+    /// (operand concept, negation, creation role) -> concepts that come back.
+    pub w4_bounce_memo: crate::fxhash::FxHashMap<(Cint64, bool, Cint64), std::sync::Arc<[(ConceptId, bool)]>>,
+    pub w4_bounce_pending: Vec<(ConceptId, bool)>,
+    pub w4_bounce_offered: u64,
+    pub w4_bounce_defers: u64,
+    pub w4_resolve_calls: u64,
+    pub w4_resolve_changed: u64,
+    pub w4_resolve_superseded: u64,
+    pub w4_resolve_map_entries: u64,
+    pub w4_ns_role_update: u64,
+    pub w4_ns_resolve: u64,
+    pub w4_ns_ext_step: u64,
+    pub w4_rule_automaton: u64,
+    pub w4_rule_other: u64,
+    /// extension data id -> owning node (census only).
+    pub w4_ext_owner: crate::fxhash::FxHashMap<Cint64, SatNodeId>,
+    pub w4_last_census: Option<std::time::Instant>,
+    pub w4_census_interval: u64,
+    pub w4_copies: crate::fxhash::FxHashSet<Cint64>,
     /// KM-BRIDGE: the value singleton concepts (`v(y1) ∧ v(y2) → y1 = y2`)
     /// the completion merges at fixpoint (u02 `ht_apply_singleton_merges`).
     /// Saturation has no such merge, so a node where one could happen (a
@@ -502,6 +527,28 @@ impl SaturationTaskHandleAlgorithm {
             diagnostic_all_back_prop_count: 0,
             diagnostic_successor_create_count: 0,
             diagnostic_max_label_count: 0,
+            w4_bounce: std::env::var_os("KM_SAT_W4_BOUNCE").is_some(),
+            w4_census: std::env::var_os("KM_SAT_W4_CENSUS").is_some(),
+            w4_bounce_memo: Default::default(),
+            w4_bounce_pending: Vec::new(),
+            w4_bounce_offered: 0,
+            w4_bounce_defers: 0,
+            w4_resolve_calls: 0,
+            w4_resolve_changed: 0,
+            w4_resolve_superseded: 0,
+            w4_resolve_map_entries: 0,
+            w4_ns_role_update: 0,
+            w4_ns_resolve: 0,
+            w4_ns_ext_step: 0,
+            w4_rule_automaton: 0,
+            w4_rule_other: 0,
+            w4_ext_owner: Default::default(),
+            w4_last_census: None,
+            w4_census_interval: std::env::var("KM_SAT_W4_CENSUS")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(0),
+            w4_copies: Default::default(),
             value_singletons: Default::default(),
             exact_negated_self: Default::default(),
             exact_disjoint_roles: Default::default(),

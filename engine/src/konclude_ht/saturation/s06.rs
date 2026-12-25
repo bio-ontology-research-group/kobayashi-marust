@@ -326,6 +326,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 all_con_succ_ext_data,
                                 calc_alg_context,
                             );
+                        if self.w4_bounce && role_succ_count >= 1 {
+                            self.w4_collect_bounce(
+                                concept,
+                                concept_negation,
+                                creation_role,
+                                calc_alg_context,
+                            );
+                        }
 
                         back_reapply_it = calc_alg_context
                             .process_context()
@@ -379,6 +387,110 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .set_last_examined_link_linker(last_link)
             .set_last_examined_all_concept_reapply_descriptor(backward_prop_data.reapply_linker);
         let _ = role;
+        if !self.w4_bounce_pending.is_empty() {
+            let pending = std::mem::take(&mut self.w4_bounce_pending);
+            for &(concept, negated) in &pending {
+                self.w4_bounce_offered += 1;
+                self.add_concept_filtered_to_individual_update_copy(
+                    concept,
+                    negated,
+                    indi_proc_sat_node,
+                    true,
+                    calc_alg_context,
+                );
+            }
+            let mut pending = pending;
+            pending.clear();
+            self.w4_bounce_pending = pending;
+        }
+    }
+
+    /// w4 (`KM_SAT_W4_BOUNCE`). `concept` is a universal restriction of the
+    /// processed node `x` over a super-role of `creation_role`, about to be
+    /// pushed to a successor `y` that exists with cardinality >= 1. Whatever
+    /// its operands contain as a universal restriction over a super-role of the
+    /// inverse of `creation_role` holds for `x` itself, because `x` is such a
+    /// neighbour of `y`. The engine derives exactly these concepts later: the
+    /// operands are inserted into the copied successor with the same filtered
+    /// unfolding (s11 `add_concept_filtered_to_individual_label_set`), the ALL
+    /// rule there (s04 `apply_all_rule`) sends the operands of each such
+    /// restriction along the backward link that s06 installs for every negated
+    /// super-role of the creation role. Adding them here, before the successor
+    /// is resolved, only changes when they arrive.
+    fn w4_collect_bounce(
+        &mut self,
+        concept: ConceptId,
+        concept_negation: bool,
+        creation_role: RoleId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        use super::super::model::op::{
+            CCALL, CCAND, CCAQALL, CCAQAND, CCBRANCHALL, CCBRANCHAQALL, CCBRANCHAQAND, CCIMPLALL,
+            CCIMPLAQALL, CCIMPLAQAND,
+        };
+        if concept_negation {
+            return;
+        }
+        let onto = calc_alg_context.ontology_arenas();
+        let code = onto.concept(concept).get_operator_code();
+        if !matches!(
+            code,
+            CCALL | CCAQALL | CCIMPLALL | CCBRANCHALL | CCBRANCHAQALL | CCIMPLAQALL
+        ) {
+            return;
+        }
+        let operands: smallvec::SmallVec<[super::super::model::substrate::NegLink<ConceptId>; 4]> =
+            onto.concept(concept).get_operand_list().iter().copied().collect();
+        for operand in operands {
+            let key = (operand.target.raw, operand.negated, creation_role.raw);
+            let targets = if let Some(found) = self.w4_bounce_memo.get(&key) {
+                std::sync::Arc::clone(found)
+            } else {
+                let inverse_supers: smallvec::SmallVec<[RoleId; 8]> =
+                    Self::saturation_indirect_super_roles(creation_role, calc_alg_context)
+                        .into_iter()
+                        .filter(|link| link.negated)
+                        .map(|link| link.target)
+                        .collect();
+                let onto = calc_alg_context.ontology_arenas();
+                let mut out: Vec<(ConceptId, bool)> = Vec::new();
+                let mut seen: crate::fxhash::FxHashSet<(Cint64, bool)> = Default::default();
+                let mut stack: Vec<(ConceptId, bool)> = vec![(operand.target, operand.negated)];
+                while let Some((current, negated)) = stack.pop() {
+                    if current.is_none()
+                        || current.index() >= onto.concept_count() as usize
+                        || !seen.insert((current.raw, negated))
+                    {
+                        continue;
+                    }
+                    if negated {
+                        continue;
+                    }
+                    let current_code = onto.concept(current).get_operator_code();
+                    if matches!(current_code, CCAND | CCAQAND | CCIMPLAQAND | CCBRANCHAQAND) {
+                        for link in onto.concept(current).get_operand_list() {
+                            stack.push((link.target, link.negated));
+                        }
+                    } else if matches!(
+                        current_code,
+                        CCALL | CCAQALL | CCIMPLALL | CCBRANCHALL | CCBRANCHAQALL | CCIMPLAQALL
+                    ) && inverse_supers.contains(&onto.concept(current).get_role())
+                    {
+                        for link in onto.concept(current).get_operand_list() {
+                            if !out.contains(&(link.target, link.negated)) {
+                                out.push((link.target, link.negated));
+                            }
+                        }
+                    }
+                }
+                let targets: std::sync::Arc<[(ConceptId, bool)]> = out.into();
+                self.w4_bounce_memo.insert(key, std::sync::Arc::clone(&targets));
+                targets
+            };
+            for &target in targets.iter() {
+                self.w4_bounce_pending.push(target);
+            }
+        }
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::updateSuccessorRoleALLConceptsExtensions`
@@ -528,6 +640,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut only_successor_cardinality_updated = true;
             let mut resolved_indi_node = last_resolved_indi_node;
             if concepts_updated {
+                let w4_started = self.w4_census.then(std::time::Instant::now);
                 resolved_indi_node = self.get_resolved_individual_node_extension_successor(
                     indi_node,
                     sat_suc_con_ext_map,
@@ -535,6 +648,23 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
                 if last_resolved_indi_node != resolved_indi_node {
                     only_successor_cardinality_updated = false;
+                }
+                if let Some(started) = w4_started {
+                    self.w4_ns_resolve += started.elapsed().as_nanos() as u64;
+                    self.w4_resolve_calls += 1;
+                    self.w4_resolve_map_entries += calc_alg_context
+                        .process_context()
+                        .sat_successor_concept_extension_map(sat_suc_con_ext_map)
+                        .concept_extension_map
+                        .len() as u64;
+                    if last_resolved_indi_node != resolved_indi_node {
+                        self.w4_resolve_changed += 1;
+                        if last_resolved_indi_node != indi_node {
+                            self.w4_resolve_superseded += 1;
+                        }
+                    }
+                    self.w4_ext_owner
+                        .insert(sat_suc_all_con_ext_data.raw, *indi_proc_sat_node);
                 }
             }
 

@@ -4792,6 +4792,176 @@ impl ProcessContext {
         (xor, sum, count)
     }
 
+    /// Diagnostic only (`KM_SAT_W4_CENSUS`). `copies` holds the nodes created
+    /// by successor resolution, `owners` maps an ALL-extension record to the
+    /// node it belongs to. Reports how many copies are still the resolved
+    /// successor of a node reachable from a non-copy node ("live"), and how the
+    /// label entries split into role-chain automaton states and the rest.
+    pub fn w4_saturation_census(
+        &self,
+        onto: &super::super::model::ontology::OntologyArenas,
+        copies: &HashSet<Cint64>,
+        owners: &HashMap<Cint64, SatNodeId>,
+    ) -> String {
+        #[inline]
+        fn mix(mut value: u64) -> u64 {
+            value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
+            value ^ (value >> 31)
+        }
+        // liveness
+        let mut edges: HashMap<Cint64, Vec<Cint64>> = HashMap::default();
+        let mut linked: HashSet<Cint64> = HashSet::default();
+        let mut ext_records = 0usize;
+        let mut ext_resolved_to_copy = 0usize;
+        for (index, ext) in self.sat_successor_all_concept_ext_datas.iter().enumerate() {
+            ext_records += 1;
+            let target = ext.last_resolved_indi_proc_sat_node;
+            if target.is_none() || !copies.contains(&target.raw) {
+                continue;
+            }
+            ext_resolved_to_copy += 1;
+            linked.insert(target.raw);
+            if let Some(owner) = owners.get(&(index as Cint64)) {
+                edges.entry(owner.raw).or_default().push(target.raw);
+            }
+        }
+        let mut live: HashSet<Cint64> = HashSet::default();
+        let mut stack: Vec<Cint64> = Vec::new();
+        for (owner, targets) in &edges {
+            if !copies.contains(owner) {
+                for &target in targets {
+                    if live.insert(target) {
+                        stack.push(target);
+                    }
+                }
+            }
+        }
+        while let Some(node) = stack.pop() {
+            if let Some(targets) = edges.get(&node) {
+                for &target in targets {
+                    if live.insert(target) {
+                        stack.push(target);
+                    }
+                }
+            }
+        }
+        // labels: index 0 base nodes, 1 live copies, 2 other copies
+        let mut nodes = [0usize; 3];
+        let mut entries = [0usize; 3];
+        let mut automaton = [0usize; 3];
+        let mut distinct_full: [HashSet<(u64, u64, usize)>; 3] = Default::default();
+        let mut distinct_other: [HashSet<(u64, u64, usize)>; 3] = Default::default();
+        let mut distinct_auto: [HashSet<(u64, u64, usize)>; 3] = Default::default();
+        let mut all_other: HashSet<(u64, u64, usize)> = HashSet::default();
+        let mut all_auto: HashSet<(u64, u64, usize)> = HashSet::default();
+        let mut auto_set_entries = 0usize;
+        let mut base_xor = 0u64;
+        let mut base_sum = 0u64;
+        let mut seen_tags: HashSet<Cint64> = HashSet::default();
+        for (index, node) in self.sat_nodes.iter().enumerate() {
+            let raw = index as Cint64;
+            let class = if !copies.contains(&raw) {
+                0
+            } else if live.contains(&raw) {
+                1
+            } else {
+                2
+            };
+            nodes[class] += 1;
+            let label_id = node.reapply_con_sat_label_set;
+            if label_id.is_none() || label_id.index() >= self.reapply_con_sat_label_sets.len() {
+                continue;
+            }
+            let label = self.reapply_con_sat_label_sets.get(label_id);
+            seen_tags.clear();
+            let mut sig_other = (0u64, 0u64, 0usize);
+            let mut sig_auto = (0u64, 0u64, 0usize);
+            let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
+                if data.con_sat_des.is_none()
+                    || data.con_sat_des.index() >= self.con_sat_descs.len()
+                    || !seen_tags.insert(tag)
+                {
+                    return;
+                }
+                let descriptor = self.con_sat_descs.get(data.con_sat_des);
+                if descriptor.concept.is_none() {
+                    return;
+                }
+                let code = onto.concept(descriptor.concept).get_operator_code();
+                let item = mix(descriptor.concept.raw as u64)
+                    ^ mix(u64::from(descriptor.negated)).rotate_left(47);
+                let sig = if matches!(
+                    code,
+                    10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48
+                ) {
+                    &mut sig_auto
+                } else {
+                    &mut sig_other
+                };
+                sig.0 ^= item;
+                sig.1 = sig.1.wrapping_add(item);
+                sig.2 += 1;
+            };
+            for (&tag, &data) in &label.concept_des_dep_hash {
+                visit(tag, data);
+            }
+            if label.has_additional_concept_des_dep_hash {
+                for (&tag, &data) in label.additional_concept_des_dep_hash.iter() {
+                    visit(tag, data);
+                }
+            }
+            entries[class] += sig_other.2 + sig_auto.2;
+            automaton[class] += sig_auto.2;
+            let full = (
+                sig_other.0 ^ sig_auto.0.rotate_left(1),
+                sig_other.1.wrapping_add(sig_auto.1.rotate_left(1)),
+                sig_other.2 + sig_auto.2,
+            );
+            distinct_full[class].insert(full);
+            distinct_other[class].insert(sig_other);
+            distinct_auto[class].insert(sig_auto);
+            all_other.insert(sig_other);
+            if all_auto.insert(sig_auto) {
+                auto_set_entries += sig_auto.2;
+            }
+            if class == 0 {
+                let item = mix(node.get_individual_id() as u64)
+                    ^ mix(full.0).rotate_left(13)
+                    ^ mix(full.1).rotate_left(31);
+                base_xor ^= item;
+                base_sum = base_sum.wrapping_add(item);
+            }
+        }
+        let mut out = format!(
+            "nodes={} copies={} ext-records={} ext-on-copy={} linked-copies={} live-copies={} base-fingerprint={:016x}/{:016x} distinct-other-all={} distinct-automaton-sets-all={} automaton-set-entries-if-shared={}",
+            self.sat_nodes.len(),
+            copies.len(),
+            ext_records,
+            ext_resolved_to_copy,
+            linked.len(),
+            live.len(),
+            base_xor,
+            base_sum,
+            all_other.len(),
+            all_auto.len(),
+            auto_set_entries,
+        );
+        for (class, name) in ["base", "live", "dead"].iter().enumerate() {
+            out.push_str(&format!(
+                " {}:{{nodes={} entries={} automaton={} distinct={} distinct-other={} distinct-automaton={}}}",
+                name,
+                nodes[class],
+                entries[class],
+                automaton[class],
+                distinct_full[class].len(),
+                distinct_other[class].len(),
+                distinct_auto[class].len(),
+            ));
+        }
+        out
+    }
+
     /// Physical saturation-label storage census. Unlike the logical count
     /// above, shared layer vectors and chunks are counted once by allocation
     /// identity. This is used only by opt-in ORE memory diagnostics.
