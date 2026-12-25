@@ -28,8 +28,8 @@ import static org.junit.Assert.*;
  * No km process may outlive the query that started it, however the query
  * ends: normally (then at dispose()), by interrupt(), by the configured time
  * out, by dispose(), by the JVM exiting (normally, SIGTERM, SIGKILL) or by the
- * km supervisor being killed. The slow input is a pigeonhole ABox (7 pairwise
- * different individuals in a 6-element nominal) whose consistency check runs
+ * km supervisor being killed. The slow input is a pigeonhole ABox (13 pairwise
+ * different individuals in a 12-element nominal) whose consistency check runs
  * for minutes in the {@code km engine} worker of {@code km incremental-source}.
  */
 public class NativeOrphanTest {
@@ -147,7 +147,9 @@ public class NativeOrphanTest {
 
     @Test
     public void timeOutDuringClassification() throws Exception {
-        KMReasoner r = reasoner(SLOW, 3000);
+        // KM first tries the input in-process for about 8 s; the engine
+        // worker this test wants to see killed starts only after that.
+        KMReasoner r = reasoner(SLOW, 15000);
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
