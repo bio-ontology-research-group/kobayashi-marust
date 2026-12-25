@@ -133,6 +133,10 @@ cached_completion_flag!(block_retest_always_enabled, "KM_HT_BLOCK_RETEST_ALWAYS"
 pub(crate) const BLOCK_FIX_INSERT_TESTING: u32 = 1;
 pub(crate) const BLOCK_FIX_FILTER_VALIDITY: u32 = 2;
 pub(crate) const BLOCK_FIX_SWITCH_BOUND: u32 = 4;
+/// 8 = a map update for a testing node below the valid range also rescans the
+///     nodes above it (the stored tag covers the whole map) and does not raise
+///     the valid range over a node it has not scanned.
+pub(crate) const BLOCK_FIX_SCAN_TOP: u32 = 8;
 pub(crate) fn block_search_fix(bit: u32) -> bool {
     static MASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *MASK.get_or_init(|| {
