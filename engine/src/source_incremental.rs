@@ -361,9 +361,14 @@ impl SourceIncrementalClassifier {
             if let Some(input) = with_route_environment(&route, || {
                 crate::orchestrate::race::prepare_incremental_bridge(&frontend)
             })? {
-                if let Ok(classifier) =
+                // The bridge reads the route's switches when it classifies: with
+                // the input of one configuration and the switches of another it
+                // rebuilt the axioms from clauses and reported classes wrongly
+                // unsatisfiable.
+                let built = with_route_environment(&route, || {
                     IncrementalBridgeClassifier::new_typed(&frontend.clauses, input)
-                {
+                })?;
+                if let Ok(classifier) = built {
                     let classification = map_incremental_result(&frontend, classifier.result());
                     return Ok(Self::finish(
                         0,
@@ -1218,9 +1223,14 @@ impl SourceIncrementalClassifier {
             if let Some(input) = with_route_environment(&route_after, || {
                 crate::orchestrate::race::prepare_incremental_bridge(&candidate)
             })? {
-                if let Ok(classifier) =
+                // The bridge reads the route's switches when it classifies: with
+                // the input of one configuration and the switches of another it
+                // rebuilt the axioms from clauses and reported classes wrongly
+                // unsatisfiable.
+                let built = with_route_environment(&route_after, || {
                     IncrementalBridgeClassifier::new_typed(&candidate.clauses, input)
-                {
+                })?;
+                if let Ok(classifier) = built {
                     let classification = map_incremental_result(&candidate, classifier.result());
                     let (removed, added) =
                         clause_change_counts(&self.frontend.clauses, &candidate.clauses);

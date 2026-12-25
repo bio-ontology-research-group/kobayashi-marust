@@ -19,6 +19,9 @@ same as in 2.1.2.
   exactly the label it was shown for. The defect is present in earlier
   releases; it was found with small generated ontologies that combine
   complements, inverse roles and universal restrictions.
+- `km incremental-source` with `KM_SOURCE_SESSION=legacy` (not the default)
+  could report satisfiable classes as unsatisfiable. It prepared the input
+  under the switches of the selected route and classified without them.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
