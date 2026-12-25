@@ -2687,6 +2687,9 @@ application, on every reapplication through a new link, and in every merge
 alternative (`advance_atmost_merge_alternative` re-enters the loop).
 `KM_HT_NO_NN_RULE=1` turns it off (negative control); `KM_HT_NN_TRACE=1`
 prints each application.
+Since 2.1.3 the condition for blocks next to nominals (section 30.1) alone also
+gives the right answer on the inputs `f1008`, `f439` and `nn1018min`; their
+control turns both off. The input `three_elements` still needs the NN-rule.
 
 1. *Functional arm* (`≤1 R` without qualifier, at a nominal `x`): the
    pre-scan above over the live `R`-links (`ht_role_successor_links`, which
@@ -4232,9 +4235,45 @@ or a later merge, forbids. `ht_refuse_invalid_blocks` tests all used blocks on
 the final graph, so the accepted graph meets the condition whatever the order
 of the rules was.
 
-*Not covered here.* Nodes whose expansion is replaced by saturation or
-satisfiability caches are not blocked in this sense; their conditions are in
-sections 26 to 29.
+*Nodes replaced by a cache.* The expansion of a node `x` can also be replaced
+by a saturation node or by an entry of the satisfiable expander cache. The
+condition above is not tested for them. It is not needed, because no element
+that the cache stands for has a link to a nominal:
+
+- `x` itself is a node of the graph with all its links, so each nominal next
+  to `x` counts it. Only the elements below `x` are missing from the graph.
+- *Saturation.* On inputs with nominals the bridge sets
+  `conf_saturation_caching_with_nominals = false` and
+  `conf_saturation_coupling_declines_nominal_connected = true`
+  (`configure_native_nominal_completion_saturation_coupling`). A saturation
+  node that has a nominal in its label or below it carries
+  `INDSATFLAGNOMINALCONNECTION`; it neither blocks a node (u21, u22) nor gives
+  it a label (u17). So the model below `x` has no nominal.
+- *Satisfiable expander cache.* A nominal, and a node with
+  `PRF_SUCCESSORNOMINALCONNECTION`, neither reads nor writes the cache
+  (`detect_individual_node_satisfiable_expanded_cached`,
+  `write_satisfiable_node_cache_if_allowed`, u21). An entry thus
+  comes from a node whose tree had no link to a nominal, and stands for the
+  model of that tree.
+- *Later changes.* If a node below `x` reaches a nominal after all,
+  `invalidate_caches_on_nominal_connection` (u16) removes both marks from its
+  ancestors and queues the deferred concepts again. A new concept at `x`, for
+  example from a nominal next to it, makes the cache test `x` again.
+
+A link between an element below `x` and a nominal could then only come from a
+merge of that element with `x` or with a neighbour of `x`. An element can
+merge with its parent only through a number restriction that counts the
+parent; the cached model already counts it, and saturation nodes for which
+this is open are marked as cardinality problematic. This argument reads the
+code and the marks; it is not a formal proof, and no test isolates it. The
+negative controls are the runs with `KM_HT_NO_SATURATION`,
+`KM_HT_NO_SATCACHE` and `KM_HT_NO_SAT_EXP_CACHE`: the random cases compare
+their answers with those of the default.
+
+*Not covered.* Individuals of the kept consistency graph whose neighbours stay
+in the backend cache (`PRF_SYNCHRONIZEDBACKEND`). These can be neighbours of a
+nominal, and a number restriction must load them before it counts. That is a
+condition on loading, not on blocks.
 
 ### 30.2 Blocks of the retained base
 
@@ -4264,3 +4303,11 @@ skipped only if `w`, `v` and `w'` are all unmarked.
 aborts on a difference.
 Worker processes discard their messages; `KM_HT_VERIFY_LOG=<file>` also writes
 the number of checks and every difference to a file.
+
+The check does detect a wrong skip. With the NN-rule on, a nominal that gains a
+number limit turns its counted neighbours into nominals, so blocks beside it
+disappear before the re-test, and even a build that ignores every change since
+the base showed no difference. With `KM_HT_NO_NN_RULE=1` the blocks stay: that
+faulty build was then stopped by the check in 32 of 3,000 random cases and on
+the input of the test `limit_on_a_nominal_of_the_kept_graph`; the build with
+the change detection was not.

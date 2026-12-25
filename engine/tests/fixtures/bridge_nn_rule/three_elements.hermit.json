@@ -1,0 +1,10 @@
+{
+  "ontology": "three_elements.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["A", "B"],
+    ["C", "B"],
+    ["D", "B"]
+  ],
+  "unsatisfiable": []
+}

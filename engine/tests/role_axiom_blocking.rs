@@ -488,3 +488,29 @@ fn nominal_with_a_late_number_limit() {
         &["SUB A B", "SUB B A"],
     );
 }
+
+/// r is inverse functional and a has no r-predecessor, so the r-chain that
+/// starts at a never returns: it has infinitely many elements. All are in C
+/// and have an s-link to o. Q wants an o with at most three of them.
+///
+/// The consistency graph has no Q, and one of its blocks makes the chain
+/// finite. In the job for Q that block is no longer allowed. The NN-rule would
+/// hide this, so it is off; the check compares each skipped block test with
+/// the full test and aborts on a difference.
+#[test]
+fn limit_on_a_nominal_of_the_kept_graph() {
+    let body = "ClassAssertion(:C :a)
+         SubClassOf(:C ObjectSomeValuesFrom(:r :C))
+         SubClassOf(:C ObjectSomeValuesFrom(:s ObjectOneOf(:o)))
+         InverseFunctionalObjectProperty(:r)
+         SubClassOf(ObjectOneOf(:a) ObjectAllValuesFrom(ObjectInverseOf(:r) owl:Nothing))
+         SubClassOf(:Q ObjectSomeValuesFrom(:t ObjectIntersectionOf(ObjectOneOf(:o) ObjectMaxCardinality(3 ObjectInverseOf(:s)))))";
+    expect("kept_graph", body, &["UNSAT Q"]);
+    let env = [
+        ("KM_ROUTE", "ht_bridge"),
+        ("KM_HT_NO_NN_RULE", "1"),
+        ("KM_HT_VERIFY_BASE_BLOCKS", "1"),
+    ];
+    let rows: BTreeSet<String> = ["UNSAT Q".to_string()].into();
+    assert_eq!(classify("kept_graph_check", body, &env), (true, rows));
+}
