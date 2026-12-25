@@ -154,6 +154,12 @@ pub struct RoleChainAutomataTransformationPreProcess {
     pub stat_created_domain_propagation_count: Cint64,
     /// `mStatPropagationAlreadyInDomainRangeCount`.
     pub stat_propagation_already_in_domain_range_count: Cint64,
+    /// Chain records skipped by `chain_propagation_is_redundant`.
+    pub stat_redundant_chain_propagation_count: Cint64,
+    /// Skip domain/range propagations that a shorter implied link already
+    /// covers (`chain_propagation_is_redundant`).  `KM_HT_CHAIN_DOMRAN_FULL=1`
+    /// restores Konclude's full set for measurements.
+    pub reduce_chain_domain_range_propagations: bool,
     /// `mStatPropagatedAlreadyInDomainRangeCount`.
     pub stat_propagated_already_in_domain_range_count: Cint64,
 
@@ -494,6 +500,9 @@ impl RoleChainAutomataTransformationPreProcess {
             stat_created_range_propagation_count: 0,
             stat_created_domain_propagation_count: 0,
             stat_propagation_already_in_domain_range_count: 0,
+            stat_redundant_chain_propagation_count: 0,
+            reduce_chain_domain_range_propagations: std::env::var_os("KM_HT_CHAIN_DOMRAN_FULL")
+                .is_none(),
             stat_propagated_already_in_domain_range_count: 0,
             reduce_automata: false,
             recorder: None,
@@ -2122,6 +2131,60 @@ impl RoleChainAutomataTransformationPreProcess {
         false
     }
 
+    /// `true` iff the propagation for the chain record `data` is redundant.
+    ///
+    /// Let the chain axiom be `G1 o ... o Gk -> H` (`H = data.role`).  The
+    /// domain of a non-simple role `R` has to hold at the start of every
+    /// implied `R`-link, the range at its end.  Konclude installs, per chain,
+    /// a universal restriction over the automaton of `R` (or of its inverse)
+    /// on the chain's last (first) role, and then again on the last (first)
+    /// roles of every chain below that role.
+    ///
+    /// Domain side: if `k >= 2` and `G1` is a sub-role of `H` (written
+    /// `G1 <=* H`, reflexive), every path spelled by a word that is derived
+    /// with this chain, `u . yield(G1) . yield(G2..Gk)`, has the proper prefix
+    /// `u . yield(G1)`, and that prefix is itself a word of `R`: the
+    /// derivation that produced `u . H` can replace `H` by `G1`.  The prefix
+    /// starts at the same node, so the domain of the shorter implied link is
+    /// the domain of this one.  By induction on the word length the shorter
+    /// link is covered by a direct `R`-link, by a propagation that is still
+    /// installed, or by a yet shorter prefix.  Range side: the mirror image
+    /// with `Gk <=* H` and the proper suffix `yield(Gk) . v`, which ends at
+    /// the same node.  The test only reads the chain and the sub-role
+    /// closure, so it holds for every derivation that uses the chain, however
+    /// the worklist reached it.  `inversed` is the orientation in which the
+    /// record is read (`[inv(Gk) .. inv(G1)] -> inv(H)`), which swaps the
+    /// two ends.  Konclude's own shortcut (`hasPropagatedConcept`) is the
+    /// special case of an initial record whose first (last) role carries the
+    /// very same concept.
+    fn chain_propagation_is_redundant(
+        &self,
+        arenas: &OntologyArenas,
+        data: RoleSubRoleChainData,
+        inversed: bool,
+        domain_side: bool,
+    ) -> bool {
+        if !self.reduce_chain_domain_range_propagations {
+            return false;
+        }
+        let forward = arenas.role_chain(data.role_chain).get_role_chain_linker();
+        if forward.len() < 2 {
+            return false;
+        }
+        // Domain side reads the oriented first role: `G1`, or `inv(Gk)` when
+        // inverted, and `inv(Gk) <=* inv(H)` iff `Gk <=* H`.
+        let end = if domain_side != inversed {
+            forward[0]
+        } else {
+            forward[forward.len() - 1]
+        };
+        arenas
+            .role(end)
+            .indirect_super_roles
+            .iter()
+            .any(|link| link.target == data.role && !link.negated)
+    }
+
     /// Port of `createDomainRangePropagations`: push each complex role's
     /// domain down to the LAST role of every entailing chain (as a range
     /// `∀inv(R).dom` propagation) and its range down to the FIRST role (as a
@@ -2220,6 +2283,15 @@ impl RoleChainAutomataTransformationPreProcess {
                     {
                         continue;
                     }
+                    if self.chain_propagation_is_redundant(
+                        arenas,
+                        data,
+                        inversed_to_original,
+                        true,
+                    ) {
+                        self.stat_redundant_chain_propagation_count += 1;
+                        continue;
+                    }
                     if prop_concept == ConceptId::NONE {
                         prop_concept = self.create_transition_concept(
                             arenas,
@@ -2230,6 +2302,18 @@ impl RoleChainAutomataTransformationPreProcess {
                             .concept_mut(prop_concept)
                             .set_operator_code(op::CCALL);
                         self.append_transition_operand(arenas, prop_concept, dom_con, dom_con_neg);
+                    }
+                    if std::env::var_os("KM_CHAIN_DOMRAN_DEBUG").is_some() {
+                        eprintln!(
+                            "BRIDGE-CHAIN-DOMAIN-PROPAGATION: role-tag={} domain-tag={} domain-op={} negated={} chain-first-tag={} chain-last-tag={} allow-propagated={}",
+                            arenas.role(role_id).get_role_tag(),
+                            arenas.concept(dom_con).get_concept_tag(),
+                            arenas.concept(dom_con).get_operator_code(),
+                            dom_con_neg,
+                            arenas.role(first_sub).get_role_tag(),
+                            arenas.role(last_sub).get_role_tag(),
+                            item.allow_propagated,
+                        );
                     }
                     dom_range_prop_concept_set.insert(prop_concept);
                     arenas.role_mut(last_sub).add_range_concept_linker(
@@ -2324,6 +2408,15 @@ impl RoleChainAutomataTransformationPreProcess {
                     {
                         continue;
                     }
+                    if self.chain_propagation_is_redundant(
+                        arenas,
+                        data,
+                        inversed_to_original,
+                        false,
+                    ) {
+                        self.stat_redundant_chain_propagation_count += 1;
+                        continue;
+                    }
                     if prop_concept == ConceptId::NONE {
                         prop_concept = self.create_transition_concept(
                             arenas,
@@ -2338,6 +2431,18 @@ impl RoleChainAutomataTransformationPreProcess {
                             prop_concept,
                             range_con,
                             range_con_neg,
+                        );
+                    }
+                    if std::env::var_os("KM_CHAIN_DOMRAN_DEBUG").is_some() {
+                        eprintln!(
+                            "BRIDGE-CHAIN-RANGE-PROPAGATION: role-tag={} range-tag={} range-op={} negated={} chain-first-tag={} chain-last-tag={} allow-propagated={}",
+                            arenas.role(role_id).get_role_tag(),
+                            arenas.concept(range_con).get_concept_tag(),
+                            arenas.concept(range_con).get_operator_code(),
+                            range_con_neg,
+                            arenas.role(first_sub).get_role_tag(),
+                            arenas.role(last_sub).get_role_tag(),
+                            item.allow_propagated,
                         );
                     }
                     dom_range_prop_concept_set.insert(prop_concept);

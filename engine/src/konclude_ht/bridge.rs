@@ -12707,6 +12707,19 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
             role_automata.stat_template_nodes_after
         );
     }
+    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some()
+        && (role_automata.stat_created_domain_propagation_count
+            + role_automata.stat_created_range_propagation_count
+            + role_automata.stat_redundant_chain_propagation_count)
+            > 0
+    {
+        eprintln!(
+            "BRIDGE-CHAIN-DOMRAN: domain-propagations={} range-propagations={} redundant-skipped={}",
+            role_automata.stat_created_domain_propagation_count,
+            role_automata.stat_created_range_propagation_count,
+            role_automata.stat_redundant_chain_propagation_count,
+        );
+    }
     if role_automata.stat_skipped_chain_elements > 0 {
         if let Some(path) = std::env::var_os("KM_CHAIN_SKIP_DEBUG") {
             use std::io::Write;
@@ -23471,6 +23484,22 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     if independent_abox_elided && !export_active {
         bridged.abox_elided = true;
         algo.conf_inprocess_cow = preserve_cow;
+    }
+    // KM_BRIDGE_DUMP_TAG_FILE=<path> (diagnostic): concept and role tags with
+    // their input names, for reading saturation census lines.
+    if let Some(path) = std::env::var_os("KM_BRIDGE_DUMP_TAG_FILE") {
+        use std::io::Write as _;
+        if let Ok(file) = std::fs::File::create(&path) {
+            let mut out = std::io::BufWriter::new(file);
+            for (index, name) in tin.concepts.iter().enumerate() {
+                let _ = writeln!(out, "c\t{}\t{}", TAG_BASE + index as Cint64, name);
+            }
+            let role_count = tin.roles.len();
+            for (index, name) in tin.roles.iter().enumerate() {
+                let _ = writeln!(out, "r\t{}\t{}", 100 + index, name);
+                let _ = writeln!(out, "r\t{}\tinv({})", 100 + role_count + index, name);
+            }
+        }
     }
     report_bridge_memory("fresh-env");
     if progress {
