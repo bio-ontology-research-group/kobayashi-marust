@@ -500,6 +500,28 @@ impl SaturationNodeExpansionCacheHandler {
             .con_desc(sat_con_des)
             .get_dependency_track_point();
 
+        // The branching tag of the saturation concept separates its consequences
+        // from those of later choices only when the node was created with it. A
+        // reused node (the parent, over an inverse-functional role) can receive
+        // the concept under a choice made at its own successor; everything else
+        // that choice implies then carries the same tag. Such a node records no
+        // concept as certain (docs/HYBRID-CB-HT.md, section 26).
+        let created_with_saturation_concept = {
+            let tag_of = |des: ConDescId| {
+                let tp = process_context.con_desc(des).get_dependency_track_point();
+                tp.is_some().then(|| process_context.track_point(tp).get_branching_tag())
+            };
+            let mut oldest = con_des;
+            while oldest.is_some() {
+                let next = process_context.con_desc(oldest).get_next_concept_descriptor();
+                if next.is_none() {
+                    break;
+                }
+                oldest = next;
+            }
+            oldest.is_some() && tag_of(oldest).is_some() && tag_of(oldest) == tag_of(sat_con_des)
+        };
+
         let mut last_possibly_nondeterministic_con_des = ConDescId::NONE;
         let cache_trace_tags = super::sat_cache_trace_tags();
         let mut con_des_it = con_des;
@@ -508,6 +530,7 @@ impl SaturationNodeExpansionCacheHandler {
                 .con_desc(con_des_it)
                 .get_dependency_track_point();
             let deterministically_depending = !cache_data.only_all_nondeterministic
+                && created_with_saturation_concept
                 && Self::is_deterministically_depending_on_saturation_concept(
                     individual_process_node,
                     dep_track_point,

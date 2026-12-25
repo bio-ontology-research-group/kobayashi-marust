@@ -94,3 +94,42 @@ fn replayed_triggers_are_unfolded() {
         &["A0 P0", "A1 A0", "A1 P0", "Q0 A0", "Q0 A1", "Q0 P0", "Q0 P1"],
     );
 }
+
+/// Not entailed: `P ⊑ Z`. Model: `x, s, m, j` with `P = {x}`, `S = {s}`,
+/// `M = U = N = {m}`, `T = J1 = J2 = {j}`, `V`, `W`, `Z` empty, `k = {(x, s)}`,
+/// `g = {(s, m)}`, `p = {(s, j)}` (in `rb.ofn` `{(m, j)}`), `r` from every element to `s`.
+/// Entailed: `V ⊑ N`, for an element of `V` is a `g`-successor of an element
+/// of `∀g.N`. The parent is reused as the `g`-predecessor and receives the
+/// recorded filler under the choice of `V` at its child. Wrong answers came in
+/// about two of three runs, so each input runs several times.
+#[test]
+fn a_reused_parent_records_nothing_from_its_childs_choice() {
+    for _ in 0..8 {
+        check("rd.ofn", &["V N"]);
+        check("rb.ofn", &["V N"]);
+    }
+}
+
+/// Entailed: `Q ⊑ E`. An element of `Q` outside `E = ∀f.A` has an `f`-successor
+/// outside `A`; it is in `D` by `¬E ⊑ ∀f.D`, and `Q` excludes `D` there
+/// (directly; by disjointness with `G`; or by `∀g.G` against `∃g.¬G`).
+/// No other row: every other pair of classes is separated by one element
+/// without successors (then it is in `E`) or by independent atoms.
+#[test]
+fn a_merged_model_does_not_refute_a_universal_superclass() {
+    for name in ["m1.ofn", "m2.ofn", "m5.ofn"] {
+        check(name, &["Q E"]);
+    }
+}
+
+/// Not entailed: `B ⊑ C`. Model: one element `a` with `s = {(a, a)}`,
+/// `B = {a}`, and `r`, `A`, `C`, `E` empty. No other pair is entailed either:
+/// `A`, `B`, `C` can hold alone at an element with an `s`-edge to `a`, and `E`
+/// needs `C` only at its `s`-predecessors.
+/// An inner node created without `B` received it from its parent under a
+/// choice made at its own successor, together with `C`; the model analysis
+/// reported the pair as certain.
+#[test]
+fn an_inner_node_reports_nothing_certain_from_its_successors_choice() {
+    check("m10.ofn", &[]);
+}

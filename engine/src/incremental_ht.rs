@@ -241,8 +241,10 @@ impl IncrementalQoClassifier {
         let compiled = compile_typed_ht_mode(input, true)?;
         let queries = compiled.query_names();
         let side_state_changed = !self.compiled.installed_side_state_eq(&compiled);
+        let mut anchors = compiled_anchors(&self.compiled);
+        anchors.extend(compiled_anchors(&compiled));
         let mut affected =
-            affected_concepts(&self.source_clauses, candidate, changed_clauses, &queries);
+            affected_concepts(&self.source_clauses, candidate, changed_clauses, &queries, &anchors);
         if side_state_changed || self.result.inconsistent || kind == HtChangeKind::Replacement {
             affected.extend(queries.iter().cloned());
         }
@@ -458,8 +460,11 @@ impl IncrementalBridgeClassifier {
                 .and_then(|global| crate::incremental_activation::affected(
                     &self.source_clauses, candidate, changed_clauses, &queries, &global))
         } else { None });
-        let mut affected = activation.unwrap_or_else(||
-            affected_concepts(&self.source_clauses, candidate, changed_clauses, &queries));
+        let mut affected = activation.unwrap_or_else(|| {
+            let mut anchors = input_anchors(&self.input);
+            anchors.extend(input_anchors(&input));
+            affected_concepts(&self.source_clauses, candidate, changed_clauses, &queries, &anchors)
+        });
         // A concept-only replacement has the same dependency boundary as an
         // addition plus a removal: `affected_concepts` walks both snapshots
         // from every removed and inserted symbol.  Rebuilding every query here
@@ -468,7 +473,9 @@ impl IncrementalBridgeClassifier {
         // Typed side changes, inconsistency, role-bearing changes, and global
         // clauses still invalidate all queries through the guards above and
         // inside `affected_concepts`.
-        if side_changed || self.result.inconsistent {
+        let has_rules = |input: &TInput| input.rule_data_roles.is_some()
+            || input.rule_source_classes.is_some() || input.rule_source_abox.is_some();
+        if side_changed || self.result.inconsistent || has_rules(&self.input) || has_rules(&input) {
             affected.extend(queries.iter().cloned());
         }
         let mut deletion_reproved = false;
@@ -531,7 +538,8 @@ impl IncrementalBridgeClassifier {
                     .get(query)
                     .is_some_and(|supers| supers.iter().any(|name| name == "owl:Nothing"))
             });
-        if changed_all_unsatisfiable {
+        // Without any class to query, only a complete run decides consistency.
+        if changed_all_unsatisfiable || queries.is_empty() {
             let next = Self::new_typed(candidate, input)?;
             let stats = BridgeDeltaStats {
                 reused_queries: 0,
@@ -898,11 +906,14 @@ impl IncrementalHtClassifier {
         };
         let resume_compatible =
             effective_kind == HtChangeKind::Addition && self.compiled.stable_prefix_of(&compiled);
+        let mut anchors = compiled_anchors(&self.compiled);
+        anchors.extend(compiled_anchors(&compiled));
         let mut affected = affected_concepts(
             &self.source_clauses,
             candidate,
             changed_clauses,
             &compiled.query_names(),
+            &anchors,
         );
         if side_state_changed {
             affected.extend(compiled.query_names());
@@ -1796,11 +1807,63 @@ fn clause_is_global(clause: &JClause) -> bool {
             .any(|atom| matches!(atom, JAtom::Concept { concept, .. } if is_top(concept)))
 }
 
+/// The clause constrains elements that are in no class of its body: it has no
+/// body, or only roles, equalities and `owl:Thing` there.
+fn clause_binds_without_a_class(clause: &JClause) -> bool {
+    !clause
+        .body
+        .iter()
+        .any(|atom| matches!(atom, JAtom::Concept { concept, .. } if !is_top(concept)))
+}
+
+/// Names that a typed input uses outside its clauses and that cannot be assumed
+/// empty: classes of individuals, nominals, domains and ranges, counted classes.
+fn typed_anchors<'a>(
+    concepts: &[String],
+    ids: impl IntoIterator<Item = &'a usize>,
+) -> BTreeSet<String> {
+    ids.into_iter()
+        .filter_map(|id| concepts.get(*id).cloned())
+        .collect()
+}
+
+fn input_anchors(input: &TInput) -> BTreeSet<String> {
+    let mut ids: Vec<usize> = input.nominals.to_vec();
+    ids.extend(input.role_domains.iter().chain(&input.role_ranges).map(|(_, id)| *id));
+    for individual in &input.native_abox.individuals {
+        ids.extend(individual.proxies.iter().chain(&individual.assertions));
+    }
+    for card in &input.card_defs {
+        ids.extend([card.marker, card.filler]);
+    }
+    for pair in &input.cardinality_exact_pairs {
+        ids.extend([pair.maximum, pair.minimum]);
+    }
+    typed_anchors(&input.concepts, &ids)
+}
+
+fn compiled_anchors(compiled: &CompiledHt) -> BTreeSet<String> {
+    let mut ids: Vec<usize> = compiled.nominals.iter().map(|id| *id as usize).collect();
+    for individual in &compiled.native_abox.individuals {
+        ids.extend(individual.proxies.iter().chain(&individual.assertions));
+    }
+    for card in &compiled.card_defs {
+        ids.extend([card.marker, card.filler]);
+    }
+    typed_anchors(&compiled.concepts, &ids)
+}
+
+/// Classes whose rows an edit can change. A class outside the result keeps its
+/// row: every model of one revision becomes a model of the other when all
+/// classes the walk reached are made empty, provided that each reached clause
+/// has a class in its body (then the clause holds trivially) and no reached
+/// class is an `anchor`. If either fails, every row is recomputed.
 fn affected_concepts(
     old: &[JClause],
     new: &[JClause],
     changed: &[JClause],
     all_queries: &[String],
+    anchors: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     if changed.iter().any(clause_is_global) {
         return all_queries.iter().cloned().collect();
@@ -1841,6 +1904,17 @@ fn affected_concepts(
                 queue.extend(neighbours.iter().cloned());
             }
         }
+        if clauses.iter().any(|clause| {
+            clause_binds_without_a_class(clause)
+                && clause_symbols(clause)
+                    .iter()
+                    .any(|symbol| seen.contains(&symbol.key()))
+        }) {
+            return all_queries.iter().cloned().collect();
+        }
+    }
+    if affected.iter().any(|name| anchors.contains(name)) {
+        return all_queries.iter().cloned().collect();
     }
     affected
 }
@@ -2095,7 +2169,7 @@ mod typed_tests {
             .into_iter()
             .map(str::to_string)
             .collect::<Vec<_>>();
-        let affected = affected_concepts(&restrictions, &candidate, &[changed], &queries);
+        let affected = affected_concepts(&restrictions, &candidate, &[changed], &queries, &BTreeSet::new());
         assert!(affected.contains("F"));
         assert!(affected.contains("PF"));
         assert!(affected.contains("Z"));
@@ -2104,7 +2178,7 @@ mod typed_tests {
 
         let role_change = restriction_clause("r", "F", "PF");
         assert_eq!(
-            affected_concepts(&restrictions, &candidate, &[role_change], &queries),
+            affected_concepts(&restrictions, &candidate, &[role_change], &queries, &BTreeSet::new()),
             queries.into_iter().collect()
         );
     }

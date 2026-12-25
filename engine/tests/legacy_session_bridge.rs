@@ -94,3 +94,58 @@ fn edits_keep_an_inconsistency() {
         assert_eq!(answers, expected, "{name}");
     }
 }
+
+/// Every revision of an edit session, in the retained and in the default
+/// session, has the subsumptions and the consistency of a fresh run. The
+/// retained session used to keep the row of a class that shares no class name
+/// with the edit, although a range, an inverse property, an individual, a
+/// counted class or a condition on every element connects the two.
+#[test]
+fn edits_reach_classes_without_a_common_name() {
+    let head = "Prefix(:=<urn:x#>) Prefix(owl:=<http://www.w3.org/2002/07/owl#>) Ontology(<urn:o> \
+        Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:Z)) \
+        Declaration(Class(:X)) Declaration(Class(:W)) Declaration(ObjectProperty(:r)) \
+        Declaration(NamedIndividual(:a)) ";
+    let mut sessions: Vec<(String, Vec<String>)> = [
+        "SubClassOf(:Z ObjectSomeValuesFrom(:r :X)) ObjectPropertyDomain(:r :C) ",
+        "SubClassOf(:Z ObjectSomeValuesFrom(:r :X)) ObjectPropertyRange(:r :C) \
+         SubClassOf(ObjectSomeValuesFrom(:r :D) :W) ",
+        "SubClassOf(:Z ObjectSomeValuesFrom(ObjectInverseOf(:r) :X)) ObjectPropertyRange(:r :C) ",
+        "SubClassOf(:Z ObjectSomeValuesFrom(:r :X)) SubClassOf(:E :D) \
+         SubClassOf(ObjectSomeValuesFrom(:r owl:Thing) ObjectUnionOf(:C :E)) ",
+        "ClassAssertion(:C :a) SubClassOf(:Z ObjectHasValue(:r :a)) \
+         EquivalentClasses(:W ObjectSomeValuesFrom(:r :D)) ",
+        "SubClassOf(:Z ObjectMinCardinality(2 :r :C)) \
+         SubClassOf(ObjectMinCardinality(2 :r :D) :W) ",
+        "SubClassOf(owl:Thing ObjectUnionOf(:C :D)) SubClassOf(:Z :X) ",
+    ]
+    .iter()
+    .map(|body| {
+        let revisions = ["", "SubClassOf(:C :D) ", ""];
+        (body.to_string(), revisions.iter().map(|edit| format!("{head}{body}{edit})")).collect())
+    })
+    .collect();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/legacy_session_bridge");
+    for name in ["edits880105.json", "edits880269.json"] {
+        sessions.push((
+            name.to_string(),
+            serde_json::from_slice(&std::fs::read(root.join(name)).unwrap()).unwrap(),
+        ));
+    }
+    for (name, revisions) in &sessions {
+        let revisions: Vec<&str> = revisions.iter().map(String::as_str).collect();
+        let answers = session(&revisions);
+        assert_eq!(answers.len(), revisions.len(), "{name}");
+        for (step, (answer, source)) in answers.iter().zip(&revisions).enumerate() {
+            let fresh = session(&[*source]);
+            for field in ["consistent", "unsatisfiable", "subsumptions"] {
+                assert!(!fresh[0]["result"][field].is_null(), "{name} step {step}: {}", fresh[0]);
+                assert_eq!(answer["result"][field], fresh[0]["result"][field], "{name} step {step} {field}");
+            }
+        }
+    }
+    // The fresh runs themselves: `Z` is below `D` over the range and the inverse.
+    let inverse: Vec<&str> = sessions[2].1.iter().map(String::as_str).collect();
+    let rows = session(&inverse)[1]["result"]["subsumptions"].to_string();
+    assert!(rows.contains("[\":Z\",\":D\"]") || rows.contains("[\"urn:x#Z\",\"urn:x#D\"]"), "{rows}");
+}

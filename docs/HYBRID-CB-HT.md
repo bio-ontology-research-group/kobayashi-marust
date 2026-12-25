@@ -4076,6 +4076,16 @@ Refusing to confirm and running a rule that adds present concepts are always
 safe; they can cost time only. Tests: `engine/tests/satnode_expansion_replay.rs`,
 with the expected answers derived by hand.
 
+**Reused nodes (added after an independent review).** The statement that nothing
+from a choice can arrive from nodes below needs a node that was created with
+the saturation concept `c`. A node that is reused as a successor (the parent,
+over an inverse-functional role) can receive `c` under a choice made at its own
+child. `c` then carries the tag of that choice, and so does every other
+consequence of it. A concept is therefore recorded as certain only if `c` has
+the branching tag of the oldest concept of the label. Otherwise the node
+records nothing as certain, which costs caching and no answer. Inputs:
+`engine/tests/fixtures/satnode_expansion/rd.ofn`, `rb.ofn`.
+
 ## 27. Complete branch restores for reconstructed clauses (2026-12-25, `fix-sat`)
 
 Without `KM_TRIGGER_ABSORB` the bridge rebuilds its terminology from the
@@ -4098,6 +4108,51 @@ when the clause path was going to run; it now asks the same question as the
 bridge. No named route is affected by either change: every route that starts
 the bridge sets `KM_TRIGGER_ABSORB`, which selected the complete restore.
 Test: `engine/tests/clause_bridge_restore.rs`.
+
+## 28. A merged model does not refute a possible subsumer (2026-12-25)
+
+After a satisfiability test of `Q`, a defined class `E` with a non-absorbed
+definition is a possible subsumer. The port of Konclude's
+`testSubsumerCandidatePossibleWithMergedSaturatedModel` dropped `E` when the
+completion node of `Q` merged with the saturation node of `not E` without a
+clash. The merge needs the successors of the saturation node as extended by the
+node's own universals. It reads them only if `INDSUCCESSORNODEEXTENSIONS` is
+set, and nothing sets it, in Konclude either. With
+
+    E == all f.A,   not E [= all f.D,   Q [= all f.(not D)
+
+it saw the successor `{not A}` without `D`, found no clash, and lost `Q [= E`.
+A merge without a clash now leaves the candidate undecided, and `Q and not E`
+gets its own test. A merge with a clash between the two labels still keeps the
+candidate, as before. The change can only add tests, so it cannot lose or add a
+subsumption by itself.
+
+## 29. Certain subsumers read from inner nodes (2026-12-25)
+
+After a model is found, the classification analyser reads subsumptions from
+inner nodes too: if exactly one label concept `B` of node `n` depends on an
+ancestor and `C` carries the branching tag of `B`, then `B [= C` is accepted
+without a test. This needs a node created with `B`. A node created earlier can
+receive `B` from its parent under a choice made at its own successor, and that
+choice can add `C` directly with the same tag (three axioms suffice:
+`engine/tests/fixtures/satnode_expansion/m10.ofn`).
+
+The analyser now requires that the oldest label concept has the tag `t` of `B`.
+Then `n` was created at tag `t` or later. Every choice at `n` or below is made
+after that and has a tag above `t`, so `C` with tag `t` depends on none of them.
+What `n` receives from above is `B` alone. The derivation of `C` therefore uses
+only `B` and the axioms. Otherwise the node reports nothing, and each pair gets
+its own test.
+
+The argument rests on one invariant: every tag in the graph is at most the
+current branching level, and a new choice gets the next level. At-most merges
+always open a new choice, so a merged concept has a tag above `t`. Deterministic
+merges happen at nominals (such nodes are skipped) and for data values (the older
+node is kept). Labels replayed from a saturation node carry the parent's
+dependency, so the node has two ancestor concepts and reports nothing.
+`KM_HT_ATMOST_REST` (diagnostic, off by default) resets the current level and is
+outside this argument. The invariant was checked by reading and by tests; it is
+not formally proved.
 
 ## 30. Blocks and witnesses next to nominals (2026-12-25, `fix-disj`)
 

@@ -6726,6 +6726,13 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                     process_context,
                     ontology_top_concept,
                 );
+            // KM-SOUNDNESS-GATE[merged-model-refutation]: a merge without a
+            // clash does not refute the candidate. The merge looks at the plain
+            // successors of the saturation node, because nothing sets
+            // INDSUCCESSORNODEEXTENSIONS; what the node's own universals add to
+            // them is missing. The candidate stays and gets its own test.
+            let merged_successfully_flag = merged_successfully_flag && !merged_satisfiable_flag;
+            let merged_satisfiable_flag = false;
             let saturated_merged_test_item = test_saturated_merged_hash
                 .entry((concept, negation))
                 .or_default();
@@ -7354,7 +7361,29 @@ impl SatisfiableTaskClassificationMessageAnalyser {
             con_des = next_con_des;
         }
 
-        single_ancestor_dependency_concept
+        // KM-SOUNDNESS-GATE[other-node-subsumers]: equal branching tags separate
+        // the concept's consequences from later choices only when the node was
+        // created with it. A node created earlier, with an empty label, can
+        // receive the concept from its parent under a choice made at its own
+        // successor; what that choice adds to the node directly then carries
+        // the same tag. Such a node yields no certain subsumer.
+        let (descriptor, index) = single_ancestor_dependency_concept?;
+        let mut oldest = descriptor;
+        loop {
+            let next = process_context.con_desc(oldest).get_next_concept_descriptor();
+            if next.is_none() {
+                break;
+            }
+            oldest = next;
+        }
+        let tag_of = |des: ConDescId| {
+            let tp = process_context.con_desc(des).get_dependency_track_point();
+            tp.is_some().then(|| process_context.track_point(tp).get_branching_tag())
+        };
+        if tag_of(oldest).is_none() || tag_of(oldest) != tag_of(descriptor) {
+            return None;
+        }
+        Some((descriptor, index))
     }
 
     /// Port of
