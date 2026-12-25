@@ -540,7 +540,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .get_last_added_core_concept_descriptor()
             .is_some();
         if blocker_node.is_none() && used_core_lists && super::block_search_verify_enabled() {
-            self.verify_block_search_miss(blocking_test_indi, loc_block_data, true, calc_alg_context);
+            let _ = self.verify_block_search_miss(blocking_test_indi, loc_block_data, true, calc_alg_context);
         }
 
         blocker_node
@@ -828,12 +828,43 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 loc_block_data_ref.search_filter_valid = filter_clean;
             }
             if searched_candidates && super::block_search_verify_enabled() {
-                self.verify_block_search_miss(
+                let missed = self.verify_block_search_miss(
                     blocking_test_indi,
                     loc_block_data,
                     false,
                     calc_alg_context,
                 );
+                if missed > 0 {
+                    let init = calc_alg_context
+                        .process_context()
+                        .node(blocking_test_indi)
+                        .individual_initialization_concept();
+                    let mut detail = String::from("no-init-concept");
+                    if init.is_some() {
+                        let hash = calc_alg_context.blocking_individual_node_candidate_hash(true);
+                        let data = BlockingIndividualNodeCandidateHash::get_blocking_individual_candidate_data_for_concept_descriptor(
+                            calc_alg_context.process_context_mut(),
+                            hash,
+                            init,
+                            true,
+                        );
+                        let d = calc_alg_context.process_context().blocking_indi_node_cand_data(data);
+                        detail = format!(
+                            "in_map={} map_max_valid={} map_tag={} map_switch_tag={} map_len={}",
+                            d.candidate_indi_map.contains_key(&-missed),
+                            d.get_max_valid_individual_id(),
+                            d.get_concept_label_set_modification_tag(),
+                            d.get_node_switch_tag(),
+                            d.candidate_indi_map.len()
+                        );
+                    }
+                    let cand = self.get_up_to_date_individual_by_id(missed, calc_alg_context);
+                    let ls = calc_alg_context.process_context().node(cand).use_reapply_con_label_set;
+                    eprintln!(
+                        "BLOCK-MISS-DETAIL blocker={missed} {detail} blocker_label_tag={} filter_usable={filter_usable} prev_tag={prev_node_concept_label_mod_tag} now_tag={current_label_mod_tag}",
+                        calc_alg_context.process_context().label_set(ls).modification_tag.process_tag
+                    );
+                }
             }
         }
         blocker_node
@@ -850,7 +881,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         loc_block_data: IndiBlockDataId,
         linked: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) {
+    ) -> Cint64 {
+        let mut missed: Cint64 = 0;
         let test_id = calc_alg_context
             .process_context()
             .node(test_indi)
@@ -899,6 +931,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 if linked { "core" } else { "init" }
                             );
                         }
+                        missed = id;
                         break;
                     }
                 }
@@ -910,6 +943,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context_mut()
             .blocking_test_data_mut(loc_block_data)
             .set_blocking_individual_node(saved_blocker);
+        missed
     }
 
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::getBlockingIndividualNodeCandidateIterator`.
@@ -1043,10 +1077,37 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         );
                     }
                 }
-                let mut indi_id = testing_indi_id - 1;
-                super::block_search_stat(6, (testing_indi_id - dest_indi_id).max(0) as u64);
+                // The update stores the current modification tag for the WHOLE
+                // map. When the testing node is older than the valid range
+                // (re-test of an old node), the nodes between it and the top of
+                // the range must be rescanned as well, or a label that gained
+                // the initialization concept since the previous update is
+                // marked as seen without having been looked at.
+                if super::block_search_verify_enabled() && super::block_test_trace_enabled() {
+                    let d = calc_alg_context.process_context().blocking_indi_node_cand_data(blocking_cand_data);
+                    eprintln!(
+                        "MAP-UPDATE testing={testing_indi_id} init={}{} max_valid+1={max_valid_indi_id} map_tag={con_label_set_mod_tag} switch_tag={node_switch_tag} min_test={min_test_indi_node_id} dest={dest_indi_id} base_hi={:?} shared={} keys={:?}",
+                        if calc_alg_context.process_context().con_desc(initialization_concept_des).is_negated() { "-" } else { "" },
+                        calc_alg_context.ontology_arenas().concept(
+                            calc_alg_context.process_context().con_desc(initialization_concept_des).get_concept()
+                        ).get_concept_tag(),
+                        self.blocking_base_index.as_ref().map(|i| i.base_hi),
+                        d.shared_candidates.as_ref().map_or(-1, |l| l.len() as i64),
+                        d.candidate_indi_map.keys().collect::<Vec<_>>()
+                    );
+                }
+                let mut indi_id = if super::block_search_fix(super::BLOCK_FIX_SCAN_TOP) {
+                    (testing_indi_id - 1).max(max_valid_indi_id - 1)
+                } else {
+                    testing_indi_id - 1
+                };
+                super::block_search_stat(6, (indi_id + 1 - dest_indi_id).max(0) as u64);
                 while indi_id >= dest_indi_id {
-                    let mut indi = self.get_up_to_date_individual_by_id(indi_id, calc_alg_context);
+                    let mut indi = if indi_id == testing_indi_id {
+                        Id::NONE
+                    } else {
+                        self.get_up_to_date_individual_by_id(indi_id, calc_alg_context)
+                    };
                     if indi != Id::NONE
                         && calc_alg_context
                             .process_context()
@@ -1109,8 +1170,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     blocking_cand_data_ref
                         .update_concept_label_set_modification_tag(current_label_mod_tag);
                     blocking_cand_data_ref.update_node_switch_tag(current_node_switch_tag);
-                    blocking_cand_data_ref
-                        .set_max_valid_individual_id(max_valid_indi_id.max(testing_indi_id));
+                    // `max_valid_indi_id` is the stored bound + 1. Konclude stores
+                    // max(bound + 1, testing id): an update for a testing node
+                    // below the bound raises the bound by one over a node that
+                    // was never scanned. Store max(bound, testing id).
+                    let new_bound = if super::block_search_fix(super::BLOCK_FIX_SCAN_TOP) {
+                        (max_valid_indi_id - 1).max(testing_indi_id)
+                    } else {
+                        max_valid_indi_id.max(testing_indi_id)
+                    };
+                    blocking_cand_data_ref.set_max_valid_individual_id(new_bound);
                 }
                 max_valid_indi_id = max_valid_indi_id.max(testing_indi_id);
             }
