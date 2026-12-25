@@ -88,6 +88,18 @@ use super::super::process::{ConDescId, DependencyId, NodeId, SatNodeId, TrackPoi
 use super::context::CalculationAlgorithmContextBase;
 
 impl super::algorithm::CompletionTaskHandleAlgorithm {
+    /// The concepts derived without choice from the concept of
+    /// `saturation_node` by an earlier probe, with the entry's
+    /// `requires-nondeterministic` mark.
+    ///
+    /// KM-SOUNDNESS-GATE[satnode-replay]: a writer lists the derived concepts
+    /// only up to its first chosen (or externally given) one
+    /// (`try_node_satisfiable_caching`), so the list need not hold the operands
+    /// of its own conjunctions and implication triggers. A saturated label does
+    /// hold them, which is why its replay may skip the AND rules. The replay of
+    /// this list must not: Konclude skips them here too
+    /// (`addConceptToIndividualSkipANDProcessing`), the operands never reach
+    /// the label, and a clash or a subsumption is lost.
     fn cached_deterministic_expansion_concepts(
         saturation_node: SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
@@ -987,7 +999,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             if self.conf_saturation_incomplete_expansion_from_cache || !requires_nondeterministic {
                 for (expansion_concept, expansion_negated) in expansion {
-                    self.add_concept_to_individual_skip_and_processing(
+                    // INVALID: no rule is skipped, see
+                    // `cached_deterministic_expansion_concepts`.
+                    self.add_concept_to_individual_with_skip_function(
                         expansion_concept,
                         expansion_negated,
                         *indi,
@@ -995,6 +1009,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         allow_preprocess,
                         false,
                         true,
+                        INVALID,
                         calc_alg_context,
                     );
                     if calc_alg_context.has_pending_signal() {
@@ -1282,7 +1297,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     || !requires_nondeterministic
                 {
                     for (expansion_concept, expansion_negated) in expansion {
-                        self.add_concept_to_individual_skip_and_processing(
+                        // INVALID: no rule is skipped, see
+                        // `cached_deterministic_expansion_concepts`.
+                        self.add_concept_to_individual_with_skip_function(
                             expansion_concept,
                             expansion_negated,
                             created_succ_indi,
@@ -1290,6 +1307,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             true,
                             false,
                             true,
+                            INVALID,
                             calc_alg_context,
                         );
                         if calc_alg_context.has_pending_signal() {
