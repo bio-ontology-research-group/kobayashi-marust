@@ -6726,6 +6726,13 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                     process_context,
                     ontology_top_concept,
                 );
+            // KM-SOUNDNESS-GATE[merged-model-refutation]: a merge without a
+            // clash does not refute the candidate. The merge looks at the plain
+            // successors of the saturation node, because nothing sets
+            // INDSUCCESSORNODEEXTENSIONS; what the node's own universals add to
+            // them is missing. The candidate stays and gets its own test.
+            let merged_successfully_flag = merged_successfully_flag && !merged_satisfiable_flag;
+            let merged_satisfiable_flag = false;
             let saturated_merged_test_item = test_saturated_merged_hash
                 .entry((concept, negation))
                 .or_default();

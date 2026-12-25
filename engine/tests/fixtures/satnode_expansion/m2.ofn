@@ -1,0 +1,8 @@
+Prefix(:=<http://ex.org/x#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/m2>
+EquivalentClasses(:E ObjectAllValuesFrom(:f :A))
+SubClassOf(ObjectComplementOf(:E) ObjectAllValuesFrom(:f :D))
+SubClassOf(:Q ObjectAllValuesFrom(:f :G))
+DisjointClasses(:G :D)
+)

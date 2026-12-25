@@ -39,6 +39,10 @@ same as in 2.1.2.
   conjunctions and rule triggers were added without their parts, which lost
   some. Both are repaired. The defects are present in earlier releases; the
   known inputs combine complements with inverse or functional roles.
+- **A superclass defined by a universal restriction could be missing**, for
+  example `Q ⊑ E` from `E ≡ ∀f.A`, `¬E ⊑ ∀f.D` and `Q ⊑ ∀f.¬D`. A shortcut
+  ruled out the superclass from an incomplete model. Releases 2.1.0 to 2.1.2
+  have the defect.
 - The completion engine could call a satisfiable class unsatisfiable when it
   worked from clauses instead of the source axioms. No route of `km classify`
   does so; the earlier incremental session (`KM_SOURCE_SESSION=legacy`) did.
