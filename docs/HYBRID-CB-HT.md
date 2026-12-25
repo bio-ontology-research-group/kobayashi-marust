@@ -4028,3 +4028,50 @@ release flags, `KM_THREADS=1`):
 - *Tests* (`data/tests/summary.txt`, `data/tests/lib-failures.txt`, clean
   environment, `KM_THREADS=1`, `--test-threads=1`): library has 3,121 passed
   and the exact 21 baseline failures; all 95 integration targets pass (`rc=0`).
+
+## 26. The recorded expansion of a saturation node (2026-12-25, `fix-sat`)
+
+**What is recorded.** After a satisfiable probe, `try_node_satisfiable_caching`
+(`sat_node_exp_handler.rs`) walks the label of each node `n` that was built
+from a saturation node `S`, from the newest concept back to the *last
+confirmed* one. The concepts older than the first one that was chosen or came
+from outside form the deterministic expansion `D(S)`. Later nodes built from
+`S` get the saturation label `L(S)` and then `D(S)` (`u17.rs`).
+
+**Invariant needed.** (I) Every concept of `n` that is not newer than the last
+confirmed one follows from the concept of `S`. Then `D(S)` follows from it
+too: take the oldest concept `c` of `D(S)` that does not. Its derivation uses
+concepts of `n` older than `c`, or concepts of nodes below `n`, which again
+rest on older concepts of `n`. None of them came from the parent, from a
+choice or from another seed, because `c` would then be newer than such a
+concept and not be recorded. So each is not newer than the last confirmed one
+or an earlier member of `D(S)`, and follows from `S`; so does `c`.
+
+**Defect 1 (extra subsumptions, `s12587`, `s7420`).** (I) failed. The last
+confirmed concept is set by `validate_saturation_caching_possible` after each
+replayed concept. It left the newest concept of the label untested when it was
+the replayed one *or merely had its polarity* (Konclude 0.7.0, cpp 21846).
+On a fresh node the newest concept is always from `L(S)`. A second existential
+over a functional role reuses the successor, whose label exists already; the
+first replayed concept is then usually present, and the newest concept is an
+older one, in both inputs one the parent propagated. It was skipped, counted
+as confirmed, and its consequences entered `D(S)`. The concept is now skipped
+only if it is the replayed one, concept and polarity. Any other concept is
+tested against `L(S)`; on a miss the reused node keeps the blocking data of
+its first filler or confirms nothing (section "existing successor" in
+`u22.rs`), so (I) holds. The same skip could let a reused node pass as covered
+by `S` (a lost subsumption); the test closes this as well.
+
+**Defect 2 (lost subsumption, `s9814`).** `D(S)` is a prefix of what was
+derived, not a closed set: a chosen concept may arrive between an implication
+trigger (or a conjunction) and its operands, which are then not recorded. The
+replay used `addConceptToIndividualSkipANDProcessing`, which relies on the
+operands being present. That holds for `L(S)`, which the saturation closed,
+and not for `D(S)`. The operands were never added and a clash was missed. The
+replay of `D(S)` now queues every concept that has a rule, as the satisfiable
+expander cache does since section 23. The label becomes a superset of the
+former one and contains only consequences, so no answer can become unsound.
+
+Refusing to confirm and running a rule that adds present concepts are always
+safe; they can cost time only. Tests: `engine/tests/satnode_expansion_replay.rs`,
+with the expected answers derived by hand.

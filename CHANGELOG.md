@@ -31,6 +31,14 @@ same as in 2.1.2.
   defect is present in earlier releases. Rarer cases remain in small
   generated ontologies where number restrictions on a nominal merge
   elements.
+- **A subclass relation could be reported that does not hold, or be missing.**
+  The hypertableau engine records what follows from a class expression and
+  adds it to later nodes of the same kind. A node that serves two
+  existential restrictions over a functional role could record a consequence
+  of its parent as well, which gave extra subclass relations; and recorded
+  conjunctions and rule triggers were added without their parts, which lost
+  some. Both are repaired. The defects are present in earlier releases; the
+  known inputs combine complements with inverse or functional roles.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
