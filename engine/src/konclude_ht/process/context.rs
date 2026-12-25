@@ -4859,8 +4859,31 @@ impl ProcessContext {
         let mut base_xor = 0u64;
         let mut base_sum = 0u64;
         let mut seen_tags: HashSet<Cint64> = HashSet::default();
+        // Hash-consed radix tries of the automaton sets (64 ids per leaf).
+        let mut trie_leaves: HashMap<(u32, u64), u32> = HashMap::default();
+        let mut trie_inner: HashMap<(u32, u32), u32> = HashMap::default();
+        let mut trie_unshared = 0usize;
+        let mut auto_sets: Vec<Vec<u32>> = Vec::with_capacity(self.sat_nodes.len());
+        fn trie_build(
+            items: &[(u32, u32)],
+            inner: &mut HashMap<(u32, u32), u32>,
+            unshared: &mut usize,
+        ) -> u32 {
+            if items.len() == 1 {
+                return items[0].1 << 1;
+            }
+            let difference = items[0].0 ^ items[items.len() - 1].0;
+            let bit = 31 - difference.leading_zeros();
+            let split = items.partition_point(|item| (item.0 >> bit) & 1 == 0);
+            let left = trie_build(&items[..split], inner, unshared);
+            let right = trie_build(&items[split..], inner, unshared);
+            *unshared += 1;
+            let next = inner.len() as u32;
+            (*inner.entry((left, right)).or_insert(next) << 1) | 1
+        }
         for (index, node) in self.sat_nodes.iter().enumerate() {
             let raw = index as Cint64;
+            let mut auto_ids: Vec<u32> = Vec::new();
             let class = if !copies.contains(&raw) {
                 0
             } else if live.contains(&raw) {
@@ -4895,6 +4918,9 @@ impl ProcessContext {
                     code,
                     10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48
                 ) {
+                    auto_ids.push(
+                        ((descriptor.concept.raw as u32) << 1) | u32::from(descriptor.negated),
+                    );
                     &mut sig_auto
                 } else {
                     &mut sig_other
@@ -4911,6 +4937,27 @@ impl ProcessContext {
                     visit(tag, data);
                 }
             }
+            auto_ids.sort_unstable();
+            if !auto_ids.is_empty() {
+                let mut blocks: Vec<(u32, u32)> = Vec::new();
+                let mut position = 0usize;
+                while position < auto_ids.len() {
+                    let block = auto_ids[position] >> 6;
+                    let mut word = 0u64;
+                    while position < auto_ids.len() && auto_ids[position] >> 6 == block {
+                        word |= 1u64 << (auto_ids[position] & 63);
+                        position += 1;
+                    }
+                    let next = trie_leaves.len() as u32;
+                    blocks.push((block, *trie_leaves.entry((block, word)).or_insert(next)));
+                }
+                trie_unshared += blocks.len();
+                trie_build(&blocks, &mut trie_inner, &mut trie_unshared);
+            }
+            while auto_sets.len() < index {
+                auto_sets.push(Vec::new());
+            }
+            auto_sets.push(auto_ids);
             entries[class] += sig_other.2 + sig_auto.2;
             automaton[class] += sig_auto.2;
             let full = (
@@ -4933,7 +4980,49 @@ impl ProcessContext {
                 base_sum = base_sum.wrapping_add(item);
             }
         }
+        // What a copy adds to the automaton set of the node it was copied from.
+        let mut copy_nodes = 0usize;
+        let mut copy_delta_entries = 0usize;
+        let mut copy_delta_distinct: HashSet<(u64, u64, usize)> = HashSet::default();
+        let mut copy_delta_distinct_entries = 0usize;
+        for (index, node) in self.sat_nodes.iter().enumerate() {
+            let base = node.copy_indi_node;
+            if base.is_none() || base.index() >= auto_sets.len() || index >= auto_sets.len() {
+                continue;
+            }
+            copy_nodes += 1;
+            let own = &auto_sets[index];
+            let inherited = &auto_sets[base.index()];
+            let mut sig = (0u64, 0u64, 0usize);
+            let mut cursor = 0usize;
+            for &id in own {
+                while cursor < inherited.len() && inherited[cursor] < id {
+                    cursor += 1;
+                }
+                if cursor < inherited.len() && inherited[cursor] == id {
+                    continue;
+                }
+                let item = mix(u64::from(id));
+                sig.0 ^= item;
+                sig.1 = sig.1.wrapping_add(item);
+                sig.2 += 1;
+            }
+            copy_delta_entries += sig.2;
+            if copy_delta_distinct.insert(sig) {
+                copy_delta_distinct_entries += sig.2;
+            }
+        }
         let mut out = format!(
+            "trie-leaves={} trie-inner={} trie-unshared={} copy-nodes={} copy-delta-entries={} copy-delta-distinct={} copy-delta-distinct-entries={} ",
+            trie_leaves.len(),
+            trie_inner.len(),
+            trie_unshared,
+            copy_nodes,
+            copy_delta_entries,
+            copy_delta_distinct.len(),
+            copy_delta_distinct_entries,
+        );
+        out += &format!(
             "nodes={} copies={} ext-records={} ext-on-copy={} linked-copies={} live-copies={} base-fingerprint={:016x}/{:016x} distinct-other-all={} distinct-automaton-sets-all={} automaton-set-entries-if-shared={}",
             self.sat_nodes.len(),
             copies.len(),
@@ -4960,6 +5049,191 @@ impl ProcessContext {
             ));
         }
         out
+    }
+
+    /// Diagnostic only (`KM_SAT_W4_CENSUS`): replays, on the present labels, the
+    /// hottest step of saturation with the factored kernel of
+    /// `saturation::w4_sets`. For every ALL-extension record with a known owner
+    /// it computes the set of automaton states the owner pushes to that
+    /// successor (image of the owner's state set under every super-role of the
+    /// creation role) and the set the resolved successor sends back (image under
+    /// the inverse super-roles). Reports the time and the sizes of the shared
+    /// structures. Changes nothing.
+    pub fn w4_factored_simulation(
+        &self,
+        onto: &super::super::model::ontology::OntologyArenas,
+        owners: &HashMap<Cint64, SatNodeId>,
+    ) -> String {
+        use super::super::model::op::{
+            CCALL, CCAND, CCAQALL, CCAQAND, CCBRANCHALL, CCBRANCHAQALL, CCBRANCHAQAND, CCIMPLALL,
+            CCIMPLAQALL, CCIMPLAQAND,
+        };
+        use super::super::saturation::w4_sets::{StateSets, EMPTY};
+        fn is_automaton(code: Cint64) -> bool {
+            matches!(code, 10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48)
+        }
+        let started = std::time::Instant::now();
+        let mut sets = StateSets::new();
+        let mut node_sets: Vec<u32> = Vec::with_capacity(self.sat_nodes.len());
+        let mut ids: Vec<u32> = Vec::new();
+        let mut seen_tags: HashSet<Cint64> = HashSet::default();
+        let mut state_entries = 0u64;
+        for node in self.sat_nodes.iter() {
+            ids.clear();
+            let label_id = node.reapply_con_sat_label_set;
+            if label_id.is_some() && label_id.index() < self.reapply_con_sat_label_sets.len() {
+                let label = self.reapply_con_sat_label_sets.get(label_id);
+                seen_tags.clear();
+                let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
+                    if data.con_sat_des.is_none()
+                        || data.con_sat_des.index() >= self.con_sat_descs.len()
+                        || !seen_tags.insert(tag)
+                    {
+                        return;
+                    }
+                    let descriptor = self.con_sat_descs.get(data.con_sat_des);
+                    if descriptor.concept.is_none() || descriptor.negated {
+                        return;
+                    }
+                    if is_automaton(onto.concept(descriptor.concept).get_operator_code()) {
+                        ids.push(descriptor.concept.raw as u32);
+                    }
+                };
+                for (&tag, &data) in &label.concept_des_dep_hash {
+                    visit(tag, data);
+                }
+                if label.has_additional_concept_des_dep_hash {
+                    for (&tag, &data) in label.additional_concept_des_dep_hash.iter() {
+                        visit(tag, data);
+                    }
+                }
+            }
+            state_entries += ids.len() as u64;
+            node_sets.push(sets.from_ids(&mut ids));
+        }
+        let build_seconds = started.elapsed().as_secs_f64();
+        let (build_leaves, build_inner) = (sets.leaf_count(), sets.inner_count());
+
+        // step(q, role): the automaton states that the universal restriction q
+        // sends along `role` (its operands, conjunctions unfolded).
+        let mut step_memo: HashMap<u32, (u32, Vec<u32>)> = HashMap::default();
+        let concept_count = onto.concept_count() as usize;
+        let mut step = |state: u32, role: u32, out: &mut Vec<u32>| {
+            let entry = step_memo.entry(state).or_insert_with(|| {
+                let concept = ConceptId::new(Cint64::from(state));
+                let mut targets: Vec<u32> = Vec::new();
+                if (state as usize) >= concept_count {
+                    return (u32::MAX, targets);
+                }
+                let code = onto.concept(concept).get_operator_code();
+                if !matches!(
+                    code,
+                    CCALL | CCAQALL | CCIMPLALL | CCBRANCHALL | CCBRANCHAQALL | CCIMPLAQALL
+                ) {
+                    return (u32::MAX, targets);
+                }
+                let mut stack: Vec<(ConceptId, bool)> = onto
+                    .concept(concept)
+                    .get_operand_list()
+                    .iter()
+                    .map(|link| (link.target, link.negated))
+                    .collect();
+                let mut seen: HashSet<Cint64> = HashSet::default();
+                while let Some((current, negated)) = stack.pop() {
+                    if negated
+                        || current.is_none()
+                        || current.index() >= concept_count
+                        || !seen.insert(current.raw)
+                    {
+                        continue;
+                    }
+                    let current_code = onto.concept(current).get_operator_code();
+                    if matches!(current_code, CCAND | CCAQAND | CCIMPLAQAND | CCBRANCHAQAND) {
+                        for link in onto.concept(current).get_operand_list() {
+                            stack.push((link.target, link.negated));
+                        }
+                    } else if is_automaton(current_code) {
+                        targets.push(current.raw as u32);
+                    }
+                }
+                (onto.concept(concept).get_role().raw as u32, targets)
+            });
+            if entry.0 == role {
+                out.extend_from_slice(&entry.1);
+            }
+        };
+
+        let simulation_started = std::time::Instant::now();
+        let mut records = 0u64;
+        let mut forward_states = 0u64;
+        let mut backward_states = 0u64;
+        let mut map_entries = 0u64;
+        let mut distinct_forward: HashSet<u32> = HashSet::default();
+        for (index, ext) in self.sat_successor_all_concept_ext_datas.iter().enumerate() {
+            let Some(owner) = owners.get(&(index as Cint64)) else {
+                continue;
+            };
+            let creation_role = ext.role;
+            if creation_role.is_none() || owner.index() >= node_sets.len() {
+                continue;
+            }
+            records += 1;
+            let owner_set = node_sets[owner.index()];
+            let target = if ext.last_resolved_indi_proc_sat_node.is_some() {
+                ext.last_resolved_indi_proc_sat_node
+            } else {
+                ext.indi_proc_sat_node
+            };
+            let target_set = if target.is_some() && target.index() < node_sets.len() {
+                node_sets[target.index()]
+            } else {
+                EMPTY
+            };
+            let mut forward = sets.image(owner_set, creation_role.raw as u32, &mut step);
+            let mut backward = EMPTY;
+            for link in onto.role(creation_role).get_indirect_super_role_list() {
+                if link.target == creation_role && !link.negated {
+                    continue;
+                }
+                if link.negated {
+                    let image = sets.image(target_set, link.target.raw as u32, &mut step);
+                    backward = sets.union(backward, image);
+                } else {
+                    let image = sets.image(owner_set, link.target.raw as u32, &mut step);
+                    forward = sets.union(forward, image);
+                }
+            }
+            forward_states += sets.size(forward);
+            backward_states += sets.size(backward);
+            distinct_forward.insert(forward);
+            if ext.concept_extension_map.is_some() {
+                map_entries += self
+                    .sat_successor_concept_extension_map(ext.concept_extension_map)
+                    .concept_extension_map
+                    .len() as u64;
+            }
+        }
+        format!(
+            "sim-nodes={} sim-state-entries={} sim-build-s={:.2} sim-build-leaves={} sim-build-inner={} sim-records={} sim-s={:.2} sim-image-calls={} sim-image-leaf-misses={} sim-union-calls={} sim-leaves={} sim-inner={} sim-image-memo={} sim-union-memo={} sim-forward-states={} sim-distinct-forward-sets={} sim-backward-states={} sim-engine-map-entries={}",
+            node_sets.len(),
+            state_entries,
+            build_seconds,
+            build_leaves,
+            build_inner,
+            records,
+            simulation_started.elapsed().as_secs_f64(),
+            sets.image_calls,
+            sets.image_leaf_misses,
+            sets.union_calls,
+            sets.leaf_count(),
+            sets.inner_count(),
+            sets.image_memo_len(),
+            sets.union_memo_len(),
+            forward_states,
+            distinct_forward.len(),
+            backward_states,
+            map_entries,
+        )
     }
 
     /// Physical saturation-label storage census. Unlike the logical count

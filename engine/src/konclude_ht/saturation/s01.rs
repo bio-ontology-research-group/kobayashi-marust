@@ -1506,6 +1506,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.w4_ns_resolve as f64 / 1e9,
             census,
         );
+        if stage != "interval" {
+            eprintln!(
+                "BRIDGE-SATURATION-W4-SIM: stage={} {}",
+                stage,
+                calc_alg_context.process_context().w4_factored_simulation(
+                    calc_alg_context.ontology_arenas(),
+                    &self.w4_ext_owner,
+                ),
+            );
+        }
     }
 
     /// Port of `hasRemainingExtensionProcessingNodes` (.cpp 689-698).

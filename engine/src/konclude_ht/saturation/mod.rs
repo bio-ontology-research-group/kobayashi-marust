@@ -166,6 +166,7 @@ pub mod s09;
 pub mod s10;
 pub mod s11;
 pub mod s12;
+pub mod w4_sets; // w4: hash-consed automaton-state sets (measurement prototype)
 
 // W4-RECONCILE: minimal PORT-PENDING sibling stubs (the cross-unit `self.foo(...)`
 // calls defined in no s-unit). See completion/pending.rs for the W3 twin.
