@@ -613,9 +613,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 return true;
             }
             if known_valid {
-                eprintln!("BASE-BLOCK-VERIFY valid={valid}");
+                report_base_block_check(valid, id);
                 if !valid {
-                    eprintln!("BASE-BLOCK-VERIFY differs: node={id}");
                     std::process::abort();
                 }
             }
@@ -3236,6 +3235,29 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .blocking_test_data_mut(loc_block_data)
             .set_blocking_individual_node(blocker_node);
         blocker_node
+    }
+}
+
+/// Report one check made under `KM_HT_VERIFY_BASE_BLOCKS`. Worker processes of the default route
+/// discard their messages, so `KM_HT_VERIFY_LOG=<file>` additionally appends the running count
+/// (every 1,000 checks and at each power of two) and every disagreement to a file.
+fn report_base_block_check(valid: bool, id: i64) {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static CHECKS: AtomicU64 = AtomicU64::new(0);
+    let count = CHECKS.fetch_add(1, Ordering::Relaxed) + 1;
+    eprintln!("BASE-BLOCK-VERIFY valid={valid}");
+    if !valid {
+        eprintln!("BASE-BLOCK-VERIFY differs: node={id}");
+    }
+    if valid && count % 1000 != 0 && !count.is_power_of_two() {
+        return;
+    }
+    if let Some(path) = std::env::var_os("KM_HT_VERIFY_LOG") {
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let line = format!("pid={} checks={count} valid={valid}\n", std::process::id());
+            let _ = file.write_all(line.as_bytes());
+        }
     }
 }
 

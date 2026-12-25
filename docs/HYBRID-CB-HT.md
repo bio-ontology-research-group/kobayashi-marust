@@ -4262,3 +4262,5 @@ its links to the nodes above, but none of its other neighbours. A block is
 skipped only if `w`, `v` and `w'` are all unmarked.
 `KM_HT_VERIFY_BASE_BLOCKS=1` runs the full test on each skipped block and
 aborts on a difference.
+Worker processes discard their messages; `KM_HT_VERIFY_LOG=<file>` also writes
+the number of checks and every difference to a file.
