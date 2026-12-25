@@ -520,6 +520,26 @@ impl IncrementalBridgeClassifier {
                 },
             )?;
         let rebuilt = bridge_result(&input, classification, Some(&rebuilt_ids));
+        // Subject queries can find every changed class unsatisfiable without
+        // reporting that the ontology itself is inconsistent. Only a complete
+        // classification separates the two cases.
+        let changed_all_unsatisfiable = !rebuilt.inconsistent
+            && queries.iter().any(|query| affected.contains(query))
+            && queries.iter().filter(|query| affected.contains(*query)).all(|query| {
+                rebuilt
+                    .subsumptions
+                    .get(query)
+                    .is_some_and(|supers| supers.iter().any(|name| name == "owl:Nothing"))
+            });
+        if changed_all_unsatisfiable {
+            let next = Self::new_typed(candidate, input)?;
+            let stats = BridgeDeltaStats {
+                reused_queries: 0,
+                rebuilt_queries: queries.len(),
+                reused_subsumptions: retained_pair_count(&self.result, &next.result),
+            };
+            return Ok((next, stats));
+        }
         let query_set: HashSet<&str> = queries.iter().map(String::as_str).collect();
         let result = if rebuilt.inconsistent {
             result_from_inconsistent_queries(&queries)

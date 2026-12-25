@@ -73,3 +73,24 @@ fn legacy_session_and_classify_agree_on_unsatisfiable_classes() {
         }
     }
 }
+
+/// Every revision of an edit session has the consistency of a fresh run. The
+/// retained bridge reclassified the changed classes, found all of them
+/// unsatisfiable and still answered "consistent" for an inconsistent ontology.
+#[test]
+fn edits_keep_an_inconsistency() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/legacy_session_bridge");
+    for (name, expected) in [
+        ("edits9061.json", [false; 7]),
+        ("edits9088.json", [false, false, false, false, true, true, true]),
+    ] {
+        let revisions: Vec<String> =
+            serde_json::from_slice(&std::fs::read(root.join(name)).unwrap()).unwrap();
+        let revisions: Vec<&str> = revisions.iter().map(String::as_str).collect();
+        let answers: Vec<bool> = session(&revisions)
+            .iter()
+            .map(|response| response["result"]["consistent"].as_bool().unwrap())
+            .collect();
+        assert_eq!(answers, expected, "{name}");
+    }
+}
