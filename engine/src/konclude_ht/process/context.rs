@@ -7279,18 +7279,22 @@ impl ProcessContext {
             .collect()
     }
 
-    /// Every concept descriptor of a label: the descriptor chain from its
-    /// head (newest first) up to, not including, `stop` (`NONE` = the whole
-    /// chain), followed by the automaton part (ascending tag).
+    /// Every concept descriptor of a label: the automaton part (descending
+    /// tag), then the descriptor chain from its head (newest first) up to, not
+    /// including, `stop` (`NONE` = the whole chain). The order matters for the
+    /// speed of the tableau that replays the label, not for its result: with
+    /// the automaton part last, some subjects of aism ran into the read-off
+    /// time limit.
     pub fn sat_label_descriptors_until(
         &self,
         label_set: ReapplyConceptSaturationLabelSetId,
         stop: ConceptSaturationDescriptorId,
     ) -> Vec<ConceptSaturationDescriptorId> {
-        let mut descriptors = Vec::new();
         if label_set.is_none() {
-            return descriptors;
+            return Vec::new();
         }
+        let mut descriptors = self.sat_label_lane_descriptors(label_set);
+        descriptors.reverse();
         let mut descriptor = self
             .reapply_con_sat_label_set(label_set)
             .get_concept_saturation_description_linker();
@@ -7298,7 +7302,6 @@ impl ProcessContext {
             descriptors.push(descriptor);
             descriptor = self.con_sat_desc(descriptor).get_next_concept_desciptor();
         }
-        descriptors.extend(self.sat_label_lane_descriptors(label_set));
         descriptors
     }
 

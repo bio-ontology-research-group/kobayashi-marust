@@ -1951,6 +1951,34 @@ impl SaturationTaskHandleAlgorithm {
                 copy_from_indi_proc_sat_node,
                 try_flat_label_copy,
             ); // 2024
+        if self.w6_effective_mode() >= 3 {
+            // A disjunction may already watch the label of this node (common
+            // disjunct concepts). The copy fills the label without the insert
+            // that reports a change. The ordinary rules usually add something
+            // afterwards that does; a whole automaton set comes with the copy.
+            let label = calc_alg_context
+                .process_context()
+                .sat_node(indi_proc_sat_node)
+                .reapply_con_sat_label_set;
+            if label.is_some()
+                && calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(label)
+                    .has_modified_update_linkers()
+            {
+                let linker = calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(label)
+                    .get_modified_update_linker();
+                let mut node = indi_proc_sat_node;
+                self.process_modification_update_linkers(
+                    &mut node,
+                    label,
+                    linker,
+                    calc_alg_context,
+                );
+            }
+        }
         if let Some(watched_tag) = super::sat_add_trace_tag() {
             let source_label = calc_alg_context
                 .process_context()
