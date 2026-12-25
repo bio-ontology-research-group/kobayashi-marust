@@ -4098,3 +4098,34 @@ when the clause path was going to run; it now asks the same question as the
 bridge. No named route is affected by either change: every route that starts
 the bridge sets `KM_TRIGGER_ABSORB`, which selected the complete restore.
 Test: `engine/tests/clause_bridge_restore.rs`.
+
+## 28. Blocks and witnesses next to nominals (2026-12-25, `fix-disj`)
+
+Four causes of missed entailments, each with a test in
+`engine/tests/role_axiom_blocking.rs`, except the third, for which no input is
+known that needs it alone.
+
+1. **Negation edges** (`process/distinct.rs`). The located copy of the
+   per-neighbour set of a `DisjointSuccessorRoleHash` was started empty, as in
+   Konclude. After a branch copy, a second disjointness axiom on one pair of
+   nodes erased the record of the first. The copy now keeps the edges.
+2. **Stale blocks** (`ht_refuse_invalid_blocks`, u19). A nominal that gains an
+   at-most restriction, or a sibling that merges into a nominal, can make a
+   block invalid without a change of the blocked node, its parent or its
+   blocker. Before a clash-free graph is accepted, each direct block is tested
+   once more with the ordinary conditions. A refused node returns to the queue,
+   so the accepted graph has only blocks that hold in it. Nodes below a cached
+   node are skipped: they are not expanded whether they are blocked or not,
+   and the model does not use their blocks. If the same blocks are refused at
+   eight fixpoints of one branch in a row, the search stops without a verdict.
+3. **Shared images** (`copies_keep_nominal_bounds`, u19). When counted
+   successors of a node have one blocker, the model needs a copy of the blocker
+   for each, with everything connected to it through blockable nodes. Nominals
+   are not copied, so this is possible only if no at-most restriction of a
+   nominal counts a copied node. Section 25 tested only nominals next to the
+   blocker.
+4. **Pruned witnesses** (`prune_successors`, u35). A nominal can use a tree node
+   of another branch of the graph as the witness of an existential or at-least
+   restriction. When a merge prunes that node, the nominal applies its
+   generating concepts again; these rules create a node only if no live
+   witness exists.

@@ -28,9 +28,16 @@ same as in 2.1.2.
   engine stops expanding a node when an earlier node can stand for it; that
   test did not check whether the exchange puts two disjoint properties on
   one pair of elements, or a self link on an irreflexive property. The
-  defect is present in earlier releases. Rarer cases remain in small
-  generated ontologies where number restrictions on a nominal merge
-  elements.
+  defect is present in earlier releases.
+- **The same kinds of answers could be missing for four more reasons**, all
+  with nominals (or individuals) and all present in earlier releases: a
+  second disjointness axiom on one pair of elements erased the record of the
+  first; an exchange as above was not tested again after a nominal gained a
+  number restriction or a merge had changed a neighbour; it was accepted
+  although a number restriction on a nominal left no room for the copies it
+  needs; and a nominal whose only witness for an existential restriction was
+  removed in a merge did not get a new one. They were found with small
+  generated ontologies.
 - **A subclass relation could be reported that does not hold, or be missing.**
   The hypertableau engine records what follows from a class expression and
   adds it to later nodes of the same kind. A node that serves two
