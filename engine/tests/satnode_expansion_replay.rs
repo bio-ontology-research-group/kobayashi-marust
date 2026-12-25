@@ -28,7 +28,7 @@ fn subsumptions(name: &str, extra: &[(&str, &str)]) -> BTreeSet<String> {
     let output = command.output().expect("run km classification");
     assert!(output.status.success(), "{name} {extra:?}: {}", output.status);
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.lines().any(|line| line == "CONSISTENT\t1"), "{name}: {text}");
+    assert!(text.lines().any(|line| line == "CONSISTENT 1"), "{name}: {text}");
     assert!(!text.contains("UNSAT\t"), "{name}: {text}");
     text.lines()
         .filter_map(|line| line.strip_prefix("SUB\t"))
