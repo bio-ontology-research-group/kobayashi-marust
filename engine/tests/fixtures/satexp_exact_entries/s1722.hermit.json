@@ -1,0 +1,11 @@
+{
+  "ontology": "s1722.ofn",
+  "consistent": true,
+  "subsumptions": [
+    [
+      "Q0",
+      "A1"
+    ]
+  ],
+  "unsatisfiable": []
+}

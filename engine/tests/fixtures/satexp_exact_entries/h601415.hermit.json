@@ -1,0 +1,19 @@
+{
+  "ontology": "h601415.ofn",
+  "consistent": true,
+  "subsumptions": [
+    [
+      "B",
+      "A0"
+    ],
+    [
+      "B",
+      "A1"
+    ],
+    [
+      "Q9",
+      "A3"
+    ]
+  ],
+  "unsatisfiable": []
+}
