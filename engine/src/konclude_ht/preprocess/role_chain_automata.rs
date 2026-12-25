@@ -182,6 +182,13 @@ pub struct RoleChainAutomataTransformationPreProcess {
     pub stat_template_nodes_after: Cint64,
 }
 
+/// Diagnostics only (`KM_HT_AUTOMATON_STATS`): concept index of every state
+/// and transition concept of a reduced automaton ->
+/// (role tag, translation type, state number, is transition).
+pub(crate) static AUTOMATON_CONCEPT_INFO: std::sync::Mutex<
+    Option<std::collections::HashMap<i64, (i64, u8, u32, bool)>>,
+> = std::sync::Mutex::new(None);
+
 /// Fake concept ids handed out while recording start here.
 const RECORD_BASE: Cint64 = 1 << 44;
 
@@ -1567,6 +1574,24 @@ impl RoleChainAutomataTransformationPreProcess {
             let c = self.create_state_concept(arenas, trans_type);
             state_concepts.push(c);
         }
+        let record = std::env::var_os("KM_HT_AUTOMATON_STATS").is_some();
+        let type_key = match trans_type {
+            TranslationType::Normal => 0u8,
+            TranslationType::Impl => 1,
+            _ => 2,
+        };
+        let template_role_tag = template
+            .states
+            .first()
+            .and_then(|(ts, _)| ts.first())
+            .map_or(-1, |&(r, _)| arenas.role(r).get_role_tag());
+        if record {
+            let mut guard = AUTOMATON_CONCEPT_INFO.lock().unwrap();
+            let map = guard.get_or_insert_with(Default::default);
+            for (s, c) in state_concepts.iter().enumerate() {
+                map.insert(c.raw, (template_role_tag, type_key, s as u32, false));
+            }
+        }
         let mut transition_concepts: HashMap<(RoleId, usize), ConceptId> = HashMap::default();
         for (s, (transitions, is_final)) in template.states.iter().enumerate() {
             let state = state_concepts[s];
@@ -1582,6 +1607,13 @@ impl RoleChainAutomataTransformationPreProcess {
                         let t = self.create_transition_concept(arenas, role, trans_type);
                         self.append_transition_operand(arenas, t, state_concepts[target], false);
                         transition_concepts.insert((role, target), t);
+                        if record {
+                            let mut guard = AUTOMATON_CONCEPT_INFO.lock().unwrap();
+                            guard.get_or_insert_with(Default::default).insert(
+                                t.raw,
+                                (template_role_tag, type_key, target as u32, true),
+                            );
+                        }
                         t
                     }
                 };

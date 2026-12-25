@@ -686,6 +686,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         };
         let report_timeout = |stage: &str, this: &Self, ctx: &CalculationAlgorithmContextBase| {
             if progress {
+                super::super::bridge::automaton_label_census(ctx);
                 let pc = ctx.process_context();
                 let (main_label_entries, additional_label_entries) =
                     pc.reapply_con_sat_label_entry_counts();

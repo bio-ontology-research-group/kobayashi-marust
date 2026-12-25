@@ -22041,7 +22041,76 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     if std::env::var_os("KM_SAT_DEBUG").is_some() {
         debug_dump_saturation_nodes(ctx);
     }
+    automaton_label_census(ctx);
     true
+}
+
+/// Diagnostic (env `KM_HT_AUTOMATON_STATS`): how many state concepts of the
+/// same reduced automaton state (role, translation type, state number) the
+/// saturation labels hold, i.e. how many restrictions over the same role are
+/// tracked side by side in one label.
+pub(crate) fn automaton_label_census(ctx: &CalculationAlgorithmContextBase) {
+    if std::env::var_os("KM_HT_AUTOMATON_STATS").is_none() {
+        return;
+    }
+    let guard = super::preprocess::role_chain_automata::AUTOMATON_CONCEPT_INFO
+        .lock()
+        .unwrap();
+    let Some(info) = guard.as_ref() else {
+        return;
+    };
+    let n = ctx.process_context().sat_node_count();
+    let (mut labels, mut entries, mut states, mut transitions) = (0u64, 0u64, 0u64, 0u64);
+    // family -> (occurrences, labels with at least one, largest count in one label)
+    let mut families: HashMap<(i64, u8, u32), (u64, u64, u64)> = HashMap::default();
+    let mut local: HashMap<(i64, u8, u32), u64> = HashMap::default();
+    for i in 0..n {
+        let node = super::process::SatNodeId::new(i as Cint64);
+        let label = ctx.process_context().sat_node(node).reapply_con_sat_label_set;
+        if !label.is_some() {
+            continue;
+        }
+        labels += 1;
+        local.clear();
+        let ls = ctx.process_context().reapply_con_sat_label_set(label);
+        for (_, data) in ls
+            .concept_des_dep_hash
+            .iter()
+            .chain(ls.additional_concept_des_dep_hash.iter())
+        {
+            let des = data.con_sat_des;
+            if !des.is_some() {
+                continue;
+            }
+            entries += 1;
+            let c = ctx.process_context().con_sat_desc(des).get_concept();
+            if let Some(&(role_tag, type_key, state, is_transition)) = info.get(&c.raw) {
+                if is_transition {
+                    transitions += 1;
+                } else {
+                    states += 1;
+                    *local.entry((role_tag, type_key, state)).or_default() += 1;
+                }
+            }
+        }
+        for (&family, &count) in &local {
+            let slot = families.entry(family).or_default();
+            slot.0 += count;
+            slot.1 += 1;
+            slot.2 = slot.2.max(count);
+        }
+    }
+    eprintln!(
+        "BRIDGE-AUTOMATON-CENSUS nodes={n} labels={labels} entries={entries} states={states} transitions={transitions}"
+    );
+    let mut rows: Vec<_> = families.into_iter().collect();
+    rows.sort_by_key(|&(family, (total, _, _))| (std::cmp::Reverse(total), family));
+    for ((role_tag, type_key, state), (total, with, max)) in rows.into_iter().take(30) {
+        eprintln!(
+            "BRIDGE-AUTOMATON-CENSUS family role-tag={role_tag} type={type_key} state={state} occurrences={total} labels={with} mean={:.1} max={max}",
+            total as f64 / with.max(1) as f64
+        );
+    }
 }
 
 /// Temporary diagnostic (env `KM_SAT_DEBUG=1`): per saturation node, dump the
