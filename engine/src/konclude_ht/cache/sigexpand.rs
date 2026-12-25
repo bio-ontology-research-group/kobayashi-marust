@@ -1874,6 +1874,19 @@ impl SignatureSatisfiableExpanderCache {
         true
     }
 
+    /// The values of a written list; a missing list has none.
+    fn listed_values(
+        cache_value_list: SigExpanderCacheValueListId,
+        cache_context: &CacheContext,
+    ) -> &[CCacheValue] {
+        if cache_value_list.is_none() {
+            return &[];
+        }
+        &cache_context
+            .sig_expander_cache_value_list(cache_value_list)
+            .cache_values
+    }
+
     /// Number of values of `values` that the entry holds with the same concept
     /// and polarity. Label values have pairwise different tags.
     fn count_held_values(
@@ -1914,12 +1927,10 @@ impl SignatureSatisfiableExpanderCache {
         cache_value_list: SigExpanderCacheValueListId,
         cache_context: &CacheContext,
     ) -> bool {
-        if entry.is_none() || cache_value_list.is_none() {
+        if entry.is_none() {
             return false;
         }
-        let values = &cache_context
-            .sig_expander_cache_value_list(cache_value_list)
-            .cache_values;
+        let values = Self::listed_values(cache_value_list, cache_context);
         let held = cache_context
             .sig_expander_cache_entry(entry)
             .get_tag_expander_cache_value_hash()
@@ -1942,12 +1953,7 @@ impl SignatureSatisfiableExpanderCache {
         if entry.is_none() {
             return true;
         }
-        if cache_value_list.is_none() {
-            return false;
-        }
-        let values = &cache_context
-            .sig_expander_cache_value_list(cache_value_list)
-            .cache_values;
+        let values = Self::listed_values(cache_value_list, cache_context);
         let held = cache_context
             .sig_expander_cache_entry(entry)
             .get_tag_expander_cache_value_hash()
@@ -3486,6 +3492,80 @@ mod tests {
             ctx.expander_branched_linker(branch).get_cache_value_list(),
             &vec![cv(100), cv(101)]
         );
+    }
+
+    /// Entry with the values 10, 20 under signature 35.
+    fn exact_entry_cache() -> (CacheContext, SignatureSatisfiableExpanderCache, SigExpanderCacheEntryId) {
+        let mut ctx = CacheContext::new();
+        let mut cache = SignatureSatisfiableExpanderCache::new();
+        let values = alloc_cache_value_list(&mut ctx, &[10, 20]);
+        assert!(cache.write_expander_caching_data_sig(
+            0,
+            35,
+            values,
+            SigExpanderDepHashId::NONE,
+            &mut ctx
+        ));
+        let entry = ctx
+            .sig_expander_redirection_item(*cache.sig_item_hash.get(&35).unwrap())
+            .get_cache_entry();
+        (ctx, cache, entry)
+    }
+
+    #[test]
+    fn sig_expander_satisfiable_mark_needs_exactly_the_values_of_the_entry() {
+        let _test_env = crate::test_env::read();
+        for (written, accepted) in [
+            (&[10, 20][..], true),
+            (&[20, 10][..], true),
+            (&[10, 20, 30][..], false),
+            (&[10][..], false),
+            (&[10, 30][..], false),
+        ] {
+            let (mut ctx, mut cache, entry) = exact_entry_cache();
+            let written_list = alloc_cache_value_list(&mut ctx, written);
+            cache.write_satisfiable_branched_caching_data(
+                35,
+                written_list,
+                SigExpanderCacheValueListId::NONE,
+                &mut ctx,
+            );
+            assert_eq!(
+                ctx.sig_expander_cache_entry(entry).is_satisfiable(),
+                accepted,
+                "{written:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sig_expander_extension_needs_the_base_label_in_the_entry() {
+        let _test_env = crate::test_env::read();
+        // (written values, how many of them are the base label, accepted)
+        for (written, base, accepted) in [
+            (&[10, 20, 30][..], 2, true),
+            // 30 was given, not derived from 10 and 20
+            (&[10, 20, 30, 40][..], 3, false),
+            // the entry holds 20, the writer does not
+            (&[10, 30][..], 1, false),
+        ] {
+            let (mut ctx, mut cache, entry) = exact_entry_cache();
+            let written_list = alloc_cache_value_list(&mut ctx, written);
+            let cached = cache.write_expander_caching_data_sig_with_base(
+                35,
+                36,
+                written_list,
+                SigExpanderDepHashId::NONE,
+                Some(base),
+                &mut ctx,
+            );
+            assert_eq!(cached, accepted, "{written:?}");
+            assert_eq!(
+                ctx.sig_expander_cache_entry(entry).get_expander_cache_value_count() as usize,
+                if accepted { written.len() } else { 2 },
+                "{written:?}"
+            );
+        }
     }
 
     #[test]

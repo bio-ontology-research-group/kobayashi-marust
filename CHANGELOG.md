@@ -11,6 +11,14 @@ same as in 2.1.2.
 
 ### Fixed
 
+- **A subclass relation could be missing from the answer.** The hypertableau
+  engine keeps a cache of labels already shown satisfiable. A node could mark
+  an entry although its own label held more concepts than the entry; a later
+  node with the smaller label was then accepted without a check of the
+  surplus concepts against its neighbour. A mark is now accepted only for
+  exactly the label it was shown for. The defect is present in earlier
+  releases; it was found with small generated ontologies that combine
+  complements, inverse roles and universal restrictions.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
