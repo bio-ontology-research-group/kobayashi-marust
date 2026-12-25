@@ -17,7 +17,23 @@ struct Census {
     max_depth: usize,
     /// Disjunctions left open for two free disjuncts.
     left: u64,
+    /// Role propagation (`ROLE_NAMES`).
+    role: [u64; 8],
 }
+
+/// Conjunctions of automaton states applied; transitions applied; those
+/// without a target; neighbours read; targets; operands already present;
+/// operands added; restricted (one link) transitions.
+const ROLE_NAMES: [&str; 8] =
+    ["states", "transitions", "no-target", "neighbours", "targets", "present", "added", "one-link"];
+pub(crate) const ROLE_STATE: usize = 0;
+pub(crate) const ROLE_TRANSITION: usize = 1;
+pub(crate) const ROLE_NO_TARGET: usize = 2;
+pub(crate) const ROLE_NEIGHBOUR: usize = 3;
+pub(crate) const ROLE_TARGET: usize = 4;
+pub(crate) const ROLE_PRESENT: usize = 5;
+pub(crate) const ROLE_ADDED: usize = 6;
+pub(crate) const ROLE_ONE_LINK: usize = 7;
 
 thread_local! {
     static CENSUS: RefCell<Census> = RefCell::new(Census::default());
@@ -47,6 +63,14 @@ pub(crate) fn note(kind: usize, concept_tag: Option<Cint64>, depth: usize) {
             *c.disjunctions.entry(tag).or_default() += 1;
         }
     });
+}
+
+/// `n` events of role propagation.
+#[inline]
+pub(crate) fn note_role(kind: usize, n: u64) {
+    if threshold().is_some() {
+        CENSUS.with(|c| c.borrow_mut().role[kind] += n);
+    }
 }
 
 /// One disjunction left without a branch (two free disjuncts).
@@ -126,6 +150,8 @@ pub(crate) fn report(
         census.max_depth
     ));
     eprintln!("{line}");
+    let role: Vec<String> = ROLE_NAMES.iter().zip(census.role).map(|(name, n)| format!("{name}={n}")).collect();
+    eprintln!("BRIDGE-BRANCH-CENSUS-ROLE {subject} {}", role.join(" "));
     let mut seen = std::collections::HashSet::new();
     ctx.processing_data_box().indi_process_vector.retained_bytes(&mut seen);
     let table: usize = ctx

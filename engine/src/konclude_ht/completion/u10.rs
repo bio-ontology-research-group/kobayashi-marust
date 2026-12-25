@@ -137,21 +137,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if edge_role.is_none() || requested_role.is_none() {
             return false;
         }
-        if !inverse_direction && edge_role == requested_role {
-            return true;
-        }
-        let ontology = calc_alg_context.ontology_arenas();
-        if ontology
-            .role(edge_role)
-            .get_indirect_super_role_list()
-            .iter()
-            .any(|link| link.target == requested_role && link.negated == inverse_direction)
-        {
-            return true;
-        }
-        // Hand-built fixtures can wire only `inverse_role`, without running
-        // CSubroleTransformationPreProcess to materialize the signed linker.
-        inverse_direction && ontology.role(edge_role).get_inverse_role() == requested_role
+        calc_alg_context
+            .ontology_arenas()
+            .signed_role_matches(edge_role, requested_role, inverse_direction)
     }
 
     /// Collect the role links and nodes an `∀role.C` restriction on `source`
@@ -217,46 +205,77 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         let pc = calc_alg_context.process_context();
 
-        // (1) forward successors, hierarchy-resolved.
-        let mut it = pc.node_successor_iterator(source);
-        while it.has_next() {
-            let link: EdgeId = it.next_link(false);
-            let succ_id: Cint64 = it.next_individual_id(true);
-            if link.is_none() {
-                continue;
-            }
-            // `node_successor_iterator` reports only the FIRST link installed
-            // towards each successor. Two links of unrelated roles can join
-            // the same pair (e.g. the self links of two reflexive roles, or a
-            // link relocated by a merge onto an existing successor); scan
-            // every link to the successor, as `ht_role_successor_links` does.
-            let link = if self.ht_signed_role_matches(
-                pc.edge(link).get_link_role(), role, false, calc_alg_context,
-            ) {
-                link
-            } else {
-                let mut role_links = pc.node_successor_role_iterator(source, succ_id);
-                let mut found = EdgeId::NONE;
-                while role_links.has_next() {
-                    let candidate = role_links.next(true);
-                    if candidate.is_some()
-                        && self.ht_signed_role_matches(
-                            pc.edge(candidate).get_link_role(), role, false, calc_alg_context,
-                        )
-                    {
-                        found = candidate;
-                        break;
-                    }
+        // (1) forward successors, hierarchy-resolved: per successor the first
+        // link that is a `role`-edge, successors by ascending id.
+        let mut neighbours = 0u64;
+        let hash = pc.node(source).use_succ_role_hash;
+        let single_layer = hash.is_some().then(|| pc.succ_role_hash(hash).single_layer()).flatten();
+        if let Some(buckets) = single_layer {
+            // Only the matching successors are collected and sorted; most
+            // transitions match none.
+            let mut matching: smallvec::SmallVec<[(Cint64, EdgeId); 8]> = smallvec::SmallVec::new();
+            for (succ_id, links) in buckets {
+                neighbours += 1;
+                let link = links.iter().copied().find(|&link| {
+                    link.is_some()
+                        && self.ht_signed_role_matches(pc.edge(link).get_link_role(), role, false, calc_alg_context)
+                });
+                if let Some(link) = link {
+                    matching.push((succ_id, link));
                 }
-                found
-            };
-            if link.is_some() {
+            }
+            matching.sort_unstable_by_key(|&(succ_id, _)| succ_id);
+            for (succ_id, link) in matching {
                 let succ = calc_alg_context
                     .processing_data_box()
                     .individual_process_node_vector()
                     .get_data(succ_id);
                 if succ.is_some() && !out_contains(&out, &out_nodes, succ) {
                     out_push(&mut out, &mut out_nodes, (link, succ));
+                }
+            }
+        } else {
+            let mut it = pc.node_successor_iterator(source);
+            while it.has_next() {
+                neighbours += 1;
+                let link: EdgeId = it.next_link(false);
+                let succ_id: Cint64 = it.next_individual_id(true);
+                if link.is_none() {
+                    continue;
+                }
+                // `node_successor_iterator` reports only the FIRST link installed
+                // towards each successor. Two links of unrelated roles can join
+                // the same pair (e.g. the self links of two reflexive roles, or a
+                // link relocated by a merge onto an existing successor); scan
+                // every link to the successor, as `ht_role_successor_links` does.
+                let link = if self.ht_signed_role_matches(
+                    pc.edge(link).get_link_role(), role, false, calc_alg_context,
+                ) {
+                    link
+                } else {
+                    let mut role_links = pc.node_successor_role_iterator(source, succ_id);
+                    let mut found = EdgeId::NONE;
+                    while role_links.has_next() {
+                        let candidate = role_links.next(true);
+                        if candidate.is_some()
+                            && self.ht_signed_role_matches(
+                                pc.edge(candidate).get_link_role(), role, false, calc_alg_context,
+                            )
+                        {
+                            found = candidate;
+                            break;
+                        }
+                    }
+                    found
+                };
+                if link.is_some() {
+                    let succ = calc_alg_context
+                        .processing_data_box()
+                        .individual_process_node_vector()
+                        .get_data(succ_id);
+                    if succ.is_some() && !out_contains(&out, &out_nodes, succ) {
+                        out_push(&mut out, &mut out_nodes, (link, succ));
+                    }
                 }
             }
         }
@@ -298,9 +317,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let conn = pc.node_connection_successor_set_existing(source);
         if conn.is_some() {
             let source_id = pc.node(source).individual_node_id();
-            let mut cit = pc.conn_succ_set(conn).get_connection_successor_iterator();
-            while cit.has_next() {
-                let pred_id = cit.next(true);
+            for pred_id in pc.conn_succ_set(conn).connection_successors() {
+                neighbours += 1;
                 if pred_id == source_id {
                     continue;
                 }
@@ -336,6 +354,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
+        super::branch_census::note_role(super::branch_census::ROLE_NEIGHBOUR, neighbours);
         out
     }
 

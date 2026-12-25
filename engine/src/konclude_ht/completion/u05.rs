@@ -384,6 +384,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
 
         if op_code == op::CCAQAND || op_code == op::CCIMPLAQAND || op_code == op::CCBRANCHAQAND {
+            super::branch_census::note_role(super::branch_census::ROLE_STATE, 1);
             for op_link in &op_concepts {
                 self.applied_all_rule_count += 1;
                 // W3-DEFER[macro]: STATINC(AUTOMATESTATECOUNT, calcAlgContext)
@@ -435,6 +436,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             } else {
                 self.ht_all_rule_target_links(*process_indi, role, calc_alg_context)
             };
+            super::branch_census::note_role(super::branch_census::ROLE_TRANSITION, 1);
+            super::branch_census::note_role(super::branch_census::ROLE_TARGET, role_targets.len() as u64);
+            super::branch_census::note_role(super::branch_census::ROLE_NO_TARGET, u64::from(role_targets.is_empty()));
+            super::branch_census::note_role(super::branch_census::ROLE_ONE_LINK, u64::from(rest_link.is_some()));
             if rest_link.is_some() {
                 super::automat_rest_link_refire();
             }
@@ -576,6 +581,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             op_con_neg,
                             calc_alg_context,
                         );
+                    super::branch_census::note_role(if has_concept { super::branch_census::ROLE_PRESENT } else { super::branch_census::ROLE_ADDED }, 1);
                     if !has_concept {
                         if !all_dep_node_created {
                             all_dep_node_created = true;
