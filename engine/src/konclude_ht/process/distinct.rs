@@ -927,19 +927,22 @@ impl DisjointSuccessorRoleHash {
     /// Port of `CDisjointSuccessorRoleHash::getNegDisRoleHash(successor, located=true)`.
     ///
     /// `operator[]` inserts a default `CDisjointSuccessorRoleData` if absent; if
-    /// `!mLocNegDisSet` a fresh empty hash is allocated and assigned to BOTH
-    /// `mLocNegDisSet` and `mUseNegDisSet` (discarding any aliased view — faithful).
+    /// `!mLocNegDisSet` Konclude allocates an empty hash for both sets, which
+    /// drops the edges read through `mUseNegDisSet`.
+    ///
+    /// KM-SOUNDNESS-GATE[negation-edges]: the port keeps them. `Clone` has
+    /// already copied the inner map, so it can be written in place. Emptied, a
+    /// second disjointness axiom on one pair of nodes erased the edges of the
+    /// first after a branch copy, and a later link of the first was accepted.
     fn get_neg_dis_role_hash_located(
         &mut self,
         successor: Cint64,
     ) -> &mut HashMap<RoleId, DisjointEdgeId> {
         let data = self.succ_neg_dis_edge_hash.entry(successor).or_default();
         if !data.located {
-            // newNegDisSet = allocate; mLocNegDisSet = newNegDisSet; mUseNegDisSet = newNegDisSet;
-            data.use_neg_dis_set = Some(HashMap::default());
             data.located = true;
         }
-        data.use_neg_dis_set.as_mut().unwrap()
+        data.use_neg_dis_set.get_or_insert_with(HashMap::default)
     }
 
     /// Port of `CDisjointSuccessorRoleHash::insertDisjointSuccessorRoleLink`.

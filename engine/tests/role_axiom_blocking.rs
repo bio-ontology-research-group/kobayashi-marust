@@ -30,7 +30,7 @@ fn classify(name: &str, body: &str, env: &[(&str, &str)]) -> (bool, BTreeSet<Str
     ));
     std::fs::write(
         &path,
-        format!("Prefix(:=<http://ex.org/x#>)\nOntology(<http://ex.org/o>\n{declarations}{body}\n)\n"),
+        format!("Prefix(:=<http://ex.org/x#>)\nPrefix(owl:=<http://www.w3.org/2002/07/owl#>)\nOntology(<http://ex.org/o>\n{declarations}{body}\n)\n"),
     )
     .unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
@@ -325,5 +325,27 @@ fn disjoint_roles_and_one_of_three() {
          SubClassOf(:A1 ObjectOneOf(:c :a))
          SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(:g) ObjectComplementOf(:A0)) ObjectAllValuesFrom(:f ObjectOneOf(:c)))",
         &["SUB A3 A2"],
+    );
+}
+
+/// Inconsistent. There are at most three elements (o has three s-successors
+/// and everything is one). g has no loop and no pair in both directions, and
+/// every element has a g-successor and a g-predecessor, so g is a cycle of
+/// three. The predecessor of b has b as its only g-successor, so b is in A0.
+///
+/// The second disjointness axiom on one pair of nodes erased the record of
+/// the first (process/distinct.rs), and a g self link was accepted.
+#[test]
+fn two_disjointness_axioms_on_one_pair() {
+    expect_inconsistent(
+        "two_axioms",
+        "SubClassOf(owl:Thing ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:o)))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(3 :s))
+         AsymmetricObjectProperty(:g)
+         SubClassOf(owl:Thing ObjectSomeValuesFrom(:g :A0))
+         SubClassOf(owl:Thing ObjectSomeValuesFrom(ObjectInverseOf(:g) :A1))
+         SubClassOf(owl:Thing ObjectHasValue(:r :a))
+         DisjointObjectProperties(:r ObjectInverseOf(:h))
+         ClassAssertion(ObjectComplementOf(:A0) :b)",
     );
 }
