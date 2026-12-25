@@ -6743,27 +6743,43 @@ impl ProcessContext {
 
     // ===================================================================
     // w6: automaton lane. The positive role-chain automaton concepts
-    // (`CCAQAND` states, `CCAQALL` transitions) of a saturation label are kept
+    // (`CCAQAND` states, `CCAQALL` transitions and their `CCIMPL*`/`CCBRANCH*`
+    // variants) of a saturation label are kept
     // as one hash-consed set (`ReapplyConceptSaturationLabelSet::lane_set`)
     // instead of one hash entry and one descriptor each. Every reader of a
     // label goes through the functions below, which present the union of the
     // hash and the set.
     // ===================================================================
 
+    /// Operator of a role-chain automaton state: a conjunction (AND rule). The
+    /// `IMPL`/`BRANCH` variants are what triggered absorption makes of it; the
+    /// saturation treats all three alike.
+    #[inline]
+    pub fn sat_lane_and_code(code: Cint64) -> bool {
+        use super::super::model::op::{CCAQAND, CCBRANCHAQAND, CCIMPLAQAND};
+        matches!(code, CCAQAND | CCIMPLAQAND | CCBRANCHAQAND)
+    }
+
+    /// Operator of a role-chain automaton transition: a universal restriction
+    /// (ALL rule), with the same variants.
+    #[inline]
+    pub fn sat_lane_all_code(code: Cint64) -> bool {
+        use super::super::model::op::{CCAQALL, CCBRANCHAQALL, CCIMPLAQALL};
+        matches!(code, CCAQALL | CCIMPLAQALL | CCBRANCHAQALL)
+    }
+
     /// The family of the lane: tag and concept of every positive role-chain
-    /// automaton concept (`CCAQAND` state, `CCAQALL` transition) of the
-    /// ontology. `None` when a tag is outside the id range of the sets or two
+    /// automaton concept (state or transition, see above) of the ontology. `None` when a tag is outside the id range of the sets or two
     /// family concepts share a tag (the lane then stays off).
     pub fn sat_lane_family(
         onto: &super::super::model::ontology::OntologyArenas,
     ) -> Option<Vec<(usize, ConceptId)>> {
-        use super::super::model::op::{CCAQALL, CCAQAND};
         let mut family: Vec<(usize, ConceptId)> = Vec::new();
         for index in 0..onto.concept_count() {
             let concept_id = ConceptId::new(index);
             let concept = onto.concept(concept_id);
             let code = concept.get_operator_code();
-            if code != CCAQAND && code != CCAQALL {
+            if !Self::sat_lane_and_code(code) && !Self::sat_lane_all_code(code) {
                 continue;
             }
             let tag = concept.get_concept_tag();
@@ -7190,10 +7206,9 @@ impl ProcessContext {
                 items.push((descriptor.concept.raw as u64, false));
             }
             for (concept, negated) in items {
-                let family = matches!(
-                    onto.concept(ConceptId::new(concept as Cint64)).get_operator_code(),
-                    11 | 12
-                ) && !negated;
+                let code = onto.concept(ConceptId::new(concept as Cint64)).get_operator_code();
+                let family =
+                    (Self::sat_lane_and_code(code) || Self::sat_lane_all_code(code)) && !negated;
                 if family {
                     lane_count += 1;
                 } else {

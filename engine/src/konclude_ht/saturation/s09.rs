@@ -92,6 +92,7 @@ use super::super::process::sat_queue::{
 use super::super::process::stubs::{
     ConceptSaturationDescriptorId, ConceptSaturationProcessLinkerId,
 };
+use super::super::process::context::ProcessContext;
 use super::super::process::SatNodeId;
 use super::satellites::{
     IndividualSaturationSuccessorLinkDataLinkerId, SaturationDisjunctExtractionLinker,
@@ -481,14 +482,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 descriptor = d.get_next_concept_desciptor();
             }
             // w6: the automaton members of the label are not in the chain;
-            // classify them as the walk above does (positive CCAQALL is an
-            // edge restriction, positive CCAQAND is neither plain nor an
-            // edge restriction). Empty when the lane is off.
+            // classify them as the walk above does (a transition is an edge
+            // restriction, a state is neither plain nor an edge restriction). Empty when the lane is off.
             for lane_descriptor in pc.sat_label_lane_descriptors(label) {
                 let code = arenas
                     .concept(pc.con_sat_desc(lane_descriptor).get_concept())
                     .get_operator_code();
-                if code != op::CCAQALL {
+                if !ProcessContext::sat_lane_all_code(code) {
                     return false;
                 }
                 role_restriction = true;
@@ -1794,13 +1794,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
                 // w6: the automaton members of the label are not in the chain.
                 // Of the branches above only the universal one applies to them
-                // (positive CCAQALL; positive CCAQAND matches none). Empty when
+                // (transitions; states match none). Empty when
                 // the lane is off.
                 if check_forall {
                     let lane_label = pc.sat_node(node).reapply_con_sat_label_set;
                     for lane_descriptor in pc.sat_label_lane_descriptors(lane_label) {
                         let c = arenas.concept(pc.con_sat_desc(lane_descriptor).get_concept());
-                        if c.get_operator_code() != op::CCAQALL {
+                        if !ProcessContext::sat_lane_all_code(c.get_operator_code()) {
                             continue;
                         }
                         let role = c.get_role();
