@@ -1405,6 +1405,10 @@ pub enum SigExpanderEntryWriteDataKind {
         // KONCLUDE-PORT-NOTE[memory-pool]: `CCACHINGHASH<cint64,cint64>* mDepHash`.
         /// `mDepHash`.
         dep_hash: SigExpanderDepHashId,
+        /// KM addition: how many leading values of `cache_value_list` are the
+        /// label that `prev_signature` stands for (taken as given, recorded
+        /// without dependencies). `None`: not stated by the writer.
+        base_count: Option<usize>,
     },
     /// Port of `CSignatureSatisfiableExpanderCacheEntrySatisfiableBranchWriteData`.
     SatisfiableBranch {
@@ -1471,8 +1475,18 @@ impl SignatureSatisfiableExpanderCacheEntryWriteData {
             new_signature,
             cache_value_list,
             dep_hash,
+            base_count: None,
         };
         self.cache_write_data_type = CacheWriteDataType::SatExpandCacheWriteDataType as Cint64;
+        self
+    }
+
+    /// KM addition: states how many leading values are the label of
+    /// `prev_signature` (see `is_exact_extension`).
+    pub fn set_base_count(&mut self, count: usize) -> &mut Self {
+        if let SigExpanderEntryWriteDataKind::Expand { base_count, .. } = &mut self.kind {
+            *base_count = Some(count);
+        }
         self
     }
 
@@ -1860,6 +1874,89 @@ impl SignatureSatisfiableExpanderCache {
         true
     }
 
+    /// Number of values of `values` that the entry holds with the same concept
+    /// and polarity. Label values have pairwise different tags.
+    fn count_held_values(
+        entry: SigExpanderCacheEntryId,
+        values: &[CCacheValue],
+        cache_context: &CacheContext,
+    ) -> usize {
+        let tag_hash = cache_context
+            .sig_expander_cache_entry(entry)
+            .get_tag_expander_cache_value_hash();
+        values
+            .iter()
+            .filter(|value| {
+                tag_hash
+                    .get(&Self::cache_value_tag(**value))
+                    .is_some_and(|linker| {
+                        cache_context
+                            .expander_cache_value_linker(*linker)
+                            .get_cache_value()
+                            == **value
+                    })
+            })
+            .count()
+    }
+
+    /// KM-SOUNDNESS-GATE[satexp-exact], satisfiable marks. One entry serves
+    /// every signature redirected to it, among them the signature of its
+    /// deterministic values alone and the signature of a larger label that also
+    /// has branched concepts. A writer states: my deterministic values together
+    /// with my branched values are satisfiable. That says something about the
+    /// entry only if the writer's deterministic values ARE the entry's values.
+    /// With more values the surplus would have to be listed as branched, or a
+    /// reader with the entry's values alone never tests it against its ancestor
+    /// (a disjunct chosen by, or given to, the writer is lost; missed
+    /// subsumptions). Konclude (`isCachingDataExpandable`) skips the comparison.
+    fn holds_exactly(
+        entry: SigExpanderCacheEntryId,
+        cache_value_list: SigExpanderCacheValueListId,
+        cache_context: &CacheContext,
+    ) -> bool {
+        if entry.is_none() || cache_value_list.is_none() {
+            return false;
+        }
+        let values = &cache_context
+            .sig_expander_cache_value_list(cache_value_list)
+            .cache_values;
+        let held = cache_context
+            .sig_expander_cache_entry(entry)
+            .get_tag_expander_cache_value_hash()
+            .len();
+        values.len() == held && Self::count_held_values(entry, values, cache_context) == held
+    }
+
+    /// KM-SOUNDNESS-GATE[satexp-exact], extensions. The new values are
+    /// deterministic consequences of the label `prev_signature` stands for (the
+    /// first `base_count` values). They may be appended to an entry only if the
+    /// entry holds that whole label (otherwise a concept that is given or
+    /// branched for the writer is stored as a consequence of a smaller label),
+    /// and if the writer has every value the entry holds.
+    fn is_exact_extension(
+        entry: SigExpanderCacheEntryId,
+        cache_value_list: SigExpanderCacheValueListId,
+        base_count: Option<usize>,
+        cache_context: &CacheContext,
+    ) -> bool {
+        if entry.is_none() {
+            return true;
+        }
+        if cache_value_list.is_none() {
+            return false;
+        }
+        let values = &cache_context
+            .sig_expander_cache_value_list(cache_value_list)
+            .cache_values;
+        let held = cache_context
+            .sig_expander_cache_entry(entry)
+            .get_tag_expander_cache_value_hash()
+            .len();
+        let base = base_count.unwrap_or(held).min(values.len());
+        Self::count_held_values(entry, &values[..base], cache_context) == base
+            && Self::count_held_values(entry, values, cache_context) == held
+    }
+
     fn cache_value_tag(cache_value: CCacheValue) -> Cint64 {
         cache_value.get_tag()
     }
@@ -2067,13 +2164,34 @@ impl SignatureSatisfiableExpanderCache {
         }
     }
 
-    /// Port of the bool overload of `writeExpanderCachingData` (signature-based).
+    /// `write_expander_caching_data_sig_with_base` for a writer that does not state its base.
     fn write_expander_caching_data_sig(
         &mut self,
         prev_signature: Cint64,
         new_signature: Cint64,
         cache_value_list: SigExpanderCacheValueListId,
         dep_hash: SigExpanderDepHashId,
+        cache_context: &mut CacheContext,
+    ) -> bool {
+        self.write_expander_caching_data_sig_with_base(
+            prev_signature,
+            new_signature,
+            cache_value_list,
+            dep_hash,
+            None,
+            cache_context,
+        )
+    }
+
+    /// Port of the bool overload of `writeExpanderCachingData` (signature-based),
+    /// with the number of base values (see `is_exact_extension`).
+    fn write_expander_caching_data_sig_with_base(
+        &mut self,
+        prev_signature: Cint64,
+        new_signature: Cint64,
+        cache_value_list: SigExpanderCacheValueListId,
+        dep_hash: SigExpanderDepHashId,
+        base_count: Option<usize>,
         cache_context: &mut CacheContext,
     ) -> bool {
         if self.can_create_cache_entry_for_signature(new_signature) {
@@ -2089,12 +2207,22 @@ impl SignatureSatisfiableExpanderCache {
                         entry = cache_context
                             .sig_expander_redirection_item(prev_sig_item)
                             .get_cache_entry();
-                        if !self.is_caching_data_expandable(
-                            entry,
-                            prev_signature,
-                            cache_value_list,
-                            cache_context,
-                        ) {
+                        let expandable = if super::super::completion::satexp_exact_entries_enabled() {
+                            Self::is_exact_extension(
+                                entry,
+                                cache_value_list,
+                                base_count,
+                                cache_context,
+                            )
+                        } else {
+                            self.is_caching_data_expandable(
+                                entry,
+                                prev_signature,
+                                cache_value_list,
+                                cache_context,
+                            )
+                        };
+                        if !expandable {
                             self.incompatible_sig_set.insert(prev_signature);
                             return false;
                         }
@@ -2158,7 +2286,12 @@ impl SignatureSatisfiableExpanderCache {
                 .sig_expander_redirection_item(s_sig_item)
                 .get_cache_entry();
 
-            if self.is_caching_data_expandable(entry, signature, cache_value_list, cache_context) {
+            let describes_entry = if super::super::completion::satexp_exact_entries_enabled() {
+                Self::holds_exactly(entry, cache_value_list, cache_context)
+            } else {
+                self.is_caching_data_expandable(entry, signature, cache_value_list, cache_context)
+            };
+            if describes_entry {
                 let branched_empty = branched_value_list.is_none()
                     || cache_context
                         .sig_expander_cache_value_list(branched_value_list)
@@ -2301,11 +2434,13 @@ impl SignatureSatisfiableExpanderCache {
                             new_signature,
                             cache_value_list,
                             dep_hash,
+                            base_count,
                         } => SigExpanderEntryWriteDataKind::Expand {
                             prev_signature: *prev_signature,
                             new_signature: *new_signature,
                             cache_value_list: *cache_value_list,
                             dep_hash: *dep_hash,
+                            base_count: *base_count,
                         },
                         SigExpanderEntryWriteDataKind::SatisfiableBranch {
                             signature,
@@ -2328,12 +2463,14 @@ impl SignatureSatisfiableExpanderCache {
                     new_signature,
                     cache_value_list,
                     dep_hash,
+                    base_count,
                 } => {
-                    let cached = self.write_expander_caching_data_sig(
+                    let cached = self.write_expander_caching_data_sig_with_base(
                         prev_signature,
                         new_signature,
                         cache_value_list,
                         dep_hash,
+                        base_count,
                         cache_context,
                     );
                     (cached, cached)

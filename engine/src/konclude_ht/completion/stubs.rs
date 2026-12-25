@@ -1037,6 +1037,7 @@ impl SatisfiableExpanderCacheHandler {
         previous_signature: Cint64,
         new_signature: Cint64,
         values: &[CacheValue],
+        base_count: usize,
         dependency_hash: SignatureSatisfiableExpanderDepHash,
     ) {
         if super::satexp_trace_enabled() {
@@ -1069,6 +1070,7 @@ impl SatisfiableExpanderCacheHandler {
             .alloc_sig_expander_dep_hash(dependency_hash);
         let mut write = SignatureSatisfiableExpanderCacheEntryWriteData::new();
         write.init_expand_write_data(previous_signature, new_signature, values, dependency_hash);
+        write.set_base_count(base_count);
         let write = self
             .cache_context
             .alloc_sig_expander_entry_write_data(write);
@@ -1149,6 +1151,8 @@ impl SatisfiableExpanderCacheHandler {
             return false;
         }
 
+        // The values from here on are the label `previous_signature` stands for.
+        let new_count = values_newest_first.len();
         while descriptor.is_some() {
             values_newest_first.push(Self::cache_value_for_descriptor(
                 process_context,
@@ -1159,11 +1163,13 @@ impl SatisfiableExpanderCacheHandler {
                 .con_desc(descriptor)
                 .get_next_concept_descriptor();
         }
+        let base_count = values_newest_first.len() - new_count;
         values_newest_first.reverse();
         self.queue_expansion_write(
             previous_signature,
             new_signature,
             &values_newest_first,
+            base_count,
             dependency_hash,
         );
         process_context
@@ -1388,10 +1394,20 @@ impl SatisfiableExpanderCacheHandler {
                     .set_caching_error(true);
                 return false;
             }
-            if !self
-                .cache_context
-                .sig_expander_cache_entry(existing)
-                .is_satisfiable()
+            // This write states the whole label as deterministic values, so it
+            // describes the entry only if the entry holds exactly this label
+            // (`SignatureSatisfiableExpanderCache::holds_exactly`).
+            let describes_entry = !super::satexp_exact_entries_enabled()
+                || self
+                    .cache_context
+                    .sig_expander_cache_entry(existing)
+                    .get_expander_cache_value_count()
+                    == process_context.label_set(label).get_concept_count();
+            if describes_entry
+                && !self
+                    .cache_context
+                    .sig_expander_cache_entry(existing)
+                    .is_satisfiable()
             {
                 let values =
                     self.descriptor_cache_values(process_context, ontology, individual_node);
@@ -1425,6 +1441,23 @@ impl SatisfiableExpanderCacheHandler {
                 .set_previous_satisfiable_cached(true)
                 .set_last_cached_signature(signature);
             return true;
+        }
+
+        // KM-SOUNDNESS-GATE[satexp-exact]: a former satisfiable write of this node
+        // had branched concepts and moved the last cached descriptor to the end
+        // of its whole label. Everything up to that descriptor would now count as
+        // deterministic, the branched concepts included. Start again: the present
+        // label is then taken as given, for an entry of its own.
+        if super::satexp_exact_entries_enabled() {
+            let data = process_context.sat_exp_storing_data_mut(storing_data);
+            if data.has_individual_node_or_successor_branched_concept()
+                && data.has_previous_satisfiable_cached()
+            {
+                data.set_previous_cached(false)
+                    .set_previous_satisfiable_cached(false)
+                    .set_last_cached_signature(0)
+                    .set_last_cached_concept_descriptor(ConDescId::NONE);
+            }
         }
 
         let mut last_cached_descriptor = process_context
@@ -1509,6 +1542,7 @@ impl SatisfiableExpanderCacheHandler {
 
         let mut dependency_hash = SignatureSatisfiableExpanderDepHash::new();
         let mut expansion_values = Vec::new();
+        let mut base_count = 0usize;
         let mut satisfiable_values = Vec::new();
         let mut branched_values = Vec::new();
         let mut last_cached_descriptor_reached = false;
@@ -1559,6 +1593,9 @@ impl SatisfiableExpanderCacheHandler {
             } else {
                 not_branch_concepts.insert(concept_tag);
                 expansion_values.push(cache_value);
+                if !last_cached_descriptor_reached {
+                    base_count += 1;
+                }
                 satisfiable_values.push(cache_value);
                 Self::is_cardinality_restriction_critical_for_satisfiable(
                     process_context,
@@ -1596,6 +1633,7 @@ impl SatisfiableExpanderCacheHandler {
             previous_signature,
             signature,
             &expansion_values,
+            base_count,
             dependency_hash,
         );
         let satisfiable_values = self.alloc_value_list(&satisfiable_values);

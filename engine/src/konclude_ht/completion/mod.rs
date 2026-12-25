@@ -245,6 +245,14 @@ pub(crate) fn compact_distinct_groups_enabled() -> bool {
     })
 }
 
+/// `KM_HT_SATEXP_EXACT=0` restores the entry handling of Konclude 0.7.0 and
+/// KM 2.1.2 in the satisfiable expander cache (negative control; it loses
+/// subsumptions). Default: marks and extensions only for the exact label.
+pub(crate) fn satexp_exact_entries_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| !std::env::var_os("KM_HT_SATEXP_EXACT").is_some_and(|v| v == "0"))
+}
+
 /// Cached value of `KM_HT_SATEXP_ABSORB_LEGACY` (diagnostic, read by
 /// `satexp_absorb`; docs/HYBRID-CB-HT.md section 23), looked up once: its
 /// readers sit on the at-most, existential and replay rule paths.
