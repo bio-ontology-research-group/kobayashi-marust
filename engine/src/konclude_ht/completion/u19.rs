@@ -225,6 +225,128 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         after < counted && after < cardinality
     }
 
+    /// KM-SOUNDNESS-GATE[block-revalidation]: test every direct block again
+    /// before a clash-free graph is accepted. Returns whether some block was
+    /// refused; its node is then queued and the completion must go on.
+    ///
+    /// A block next to a nominal can become invalid without a change of the
+    /// blocked node, its parent or its blocker: the nominal gains an at-most
+    /// restriction that counts the blocker, or a sibling merges into a
+    /// nominal and leaves two counted successors with one image. The
+    /// modification of a nominal is not propagated to its neighbours, and
+    /// doing so would retest most blocks after most steps; at the fixpoint
+    /// each block is tested once.
+    ///
+    /// A refused block is retested by the ordinary detection with the same
+    /// criteria, so the node expands or finds another blocker. If the same
+    /// blocks are refused at `MAX_EQUAL_REFUSALS` fixpoints of one branch in a
+    /// row, the search stops without a verdict.
+    pub(super) fn ht_refuse_invalid_blocks(
+        &mut self,
+        previously_refused: &mut (Vec<(Cint64, Cint64)>, u32),
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        const MAX_EQUAL_REFUSALS: u32 = 8;
+        // Such a node is not expanded whether it is blocked or not
+        // (`is_individual_node_processing_blocked` returns before it looks at
+        // the block), so the model does not use its block.
+        const NOT_EXPANDED_FOR_ANOTHER_REASON: Cint64 = IndividualProcessNode::PRF_INDIRECTBLOCKED
+            | IndividualProcessNode::PRF_SATISFIABLECACHED
+            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+            | IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
+            | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED;
+        if calc_alg_context.ontology_arenas().individual_count() == 0 {
+            return false;
+        }
+        let (lo, hi) = {
+            let v = calc_alg_context.processing_data_box().individual_process_node_vector();
+            (v.get_item_min_index(), v.get_item_max_index())
+        };
+        let mut refused: Vec<(Cint64, Cint64)> = Vec::new();
+        for id in lo..=hi {
+            let node = calc_alg_context
+                .processing_data_box()
+                .individual_process_node_vector()
+                .get_data(id);
+            if node.is_none() {
+                continue;
+            }
+            let blocker = {
+                let n = calc_alg_context.process_context().node(node);
+                if !n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_DIRECTBLOCKED,
+                ) || n.has_merged_into_individual_node_id()
+                    || n.has_purged_blocked_processing_restriction_flags()
+                    || n.has_partial_processing_restriction_flags(NOT_EXPANDED_FOR_ANOTHER_REASON)
+                {
+                    continue;
+                }
+                n.blocker_individual_node()
+            };
+            if blocker.is_none() {
+                // Blocked by something other than a node of this graph.
+                continue;
+            }
+            let blocker = self.get_up_to_date_individual(blocker, calc_alg_context);
+            let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
+            let valid = blocker.is_some()
+                && self.is_individual_node_valid_blocker(blocker, calc_alg_context)
+                && self.is_individual_node_blocking(
+                    node,
+                    blocker,
+                    Id::NONE,
+                    false,
+                    &mut alternative,
+                    calc_alg_context,
+                );
+            if calc_alg_context.has_pending_signal() {
+                return true;
+            }
+            if valid {
+                continue;
+            }
+            let blocker_id = if blocker.is_some() {
+                calc_alg_context.process_context().node(blocker).individual_node_id()
+            } else {
+                Cint64::MIN
+            };
+            refused.push((id, blocker_id));
+            if super::block_test_trace_enabled() {
+                let pc = calc_alg_context.process_context();
+                eprintln!(
+                    "BLOCK-REFUSED at fixpoint: node={id} blocker={blocker_id} valid={} flags={:x} blocker_flags={:x} equal={}",
+                    self.is_individual_node_valid_blocker(blocker, calc_alg_context),
+                    pc.node(node).processing_restriction_flags(),
+                    if blocker.is_some() { pc.node(blocker).processing_restriction_flags() } else { 0 },
+                    previously_refused.1,
+                );
+            }
+            let localized = self.get_localized_individual(node, true, calc_alg_context);
+            calc_alg_context
+                .process_context_mut()
+                .node_mut(localized)
+                .add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED,
+                );
+            self.add_individual_to_processing_queue(localized, calc_alg_context);
+        }
+        if refused.is_empty() {
+            return false;
+        }
+        if refused == previously_refused.0 {
+            previously_refused.1 += 1;
+            if previously_refused.1 >= MAX_EQUAL_REFUSALS {
+                calc_alg_context.raise_stop(false);
+            }
+        } else {
+            *previously_refused = (refused, 0);
+        }
+        true
+    }
+
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::hasOptimizedBlockingB2AutomateTransitionOperands`.
     ///
     /// Fully ported: the operand recursion / role match dispatch over `CConcept`

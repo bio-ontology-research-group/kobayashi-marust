@@ -174,6 +174,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // must never wedge a classify run.
         let max_drives: u64 = super::bridge_max_drives();
         let mut drives: u64 = 0;
+        let mut refused_blocks: (Vec<(Cint64, Cint64)>, u32) = (Vec::new(), 0);
         self.ddb_root_cancelled = false;
         self.empty_alternative_witness_stop = false;
         // cpp 783: `mOptBackendExpansionReuse =
@@ -241,6 +242,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     self.ddb_already_marked_count, self.ddb_refuted_discard_count
                 );
             }
+            if !calc_alg_context.has_pending_signal()
+                && !self.defer_or_branching
+                && self.ht_refuse_invalid_blocks(&mut refused_blocks, calc_alg_context)
+                && !calc_alg_context.has_pending_signal()
+            {
+                continue;
+            }
+            // Another branch, or the end of this search.
+            refused_blocks = (Vec::new(), 0);
             if !calc_alg_context.has_pending_signal() {
                 // fixpoint reached, no clash ⇒ consistent / complete.
                 if self.conf_cache_oriented_or_ordering {

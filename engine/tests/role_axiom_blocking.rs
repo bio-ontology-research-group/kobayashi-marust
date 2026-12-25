@@ -378,3 +378,71 @@ fn pruned_witness_of_a_nominal() {
         &["SUB A0 A1", "SUB A1 A0"],
     );
 }
+
+/// Every class is below Q, nothing else is entailed.
+fn expect_all_below_q(name: &str, body: &str) {
+    expect(
+        name,
+        body,
+        &[
+            "SUB A Q", "SUB B Q", "SUB C Q", "SUB A0 Q", "SUB A1 Q", "SUB A2 Q", "SUB A3 Q",
+            "SUB Q1 Q", "SUB M Q", "SUB N Q", "SUB W Q",
+        ],
+    );
+}
+
+/// Inconsistent. Some element is in A1: any element is in A0 or not, and
+/// either way needs one. o has one s-successor, so A0 has one element x. Every
+/// element of A1 has a g-link to x, and x has one g-predecessor, so A1 has one
+/// element e. Its r-successor in A1 is e, but r is asymmetric.
+///
+/// The blocker's g-successor merges into the nominal after the blocks were
+/// accepted, and only then does the nominal count the blocker.
+#[test]
+fn nominal_counts_the_blocker_after_the_block() {
+    expect_inconsistent(
+        "late_count",
+        "SubClassOf(:A1 ObjectSomeValuesFrom(:r :A1))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(1 :s))
+         SubClassOf(:A1 ObjectSomeValuesFrom(:g ObjectComplementOf(:A1)))
+         SubClassOf(:A0 ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:o)))
+         AsymmetricObjectProperty(:r)
+         SubClassOf(:A1 ObjectSomeValuesFrom(:g :A0))
+         SubClassOf(:A0 ObjectSomeValuesFrom(ObjectInverseOf(:g) :A1))
+         SubClassOf(:A0 ObjectMaxCardinality(1 ObjectInverseOf(:g)))
+         SubClassOf(ObjectComplementOf(:A0) ObjectSomeValuesFrom(:f :A1))",
+    );
+}
+
+/// Every element has an s-link to o, which has at most two such neighbours.
+/// So there are at most two elements, and every element has at most two
+/// f-successors.
+///
+/// Counted successors that share one blocker need a copy of it each; the
+/// nominal has no room for the copies.
+#[test]
+fn counted_successors_with_one_blocker() {
+    expect_all_below_q(
+        "shared_blocker",
+        "SubClassOf(owl:Thing ObjectSomeValuesFrom(:s ObjectOneOf(:o)))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(2 ObjectInverseOf(:s)))
+         SubClassOf(ObjectOneOf(:o) ObjectSomeValuesFrom(ObjectInverseOf(:s) :C))
+         SubClassOf(owl:Thing ObjectSomeValuesFrom(ObjectInverseOf(:f) :B))
+         SubClassOf(ObjectMaxCardinality(2 :f) :Q)",
+    );
+}
+
+/// As above with at most three elements; h has no loop, so every element has
+/// at most two h-successors.
+#[test]
+fn counted_successors_over_an_asymmetric_role() {
+    expect_all_below_q(
+        "shared_blocker_asymmetric",
+        "SubClassOf(owl:Thing ObjectSomeValuesFrom(:s ObjectOneOf(:o)))
+         SubClassOf(ObjectOneOf(:o) ObjectSomeValuesFrom(ObjectInverseOf(:s) :A0))
+         SubClassOf(ObjectComplementOf(:A0) ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(:g) :A0) ObjectHasValue(:h :o)))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(3 ObjectInverseOf(:s)))
+         AsymmetricObjectProperty(:h)
+         EquivalentClasses(:Q ObjectMaxCardinality(2 :h))",
+    );
+}
