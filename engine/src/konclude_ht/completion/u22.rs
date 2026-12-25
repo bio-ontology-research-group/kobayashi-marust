@@ -1528,7 +1528,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///               lastTestedConDesIt = lastSatCachPossibleConDes ? *lastSatCachPossibleConDes : nullptr;
     ///               if addedConcept && conDesIt != lastTestedConDesIt
     ///                   && (conDesIt->getConcept()==addedConcept || conDesIt->isNegated()==addedConceptNegation):
-    ///                   conDesIt = conDesIt->getNext();
+    ///                   conDesIt = conDesIt->getNext();      // the port requires both, see the body
     ///               while conDesIt != lastTestedConDesIt && satCachingStillPossible:
     ///                   if !satConSet->hasConcept(conDesIt->getConcept(), conDesIt->isNegated()):
     ///                       satCachingStillPossible = false;
@@ -1582,11 +1582,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         && con_des_it != last_tested_con_des_it
                         && con_des_it.is_some()
                     {
-                        // Faithful C++ condition (`getConcept()==addedConcept ||
-                        // isNegated()==addedConceptNegation`) — the `||` is Konclude's.
+                        // KM-SOUNDNESS-GATE[satnode-confirmed]: the head may be
+                        // left untested only when it IS the concept just
+                        // replayed from the saturation node. Konclude skips it
+                        // also when merely the polarity agrees
+                        // (`getConcept()==addedConcept ||
+                        // isNegated()==addedConceptNegation`). A replay onto a
+                        // reused functional successor meets concepts already
+                        // present, so the head is then an older concept, for
+                        // example one the parent propagated. Skipped, it counted
+                        // as part of the saturation label: its consequences were
+                        // written to the shared expansion of the saturation node
+                        // (an extra subsumption for every later node), and the
+                        // node could be confirmed against that saturation node.
                         let d = pc.con_desc(con_des_it);
                         if d.get_concept() == added_concept
-                            || d.is_negated() == added_concept_negation
+                            && d.is_negated() == added_concept_negation
                         {
                             con_des_it = d.get_next_concept_descriptor();
                         }
