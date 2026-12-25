@@ -137,6 +137,9 @@ pub(crate) const BLOCK_FIX_SWITCH_BOUND: u32 = 4;
 ///     nodes above it (the stored tag covers the whole map) and does not raise
 ///     the valid range over a node it has not scanned.
 pub(crate) const BLOCK_FIX_SCAN_TOP: u32 = 8;
+/// 16 = the former blocker is left out of a candidate search only if the
+///      continue test evaluated the blocking predicate on it.
+pub(crate) const BLOCK_FIX_FORMER_BLOCKER: u32 = 16;
 pub(crate) fn block_search_fix(bit: u32) -> bool {
     static MASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *MASK.get_or_init(|| {
