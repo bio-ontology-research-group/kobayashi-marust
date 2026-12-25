@@ -12581,7 +12581,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         || std::env::var_os("KM_HT_AUTOMATON_STATS").is_some()
     {
         eprintln!(
-            "bridge [role-automata] restrictions={} states={} transitions={} templates reduced={} unreduced={} template-nodes {} -> {}",
+            "BRIDGE-ROLE-AUTOMATA restrictions={} states={} transitions={} templates reduced={} unreduced={} template-nodes {} -> {}",
             role_automata.stat_automate_transformed_concept_count,
             role_automata.stat_automate_state_concept_count,
             role_automata.stat_automate_transition_concept_count,

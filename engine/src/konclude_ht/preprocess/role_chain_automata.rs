@@ -1516,14 +1516,28 @@ impl RoleChainAutomataTransformationPreProcess {
                     + t.states.iter().map(|(ts, _)| ts.len()).sum::<usize>();
                 self.stat_template_nodes_after += after as Cint64;
                 if std::env::var_os("KM_HT_AUTOMATON_STATS").is_some() {
+                    let shape: Vec<String> = t
+                        .states
+                        .iter()
+                        .map(|(ts, f)| {
+                            format!(
+                                "{}[{}]",
+                                if *f { "F" } else { "" },
+                                ts.iter()
+                                    .map(|&(r, q)| format!("{}>{}", arenas.role(r).get_role_tag(), q))
+                                    .collect::<Vec<_>>()
+                                    .join(" ")
+                            )
+                        })
+                        .collect();
                     eprintln!(
-                        "role-automaton role-tag={} type={} nodes {} -> {} (states {}, begin transitions {})",
+                        "BRIDGE-ROLE-AUTOMATON role-tag={} type={} nodes {} -> {} states={} shape={}",
                         arenas.role(role).get_role_tag(),
                         type_key,
                         nodes.len(),
                         after,
                         t.states.len(),
-                        t.states[0].0.len()
+                        shape.join(" | ")
                     );
                 }
             }
