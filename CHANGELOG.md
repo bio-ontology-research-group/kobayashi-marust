@@ -39,6 +39,11 @@ same as in 2.1.2.
   existential restriction was removed in a merge did not get a new one. The
   condition under which the engine may exchange nodes next to a nominal is now
   tested in one place.
+- **A subclass relation could be missing** when a number restriction identifies
+  the witness that an element needs with an individual, for example `F ⊑ A`
+  from `F ⊑ {a} ⊓ ∃s.G`, `G ⊑ ∃s⁻.({a} ⊓ A)` and `G ⊑ ≤1 s⁻.A`. The cache of
+  satisfiable labels kept a result that holds only together with the
+  individual. The defect is present in earlier releases.
 - **A subclass relation could be reported that does not hold, or be missing.**
   The hypertableau engine records what follows from a class expression and
   adds it to later nodes of the same kind. A node that serves two

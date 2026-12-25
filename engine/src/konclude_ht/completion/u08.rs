@@ -1110,6 +1110,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> EdgeId {
+        self.note_link_to_nominal(source, destination, calc_alg_context);
         // new CIndividualLinkEdge; initIndividualLinkEdge(creator=source, source, destination, role, dtp).
         let mut e = IndividualLinkEdge::new();
         e.set_source_individual(source);

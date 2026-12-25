@@ -354,7 +354,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// the same role keeps the witness; for a restriction to two or more
     /// neighbours only if the image is a new element (`image_is_copy`),
     /// because otherwise it may have been counted already.
-    fn nominal_loses_witness(
+    pub(super) fn nominal_loses_witness(
         &mut self,
         o: NodeId,
         d: NodeId,

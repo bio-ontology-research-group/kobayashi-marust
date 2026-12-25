@@ -907,6 +907,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         | Node::PRF_SATURATIONBLOCKINGCACHED,
                 )
             && self.satisfiable_cache_write_in_completion_graph_range(indi_node, calc_alg_context)
+            && !self.needs_nominal_through_parent(indi_node, calc_alg_context)
         {
             let localized_indi = self.get_localized_individual(indi_node, false, calc_alg_context);
             if let Some(mut handler_state) =
@@ -933,6 +934,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         | Node::PRF_SATURATIONBLOCKINGCACHED,
                 )
             && self.satisfiable_cache_write_in_completion_graph_range(indi_node, calc_alg_context)
+            && !self.needs_nominal_through_parent(indi_node, calc_alg_context)
         {
             if let Some(mut handler_state) =
                 calc_alg_context.take_used_saturation_node_expansion_cache_handler()
@@ -1039,6 +1041,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     | Node::PRF_SATURATIONBLOCKINGCACHED,
             )
             || !self.satisfiable_cache_write_in_completion_graph_range(indi_node, calc_alg_context)
+            || self.needs_nominal_through_parent(indi_node, calc_alg_context)
         {
             return false;
         }

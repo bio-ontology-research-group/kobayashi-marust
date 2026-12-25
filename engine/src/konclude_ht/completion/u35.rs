@@ -2277,6 +2277,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         individual_link: EdgeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        self.note_link_to_nominal(*source_indi, *destination_indi, calc_alg_context);
         if self.raise_role_link_disjoint_clash_if_needed(
             *source_indi,
             *destination_indi,
@@ -2311,6 +2312,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         individual_link: EdgeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> ReapplyQueueIterator {
+        self.note_link_to_nominal(*source_indi, *destination_indi, calc_alg_context);
         if self.raise_role_link_disjoint_clash_if_needed(
             *source_indi,
             *destination_indi,

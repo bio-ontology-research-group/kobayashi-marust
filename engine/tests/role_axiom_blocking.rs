@@ -625,3 +625,62 @@ fn search_ends_with_two_inverse_functional_roles() {
         &[],
     );
 }
+
+/// An element x of B is a and has an s-successor y in C. y has an
+/// s-predecessor that is a and in A. So a is in A: B is below A.
+///
+/// The at-most rule merges the s-predecessor that y needs into a, the parent
+/// of y. The node y was then stored as satisfiable without a nominal, and the
+/// job that tests B with a outside A accepted y from that entry.
+#[test]
+fn cached_node_whose_witness_merged_into_its_nominal_parent() {
+    expect(
+        "cached_witness",
+        "SubClassOf(:B ObjectIntersectionOf(ObjectOneOf(:a) ObjectSomeValuesFrom(:s :C)))
+         SubClassOf(:C ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectIntersectionOf(ObjectOneOf(:a) :A)))
+         SubClassOf(:C ObjectMaxCardinality(1 ObjectInverseOf(:s) :A))",
+        &["SUB B A"],
+    );
+}
+
+/// The same over the inverse role.
+#[test]
+fn cached_node_whose_successor_merged_into_its_nominal_parent() {
+    expect(
+        "cached_witness_inverse",
+        "SubClassOf(:C ObjectMaxCardinality(1 :s :A))
+         SubClassOf(:B ObjectIntersectionOf(ObjectOneOf(:a) ObjectSomeValuesFrom(ObjectInverseOf(:s) :C)))
+         SubClassOf(:C ObjectSomeValuesFrom(:s ObjectIntersectionOf(ObjectOneOf(:a) :A)))",
+        &["SUB B A"],
+    );
+}
+
+/// The number restriction holds for every element. x in B is b and has an
+/// r-predecessor in A, which has an r-link to b in C. So b is in C.
+#[test]
+fn cached_node_under_a_global_limit() {
+    expect(
+        "cached_witness_global",
+        "SubClassOf(owl:Thing ObjectMaxCardinality(1 :r :C))
+         SubClassOf(:A ObjectSomeValuesFrom(:r ObjectIntersectionOf(ObjectOneOf(:b) :C)))
+         SubClassOf(:B ObjectIntersectionOf(ObjectOneOf(:b) ObjectSomeValuesFrom(ObjectInverseOf(:r) :A)))",
+        &["SUB B C"],
+    );
+}
+
+/// A nominal class above its element: a and b are the same element, M is a
+/// part of {a}. x in B is b and has an r-predecessor in C, which has an
+/// r-successor in M, so a is in M: B is below M. M is not empty only if a is
+/// in it.
+#[test]
+fn cached_node_with_a_class_below_a_nominal() {
+    expect(
+        "cached_witness_class",
+        "SameIndividual(:a :b)
+         SubClassOf(:B ObjectIntersectionOf(ObjectOneOf(:b) ObjectSomeValuesFrom(ObjectInverseOf(:r) :C)))
+         SubClassOf(:M ObjectOneOf(:a))
+         SubClassOf(:C ObjectMaxCardinality(1 :r :M))
+         SubClassOf(:C ObjectSomeValuesFrom(:r :M))",
+        &["SUB B M"],
+    );
+}

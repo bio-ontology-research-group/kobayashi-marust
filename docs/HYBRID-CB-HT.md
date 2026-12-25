@@ -4246,40 +4246,45 @@ condition 1. A chain in which every node links to `o` then grew for ever and the
 merge never ran (four tests `search_ends_with_*`; found by review). At the
 fixpoint no merge is pending, so a refusal there has a lasting reason.
 
-*Nodes replaced by a cache.* The expansion of a node `x` can also be replaced
-by a saturation node or by an entry of the satisfiable expander cache. The
-condition above is not tested for them. It is not needed, because no element
-that the cache stands for has a link to a nominal:
+*Nodes replaced by a cache.* The expansion of a tree node `x` can also be
+replaced by a cached result. The condition above is not tested for these.
+Instead, no cached result may stand for a model with a nominal, because each
+node that uses the result gets a copy of that model, and a nominal cannot be
+copied. Until 2026-12-26 this section said that the marks on the nodes ensure
+this. That was wrong in two ways:
 
-- `x` itself is a node of the graph with all its links, so each nominal next
-  to `x` counts it. Only the elements below `x` are missing from the graph.
-- *Saturation.* On inputs with nominals the bridge sets
-  `conf_saturation_caching_with_nominals = false` and
-  `conf_saturation_coupling_declines_nominal_connected = true`
-  (`configure_native_nominal_completion_saturation_coupling`). A saturation
-  node that has a nominal in its label or below it carries
-  `INDSATFLAGNOMINALCONNECTION`; it neither blocks a node (u21, u22) nor gives
-  it a label (u17). So the model below `x` has no nominal.
-- *Satisfiable expander cache.* A nominal, and a node with
-  `PRF_SUCCESSORNOMINALCONNECTION`, neither reads nor writes the cache
-  (`detect_individual_node_satisfiable_expanded_cached`,
-  `write_satisfiable_node_cache_if_allowed`, u21). An entry thus
-  comes from a node whose tree had no link to a nominal, and stands for the
-  model of that tree.
-- *Later changes.* If a node below `x` reaches a nominal after all,
-  `invalidate_caches_on_nominal_connection` (u16) removes both marks from its
-  ancestors and queues the deferred concepts again. A new concept at `x`, for
-  example from a nominal next to it, makes the cache test `x` again.
+- Only the rule for `{a}` marked a node as connected to a nominal
+  (`PRF_SUCCESSORNOMINALCONNECTION`). A merge by a number restriction can make
+  the same link. In `B ⊑ {a} ⊓ ∃s.C`, `C ⊑ ∃s⁻.({a} ⊓ A)`, `C ⊑ ≤1 s⁻.A` the
+  node for `C` was stored as satisfiable although its witness was `a`, and
+  `B ⊑ A` was lost.
+- A node can use its *parent* as a witness. Then the model it stands for
+  contains the parent. Konclude records such uses, so that the node hears of a
+  nominal that the parent meets later; the port never fills that list.
 
-A link between an element below `x` and a nominal could then only come from a
-merge of that element with `x` or with a neighbour of `x`. An element can
-merge with its parent only through a number restriction that counts the
-parent; the cached model already counts it, and saturation nodes for which
-this is open are marked as cardinality problematic. This argument reads the
-code and the marks; it is not a formal proof, and no test isolates it. The
-negative controls are the runs with `KM_HT_NO_SATURATION`,
-`KM_HT_NO_SATCACHE` and `KM_HT_NO_SAT_EXP_CACHE`: the random cases compare
-their answers with those of the default.
+Now `note_link_to_nominal` (u16) runs in every installer of links and marks the
+tree node, whatever rule makes the link; the mark removes cached states and
+queues the node again. `needs_nominal_through_parent` (u16) reads the finished
+graph before a satisfiable entry is written and refuses it if the node has its
+parent as a possible witness and the parent is a nominal, is marked, or needs
+its own parent in the same way.
+
+What can still be pending at a node when a cache is asked, and why it is safe:
+
+| pending at `x` | satisfiable expander | saturation node | unsatisfiable |
+|---|---|---|---|
+| `{a}` in the label | no entry has such a label: at a fixpoint the node is merged | saturation node is marked, declined | sound for the label alone |
+| at-most merge with a nominal | link exists, so `x` is marked and refused | same mark, refused | sound for the label alone |
+| at-most merge with the parent | compatibility test with the parent's label | no such test; the saturated label must cover the label of `x`, and a saturation node with an open number restriction (`INDSATFLAGCARDINALITYPROPLEMATIC`) lets `x` make its successors | sound for the label alone |
+| link to a nominal that comes later | mark is set then, cached state removed | same | sound for the label alone |
+
+An unsatisfiable entry is a set of concepts of one node. It is not written if
+the clash involves a nominal or a second node (`write_clash_descriptors_to_cache`,
+u22). The cache of expansions of saturation nodes is not filled in the setting
+for nominals (`conf_saturation_satisfiabilitiy_expansion_cache_writing`); its
+writer has the same test nevertheless. This list was made by reading the code.
+It is not a formal proof. The controls are the runs with `KM_HT_NO_SATURATION`,
+`KM_HT_NO_SATCACHE` and `KM_HT_NO_SAT_EXP_CACHE`.
 
 *Not covered.* Individuals of the kept consistency graph whose neighbours stay
 in the backend cache (`PRF_SYNCHRONIZEDBACKEND`). These can be neighbours of a
