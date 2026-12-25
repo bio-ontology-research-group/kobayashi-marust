@@ -403,7 +403,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Neighbours of `individual` (its predecessors from the connection-
     /// successor set and the destinations of its successor links), resolved
     /// to live nodes, in a deterministic order.
-    fn ht_live_neighbours(
+    pub(super) fn ht_live_neighbours(
         &mut self,
         individual: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,

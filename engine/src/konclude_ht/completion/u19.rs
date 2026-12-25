@@ -225,6 +225,67 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         after < counted && after < cardinality
     }
 
+    /// Whether `start` and everything connected to it through blockable nodes
+    /// may be copied any number of times next to the nominals.
+    ///
+    /// C-blocking redirects links to the blocker. When two counted successors
+    /// of one node get the same image, the graph is no model, but it can be
+    /// unravelled: every redirected link leads to its own copy of the
+    /// blocker, and every copy has the label and the neighbour counts of its
+    /// original. Nominals are not copied, so each copy of a neighbour of a
+    /// nominal is one more neighbour of it. The unravelling is a model iff no
+    /// at-most restriction at a nominal counts a copied node.
+    ///
+    /// The nodes copied are those reachable from the blocker over links
+    /// between blockable nodes and from a blocked node to its blocker. The
+    /// walk is bounded; past the bound the answer is `false`, which only
+    /// refuses a block.
+    fn copies_keep_nominal_bounds(
+        &mut self,
+        start: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        const MAX_COPIED_NODES: usize = 256;
+        if calc_alg_context.ontology_arenas().individual_count() == 0 {
+            return true;
+        }
+        let mut copied: Vec<NodeId> = vec![start];
+        let mut next = 0;
+        while next < copied.len() {
+            if copied.len() > MAX_COPIED_NODES {
+                return false;
+            }
+            let node = copied[next];
+            next += 1;
+            let mut reached = self.ht_live_neighbours(node, calc_alg_context);
+            let (direct_blocked, blocker) = {
+                let n = calc_alg_context.process_context().node(node);
+                (
+                    n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_DIRECTBLOCKED,
+                    ),
+                    n.blocker_individual_node(),
+                )
+            };
+            if direct_blocked && blocker.is_some() {
+                reached.push(self.get_up_to_date_individual(blocker, calc_alg_context));
+            }
+            for other in reached {
+                if other.is_none() {
+                    return false;
+                }
+                if calc_alg_context.process_context().node(other).is_nominal_individual_node() {
+                    if self.nominal_bound_counts_copy(other, node, calc_alg_context) {
+                        return false;
+                    }
+                } else if !copied.contains(&other) {
+                    copied.push(other);
+                }
+            }
+        }
+        true
+    }
+
     /// KM-SOUNDNESS-GATE[block-revalidation]: test every direct block again
     /// before a clash-free graph is accepted. Returns whether some block was
     /// refused; its node is then queued and the completion must go on.
@@ -1178,7 +1239,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             calc_alg_context,
                                         ) {
                                             super::sat578_guard_fired();
-                                            b6_collide_only = true;
+                                            if self.copies_keep_nominal_bounds(
+                                                w_pred_node,
+                                                calc_alg_context,
+                                            ) {
+                                                b6_collide_only = true;
+                                            } else {
+                                                c_blocked = false;
+                                                b6_collide_only = false;
+                                            }
                                         }
                                     }
                                 } else {
