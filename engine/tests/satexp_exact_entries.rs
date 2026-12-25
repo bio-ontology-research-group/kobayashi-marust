@@ -72,12 +72,12 @@ fn classify(
     for (key, value) in extra {
         command.env(key, value);
     }
+    // The tests of this file run in parallel: one output file per call.
+    static CALL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "satexp_exact_entries_{}_{}_{}_{}_{}.json",
+        "satexp_exact_entries_{}_{}_{}.json",
         std::process::id(),
-        route,
-        no_saturation,
-        extra.len(),
+        CALL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         path.file_stem().unwrap().to_string_lossy()
     ));
     let mut child = command
