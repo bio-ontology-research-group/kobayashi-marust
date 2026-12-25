@@ -845,19 +845,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
         let mut sat_caching_possible = true;
         let mut last_sat_cache_possible = ConDescId::NONE;
-        let mut sat_des = calc_alg_context
-            .process_context()
-            .reapply_con_sat_label_set(sat_label)
-            .get_concept_saturation_description_linker();
+        // w6: the descriptor chain followed by the automaton-lane members of
+        // the label (role-chain automaton concepts; none when the lane is off).
+        let sat_descriptors = calc_alg_context.process_context().sat_label_descriptors_until(
+            sat_label,
+            super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
+        );
         let sat_label_debug = super::sat_label_debug_tag() == Some(tag);
-        while sat_des.is_some() {
-            let (sat_concept, sat_negation, next) = {
+        for sat_des in sat_descriptors {
+            let (sat_concept, sat_negation) = {
                 let descriptor = calc_alg_context.process_context().con_sat_desc(sat_des);
-                (
-                    descriptor.get_concept(),
-                    descriptor.get_negation(),
-                    descriptor.get_next_concept_desciptor(),
-                )
+                (descriptor.get_concept(), descriptor.get_negation())
             };
             if sat_label_debug {
                 let concept_ref = calc_alg_context.ontology_arenas().concept(sat_concept);
@@ -920,7 +918,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
-            sat_des = next;
         }
         for (intermediate, intermediate_negation) in intermediate_concepts {
             if intermediate == concept && intermediate_negation == concept_negation {
@@ -1219,10 +1216,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
 
             // Replay the saturated concept set onto the fresh successor.
-            let mut con_sat_des_it = calc_alg_context
-                .process_context()
-                .reapply_con_sat_label_set(sat_con_set)
-                .get_concept_saturation_description_linker();
+            // w6: the descriptor chain followed by the automaton-lane members
+            // of the label (none when the lane is off).
+            let con_sat_descriptors = calc_alg_context.process_context().sat_label_descriptors_until(
+                sat_con_set,
+                super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
+            );
             // Konclude always has a task dependency track point here. The
             // bridge can run with dependency construction disabled, in which
             // case a TBox-derived generating descriptor carries NONE. Replay
@@ -1233,16 +1232,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             } else {
                 calc_alg_context.get_or_create_base_dependency_track_point()
             };
-            while con_sat_des_it.is_some() {
-                let (sat_concept, sat_concept_negation, next) = {
+            for con_sat_des_it in con_sat_descriptors {
+                let (sat_concept, sat_concept_negation) = {
                     let d = calc_alg_context
                         .process_context()
                         .con_sat_desc(con_sat_des_it);
-                    (
-                        d.get_concept(),
-                        d.get_negation(),
-                        d.get_next_concept_desciptor(),
-                    )
+                    (d.get_concept(), d.get_negation())
                 };
                 self.saturation_expansion_concept_count += 1; // STATINC(SATURATIONCACHECONCEPTEXPANSIONCOUNT)
                 self.add_concept_to_individual_skip_and_processing(
@@ -1269,7 +1264,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     sat_concept_negation,
                     calc_alg_context,
                 );
-                con_sat_des_it = next;
             }
 
             if let Some((requires_nondeterministic, expansion)) =

@@ -19460,6 +19460,11 @@ fn native_cache_label_concepts(
         descriptor = data.get_next_concept_desciptor();
         walked += 1;
     }
+    // w6: the automaton-lane members of the label (none when the lane is off).
+    for lane_descriptor in ctx.process_context().sat_label_lane_descriptors(label) {
+        let data = ctx.process_context().con_sat_desc(lane_descriptor);
+        concepts.push((data.get_concept(), data.get_negation()));
+    }
     concepts.sort_unstable_by_key(|(concept, negated)| (concept.raw, *negated));
     concepts.dedup();
     Some(concepts)
@@ -19638,6 +19643,17 @@ fn write_native_abox_representative_cache(
             prefix_concepts.push((data.get_concept(), data.get_negation()));
             descriptor = data.get_next_concept_desciptor();
             walked += 1;
+        }
+        // w6: the automaton-lane members of this node's label are not in the
+        // descriptor chain (and not in the shared tail of the copy node);
+        // they belong to the label and to the sharing key. None when the
+        // lane is off.
+        {
+            let lane_label = ctx.process_context().sat_node(node).reapply_con_sat_label_set;
+            for lane_descriptor in ctx.process_context().sat_label_lane_descriptors(lane_label) {
+                let data = ctx.process_context().con_sat_desc(lane_descriptor);
+                prefix_concepts.push((data.get_concept(), data.get_negation()));
+            }
         }
         prefix_concepts.sort_unstable_by_key(|(concept, negated)| (concept.raw, *negated));
         prefix_concepts.dedup();

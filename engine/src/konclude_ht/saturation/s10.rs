@@ -884,18 +884,18 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if ext_con_set.is_none() {
             return false;
         }
-        let mut con_it = calc_alg_context
+        // w6: the chain (newest first), then the automaton members of the
+        // label, which are not in the chain (none when the lane is off).
+        let ext_con_descriptors = calc_alg_context
             .process_context()
-            .reapply_con_sat_label_set(ext_con_set)
-            .get_concept_saturation_description_linker();
-        while con_it.is_some() {
-            let (concept, negation, con_tag, next_con_it) = {
+            .sat_label_descriptors_until(ext_con_set, ConceptSaturationDescriptorId::NONE);
+        for con_it in ext_con_descriptors {
+            let (concept, negation, con_tag) = {
                 let con_ref = calc_alg_context.process_context().con_sat_desc(con_it);
                 (
                     con_ref.get_concept(),
                     con_ref.get_negation(),
                     con_ref.get_concept_tag(calc_alg_context.ontology_arenas()),
-                    con_ref.get_next_concept_desciptor(),
                 )
             };
             let mut insertion_required = false;
@@ -941,7 +941,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_concept_extension_map_mut(*con_ext_map)
                     .insert(con_tag, ConceptNegationPair::new(concept, negation));
             }
-            con_it = next_con_it;
         }
         extension_required
     }

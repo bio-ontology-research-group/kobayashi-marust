@@ -480,6 +480,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 role_restriction |= edge_restriction;
                 descriptor = d.get_next_concept_desciptor();
             }
+            // w6: the automaton members of the label are not in the chain;
+            // classify them as the walk above does (positive CCAQALL is an
+            // edge restriction, positive CCAQAND is neither plain nor an
+            // edge restriction). Empty when the lane is off.
+            for lane_descriptor in pc.sat_label_lane_descriptors(label) {
+                let code = arenas
+                    .concept(pc.con_sat_desc(lane_descriptor).get_concept())
+                    .get_operator_code();
+                if code != op::CCAQALL {
+                    return false;
+                }
+                role_restriction = true;
+            }
         }
         if !role_restriction {
             return true;
@@ -1625,7 +1638,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     )
                 }
             };
-            if !eligible || label_head.is_none() {
+            // w6: a label can hold automaton members while its descriptor
+            // chain is empty (`lane_set` stays 0 when the lane is off).
+            if !eligible
+                || (label_head.is_none() && {
+                    let pc = calc_alg_context.process_context();
+                    pc.reapply_con_sat_label_set(pc.sat_node(node).reapply_con_sat_label_set)
+                        .lane_set
+                        == 0
+                })
+            {
                 continue;
             }
 
@@ -1767,6 +1789,30 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         }
                     }
                     descriptor = d.get_next_concept_desciptor();
+                }
+                // w6: the automaton members of the label are not in the chain.
+                // Of the branches above only the universal one applies to them
+                // (positive CCAQALL; positive CCAQAND matches none). Empty when
+                // the lane is off.
+                if check_forall {
+                    let lane_label = pc.sat_node(node).reapply_con_sat_label_set;
+                    for lane_descriptor in pc.sat_label_lane_descriptors(lane_label) {
+                        let c = arenas.concept(pc.con_sat_desc(lane_descriptor).get_concept());
+                        if c.get_operator_code() != op::CCAQALL {
+                            continue;
+                        }
+                        let role = c.get_role();
+                        let is_data = role.is_some() && arenas.role(role).is_data_role();
+                        let prop_into_creation = c.has_concept_data()
+                            && arenas
+                                .concept_process_data(ConceptProcessDataId::new(
+                                    c.get_concept_data(),
+                                ))
+                                .propagation_into_creation_direction;
+                        if is_data || prop_into_creation {
+                            forall_descs.push(lane_descriptor);
+                        }
+                    }
                 }
             }
 
@@ -2197,16 +2243,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         let mut common: Vec<(ConceptId, bool)> = Vec::new();
                         let first_label = label_of(alive[0], calc_alg_context);
                         if first_label.is_some() && alive.iter().all(|p| label_of(*p, calc_alg_context).is_some()) {
-                            let mut descriptor = calc_alg_context
+                            // w6: the chain (newest first), then the automaton
+                            // members of the label (none when the lane is off).
+                            let first_label_descriptors = calc_alg_context
                                 .process_context()
-                                .reapply_con_sat_label_set(first_label)
-                                .get_concept_saturation_description_linker();
-                            while descriptor.is_some() {
-                                let (concept, neg, next) = {
+                                .sat_label_descriptors_until(
+                                    first_label,
+                                    ConceptSaturationDescriptorId::NONE,
+                                );
+                            for descriptor in first_label_descriptors {
+                                let (concept, neg) = {
                                     let value = calc_alg_context.process_context().con_sat_desc(descriptor);
-                                    (value.get_concept(), value.get_negation(), value.get_next_concept_desciptor())
+                                    (value.get_concept(), value.get_negation())
                                 };
-                                descriptor = next;
                                 if node_label.is_some()
                                     && Self::sat_label_set_contains_concept_get_negation(node_label, concept, calc_alg_context) == Some(neg)
                                 {
@@ -3265,6 +3314,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 descriptor = descriptor_ref.get_next_concept_desciptor();
                 walked += 1;
             }
+            // w6: the automaton members of the label are not in the chain
+            // (none when the lane is off).
+            for lane_descriptor in calc_alg_context
+                .process_context()
+                .sat_label_lane_descriptors(label)
+            {
+                let descriptor_ref = calc_alg_context.process_context().con_sat_desc(lane_descriptor);
+                saturated.insert((descriptor_ref.get_concept(), descriptor_ref.get_negation()));
+            }
             return native_nominal_prefix_is_insufficient(
                 Some(prefixes),
                 nominal_id,
@@ -3631,6 +3689,57 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             );
                         }
                         descriptor = next;
+                    }
+                    // w6: the automaton-lane members of the disjunct's label
+                    // that are new since this linker last looked. Each member
+                    // is counted once per disjunct (set difference against
+                    // the watermark), as each chain descriptor is.
+                    let (lane_now, lane_before) = {
+                        let pc = calc_alg_context.process_context();
+                        (
+                            pc.reapply_con_sat_label_set(label_set).lane_set,
+                            pc.sat_disjunct_extraction_linker(extraction_linker)
+                                .last_examined_lane_set,
+                        )
+                    };
+                    if lane_now != lane_before {
+                        calc_alg_context
+                            .process_context_mut()
+                            .sat_disjunct_extraction_linker_mut(extraction_linker)
+                            .last_examined_lane_set = lane_now;
+                        let lane_new_descriptors = calc_alg_context
+                            .process_context_mut()
+                            .sat_lane_new_descriptors(lane_now, lane_before);
+                        for lane_descriptor in lane_new_descriptors {
+                            scanned += 1;
+                            node_scanned += 1;
+                            let concept = calc_alg_context
+                                .process_context()
+                                .con_sat_desc(lane_descriptor)
+                                .get_concept();
+                            let concept_tag = calc_alg_context
+                                .ontology_arenas()
+                                .concept(concept)
+                                .get_concept_tag();
+                            let common = calc_alg_context
+                                .process_context_mut()
+                                .sat_disjunct_common_concept_extraction_data_mut(extraction_data)
+                                .get_saturation_disjunct_common_concept_count_hash_mut()
+                                .inc_common_concept_count_for_value_return_max_reached(
+                                    concept,
+                                    false,
+                                    concept_tag,
+                                );
+                            if common {
+                                added += 1;
+                                self.add_concept_filtered_to_individual(
+                                    concept,
+                                    false,
+                                    indi_proc_sat_node,
+                                    calc_alg_context,
+                                );
+                            }
+                        }
                     }
                     if debug {
                         eprintln!(

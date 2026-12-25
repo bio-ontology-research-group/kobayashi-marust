@@ -326,20 +326,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_node(succ_sat_node)
                     .reapply_con_sat_label_set;
                 if succ_con_set.is_some() {
-                    let mut con_sat_des_it = calc_alg_context
+                    // w6: the chain as it stands now (newest first), then the
+                    // automaton-lane members (none when the lane is off).
+                    let succ_con_sat_des_list = calc_alg_context
                         .process_context()
-                        .reapply_con_sat_label_set(succ_con_set)
-                        .get_concept_saturation_description_linker();
-                    while con_sat_des_it.is_some() {
-                        let (concept, negation, next) = {
+                        .sat_label_descriptors_until(
+                            succ_con_set,
+                            ConceptSaturationDescriptorId::NONE,
+                        );
+                    for con_sat_des_it in succ_con_sat_des_list {
+                        let (concept, negation) = {
                             let con_sat_des_ref = calc_alg_context
                                 .process_context()
                                 .con_sat_desc(con_sat_des_it);
-                            (
-                                con_sat_des_ref.get_concept(),
-                                con_sat_des_ref.get_negation(),
-                                con_sat_des_ref.get_next_concept_desciptor(),
-                            )
+                            (con_sat_des_ref.get_concept(), con_sat_des_ref.get_negation())
                         };
                         let mut anc_node_ref = anc_sat_node;
                         self.add_concept_filtered_to_individual(
@@ -348,7 +348,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             &mut anc_node_ref,
                             calc_alg_context,
                         );
-                        con_sat_des_it = next;
                     }
                 }
                 calc_alg_context
@@ -1151,10 +1150,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         } else {
             (set_b, set_a)
         };
-        let mut desc_it = pc
-            .reapply_con_sat_label_set(iter_set)
-            .get_concept_saturation_description_linker();
-        while desc_it.is_some() {
+        // w6: the chain, then the automaton-lane members (none when the lane is off).
+        for desc_it in pc.sat_label_descriptors_until(iter_set, ConceptSaturationDescriptorId::NONE)
+        {
             let desc = pc.con_sat_desc(desc_it);
             let concept = desc.get_concept();
             let neg = desc.get_negation();
@@ -1167,7 +1165,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     return true;
                 }
             }
-            desc_it = desc.get_next_concept_desciptor();
         }
         false
     }

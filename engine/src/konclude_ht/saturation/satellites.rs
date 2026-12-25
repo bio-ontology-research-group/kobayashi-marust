@@ -1789,6 +1789,9 @@ pub struct SaturationDisjunctExtractionLinker {
     pub next: SaturationDisjunctExtractionLinkerId,
     /// `mLastExaminedConSatDes`.
     pub last_examined_con_sat_des: ConceptSaturationDescriptorId,
+    /// w6: the automaton set of the disjunct node's label when it was last
+    /// examined (the set counterpart of `last_examined_con_sat_des`).
+    pub last_examined_lane_set: u32,
 }
 
 impl Default for SaturationDisjunctExtractionLinker {
@@ -1797,6 +1800,7 @@ impl Default for SaturationDisjunctExtractionLinker {
             disjunct_node: SatNodeId::NONE,
             next: SaturationDisjunctExtractionLinkerId::NONE,
             last_examined_con_sat_des: ConceptSaturationDescriptorId::NONE,
+            last_examined_lane_set: 0,
         }
     }
 }

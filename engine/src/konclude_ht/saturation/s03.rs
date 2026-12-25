@@ -886,6 +886,42 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     );
                                     descriptor = next;
                                 }
+                                // w6: the automaton members of the probe label are not in
+                                // the chain walked above. Copy those the target does not
+                                // hold yet (a member the target holds was inserted there
+                                // and takes its own rule application; the chain walk skips
+                                // the shared base part on the same ground). Empty when the
+                                // lane is off.
+                                let lane_descriptors = calc_alg_context
+                                    .process_context()
+                                    .sat_label_lane_descriptors(disjunction_label);
+                                for lane_descriptor in lane_descriptors {
+                                    let adding_concept = calc_alg_context
+                                        .process_context()
+                                        .con_sat_desc(lane_descriptor)
+                                        .get_concept();
+                                    let adding_tag = calc_alg_context
+                                        .ontology_arenas()
+                                        .concept(adding_concept)
+                                        .get_concept_tag();
+                                    let target_label = calc_alg_context
+                                        .process_context()
+                                        .sat_node(*process_indi)
+                                        .reapply_con_sat_label_set;
+                                    if target_label.is_some()
+                                        && calc_alg_context
+                                            .process_context()
+                                            .sat_label_lane_contains(target_label, adding_tag)
+                                    {
+                                        continue;
+                                    }
+                                    self.add_concept_filtered_to_individual(
+                                        adding_concept,
+                                        false,
+                                        process_indi,
+                                        calc_alg_context,
+                                    );
+                                }
                             }
                         }
                     }

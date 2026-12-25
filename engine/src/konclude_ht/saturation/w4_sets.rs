@@ -26,7 +26,7 @@ struct Inner {
     right: SetRef,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct StateSets {
     leaves: Vec<(u32, u64)>,
     leaf_index: FxHashMap<(u32, u64), u32>,

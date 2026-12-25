@@ -352,7 +352,7 @@ struct EpochReleaseFrame {
 
 #[derive(Clone)]
 /// w6: the automaton lane of a saturation state (see `sat_lane_init`).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct SatLane {
     /// 0 = off, 1 = shared storage only, 2 = whole sets move along role edges.
     pub mode: u8,
@@ -7000,6 +7000,24 @@ impl ProcessContext {
         descriptors
     }
 
+    /// The shared descriptors of the members of set `now` that are not in
+    /// set `before` (ascending tag).
+    pub fn sat_lane_new_descriptors(
+        &mut self,
+        now: u32,
+        before: u32,
+    ) -> Vec<ConceptSaturationDescriptorId> {
+        let mut tags = Vec::new();
+        if self.sat_lane.mode == 0 {
+            return tags.into_iter().map(|_: u32| ConceptSaturationDescriptorId::NONE).collect();
+        }
+        let new = self.sat_lane.sets.difference(now, before);
+        self.sat_lane.sets.members(new, &mut tags);
+        tags.into_iter()
+            .map(|tag| self.sat_lane.desc_by_tag[tag as usize])
+            .collect()
+    }
+
     /// Hash-style entries (`tag -> descriptor`) of the automaton part of a
     /// label, for readers that iterate the label hashes directly.
     pub fn sat_label_lane_hash_entries(
@@ -7066,6 +7084,12 @@ impl ProcessContext {
             .filter(|set| *set != 0)
             .collect();
         roots.extend(self.sat_lane.extra_roots.iter().copied());
+        roots.extend(
+            self.sat_disjunct_extraction_linkers
+                .iter()
+                .map(|linker| linker.last_examined_lane_set)
+                .filter(|set| *set != 0),
+        );
         roots.sort_unstable();
         roots.dedup();
         self.sat_lane.sets.collect_garbage(&mut roots.into_iter());
