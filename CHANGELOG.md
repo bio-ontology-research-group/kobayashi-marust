@@ -28,7 +28,9 @@ same as in 2.1.2.
   engine stops expanding a node when an earlier node can stand for it; that
   test did not check whether the exchange puts two disjoint properties on
   one pair of elements, or a self link on an irreflexive property. The
-  defect is present in earlier releases.
+  defect is present in earlier releases. Rarer cases remain in small
+  generated ontologies where number restrictions on a nominal merge
+  elements.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one

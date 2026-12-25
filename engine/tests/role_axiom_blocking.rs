@@ -229,6 +229,8 @@ fn nominal_successor_is_the_disjoint_predecessor() {
 /// A3 is outside A1, so in A0, and y has an r-successor in A2, which is b. b
 /// is an r-predecessor of y in A0, so b has an f-predecessor w outside A1, and
 /// w has a g-successor in A2, again b: f and g are disjoint.
+/// As A2 is empty, every element is in A1 (axiom 1) and in A3 (outside A3 it
+/// would need an r-successor in A2), so every class is below both.
 #[test]
 fn two_disjoint_links_from_a_merged_node() {
     expect(
@@ -241,7 +243,29 @@ fn two_disjoint_links_from_a_merged_node() {
          SubClassOf(:A0 ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectSomeValuesFrom(ObjectInverseOf(:f) ObjectComplementOf(:A1))))
          SubClassOf(ObjectComplementOf(:A3) ObjectSomeValuesFrom(:r :A2))
          SubClassOf(ObjectComplementOf(:A3) ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectAllValuesFrom(:r ObjectComplementOf(:A1))))",
-        &["UNSAT A2", "SUB A0 A1", "SUB A0 A3", "SUB A1 A3", "SUB A3 A1"],
+        &[
+            "UNSAT A2",
+            "SUB A0 A1",
+            "SUB A0 A3",
+            "SUB A1 A3",
+            "SUB A3 A1",
+            "SUB A A1",
+            "SUB A A3",
+            "SUB B A1",
+            "SUB B A3",
+            "SUB C A1",
+            "SUB C A3",
+            "SUB M A1",
+            "SUB M A3",
+            "SUB N A1",
+            "SUB N A3",
+            "SUB Q A1",
+            "SUB Q A3",
+            "SUB Q1 A1",
+            "SUB Q1 A3",
+            "SUB W A1",
+            "SUB W A3",
+        ],
     );
 }
 
