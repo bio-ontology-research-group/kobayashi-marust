@@ -103,7 +103,7 @@ pub(crate) fn report(
         }
     }
     let mut line = format!(
-        "BRANCH-CENSUS {subject} {seconds:.1}s nodes={} merged={merged} nominal={nominal} expanded={expanded}",
+        "BRIDGE-BRANCH-CENSUS {subject} {seconds:.1}s nodes={} merged={merged} nominal={nominal} expanded={expanded}",
         pc.node_count()
     );
     for ((name, _), n) in states.iter().zip(first) {
@@ -124,24 +124,24 @@ pub(crate) fn report(
         .map(|db| db.indi_process_vector.retained_bytes(&mut seen))
         .sum();
     eprintln!(
-        "BRANCH-CENSUS-MEMORY {subject} open-branches={} node-table-bytes={table} databox-bytes={} rss-kib={}",
+        "BRIDGE-BRANCH-CENSUS-MEMORY {subject} open-branches={} node-table-bytes={table} databox-bytes={} rss-kib={}",
         ctx.databox_epoch_stack.len(),
         ctx.databox_epoch_stack.len() * std::mem::size_of_val(ctx.processing_data_box()),
         crate::mem::tree_rss_bytes(std::process::id() as i32) / 1024
     );
     let mut by_depth: Vec<_> = depth.into_iter().collect();
     by_depth.sort_unstable();
-    eprintln!("BRANCH-CENSUS-DEPTH {subject} {by_depth:?}");
+    eprintln!("BRIDGE-BRANCH-CENSUS-DEPTH {subject} {by_depth:?}");
     let mut top: Vec<_> = census.disjunctions.into_iter().collect();
     top.sort_unstable_by_key(|&(t, n)| (std::cmp::Reverse(n), t));
     for (tag, n) in top.iter().take(12) {
-        eprintln!("BRANCH-CENSUS-OR {subject} {n} {}", names(*tag));
+        eprintln!("BRIDGE-BRANCH-CENSUS-OR {subject} {n} {}", names(*tag));
     }
-    eprintln!("BRANCH-CENSUS-OR {subject} different={}", top.len());
+    eprintln!("BRIDGE-BRANCH-CENSUS-OR {subject} different={}", top.len());
     let mut top: Vec<_> = inits.into_iter().collect();
     top.sort_unstable_by_key(|&(t, (n, _))| (std::cmp::Reverse(n), t));
     for (tag, (n, open)) in top.iter().take(15) {
-        eprintln!("BRANCH-CENSUS-INIT {subject} nodes={n} expanded={open} {}", names(*tag));
+        eprintln!("BRIDGE-BRANCH-CENSUS-INIT {subject} nodes={n} expanded={open} {}", names(*tag));
     }
-    eprintln!("BRANCH-CENSUS-INIT {subject} different={}", top.len());
+    eprintln!("BRIDGE-BRANCH-CENSUS-INIT {subject} different={}", top.len());
 }
