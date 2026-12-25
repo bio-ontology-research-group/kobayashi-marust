@@ -698,6 +698,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         };
+        // The blocking test compares the links of a blocker to a nominal with
+        // the role disjointness axioms (`block_breaks_role_axioms`, u19).
+        if !self.disjointness_roles_between(from_ancestor, merge_into, calc_alg_context).is_empty() {
+            return false;
+        }
         let into_id = into_node.individual_node_id();
         let anc_id = anc_node.individual_node_id();
         let mut out_it = pc.node_successor_role_iterator(from_ancestor, into_id);

@@ -74,6 +74,7 @@
 
 use super::super::model::op::{
     CCALL, CCAQSOME, CCATLEAST, CCATMOST, CCFS_ALL_AQALL_TYPE, CCFS_AQALL_TYPE, CCFS_AQAND_TYPE,
+    CCSELF,
     CCSOME,
 };
 use super::super::model::substrate::{Cint64, Id, NegLink, INVALID};
@@ -394,6 +395,209 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         out
     }
 
+    /// The roles `r` with a disjoint role for which the graph has `a -r-> b`,
+    /// links stored at `b` read through the inverse role.
+    pub(crate) fn disjointness_roles_between(
+        &self,
+        a: NodeId,
+        b: NodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Vec<RoleId> {
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        let (a_id, b_id) = (pc.node(a).individual_node_id(), pc.node(b).individual_node_id());
+        let mut out: Vec<RoleId> = Vec::new();
+        for (from, to_id, inverted) in [(a, b_id, false), (b, a_id, true)] {
+            let mut it = pc.node_successor_role_iterator(from, to_id);
+            while it.has_next() {
+                let link = it.next(true);
+                if link.is_none() {
+                    continue;
+                }
+                let mut role = pc.edge(link).get_link_role();
+                if inverted {
+                    role = onto.role(role).get_inverse_role();
+                }
+                if role.is_some() && onto.role(role).has_disjoint_roles() && !out.contains(&role) {
+                    out.push(role);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether `node` has a successor, over a role disjoint from one of
+    /// `roles`, that is directly blocked by `blocker` (and is not `except`):
+    /// the block redirects that link to `blocker`.
+    fn has_disjoint_link_redirected_to(
+        &self,
+        node: NodeId,
+        roles: &[RoleId],
+        blocker: NodeId,
+        except: NodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        let hash = pc.node(node).use_reapply_role_succ_hash;
+        if hash.is_none() {
+            return false;
+        }
+        let node_id = pc.node(node).individual_node_id();
+        let blocker_id = pc.node(blocker).individual_node_id();
+        let except_id = pc.node(except).individual_node_id();
+        for &role in roles {
+            for disjoint in onto.role(role).get_disjoint_role_list() {
+                let mut it = pc
+                    .role_succ_hash(hash)
+                    .get_role_successor_link_iterator(pc.edges(), disjoint.target);
+                while it.has_next() {
+                    let link = it.next(true);
+                    if link.is_none() {
+                        continue;
+                    }
+                    let edge = pc.edge(link);
+                    let source_id = pc.node(edge.get_source_individual()).individual_node_id();
+                    let succ_id = if source_id == node_id {
+                        pc.node(edge.get_destination_individual()).individual_node_id()
+                    } else {
+                        source_id
+                    };
+                    if succ_id == except_id {
+                        continue;
+                    }
+                    let succ = calc_alg_context
+                        .processing_data_box()
+                        .individual_process_node_vector()
+                        .get_data(succ_id);
+                    if succ.is_none() {
+                        continue;
+                    }
+                    let n = pc.node(succ);
+                    let succ_blocker = n.blocker_individual_node();
+                    if n.has_partial_processing_restriction_flags(
+                        IndividualProcessNode::PRF_DIRECTBLOCKED,
+                    ) && succ_blocker.is_some()
+                        && pc.node(succ_blocker).individual_node_id() == blocker_id
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Role disjointness, asymmetry and irreflexivity under a block of `w`
+    /// (child of `v`) by `w_pred`. Returns `(any, cyclic)`.
+    ///
+    /// `any`: no block is possible. The model replaces `w` by `w_pred` or by a
+    /// copy of it. A nominal `o` is not copied, so either one has every link
+    /// of `w_pred` to `o` besides the links `o` has to `w` (`o` may be `v`),
+    /// and the union holds two disjoint roles. The same holds between `v`
+    /// and the copy when a child of `w_pred` is blocked by `v`.
+    ///
+    /// `cyclic`: `w` may not be c-blocked. C-blocking redirects `v -> w` to
+    /// `w_pred` itself, next to the links between `v` and `w_pred` and the
+    /// links of other children of `v` blocked by `w_pred`; for `w_pred == v`
+    /// it makes a self link. A-blocking copies the subtree of `w_pred` and
+    /// adds no such link.
+    ///
+    /// Without nominals the c-blocked graph can always be unravelled into a
+    /// tree (every link its own neighbour, labels and neighbour counts
+    /// unchanged), where these constraints concern single links that the
+    /// tableau has checked. With nominals the unravelling could break an
+    /// at-most restriction at a nominal, so the redirected links must
+    /// themselves be admissible or the stricter a-blocking test B4 decides.
+    fn block_breaks_role_axioms(
+        &mut self,
+        v: NodeId,
+        w: NodeId,
+        w_pred: NodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> (bool, bool) {
+        let pc = calc_alg_context.process_context();
+        let onto = calc_alg_context.ontology_arenas();
+        if onto.individual_count() == 0 {
+            return (false, false);
+        }
+        let clash = |left: &[RoleId], right: &[RoleId]| {
+            left.iter().any(|&r| right.iter().any(|&s| onto.role(r).has_disjoint_role(s)))
+        };
+        let same = pc.node(v).individual_node_id() == pc.node(w_pred).individual_node_id();
+        let mut cyclic = false;
+        // Every install of a link with a disjoint role flags both ends.
+        if pc.node(w).has_disjoint_role_connections() {
+            let v_id = pc.node(v).individual_node_id();
+            for id in pc.node_role_neighbor_ids(w).into_iter().chain([v_id]) {
+                let o = calc_alg_context
+                    .processing_data_box()
+                    .individual_process_node_vector()
+                    .get_data(id);
+                if o.is_none()
+                    || !pc.node(o).is_nominal_individual_node()
+                    || pc.node(o).has_merged_into_individual_node_id()
+                {
+                    continue;
+                }
+                let to_w = self.disjointness_roles_between(o, w, calc_alg_context);
+                if !to_w.is_empty()
+                    && clash(&to_w, &self.disjointness_roles_between(o, w_pred, calc_alg_context))
+                {
+                    return (true, true);
+                }
+            }
+            let to_w = self.disjointness_roles_between(v, w, calc_alg_context);
+            if !to_w.is_empty() {
+                let from_w: Vec<RoleId> = to_w
+                    .iter()
+                    .map(|&r| onto.role(r).get_inverse_role())
+                    .filter(|r| r.is_some())
+                    .collect();
+                if self.has_disjoint_link_redirected_to(w_pred, &from_w, v, w, calc_alg_context) {
+                    return (true, true);
+                }
+                let to_pred = self.disjointness_roles_between(v, w_pred, calc_alg_context);
+                cyclic = clash(&to_w, &to_pred)
+                    || (same && clash(&to_w, &from_w))
+                    || self.has_disjoint_link_redirected_to(v, &to_w, w_pred, w, calc_alg_context);
+            }
+        }
+        if same && !cyclic {
+            // `not exists r.Self` at `v` with an `r` link between `v` and `w`.
+            let (v_id, w_id) = (pc.node(v).individual_node_id(), pc.node(w).individual_node_id());
+            let mut roles: Vec<RoleId> = Vec::new();
+            for (from, to_id) in [(v, w_id), (w, v_id)] {
+                let mut it = pc.node_successor_role_iterator(from, to_id);
+                while it.has_next() {
+                    let link = it.next(true);
+                    if link.is_some() {
+                        roles.push(pc.edge(link).get_link_role());
+                    }
+                }
+            }
+            let label = pc.node(v).use_reapply_con_label_set;
+            if label.is_some() {
+                let mut it = pc.label_set(label).get_concept_label_set_iterator(false, false, false);
+                while it.has_next() && !cyclic {
+                    let con_des = it.next(true, pc);
+                    if con_des.is_none() || !pc.con_desc(con_des).is_negated() {
+                        continue;
+                    }
+                    let concept = onto.concept(pc.con_desc(con_des).get_concept());
+                    if concept.get_operator_code() != CCSELF {
+                        continue;
+                    }
+                    let role = concept.get_role();
+                    cyclic = role.is_some()
+                        && (roles.contains(&role)
+                            || roles.contains(&onto.role(role).get_inverse_role()));
+                }
+            }
+        }
+        (false, cyclic)
+    }
+
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::isLabelConceptOptimizedBlocking`.
     ///
     /// KONCLUDE-PORT-NOTE[api]: the B2 test now uses the live
@@ -447,6 +651,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if v_node.is_none() {
             return false;
         }
+        // KM-SOUNDNESS-GATE[role-axiom-blocking]: Konclude tests no role
+        // axiom here (cpp 18488).
+        let (any_block_breaks, cyclic_block_breaks) =
+            self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
+        if any_block_breaks {
+            return false;
+        }
         let v_con_set = calc_alg_context
             .process_context()
             .node(v_node)
@@ -457,7 +668,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context()
             .node(w_node)
             .use_succ_role_hash;
-        if anc_role_hash.is_none() {
+        if anc_role_hash.is_none() && !cyclic_block_breaks {
             // no inverse roles
             return true;
         }
@@ -764,6 +975,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
             if super::block_test_trace_enabled() {
                 eprintln!("  OPT after-B3 blocked={} c_blocked={}", blocked, c_blocked);
+            }
+            if cyclic_block_breaks {
+                c_blocked = false;
             }
             if c_blocked {
                 // test whether B6 holds
