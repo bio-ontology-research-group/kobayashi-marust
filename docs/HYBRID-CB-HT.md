@@ -4229,11 +4229,22 @@ needs its link to `o`, and a tree of more than 256 nodes is refused. These
 refuse more blocks than necessary; a refused node is expanded, which cannot
 make an answer wrong.
 
-*Restrictions that appear later.* The condition speaks about the final graph.
-During the completion a block can be accepted that a later restriction of `o`,
-or a later merge, forbids. `ht_refuse_invalid_blocks` tests all used blocks on
-the final graph, so the accepted graph meets the condition whatever the order
-of the rules was.
+*When the condition is tested.* It speaks about the final graph.
+`ht_refuse_invalid_blocks` tests all used blocks on the final graph, so the
+accepted graph meets the condition whatever the order of the rules was. Before
+that, only the role axioms are tested, and rooms and witnesses only for nodes
+whose block the re-test has refused in this search
+(`nodes_with_refused_block`). A block accepted too early costs one re-test and
+cannot make an answer wrong: a block only delays rules, and a clash found while
+it holds follows from rules that were applied.
+
+A block must not be refused too early either. The number restriction of a
+nominal waits in the queue of nominals; the deterministic expansion of blockable
+nodes comes first. If `o` has an at-most restriction and too many neighbours,
+the merge will repair that, but until then every block next to `o` breaks
+condition 1. A chain in which every node links to `o` then grew for ever and the
+merge never ran (four tests `search_ends_with_*`; found by review). At the
+fixpoint no merge is pending, so a refusal there has a lasting reason.
 
 *Nodes replaced by a cache.* The expansion of a node `x` can also be replaced
 by a saturation node or by an entry of the satisfiable expander cache. The

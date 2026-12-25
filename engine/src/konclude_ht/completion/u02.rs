@@ -175,6 +175,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let max_drives: u64 = super::bridge_max_drives();
         let mut drives: u64 = 0;
         let mut refused_blocks: (Vec<(Cint64, Cint64)>, u32) = (Vec::new(), 0);
+        self.nodes_with_refused_block.clear();
         self.ddb_root_cancelled = false;
         self.empty_alternative_witness_stop = false;
         // cpp 783: `mOptBackendExpansionReuse =

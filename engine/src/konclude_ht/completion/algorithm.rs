@@ -1093,6 +1093,12 @@ pub struct CompletionTaskHandleAlgorithm {
     /// Blocking candidates of the retained consistency base (u20
     /// `BlockingBaseIndex`); set at the base snapshot, `None` otherwise.
     pub blocking_base_index: Option<std::sync::Arc<super::u20::BlockingBaseIndex>>,
+    /// While set, every block is tested with the condition on nominals
+    /// (`nominals_allow_block`, u19): the re-test at the fixpoint.
+    pub strict_nominal_blocks: bool,
+    /// Nodes whose block that re-test refused in this search. Their blocks
+    /// are tested with the condition on nominals at once.
+    pub nodes_with_refused_block: crate::fxhash::FxHashSet<Cint64>,
     /// Singleton carrier snapshot of the retained consistency leaf (u02
     /// `RetainedSingletonBase`); set on leaf jobs, `None` otherwise.
     pub retained_singleton_base: Option<std::sync::Arc<super::u02::RetainedSingletonBase>>,
@@ -1801,6 +1807,8 @@ impl CompletionTaskHandleAlgorithm {
             native_reuse_pending_defer_count: 0,
             native_reuse_lazy_lookup_hit_count: 0,
             blocking_base_index: None,
+            strict_nominal_blocks: false,
+            nodes_with_refused_block: Default::default(),
             retained_singleton_base: None,
             native_reuse_queue_drain_count: 0,
             native_reuse_check_pass_count: 0,

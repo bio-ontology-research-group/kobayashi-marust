@@ -12,6 +12,16 @@ use std::process::Command;
 
 /// Runs `km classify --lines`; returns consistency and the `UNSAT` / `SUB` rows.
 fn classify(name: &str, body: &str, env: &[(&str, &str)]) -> (bool, BTreeSet<String>) {
+    classify_within(name, body, env, 1800)
+}
+
+/// As `classify`; stops the program and fails after `seconds`.
+fn classify_within(
+    name: &str,
+    body: &str,
+    env: &[(&str, &str)],
+    seconds: u64,
+) -> (bool, BTreeSet<String>) {
     let mut declarations = String::new();
     for class in ["A", "B", "C", "Q", "A0", "A1", "A2", "A3", "Q1", "M", "N", "W"] {
         declarations.push_str(&format!("Declaration(Class(:{class}))\n"));
@@ -43,7 +53,24 @@ fn classify(name: &str, body: &str, env: &[(&str, &str)]) -> (bool, BTreeSet<Str
     for (key, value) in env {
         command.env(key, value);
     }
-    let output = command.args(["classify", "--lines"]).arg(&path).output().unwrap();
+    let mut child = command
+        .args(["classify", "--lines"])
+        .arg(&path)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The output of these inputs is a few lines, so the pipes do not fill up.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    while child.try_wait().unwrap().is_none() {
+        if std::time::Instant::now() > end {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("{name} {env:?}: no answer after {seconds} s");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let output = child.wait_with_output().unwrap();
     let _ = std::fs::remove_file(&path);
     assert!(
         output.status.success(),
@@ -513,4 +540,88 @@ fn limit_on_a_nominal_of_the_kept_graph() {
     ];
     let rows: BTreeSet<String> = ["UNSAT Q".to_string()].into();
     assert_eq!(classify("kept_graph_check", body, &env), (true, rows));
+}
+
+/// The four inputs below have answers in milliseconds. A number restriction
+/// of a nominal waits for a merge. A block that is refused while it waits lets
+/// the chain next to the nominal grow, and the rules that grow it come first:
+/// the merge never happened and the search did not end. The time limit is far
+/// above the time needed.
+fn expect_soon(name: &str, body: &str, rows: &[&str]) {
+    let rows: BTreeSet<String> = rows.iter().map(|row| row.to_string()).collect();
+    for env in CONFIGURATIONS {
+        assert_eq!(classify_within(name, body, env, 60), (true, rows.clone()), "{name} {env:?}");
+    }
+}
+
+/// s is inverse functional, so all elements of A that have an s-link to b are
+/// one element x, and x is its own s-predecessor in A. The assertions make b
+/// and c equal. The model with x = b is a model with A not empty.
+#[test]
+fn search_ends_with_a_chain_of_predecessors() {
+    expect_soon(
+        "chain_of_predecessors",
+        "SubClassOf(:B ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:c)))
+         SubClassOf(:A ObjectMaxCardinality(1 :s :A))
+         SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:s) :A))
+         ObjectPropertyAssertion(:s :b :a)
+         SubClassOf(:A ObjectSomeValuesFrom(:s ObjectOneOf(:b)))
+         InverseFunctionalObjectProperty(:s)
+         ClassAssertion(:B :a)",
+        &[],
+    );
+}
+
+/// a is an r-successor of each element of A, so it has one r-predecessor and A
+/// has at most one element x, with r from x to x and to a. With x = a this is
+/// a model with A not empty. t is functional, so a and o are equal.
+#[test]
+fn search_ends_with_a_limit_from_a_universal_restriction() {
+    expect_soon(
+        "limit_from_universal",
+        "SubClassOf(:A ObjectSomeValuesFrom(:r :A))
+         SubClassOf(:A ObjectAllValuesFrom(:r ObjectMaxCardinality(1 ObjectInverseOf(:r) owl:Thing)))
+         SubClassOf(:A ObjectSomeValuesFrom(:r ObjectOneOf(:a)))
+         FunctionalObjectProperty(:t)
+         SubClassOf(:B ObjectSomeValuesFrom(:t ObjectOneOf(:o)))
+         ObjectPropertyAssertion(:t :c :a)
+         ClassAssertion(:B :c)",
+        &[],
+    );
+}
+
+/// a is in C, so it has an s-link to itself, and s is inverse functional: c
+/// and every element of B, which all have an s-link to a, are a. So B is
+/// below C, and below A because an element of B has an s-link to a in A.
+#[test]
+fn search_ends_with_a_nominal_that_is_its_own_predecessor() {
+    expect_soon(
+        "own_predecessor",
+        "ClassAssertion(:C :a)
+         SubClassOf(:B ObjectSomeValuesFrom(:s :B))
+         InverseFunctionalObjectProperty(:s)
+         ObjectPropertyAssertion(:s :c :a)
+         SubClassOf(:B ObjectSomeValuesFrom(:s ObjectIntersectionOf(ObjectOneOf(:a) :A)))
+         SubClassOf(:C ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:a)))",
+        &["SUB B A", "SUB B C"],
+    );
+}
+
+/// Every element of A has an r-link to b and r is inverse functional, so A has
+/// at most one element, its own s-successor. t is functional, so b and o are
+/// equal.
+#[test]
+fn search_ends_with_two_inverse_functional_roles() {
+    expect_soon(
+        "two_inverse_functional",
+        "SubClassOf(:A ObjectSomeValuesFrom(:s :A))
+         SubClassOf(:A ObjectSomeValuesFrom(:r ObjectOneOf(:b)))
+         ClassAssertion(:B :b)
+         ObjectPropertyAssertion(:t :b :b)
+         SubClassOf(:B ObjectSomeValuesFrom(:t ObjectOneOf(:o)))
+         FunctionalObjectProperty(:t)
+         InverseFunctionalObjectProperty(:s)
+         InverseFunctionalObjectProperty(:r)",
+        &[],
+    );
 }

@@ -430,8 +430,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// 3. the links of the images to `o` and to `v` respect the role axioms
     ///    (`block_breaks_role_axioms`).
     ///
-    /// A nominal can gain a restriction later. `ht_refuse_invalid_blocks`
-    /// tests each block again on the final graph.
+    /// The condition is decisive on the final graph, where
+    /// `ht_refuse_invalid_blocks` tests each block. Before that only the role
+    /// axioms are tested here, except for nodes that were refused already.
     /// docs/HYBRID-CB-HT.md section 30.
     fn nominals_allow_block(
         &mut self,
@@ -451,6 +452,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if super::ht_no_nominal_block_test() || super::ht_no_b4a_nominal_guard() {
             return model != BlockModel::Unravel
                 || self.copies_keep_nominal_bounds(w_pred, calc_alg_context);
+        }
+        // Before the fixpoint a nominal may still have to merge its neighbours
+        // or turn them into nominals. A block refused now would let the tree
+        // grow, and the deterministic rules that grow it run before the
+        // number restriction of the nominal: the tree would grow for ever.
+        // So the condition is tested when no rule is left, and from then on
+        // for the nodes refused there.
+        if !self.strict_nominal_blocks
+            && !self
+                .nodes_with_refused_block
+                .contains(&calc_alg_context.process_context().node(w).individual_node_id())
+        {
+            return true;
         }
         let Some(removed) = self.blockable_subtree(w, calc_alg_context) else {
             return false;
@@ -599,6 +613,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
             let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
+            self.strict_nominal_blocks = true;
             let valid = blocker.is_some()
                 && self.is_individual_node_valid_blocker(blocker, calc_alg_context)
                 && self.is_individual_node_blocking(
@@ -609,6 +624,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     &mut alternative,
                     calc_alg_context,
                 );
+            self.strict_nominal_blocks = false;
             if calc_alg_context.has_pending_signal() {
                 return true;
             }
@@ -634,6 +650,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 Cint64::MIN
             };
             refused.push((id, blocker_id));
+            self.nodes_with_refused_block.insert(id);
             if super::block_test_trace_enabled() {
                 let pc = calc_alg_context.process_context();
                 eprintln!(
