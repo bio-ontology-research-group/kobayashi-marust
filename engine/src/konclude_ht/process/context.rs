@@ -2050,6 +2050,56 @@ impl ProcessContext {
             )
     }
 
+    /// For a graph that grew from a retained base (`node_count` nodes, epoch
+    /// depth `base_epoch_depth`): a predicate that is true for every node
+    /// whose own data, label or links may differ from the base. The journal
+    /// saves each object at its first mutation after the base.
+    pub(crate) fn changed_since_retained_base(
+        &self,
+        node_count: usize,
+        base_epoch_depth: usize,
+    ) -> impl Fn(NodeId) -> bool + '_ {
+        use crate::fxhash::FxHashSet;
+        fn saves<T, S: crate::konclude_ht::model::substrate::ArenaStore<T>>(
+            arena: &Arena<T, S>,
+            depth: usize,
+        ) -> FxHashSet<usize> {
+            arena.saves_below_since_depth(usize::MAX, depth).collect()
+        }
+        let mut nodes = saves(&self.nodes, base_epoch_depth);
+        for ix in saves(&self.edges, base_epoch_depth) {
+            let edge = self.edge(Id::new(ix as Cint64));
+            for end in [edge.get_source_individual(), edge.get_destination_individual()] {
+                if end.is_some() {
+                    nodes.insert(end.index());
+                }
+            }
+        }
+        let labels = saves(&self.label_sets, base_epoch_depth);
+        let role_succs = saves(&self.role_succ_hashes, base_epoch_depth);
+        let succ_roles = saves(&self.succ_role_hashes, base_epoch_depth);
+        let conn_succs = saves(&self.conn_succ_sets, base_epoch_depth);
+        let disjoint_succs = saves(&self.disjoint_succ_role_hashes, base_epoch_depth);
+        move |node| {
+            if node.index() >= node_count || nodes.contains(&node.index()) {
+                return true;
+            }
+            let n = self.node(node);
+            let (label, role_succ, succ_role, conn_succ, disjoint_succ) = (
+                n.use_reapply_con_label_set,
+                n.use_reapply_role_succ_hash,
+                n.use_succ_role_hash,
+                n.use_conn_succ_set,
+                n.use_disjoint_succ_role_hash,
+            );
+            (label.is_some() && labels.contains(&label.index()))
+                || (role_succ.is_some() && role_succs.contains(&role_succ.index()))
+                || (succ_role.is_some() && succ_roles.contains(&succ_role.index()))
+                || (conn_succ.is_some() && conn_succs.contains(&conn_succ.index()))
+                || (disjoint_succ.is_some() && disjoint_succs.contains(&disjoint_succ.index()))
+        }
+    }
+
     pub fn node_count(&self) -> usize {
         self.nodes.len()
     }

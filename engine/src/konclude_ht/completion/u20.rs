@@ -2520,6 +2520,9 @@ pub struct BlockingBaseIndex {
     /// Set once the first class job has swept the base ids for satisfiable
     /// cache writes (`cache_satisfiable_individual_nodes`, u21).
     pub base_cache_swept: std::sync::atomic::AtomicBool,
+    /// Direct blocks `(blocked, blocker)` of the base that hold in it
+    /// (`ht_refuse_invalid_blocks`, u19).
+    pub valid_blocks: std::sync::Mutex<crate::fxhash::FxHashSet<(NodeId, NodeId)>>,
 }
 
 impl super::algorithm::CompletionTaskHandleAlgorithm {
@@ -2580,6 +2583,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             node_switch_tag: pc.used_process_tagger().get_current_node_switch_tag(),
             by_key: lists.into_iter().map(|(k, v)| (k, std::sync::Arc::new(v))).collect(),
             base_cache_swept: std::sync::atomic::AtomicBool::new(false),
+            valid_blocks: Default::default(),
         }
     }
 

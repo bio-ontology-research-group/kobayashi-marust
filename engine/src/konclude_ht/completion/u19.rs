@@ -326,6 +326,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let v = calc_alg_context.processing_data_box().individual_process_node_vector();
             (v.get_item_min_index(), v.get_item_max_index())
         };
+        let base_index = self.blocking_base_index.clone();
+        let mut affected: Option<crate::fxhash::FxHashSet<Cint64>> = None;
         let mut refused: Vec<(Cint64, Cint64)> = Vec::new();
         for id in lo..=hi {
             let node = calc_alg_context
@@ -352,6 +354,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 continue;
             }
             let blocker = self.get_up_to_date_individual(blocker, calc_alg_context);
+            // A block of the retained base outside the affected region reads
+            // the same data as in the base: one test serves every job.
+            let mut unchanged_since_base = false;
+            if let Some(index) = base_index.as_ref().filter(|index| {
+                blocker.is_some()
+                    && node.index() < index.base_node_count
+                    && blocker.index() < index.base_node_count
+            }) {
+                if affected.is_none() {
+                    affected = Some(self.ht_nodes_affected_since_base(index, calc_alg_context));
+                }
+                let affected = affected.as_ref().expect("computed above");
+                let mut own = node;
+                let parent = self.get_ancestor_individual(&mut own, calc_alg_context);
+                let pc = calc_alg_context.process_context();
+                unchanged_since_base = parent.is_some()
+                    && [node, blocker, parent]
+                        .into_iter()
+                        .all(|n| !affected.contains(&pc.node(n).individual_node_id()));
+                if unchanged_since_base
+                    && index
+                        .valid_blocks
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .contains(&(node, blocker))
+                {
+                    continue;
+                }
+            }
             let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
             let valid = blocker.is_some()
                 && self.is_individual_node_valid_blocker(blocker, calc_alg_context)
@@ -367,6 +398,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 return true;
             }
             if valid {
+                if let Some(index) = base_index.as_ref().filter(|_| unchanged_since_base) {
+                    index
+                        .valid_blocks
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert((node, blocker));
+                }
                 continue;
             }
             let blocker_id = if blocker.is_some() {
@@ -406,6 +444,63 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             *previously_refused = (refused, 0);
         }
         true
+    }
+
+    /// Ids of the nodes whose blocking tests may give another result than in
+    /// the retained base. The test of a block reads the blocked node, its
+    /// parent, the blocker, their neighbours, and for shared images
+    /// (`copies_keep_nominal_bounds`) everything connected to the blocker
+    /// through blockable nodes and blocks, with the nominals next to it. So a
+    /// change reaches the neighbours of the changed node, and from a blockable
+    /// node on also what is connected to it; it does not pass through a
+    /// nominal that is itself unchanged.
+    fn ht_nodes_affected_since_base(
+        &mut self,
+        index: &super::u20::BlockingBaseIndex,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> crate::fxhash::FxHashSet<Cint64> {
+        let mut affected: crate::fxhash::FxHashSet<Cint64> = Default::default();
+        let mut open: Vec<NodeId> = Vec::new();
+        let mut blocked_by: crate::fxhash::FxHashMap<Cint64, Vec<NodeId>> = Default::default();
+        {
+            let pc = calc_alg_context.process_context();
+            let changed =
+                pc.changed_since_retained_base(index.base_node_count, index.base_epoch_depth);
+            let vector = calc_alg_context.processing_data_box().individual_process_node_vector();
+            for id in vector.get_item_min_index()..=vector.get_item_max_index() {
+                let node = vector.get_data(id);
+                if node.is_none() {
+                    continue;
+                }
+                let n = pc.node(node);
+                let blocker = n.blocker_individual_node();
+                if n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_DIRECTBLOCKED,
+                ) && blocker.is_some()
+                {
+                    let blocker_id = pc.node(blocker).individual_node_id();
+                    blocked_by.entry(blocker_id).or_default().push(node);
+                }
+                if changed(node) {
+                    affected.insert(n.individual_node_id());
+                    open.push(node);
+                }
+            }
+        }
+        while let Some(node) = open.pop() {
+            let id = calc_alg_context.process_context().node(node).individual_node_id();
+            let mut reached = self.ht_live_neighbours(node, calc_alg_context);
+            reached.extend(blocked_by.get(&id).into_iter().flatten().copied());
+            for other in reached {
+                let pc = calc_alg_context.process_context();
+                if affected.insert(pc.node(other).individual_node_id())
+                    && !pc.node(other).is_nominal_individual_node()
+                {
+                    open.push(other);
+                }
+            }
+        }
+        affected
     }
 
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::hasOptimizedBlockingB2AutomateTransitionOperands`.
@@ -835,13 +930,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if v_node.is_none() {
             return false;
         }
-        // KM-SOUNDNESS-GATE[role-axiom-blocking]: Konclude tests no role
-        // axiom here (cpp 18488).
-        let (any_block_breaks, cyclic_block_breaks) =
-            self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
-        if any_block_breaks {
-            return false;
-        }
         let v_con_set = calc_alg_context
             .process_context()
             .node(v_node)
@@ -852,9 +940,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context()
             .node(w_node)
             .use_succ_role_hash;
-        if anc_role_hash.is_none() && !cyclic_block_breaks {
+        // KM-SOUNDNESS-GATE[role-axiom-blocking]: Konclude tests no role axiom
+        // here (cpp 18488). `block_breaks_role_axioms` is evaluated wherever
+        // the other conditions would accept the block.
+        if anc_role_hash.is_none() {
             // no inverse roles
-            return true;
+            let (any_block_breaks, cyclic_block_breaks) =
+                self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
+            if any_block_breaks {
+                return false;
+            }
+            if !cyclic_block_breaks {
+                return true;
+            }
         }
         // assume blocking is possible
         let mut blocked = true;
@@ -1160,9 +1258,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if super::block_test_trace_enabled() {
                 eprintln!("  OPT after-B3 blocked={} c_blocked={}", blocked, c_blocked);
             }
-            if cyclic_block_breaks {
-                c_blocked = false;
-            }
             if c_blocked {
                 // test whether B6 holds
                 let mut v_con_set_it = calc_alg_context
@@ -1258,8 +1353,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         }
                     }
                 }
-                if c_blocked && !b6_collide_only {
-                    return true;
+                if c_blocked {
+                    let (any_block_breaks, cyclic_block_breaks) =
+                        self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
+                    if any_block_breaks {
+                        return false;
+                    }
+                    if cyclic_block_breaks {
+                        b6_collide_only = false;
+                    } else if !b6_collide_only {
+                        return true;
+                    }
                 }
             }
         }
@@ -1578,6 +1682,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 }
             }
+        }
+
+        if blocked && self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context).0 {
+            return false;
         }
 
         if !blocked
