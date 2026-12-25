@@ -2162,7 +2162,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .get_role_backward_propagation_data_hash()
                         .get(&role)
                     {
-                        if backward_prop_data.reapply_linker.is_some() {
+                        if backward_prop_data.has_reapply() {
                             all_queueing_required = true;
                             calc_alg_context
                                 .process_context_mut()

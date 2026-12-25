@@ -1820,6 +1820,12 @@ impl SaturationTaskHandleAlgorithm {
                                     calc_alg_context,
                                 ); // 7075
                             }
+                            self.apply_backward_propagation_set(
+                                *process_indi,
+                                back_prop_hash,
+                                super_role,
+                                calc_alg_context,
+                            );
                         }
                         let critical_pred_role_card_hash = calc_alg_context
                             .process_context_mut()

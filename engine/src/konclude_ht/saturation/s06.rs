@@ -165,7 +165,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .get(&role)
                     .cloned();
                 if let Some(back_prop_data) = back_prop_data {
-                    if back_prop_data.reapply_linker.is_some() {
+                    if back_prop_data.has_reapply() {
                         if let Some(data) = calc_alg_context
                             .process_context_mut()
                             .role_backward_sat_prop_hash_mut(backward_prop_hash)
@@ -205,7 +205,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         backward_prop_data: RoleBackwardSaturationPropagationHashData,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if succ_data.is_none() || backward_prop_data.reapply_linker.is_none() {
+        if succ_data.is_none() || !backward_prop_data.has_reapply() {
             return;
         }
         let succ_ext = calc_alg_context
@@ -228,8 +228,25 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .linked_role_sat_succ_data(succ_data)
             .get_last_successor_link_data();
+        // w6: the transitions in the shared set, all of them (for links not
+        // examined before) and those added since the last examination.
+        let last_examined_reapply_set = calc_alg_context
+            .process_context()
+            .sat_succ_ext_data(sat_succ_ext_data)
+            .last_examined_reapply_set;
+        let reapply_set = backward_prop_data.reapply_set;
+        let reapply_set_updated = reapply_set != last_examined_reapply_set;
+        let mut set_all_descriptors: Option<Vec<super::satellites::ConceptSaturationDescriptorId>> = None;
+        let set_new_descriptors: Vec<super::satellites::ConceptSaturationDescriptorId> = if reapply_set_updated {
+            calc_alg_context
+                .process_context_mut()
+                .sat_lane_new_descriptors(reapply_set, last_examined_reapply_set)
+        } else {
+            Vec::new()
+        };
 
-        let all_con_updated = last_examined_all_con_rea_des != backward_prop_data.reapply_linker;
+        let chain_updated = last_examined_all_con_rea_des != backward_prop_data.reapply_linker;
+        let all_con_updated = chain_updated || reapply_set_updated;
         let mut continue_iterate_links = all_con_updated;
         let mut iterate_full_all_con_rea_des = false;
         if last_examined_link_linker != last_link {
@@ -305,7 +322,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .sat_successor_all_concept_ext_data_mut(all_con_succ_ext_data)
                         .add_required_successor_cardinality(role_succ_count);
 
-                    let mut continue_iterate_all_reap_con_des = true;
+                    // (an unchanged chain has nothing new for a link
+                    // examined before)
+                    let mut continue_iterate_all_reap_con_des =
+                        iterate_full_all_con_rea_des || chain_updated;
                     let mut back_reapply_it = backward_prop_data.reapply_linker;
                     while back_reapply_it.is_some() && continue_iterate_all_reap_con_des {
                         let reapply_con_des = calc_alg_context
@@ -343,6 +363,40 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             && !iterate_full_all_con_rea_des
                         {
                             continue_iterate_all_reap_con_des = false;
+                        }
+                    }
+                    if reapply_set != 0 {
+                        let descriptors: &[super::satellites::ConceptSaturationDescriptorId] = if iterate_full_all_con_rea_des
+                        {
+                            &*set_all_descriptors.get_or_insert_with(|| {
+                                calc_alg_context
+                                    .process_context()
+                                    .sat_lane_set_descriptors(reapply_set)
+                            })
+                        } else {
+                            &set_new_descriptors
+                        };
+                        for &con_des in descriptors {
+                            let concept = calc_alg_context
+                                .process_context()
+                                .con_sat_desc(con_des)
+                                .get_concept();
+                            concepts_for_succ_indi_node_modified |= self
+                                .add_successor_extensions_all_concept(
+                                    indi_proc_sat_node,
+                                    concept,
+                                    false,
+                                    all_con_succ_ext_data,
+                                    calc_alg_context,
+                                );
+                            if self.w4_bounce && role_succ_count >= 1 {
+                                self.w4_collect_bounce(
+                                    concept,
+                                    false,
+                                    creation_role,
+                                    calc_alg_context,
+                                );
+                            }
                         }
                     }
 
@@ -385,7 +439,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context_mut()
             .sat_succ_ext_data_mut(sat_succ_ext_data)
             .set_last_examined_link_linker(last_link)
-            .set_last_examined_all_concept_reapply_descriptor(backward_prop_data.reapply_linker);
+            .set_last_examined_all_concept_reapply_descriptor(backward_prop_data.reapply_linker)
+            .last_examined_reapply_set = reapply_set;
         let _ = role;
         if !self.w4_bounce_pending.is_empty() {
             let pending = std::mem::take(&mut self.w4_bounce_pending);
@@ -529,7 +584,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .get(&role)
                         .cloned();
                     if let Some(back_prop_data) = back_prop_data {
-                        if back_prop_data.reapply_linker.is_some() {
+                        if back_prop_data.has_reapply() {
                             if let Some(data) = calc_alg_context
                                 .process_context_mut()
                                 .role_backward_sat_prop_hash_mut(backward_prop_hash)
@@ -1913,6 +1968,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
+            if apply_back_prop_des {
+                self.apply_backward_propagation_set(
+                    source_indi_proc_sat_node,
+                    resolved_indi_back_prop_hash,
+                    role,
+                    calc_alg_context,
+                );
+            }
             let critical_pred_role_card_hash = calc_alg_context
                 .process_context_mut()
                 .sat_node_ext_critical_predecessor_role_cardinality_hash(
@@ -2164,6 +2227,54 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
             }
             back_prop_reapply_des_it = next_reapply;
+        }
+    }
+
+    /// w6 (lane mode 2): the counterpart of `apply_backward_propagation_concepts`
+    /// for the transitions in the shared set of the (node, role) entry: adds
+    /// their operands to the source node. The set is read before the first
+    /// addition; a transition that arrives during the additions finds the new
+    /// link in its own rule application, as with the chain. Does nothing
+    /// when the set is empty.
+    pub fn apply_backward_propagation_set(
+        &mut self,
+        mut source_indi_node: SatNodeId,
+        back_prop_hash: super::satellites::RoleBackwardSaturationPropagationHashId,
+        role: RoleId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        let set = calc_alg_context
+            .process_context()
+            .role_backward_sat_prop_hash(back_prop_hash)
+            .get_role_backward_propagation_data_hash()
+            .get(&role)
+            .map_or(0, |data| data.reapply_set);
+        if set == 0 {
+            return;
+        }
+        let descriptors = calc_alg_context
+            .process_context()
+            .sat_lane_set_descriptors(set);
+        for con_des in descriptors {
+            let concept = calc_alg_context
+                .process_context()
+                .con_sat_desc(con_des)
+                .get_concept();
+            let operands: smallvec::SmallVec<[super::super::model::substrate::NegLink<ConceptId>; 8]> = calc_alg_context
+                .ontology_arenas()
+                .concept(concept)
+                .get_operand_list()
+                .iter()
+                .copied()
+                .collect();
+            for operand in operands {
+                self.add_concept_filtered_to_individual(
+                    operand.target,
+                    operand.negated,
+                    &mut source_indi_node,
+                    calc_alg_context,
+                );
+            }
         }
     }
 

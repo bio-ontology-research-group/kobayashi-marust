@@ -1297,6 +1297,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     calc_alg_context,
                 );
             }
+            // w6: nothing when no transition waits in a shared set. (When the
+            // self link was there before, its operands are in the label.)
+            let back_prop_hash = calc_alg_context
+                .process_context()
+                .sat_node(node)
+                .role_back_prop_hash;
+            if back_prop_hash.is_some() {
+                self.apply_backward_propagation_set(
+                    *process_indi,
+                    back_prop_hash,
+                    super_role,
+                    calc_alg_context,
+                );
+            }
             // KONCLUDE-PORT-NOTE[exactness]: the counterpart of the guard in
             // `apply_atmost_rule` for an at-most restriction that is already
             // in the label: the self edge fills one `super_role`-neighbour

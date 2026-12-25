@@ -282,6 +282,9 @@ impl StateSets {
                 }
             }
         };
+        if self.difference_memo.len() >= (1 << 23) {
+            self.difference_memo = FxHashMap::default();
+        }
         self.difference_memo.insert((a, b), result);
         result
     }

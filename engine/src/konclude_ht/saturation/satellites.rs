@@ -567,6 +567,11 @@ pub struct RoleBackwardSaturationPropagationHashData {
     pub link_linker: BackwardSaturationPropagationLinkId,
     /// `CBackwardSaturationPropagationReapplyDescriptor* mReapplyLinker`.
     pub reapply_linker: BackwardSaturationPropagationReapplyDescriptorId,
+    /// w6 (lane mode 2): the role-chain automaton transitions over this role
+    /// that wait here for predecessors and successors, as a shared set (0 =
+    /// none). They have no descriptor in the `reapply_linker` chain. The
+    /// set belongs to `ProcessContext::sat_lane.sets`.
+    pub reapply_set: u32,
     /// `bool mSelfConnected`.
     pub self_connected: bool,
     /// `mutable bool mRoleALLConceptsProcessingQueued`.
@@ -582,6 +587,7 @@ impl Default for RoleBackwardSaturationPropagationHashData {
         Self {
             link_linker: BackwardSaturationPropagationLinkId::NONE,
             reapply_linker: BackwardSaturationPropagationReapplyDescriptorId::NONE,
+            reapply_set: 0,
             self_connected: false,
             role_all_concepts_processing_queued: false,
             role_predecessor_merging_queuing_required: false,
@@ -596,11 +602,19 @@ impl RoleBackwardSaturationPropagationHashData {
         Self::default()
     }
 
+    /// Whether a universal restriction over the role waits here (in the
+    /// chain or in the shared set).
+    #[inline]
+    pub fn has_reapply(&self) -> bool {
+        self.reapply_linker.is_some() || self.reapply_set != 0
+    }
+
     /// Port of the C++ copy constructor.
     pub fn copy_without_links(data: &Self) -> Self {
         Self {
             link_linker: BackwardSaturationPropagationLinkId::NONE,
             reapply_linker: data.reapply_linker,
+            reapply_set: data.reapply_set,
             self_connected: data.self_connected,
             role_all_concepts_processing_queued: false,
             role_predecessor_merging_queuing_required: false,
@@ -1162,6 +1176,8 @@ pub struct SaturationSuccessorExtensionData {
     /// `mLastExaminedALLConReaDes`.
     pub last_examined_all_concept_reapply_descriptor:
         BackwardSaturationPropagationReapplyDescriptorId,
+    /// w6: the `reapply_set` of the role when it was last examined.
+    pub last_examined_reapply_set: u32,
 }
 
 impl Default for SaturationSuccessorExtensionData {
@@ -1171,6 +1187,7 @@ impl Default for SaturationSuccessorExtensionData {
             last_examined_link_linker: SaturationSuccessorDataId::NONE,
             last_examined_all_concept_reapply_descriptor:
                 BackwardSaturationPropagationReapplyDescriptorId::NONE,
+            last_examined_reapply_set: 0,
         }
     }
 }
@@ -1188,6 +1205,7 @@ impl SaturationSuccessorExtensionData {
     pub fn init_successor_extension_data(&mut self) -> &mut Self {
         self.last_examined_all_concept_reapply_descriptor =
             BackwardSaturationPropagationReapplyDescriptorId::NONE;
+        self.last_examined_reapply_set = 0;
         self.last_examined_link_linker = SaturationSuccessorDataId::NONE;
         self
     }

@@ -6508,7 +6508,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     .role_backward_sat_prop_hash(prop_test_backward_prop_hash)
                                     .get_role_backward_propagation_data_hash()
                                     .get(&super_role_it.target)
-                                    .map(|data| data.reapply_linker.is_some())
+                                    .map(|data| data.has_reapply())
                                     .unwrap_or(false);
                                 if has_reapply {
                                     return true;

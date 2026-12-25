@@ -421,7 +421,22 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let back_prop_hash = calc_alg_context
             .process_context_mut()
             .sat_node_role_backward_propagation_hash(*process_indi, true);
-        let back_prop_link_it = {
+        let con_tag = calc_alg_context
+            .ontology_arenas()
+            .concept(concept)
+            .get_concept_tag();
+        let back_prop_link_it = if calc_alg_context
+            .process_context_mut()
+            .sat_lane_add_reapply(back_prop_hash, role, con_des, con_tag)
+        {
+            calc_alg_context
+                .process_context()
+                .role_backward_sat_prop_hash(back_prop_hash)
+                .role_back_prop_data_hash
+                .get(&role)
+                .map(|data| data.link_linker)
+                .unwrap_or(super::satellites::BackwardSaturationPropagationLinkId::NONE)
+        } else {
             let old_reapply = calc_alg_context
                 .process_context()
                 .role_backward_sat_prop_hash(back_prop_hash)

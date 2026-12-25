@@ -353,7 +353,9 @@ struct EpochReleaseFrame {
 /// w6: the automaton lane of a saturation state (see `sat_lane_init`).
 #[derive(Default, Clone)]
 pub struct SatLane {
-    /// 0 = off, 1 = shared storage only, 2 = whole sets move along role edges.
+    /// 0 = off, 1 = automaton concepts of the labels in shared sets, 2 = also
+    /// the transitions waiting per node and role
+    /// (`RoleBackwardSaturationPropagationHashData::reapply_set`).
     pub mode: u8,
     pub sets: super::super::saturation::w4_sets::StateSets,
     /// Per concept tag: the shared positive descriptor of a family concept.
@@ -6535,7 +6537,7 @@ impl ProcessContext {
                 source
                     .role_back_prop_data_hash
                     .iter()
-                    .filter(|(_, data)| data.reapply_linker.is_some() || data.self_connected)
+                    .filter(|(_, data)| data.has_reapply() || data.self_connected)
                     .map(|(role, data)| {
                         (
                             *role,
@@ -7038,6 +7040,65 @@ impl ProcessContext {
             .collect()
     }
 
+    /// The shared descriptors of the members of a set (ascending tag).
+    pub fn sat_lane_set_descriptors(&self, set: u32) -> Vec<ConceptSaturationDescriptorId> {
+        let mut tags = Vec::new();
+        if set != 0 {
+            self.sat_lane.sets.members(set, &mut tags);
+        }
+        tags.into_iter()
+            .map(|tag| self.sat_lane.desc_by_tag[tag as usize])
+            .collect()
+    }
+
+    /// Lane mode 2: records the transition `con_des` (a shared descriptor of
+    /// the lane) in the re-apply set of `role`. `false` when the ordinary
+    /// re-apply chain has to be used.
+    pub fn sat_lane_add_reapply(
+        &mut self,
+        hash: RoleBackwardSaturationPropagationHashId,
+        role: RoleId,
+        con_des: ConceptSaturationDescriptorId,
+        con_tag: Cint64,
+    ) -> bool {
+        if self.sat_lane.mode < 2 || self.sat_lane.family_desc(con_tag) != con_des {
+            return false;
+        }
+        let old = self
+            .role_backward_sat_prop_hash(hash)
+            .role_back_prop_data_hash
+            .get(&role)
+            .map_or(0, |data| data.reapply_set);
+        let new = self.sat_lane.sets.insert(old, con_tag as u32);
+        self.role_backward_sat_prop_hash_mut(hash)
+            .role_back_prop_data_hash
+            .entry(role)
+            .or_insert_with(RoleBackwardSaturationPropagationHashData::new)
+            .reapply_set = new;
+        true
+    }
+
+    /// Every universal restriction waiting in a (node, role) entry: the
+    /// re-apply chain (newest first), then the shared set (ascending tag).
+    pub fn sat_reapply_descriptors<'a>(
+        &'a self,
+        data: &RoleBackwardSaturationPropagationHashData,
+    ) -> impl Iterator<Item = ConceptSaturationDescriptorId> + 'a {
+        let mut linker = data.reapply_linker;
+        std::iter::from_fn(move || {
+            if linker.is_none() {
+                return None;
+            }
+            let descriptor = self.backward_sat_prop_reapply_desc(linker);
+            linker = descriptor.get_next();
+            Some(descriptor.get_reapply_concept_saturation_descriptor())
+        })
+        .chain(
+            std::iter::once(data.reapply_set)
+                .flat_map(move |set| self.sat_lane_set_descriptors(set)),
+        )
+    }
+
     /// Hash-style entries (`tag -> descriptor`) of the automaton part of a
     /// label, for readers that iterate the label hashes directly.
     pub fn sat_label_lane_hash_entries(
@@ -7116,6 +7177,22 @@ impl ProcessContext {
                 .map(|linker| linker.last_examined_lane_set)
                 .filter(|set| *set != 0),
         );
+        if self.sat_lane.mode >= 2 {
+            for hash in self.role_backward_sat_prop_hashes.iter() {
+                roots.extend(
+                    hash.role_back_prop_data_hash
+                        .values()
+                        .map(|data| data.reapply_set)
+                        .filter(|set| *set != 0),
+                );
+            }
+            roots.extend(
+                self.sat_succ_ext_datas
+                    .iter()
+                    .map(|data| data.last_examined_reapply_set)
+                    .filter(|set| *set != 0),
+            );
+        }
         roots.sort_unstable();
         roots.dedup();
         self.sat_lane.sets.collect_garbage(&mut roots.into_iter());
