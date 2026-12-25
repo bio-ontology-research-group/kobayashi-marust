@@ -2232,6 +2232,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         let mut blocking_indi_node: NodeId = Id::NONE;
+        self.block_continue_predicate_ran = false;
         if !block_data.is_none() {
             // blockingIndiNode = blockData->getBlockingIndividualNode();
             blocking_indi_node = calc_alg_context
@@ -2253,6 +2254,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     && self.is_individual_node_valid_blocker(blocking_indi_node, calc_alg_context)
                     && !self.is_same_or_descendant_of(blocking_indi_node, indi, calc_alg_context)
                 {
+                    self.block_continue_predicate_ran = true;
                     if self.is_individual_node_blocking(
                         indi,
                         blocking_indi_node,

@@ -166,7 +166,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .process_context()
                 .blocking_test_data(loc_block_data)
                 .get_blocking_individual_node();
-            if previous_blocking_node.is_some() {
+            // The former blocker is left out of the loops below as "already
+            // tested by the continue test". That holds only if the continue
+            // test evaluated the predicate on it.
+            let former_tested = self.block_continue_predicate_ran
+                || !super::block_search_fix(super::BLOCK_FIX_FORMER_BLOCKER);
+            if previous_blocking_node.is_some() && former_tested {
                 let up_prev =
                     self.get_up_to_date_individual(previous_blocking_node, calc_alg_context);
                 if up_prev.is_some()
@@ -657,7 +662,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .process_context()
                 .blocking_test_data(loc_block_data)
                 .get_blocking_individual_node();
-            if previous_blocking_node.is_some() {
+            let former_tested = self.block_continue_predicate_ran
+                || !super::block_search_fix(super::BLOCK_FIX_FORMER_BLOCKER);
+            let mut former_is_descendant = false;
+            if previous_blocking_node.is_some() && !former_tested {
+                // Not tested by the continue test: offer it to the loop below
+                // unless it is the node itself or one of its descendants.
+                former_is_descendant = self.is_same_or_descendant_of(
+                    previous_blocking_node,
+                    blocking_test_indi,
+                    calc_alg_context,
+                );
+            }
+            if previous_blocking_node.is_some() && (former_tested || former_is_descendant) {
                 last_continue_tested_blocking_indi_node_id = calc_alg_context
                     .process_context()
                     .node(previous_blocking_node)
