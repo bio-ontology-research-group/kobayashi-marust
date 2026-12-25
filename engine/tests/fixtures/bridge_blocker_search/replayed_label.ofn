@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/f#>)
+Ontology(<http://ex.org/rfuzzc8636>
+SubObjectPropertyOf(ObjectPropertyChain(:r2 :r0) :r2)
+SymmetricObjectProperty(:r2)
+SubClassOf(:C4 ObjectAllValuesFrom(:r2 :C6))
+SubClassOf(:C4 ObjectSomeValuesFrom(:r2 ObjectComplementOf(:C2)))
+SubClassOf(:C6 ObjectSomeValuesFrom(:r0 ObjectComplementOf(:C3)))
+SubClassOf(:C6 :C4)
+SubClassOf(:C0 ObjectOneOf(:i0))
+ClassAssertion(:C4 :i1)
+)

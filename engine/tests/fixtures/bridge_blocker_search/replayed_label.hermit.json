@@ -1,0 +1,9 @@
+{
+  "ontology": "replayed_label.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["C4", "C6"],
+    ["C6", "C4"]
+  ],
+  "unsatisfiable": []
+}
