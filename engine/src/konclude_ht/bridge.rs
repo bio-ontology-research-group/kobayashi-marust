@@ -17547,13 +17547,11 @@ fn precompute_native_representative_batches(
     native_representative_coordination_complete(bridged, coordination).then_some(true)
 }
 
-/// `KM_HT_FREE_DISJUNCT` (opt-in): 1 leaves a disjunction with two flippable
-/// disjuncts open in the class probes too (completion
-/// `leave_disjunction_with_two_free_disjuncts`); 2 also keeps saturation nodes
-/// with such a disjunction usable by the probes (no re-flagging after the
-/// extraction), except when the saturation has individual nodes.
-fn free_disjunct_mode() -> u8 {
-    std::env::var("KM_HT_FREE_DISJUNCT").ok().and_then(|value| value.parse().ok()).unwrap_or(0)
+/// `KM_HT_FREE_DISJUNCT=1` (opt-in): the class probes too leave a disjunction
+/// with two flippable disjuncts open (completion
+/// `leave_disjunction_with_two_free_disjuncts`).
+fn free_disjuncts_in_probes() -> bool {
+    std::env::var("KM_HT_FREE_DISJUNCT").is_ok_and(|value| value == "1")
 }
 
 fn install_native_rules_on_algo(
@@ -17561,7 +17559,7 @@ fn install_native_rules_on_algo(
     bridged: &Bridged,
 ) {
     algo.native_dl_safe_rules = std::sync::Arc::clone(&bridged.native_rules);
-    if free_disjunct_mode() >= 1 {
+    if free_disjuncts_in_probes() {
         algo.free_disjuncts = std::sync::Arc::clone(&bridged.flippable);
     }
     algo.native_rule_bindable_tags = std::sync::Arc::clone(&bridged.native_rule_bindable_tags);
@@ -21192,7 +21190,7 @@ fn extract_saturation_outcome(
             certain_subsumers[i] = Some(subs);
         }
     }
-    if !bridged.flippable.is_empty() && (free_disjunct_mode() < 2 || bridged.saturates_abox()) {
+    if !bridged.flippable.is_empty() {
         // The completion probes read saturation nodes as models with exactly
         // their labels. The element of a node with a flipped disjunction is
         // in one more class (`flippable_disjuncts`), so from here on such a
