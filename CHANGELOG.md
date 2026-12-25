@@ -17,6 +17,11 @@ same as in 2.1.2.
   element also when such rules had been turned into clauses or ground
   rules; they are kept again in that case. No wrong answer resulted: the
   run stopped with an error.
+- Runs on different machines that share one temporary directory (a cluster
+  file system) could delete each other's working files, and the affected
+  run stopped with "No such file or directory". A run directory now records
+  the machine that created it, and only that machine's leftovers are
+  removed by process id.
 - The plugin tests that check that no `km` process survives an interrupted
   or timed-out query used an input that 2.1.2 decides in 0.1 s, so there was
   nothing to interrupt. They use a larger input now.
