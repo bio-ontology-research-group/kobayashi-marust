@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-25
+
+A repair of 2.1.2, which was tagged with one failing engine test and
+without release files, because the Protégé plugin build stopped in its own
+tests. Answers on the OBO, BioPortal, ORE and random benchmark sets are the
+same as in 2.1.2.
+
+### Fixed
+
+- An ontology whose DL-safe rules compare data values could end with the
+  error "concrete values would identify distinct finite-model nodes" where
+  2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
+  element also when such rules had been turned into clauses or ground
+  rules; they are kept again in that case. No wrong answer resulted: the
+  run stopped with an error.
+- The plugin tests that check that no `km` process survives an interrupted
+  or timed-out query used an input that 2.1.2 decides in 0.1 s, so there was
+  nothing to interrupt. They use a larger input now.
+
 ## [2.1.2] - 2026-12-24
 
 This release classifies every OBO and BioPortal ontology that Konclude
