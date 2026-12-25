@@ -22,6 +22,13 @@ same as in 2.1.2.
 - `km incremental-source` with `KM_SOURCE_SESSION=legacy` (not the default)
   could report satisfiable classes as unsatisfiable. It prepared the input
   under the switches of the selected route and classified without them.
+- **An unsatisfiable class, an inconsistency or a subclass relation could be
+  missing** in ontologies that combine nominals (or individuals) with
+  disjoint, asymmetric or irreflexive object properties. The hypertableau
+  engine stops expanding a node when an earlier node can stand for it; that
+  test did not check whether the exchange puts two disjoint properties on
+  one pair of elements, or a self link on an irreflexive property. The
+  defect is present in earlier releases.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
