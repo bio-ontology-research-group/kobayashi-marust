@@ -13,13 +13,15 @@ use std::process::Command;
 /// Runs `km classify --lines`; returns consistency and the `UNSAT` / `SUB` rows.
 fn classify(name: &str, body: &str, env: &[(&str, &str)]) -> (bool, BTreeSet<String>) {
     let mut declarations = String::new();
-    for class in ["A", "B", "C", "Q"] {
+    for class in ["A", "B", "C", "Q", "A0", "A1", "A2", "A3", "Q1", "M", "N", "W"] {
         declarations.push_str(&format!("Declaration(Class(:{class}))\n"));
     }
     for role in ["f", "g", "h", "r", "s", "t"] {
         declarations.push_str(&format!("Declaration(ObjectProperty(:{role}))\n"));
     }
-    declarations.push_str("Declaration(NamedIndividual(:o))\n");
+    for individual in ["o", "a", "b", "c"] {
+        declarations.push_str(&format!("Declaration(NamedIndividual(:{individual}))\n"));
+    }
     static CALL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
         "role_axiom_blocking_{}_{}_{name}.ofn",
@@ -204,5 +206,100 @@ fn chain_and_functional_role_entail_a_subsumption() {
          SubClassOf(ObjectSomeValuesFrom(:r ObjectComplementOf(:B)) :C) \
          SubClassOf(:Q ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(ObjectInverseOf(:r) :B)))",
         &["SUB B C", "SUB Q C"],
+    );
+}
+
+/// x in M outside W has an s-successor in M; its only s-successor is a, so a is
+/// in M. a has an r-predecessor z in M, and z s a: r and s are disjoint.
+#[test]
+fn nominal_successor_is_the_disjoint_predecessor() {
+    expect(
+        "x100199",
+        "DisjointObjectProperties(:r :s)
+         SubClassOf(:M ObjectSomeValuesFrom(ObjectInverseOf(:r) :M))
+         SubClassOf(ObjectComplementOf(:W) ObjectSomeValuesFrom(:s :M))
+         SubClassOf(:M ObjectIntersectionOf(ObjectSomeValuesFrom(:s ObjectOneOf(:a)) ObjectMaxCardinality(1 :s) ObjectAllValuesFrom(:s ObjectUnionOf(ObjectComplementOf(:N) ObjectComplementOf(:W)))))",
+        &["SUB M W"],
+    );
+}
+
+/// A2 is empty. Let x be in A2. x in A0 is in A1 and not in A3; it has
+/// r-successors y outside A3 and z in A2, y forces z outside A1, so z is in A0
+/// (axiom 4) and in A1: clash. Otherwise x = b in A1; its r-successor y outside
+/// A3 is outside A1, so in A0, and y has an r-successor in A2, which is b. b
+/// is an r-predecessor of y in A0, so b has an f-predecessor w outside A1, and
+/// w has a g-successor in A2, again b: f and g are disjoint.
+#[test]
+fn two_disjoint_links_from_a_merged_node() {
+    expect(
+        "N3384",
+        "SubClassOf(ObjectComplementOf(:A1) ObjectSomeValuesFrom(:g :A2))
+         DisjointObjectProperties(:g :f)
+         SubClassOf(ObjectIntersectionOf(:A0 :A2) ObjectIntersectionOf(:A1 ObjectComplementOf(:A3)))
+         EquivalentClasses(ObjectComplementOf(:A0) ObjectIntersectionOf(:A1 ObjectOneOf(:b)))
+         SubClassOf(:A2 ObjectSomeValuesFrom(:r ObjectComplementOf(:A3)))
+         SubClassOf(:A0 ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectSomeValuesFrom(ObjectInverseOf(:f) ObjectComplementOf(:A1))))
+         SubClassOf(ObjectComplementOf(:A3) ObjectSomeValuesFrom(:r :A2))
+         SubClassOf(ObjectComplementOf(:A3) ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectAllValuesFrom(:r ObjectComplementOf(:A1))))",
+        &["UNSAT A2", "SUB A0 A1", "SUB A0 A3", "SUB A1 A3", "SUB A3 A1"],
+    );
+}
+
+/// No element of A0 has an f-predecessor (last axiom), so every f-successor is
+/// a or b. Take x in Q1 outside A2: x is outside A3 and has an f-predecessor,
+/// so x is a or b, and its f-successor z in A3 is the other one. x has a
+/// g-successor in A1, which has an f-predecessor and is not z: it is x, so x
+/// is in A1. So some p outside A3 has p f x; also p f z. If p is outside A2, it
+/// has a g-successor in A1, which is x or z: clash. If p is in A2, it is an
+/// f-successor, outside A3, so p = x, which is outside A2.
+#[test]
+fn counted_f_successors() {
+    expect(
+        "N105729",
+        "SubClassOf(ObjectComplementOf(:A2) ObjectSomeValuesFrom(:g :A1))
+         SubClassOf(:A2 ObjectSomeValuesFrom(ObjectInverseOf(:f) :A0))
+         SubClassOf(:A2 ObjectUnionOf(ObjectAllValuesFrom(ObjectInverseOf(:f) :A1) ObjectOneOf(:c :a) :A1))
+         SubClassOf(:A1 ObjectSomeValuesFrom(ObjectInverseOf(:f) ObjectComplementOf(:A3)))
+         SubClassOf(ObjectComplementOf(:A3) ObjectIntersectionOf(ObjectSomeValuesFrom(:f :A3) ObjectSomeValuesFrom(:g :A3)))
+         SubClassOf(ObjectComplementOf(:A0) ObjectOneOf(:a :b))
+         DisjointObjectProperties(:g :f)
+         SubClassOf(:Q1 ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(:f) :A2) ObjectComplementOf(:A3)))
+         SubClassOf(:A0 ObjectAllValuesFrom(ObjectInverseOf(:f) ObjectAllValuesFrom(:f ObjectComplementOf(:A0))))",
+        &["SUB Q1 A2"],
+    );
+}
+
+/// (i) An element with an f-successor has a g-predecessor outside A0 and an
+/// r-predecessor outside A3, and its f-successors are all c.
+/// (ii) If p r q with q outside A1, some u outside A3 has u f p; u has
+/// f-successors, so p = c.
+/// Take x in A3 outside A2. It has an f-successor outside A1, which is c, so A1
+/// has at most the element a. x r y with y outside A0, so every r-successor of
+/// x is outside A3. If y is outside A1, x = c by (ii), and the r-predecessor of
+/// c from (i) is c by (ii): c r c puts x = c outside A3, clash. So y = a, a is
+/// outside A0 and A3, and x is not a, so x is outside A1. The r-predecessor of
+/// x from (i) is c by (ii): c r x, and c is outside A3. a, outside A3, has an
+/// f-successor, so e g a with e outside A0, and e r z with z outside A2. If z is
+/// in A1, z = a: e g a and e r a clash. Otherwise e = c by (ii), so c is outside
+/// A0. c, outside A3, has an f-successor, and its r-predecessor from (i) is c:
+/// c r c, so every r-successor of c is outside A3, but c r x.
+#[test]
+fn disjoint_roles_and_one_of_three() {
+    expect(
+        "N258",
+        "SubClassOf(ObjectSomeValuesFrom(:f owl:Thing) ObjectSomeValuesFrom(ObjectInverseOf(:g) ObjectComplementOf(:A0)))
+         SubClassOf(ObjectComplementOf(:A1) ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectSomeValuesFrom(ObjectInverseOf(:f) ObjectComplementOf(:A3))))
+         SubClassOf(ObjectComplementOf(:A2) ObjectSomeValuesFrom(:f ObjectComplementOf(:A1)))
+         SubClassOf(ObjectComplementOf(:A2) ObjectSomeValuesFrom(ObjectInverseOf(:g) ObjectComplementOf(:A3)))
+         SubClassOf(ObjectComplementOf(:A0) ObjectAllValuesFrom(ObjectInverseOf(:r) ObjectAllValuesFrom(:r ObjectComplementOf(:A3))))
+         SubClassOf(ObjectComplementOf(:A0) ObjectSomeValuesFrom(:r ObjectComplementOf(:A2)))
+         SubClassOf(ObjectComplementOf(:A2) ObjectSomeValuesFrom(:r ObjectComplementOf(:A0)))
+         SubClassOf(ObjectComplementOf(:A3) ObjectSomeValuesFrom(:f ObjectComplementOf(:A1)))
+         SubClassOf(ObjectSomeValuesFrom(:f owl:Thing) ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectComplementOf(:A3)))
+         DisjointObjectProperties(:g :r)
+         SubClassOf(:A1 ObjectUnionOf(ObjectSomeValuesFrom(ObjectInverseOf(:g) ObjectComplementOf(:A0)) ObjectOneOf(:a :b)))
+         SubClassOf(:A1 ObjectOneOf(:c :a))
+         SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(:g) ObjectComplementOf(:A0)) ObjectAllValuesFrom(:f ObjectOneOf(:c)))",
+        &["SUB A3 A2"],
     );
 }
