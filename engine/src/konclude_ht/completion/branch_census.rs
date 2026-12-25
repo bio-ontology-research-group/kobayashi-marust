@@ -18,14 +18,15 @@ struct Census {
     /// Disjunctions left open for two free disjuncts.
     left: u64,
     /// Role propagation (`ROLE_NAMES`).
-    role: [u64; 8],
+    role: [u64; 9],
 }
 
 /// Conjunctions of automaton states applied; transitions applied; those
 /// without a target; neighbours read; targets; operands already present;
-/// operands added; restricted (one link) transitions.
-const ROLE_NAMES: [&str; 8] =
-    ["states", "transitions", "no-target", "neighbours", "targets", "present", "added", "one-link"];
+/// operands added; restricted (one link) transitions; restricted transitions
+/// passed over because the link has another role.
+const ROLE_NAMES: [&str; 9] =
+    ["states", "transitions", "no-target", "neighbours", "targets", "present", "added", "one-link", "passed-over"];
 pub(crate) const ROLE_STATE: usize = 0;
 pub(crate) const ROLE_TRANSITION: usize = 1;
 pub(crate) const ROLE_NO_TARGET: usize = 2;
@@ -34,6 +35,7 @@ pub(crate) const ROLE_TARGET: usize = 4;
 pub(crate) const ROLE_PRESENT: usize = 5;
 pub(crate) const ROLE_ADDED: usize = 6;
 pub(crate) const ROLE_ONE_LINK: usize = 7;
+pub(crate) const ROLE_PASSED_OVER: usize = 8;
 
 thread_local! {
     static CENSUS: RefCell<Census> = RefCell::new(Census::default());

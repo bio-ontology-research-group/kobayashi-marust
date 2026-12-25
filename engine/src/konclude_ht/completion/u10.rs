@@ -358,6 +358,32 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         out
     }
 
+    /// The role of `link` and whether `source` is at its destination end, as
+    /// [`Self::ht_rule_target_of_link`] reads them; `None` when that function
+    /// has no target for any role.
+    pub fn ht_link_role_at(
+        &self,
+        source: NodeId,
+        link: EdgeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Option<(RoleId, bool)> {
+        let pc = calc_alg_context.process_context();
+        let e = pc.edge(link);
+        let (edge_role, from, to) =
+            (e.get_link_role(), e.get_source_individual(), e.get_destination_individual());
+        if edge_role.is_none() || from.is_none() || to.is_none() {
+            return None;
+        }
+        let source_id = pc.node(source).individual_node_id();
+        if pc.node(from).individual_node_id() == source_id {
+            Some((edge_role, false))
+        } else if pc.node(to).individual_node_id() == source_id {
+            Some((edge_role, true))
+        } else {
+            None
+        }
+    }
+
     /// The target of a `∀role` state over one link `link` at `source`: the
     /// opposite endpoint when the link is a `role`-edge out of `source` (role
     /// hierarchy resolved) or an inverse-`role` edge into it, as
