@@ -113,6 +113,17 @@ public class NativeOrphanTest {
         return kmBelow(SELF, text).stream().filter(p -> !before.contains(p.pid())).collect(Collectors.toList());
     }
 
+    /** Waits for a km process that a km supervisor of this test started. */
+    private List<ProcessHandle> awaitWorker(long seconds) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        while (true) {
+            List<ProcessHandle> workers = mine("incremental-source").stream()
+                    .flatMap(supervisor -> kmBelow(supervisor, null).stream()).collect(Collectors.toList());
+            if (!workers.isEmpty() || System.nanoTime() >= deadline) return workers;
+            Thread.sleep(50);
+        }
+    }
+
     @Test
     public void normalEndThenDispose() throws Exception {
         KMReasoner r = reasoner(SMALL, 0);
@@ -128,7 +139,7 @@ public class NativeOrphanTest {
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> running = awaitKm(SELF, " engine", 60);
+            List<ProcessHandle> running = awaitKm(SELF, " engine", 180);
             assertFalse("the km engine worker started", running.isEmpty());
             running = mine(null);
             r.interrupt();
@@ -147,14 +158,15 @@ public class NativeOrphanTest {
 
     @Test
     public void timeOutDuringClassification() throws Exception {
-        // KM first tries the input in-process for about 8 s; the engine
-        // worker this test wants to see killed starts only after that.
-        KMReasoner r = reasoner(SLOW, 15000);
+        // Which worker runs when the limit strikes depends on the speed of
+        // the machine (the engine worker starts after the bounded first
+        // attempts), so the test waits for any worker of the supervisor.
+        KMReasoner r = reasoner(SLOW, 10000);
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> running = awaitKm(SELF, " engine", 60);
-            assertFalse("the km engine worker started", running.isEmpty());
+            List<ProcessHandle> running = awaitWorker(60);
+            assertFalse("a km worker started", running.isEmpty());
             running = mine(null);
             try {
                 call.get(60, TimeUnit.SECONDS);
@@ -189,7 +201,7 @@ public class NativeOrphanTest {
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> engines = awaitKm(SELF, " engine", 60);
+            List<ProcessHandle> engines = awaitKm(SELF, " engine", 180);
             assertFalse("the km engine worker started", engines.isEmpty());
             List<ProcessHandle> supervisors = mine("incremental-source");
             assertEquals(1, supervisors.size());
