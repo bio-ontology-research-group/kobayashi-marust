@@ -146,7 +146,12 @@ fn forced_bridge_matches_hermit() {
 
 #[test]
 fn negative_control_without_the_nn_rule_misses_both() {
-    let env = with_release(&[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_NN_RULE", "1")]);
+    // The block condition next to nominals alone repairs these inputs as well.
+    let env = with_release(&[
+        ("KM_ROUTE", "ht_bridge"),
+        ("KM_HT_NO_NN_RULE", "1"),
+        ("KM_HT_NO_NOMINAL_BLOCK_TEST", "1"),
+    ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));
         assert_ne!(

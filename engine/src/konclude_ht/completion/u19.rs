@@ -3253,7 +3253,7 @@ fn report_base_block_check(valid: bool, id: i64) {
     if valid && count % 1000 != 0 && !count.is_power_of_two() {
         return;
     }
-    if let Some(path) = std::env::var_os("KM_HT_VERIFY_LOG") {
+    if let Some(path) = super::ht_verify_log() {
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
             let line = format!("pid={} checks={count} valid={valid}\n", std::process::id());
             let _ = file.write_all(line.as_bytes());

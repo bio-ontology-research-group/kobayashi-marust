@@ -289,6 +289,12 @@ cached_completion_flag!(ht_no_nominal_block_test, "KM_HT_NO_NOMINAL_BLOCK_TEST")
 // Runs the full test on every block that the retained-base shortcut skips
 // (u19 `ht_refuse_invalid_blocks`) and aborts the process on a difference.
 cached_completion_flag!(ht_verify_base_blocks, "KM_HT_VERIFY_BASE_BLOCKS");
+
+/// File that receives the results of `KM_HT_VERIFY_BASE_BLOCKS` (`KM_HT_VERIFY_LOG`).
+pub(crate) fn ht_verify_log() -> Option<&'static std::ffi::OsStr> {
+    static LOG: std::sync::OnceLock<Option<std::ffi::OsString>> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| std::env::var_os("KM_HT_VERIFY_LOG")).as_deref()
+}
 cached_completion_flag!(ht_nn_distinct_first, "KM_HT_NN_DISTINCT_FIRST");
 
 /// Shared O(n) all-different evidence for counted successor sets (`>= 128`).
