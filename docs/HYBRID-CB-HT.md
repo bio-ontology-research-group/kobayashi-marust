@@ -2689,7 +2689,7 @@ alternative (`advance_atmost_merge_alternative` re-enters the loop).
 prints each application.
 Since 2.1.3 the condition for blocks next to nominals (section 30.1) alone also
 gives the right answer on the inputs `f1008`, `f439` and `nn1018min`; their
-control turns both off. The input `three_elements` still needs the NN-rule.
+control turns both off. The input `three_elements` needs the NN-rule in any case: without it, the condition alone refuses blocks for ever and the search does not end.
 
 1. *Functional arm* (`≤1 R` without qualifier, at a nominal `x`): the
    pre-scan above over the live `R`-links (`ht_role_successor_links`, which

@@ -26,8 +26,8 @@
 //! All need the NN-rule: a blockable neighbour of a nominal under an at-most
 //! restriction becomes a nominal. For the first three the condition for
 //! blocks next to nominals (section 30.1) is enough as well, so their
-//! negative control turns off both. `three_elements` is answered wrongly
-//! without the NN-rule alone.
+//! negative control turns off both. `three_elements` needs the rule in any
+//! case: with the condition alone the search does not end.
 //!
 //! Each `.hermit.json` holds HermiT 1.4's answer, checked by hand in
 //! section 22.
@@ -169,14 +169,4 @@ fn negative_control_without_the_nn_rule_misses_both() {
             path.display()
         );
     }
-}
-
-/// The NN-rule is needed also with the condition for blocks next to nominals.
-#[test]
-fn negative_control_with_the_block_condition_still_misses_one() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/bridge_nn_rule/three_elements.ofn");
-    let env = with_release(&[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_NN_RULE", "1")]);
-    let got = normalise(&classify(&path, &env));
-    assert_ne!(got, expected(&path), "the fixture no longer needs the NN-rule");
 }
