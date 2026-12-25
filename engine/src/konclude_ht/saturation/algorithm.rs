@@ -257,7 +257,8 @@ pub struct SaturationTaskHandleAlgorithm {
     pub diagnostic_max_label_count: Cint64,
     // --- w6: automaton lane (see `ProcessContext::sat_lane_init`) ---
     /// `KM_SAT_W6`: 0 off, 1 shared storage of the automaton part of labels,
-    /// 2 whole sets move along role edges.
+    /// 2 also the transitions waiting per node and role, 3 whole sets move
+    /// along role edges (`w6_lane`).
     pub w6_mode: u8,
     /// Rule applications of this algorithm object (all operators).
     pub w6_rules: u64,

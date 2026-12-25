@@ -371,7 +371,7 @@ pub struct SatLane {
     pub live_after_collection: usize,
     /// Mode 3 (whole sets move along edges): queue entry that stands for
     /// "the automaton set of this node has members not yet processed".
-    pub marker: ConceptSaturationDescriptorId,
+    pub marker: Option<ConceptSaturationDescriptorId>,
     /// Per tag of a state: what an AND rule application on it and, again, on
     /// every state it yields adds, with the state itself; per tag of a
     /// transition: the transition. Ids from `SAT_LANE_OTHER` on stand for
@@ -6890,7 +6890,7 @@ impl ProcessContext {
         let size = self.sat_lane.desc_by_tag.len();
         let mut marker = ConceptSaturationDescriptor::new();
         marker.init_concept_saturation_descriptor(family[0].1, false);
-        self.sat_lane.marker = self.alloc_con_sat_desc(marker);
+        self.sat_lane.marker = Some(self.alloc_con_sat_desc(marker));
         let lane = &mut self.sat_lane;
         for tag in 0..size {
             if lane.hash_seen[tag] {

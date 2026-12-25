@@ -95,7 +95,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
             }
             if queue {
-                let marker = calc_alg_context.process_context().sat_lane.marker;
+                let marker = calc_alg_context
+                    .process_context()
+                    .sat_lane
+                    .marker
+                    .expect("lane mode 3 has a marker");
                 let payload = self.create_concept_saturation_process_linker(calc_alg_context);
                 let linker = ConceptSaturationProcessLinkerId::new(payload.raw);
                 calc_alg_context
