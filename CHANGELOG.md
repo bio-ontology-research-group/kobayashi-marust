@@ -39,6 +39,9 @@ same as in 2.1.2.
   conjunctions and rule triggers were added without their parts, which lost
   some. Both are repaired. The defects are present in earlier releases; the
   known inputs combine complements with inverse or functional roles.
+- The completion engine could call a satisfiable class unsatisfiable when it
+  worked from clauses instead of the source axioms. No route of `km classify`
+  does so; the earlier incremental session (`KM_SOURCE_SESSION=legacy`) did.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one

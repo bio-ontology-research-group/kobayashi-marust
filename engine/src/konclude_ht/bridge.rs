@@ -12871,6 +12871,15 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
 // Probe driver — the classify_test re-drive harness over a bridged TBox.
 // ---------------------------------------------------------------------------
 
+/// Whether an abandoned branch alternative is undone on ALL nodes. The partial
+/// restore covers only the node that branched: what the alternative derived on
+/// other nodes stays, and can clash with the next alternative, so a satisfiable
+/// class is reported unsatisfiable. `KM_NO_TRIGGER_COW` selects the partial
+/// restore for diagnosis only.
+fn complete_branch_restore() -> bool {
+    std::env::var_os("KM_HT_COW").is_some() || std::env::var_os("KM_NO_TRIGGER_COW").is_none()
+}
+
 /// Konclude's DEFAULT blocking configuration for a probe algorithm — the
 /// cpp-constructor (115-118, 157) + `readCalculationConfig` default branch
 /// (u31): optimized subset blocking searched through the anywhere linked
@@ -12920,14 +12929,12 @@ pub fn configure_default_blocking(algo: &mut CompletionTaskHandleAlgorithm) {
     // search must genuinely explore the alternatives that plain-mode
     // leftovers (unsoundly, hence the poison discipline) prune, so the
     // residual gap was SEARCH VOLUME in the old post-clausal terminology. The
-    // source-level absorber removes that generated search space; complete COW
-    // is therefore the default under KM_TRIGGER_ABSORB and is required for
-    // sound sibling isolation (PathOfLength4 in ore_ont_12653 is the oracle).
-    // KM_HT_COW also enables it independently; KM_NO_TRIGGER_COW is diagnostic.
-    if std::env::var_os("KM_HT_COW").is_some()
-        || (std::env::var_os("KM_TRIGGER_ABSORB").is_some()
-            && std::env::var_os("KM_NO_TRIGGER_COW").is_none())
-    {
+    // source-level absorber removes that generated search space.
+    // KM-SOUNDNESS-GATE[complete-restore]: complete restores are the default
+    // for every terminology, source axioms and reconstructed clauses alike
+    // (docs/HYBRID-CB-HT.md section 27; PathOfLength4 in ore_ont_12653 and
+    // tests/clause_bridge_restore.rs are the oracles).
+    if complete_branch_restore() {
         algo.conf_inprocess_cow = true;
     }
     // Konclude's unsatisfiable-cache learning (`writeClashDescriptorsToCache`
@@ -23261,9 +23268,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         false,
         Some(&precomputed_exact_one),
     );
-    let preserve_cow = (bridged.source_tbox && std::env::var_os("KM_NO_TRIGGER_COW").is_none())
-        || std::env::var_os("KM_HT_COW").is_some()
-        || std::env::var_os("KM_TRIGGER_ABSORB").is_some();
+    let preserve_cow =
+        complete_branch_restore() || std::env::var_os("KM_TRIGGER_ABSORB").is_some();
     if independent_abox_elided && !export_active {
         bridged.abox_elided = true;
         algo.conf_inprocess_cow = preserve_cow;

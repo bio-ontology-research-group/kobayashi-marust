@@ -4075,3 +4075,26 @@ former one and contains only consequences, so no answer can become unsound.
 Refusing to confirm and running a rule that adds present concepts are always
 safe; they can cost time only. Tests: `engine/tests/satnode_expansion_replay.rs`,
 with the expected answers derived by hand.
+
+## 27. Complete branch restores for reconstructed clauses (2026-12-25, `fix-sat`)
+
+Without `KM_TRIGGER_ABSORB` the bridge rebuilds its terminology from the
+clauses, and until 2.1.2 it then ran with the *partial* branch restore: a
+failed alternative was undone on the node that branched and nowhere else. What
+the alternative had derived on predecessors, successors or merged nodes stayed
+in their labels and clashed with the next alternative. When every alternative
+of a choice had "failed" this way, a satisfiable class was unsatisfiable
+(`leg1253`: three axioms, all its classes but one). The poison test that defers
+wiped nodes looks for missing concepts, not for left-over ones.
+
+The complete restore (branch epochs over all arenas), which the source path has
+always used, is now the default for both. With it an alternative starts from
+the state before the choice, so a refuted choice means that each alternative
+clashes in that state. `KM_NO_TRIGGER_COW` still selects the partial restore,
+for diagnosis only. Its price is search the left-overs used to cut off.
+
+`run_ht_bridge_in_process` admitted inputs by the rules of the source path even
+when the clause path was going to run; it now asks the same question as the
+bridge. No named route is affected by either change: every route that starts
+the bridge sets `KM_TRIGGER_ABSORB`, which selected the complete restore.
+Test: `engine/tests/clause_bridge_restore.rs`.
