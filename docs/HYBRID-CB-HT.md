@@ -4143,3 +4143,13 @@ after that and has a tag above `t`, so `C` with tag `t` depends on none of them.
 What `n` receives from above is `B` alone. The derivation of `C` therefore uses
 only `B` and the axioms. Otherwise the node reports nothing, and each pair gets
 its own test.
+
+The argument rests on one invariant: every tag in the graph is at most the
+current branching level, and a new choice gets the next level. At-most merges
+always open a new choice, so a merged concept has a tag above `t`. Deterministic
+merges happen at nominals (such nodes are skipped) and for data values (the older
+node is kept). Labels replayed from a saturation node carry the parent's
+dependency, so the node has two ancestor concepts and reports nothing.
+`KM_HT_ATMOST_REST` (diagnostic, off by default) resets the current level and is
+outside this argument. The invariant was checked by reading and by tests; it is
+not formally proved.
