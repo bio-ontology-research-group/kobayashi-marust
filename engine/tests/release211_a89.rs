@@ -24,7 +24,9 @@ use kobayashi_marust::frontend::normalise::{
     check_cardinality_budget, estimate_clausal_cardinality_cost,
 };
 use kobayashi_marust::frontend::syntax::{Axiom, Concept, Ontology, Role};
-use kobayashi_marust::konclude_ht::completion::u08::estimate_completion_distinct_successor_cost;
+use kobayashi_marust::konclude_ht::completion::u08::{
+    estimate_branch_epoch_bytes, estimate_completion_distinct_successor_cost,
+};
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -1037,6 +1039,22 @@ fn check_cardinality_budget_direct_boundaries() {
     assert_eq!(ex_expl, 4096 * 4095 / 2);
     assert!(b_compact < b_expl);
     assert!(b_hier > budget);
+}
+
+/// Open branches share the node vector: only the successor tables of counted
+/// nodes are copied, so ordinary nodes must not be charged per open branch.
+#[test]
+fn branch_epoch_estimate_charges_counted_nodes_only() {
+    let budget = kobayashi_marust::mem::DEFAULT_EXPANSION_MEMORY_BUDGET_BYTES;
+    // Uberon, UBERON_0009548 and CL_0002312: a few counted pairs, 30,000
+    // nodes, 2,500 open disjunctions; measured growth is far below 1 GiB.
+    assert!(estimate_branch_epoch_bytes(2480, 1266, 29216) < budget / 10);
+    assert!(estimate_branch_epoch_bytes(2439, 138, 29809) < budget / 10);
+    // One hub with n distinct successors and n nested merges stays quadratic
+    // (measured peak: 1.79 GiB for n = 8000).
+    assert!(estimate_branch_epoch_bytes(8000, 8001, 8002) > 1_920_000_000);
+    assert!(estimate_branch_epoch_bytes(20000, 20001, 20002) > budget);
+    assert_eq!(estimate_branch_epoch_bytes(u64::MAX, u64::MAX, u64::MAX), u64::MAX);
 }
 
 /// Functional roles simplify `>= n` (n >= 2) to Bottom and `<= n` (n >= 1) to Top;

@@ -115,9 +115,27 @@ pub const COMPLETION_BYTES_PER_COMPACT_DISTINCT_MEMBER: u64 = 72;
 /// both endpoint `DistinctHash` map entries + `Vec` doubling virtual headroom).
 pub const COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE: u64 = 560;
 
-/// Estimated bytes per live individual node per open COW branch epoch
-/// (`databox_epoch_stack` `ProcessingDataBox` clone + mimalloc VA headroom).
+/// Estimated bytes per live DISTINCT node per open COW branch epoch: a merge
+/// epoch journals the successor tables of the counted node, whose size is the
+/// number of its distinct successors.
 pub const COMPLETION_BYTES_PER_EPOCH_NODE: u64 = 96;
+
+/// Fixed bytes per open COW branch epoch: the `ProcessingDataBox` value and
+/// the chunk of the node vector (256 ids) the branch writes to.
+pub const COMPLETION_BYTES_PER_EPOCH: u64 = 8_192;
+
+/// Estimated bytes held by `depth` open branch epochs. The snapshots share the
+/// node vector (`NodeVectorSide`: one 8-byte handle per 256 nodes is copied),
+/// so ordinary nodes cost next to nothing; charging every live node as if it
+/// were copied refused graphs with a few counted pairs, many ordinary nodes
+/// and deep disjunctive branching (Uberon) at a small fraction of the budget.
+pub fn estimate_branch_epoch_bytes(depth: u64, live_distinct_nodes: u64, live_nodes: u64) -> u64 {
+    let per_epoch = live_distinct_nodes
+        .saturating_mul(COMPLETION_BYTES_PER_EPOCH_NODE)
+        .saturating_add(live_nodes / 32)
+        .saturating_add(COMPLETION_BYTES_PER_EPOCH);
+    depth.saturating_mul(per_epoch)
+}
 
 /// Estimate the memory cost (in bytes) of one completion distinct-successor
 /// expansion: returns `(role_links, explicit_distinct_edges, estimated_bytes)`.
@@ -224,9 +242,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         }
         let next_depth = (calc_alg_context.databox_epoch_stack.len() + 1) as u64;
         let live_nodes = pc.node_count() as u64;
-        let epoch_bytes = next_depth
-            .saturating_mul(live_nodes)
-            .saturating_mul(COMPLETION_BYTES_PER_EPOCH_NODE);
+        let epoch_bytes =
+            estimate_branch_epoch_bytes(next_depth, live_distinct_nodes, live_nodes);
         let live_explicit_edges = pc.distinct_edges().len() as u64;
         let distinct_bytes = live_distinct_nodes
             .saturating_mul(COMPLETION_BYTES_PER_NODE + COMPLETION_BYTES_PER_ROLE_LINK)
