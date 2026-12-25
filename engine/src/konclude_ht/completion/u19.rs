@@ -436,6 +436,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             calc_alg_context,
         );
         if !sub_set {
+            self.block_test_label_only_fail = true;
             return false;
         }
 
@@ -1364,6 +1365,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ) -> bool {
         // W6-DEFER[api]: STATINC(INDINODEBLOCKINGTESTCOUNT,calcAlgContext);
         // TODO (Konclude): check config, first test concept set sizes
+        self.block_test_label_only_fail = false;
         if test_indi.is_none() || blocking_indi.is_none() {
             return false;
         }
@@ -1395,6 +1397,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     blocking_con_set_count
                 );
             }
+            self.block_test_label_only_fail = true;
             return false;
         }
 
@@ -1436,6 +1439,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         .is_negated()
                         == init_negated;
                 if !blocking_contains_init {
+                    self.block_test_label_only_fail = true;
                     return false;
                 }
             }
@@ -1957,7 +1961,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Return `true` if `candidate` is `test_indi` itself or a tree descendant
     /// of `test_indi`. Neither may ever block `test_indi` (doing so would
     /// introduce a blocking cycle or self-block).
-    fn is_same_or_descendant_of(
+    pub(super) fn is_same_or_descendant_of(
         &mut self,
         candidate: NodeId,
         test_indi: NodeId,

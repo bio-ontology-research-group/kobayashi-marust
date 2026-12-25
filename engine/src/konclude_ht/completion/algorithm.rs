@@ -701,6 +701,13 @@ pub struct CompletionTaskHandleAlgorithm {
     pub conf_add_cached_computed_consequences: bool,
     pub conf_analogous_propagation_path_blocking_with_answering_propagation_adapters: bool,
     pub opt_analogous_propagation_path_blocking: bool,
+    /// Set by `is_individual_node_blocking`: the last blocking test failed on
+    /// the two labels alone (size, initialization concept or the subset test
+    /// B1), i.e. before anything outside `L(test)` and `L(candidate)` was read.
+    /// Such a failure is permanent while the candidate's label is unchanged,
+    /// because labels only grow inside one branch. Every other outcome leaves
+    /// `false` (see `get_anywhere_blocking_individual_node_canidate_hashed`).
+    pub block_test_label_only_fail: bool,
 
     // --- delayed backend init / backend expansion config (.h 1292–1305) ---
     pub conf_delayed_backend_initializiation: bool,
@@ -1612,6 +1619,7 @@ impl CompletionTaskHandleAlgorithm {
             conf_add_cached_computed_consequences: false,
             conf_analogous_propagation_path_blocking_with_answering_propagation_adapters: false,
             opt_analogous_propagation_path_blocking: false,
+            block_test_label_only_fail: false,
 
             conf_delayed_backend_initializiation: false,
             opt_delayed_backend_initializiation: false,

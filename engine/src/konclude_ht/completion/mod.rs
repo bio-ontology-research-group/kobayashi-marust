@@ -123,6 +123,58 @@ cached_completion_flag!(block_test_trace_enabled, "KM_HT_BLOCK_TEST_TRACE");
 // Diagnostic (docs/KONCLUDE-RUST-REFINEMENT.md, stale blocks): retest the
 // blocked status of a node at every check, as if its blocker had changed.
 cached_completion_flag!(block_retest_always_enabled, "KM_HT_BLOCK_RETEST_ALWAYS");
+/// Bits of the blocker candidate search repair (u20.rs). All on by default;
+/// `KM_HT_BLOCK_SEARCH_FIX=<mask>` selects bits, `0` restores the 2.1.2 search.
+///  1 = the testing node is always entered into the lazy candidate map;
+///  2 = the "unchanged since my last search" filter is used only when every
+///      earlier rejection was a label-only one;
+///  4 = the node-switch lower bound of the lazy map update also covers the
+///      switch period in which the previous update ran.
+pub(crate) const BLOCK_FIX_INSERT_TESTING: u32 = 1;
+pub(crate) const BLOCK_FIX_FILTER_VALIDITY: u32 = 2;
+pub(crate) const BLOCK_FIX_SWITCH_BOUND: u32 = 4;
+pub(crate) fn block_search_fix(bit: u32) -> bool {
+    static MASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *MASK.get_or_init(|| {
+        std::env::var("KM_HT_BLOCK_SEARCH_FIX")
+            .ok()
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .unwrap_or(u32::MAX)
+    }) & bit
+        != 0
+}
+// Diagnostic: after every candidate search that finds no blocker, test ALL
+// earlier nodes and report a blocker the search did not offer (`BLOCK-MISS`).
+cached_completion_flag!(block_search_verify_enabled, "KM_HT_BLOCK_SEARCH_VERIFY");
+// Diagnostic: counters of the candidate search, printed at powers of two.
+cached_completion_flag!(block_search_stats_enabled, "KM_HT_BLOCK_SEARCH_STATS");
+pub(crate) static BLOCK_SEARCH_STATS: [std::sync::atomic::AtomicU64; 8] = [
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+];
+/// 0 searches (initialization-concept path), 1 candidates iterated,
+/// 2 predicate calls, 3 skipped by the filter, 4 searches with the filter
+/// usable, 5 map updates, 6 nodes scanned by map updates, 7 linked searches.
+pub(crate) fn block_search_stat(slot: usize, n: u64) {
+    if !block_search_stats_enabled() {
+        return;
+    }
+    use std::sync::atomic::Ordering::Relaxed;
+    let v = BLOCK_SEARCH_STATS[slot].fetch_add(n, Relaxed) + n;
+    if slot == 0 && (v.is_power_of_two() || v % 1_000_000 == 0) {
+        let g = |i: usize| BLOCK_SEARCH_STATS[i].load(Relaxed);
+        eprintln!(
+            "BLOCK-SEARCH-STATS init_searches={} iterated={} tested={} filtered={} filter_usable={} map_updates={} map_scanned={} linked_searches={}",
+            g(0), g(1), g(2), g(3), g(4), g(5), g(6), g(7)
+        );
+    }
+}
 cached_completion_flag!(satexp_trace_enabled, "KM_HT_SATEXP_TRACE");
 cached_completion_flag!(atmost_rearm_disabled, "KM_HT_DIAG_NO_ATMOST_REARM");
 cached_completion_flag!(automat_rest_link_audit_detail, "KM_HT_AUTOMAT_REST_LINK_AUDIT_DETAIL");
