@@ -7125,7 +7125,10 @@ impl ProcessContext {
         let (mut root_xor, mut root_sum, mut root_count, mut root_nodes) = (0u64, 0u64, 0u64, 0u64);
         let (mut real_count, mut lane_count) = (0u64, 0u64);
         let mut seen: HashSet<Cint64> = HashSet::default();
+        // multiset of label contents, independent of node numbering
+        let mut labels_sum = 0u64;
         for (index, node) in self.sat_nodes.iter().enumerate() {
+            let (mut label_sum, mut label_len) = (0u64, 0u64);
             let label_id = node.reapply_con_sat_label_set;
             if label_id.is_none() || label_id.index() >= self.reapply_con_sat_label_sets.len() {
                 continue;
@@ -7192,6 +7195,8 @@ impl ProcessContext {
                     real_count += 1;
                 }
                 let entry = mix(concept).rotate_left(29) ^ mix(u64::from(negated)).rotate_left(47);
+                label_sum = label_sum.wrapping_add(mix(entry));
+                label_len += 1;
                 let item = mix(index as u64) ^ entry;
                 all_xor ^= item;
                 all_sum = all_sum.wrapping_add(item);
@@ -7203,9 +7208,10 @@ impl ProcessContext {
                     root_count += 1;
                 }
             }
+            labels_sum = labels_sum.wrapping_add(mix(label_sum ^ mix(label_len)));
         }
         format!(
-            "nodes={} entries={} other-entries={} family-entries={} all={:016x}/{:016x} root-nodes={} root-entries={} root={:016x}/{:016x}",
+            "nodes={} entries={} other-entries={} family-entries={} all={:016x}/{:016x} root-nodes={} root-entries={} root={:016x}/{:016x} labels={:016x}",
             self.sat_nodes.len(),
             all_count,
             real_count,
@@ -7216,6 +7222,7 @@ impl ProcessContext {
             root_count,
             root_xor,
             root_sum,
+            labels_sum,
         )
     }
 
