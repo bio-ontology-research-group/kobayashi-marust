@@ -46,6 +46,11 @@ same as in 2.1.2.
   `Declaration(Annotation(rdfs:label "x") Class(:C))`, was left out of the
   answer without `--lenient`. Its superclasses, when every individual
   belongs to some named class, were then missing.
+- After an edit, the same earlier incremental session could answer
+  "consistent" with every class unsatisfiable for an inconsistent ontology.
+- **Some small ontologies ran for minutes or got no answer.** The search for
+  a node that can stand for a new one left out some candidates, and the
+  model then grew without need. The search is complete now.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
