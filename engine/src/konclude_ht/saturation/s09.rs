@@ -1582,6 +1582,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             .linked_role_sat_succ_hash(linked)
                             .get_last_examined_concept_descriptor()
                             != label_head
+                        || pc.linked_role_sat_succ_hash(linked).last_examined_lane_set
+                            != pc.reapply_con_sat_label_set(label_set).lane_set
                         || pc
                             .linked_role_sat_succ_hash(linked)
                             .get_last_examined_role_assertion_linker()

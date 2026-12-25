@@ -1246,6 +1246,10 @@ pub struct LinkedRoleSaturationSuccessorHash {
     pub role_succ_data_hash: SaturationRoleIdMap<LinkedRoleSaturationSuccessorDataId>,
     /// `mLastExaminedConDes`.
     pub last_examined_con_des: ConceptSaturationDescriptorId,
+    /// w6: the automaton set of the label when `last_examined_con_des` was
+    /// recorded (family members are not in the chain, so the head alone no
+    /// longer says whether the label grew).
+    pub last_examined_lane_set: u32,
     /// `mLastExaminedRoleAssLinker` (`CSaturationSuccessorRoleAssertionLinker*`, opaque).
     pub last_examined_role_ass_linker: Cint64,
     /// True once `create_ancestor_successor_merging_extension` has installed a
@@ -1262,6 +1266,7 @@ impl Default for LinkedRoleSaturationSuccessorHash {
         LinkedRoleSaturationSuccessorHash {
             role_succ_data_hash: SaturationRoleIdMap::default(),
             last_examined_con_des: ConceptSaturationDescriptorId::NONE,
+            last_examined_lane_set: 0,
             last_examined_role_ass_linker: INVALID,
             has_predecessor_merged_extension_link: false,
         }
@@ -1277,6 +1282,7 @@ impl LinkedRoleSaturationSuccessorHash {
     pub fn init_role_successor_hash(&mut self) -> &mut Self {
         self.role_succ_data_hash.clear();
         self.last_examined_con_des = ConceptSaturationDescriptorId::NONE;
+        self.last_examined_lane_set = 0;
         self.last_examined_role_ass_linker = INVALID;
         self.has_predecessor_merged_extension_link = false;
         self
@@ -1288,6 +1294,7 @@ impl LinkedRoleSaturationSuccessorHash {
     ) -> &mut Self {
         self.role_succ_data_hash = copy.role_succ_data_hash.clone();
         self.last_examined_con_des = copy.last_examined_con_des;
+        self.last_examined_lane_set = copy.last_examined_lane_set;
         self.last_examined_role_ass_linker = copy.last_examined_role_ass_linker;
         self.has_predecessor_merged_extension_link = copy.has_predecessor_merged_extension_link;
         self

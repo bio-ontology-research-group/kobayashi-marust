@@ -1759,7 +1759,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .get_concept_tag();
             match calc_alg_context
                 .process_context_mut()
-                .sat_label_lane_insert(label_set, lane_tag)
+                .sat_label_lane_insert(label_set, lane_tag, adding_concept)
             {
                 SatLaneInsert::Present => return,
                 SatLaneInsert::Inserted(descriptor) => lane_descriptor = descriptor,

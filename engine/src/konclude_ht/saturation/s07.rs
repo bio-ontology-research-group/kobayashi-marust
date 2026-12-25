@@ -1612,6 +1612,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .reapply_con_sat_label_set(con_set)
             .get_concept_saturation_description_linker();
+        let con_lane_set = calc_alg_context
+            .process_context()
+            .reapply_con_sat_label_set(con_set)
+            .lane_set;
 
         let mut con_des_it = con_des_linker;
         while con_des_it.is_some() && con_des_it != last_examined_con_des {
@@ -1709,7 +1713,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context_mut()
             .linked_role_sat_succ_hash_mut(linked_role_succ_hash)
             .set_last_examined_role_assertion_linker(sat_succ_role_ass_linker.raw)
-            .set_last_examined_concept_descriptor(con_des_linker);
+            .set_last_examined_concept_descriptor(con_des_linker)
+            .last_examined_lane_set = con_lane_set;
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addLinkedSuccessorNodeForRoleAssertion`.

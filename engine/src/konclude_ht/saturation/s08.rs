@@ -10028,15 +10028,19 @@ mod tests {
                 let pc = ctx.process_context();
                 let ls = pc.sat_node(u).reapply_con_sat_label_set;
                 if ls.is_some() {
-                    pc.reapply_con_sat_label_set(ls)
-                        .get_concept_saturation_description_linker()
+                    (
+                        pc.reapply_con_sat_label_set(ls)
+                            .get_concept_saturation_description_linker(),
+                        pc.reapply_con_sat_label_set(ls).lane_set,
+                    )
                 } else {
-                    ConceptSaturationDescriptorId::NONE
+                    (ConceptSaturationDescriptorId::NONE, 0)
                 }
             };
             ctx.process_context_mut()
                 .linked_role_sat_succ_hash_mut(h_u)
-                .set_last_examined_concept_descriptor(u_head);
+                .set_last_examined_concept_descriptor(u_head.0)
+                .last_examined_lane_set = u_head.1;
 
             algo.record_predecessor_merged_extension_on_node(origin, inv_f, inv_c, u, 1, &mut ctx);
             algo.verify_predecessor_merged_extension_copy_dependents(&mut ctx);
@@ -10575,15 +10579,19 @@ mod tests {
                     let pc = ctx.process_context();
                     let ls = pc.sat_node(n).reapply_con_sat_label_set;
                     if ls.is_some() {
-                        pc.reapply_con_sat_label_set(ls)
-                            .get_concept_saturation_description_linker()
+                        (
+                            pc.reapply_con_sat_label_set(ls)
+                                .get_concept_saturation_description_linker(),
+                            pc.reapply_con_sat_label_set(ls).lane_set,
+                        )
                     } else {
-                        ConceptSaturationDescriptorId::NONE
+                        (ConceptSaturationDescriptorId::NONE, 0)
                     }
                 };
                 ctx.process_context_mut()
                     .linked_role_sat_succ_hash_mut(h)
-                    .set_last_examined_concept_descriptor(head);
+                    .set_last_examined_concept_descriptor(head.0)
+                    .last_examined_lane_set = head.1;
             };
 
             match variant {

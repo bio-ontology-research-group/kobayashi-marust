@@ -6782,7 +6782,10 @@ impl ProcessContext {
     /// Switches the lane on for this context (once per saturation state).
     /// `mode` 0 leaves it off.
     pub fn sat_lane_init(&mut self, family: &[(usize, ConceptId)], mode: u8) {
-        if mode == 0 || self.sat_lane.mode != 0 || family.is_empty() {
+        // (not inside a branch epoch: the shared descriptors must not be
+        // rolled back while the lane stays on)
+        if mode == 0 || self.sat_lane.mode != 0 || family.is_empty() || self.branch_epoch_depth != 0
+        {
             return;
         }
         let max_tag = family[family.len() - 1].0;
@@ -6837,12 +6840,13 @@ impl ProcessContext {
         &mut self,
         label_set: ReapplyConceptSaturationLabelSetId,
         con_tag: Cint64,
+        concept: ConceptId,
     ) -> SatLaneInsert {
         if self.sat_lane.mode == 0 {
             return SatLaneInsert::Ordinary;
         }
         let interned = self.sat_lane.family_desc(con_tag);
-        if interned.is_none() {
+        if interned.is_none() || self.con_sat_desc(interned).get_concept() != concept {
             return SatLaneInsert::Ordinary;
         }
         if self.sat_lane.hash_seen[con_tag as usize]
@@ -7084,6 +7088,12 @@ impl ProcessContext {
             .filter(|set| *set != 0)
             .collect();
         roots.extend(self.sat_lane.extra_roots.iter().copied());
+        roots.extend(
+            self.linked_role_sat_succ_hashes
+                .iter()
+                .map(|hash| hash.last_examined_lane_set)
+                .filter(|set| *set != 0),
+        );
         roots.extend(
             self.sat_disjunct_extraction_linkers
                 .iter()
