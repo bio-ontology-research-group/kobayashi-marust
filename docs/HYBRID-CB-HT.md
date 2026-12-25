@@ -4126,3 +4126,20 @@ A merge without a clash now leaves the candidate undecided, and `Q and not E`
 gets its own test. A merge with a clash between the two labels still keeps the
 candidate, as before. The change can only add tests, so it cannot lose or add a
 subsumption by itself.
+
+## 29. Certain subsumers read from inner nodes (2026-12-25)
+
+After a model is found, the classification analyser reads subsumptions from
+inner nodes too: if exactly one label concept `B` of node `n` depends on an
+ancestor and `C` carries the branching tag of `B`, then `B [= C` is accepted
+without a test. This needs a node created with `B`. A node created earlier can
+receive `B` from its parent under a choice made at its own successor, and that
+choice can add `C` directly with the same tag (three axioms suffice:
+`engine/tests/fixtures/satnode_expansion/m10.ofn`).
+
+The analyser now requires that the oldest label concept has the tag `t` of `B`.
+Then `n` was created at tag `t` or later. Every choice at `n` or below is made
+after that and has a tag above `t`, so `C` with tag `t` depends on none of them.
+What `n` receives from above is `B` alone. The derivation of `C` therefore uses
+only `B` and the axioms. Otherwise the node reports nothing, and each pair gets
+its own test.

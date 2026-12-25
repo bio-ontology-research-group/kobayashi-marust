@@ -121,3 +121,15 @@ fn a_merged_model_does_not_refute_a_universal_superclass() {
         check(name, &["Q E"]);
     }
 }
+
+/// Not entailed: `B ⊑ C`. Model: one element `a` with `s = {(a, a)}`,
+/// `B = {a}`, and `r`, `A`, `C`, `E` empty. No other pair is entailed either:
+/// `A`, `B`, `C` can hold alone at an element with an `s`-edge to `a`, and `E`
+/// needs `C` only at its `s`-predecessors.
+/// An inner node created without `B` received it from its parent under a
+/// choice made at its own successor, together with `C`; the model analysis
+/// reported the pair as certain.
+#[test]
+fn an_inner_node_reports_nothing_certain_from_its_successors_choice() {
+    check("m10.ofn", &[]);
+}
