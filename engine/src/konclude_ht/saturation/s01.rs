@@ -791,6 +791,120 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             root_op,
                         );
                     }
+                    // KM_SAT_CONCEPT_CENSUS=N (diagnostic, read-only): how many labels
+                    // contain each concept; totals per operator and the N most
+                    // frequent concepts with role, operands and tags.
+                    if let Some(top_n) = std::env::var("KM_SAT_CONCEPT_CENSUS")
+                        .ok()
+                        .and_then(|value| value.parse::<usize>().ok())
+                    {
+                        let arenas = ctx.ontology_arenas();
+                        let mut per_concept: crate::fxhash::FxHashMap<(Cint64, bool), u64> =
+                            crate::fxhash::FxHashMap::default();
+                        let mut per_op: std::collections::BTreeMap<(Cint64, bool), (u64, u64)> =
+                            std::collections::BTreeMap::new();
+                        let mut per_range_role: std::collections::BTreeMap<Cint64, (u64, u64)> =
+                            std::collections::BTreeMap::new();
+                        let mut walked_total = 0u64;
+                        let mut labels = 0u64;
+                        for raw in 0..pc.sat_node_count() {
+                            let node_id = SatNodeId::new(raw as Cint64);
+                            let node = pc.sat_node(node_id);
+                            let label_id = node.reapply_con_sat_label_set;
+                            if label_id.is_none() {
+                                continue;
+                            }
+                            labels += 1;
+                            let reference = node.get_saturation_concept_reference_linking();
+                            let range_role_tag = if reference.is_some() {
+                                let range_role = pc
+                                    .extended_con_ref_linking_data(reference)
+                                    .get_saturation_role_ranges();
+                                if range_role.is_some() {
+                                    arenas.role(range_role).get_role_tag()
+                                } else {
+                                    -1
+                                }
+                            } else {
+                                -2
+                            };
+                            let mut descriptor = pc
+                                .reapply_con_sat_label_set(label_id)
+                                .get_concept_saturation_description_linker();
+                            let mut walked = 0u64;
+                            while descriptor.is_some() && walked <= pc.con_sat_desc_count() as u64 {
+                                let data = pc.con_sat_desc(descriptor);
+                                *per_concept
+                                    .entry((data.get_concept().raw as Cint64, data.get_negation()))
+                                    .or_insert(0) += 1;
+                                descriptor = data.get_next_concept_desciptor();
+                                walked += 1;
+                            }
+                            walked_total += walked;
+                            let slot = per_range_role.entry(range_role_tag).or_insert((0, 0));
+                            slot.0 += 1;
+                            slot.1 += walked;
+                        }
+                        for (&(concept_raw, negated), &count) in &per_concept {
+                            let concept = arenas.concept(ConceptId::new(concept_raw));
+                            let slot = per_op
+                                .entry((concept.get_operator_code(), negated))
+                                .or_insert((0, 0));
+                            slot.0 += 1;
+                            slot.1 += count;
+                        }
+                        eprintln!(
+                            "BRIDGE-SATURATION-CENSUS: labels={} entries={} distinct-concepts={}",
+                            labels,
+                            walked_total,
+                            per_concept.len(),
+                        );
+                        for (&(op, negated), &(distinct, entries)) in &per_op {
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-OP: op={} negated={} distinct={} entries={}",
+                                op, negated, distinct, entries,
+                            );
+                        }
+                        for (&role_tag, &(nodes, entries)) in &per_range_role {
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-NODEKIND: range-role-tag={} nodes={} entries={}",
+                                role_tag, nodes, entries,
+                            );
+                        }
+                        let mut ranked: Vec<((Cint64, bool), u64)> =
+                            per_concept.iter().map(|(&key, &count)| (key, count)).collect();
+                        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                        for &((concept_raw, negated), count) in ranked.iter().take(top_n) {
+                            let concept = arenas.concept(ConceptId::new(concept_raw));
+                            let role = concept.get_role();
+                            let role_tag = if role.is_some() {
+                                arenas.role(role).get_role_tag()
+                            } else {
+                                -1
+                            };
+                            let operands: Vec<(Cint64, Cint64, bool)> = concept
+                                .get_operand_list()
+                                .iter()
+                                .take(4)
+                                .map(|operand| {
+                                    let target = arenas.concept(operand.target);
+                                    (target.get_concept_tag(), target.get_operator_code(), operand.negated)
+                                })
+                                .collect();
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-CONCEPT: labels={} concept={} tag={} op={} negated={} role-tag={} parameter={} operands={} first={:?}",
+                                count,
+                                concept_raw,
+                                concept.get_concept_tag(),
+                                concept.get_operator_code(),
+                                negated,
+                                role_tag,
+                                concept.get_parameter(),
+                                concept.get_operand_count(),
+                                operands,
+                            );
+                        }
+                    }
                     if let Some(target_tag) = std::env::var("KM_SAT_COUNTER_LABEL_TAG")
                         .ok()
                         .and_then(|value| value.parse::<Cint64>().ok())
