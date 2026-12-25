@@ -4099,11 +4099,11 @@ bridge. No named route is affected by either change: every route that starts
 the bridge sets `KM_TRIGGER_ABSORB`, which selected the complete restore.
 Test: `engine/tests/clause_bridge_restore.rs`.
 
-## 28. Blocks and witnesses next to nominals (2026-12-25, `fix-disj`)
+## 30. Blocks and witnesses next to nominals (2026-12-25, `fix-disj`)
 
-Four causes of missed entailments, each with a test in
-`engine/tests/role_axiom_blocking.rs`, except the third, for which no input is
-known that needs it alone.
+Six causes of missed entailments. Tests with hand proofs:
+`engine/tests/role_axiom_blocking.rs`. No input is known that needs 3 alone,
+or condition 2 of section 30.1.
 
 1. **Negation edges** (`process/distinct.rs`). The located copy of the
    per-neighbour set of a `DisjointSuccessorRoleHash` was started empty, as in
@@ -4120,12 +4120,90 @@ known that needs it alone.
    eight fixpoints of one branch in a row, the search stops without a verdict.
 3. **Shared images** (`copies_keep_nominal_bounds`, u19). When counted
    successors of a node have one blocker, the model needs a copy of the blocker
-   for each, with everything connected to it through blockable nodes. Nominals
-   are not copied, so this is possible only if no at-most restriction of a
-   nominal counts a copied node. Section 25 tested only nominals next to the
-   blocker.
+   for each, with everything connected to it through blockable nodes. Section
+   25 tested only nominals next to the blocker.
 4. **Pruned witnesses** (`prune_successors`, u35). A nominal can use a tree node
    of another branch of the graph as the witness of an existential or at-least
    restriction. When a merge prunes that node, the nominal applies its
    generating concepts again; these rules create a node only if no live
    witness exists.
+5. **A child of a nominal with a second link to it.** Section 25 exempted a
+   blocker that had created a link to the nominal, because the NN-rule would
+   have made it a nominal. The rule does so only if the *counted* link was not
+   created by the nominal. A child `w'` of `o` can have both: its own
+   successor merged into `o`. The exemption is gone.
+6. **The tree below the blocker** was copied without any test. This closes a
+   gap in the argument; no input is known.
+
+### 30.1 The condition for a block next to nominals
+
+Let `w`, a child of `v`, be blocked by `w'`. The labels, and the number
+restrictions of blockable nodes, are the business of B1 to B6: in the
+unravelling every blockable node has the label and the neighbour counts of its
+original. A nominal is one element and is never copied. So a clash-free
+complete graph gives a model if each nominal `o` is satisfied after the
+exchange. The model removes `w` and the tree below it, and puts in place of
+`w` one of (`BlockModel`):
+
+- *Redirect* (c-block): `w'` itself;
+- *Copy* (a-block): a copy of `w'` and of the tree below it;
+- *Unravel* (c-block of counted successors that share an image): a copy per
+  link of everything connected to `w'` through blockable nodes and blocks.
+
+The block is allowed if and only if B1 to B6 hold and for every nominal `o`:
+
+1. *Room.* No at-most restriction in the label of `o` counts a copied node.
+   In a Copy, the copy of `w'` may be counted by a restriction that counts `w`
+   too, since it takes the place of `w`. Redirect copies nothing.
+2. *Witnesses.* No removed node is a witness of a some or at-least restriction
+   of `o`, unless it is `w` and `w'` has a link to `o` over the same role. A
+   restriction to two or more neighbours is not kept by a Redirect, since `w'`
+   can be one of the counted neighbours already. The link between `v` and `w`
+   itself passes to the image; B6 counts it.
+3. *Role axioms.* The links that the image has or gets, to `o` and to `v`,
+   hold no two disjoint roles, and no irreflexive role on a self link.
+
+`nominals_allow_block` (u19) tests exactly this. Each of the three places where
+the optimized blocking test accepts a block calls it. "If" is the
+completeness argument above. "Only if" is not claimed in full: condition 2 does not ask
+whether `o` has another witness, condition 1 does not ask whether the copy
+needs its link to `o`, and a tree of more than 256 nodes is refused. These
+refuse more blocks than necessary; a refused node is expanded, which cannot
+make an answer wrong.
+
+*Restrictions that appear later.* The condition speaks about the final graph.
+During the completion a block can be accepted that a later restriction of `o`,
+or a later merge, forbids. `ht_refuse_invalid_blocks` tests all used blocks on
+the final graph, so the accepted graph meets the condition whatever the order
+of the rules was.
+
+*Not covered here.* Nodes whose expansion is replaced by saturation or
+satisfiability caches are not blocked in this sense; their conditions are in
+sections 26 to 29.
+
+### 30.2 Blocks of the retained base
+
+Every class job starts from a copy of the consistency graph (the base). Its
+blocks would be tested again in every job. A block that held in one job is
+skipped in the others if nothing that the test reads has changed since the
+base. The test reads:
+
+- of `w`, `v` and `w'`: label, role reapply queue, links, disjoint-role edges,
+  ancestor link and depth;
+- of each neighbour of these (`b6_redirect_collides`, B4, role axioms): label,
+  merge and purge state, direct block and blocker, whether it is a nominal;
+- the trees below `w` and `w'` and, for Unravel, everything connected to `w'`
+  through blockable nodes and from blocked nodes to their blockers;
+- the label of each nominal next to these nodes, and its links to them;
+- the terminology, which does not change.
+
+`changed_since_retained_base` (process/context.rs) reads the undo journal: a
+node is changed if the node record, its label, its link hashes, its connection
+set or one of its links was written after the base. From each changed node
+`ht_nodes_affected_since_base` marks its neighbours, from a blockable node on
+also everything connected to it, against the direction of blocks as well. The
+walk stops at a nominal that is itself unchanged: the test reads its label and
+its links to the nodes above, but none of its other neighbours. A block is
+skipped only if `w`, `v` and `w'` are all unmarked.
+`KM_HT_VERIFY_BASE_BLOCKS=1` runs the full test on each skipped block and
+aborts on a difference.

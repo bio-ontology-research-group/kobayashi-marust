@@ -276,12 +276,19 @@ cached_completion_flag!(no_b4a_nominal_guard, "KM_HT_NO_B4A_NOMINAL_GUARD");
 pub(crate) fn ht_no_b6_collision_guard() -> bool {
     no_sat578_fix() || no_b6_collision_guard()
 }
-/// `KM_HT_NO_B4A_NOMINAL_GUARD=1`: B4a counts every nominal neighbour of the
-/// blocker, and ghosts of nodes merged into a nominal, as before.
+/// `KM_HT_NO_B4A_NOMINAL_GUARD=1`: no test of the number restrictions of
+/// nominals next to the blocker (`nominals_allow_block`, u19), and B4a counts
+/// ghosts of nodes merged into a nominal, as Konclude does.
 pub(crate) fn ht_no_b4a_nominal_guard() -> bool {
     no_sat578_fix() || no_b4a_nominal_guard()
 }
 cached_completion_flag!(ht_nn_trace_enabled, "KM_HT_NN_TRACE");
+// Negative control: blocks are accepted without the conditions 1 and 2 of
+// `nominals_allow_block` (u19) on c-blocks and a-blocks.
+cached_completion_flag!(ht_no_nominal_block_test, "KM_HT_NO_NOMINAL_BLOCK_TEST");
+// Runs the full test on every block that the retained-base shortcut skips
+// (u19 `ht_refuse_invalid_blocks`) and aborts the process on a difference.
+cached_completion_flag!(ht_verify_base_blocks, "KM_HT_VERIFY_BASE_BLOCKS");
 cached_completion_flag!(ht_nn_distinct_first, "KM_HT_NN_DISTINCT_FIRST");
 
 /// Shared O(n) all-different evidence for counted successor sets (`>= 128`).

@@ -641,8 +641,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///   for existentials / `>=m` restrictions, and when `from_ancestor` has no
     ///   `>=2` restriction and nominal `merge_into` has no at-most restriction
     ///   (`nominal_bound_counts_copy(merge_into, from_ancestor) == false`), the
-    ///   relocated live link `from_ancestor -> merge_into` qualifies under
-    ///   `nn_protected` and inherits `L(child) <= L(merge_into)` from phase 4,
+    ///   relocated live link `from_ancestor -> merge_into` counts and inherits `L(child) <= L(merge_into)` from phase 4,
     ///   preserving every `cardinality == 1` witness.
     fn ht_ancestor_link_relocation_preserves_blocking(
         &mut self,

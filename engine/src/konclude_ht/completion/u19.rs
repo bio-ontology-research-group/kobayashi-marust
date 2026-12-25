@@ -93,15 +93,30 @@ use super::context::CalculationAlgorithmContextBase;
 /// subclass currently ported is `CBlockingAlternativeSignatureBlockingCandidateData`.
 type BlockingAlternativeDataHandle = BlockingAltDataId;
 
+/// What takes the place of a blocked node `w` in the model.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BlockModel {
+    /// The blocker itself (c-blocking).
+    Redirect,
+    /// A copy of the blocker and of the tree below it (a-blocking).
+    Copy,
+    /// A copy per redirected link of everything connected to the blocker
+    /// (c-blocking of counted successors that share an image).
+    Unravel,
+}
+
 impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Whether an at-most restriction in the label of the nominal `o`
     /// counts `w_pred` (and so a copy of it): a positive `<=n S.C` or a
     /// negated `>=n S.C` with `w_pred` an `S`-neighbour of `o` and `w_pred`
-    /// in `C` (docs/HYBRID-CB-HT.md section 25).
+    /// in `C` (docs/HYBRID-CB-HT.md section 25). A restriction that also
+    /// counts `replaced`, the node the copy stands for, is left out: the copy
+    /// takes its place in the count.
     fn nominal_bound_counts_copy(
         &mut self,
         o: NodeId,
         w_pred: NodeId,
+        replaced: Option<NodeId>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         let o_set = {
@@ -152,6 +167,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     calc_alg_context,
                 )
             {
+                if let Some(w) = replaced {
+                    let w_set = calc_alg_context.process_context().node(w).use_reapply_con_label_set;
+                    let mut oo = o;
+                    let mut ww = w;
+                    if self.has_individuals_link(&mut oo, &mut ww, role, false, calc_alg_context)
+                        && (ops.is_empty()
+                            || self.contains_individual_node_concepts_label_negated(
+                                w_set,
+                                &ops,
+                                false,
+                                calc_alg_context,
+                            ))
+                    {
+                        continue;
+                    }
+                }
                 return true;
             }
         }
@@ -275,7 +306,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     return false;
                 }
                 if calc_alg_context.process_context().node(other).is_nominal_individual_node() {
-                    if self.nominal_bound_counts_copy(other, node, calc_alg_context) {
+                    if self.nominal_bound_counts_copy(other, node, None, calc_alg_context) {
                         return false;
                     }
                 } else if !copied.contains(&other) {
@@ -284,6 +315,186 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
         true
+    }
+
+    /// The nodes of the tree below `root` with `root` itself (first), or
+    /// `None` past a bound; a caller refuses the block then. Live blockable
+    /// nodes only; a blocked node of the tree is not followed to its blocker.
+    fn blockable_subtree(
+        &mut self,
+        root: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> Option<Vec<NodeId>> {
+        const MAX_NODES: usize = 256;
+        let mut tree: Vec<NodeId> = vec![root];
+        let mut next = 0;
+        while next < tree.len() {
+            if tree.len() > MAX_NODES {
+                return None;
+            }
+            let node = tree[next];
+            next += 1;
+            let depth = calc_alg_context.process_context().node(node).individual_ancestor_depth();
+            for other in self.ht_live_neighbours(node, calc_alg_context) {
+                let n = calc_alg_context.process_context().node(other);
+                if !n.is_nominal_individual_node()
+                    && n.individual_ancestor_depth() > depth
+                    && !tree.contains(&other)
+                {
+                    tree.push(other);
+                }
+            }
+        }
+        Some(tree)
+    }
+
+    /// Whether the nominal `o` may use `d` as a witness of a some or at-least
+    /// restriction and loses it when `d` leaves the model. With `image`, the
+    /// node that takes the place of `d`, a link from `o` to the image over
+    /// the same role keeps the witness; for a restriction to two or more
+    /// neighbours only if the image is a new element (`image_is_copy`),
+    /// because otherwise it may have been counted already.
+    fn nominal_loses_witness(
+        &mut self,
+        o: NodeId,
+        d: NodeId,
+        image: Option<NodeId>,
+        image_is_copy: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let o_set = calc_alg_context.process_context().node(o).use_reapply_con_label_set;
+        if o_set.is_none() {
+            return false;
+        }
+        let d_set = calc_alg_context.process_context().node(d).use_reapply_con_label_set;
+        let mut generating: Vec<(RoleId, Vec<NegLink<ConceptId>>, bool, bool)> = Vec::new();
+        {
+            let pc = calc_alg_context.process_context();
+            let onto = calc_alg_context.ontology_arenas();
+            let mut it = pc.label_set(o_set).get_concept_label_set_iterator(false, false, false);
+            while it.has_next() {
+                let con_des = it.next(true, pc);
+                if con_des.is_none() {
+                    continue;
+                }
+                let negated = pc.con_desc(con_des).is_negated();
+                let c = onto.concept(pc.con_desc(con_des).get_concept());
+                let (negate_ops, single) = match (c.get_operator_code(), negated) {
+                    (CCSOME | CCAQSOME, false) => (false, true),
+                    (CCALL, true) => (true, true),
+                    (CCATLEAST, false) => (false, c.get_parameter() <= 1),
+                    (CCATMOST, true) => (false, c.get_parameter() <= 0),
+                    _ => continue,
+                };
+                generating.push((c.get_role(), c.get_operand_list().to_vec(), negate_ops, single));
+            }
+        }
+        for (role, ops, negate_ops, single) in generating {
+            let (mut oo, mut dd) = (o, d);
+            if !self.has_individuals_link(&mut oo, &mut dd, role, false, calc_alg_context)
+                || !(ops.is_empty()
+                    || self.contains_individual_node_concepts_label_negated(
+                        d_set,
+                        &ops,
+                        negate_ops,
+                        calc_alg_context,
+                    ))
+            {
+                continue;
+            }
+            if let Some(image) = image.filter(|_| single || image_is_copy) {
+                let (mut oo, mut ii) = (o, image);
+                if self.has_individuals_link(&mut oo, &mut ii, role, false, calc_alg_context) {
+                    continue;
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    /// KM-SOUNDNESS-GATE[nominal-block]: the one condition on nominals that
+    /// every accepted block of `w` (child of `v`) by `w_pred` meets. Labels
+    /// and the number restrictions of tree nodes are the business of B1-B6.
+    ///
+    /// The model removes `w` and the tree below it, and puts in place of `w`
+    /// (`BlockModel`): `w_pred` itself; a copy of `w_pred` with the tree
+    /// below it; or, for shared images, copies of everything connected to
+    /// `w_pred`. Nominals stay as they are and are never copied. A nominal
+    /// `o` is satisfied in the model if
+    ///
+    /// 1. no at-most restriction of `o` counts a copied node, except where
+    ///    the copy takes the place of a counted `w`;
+    /// 2. `o` keeps its witnesses: no removed node is one, except where the
+    ///    image of `w` takes its place;
+    /// 3. the links of the images to `o` and to `v` respect the role axioms
+    ///    (`block_breaks_role_axioms`).
+    ///
+    /// A nominal can gain a restriction later. `ht_refuse_invalid_blocks`
+    /// tests each block again on the final graph.
+    /// docs/HYBRID-CB-HT.md section 30.
+    fn nominals_allow_block(
+        &mut self,
+        v: NodeId,
+        w: NodeId,
+        w_pred: NodeId,
+        model: BlockModel,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if calc_alg_context.ontology_arenas().individual_count() == 0 {
+            return true;
+        }
+        let (any, cyclic) = self.block_breaks_role_axioms(v, w, w_pred, calc_alg_context);
+        if any || (cyclic && model != BlockModel::Copy) {
+            return false;
+        }
+        if super::ht_no_nominal_block_test() || super::ht_no_b4a_nominal_guard() {
+            return model != BlockModel::Unravel
+                || self.copies_keep_nominal_bounds(w_pred, calc_alg_context);
+        }
+        let Some(removed) = self.blockable_subtree(w, calc_alg_context) else {
+            return false;
+        };
+        for d in removed {
+            for o in self.ht_live_neighbours(d, calc_alg_context) {
+                // The link between `v` and `w` is kept for the image.
+                if (d == w && o == v)
+                    || !calc_alg_context.process_context().node(o).is_nominal_individual_node()
+                {
+                    continue;
+                }
+                let image = (d == w).then_some(w_pred);
+                if self.nominal_loses_witness(
+                    o,
+                    d,
+                    image,
+                    model != BlockModel::Redirect,
+                    calc_alg_context,
+                ) {
+                    return false;
+                }
+            }
+        }
+        match model {
+            BlockModel::Redirect => true,
+            BlockModel::Unravel => self.copies_keep_nominal_bounds(w_pred, calc_alg_context),
+            BlockModel::Copy => {
+                let Some(copied) = self.blockable_subtree(w_pred, calc_alg_context) else {
+                    return false;
+                };
+                for node in copied {
+                    let replaced = (node == w_pred).then_some(w);
+                    for o in self.ht_live_neighbours(node, calc_alg_context) {
+                        if calc_alg_context.process_context().node(o).is_nominal_individual_node()
+                            && self.nominal_bound_counts_copy(o, node, replaced, calc_alg_context)
+                        {
+                            return false;
+                        }
+                    }
+                }
+                true
+            }
+        }
     }
 
     /// KM-SOUNDNESS-GATE[block-revalidation]: test every direct block again
@@ -357,6 +568,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // A block of the retained base outside the affected region reads
             // the same data as in the base: one test serves every job.
             let mut unchanged_since_base = false;
+            let mut known_valid = false;
             if let Some(index) = base_index.as_ref().filter(|index| {
                 blocker.is_some()
                     && node.index() < index.base_node_count
@@ -380,7 +592,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         .unwrap_or_else(|e| e.into_inner())
                         .contains(&(node, blocker))
                 {
-                    continue;
+                    if !super::ht_verify_base_blocks() {
+                        continue;
+                    }
+                    known_valid = true;
                 }
             }
             let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
@@ -396,6 +611,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             if calc_alg_context.has_pending_signal() {
                 return true;
+            }
+            if known_valid {
+                eprintln!("BASE-BLOCK-VERIFY valid={valid}");
+                if !valid {
+                    eprintln!("BASE-BLOCK-VERIFY differs: node={id}");
+                    std::process::abort();
+                }
             }
             if valid {
                 if let Some(index) = base_index.as_ref().filter(|_| unchanged_since_base) {
@@ -447,13 +669,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     }
 
     /// Ids of the nodes whose blocking tests may give another result than in
-    /// the retained base. The test of a block reads the blocked node, its
-    /// parent, the blocker, their neighbours, and for shared images
-    /// (`copies_keep_nominal_bounds`) everything connected to the blocker
-    /// through blockable nodes and blocks, with the nominals next to it. So a
-    /// change reaches the neighbours of the changed node, and from a blockable
-    /// node on also what is connected to it; it does not pass through a
-    /// nominal that is itself unchanged.
+    /// the retained base. The list of what the test reads, and why this region
+    /// covers it: docs/HYBRID-CB-HT.md section 30.2. A change reaches the
+    /// neighbours of the changed node, and from a blockable node on also what
+    /// is connected to it; it does not pass through a nominal that is itself
+    /// unchanged.
     fn ht_nodes_affected_since_base(
         &mut self,
         index: &super::u20::BlockingBaseIndex,
@@ -945,12 +1165,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // the other conditions would accept the block.
         if anc_role_hash.is_none() {
             // no inverse roles
-            let (any_block_breaks, cyclic_block_breaks) =
-                self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
-            if any_block_breaks {
-                return false;
-            }
-            if !cyclic_block_breaks {
+            if self.nominals_allow_block(
+                v_node,
+                w_node,
+                w_pred_node,
+                BlockModel::Redirect,
+                calc_alg_context,
+            ) {
                 return true;
             }
         }
@@ -1334,15 +1555,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                             calc_alg_context,
                                         ) {
                                             super::sat578_guard_fired();
-                                            if self.copies_keep_nominal_bounds(
-                                                w_pred_node,
-                                                calc_alg_context,
-                                            ) {
-                                                b6_collide_only = true;
-                                            } else {
-                                                c_blocked = false;
-                                                b6_collide_only = false;
-                                            }
+                                            b6_collide_only = true;
                                         }
                                     }
                                 } else {
@@ -1354,15 +1567,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 }
                 if c_blocked {
-                    let (any_block_breaks, cyclic_block_breaks) =
-                        self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context);
-                    if any_block_breaks {
-                        return false;
-                    }
-                    if cyclic_block_breaks {
+                    let model = if b6_collide_only {
+                        BlockModel::Unravel
+                    } else {
+                        BlockModel::Redirect
+                    };
+                    if self.nominals_allow_block(
+                        v_node,
+                        w_node,
+                        w_pred_node,
+                        model,
+                        calc_alg_context,
+                    ) {
+                        if !b6_collide_only {
+                            return true;
+                        }
+                    } else {
+                        // Not as a shared or redirected node: the stricter
+                        // a-blocking test B4 decides.
                         b6_collide_only = false;
-                    } else if !b6_collide_only {
-                        return true;
                     }
                 }
             }
@@ -1540,20 +1763,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         continue;
                                     }
                                 }
-                                let (mut is_nominal_succ, deeper_than_pred, creator_protected) = {
+                                let (mut is_nominal_succ, deeper_than_pred) = {
                                     let pc = calc_alg_context.process_context();
                                     let succ_node = pc.node(succ_indi);
                                     let pred = pc.node(w_pred_node);
-                                    let creator = pc.edge(succ_link).get_creator_individual();
                                     (
                                         succ_node.is_nominal_individual_node()
                                             || succ_node.nominal_individual().is_some(),
                                         succ_node.individual_ancestor_depth()
                                             > pred.individual_ancestor_depth(),
-                                        creator.is_some()
-                                            && pc.node(creator).individual_node_id()
-                                                == pred.individual_node_id()
-                                            && pred.ancestor_link.is_some(),
                                     )
                                 };
                                 // A value-singleton carrier (from `DataHasValue` /
@@ -1561,9 +1779,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 // value just like a nominal: `ht_apply_singleton_merges`
                                 // merges every subsequent carrier into the earliest
                                 // one (whose depth may be <= pred.depth). Treat it
-                                // identically to `is_nominal_succ` so OPT B4 counts
-                                // the merged link under the same `nominal_bound_counts_copy`
-                                // guard instead of permanently preventing A-blocking.
+                                // identically to `is_nominal_succ` so that B4 counts
+                                // the merged link instead of preventing A-blocking
+                                // for good.
                                 if !is_nominal_succ
                                     && !deeper_than_pred
                                     && !self.singleton_concepts.is_empty()
@@ -1593,51 +1811,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         }
                                     }
                                 }
-                                // Konclude (cpp 18788) counts every nominal
-                                // neighbour o of the blocker w'. A-blocking
-                                // unravels w as a copy of w'; a nominal is
-                                // not copied, so the copy needs its own edge
-                                // to o, a neighbour that no at-most
-                                // restriction at o has counted. When w'
-                                // created its link to o, the NN-rule turns w'
-                                // into a nominal wherever an at-most
-                                // restriction at o counts it (section 22),
-                                // and a nominal cannot block. When o created
-                                // the link (w' is a tree successor of o) or
-                                // w' is the probe root, which the NN-rule
-                                // keeps, nothing protects o: o counts for w
-                                // only when w has the same link to o, or when
-                                // no at-most restriction at o counts w' (and
-                                // its copy). docs/HYBRID-CB-HT.md section 25.
-                                let nn_protected = if is_nominal_succ && guard && !creator_protected
-                                {
-                                    let uncounted_at_nominal = !self.nominal_bound_counts_copy(
-                                        succ_indi,
-                                        w_pred_node,
-                                        calc_alg_context,
-                                    );
-                                    if uncounted_at_nominal {
-                                        super::sat578_guard_fired();
-                                    }
-                                    uncounted_at_nominal
-                                } else {
-                                    creator_protected
-                                };
+                                // Every nominal neighbour of w' counts, as
+                                // in Konclude (cpp 18788): the copy of w'
+                                // keeps the link. Whether the nominal has
+                                // room for one more neighbour is tested once
+                                // for the whole block (`nominals_allow_block`).
                                 let is_self_loop = succ_indi == w_pred_node;
-                                let succ_qualifies = if is_nominal_succ && guard && !nn_protected {
-                                    let linked = self.has_individuals_link(
-                                        &mut w_node,
-                                        &mut succ_indi,
-                                        role,
-                                        false,
-                                        calc_alg_context,
-                                    );
-                                    if !linked {
-                                        super::sat578_guard_fired();
-                                        nominal_guard_rejected = true;
-                                    }
-                                    linked
-                                } else {
+                                let succ_qualifies = {
                                     // A-blocking unravels `w` as a fresh copy of `w_pred_node`
                                     // that keeps `w_pred_node`'s self-loops (the same self-loop
                                     // unravelling B3 counts at line 682). Count a live self-loop
@@ -1684,7 +1864,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
 
-        if blocked && self.block_breaks_role_axioms(v_node, w_node, w_pred_node, calc_alg_context).0 {
+        // `b6_collide_only`: the nominals were tested for the unravelled
+        // c-block above.
+        if blocked
+            && !b6_collide_only
+            && !self.nominals_allow_block(
+                v_node,
+                w_node,
+                w_pred_node,
+                BlockModel::Copy,
+                calc_alg_context,
+            )
+        {
             return false;
         }
 

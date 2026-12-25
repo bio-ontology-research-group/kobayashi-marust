@@ -446,3 +446,45 @@ fn counted_successors_over_an_asymmetric_role() {
          EquivalentClasses(:Q ObjectMaxCardinality(2 :h))",
     );
 }
+
+/// Every class is unsatisfiable. A0 has at most one element x, the only
+/// s-successor of o. Every element of A1 has an h-link, so a g-link, to x,
+/// and x has one g-predecessor, so A1 has at most one element. Its
+/// r-successor in A1 is itself, but r is asymmetric: A1 is empty. A0 needs a
+/// g-predecessor in A1.
+///
+/// The blocker is a child of the nominal x and has a second link to it,
+/// because its own h-successor merged into x. The blocking test took the
+/// second link as proof that no restriction of x counts the blocker.
+#[test]
+fn child_of_a_nominal_with_a_second_link_to_it() {
+    expect(
+        "second_link",
+        "SubClassOf(:A0 ObjectMaxCardinality(1 ObjectInverseOf(:g)))
+         SubClassOf(:A1 ObjectSomeValuesFrom(:r :A1))
+         SubObjectPropertyOf(:h :g)
+         AsymmetricObjectProperty(:r)
+         SubClassOf(:A0 ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:o)))
+         SubClassOf(:A0 ObjectSomeValuesFrom(ObjectInverseOf(:g) :A1))
+         SubClassOf(:A1 ObjectSomeValuesFrom(:h :A0))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(1 :s))",
+        &["UNSAT A0", "UNSAT A1"],
+    );
+}
+
+/// A and B are equivalent. An element x of A has an r-successor y in B. o has
+/// an r-link to everything, so to y, and o is in A. Then o has one
+/// r-successor, so there is one element and x = y.
+///
+/// The r-successor of o in B merged into its own neighbour, and o, whose
+/// restriction had used it as witness, did not make another.
+#[test]
+fn nominal_with_a_late_number_limit() {
+    expect(
+        "late_limit",
+        "SubClassOf(:A ObjectMaxCardinality(1 :r))
+         SubClassOf(owl:Thing ObjectHasValue(ObjectInverseOf(:r) :o))
+         EquivalentClasses(:A ObjectSomeValuesFrom(:r :B))",
+        &["SUB A B", "SUB B A"],
+    );
+}
