@@ -434,9 +434,7 @@ impl SaturationTaskHandleAlgorithm {
                     super::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
                 contained = calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(block_con_set)
-                    .get_concept_descriptor_and_reapply_queue_by_tag(
-                        init_con_tag,
+                    .sat_label_get_concept_descriptor_and_reapply_queue_by_tag(block_con_set, init_con_tag,
                         &mut con_sat_des,
                         &mut imp_reapply,
                     );
@@ -782,9 +780,7 @@ impl SaturationTaskHandleAlgorithm {
                                 super::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
                             let found = calc_alg_context
                                 .process_context()
-                                .reapply_con_sat_label_set(spec_con_set)
-                                .get_concept_saturation_descriptor_by_tag(
-                                    init_con_tag,
+                                .sat_label_get_concept_saturation_descriptor_by_tag(spec_con_set, init_con_tag,
                                     &mut init_con_sat_des,
                                     &mut init_con_imp_des,
                                 );
@@ -1960,9 +1956,7 @@ impl SaturationTaskHandleAlgorithm {
             let source_contains = source_label.is_some()
                 && calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(source_label)
-                    .get_concept_descriptor_and_reapply_queue_by_tag(
-                        watched_tag,
+                    .sat_label_get_concept_descriptor_and_reapply_queue_by_tag(source_label, watched_tag,
                         &mut descriptor,
                         &mut reapply,
                     )

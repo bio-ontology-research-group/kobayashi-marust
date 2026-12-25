@@ -142,6 +142,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .concept(concept)
             .get_operator_code();
 
+        self.w6_rules += 1;
         if self.w4_census {
             if matches!(
                 con_op_code,
@@ -1115,9 +1116,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let contained = label_set.is_some()
                         && calc_alg_context
                             .process_context()
-                            .reapply_con_sat_label_set(label_set)
-                            .get_concept_saturation_descriptor_by_tag(
-                                operand_tag,
+                            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, operand_tag,
                                 &mut con_sat_des,
                                 &mut imp_reapply_con_sat_des,
                             )
@@ -1424,9 +1423,7 @@ mod tests {
         let mut imp_reapply = Id::NONE;
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                conclusion_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, conclusion_tag,
                 &mut conclusion_descriptor,
                 &mut imp_reapply,
             ));
@@ -1567,9 +1564,7 @@ mod tests {
         let mut imp_reapply = Id::NONE;
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                conclusion_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, conclusion_tag,
                 &mut conclusion_descriptor,
                 &mut imp_reapply,
             ));

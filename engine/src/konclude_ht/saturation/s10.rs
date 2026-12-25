@@ -908,9 +908,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     ImplicationReapplyConceptSaturationDescriptorId::NONE;
                 if calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(base_con_set)
-                    .get_concept_saturation_descriptor_by_tag(
-                        con_tag,
+                    .sat_label_get_concept_saturation_descriptor_by_tag(base_con_set, con_tag,
                         &mut contained_con_des,
                         &mut contained_imp_rea_des,
                     )
@@ -1273,9 +1271,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut contained_imp_rea_des = ImplicationReapplyConceptSaturationDescriptorId::NONE;
             if calc_alg_context
                 .process_context()
-                .reapply_con_sat_label_set(con_set)
-                .get_concept_saturation_descriptor_by_tag(
-                    con_tag,
+                .sat_label_get_concept_saturation_descriptor_by_tag(con_set, con_tag,
                     &mut contained_con_des,
                     &mut contained_imp_rea_des,
                 )
@@ -1784,8 +1780,8 @@ mod tests {
             .sat_node(resolved_node)
             .reapply_con_sat_label_set;
         let label_set = ctx.process_context().reapply_con_sat_label_set(label_set);
-        assert!(label_set.contains_concept_or_reaplly_queue(9501));
-        assert!(label_set.contains_concept_or_reaplly_queue(9503));
+        assert!(label_set.contains_concept_or_reaplly_queue_in_hash(9501));
+        assert!(label_set.contains_concept_or_reaplly_queue_in_hash(9503));
     }
 
     #[test]

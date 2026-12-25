@@ -258,6 +258,7 @@ use super::super::saturation::satellites::{
     BackwardSaturationPropagationReapplyDescriptor,
     BackwardSaturationPropagationReapplyDescriptorId, ConceptSaturationDescriptor,
     ConceptSaturationDescriptorId, ConceptSaturationDescriptorReapplyData,
+    ReapplyConceptSaturationLabelSetIterator, ReapplyConceptSaturationLabelSetIteratorEntry,
     ConceptSaturationProcessLinker, ConceptSaturationProcessLinkerId,
     CriticalPredecessorRoleCardinalityData, CriticalPredecessorRoleCardinalityDataId,
     CriticalPredecessorRoleCardinalityHash, CriticalPredecessorRoleCardinalityHashId,
@@ -350,7 +351,57 @@ struct EpochReleaseFrame {
 }
 
 #[derive(Clone)]
+/// w6: the automaton lane of a saturation state (see `sat_lane_init`).
+#[derive(Default)]
+pub struct SatLane {
+    /// 0 = off, 1 = shared storage only, 2 = whole sets move along role edges.
+    pub mode: u8,
+    pub sets: super::super::saturation::w4_sets::StateSets,
+    /// Per concept tag: the shared positive descriptor of a family concept.
+    pub desc_by_tag: Vec<ConceptSaturationDescriptorId>,
+    /// Per family tag: some label hash holds an entry of the tag (negated
+    /// occurrence, waiting implication, or a positive entry added after one
+    /// of these).
+    pub hash_seen: Vec<bool>,
+    pub any_hash_seen: bool,
+    pub inserts: u64,
+    /// Sets referenced from outside the labels (kept by garbage collection).
+    pub extra_roots: Vec<u32>,
+    pub live_after_collection: usize,
+}
+
+impl SatLane {
+    /// The shared descriptor of the family concept with this tag, or `NONE`.
+    #[inline]
+    pub fn family_desc(&self, con_tag: Cint64) -> ConceptSaturationDescriptorId {
+        if con_tag >= 0 && (con_tag as usize) < self.desc_by_tag.len() {
+            self.desc_by_tag[con_tag as usize]
+        } else {
+            ConceptSaturationDescriptorId::NONE
+        }
+    }
+
+    #[inline]
+    pub fn note_hash_entry(&mut self, con_tag: Cint64) {
+        self.hash_seen[con_tag as usize] = true;
+        self.any_hash_seen = true;
+    }
+}
+
+/// Result of `ProcessContext::sat_label_lane_insert`.
+pub enum SatLaneInsert {
+    /// Not a lane insertion: use the ordinary label insertion.
+    Ordinary,
+    /// Already a member.
+    Present,
+    /// Newly added; the shared descriptor of the concept.
+    Inserted(ConceptSaturationDescriptorId),
+}
+
 pub struct ProcessContext {
+    /// w6: shared storage of the role-chain automaton part of saturation
+    /// labels (off unless `sat_lane_init` switched it on).
+    pub sat_lane: SatLane,
     /// KM saturation look-ahead: the probe nodes of every node that was left
     /// with two or more possible disjuncts (read by the bridge's outcome
     /// extraction).
@@ -773,6 +824,7 @@ impl ProcessContext {
     /// every arena empty, every handle `nullptr`.
     pub fn new() -> Self {
         ProcessContext {
+            sat_lane: SatLane::default(),
             singleton_descriptor_limit: None,
             singleton_descriptor_epoch: 0,
             next_label_singleton_stamp: 1,
@@ -1247,6 +1299,10 @@ impl ProcessContext {
     }
 
     fn clear_saturation_arenas_preserving_capacity(&mut self) {
+        // The interned descriptors of the automaton lane live in
+        // `con_sat_descs`, and its sets are referenced by the labels: both
+        // are cleared below, so the lane goes with them.
+        self.sat_lane = SatLane::default();
         self.backward_sat_prop_links.clear_preserving_capacity();
         self.backward_sat_prop_reapply_descs
             .clear_preserving_capacity();
@@ -5677,6 +5733,7 @@ impl ProcessContext {
             &mut other.sat_nominal_dependent_node_datas,
         );
         swap(&mut self.con_sat_descs, &mut other.con_sat_descs);
+        swap(&mut self.sat_lane, &mut other.sat_lane);
         swap(
             &mut self.con_sat_proc_linkers,
             &mut other.con_sat_proc_linkers,
@@ -5988,6 +6045,21 @@ impl ProcessContext {
             let had_reapply = old_head.is_some();
             (old_head, direct_con_sat_des, had_reapply)
         };
+        let direct_con_sat_des = if direct_con_sat_des.is_none()
+            && self.sat_lane.mode != 0
+            && self.sat_lane.family_desc(con_tag).is_some()
+        {
+            // w6: the hash now holds an entry of an automaton-family tag; the
+            // concept itself may be in the label's automaton set.
+            self.sat_lane.note_hash_entry(con_tag);
+            if self.sat_label_lane_contains(label_set, con_tag) {
+                self.sat_lane.family_desc(con_tag)
+            } else {
+                direct_con_sat_des
+            }
+        } else {
+            direct_con_sat_des
+        };
         let triggered = direct_con_sat_des.is_some()
             && self.con_sat_desc(direct_con_sat_des).get_negation() == wanted_negation;
 
@@ -6023,6 +6095,23 @@ impl ProcessContext {
         new_insertion: Option<&mut bool>,
         imp_reapply_con_sat_des: Option<&mut ImplicationReapplyConceptSaturationDescriptorId>,
     ) -> bool {
+        if self.sat_lane.mode != 0 && self.sat_lane.family_desc(con_tag).is_some() {
+            // w6: this insertion of an automaton-family concept goes through
+            // the hash (negated polarity, or an entry of the tag exists).
+            // Remember the tag, and treat a member of the label's automaton
+            // set as the existing positive entry it is.
+            self.sat_lane.note_hash_entry(con_tag);
+            if self.sat_label_lane_contains(label_set, con_tag) {
+                let imp_head = self
+                    .reapply_con_sat_label_set(label_set)
+                    .implication_reapply_head_in_hash(con_tag);
+                if let Some(imp_reapply_con_sat_des) = imp_reapply_con_sat_des {
+                    *imp_reapply_con_sat_des = imp_head;
+                }
+                // existing entry is positive: clash iff the new one is negated
+                return self.con_sat_desc(con_sat_des).get_negation();
+            }
+        }
         let copy_from_additional = {
             let label_set_ref = self.reapply_con_sat_label_set(label_set);
             let main_missing = label_set_ref
@@ -6637,6 +6726,7 @@ impl ProcessContext {
                 source.last_nominal_indep_con_sat_des,
             )
         };
+        let source_lane_set = self.reapply_con_sat_label_set(source_label_set).lane_set;
 
         let target = self.reapply_con_sat_label_set_mut(target_label_set);
         target.concept_count = source_concept_count;
@@ -6647,7 +6737,466 @@ impl ProcessContext {
         target.has_additional_concept_des_dep_hash = source_has_additional;
         target.concept_sat_des_linker = source_concept_sat_des_linker;
         target.last_nominal_indep_con_sat_des = source_last_nominal_indep_con_sat_des;
+        target.lane_set = source_lane_set;
         target_label_set
+    }
+
+    // ===================================================================
+    // w6: automaton lane. The positive role-chain automaton concepts
+    // (`CCAQAND` states, `CCAQALL` transitions) of a saturation label are kept
+    // as one hash-consed set (`ReapplyConceptSaturationLabelSet::lane_set`)
+    // instead of one hash entry and one descriptor each. Every reader of a
+    // label goes through the functions below, which present the union of the
+    // hash and the set.
+    // ===================================================================
+
+    /// The family of the lane: tag and concept of every positive role-chain
+    /// automaton concept (`CCAQAND` state, `CCAQALL` transition) of the
+    /// ontology. `None` when a tag is outside the id range of the sets or two
+    /// family concepts share a tag (the lane then stays off).
+    pub fn sat_lane_family(
+        onto: &super::super::model::ontology::OntologyArenas,
+    ) -> Option<Vec<(usize, ConceptId)>> {
+        use super::super::model::op::{CCAQALL, CCAQAND};
+        let mut family: Vec<(usize, ConceptId)> = Vec::new();
+        for index in 0..onto.concept_count() {
+            let concept_id = ConceptId::new(index);
+            let concept = onto.concept(concept_id);
+            let code = concept.get_operator_code();
+            if code != CCAQAND && code != CCAQALL {
+                continue;
+            }
+            let tag = concept.get_concept_tag();
+            if tag < 0 || tag >= (1 << 30) {
+                return None;
+            }
+            family.push((tag as usize, concept_id));
+        }
+        family.sort_unstable_by_key(|item| item.0);
+        if family.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+            return None;
+        }
+        Some(family)
+    }
+
+    /// Switches the lane on for this context (once per saturation state).
+    /// `mode` 0 leaves it off.
+    pub fn sat_lane_init(&mut self, family: &[(usize, ConceptId)], mode: u8) {
+        if mode == 0 || self.sat_lane.mode != 0 || family.is_empty() {
+            return;
+        }
+        let max_tag = family[family.len() - 1].0;
+        let mut desc_by_tag = vec![ConceptSaturationDescriptorId::NONE; max_tag + 1];
+        for &(tag, concept_id) in family {
+            let mut descriptor = ConceptSaturationDescriptor::new();
+            descriptor.init_concept_saturation_descriptor(concept_id, false);
+            desc_by_tag[tag] = self.alloc_con_sat_desc(descriptor);
+        }
+        // Labels filled before the lane was switched on keep their family
+        // concepts in the hashes: those tags take the ordinary path.
+        let mut hash_seen = vec![false; max_tag + 1];
+        let mut any_hash_seen = false;
+        for label in self.reapply_con_sat_label_sets.iter() {
+            let mut note = |tag: Cint64| {
+                if tag >= 0 && (tag as usize) <= max_tag && desc_by_tag[tag as usize].is_some() {
+                    hash_seen[tag as usize] = true;
+                    any_hash_seen = true;
+                }
+            };
+            for (&tag, _) in &label.concept_des_dep_hash {
+                note(tag);
+            }
+            if label.has_additional_concept_des_dep_hash {
+                for (&tag, _) in label.additional_concept_des_dep_hash.iter() {
+                    note(tag);
+                }
+            }
+        }
+        self.sat_lane.hash_seen = hash_seen;
+        self.sat_lane.any_hash_seen = any_hash_seen;
+        self.sat_lane.desc_by_tag = desc_by_tag;
+        self.sat_lane.mode = mode;
+    }
+
+    /// Whether `con_tag` is in the automaton set of the label.
+    #[inline]
+    pub fn sat_label_lane_contains(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+    ) -> bool {
+        if self.sat_lane.mode == 0 || self.sat_lane.family_desc(con_tag).is_none() {
+            return false;
+        }
+        let set = self.reapply_con_sat_label_set(label_set).lane_set;
+        set != 0 && self.sat_lane.sets.contains(set, con_tag as u32)
+    }
+
+    /// Adds the positive concept `con_tag` to the automaton set of the label.
+    pub fn sat_label_lane_insert(
+        &mut self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+    ) -> SatLaneInsert {
+        if self.sat_lane.mode == 0 {
+            return SatLaneInsert::Ordinary;
+        }
+        let interned = self.sat_lane.family_desc(con_tag);
+        if interned.is_none() {
+            return SatLaneInsert::Ordinary;
+        }
+        if self.sat_lane.hash_seen[con_tag as usize]
+            && self
+                .reapply_con_sat_label_set(label_set)
+                .contains_concept_or_reaplly_queue_in_hash(con_tag)
+        {
+            // an entry of this tag (other polarity, or a waiting implication)
+            // sits in the hash: the ordinary insertion deals with it
+            return SatLaneInsert::Ordinary;
+        }
+        let old = self.reapply_con_sat_label_set(label_set).lane_set;
+        let new = self.sat_lane.sets.insert(old, con_tag as u32);
+        if new == old {
+            return SatLaneInsert::Present;
+        }
+        self.sat_lane.inserts += 1;
+        let label = self.reapply_con_sat_label_set_mut(label_set);
+        label.lane_set = new;
+        label.concept_count += 1;
+        label.totel_count += 1;
+        SatLaneInsert::Inserted(interned)
+    }
+
+    /// Lane-aware `getConceptSaturationDescriptor(tag, ...)`.
+    pub fn sat_label_get_concept_saturation_descriptor_by_tag(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+        con_sat_des: &mut ConceptSaturationDescriptorId,
+        imp_reapply_con_sat_des: &mut ImplicationReapplyConceptSaturationDescriptorId,
+    ) -> bool {
+        let label = self.reapply_con_sat_label_set(label_set);
+        if label.get_concept_saturation_descriptor_by_tag_in_hash(
+            con_tag,
+            con_sat_des,
+            imp_reapply_con_sat_des,
+        ) {
+            return true;
+        }
+        if self.sat_label_lane_contains(label_set, con_tag) {
+            *con_sat_des = self.sat_lane.family_desc(con_tag);
+            *imp_reapply_con_sat_des = if self.sat_lane.any_hash_seen {
+                label.implication_reapply_head_in_hash(con_tag)
+            } else {
+                ImplicationReapplyConceptSaturationDescriptorId::NONE
+            };
+            return true;
+        }
+        false
+    }
+
+    /// Lane-aware `getConceptDescriptorAndReapplyQueue(tag, ...)`.
+    pub fn sat_label_get_concept_descriptor_and_reapply_queue_by_tag(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+        con_sat_des: &mut ConceptSaturationDescriptorId,
+        imp_reapply_con_sat_des: &mut ImplicationReapplyConceptSaturationDescriptorId,
+    ) -> bool {
+        let found = self
+            .reapply_con_sat_label_set(label_set)
+            .get_concept_descriptor_and_reapply_queue_by_tag_in_hash(
+                con_tag,
+                con_sat_des,
+                imp_reapply_con_sat_des,
+            );
+        if con_sat_des.is_none() && self.sat_label_lane_contains(label_set, con_tag) {
+            *con_sat_des = self.sat_lane.family_desc(con_tag);
+            return true;
+        }
+        found
+    }
+
+    /// Lane-aware `containsConceptOrReapllyQueue(tag)`.
+    pub fn sat_label_contains_concept_or_reaplly_queue(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+    ) -> bool {
+        self.reapply_con_sat_label_set(label_set)
+            .contains_concept_or_reaplly_queue_in_hash(con_tag)
+            || self.sat_label_lane_contains(label_set, con_tag)
+    }
+
+    /// Lane-aware `hasConcept(tag, negated)`.
+    pub fn sat_label_has_concept_by_tag(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        con_tag: Cint64,
+        negated: bool,
+    ) -> bool {
+        let mut con_sat_des = ConceptSaturationDescriptorId::NONE;
+        let mut imp_reapply = ImplicationReapplyConceptSaturationDescriptorId::NONE;
+        if !self.sat_label_get_concept_saturation_descriptor_by_tag(
+            label_set,
+            con_tag,
+            &mut con_sat_des,
+            &mut imp_reapply,
+        ) {
+            return false;
+        }
+        con_sat_des.is_some()
+            && con_sat_des.index() < self.con_sat_descs.len()
+            && self.con_sat_descs.get(con_sat_des).get_negation() == negated
+    }
+
+    /// Tags of the automaton set of a label, ascending. Empty when the lane
+    /// is off.
+    pub fn sat_label_lane_tags(&self, label_set: ReapplyConceptSaturationLabelSetId) -> Vec<u32> {
+        let mut tags = Vec::new();
+        if self.sat_lane.mode == 0 || label_set.is_none() {
+            return tags;
+        }
+        let set = self.reapply_con_sat_label_set(label_set).lane_set;
+        if set != 0 {
+            self.sat_lane.sets.members(set, &mut tags);
+        }
+        tags
+    }
+
+    /// The automaton part of a label as descriptors (ascending tag). These
+    /// descriptors are shared by all labels: only `get_concept` and
+    /// `get_negation` (always `false`) mean anything, `next` is never set.
+    pub fn sat_label_lane_descriptors(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+    ) -> Vec<ConceptSaturationDescriptorId> {
+        self.sat_label_lane_tags(label_set)
+            .into_iter()
+            .map(|tag| self.sat_lane.desc_by_tag[tag as usize])
+            .collect()
+    }
+
+    /// Every concept descriptor of a label: the descriptor chain from its
+    /// head (newest first) up to, not including, `stop` (`NONE` = the whole
+    /// chain), followed by the automaton part (ascending tag).
+    pub fn sat_label_descriptors_until(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        stop: ConceptSaturationDescriptorId,
+    ) -> Vec<ConceptSaturationDescriptorId> {
+        let mut descriptors = Vec::new();
+        if label_set.is_none() {
+            return descriptors;
+        }
+        let mut descriptor = self
+            .reapply_con_sat_label_set(label_set)
+            .get_concept_saturation_description_linker();
+        while descriptor.is_some() && descriptor != stop {
+            descriptors.push(descriptor);
+            descriptor = self.con_sat_desc(descriptor).get_next_concept_desciptor();
+        }
+        descriptors.extend(self.sat_label_lane_descriptors(label_set));
+        descriptors
+    }
+
+    /// Hash-style entries (`tag -> descriptor`) of the automaton part of a
+    /// label, for readers that iterate the label hashes directly.
+    pub fn sat_label_lane_hash_entries(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+    ) -> Vec<(Cint64, ConceptSaturationDescriptorReapplyData)> {
+        self.sat_label_lane_tags(label_set)
+            .into_iter()
+            .map(|tag| {
+                (
+                    tag as Cint64,
+                    ConceptSaturationDescriptorReapplyData {
+                        con_sat_des: self.sat_lane.desc_by_tag[tag as usize],
+                        imp_reapply_con_sat_des:
+                            ImplicationReapplyConceptSaturationDescriptorId::NONE,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// Lane-aware `getIterator(iterateConSatDes, iterateReapplies)`.
+    pub fn sat_label_get_iterator(
+        &self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        iterate_con_sat_des: bool,
+        iterate_reapplies: bool,
+    ) -> ReapplyConceptSaturationLabelSetIterator {
+        let label = self.reapply_con_sat_label_set(label_set);
+        let mut entries = label.iterator_entries_in_hash();
+        let lane = self.sat_label_lane_hash_entries(label_set);
+        if !lane.is_empty() {
+            let mut position: HashMap<Cint64, usize> = HashMap::default();
+            if self.sat_lane.any_hash_seen {
+                for (index, entry) in entries.iter().enumerate() {
+                    position.insert(entry.key, index);
+                }
+            }
+            for (tag, data) in lane {
+                if let Some(&index) = position.get(&tag) {
+                    // a waiting implication of this tag sits in the hash
+                    if entries[index].data.con_sat_des.is_none() {
+                        entries[index].data.con_sat_des = data.con_sat_des;
+                    }
+                } else {
+                    entries.push(ReapplyConceptSaturationLabelSetIteratorEntry { key: tag, data });
+                }
+            }
+            entries.sort_by_key(|entry| entry.key);
+        }
+        ReapplyConceptSaturationLabelSetIterator::new(entries, iterate_con_sat_des, iterate_reapplies)
+    }
+
+    /// Releases the sets no label refers to. Only between rule applications
+    /// and outside branch epochs (saved label versions are not visited).
+    pub fn sat_lane_collect_garbage(&mut self) -> bool {
+        if self.sat_lane.mode == 0 || self.branch_epoch_depth != 0 {
+            return false;
+        }
+        let mut roots: Vec<u32> = self
+            .reapply_con_sat_label_sets
+            .iter()
+            .map(|label| label.lane_set)
+            .filter(|set| *set != 0)
+            .collect();
+        roots.extend(self.sat_lane.extra_roots.iter().copied());
+        roots.sort_unstable();
+        roots.dedup();
+        self.sat_lane.sets.collect_garbage(&mut roots.into_iter());
+        self.sat_lane.live_after_collection = self.sat_lane.sets.live_nodes();
+        true
+    }
+
+    /// Order-independent fingerprint of the logical label contents (the
+    /// concept and polarity of every entry, whether it sits in a hash, an
+    /// inherited layer or the automaton set), once keyed by node index and
+    /// once keyed by the node's root concept. Diagnostic (`KM_SAT_W6_FP`).
+    pub fn w6_label_fingerprint(
+        &self,
+        onto: &super::super::model::ontology::OntologyArenas,
+    ) -> String {
+        #[inline]
+        fn mix(mut value: u64) -> u64 {
+            value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
+            value ^ (value >> 31)
+        }
+        let (mut all_xor, mut all_sum, mut all_count) = (0u64, 0u64, 0u64);
+        let (mut root_xor, mut root_sum, mut root_count, mut root_nodes) = (0u64, 0u64, 0u64, 0u64);
+        let (mut real_count, mut lane_count) = (0u64, 0u64);
+        let mut seen: HashSet<Cint64> = HashSet::default();
+        for (index, node) in self.sat_nodes.iter().enumerate() {
+            let label_id = node.reapply_con_sat_label_set;
+            if label_id.is_none() || label_id.index() >= self.reapply_con_sat_label_sets.len() {
+                continue;
+            }
+            let reference = node.get_saturation_concept_reference_linking();
+            let root = if reference.is_some() && !node.has_copy_individual_node() {
+                let root_concept = self
+                    .extended_con_ref_linking_data(reference)
+                    .get_saturation_concept();
+                if root_concept.is_some() {
+                    root_nodes += 1;
+                    Some(onto.concept(root_concept).get_concept_tag() as u64)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            let label = self.reapply_con_sat_label_sets.get(label_id);
+            seen.clear();
+            let mut items: Vec<(u64, bool)> = Vec::new();
+            {
+                let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
+                    if !seen.insert(tag) {
+                        return;
+                    }
+                    if data.con_sat_des.is_none()
+                        || data.con_sat_des.index() >= self.con_sat_descs.len()
+                    {
+                        return;
+                    }
+                    let descriptor = self.con_sat_descs.get(data.con_sat_des);
+                    if descriptor.concept.is_none() {
+                        return;
+                    }
+                    items.push((descriptor.concept.raw as u64, descriptor.negated));
+                };
+                // main entries shadow inherited ones; layers are visited newest first
+                for (&tag, &data) in &label.concept_des_dep_hash {
+                    visit(tag, data);
+                }
+                if label.has_additional_concept_des_dep_hash {
+                    for (&tag, &data) in label.additional_concept_des_dep_hash.iter() {
+                        visit(tag, data);
+                    }
+                }
+            }
+            for (tag, data) in self.sat_label_lane_hash_entries(label_id) {
+                if seen.contains(&tag) {
+                    // also counted from the hash: would be a defect
+                    lane_count += 1 << 40;
+                }
+                let descriptor = self.con_sat_descs.get(data.con_sat_des);
+                items.push((descriptor.concept.raw as u64, false));
+            }
+            for (concept, negated) in items {
+                let family = matches!(
+                    onto.concept(ConceptId::new(concept as Cint64)).get_operator_code(),
+                    11 | 12
+                ) && !negated;
+                if family {
+                    lane_count += 1;
+                } else {
+                    real_count += 1;
+                }
+                let entry = mix(concept).rotate_left(29) ^ mix(u64::from(negated)).rotate_left(47);
+                let item = mix(index as u64) ^ entry;
+                all_xor ^= item;
+                all_sum = all_sum.wrapping_add(item);
+                all_count += 1;
+                if let Some(root) = root {
+                    let item = mix(root ^ 0x5bd1e995) ^ entry;
+                    root_xor ^= mix(item);
+                    root_sum = root_sum.wrapping_add(mix(item));
+                    root_count += 1;
+                }
+            }
+        }
+        format!(
+            "nodes={} entries={} other-entries={} family-entries={} all={:016x}/{:016x} root-nodes={} root-entries={} root={:016x}/{:016x}",
+            self.sat_nodes.len(),
+            all_count,
+            real_count,
+            lane_count,
+            all_xor,
+            all_sum,
+            root_nodes,
+            root_count,
+            root_xor,
+            root_sum,
+        )
+    }
+
+    /// Diagnostic counters of the lane.
+    pub fn w6_lane_report(&self) -> String {
+        format!(
+            "mode={} inserts={} set-nodes-live={} set-nodes-created={} collections={} set-bytes={} hash-seen={}",
+            self.sat_lane.mode,
+            self.sat_lane.inserts,
+            self.sat_lane.sets.live_nodes(),
+            self.sat_lane.sets.created,
+            self.sat_lane.sets.collections,
+            self.sat_lane.sets.storage_bytes(),
+            self.sat_lane.any_hash_seen,
+        )
     }
 
     /// Collects all `CBackwardSaturationPropagationLink::getSourceIndividual`

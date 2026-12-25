@@ -3128,9 +3128,7 @@ mod tests {
         let operand_tag = ctx.ontology_arenas().concept(operand).get_concept_tag();
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(source_label)
-            .get_concept_saturation_descriptor_by_tag(
-                operand_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(source_label, operand_tag,
                 &mut added_descriptor,
                 &mut imp_reapply,
             ));

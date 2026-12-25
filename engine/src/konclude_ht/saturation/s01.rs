@@ -595,6 +595,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // tripped valve can leave CRITICAL concepts queued but never tested, so no
         // per-node flag is trustworthy — the caller must discard the whole pass.
         let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
+        if self.w6_mode != 0 && calc_alg_context.process_context().sat_lane.mode == 0 {
+            if let Some(family) = super::super::process::context::ProcessContext::sat_lane_family(
+                calc_alg_context.ontology_arenas(),
+            ) {
+                calc_alg_context
+                    .process_context_mut()
+                    .sat_lane_init(&family, self.w6_mode);
+            }
+        }
         let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());
         self.track_critical_concepts = self.or_lookahead
             || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some()
@@ -716,6 +725,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     this.added_else_concepts,
                 );
                 this.w4_report(stage, ctx);
+                this.w6_report(stage, ctx);
                 if this.diagnostic_counters_enabled {
                     eprintln!(
                         "BRIDGE-SATURATION-COUNTERS: concept-adds={} concept-new={} all-rule={} all-back-prop={} successor-create={} direct-status={} indirect-status={} successor-nominal={} max-cardinality={} max-label={}",
@@ -1037,6 +1047,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     // concept queue; checking only between nodes lets
                                     // one item overrun the whole saturation budget.
                                     rss_check_applications += 1;
+                                    if (rss_check_applications & 65_535) == 0 {
+                                        self.w6_between_rules(calc_alg_context);
+                                    }
                                     if (rss_check_applications & 255) == 0
                                         && !in_budget!()
                                     {
@@ -1414,6 +1427,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
 
         self.w4_report("fixpoint", calc_alg_context);
+        self.w6_report("fixpoint", calc_alg_context);
         self.complete_saturated_individual_nodes(calc_alg_context); // 438
         // Diagnostic only (`KM_SAT_COUNTERS` with `KM_BRIDGE_PROGRESS`): the
         // same counter lines as an aborted pass, labelled `stage=completed`,
@@ -1475,6 +1489,47 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             );
         }
         !concept_nodes.is_empty() || !successor_nodes.is_empty()
+    }
+
+    /// w6: housekeeping between two rule applications. Releases unreferenced
+    /// automaton sets once they outnumber the referenced ones, and prints
+    /// the fingerprint checkpoints (`KM_SAT_W6_FP`).
+    pub(super) fn w6_between_rules(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if self.w6_fp_interval > 0 && self.w6_rules >= self.w6_fp_next {
+            while self.w6_fp_next <= self.w6_rules {
+                self.w6_fp_next += self.w6_fp_interval;
+            }
+            self.w6_report("checkpoint", calc_alg_context);
+        }
+        let lane = &calc_alg_context.process_context().sat_lane;
+        if lane.mode != 0
+            && lane.sets.live_nodes() > 2 * lane.live_after_collection + (1 << 22)
+        {
+            calc_alg_context
+                .process_context_mut()
+                .sat_lane_collect_garbage();
+        }
+    }
+
+    /// Diagnostic only (`KM_SAT_W6_FP`).
+    pub(super) fn w6_report(&self, stage: &str, calc_alg_context: &CalculationAlgorithmContextBase) {
+        if self.w6_fp_interval == 0 {
+            return;
+        }
+        let pc = calc_alg_context.process_context();
+        eprintln!(
+            "BRIDGE-SATURATION-W6: stage={} rules={} {} {} descriptors={} reapply-descriptors={} rss-kib={}",
+            stage,
+            self.w6_rules,
+            pc.w6_label_fingerprint(calc_alg_context.ontology_arenas()),
+            pc.w6_lane_report(),
+            pc.con_sat_desc_count(),
+            pc.backward_sat_prop_reapply_desc_count(),
+            crate::mem::current_rss_kib().unwrap_or(0),
+        );
     }
 
     /// Diagnostic only (`KM_SAT_W4_CENSUS`).

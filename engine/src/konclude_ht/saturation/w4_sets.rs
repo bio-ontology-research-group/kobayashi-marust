@@ -34,10 +34,17 @@ pub struct StateSets {
     inner_index: FxHashMap<(SetRef, SetRef), u32>,
     union_memo: FxHashMap<(SetRef, SetRef), SetRef>,
     image_memo: FxHashMap<(SetRef, u32), SetRef>,
+    difference_memo: FxHashMap<(SetRef, SetRef), SetRef>,
     size_memo: FxHashMap<SetRef, u64>,
     pub union_calls: u64,
     pub image_calls: u64,
     pub image_leaf_misses: u64,
+    /// Slots released by `collect_garbage`, reused before the vectors grow.
+    leaf_free: Vec<u32>,
+    inner_free: Vec<u32>,
+    /// Leaf and inner nodes ever created (not reduced by collection).
+    pub created: u64,
+    pub collections: u64,
 }
 
 #[inline]
@@ -67,11 +74,18 @@ impl StateSets {
         if word == 0 {
             return EMPTY;
         }
-        let next = self.leaves.len() as u32;
-        let index = *self.leaf_index.entry((block, word)).or_insert(next);
-        if index == next {
-            self.leaves.push((block, word));
+        if let Some(&index) = self.leaf_index.get(&(block, word)) {
+            return (index << 1) + 2;
         }
+        self.created += 1;
+        let index = if let Some(index) = self.leaf_free.pop() {
+            self.leaves[index as usize] = (block, word);
+            index
+        } else {
+            self.leaves.push((block, word));
+            (self.leaves.len() - 1) as u32
+        };
+        self.leaf_index.insert((block, word), index);
         (index << 1) + 2
     }
 
@@ -99,13 +113,246 @@ impl StateSets {
         if right == EMPTY {
             return left;
         }
-        let next = self.inner.len() as u32;
-        let index = *self.inner_index.entry((left, right)).or_insert(next);
-        if index == next {
-            let key = self.key(left);
-            self.inner.push(Inner { key, bit, left, right });
+        if let Some(&index) = self.inner_index.get(&(left, right)) {
+            return (index << 1) + 3;
         }
+        self.created += 1;
+        let key = self.key(left);
+        let node = Inner { key, bit, left, right };
+        let index = if let Some(index) = self.inner_free.pop() {
+            self.inner[index as usize] = node;
+            index
+        } else {
+            self.inner.push(node);
+            (self.inner.len() - 1) as u32
+        };
+        self.inner_index.insert((left, right), index);
         (index << 1) + 3
+    }
+
+    /// Live leaf and inner nodes (slots in use).
+    pub fn live_nodes(&self) -> usize {
+        self.leaves.len() - self.leaf_free.len() + self.inner.len() - self.inner_free.len()
+    }
+
+    /// Bytes held by the node vectors and their indexes (estimate).
+    pub fn storage_bytes(&self) -> usize {
+        self.leaves.capacity() * 16
+            + self.inner.capacity() * 16
+            + self.leaf_index.capacity() * 21
+            + self.inner_index.capacity() * 13
+            + self.union_memo.capacity() * 13
+            + self.image_memo.capacity() * 13
+            + self.difference_memo.capacity() * 13
+    }
+
+    /// `set` with `id` added. Not memoised: one path of the trie is rebuilt.
+    pub fn insert(&mut self, set: SetRef, id: u32) -> SetRef {
+        self.insert_word(set, id >> 6, 1u64 << (id & 63))
+    }
+
+    fn insert_word(&mut self, set: SetRef, block: u32, word: u64) -> SetRef {
+        if set == EMPTY {
+            return self.leaf(block, word);
+        }
+        if is_leaf(set) {
+            let (set_block, set_word) = self.leaf_data(set);
+            if set_block == block {
+                if set_word & word == word {
+                    return set;
+                }
+                return self.leaf(block, set_word | word);
+            }
+            let added = self.leaf(block, word);
+            return self.join(set, added);
+        }
+        let node = self.inner_data(set);
+        if (block ^ node.key) >> node.bit >> 1 != 0 {
+            let added = self.leaf(block, word);
+            return self.join(set, added);
+        }
+        if (block >> node.bit) & 1 == 0 {
+            let left = self.insert_word(node.left, block, word);
+            if left == node.left {
+                set
+            } else {
+                self.make(node.bit, left, node.right)
+            }
+        } else {
+            let right = self.insert_word(node.right, block, word);
+            if right == node.right {
+                set
+            } else {
+                self.make(node.bit, node.left, right)
+            }
+        }
+    }
+
+    pub fn contains(&self, mut set: SetRef, id: u32) -> bool {
+        let block = id >> 6;
+        loop {
+            if set == EMPTY {
+                return false;
+            }
+            if is_leaf(set) {
+                let (set_block, set_word) = self.leaf_data(set);
+                return set_block == block && (set_word >> (id & 63)) & 1 == 1;
+            }
+            let node = self.inner_data(set);
+            if (block ^ node.key) >> node.bit >> 1 != 0 {
+                return false;
+            }
+            set = if (block >> node.bit) & 1 == 0 {
+                node.left
+            } else {
+                node.right
+            };
+        }
+    }
+
+    /// Members of `a` that are not in `b`. Memoised per pair of subtrees.
+    pub fn difference(&mut self, a: SetRef, b: SetRef) -> SetRef {
+        if a == EMPTY || a == b {
+            return EMPTY;
+        }
+        if b == EMPTY {
+            return a;
+        }
+        if let Some(&found) = self.difference_memo.get(&(a, b)) {
+            return found;
+        }
+        let result = if is_leaf(a) {
+            let (block, word) = self.leaf_data(a);
+            let other = self.block_word(b, block);
+            self.leaf(block, word & !other)
+        } else {
+            let node_a = self.inner_data(a);
+            if is_leaf(b) {
+                let (block, _) = self.leaf_data(b);
+                if (block ^ node_a.key) >> node_a.bit >> 1 != 0 {
+                    a
+                } else if (block >> node_a.bit) & 1 == 0 {
+                    let left = self.difference(node_a.left, b);
+                    self.make(node_a.bit, left, node_a.right)
+                } else {
+                    let right = self.difference(node_a.right, b);
+                    self.make(node_a.bit, node_a.left, right)
+                }
+            } else {
+                let node_b = self.inner_data(b);
+                if node_a.bit == node_b.bit {
+                    if (node_a.key ^ node_b.key) >> node_a.bit >> 1 != 0 {
+                        a
+                    } else {
+                        let left = self.difference(node_a.left, node_b.left);
+                        let right = self.difference(node_a.right, node_b.right);
+                        self.make(node_a.bit, left, right)
+                    }
+                } else if node_a.bit > node_b.bit {
+                    // `b` lies below one child of `a`, or beside it.
+                    if (node_b.key ^ node_a.key) >> node_a.bit >> 1 != 0 {
+                        a
+                    } else if (node_b.key >> node_a.bit) & 1 == 0 {
+                        let left = self.difference(node_a.left, b);
+                        self.make(node_a.bit, left, node_a.right)
+                    } else {
+                        let right = self.difference(node_a.right, b);
+                        self.make(node_a.bit, node_a.left, right)
+                    }
+                } else {
+                    // `a` lies below one child of `b`, or beside it.
+                    if (node_a.key ^ node_b.key) >> node_b.bit >> 1 != 0 {
+                        a
+                    } else if (node_a.key >> node_b.bit) & 1 == 0 {
+                        self.difference(a, node_b.left)
+                    } else {
+                        self.difference(a, node_b.right)
+                    }
+                }
+            }
+        };
+        self.difference_memo.insert((a, b), result);
+        result
+    }
+
+    /// The 64-bit word of `block` in `set` (0 when the block is absent).
+    fn block_word(&self, mut set: SetRef, block: u32) -> u64 {
+        loop {
+            if set == EMPTY {
+                return 0;
+            }
+            if is_leaf(set) {
+                let (set_block, set_word) = self.leaf_data(set);
+                return if set_block == block { set_word } else { 0 };
+            }
+            let node = self.inner_data(set);
+            if (block ^ node.key) >> node.bit >> 1 != 0 {
+                return 0;
+            }
+            set = if (block >> node.bit) & 1 == 0 {
+                node.left
+            } else {
+                node.right
+            };
+        }
+    }
+
+    pub fn is_subset(&mut self, a: SetRef, b: SetRef) -> bool {
+        self.difference(a, b) == EMPTY
+    }
+
+    /// Releases every node that no root reaches and forgets all memoised
+    /// results. References held outside `roots` are invalid afterwards.
+    pub fn collect_garbage(&mut self, roots: &mut dyn Iterator<Item = SetRef>) {
+        let mut leaf_live = vec![false; self.leaves.len()];
+        let mut inner_live = vec![false; self.inner.len()];
+        let mut stack: Vec<SetRef> = Vec::new();
+        for root in roots {
+            stack.push(root);
+            while let Some(reference) = stack.pop() {
+                if reference == EMPTY {
+                    continue;
+                }
+                if is_leaf(reference) {
+                    leaf_live[((reference - 2) >> 1) as usize] = true;
+                } else {
+                    let index = ((reference - 3) >> 1) as usize;
+                    if !inner_live[index] {
+                        inner_live[index] = true;
+                        let node = self.inner[index];
+                        stack.push(node.left);
+                        stack.push(node.right);
+                    }
+                }
+            }
+        }
+        for (index, live) in leaf_live.iter().enumerate() {
+            let (block, word) = self.leaves[index];
+            if !*live && word != 0 {
+                self.leaf_index.remove(&(block, word));
+                self.leaves[index] = (0, 0);
+                self.leaf_free.push(index as u32);
+            }
+        }
+        for (index, live) in inner_live.iter().enumerate() {
+            let node = self.inner[index];
+            if !*live && node.left != EMPTY {
+                self.inner_index.remove(&(node.left, node.right));
+                self.inner[index] = Inner { key: 0, bit: 0, left: EMPTY, right: EMPTY };
+                self.inner_free.push(index as u32);
+            }
+        }
+        self.union_memo = FxHashMap::default();
+        self.image_memo = FxHashMap::default();
+        self.difference_memo = FxHashMap::default();
+        self.size_memo = FxHashMap::default();
+        if self.leaf_index.capacity() > 4 * self.leaf_index.len() + 1024 {
+            self.leaf_index.shrink_to_fit();
+        }
+        if self.inner_index.capacity() > 4 * self.inner_index.len() + 1024 {
+            self.inner_index.shrink_to_fit();
+        }
+        self.collections += 1;
     }
 
     /// Two subtrees whose block numbers share no common node.
@@ -373,5 +620,72 @@ mod tests {
             // memoised second call
             assert_eq!(sets.image(set, label, &mut table), got);
         }
+    }
+    #[test]
+    fn w4_sets_insert_contains_difference_agree_with_sets() {
+        let mut sets = StateSets::new();
+        let mut state = 0x3c6ef372fe94f82bu64;
+        for round in 0..2_000 {
+            let range = if round % 3 == 0 { 300 } else { 200_000 };
+            let model_a = random_set(&mut state, 70, range);
+            let model_b = random_set(&mut state, 70, range);
+            let direct = sets.from_ids(&mut model_a.iter().copied().collect());
+            let mut built = EMPTY;
+            for &id in model_a.iter().rev() {
+                let before = built;
+                built = sets.insert(built, id);
+                assert_ne!(built, before);
+                assert_eq!(sets.insert(built, id), built);
+            }
+            assert_eq!(built, direct);
+            for probe in 0..40u64 {
+                let id = (next(&mut state) % range) as u32;
+                assert_eq!(sets.contains(direct, id), model_a.contains(&id), "{probe}");
+            }
+            for &id in &model_a {
+                assert!(sets.contains(direct, id));
+            }
+            let b = sets.from_ids(&mut model_b.iter().copied().collect());
+            let expected: BTreeSet<u32> = model_a.difference(&model_b).copied().collect();
+            let expected_ref = sets.from_ids(&mut expected.iter().copied().collect());
+            assert_eq!(sets.difference(direct, b), expected_ref);
+            let both = sets.union(direct, b);
+            assert_eq!(sets.difference(both, b), expected_ref);
+            assert!(sets.is_subset(expected_ref, direct));
+            assert_eq!(sets.is_subset(direct, b), model_a.is_subset(&model_b));
+        }
+    }
+
+    #[test]
+    fn w4_sets_collect_garbage_keeps_roots_and_reuses_slots() {
+        let mut sets = StateSets::new();
+        let mut state = 0xbb67ae8584caa73bu64;
+        let mut kept: Vec<(SetRef, BTreeSet<u32>)> = Vec::new();
+        for round in 0..6 {
+            for _ in 0..300 {
+                let model = random_set(&mut state, 50, 20_000);
+                let set = sets.from_ids(&mut model.iter().copied().collect());
+                if next(&mut state) % 4 == 0 {
+                    kept.push((set, model));
+                }
+            }
+            let before = sets.live_nodes();
+            sets.collect_garbage(&mut kept.iter().map(|item| item.0));
+            assert!(sets.live_nodes() <= before, "round {round}");
+            for (set, model) in &kept {
+                assert_eq!(members(&sets, *set), model.iter().copied().collect::<Vec<_>>());
+                // hash-consing still finds the kept nodes
+                assert_eq!(sets.from_ids(&mut model.iter().copied().collect()), *set);
+            }
+            let a = kept[0].0;
+            let b = kept[kept.len() - 1].0;
+            let expected: BTreeSet<u32> = kept[0].1.union(&kept[kept.len() - 1].1).copied().collect();
+            let union = sets.union(a, b);
+            assert_eq!(members(&sets, union), expected.iter().copied().collect::<Vec<_>>());
+        }
+        let live = sets.live_nodes();
+        sets.collect_garbage(&mut std::iter::empty());
+        assert_eq!(sets.live_nodes(), 0);
+        assert!(live > 0);
     }
 }

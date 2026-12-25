@@ -1420,8 +1420,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let tag = arenas.concept(concept).get_concept_tag();
             let mut con_sat_des = Id::NONE;
             let mut imp_reapply = Id::NONE;
-            pc.reapply_con_sat_label_set(sat_label)
-                .get_concept_saturation_descriptor_by_tag(tag, &mut con_sat_des, &mut imp_reapply)
+            pc.sat_label_get_concept_saturation_descriptor_by_tag(sat_label, tag, &mut con_sat_des, &mut imp_reapply)
                 && con_sat_des.is_some()
                 && pc.con_sat_desc(con_sat_des).get_negation() == negated
         };
@@ -1613,9 +1612,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         let mut con_sat_des = Id::NONE;
                         let mut imp_reapply = Id::NONE;
                         let present = pc
-                            .reapply_con_sat_label_set(sat_con_set)
-                            .get_concept_saturation_descriptor_by_tag(
-                                con_tag,
+                            .sat_label_get_concept_saturation_descriptor_by_tag(sat_con_set, con_tag,
                                 &mut con_sat_des,
                                 &mut imp_reapply,
                             )

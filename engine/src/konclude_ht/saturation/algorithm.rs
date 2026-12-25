@@ -255,6 +255,16 @@ pub struct SaturationTaskHandleAlgorithm {
     pub diagnostic_all_back_prop_count: Cint64,
     pub diagnostic_successor_create_count: Cint64,
     pub diagnostic_max_label_count: Cint64,
+    // --- w6: automaton lane (see `ProcessContext::sat_lane_init`) ---
+    /// `KM_SAT_W6`: 0 off, 1 shared storage of the automaton part of labels,
+    /// 2 whole sets move along role edges.
+    pub w6_mode: u8,
+    /// Rule applications of this algorithm object (all operators).
+    pub w6_rules: u64,
+    /// `KM_SAT_W6_FP=<n>`: print the logical label fingerprint every n rule
+    /// applications and at the fixpoint (0 = never).
+    pub w6_fp_interval: u64,
+    pub w6_fp_next: u64,
     // --- w4: role-chain automaton state propagation (opt-in, see s06) ---
     /// `KM_SAT_W4_BOUNCE`: add the there-and-back image of pushed universal
     /// operands to the pushing node before its successors are resolved.
@@ -527,6 +537,19 @@ impl SaturationTaskHandleAlgorithm {
             diagnostic_all_back_prop_count: 0,
             diagnostic_successor_create_count: 0,
             diagnostic_max_label_count: 0,
+            w6_mode: std::env::var("KM_SAT_W6")
+                .ok()
+                .and_then(|value| value.parse::<u8>().ok())
+                .unwrap_or(0),
+            w6_rules: 0,
+            w6_fp_interval: std::env::var("KM_SAT_W6_FP")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(0),
+            w6_fp_next: std::env::var("KM_SAT_W6_FP")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(0),
             w4_bounce: std::env::var_os("KM_SAT_W4_BOUNCE").is_some(),
             w4_census: std::env::var_os("KM_SAT_W4_CENSUS").is_some(),
             w4_bounce_memo: Default::default(),

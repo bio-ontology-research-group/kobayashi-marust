@@ -4195,6 +4195,11 @@ pub struct ReapplyConceptSaturationLabelSet {
     pub modified_update_linker: SaturationModifiedProcessUpdateLinkerId,
     /// `mProcessContext` (opaque per-test owner handle).
     pub process_context: Cint64,
+    /// w6: the positive role-chain automaton concepts of this label, as a
+    /// reference into `ProcessContext::sat_lane.sets` (0 = none). They have no
+    /// entry in the hashes and no descriptor in the chain; read the label
+    /// through the `ProcessContext::sat_label_*` functions.
+    pub lane_set: u32,
 }
 
 impl ReapplyConceptSaturationLabelSet {
@@ -4214,6 +4219,7 @@ impl ReapplyConceptSaturationLabelSet {
             totel_count: 0,
             modified_update_linker: SaturationModifiedProcessUpdateLinkerId::NONE,
             process_context,
+            lane_set: 0,
         }
     }
     /// Port of `initReapplyConceptSaturationLabelSet` (reset the per-test state).
@@ -4227,6 +4233,7 @@ impl ReapplyConceptSaturationLabelSet {
         self.concept_count = 0;
         self.totel_count = 0;
         self.modified_update_linker = SaturationModifiedProcessUpdateLinkerId::NONE;
+        self.lane_set = 0;
         self
     }
     /// Port of `getConceptCount` (`return mConceptCount`).
@@ -4279,14 +4286,30 @@ impl ReapplyConceptSaturationLabelSet {
     }
     /// Port of `containsConceptOrReapllyQueue(conTag)` — concept present in either
     /// hash (C++ spelling of "Reapply" preserved).
-    pub fn contains_concept_or_reaplly_queue(&self, con_tag: Cint64) -> bool {
+    /// Hash part only: callers use `ProcessContext::sat_label_contains_concept_or_reaplly_queue`.
+    pub fn contains_concept_or_reaplly_queue_in_hash(&self, con_tag: Cint64) -> bool {
         self.concept_des_dep_hash.contains_key(&con_tag)
             || (self.has_additional_concept_des_dep_hash
                 && self.additional_concept_des_dep_hash.contains_key(&con_tag))
     }
 
+    /// The implication re-apply chain waiting for `con_tag` (hash part).
+    pub fn implication_reapply_head_in_hash(
+        &self,
+        con_tag: Cint64,
+    ) -> ImplicationReapplyConceptSaturationDescriptorId {
+        let mut data = self.concept_des_dep_hash.get(&con_tag);
+        if data.is_none() && self.has_additional_concept_des_dep_hash {
+            data = self.additional_concept_des_dep_hash.get(&con_tag);
+        }
+        data.map(|data| data.imp_reapply_con_sat_des)
+            .unwrap_or(ImplicationReapplyConceptSaturationDescriptorId::NONE)
+    }
+
     /// Port of `getConceptSaturationDescriptor(cint64, ...)`.
-    pub fn get_concept_saturation_descriptor_by_tag(
+    /// Hash part only: callers use
+    /// `ProcessContext::sat_label_get_concept_saturation_descriptor_by_tag`.
+    pub fn get_concept_saturation_descriptor_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         con_sat_des: &mut ConceptSaturationDescriptorId,
@@ -4316,7 +4339,9 @@ impl ReapplyConceptSaturationLabelSet {
     /// Unlike `getConceptSaturationDescriptor`, this returns whether the concept
     /// tag has an entry at all, including an implication-reapply entry whose
     /// direct concept descriptor is null.
-    pub fn get_concept_descriptor_and_reapply_queue_by_tag(
+    /// Hash part only: callers use
+    /// `ProcessContext::sat_label_get_concept_descriptor_and_reapply_queue_by_tag`.
+    pub fn get_concept_descriptor_and_reapply_queue_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         con_sat_des: &mut ConceptSaturationDescriptorId,
@@ -4338,7 +4363,8 @@ impl ReapplyConceptSaturationLabelSet {
     }
 
     /// Port of `hasConcept(cint64, bool)`.
-    pub fn has_concept_by_tag(
+    /// Hash part only: callers use `ProcessContext::sat_label_has_concept_by_tag`.
+    pub fn has_concept_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         negated: bool,
@@ -4346,7 +4372,7 @@ impl ReapplyConceptSaturationLabelSet {
     ) -> bool {
         let mut con_sat_des = ConceptSaturationDescriptorId::NONE;
         let mut imp_reapply = ImplicationReapplyConceptSaturationDescriptorId::NONE;
-        if !self.get_concept_saturation_descriptor_by_tag(
+        if !self.get_concept_saturation_descriptor_by_tag_in_hash(
             con_tag,
             &mut con_sat_des,
             &mut imp_reapply,
@@ -4359,11 +4385,22 @@ impl ReapplyConceptSaturationLabelSet {
     }
 
     /// Port of `getIterator(bool iterateConSatDes, bool iterateReapplies)`.
-    pub fn get_iterator(
+    /// Hash part only: callers use `ProcessContext::sat_label_get_iterator`.
+    pub fn get_iterator_in_hash(
         &self,
         iterate_con_sat_des: bool,
         iterate_reapplies: bool,
     ) -> ReapplyConceptSaturationLabelSetIterator {
+        ReapplyConceptSaturationLabelSetIterator::new(
+            self.iterator_entries_in_hash(),
+            iterate_con_sat_des,
+            iterate_reapplies,
+        )
+    }
+
+    /// The logical hash entries (main entries shadow inherited ones), sorted
+    /// by tag.
+    pub fn iterator_entries_in_hash(&self) -> Vec<ReapplyConceptSaturationLabelSetIteratorEntry> {
         let mut entries: Vec<_> = self
             .concept_des_dep_hash
             .iter()
@@ -4390,11 +4427,7 @@ impl ReapplyConceptSaturationLabelSet {
             ));
         }
         entries.sort_by_key(|entry| entry.key);
-        ReapplyConceptSaturationLabelSetIterator::new(
-            entries,
-            iterate_con_sat_des,
-            iterate_reapplies,
-        )
+        entries
     }
 
     // W4.5-DEFER[api]: the remaining polarity-sensitive iterator/flag lookups

@@ -1556,7 +1556,7 @@ mod tests {
             ConceptSaturationDescriptorId::new(59)
         );
 
-        let mut iterator = source_after.get_iterator(true, true);
+        let mut iterator = source_after.get_iterator_in_hash(true, true);
         let mut tags = Vec::new();
         while iterator.has_next() {
             tags.push(iterator.get_data_tag());

@@ -4044,8 +4044,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                 && sat_con_set.index() < process_context.reapply_con_sat_label_set_count()
             {
                 let mut sat_con_set_it = process_context
-                    .reapply_con_sat_label_set(sat_con_set)
-                    .get_iterator(true, true);
+                    .sat_label_get_iterator(sat_con_set, true, true);
                 while sat_con_set_it.has_next() {
                     let data_tag = sat_con_set_it.get_data_tag();
                     let con_sat_des = sat_con_set_it.get_concept_saturation_descriptor();
@@ -5745,8 +5744,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         }
 
         let mut sat_con_set_it = process_context
-            .reapply_con_sat_label_set(saturated_con_set)
-            .get_iterator(true, true);
+            .sat_label_get_iterator(saturated_con_set, true, true);
         while sat_con_set_it.has_next() && !merged_concepts_clashed {
             let data_tag = sat_con_set_it.get_data_tag();
             let sat_con_des = sat_con_set_it.get_concept_saturation_descriptor();

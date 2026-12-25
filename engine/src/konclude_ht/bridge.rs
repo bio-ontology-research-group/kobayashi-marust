@@ -21122,9 +21122,7 @@ fn extract_saturation_outcome(
             let mut imp_reapply =
                 super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
             ctx.process_context()
-                .reapply_con_sat_label_set(label)
-                .get_concept_saturation_descriptor_by_tag(
-                    marker_tag,
+                .sat_label_get_concept_saturation_descriptor_by_tag(label, marker_tag,
                     &mut con_sat_des,
                     &mut imp_reapply,
                 )

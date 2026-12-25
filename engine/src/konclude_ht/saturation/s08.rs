@@ -4336,8 +4336,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
             let mut subset_iterator = calc_alg_context
                 .process_context()
-                .reapply_con_sat_label_set(subset_con_set)
-                .get_iterator(true, false);
+                .sat_label_get_iterator(subset_con_set, true, false);
             while subset_iterator.has_next() {
                 let con_des = subset_iterator.get_concept_saturation_descriptor();
                 if con_des.is_some() {
@@ -5113,9 +5112,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut imp_reapply_con_sat_des = ImplicationReapplyConceptSaturationDescriptorId::NONE;
         let contained = calc_alg_context
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                con_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, con_tag,
                 &mut con_sat_des,
                 &mut imp_reapply_con_sat_des,
             );
@@ -6215,8 +6212,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
 
         let mut merging_iterator = calc_alg_context
             .process_context()
-            .reapply_con_sat_label_set(merging_con_set)
-            .get_iterator(true, false);
+            .sat_label_get_iterator(merging_con_set, true, false);
         while merging_iterator.has_next() {
             let con_des = merging_iterator.get_concept_saturation_descriptor();
             if con_des.is_some() {
@@ -6237,9 +6233,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     ImplicationReapplyConceptSaturationDescriptorId::NONE;
                 let contained = calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(prop_test_con_set)
-                    .get_concept_descriptor_and_reapply_queue_by_tag(
-                        con_tag,
+                    .sat_label_get_concept_descriptor_and_reapply_queue_by_tag(prop_test_con_set, con_tag,
                         &mut prop_test_con_des,
                         &mut prop_test_imp_reap_des,
                     );
@@ -6367,8 +6361,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     if pred_con_set.is_some() {
                         let mut pred_iterator = calc_alg_context
                             .process_context()
-                            .reapply_con_sat_label_set(pred_con_set)
-                            .get_iterator(true, false);
+                            .sat_label_get_iterator(pred_con_set, true, false);
                         while pred_iterator.has_next() {
                             let pred_con_des = pred_iterator.get_concept_saturation_descriptor();
                             if pred_con_des.is_some() {
@@ -6798,8 +6791,7 @@ mod tests {
         let forwarded_tag = ctx.ontology_arenas().concept(forwarded).get_concept_tag();
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(anc_label)
-            .get_concept_saturation_descriptor_by_tag(forwarded_tag, &mut con_des, &mut imp_des,));
+            .sat_label_get_concept_saturation_descriptor_by_tag(anc_label, forwarded_tag, &mut con_des, &mut imp_des,));
         assert!(ctx
             .process_context()
             .sat_node(succ)
