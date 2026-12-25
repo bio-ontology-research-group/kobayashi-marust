@@ -182,6 +182,10 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // `nn1313min` in saturation before completion hits the old absorption bug.
         ("KM_BRIDGE_NO_OR_CHOICE", "1"),
         ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1"),
+        // The exhaustive blocker candidate search (u20.rs) blocks a node of
+        // `sat1096min` earlier and hides the miss as well; the control
+        // restores the 2.1.2 search.
+        ("KM_HT_BLOCK_SEARCH_FIX", "0"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));

@@ -534,7 +534,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .blocking_test_data_mut(loc_block_data)
             .set_blocking_individual_node(blocker_node);
         super::block_search_stat(7, 1);
-        if blocker_node.is_none() && super::block_search_verify_enabled() {
+        let used_core_lists = calc_alg_context
+            .process_context()
+            .blocking_test_data(loc_block_data)
+            .get_last_added_core_concept_descriptor()
+            .is_some();
+        if blocker_node.is_none() && used_core_lists && super::block_search_verify_enabled() {
             self.verify_block_search_miss(blocking_test_indi, loc_block_data, true, calc_alg_context);
         }
 
