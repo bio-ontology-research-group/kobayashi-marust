@@ -1520,6 +1520,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return;
         }
         let pc = calc_alg_context.process_context();
+        if stage != "checkpoint" {
+            eprintln!(
+                "BRIDGE-SATURATION-W6-BACKPROP: stage={} {}",
+                stage,
+                pc.w6_backprop_census()
+            );
+        }
         eprintln!(
             "BRIDGE-SATURATION-W6: stage={} rules={} {} {} descriptors={} reapply-descriptors={} rss-kib={}",
             stage,

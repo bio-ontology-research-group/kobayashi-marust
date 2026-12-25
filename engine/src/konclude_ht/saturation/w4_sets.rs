@@ -35,6 +35,8 @@ pub struct StateSets {
     union_memo: FxHashMap<(SetRef, SetRef), SetRef>,
     image_memo: FxHashMap<(SetRef, u32), SetRef>,
     difference_memo: FxHashMap<(SetRef, SetRef), SetRef>,
+    /// (set, id) -> set with id added. Cleared on collection and when large.
+    insert_memo: FxHashMap<(SetRef, u32), SetRef>,
     size_memo: FxHashMap<SetRef, u64>,
     pub union_calls: u64,
     pub image_calls: u64,
@@ -144,11 +146,20 @@ impl StateSets {
             + self.union_memo.capacity() * 13
             + self.image_memo.capacity() * 13
             + self.difference_memo.capacity() * 13
+            + self.insert_memo.capacity() * 13
     }
 
     /// `set` with `id` added. Not memoised: one path of the trie is rebuilt.
     pub fn insert(&mut self, set: SetRef, id: u32) -> SetRef {
-        self.insert_word(set, id >> 6, 1u64 << (id & 63))
+        if let Some(&found) = self.insert_memo.get(&(set, id)) {
+            return found;
+        }
+        let result = self.insert_word(set, id >> 6, 1u64 << (id & 63));
+        if self.insert_memo.len() >= (1 << 23) {
+            self.insert_memo = FxHashMap::default();
+        }
+        self.insert_memo.insert((set, id), result);
+        result
     }
 
     fn insert_word(&mut self, set: SetRef, block: u32, word: u64) -> SetRef {
@@ -345,6 +356,7 @@ impl StateSets {
         self.union_memo = FxHashMap::default();
         self.image_memo = FxHashMap::default();
         self.difference_memo = FxHashMap::default();
+        self.insert_memo = FxHashMap::default();
         self.size_memo = FxHashMap::default();
         if self.leaf_index.capacity() > 4 * self.leaf_index.len() + 1024 {
             self.leaf_index.shrink_to_fit();

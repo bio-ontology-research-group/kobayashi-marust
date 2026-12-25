@@ -7220,6 +7220,36 @@ impl ProcessContext {
     }
 
     /// Diagnostic counters of the lane.
+    /// Diagnostic (`KM_SAT_W6_FP`): how many (node, role) entries of the
+    /// backward propagation hashes hold universal re-apply descriptors, split
+    /// by whether a backward link over the role exists. Chain steps count
+    /// shared tails once per hash that reaches them.
+    pub fn w6_backprop_census(&self) -> String {
+        let (mut linked_roles, mut unlinked_roles) = (0u64, 0u64);
+        let (mut linked_steps, mut unlinked_steps) = (0u64, 0u64);
+        for hash in self.role_backward_sat_prop_hashes.iter() {
+            for data in hash.role_back_prop_data_hash.values() {
+                let mut steps = 0u64;
+                let mut it = data.reapply_linker;
+                while it.is_some() {
+                    steps += 1;
+                    it = self.backward_sat_prop_reapply_desc(it).get_next();
+                }
+                if data.link_linker.is_some() {
+                    linked_roles += 1;
+                    linked_steps += steps;
+                } else {
+                    unlinked_roles += 1;
+                    unlinked_steps += steps;
+                }
+            }
+        }
+        format!(
+            "backprop-roles-linked={} reapply-steps-linked={} backprop-roles-unlinked={} reapply-steps-unlinked={}",
+            linked_roles, linked_steps, unlinked_roles, unlinked_steps
+        )
+    }
+
     pub fn w6_lane_report(&self) -> String {
         format!(
             "mode={} inserts={} set-nodes-live={} set-nodes-created={} collections={} set-bytes={} hash-seen={}",
