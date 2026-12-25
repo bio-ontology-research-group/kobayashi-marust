@@ -675,6 +675,21 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
         }
 
+        // w6 (lane mode 3): the automaton part of the extension is one more
+        // key, after the other concepts.
+        let extension_lane_set = calc_alg_context
+            .process_context()
+            .sat_successor_concept_extension_map(succ_con_ext_map)
+            .lane_set;
+        if extension_lane_set != 0 {
+            resolve_data = self.lane_resolve_extension(
+                resolve_data,
+                extension_lane_set,
+                &mut copy_indi_proc_sat_node,
+                calc_alg_context,
+            );
+        }
+
         if !calc_alg_context
             .process_context()
             .sat_indi_node_ext_resolve_data(resolve_data)
@@ -691,6 +706,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .process_context_mut()
                 .sat_node_reapply_concept_saturation_label_set(resolved_node, true);
 
+            if extension_lane_set != 0 {
+                self.lane_add_set(
+                    extension_lane_set,
+                    resolved_node,
+                    con_set,
+                    true,
+                    calc_alg_context,
+                );
+            }
             // add all concepts to individual
             for (_, con_ext_dat) in &extension_data {
                 let concept = con_ext_dat.concept;

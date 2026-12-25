@@ -2483,6 +2483,9 @@ impl SaturationSuccessorConceptExtensionMapData {
 pub struct SaturationSuccessorConceptExtensionMap {
     /// `mConceptExtensionMap`.
     pub concept_extension_map: Arc<SaturationSuccessorConceptMap>,
+    /// w6 (lane mode 3): the role-chain automaton concepts of the extension,
+    /// a reference into `ProcessContext::sat_lane.sets`.
+    pub lane_set: u32,
 }
 
 pub type SaturationSuccessorConceptMap =
@@ -2492,6 +2495,7 @@ impl Default for SaturationSuccessorConceptExtensionMap {
     fn default() -> Self {
         Self {
             concept_extension_map: Arc::new(HashMap::default()),
+            lane_set: 0,
         }
     }
 }
@@ -2504,6 +2508,7 @@ impl SaturationSuccessorConceptExtensionMap {
     /// Port of `initSuccessorConceptExtensionMap`.
     pub fn init_successor_concept_extension_map(&mut self) -> &mut Self {
         Arc::make_mut(&mut self.concept_extension_map).clear();
+        self.lane_set = 0;
         self
     }
     /// Port-facing accessor for `getSuccessorConceptExtensionMap`.
@@ -2547,7 +2552,7 @@ impl SaturationSuccessorConceptExtensionMap {
         self.concept_extension_map.iter()
     }
     pub fn is_empty(&self) -> bool {
-        self.concept_extension_map.is_empty()
+        self.concept_extension_map.is_empty() && self.lane_set == 0
     }
 }
 
@@ -2841,6 +2846,9 @@ pub struct SaturationIndividualNodeExtensionResolveHash {
     pub role_resolve_hash: SaturationRoleIdMap<SaturationIndividualNodeExtensionResolveHashData>,
     /// Neighbour-key slice (`nullptr,true`).
     pub neighbour_resolve_data: SaturationIndividualNodeExtensionResolveHashData,
+    /// w6 (lane mode 3): automaton-set-key slice.
+    pub lane_resolve_hash:
+        Option<Box<HashMap<u32, SaturationIndividualNodeExtensionResolveDataId>>>,
 }
 
 impl Default for SaturationIndividualNodeExtensionResolveHash {
@@ -2850,6 +2858,7 @@ impl Default for SaturationIndividualNodeExtensionResolveHash {
             individual_resolve_hash: HashMap::default(),
             role_resolve_hash: SaturationRoleIdMap::default(),
             neighbour_resolve_data: SaturationIndividualNodeExtensionResolveHashData::new(),
+            lane_resolve_hash: None,
         }
     }
 }
@@ -2864,6 +2873,7 @@ impl SaturationIndividualNodeExtensionResolveHash {
         self.individual_resolve_hash.clear();
         self.role_resolve_hash.clear();
         self.neighbour_resolve_data = SaturationIndividualNodeExtensionResolveHashData::new();
+        self.lane_resolve_hash = None;
         self
     }
     /// Port of `getIndividualNodeExtensionResolveHash`.
@@ -4229,6 +4239,10 @@ pub struct ReapplyConceptSaturationLabelSet {
     /// entry in the hashes and no descriptor in the chain; read the label
     /// through the `ProcessContext::sat_label_*` functions.
     pub lane_set: u32,
+    /// w6 (lane mode 3): the part of `lane_set` whose transitions have been
+    /// processed. `lane_set != lane_done` exactly while the node has the
+    /// lane marker in its concept queue.
+    pub lane_done: u32,
 }
 
 impl ReapplyConceptSaturationLabelSet {
@@ -4249,6 +4263,7 @@ impl ReapplyConceptSaturationLabelSet {
             modified_update_linker: SaturationModifiedProcessUpdateLinkerId::NONE,
             process_context,
             lane_set: 0,
+            lane_done: 0,
         }
     }
     /// Port of `initReapplyConceptSaturationLabelSet` (reset the per-test state).
@@ -4263,6 +4278,7 @@ impl ReapplyConceptSaturationLabelSet {
         self.totel_count = 0;
         self.modified_update_linker = SaturationModifiedProcessUpdateLinkerId::NONE;
         self.lane_set = 0;
+        self.lane_done = 0;
         self
     }
     /// Port of `getConceptCount` (`return mConceptCount`).

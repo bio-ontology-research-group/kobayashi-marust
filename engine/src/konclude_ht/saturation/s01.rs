@@ -601,7 +601,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             ) {
                 calc_alg_context
                     .process_context_mut()
-                    .sat_lane_init(&family, self.w6_mode);
+                    .sat_lane_init(&family, self.w6_effective_mode());
+                self.w6_init_steps(&family, calc_alg_context);
             }
         }
         let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());

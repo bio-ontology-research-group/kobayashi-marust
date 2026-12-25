@@ -627,6 +627,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
 
         // ---- 1. CCT_FORALL (cpp 3010-3037) ----
+        self.lane_test_critical_forall(indi_proc_sat_node, critical_concept_queues, calc_alg_context);
         loop {
             let (insufficient, clashed) = indirect_flags!();
             if insufficient || clashed {
@@ -1945,12 +1946,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     });
                     if !linked_stale
                         && !role_post_reopen_succ
-                        && test_set.is_some_and(|ts| {
+                        && (test_set.is_some_and(|ts| {
                             calc_alg_context
                                 .process_context()
                                 .sat_critical_ind_node_con_test_set(ts)
                                 .is_concept_tested_for_individual(concept, node)
-                        })
+                        }) || Self::lane_critical_forall_tested(node, con_des, calc_alg_context))
                     {
                         continue;
                     }

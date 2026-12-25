@@ -166,6 +166,7 @@ pub mod s09;
 pub mod s10;
 pub mod s11;
 pub mod s12;
+pub mod w6_lane; // w6: whole automaton sets move along edges (lane mode 3)
 pub mod w4_sets; // w4: hash-consed automaton-state sets (measurement prototype)
 
 // W4-RECONCILE: minimal PORT-PENDING sibling stubs (the cross-unit `self.foo(...)`

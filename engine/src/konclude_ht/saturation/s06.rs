@@ -237,7 +237,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let reapply_set = backward_prop_data.reapply_set;
         let reapply_set_updated = reapply_set != last_examined_reapply_set;
         let mut set_all_descriptors: Option<Vec<super::satellites::ConceptSaturationDescriptorId>> = None;
-        let set_new_descriptors: Vec<super::satellites::ConceptSaturationDescriptorId> = if reapply_set_updated {
+        let set_new_descriptors: Vec<super::satellites::ConceptSaturationDescriptorId> = if reapply_set_updated
+            && calc_alg_context.process_context().sat_lane.mode < 3
+        {
             calc_alg_context
                 .process_context_mut()
                 .sat_lane_new_descriptors(reapply_set, last_examined_reapply_set)
@@ -365,7 +367,21 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             continue_iterate_all_reap_con_des = false;
                         }
                     }
-                    if reapply_set != 0 {
+                    if reapply_set != 0
+                        && calc_alg_context.process_context().sat_lane.mode >= 3
+                    {
+                        let part = if iterate_full_all_con_rea_des {
+                            reapply_set
+                        } else {
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_lane
+                                .sets
+                                .difference(reapply_set, last_examined_reapply_set)
+                        };
+                        concepts_for_succ_indi_node_modified |=
+                            self.lane_extend_successor(part, all_con_succ_ext_data, calc_alg_context);
+                    } else if reapply_set != 0 {
                         let descriptors: &[super::satellites::ConceptSaturationDescriptorId] = if iterate_full_all_con_rea_des
                         {
                             &*set_all_descriptors.get_or_insert_with(|| {
@@ -2250,6 +2266,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .get(&role)
             .map_or(0, |data| data.reapply_set);
         if set == 0 {
+            return;
+        }
+        if calc_alg_context.process_context().sat_lane.mode >= 3 {
+            self.lane_add_image(set, source_indi_node, calc_alg_context);
             return;
         }
         let descriptors = calc_alg_context

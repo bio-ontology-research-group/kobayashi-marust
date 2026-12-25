@@ -353,6 +353,10 @@ pub struct CriticalSaturationConceptTypeQueues {
         [CriticalSaturationConceptQueueId; CriticalSaturationConceptQueueType::CONCEPT_TYPE_COUNT],
     /// `mQueued`.
     pub queued: bool,
+    /// w6 (lane mode 3): the role-chain transitions registered for the
+    /// critical-universal test, and those found sufficient by it.
+    pub forall_lane: u32,
+    pub forall_lane_tested: u32,
 }
 
 impl Default for CriticalSaturationConceptTypeQueues {
@@ -370,6 +374,8 @@ impl CriticalSaturationConceptTypeQueues {
             queue_vec: [CriticalSaturationConceptQueueId::NONE;
                 CriticalSaturationConceptQueueType::CONCEPT_TYPE_COUNT],
             queued: false,
+            forall_lane: 0,
+            forall_lane_tested: 0,
         }
     }
 
@@ -377,6 +383,8 @@ impl CriticalSaturationConceptTypeQueues {
     pub fn init_critical_saturation_concept_queues(&mut self, indi_node: SatNodeId) -> &mut Self {
         self.indi_node = indi_node;
         self.queued = false;
+        self.forall_lane = 0;
+        self.forall_lane_tested = 0;
         self.queue_vec = [CriticalSaturationConceptQueueId::NONE;
             CriticalSaturationConceptQueueType::CONCEPT_TYPE_COUNT];
         self
@@ -387,7 +395,8 @@ impl CriticalSaturationConceptTypeQueues {
     where
         F: FnMut(CriticalSaturationConceptQueueId) -> bool,
     {
-        self.queue_vec
+        self.forall_lane != self.forall_lane_tested
+            || self.queue_vec
             .iter()
             .copied()
             .any(|queue| queue.is_some() && queue_has_linker(queue))

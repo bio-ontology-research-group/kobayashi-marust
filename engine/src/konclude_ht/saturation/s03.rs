@@ -129,6 +129,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .con_sat_proc_linker(con_sat_pro_linker)
             .get_concept_saturation_descriptor();
+        if con_des.is_some() && con_des == calc_alg_context.process_context().sat_lane.marker {
+            self.w6_rules += 1;
+            self.lane_step(*process_indi, calc_alg_context);
+            return;
+        }
         let con_negation = calc_alg_context
             .process_context()
             .con_sat_desc(con_des)

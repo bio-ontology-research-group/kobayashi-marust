@@ -38,6 +38,8 @@ pub struct StateSets {
     /// (set, id) -> set with id added. Cleared on collection and when large.
     insert_memo: FxHashMap<(SetRef, u32), SetRef>,
     size_memo: FxHashMap<SetRef, u64>,
+    /// set -> its members split by group (see `groups`).
+    group_memo: FxHashMap<SetRef, std::sync::Arc<[(u32, SetRef)]>>,
     pub union_calls: u64,
     pub image_calls: u64,
     pub image_leaf_misses: u64,
@@ -361,6 +363,7 @@ impl StateSets {
         self.difference_memo = FxHashMap::default();
         self.insert_memo = FxHashMap::default();
         self.size_memo = FxHashMap::default();
+        self.group_memo = FxHashMap::default();
         if self.leaf_index.capacity() > 4 * self.leaf_index.len() + 1024 {
             self.leaf_index.shrink_to_fit();
         }
@@ -510,6 +513,113 @@ impl StateSets {
         };
         self.image_memo.insert((set, label), result);
         result
+    }
+
+    /// Union over the members q of `set` of `table[q]` (nothing for members
+    /// outside the table). One table per store: the memo has no table key.
+    pub fn image_of_table(&mut self, set: SetRef, table: &[SetRef]) -> SetRef {
+        if set == EMPTY {
+            return EMPTY;
+        }
+        if let Some(&found) = self.image_memo.get(&(set, u32::MAX)) {
+            return found;
+        }
+        let result = if is_leaf(set) {
+            let (block, mut word) = self.leaf_data(set);
+            let mut result = EMPTY;
+            while word != 0 {
+                let id = (block << 6) | word.trailing_zeros();
+                word &= word - 1;
+                let target = table.get(id as usize).copied().unwrap_or(EMPTY);
+                result = self.union(result, target);
+            }
+            result
+        } else {
+            let node = self.inner_data(set);
+            let left = self.image_of_table(node.left, table);
+            let right = self.image_of_table(node.right, table);
+            self.union(left, right)
+        };
+        self.image_memo.insert((set, u32::MAX), result);
+        result
+    }
+
+    /// The members q of `set` with `group_of[q] != 0`, split by that number:
+    /// `(group, subset)` in ascending group order, no empty subset. One table
+    /// per store: the memo has no table key.
+    pub fn groups(&mut self, set: SetRef, group_of: &[u32]) -> std::sync::Arc<[(u32, SetRef)]> {
+        if set == EMPTY {
+            return std::sync::Arc::from(Vec::new());
+        }
+        if let Some(found) = self.group_memo.get(&set) {
+            return std::sync::Arc::clone(found);
+        }
+        let mut result: Vec<(u32, SetRef)> = Vec::new();
+        if is_leaf(set) {
+            let (block, mut word) = self.leaf_data(set);
+            let mut words: Vec<(u32, u64)> = Vec::new();
+            while word != 0 {
+                let offset = word.trailing_zeros();
+                word &= word - 1;
+                let group = group_of
+                    .get(((block << 6) | offset) as usize)
+                    .copied()
+                    .unwrap_or(0);
+                if group == 0 {
+                    continue;
+                }
+                match words.iter_mut().find(|item| item.0 == group) {
+                    Some(item) => item.1 |= 1u64 << offset,
+                    None => words.push((group, 1u64 << offset)),
+                }
+            }
+            words.sort_unstable_by_key(|item| item.0);
+            for (group, word) in words {
+                let leaf = self.leaf(block, word);
+                result.push((group, leaf));
+            }
+        } else {
+            let node = self.inner_data(set);
+            let left = self.groups(node.left, group_of);
+            let right = self.groups(node.right, group_of);
+            let (mut i, mut j) = (0usize, 0usize);
+            while i < left.len() || j < right.len() {
+                if j >= right.len() || (i < left.len() && left[i].0 < right[j].0) {
+                    result.push(left[i]);
+                    i += 1;
+                } else if i >= left.len() || right[j].0 < left[i].0 {
+                    result.push(right[j]);
+                    j += 1;
+                } else {
+                    let both = self.make(node.bit, left[i].1, right[j].1);
+                    result.push((left[i].0, both));
+                    i += 1;
+                    j += 1;
+                }
+            }
+        }
+        let result: std::sync::Arc<[(u32, SetRef)]> = result.into();
+        self.group_memo.insert(set, std::sync::Arc::clone(&result));
+        result
+    }
+
+    /// Splits a set into its members below and from `1 << 30` on.
+    pub fn split_high(&self, set: SetRef) -> (SetRef, SetRef) {
+        const BIT: u32 = 30 - 6;
+        if set == EMPTY {
+            return (EMPTY, EMPTY);
+        }
+        if !is_leaf(set) {
+            let node = self.inner_data(set);
+            if node.bit == BIT {
+                return (node.left, node.right);
+            }
+        }
+        if (self.key(set) >> BIT) & 1 == 0 {
+            (set, EMPTY)
+        } else {
+            (EMPTY, set)
+        }
     }
 
     pub fn size(&mut self, set: SetRef) -> u64 {
@@ -668,6 +778,59 @@ mod tests {
             assert_eq!(sets.difference(both, b), expected_ref);
             assert!(sets.is_subset(expected_ref, direct));
             assert_eq!(sets.is_subset(direct, b), model_a.is_subset(&model_b));
+        }
+    }
+
+    #[test]
+    fn w6_sets_table_image_groups_and_split_agree_with_members() {
+        const HIGH: u32 = 1 << 30;
+        let mut sets = StateSets::new();
+        let mut state = 0xa54ff53a5f1d36f1u64;
+        let range = 5_000u64;
+        let mut models: Vec<BTreeSet<u32>> = Vec::new();
+        let mut table: Vec<SetRef> = Vec::new();
+        let mut group_of: Vec<u32> = Vec::new();
+        for _ in 0..range {
+            let mut model = random_set(&mut state, 4, range);
+            for _ in 0..next(&mut state) % 3 {
+                model.insert(HIGH + (next(&mut state) % 500) as u32);
+            }
+            table.push(sets.from_ids(&mut model.iter().copied().collect()));
+            models.push(model);
+            group_of.push((next(&mut state) % 7) as u32);
+        }
+        for round in 0..1_000 {
+            if round % 100 == 99 {
+                // forgets the memos; the table entries are the roots
+                sets.collect_garbage(&mut table.iter().copied());
+            }
+            let model = random_set(&mut state, 90, range);
+            let set = sets.from_ids(&mut model.iter().copied().collect());
+            let expected: BTreeSet<u32> =
+                model.iter().flat_map(|q| models[*q as usize].iter().copied()).collect();
+            let image = sets.image_of_table(set, &table);
+            assert_eq!(members(&sets, image), expected.iter().copied().collect::<Vec<_>>());
+            let (low, high) = sets.split_high(image);
+            assert_eq!(
+                members(&sets, low),
+                expected.iter().copied().filter(|id| *id < HIGH).collect::<Vec<_>>()
+            );
+            assert_eq!(
+                members(&sets, high),
+                expected.iter().copied().filter(|id| *id >= HIGH).collect::<Vec<_>>()
+            );
+            let groups = sets.groups(set, &group_of);
+            let got: Vec<(u32, Vec<u32>)> =
+                groups.iter().map(|(g, s)| (*g, members(&sets, *s))).collect();
+            let mut want: Vec<(u32, Vec<u32>)> = Vec::new();
+            for g in 1..7 {
+                let part: Vec<u32> =
+                    model.iter().copied().filter(|q| group_of[*q as usize] == g).collect();
+                if !part.is_empty() {
+                    want.push((g, part));
+                }
+            }
+            assert_eq!(got, want);
         }
     }
 

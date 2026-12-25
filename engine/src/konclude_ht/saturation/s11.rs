@@ -1757,6 +1757,29 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .ontology_arenas()
                 .concept(adding_concept)
                 .get_concept_tag();
+            if calc_alg_context.process_context().sat_lane.mode >= 3 {
+                let pc = calc_alg_context.process_context();
+                let interned = pc.sat_lane.family_desc(lane_tag);
+                if interned.is_some()
+                    && pc.con_sat_desc(interned).get_concept() == adding_concept
+                    && !(pc.sat_lane.hash_seen[lane_tag as usize]
+                        && pc
+                            .reapply_con_sat_label_set(label_set)
+                            .contains_concept_or_reaplly_queue_in_hash(lane_tag))
+                {
+                    if !pc.sat_label_lane_contains(label_set, lane_tag) {
+                        let closed = pc.sat_lane.closed[lane_tag as usize];
+                        self.lane_add_set(
+                            closed,
+                            *root_process_indi,
+                            label_set,
+                            update_copy_depended_individual,
+                            calc_alg_context,
+                        );
+                    }
+                    return;
+                }
+            } else {
             match calc_alg_context
                 .process_context_mut()
                 .sat_label_lane_insert(label_set, lane_tag, adding_concept)
@@ -1764,6 +1787,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 SatLaneInsert::Present => return,
                 SatLaneInsert::Inserted(descriptor) => lane_descriptor = descriptor,
                 SatLaneInsert::Ordinary => {}
+            }
             }
         }
         let (concept_saturation_descriptor, contained) = if lane_descriptor.is_some() {

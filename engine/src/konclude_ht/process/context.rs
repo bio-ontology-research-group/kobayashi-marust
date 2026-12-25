@@ -369,6 +369,38 @@ pub struct SatLane {
     /// Sets referenced from outside the labels (kept by garbage collection).
     pub extra_roots: Vec<u32>,
     pub live_after_collection: usize,
+    /// Mode 3 (whole sets move along edges): queue entry that stands for
+    /// "the automaton set of this node has members not yet processed".
+    pub marker: ConceptSaturationDescriptorId,
+    /// Per tag of a state: what an AND rule application on it and, again, on
+    /// every state it yields adds, with the state itself; per tag of a
+    /// transition: the transition. Ids from `SAT_LANE_OTHER` on stand for
+    /// `other_ops`.
+    pub closed: Vec<u32>,
+    /// Per tag of a transition: union of `closed` over its operands.
+    pub image_of: Vec<u32>,
+    /// Operands of family concepts that are not (positive) family concepts.
+    pub other_ops: Vec<NegLink<ConceptId>>,
+    /// Per tag of a transition: 1 + index into `groups`; 0 for a state.
+    pub group_of: Vec<u32>,
+    pub groups: Vec<SatLaneGroup>,
+    /// The tags with `hash_seen` as a set (mode 3).
+    pub hash_seen_set: u32,
+    pub steps: u64,
+}
+
+/// First set id that stands for an entry of `SatLane::other_ops`.
+pub const SAT_LANE_OTHER: u32 = 1 << 30;
+
+/// Transitions that the ALL rule treats alike: same role, same bookkeeping.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SatLaneGroup {
+    pub role: RoleId,
+    /// Data role, or propagation into the creation direction: extension
+    /// processing and the critical-universal test.
+    pub critical: bool,
+    /// Concept data without that direction on a role without role data.
+    pub unregistered: bool,
 }
 
 impl SatLane {
@@ -384,6 +416,9 @@ impl SatLane {
 
     #[inline]
     pub fn note_hash_entry(&mut self, con_tag: Cint64) {
+        if self.mode >= 3 && !self.hash_seen[con_tag as usize] {
+            self.hash_seen_set = self.sets.insert(self.hash_seen_set, con_tag as u32);
+        }
         self.hash_seen[con_tag as usize] = true;
         self.any_hash_seen = true;
     }
@@ -6729,6 +6764,7 @@ impl ProcessContext {
             )
         };
         let source_lane_set = self.reapply_con_sat_label_set(source_label_set).lane_set;
+        let source_lane_done = self.reapply_con_sat_label_set(source_label_set).lane_done;
 
         let target = self.reapply_con_sat_label_set_mut(target_label_set);
         target.concept_count = source_concept_count;
@@ -6740,6 +6776,7 @@ impl ProcessContext {
         target.concept_sat_des_linker = source_concept_sat_des_linker;
         target.last_nominal_indep_con_sat_des = source_last_nominal_indep_con_sat_des;
         target.lane_set = source_lane_set;
+        target.lane_done = source_lane_done;
         target_label_set
     }
 
@@ -6837,6 +6874,249 @@ impl ProcessContext {
         self.sat_lane.any_hash_seen = any_hash_seen;
         self.sat_lane.desc_by_tag = desc_by_tag;
         self.sat_lane.mode = mode;
+    }
+
+    /// Lane mode 3: the tables of `SatLane` that say what a state or a
+    /// transition adds. Call right after `sat_lane_init`.
+    pub fn sat_lane_init_steps(
+        &mut self,
+        onto: &super::super::model::ontology::OntologyArenas,
+        family: &[(usize, ConceptId)],
+    ) {
+        use super::super::model::concept_process::ConceptProcessDataId;
+        if self.sat_lane.mode < 3 || family.is_empty() {
+            return;
+        }
+        let size = self.sat_lane.desc_by_tag.len();
+        let mut marker = ConceptSaturationDescriptor::new();
+        marker.init_concept_saturation_descriptor(family[0].1, false);
+        self.sat_lane.marker = self.alloc_con_sat_desc(marker);
+        let lane = &mut self.sat_lane;
+        for tag in 0..size {
+            if lane.hash_seen[tag] {
+                lane.hash_seen_set = lane.sets.insert(lane.hash_seen_set, tag as u32);
+            }
+        }
+        // operand -> its set id: the tag of a positive family concept, or an
+        // id of `other_ops`
+        let mut other_id: HashMap<(ConceptId, bool), u32> = HashMap::default();
+        let mut operand_ids: Vec<Vec<u32>> = vec![Vec::new(); size];
+        let mut is_state = vec![false; size];
+        let mut group_index: HashMap<SatLaneGroup, u32> = HashMap::default();
+        lane.group_of = vec![0; size];
+        for &(tag, concept_id) in family {
+            let concept = onto.concept(concept_id);
+            for link in concept.get_operand_list() {
+                if link.target.is_none() {
+                    continue;
+                }
+                let operand = onto.concept(link.target);
+                let operand_tag = operand.get_concept_tag();
+                let code = operand.get_operator_code();
+                let in_family = !link.negated
+                    && (Self::sat_lane_and_code(code) || Self::sat_lane_all_code(code))
+                    && lane.family_desc(operand_tag).is_some();
+                let id = if in_family {
+                    operand_tag as u32
+                } else {
+                    *other_id.entry((link.target, link.negated)).or_insert_with(|| {
+                        lane.other_ops.push(*link);
+                        SAT_LANE_OTHER + (lane.other_ops.len() - 1) as u32
+                    })
+                };
+                operand_ids[tag].push(id);
+            }
+            if Self::sat_lane_and_code(concept.get_operator_code()) {
+                is_state[tag] = true;
+                continue;
+            }
+            // the classification of `apply_all_rule`
+            let role = concept.get_role();
+            let is_data_role = onto.role(role).is_data_role();
+            let has_data = concept.has_concept_data();
+            let into_creation = has_data
+                && onto
+                    .concept_process_data(ConceptProcessDataId::new(concept.get_concept_data()))
+                    .propagation_into_creation_direction;
+            let critical = is_data_role || into_creation;
+            let group = SatLaneGroup {
+                role,
+                critical,
+                unregistered: has_data && !critical && onto.role(role).get_role_data().is_none(),
+            };
+            let index = *group_index.entry(group).or_insert_with(|| {
+                lane.groups.push(group);
+                lane.groups.len() as u32
+            });
+            lane.group_of[tag] = index;
+        }
+        lane.closed = vec![0; size];
+        lane.image_of = vec![0; size];
+        for &(tag, _) in family {
+            // everything reachable through states; a state whose closure is
+            // known contributes it without being walked
+            let mut seen: HashSet<u32> = HashSet::default();
+            let mut stack = vec![tag as u32];
+            let mut known = 0u32;
+            while let Some(id) = stack.pop() {
+                if !seen.insert(id) || id >= SAT_LANE_OTHER || !is_state[id as usize] {
+                    continue;
+                }
+                if lane.closed[id as usize] != 0 {
+                    known = lane.sets.union(known, lane.closed[id as usize]);
+                    continue;
+                }
+                stack.extend(operand_ids[id as usize].iter().copied());
+            }
+            let mut ids: Vec<u32> = seen.into_iter().collect();
+            let walked = lane.sets.from_ids(&mut ids);
+            lane.closed[tag] = lane.sets.union(known, walked);
+        }
+        for &(tag, _) in family {
+            if is_state[tag] {
+                continue;
+            }
+            let mut image = 0u32;
+            for &id in &operand_ids[tag] {
+                let part = if id >= SAT_LANE_OTHER {
+                    lane.sets.insert(0, id)
+                } else {
+                    lane.closed[id as usize]
+                };
+                image = lane.sets.union(image, part);
+            }
+            lane.image_of[tag] = image;
+        }
+        lane.extra_roots.extend(lane.closed.iter().copied().filter(|set| *set != 0));
+        lane.extra_roots.extend(lane.image_of.iter().copied().filter(|set| *set != 0));
+        lane.extra_roots.sort_unstable();
+        lane.extra_roots.dedup();
+        lane.live_after_collection = lane.sets.live_nodes();
+    }
+
+    /// Lane mode 3: union of the images of the transitions in `set`, split
+    /// into family concepts and other operands.
+    pub fn sat_lane_image(&mut self, set: u32) -> (u32, Vec<NegLink<ConceptId>>) {
+        let lane = &mut self.sat_lane;
+        let image = lane.sets.image_of_table(set, &lane.image_of);
+        self.sat_lane_split(image)
+    }
+
+    /// Splits a set of `closed`/`image_of` into its family part and the
+    /// operands behind its other ids.
+    pub fn sat_lane_split(&self, set: u32) -> (u32, Vec<NegLink<ConceptId>>) {
+        let (family, other) = self.sat_lane.sets.split_high(set);
+        let mut ids = Vec::new();
+        self.sat_lane.sets.members(other, &mut ids);
+        let operands = ids
+            .into_iter()
+            .map(|id| self.sat_lane.other_ops[(id - SAT_LANE_OTHER) as usize])
+            .collect();
+        (family, operands)
+    }
+
+    /// The transitions of a set by group.
+    pub fn sat_lane_groups(&mut self, set: u32) -> Vec<(SatLaneGroup, u32)> {
+        let lane = &mut self.sat_lane;
+        let groups = lane.sets.groups(set, &lane.group_of);
+        groups
+            .iter()
+            .map(|&(index, part)| (lane.groups[index as usize - 1], part))
+            .collect()
+    }
+
+    /// Lane mode 3: the members of the family set `set` that the label does
+    /// not hold as positive concepts (in its automaton set or its hash).
+    pub fn sat_lane_missing(
+        &mut self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        set: u32,
+    ) -> u32 {
+        let now = self.reapply_con_sat_label_set(label_set).lane_set;
+        let mut missing = self.sat_lane.sets.difference(set, now);
+        if missing == 0 || !self.sat_lane.any_hash_seen {
+            return missing;
+        }
+        let clean = self.sat_lane.sets.difference(missing, self.sat_lane.hash_seen_set);
+        if clean == missing {
+            return missing;
+        }
+        let suspects = self.sat_lane.sets.difference(missing, clean);
+        let mut tags = Vec::new();
+        self.sat_lane.sets.members(suspects, &mut tags);
+        for tag in tags {
+            if self.sat_label_has_concept_by_tag(label_set, tag as Cint64, false) {
+                let single = self.sat_lane.sets.insert(0, tag);
+                missing = self.sat_lane.sets.difference(missing, single);
+            }
+        }
+        missing
+    }
+
+    /// Lane mode 3: adds the family set `set` to the label. Returns the newly
+    /// added members, whether the node has to be queued for a lane step, and
+    /// the tags that must take the ordinary insertion because the label's
+    /// hash holds an entry of them.
+    pub fn sat_label_lane_insert_set(
+        &mut self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+        set: u32,
+    ) -> (u32, bool, Vec<u32>) {
+        let (old, done) = {
+            let label = self.reapply_con_sat_label_set(label_set);
+            (label.lane_set, label.lane_done)
+        };
+        let mut added = self.sat_lane.sets.difference(set, old);
+        let mut ordinary = Vec::new();
+        if added == 0 {
+            return (0, false, ordinary);
+        }
+        if self.sat_lane.any_hash_seen {
+            let clean = self.sat_lane.sets.difference(added, self.sat_lane.hash_seen_set);
+            if clean != added {
+                let suspects = self.sat_lane.sets.difference(added, clean);
+                let mut tags = Vec::new();
+                self.sat_lane.sets.members(suspects, &mut tags);
+                for tag in tags {
+                    if self
+                        .reapply_con_sat_label_set(label_set)
+                        .contains_concept_or_reaplly_queue_in_hash(tag as Cint64)
+                    {
+                        let single = self.sat_lane.sets.insert(0, tag);
+                        added = self.sat_lane.sets.difference(added, single);
+                        ordinary.push(tag);
+                    }
+                }
+                if added == 0 {
+                    return (0, false, ordinary);
+                }
+            }
+        }
+        let new = self.sat_lane.sets.union(old, added);
+        let count = self.sat_lane.sets.size(added);
+        self.sat_lane.inserts += count;
+        let label = self.reapply_con_sat_label_set_mut(label_set);
+        label.lane_set = new;
+        label.concept_count += count as Cint64;
+        label.totel_count += count as Cint64;
+        (added, old == done, ordinary)
+    }
+
+    /// Lane mode 3: the unprocessed part of the label's automaton set, now
+    /// recorded as processed.
+    pub fn sat_label_lane_take_pending(
+        &mut self,
+        label_set: ReapplyConceptSaturationLabelSetId,
+    ) -> u32 {
+        let (now, done) = {
+            let label = self.reapply_con_sat_label_set(label_set);
+            (label.lane_set, label.lane_done)
+        };
+        if now == done {
+            return 0;
+        }
+        self.reapply_con_sat_label_set_mut(label_set).lane_done = now;
+        self.sat_lane.sets.difference(now, done)
     }
 
     /// Whether `con_tag` is in the automaton set of the label.
@@ -7070,6 +7350,9 @@ impl ProcessContext {
             .get(&role)
             .map_or(0, |data| data.reapply_set);
         let new = self.sat_lane.sets.insert(old, con_tag as u32);
+        if new == old {
+            return true;
+        }
         self.role_backward_sat_prop_hash_mut(hash)
             .role_back_prop_data_hash
             .entry(role)
@@ -7192,6 +7475,21 @@ impl ProcessContext {
                     .map(|data| data.last_examined_reapply_set)
                     .filter(|set| *set != 0),
             );
+        }
+        if self.sat_lane.mode >= 3 {
+            roots.push(self.sat_lane.hash_seen_set);
+            roots.extend(self.reapply_con_sat_label_sets.iter().map(|label| label.lane_done));
+            roots.extend(
+                self.critical_sat_concept_type_queues
+                    .iter()
+                    .flat_map(|queues| [queues.forall_lane, queues.forall_lane_tested]),
+            );
+            roots.extend(self.sat_successor_concept_extension_maps.iter().map(|map| map.lane_set));
+            for hash in self.sat_indi_node_ext_resolve_hashes.iter() {
+                if let Some(children) = &hash.lane_resolve_hash {
+                    roots.extend(children.keys().copied());
+                }
+            }
         }
         roots.sort_unstable();
         roots.dedup();
@@ -7373,8 +7671,9 @@ impl ProcessContext {
 
     pub fn w6_lane_report(&self) -> String {
         format!(
-            "mode={} inserts={} set-nodes-live={} set-nodes-created={} collections={} set-bytes={} hash-seen={}",
+            "mode={} steps={} inserts={} set-nodes-live={} set-nodes-created={} collections={} set-bytes={} hash-seen={}",
             self.sat_lane.mode,
+            self.sat_lane.steps,
             self.sat_lane.inserts,
             self.sat_lane.sets.live_nodes(),
             self.sat_lane.sets.created,
