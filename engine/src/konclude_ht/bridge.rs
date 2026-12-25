@@ -6729,7 +6729,7 @@ pub struct Bridged {
     eq_candidate_markers: HashMap<usize, Cint64>,
     /// Flippable class names (`flippable_disjuncts`): the concept of `d` ->
     /// the concepts of the names `S` with a told axiom `d ⊑ S`.
-    flippable: crate::fxhash::FxHashMap<ConceptId, Vec<ConceptId>>,
+    flippable: std::sync::Arc<crate::fxhash::FxHashMap<ConceptId, Vec<ConceptId>>>,
     /// The SELF concepts built for irreflexivity (`R(x,x) → ⊥`, the GCI
     /// `⊤ ⊑ ¬∃R.Self`): they occur only negated and never create a self
     /// edge (docs/HYBRID-CB-HT.md section 20).
@@ -13032,7 +13032,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         retained_base_depth: std::cell::Cell::new(0),
         native_consistency_nominal_nondeterministic_prefix: RefCell::new(None),
         eq_candidate_markers,
-        flippable,
+        flippable: std::sync::Arc::new(flippable),
         irreflexive_self_concepts,
         disjoint_data_roles: forced_distinct_data_successors(tin).1,
         native_rules,
@@ -17547,11 +17547,23 @@ fn precompute_native_representative_batches(
     native_representative_coordination_complete(bridged, coordination).then_some(true)
 }
 
+/// `KM_HT_FREE_DISJUNCT` (opt-in): 1 leaves a disjunction with two flippable
+/// disjuncts open in the class probes too (completion
+/// `leave_disjunction_with_two_free_disjuncts`); 2 also keeps saturation nodes
+/// with such a disjunction usable by the probes (no re-flagging after the
+/// extraction), except when the saturation has individual nodes.
+fn free_disjunct_mode() -> u8 {
+    std::env::var("KM_HT_FREE_DISJUNCT").ok().and_then(|value| value.parse().ok()).unwrap_or(0)
+}
+
 fn install_native_rules_on_algo(
     algo: &mut CompletionTaskHandleAlgorithm,
     bridged: &Bridged,
 ) {
     algo.native_dl_safe_rules = std::sync::Arc::clone(&bridged.native_rules);
+    if free_disjunct_mode() >= 1 {
+        algo.free_disjuncts = std::sync::Arc::clone(&bridged.flippable);
+    }
     algo.native_rule_bindable_tags = std::sync::Arc::clone(&bridged.native_rule_bindable_tags);
     algo.native_rule_nominal_concept_by_tag =
         std::sync::Arc::clone(&bridged.native_rule_nominal_concept_by_tag);
@@ -21180,14 +21192,14 @@ fn extract_saturation_outcome(
             certain_subsumers[i] = Some(subs);
         }
     }
-    if !bridged.flippable.is_empty() {
+    if !bridged.flippable.is_empty() && (free_disjunct_mode() < 2 || bridged.saturates_abox()) {
         // The completion probes read saturation nodes as models with exactly
         // their labels. The element of a node with a flipped disjunction is
         // in one more class (`flippable_disjuncts`), so from here on such a
         // node carries Konclude's INSUFFICIENT flag, as it would without the
         // flip rule. (After a disjunct-choice pass the graph is dropped.)
         let mut flip_algo = super::saturation::algorithm::SaturationTaskHandleAlgorithm::new();
-        flip_algo.flippable_disjuncts = bridged.flippable.clone();
+        flip_algo.flippable_disjuncts = (*bridged.flippable).clone();
         let mut reflagged = 0usize;
         for index in 0..ctx.process_context().sat_node_count() {
             let node = super::process::SatNodeId::new(index as Cint64);
@@ -22513,7 +22525,7 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // `unguarded_top_gcis > 0`).
     FLIP_NATIVE_NODES.with(|nodes| nodes.borrow_mut().take());
     if FLIP_DISJUNCT_RUN.with(|flag| flag.get()) {
-        sat_algo.flippable_disjuncts = bridged.flippable.clone();
+        sat_algo.flippable_disjuncts = (*bridged.flippable).clone();
     }
     sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none();
     // One probe per five named concepts, at least 1,000

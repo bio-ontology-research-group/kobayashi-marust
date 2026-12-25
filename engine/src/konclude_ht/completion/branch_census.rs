@@ -15,6 +15,8 @@ struct Census {
     kinds: [u64; 5],
     disjunctions: HashMap<Cint64, u64>,
     max_depth: usize,
+    /// Disjunctions left open for two free disjuncts.
+    left: u64,
 }
 
 thread_local! {
@@ -45,6 +47,13 @@ pub(crate) fn note(kind: usize, concept_tag: Option<Cint64>, depth: usize) {
             *c.disjunctions.entry(tag).or_default() += 1;
         }
     });
+}
+
+/// One disjunction left without a branch (two free disjuncts).
+pub(crate) fn note_left_disjunction() {
+    if threshold().is_some() {
+        CENSUS.with(|c| c.borrow_mut().left += 1);
+    }
 }
 
 /// Print and reset the census of the probe that just ended.
@@ -110,9 +119,10 @@ pub(crate) fn report(
         line.push_str(&format!(" {name}={n}"));
     }
     line.push_str(&format!(
-        " distinct={} branches: or={} merge={} choose={} reuse={} rule={} max-depth={}",
+        " distinct={} branches: or={} merge={} choose={} reuse={} rule={} left={} max-depth={}",
         pc.distinct_hash_count(),
         census.kinds[0], census.kinds[1], census.kinds[2], census.kinds[3], census.kinds[4],
+        census.left,
         census.max_depth
     ));
     eprintln!("{line}");
