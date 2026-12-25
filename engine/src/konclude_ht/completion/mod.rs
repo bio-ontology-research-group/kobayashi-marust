@@ -16,6 +16,7 @@
 //! They are therefore plain owned Rust structs, not `Id<T>`-addressed arena
 //! elements; there are no completion-layer id aliases.
 
+pub(crate) mod branch_census;
 pub mod algorithm; // W3: CCalculationTableauCompletionTaskHandleAlgorithm — fields
 pub mod clash; // W3c: clash/stop propagation (CCalculation{Clash,Stop}ProcessingException)
 pub mod computed_cons_handler; // W129: CComputedConsequencesCacheHandler type-write queueing

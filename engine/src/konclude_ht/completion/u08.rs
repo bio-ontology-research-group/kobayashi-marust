@@ -3401,6 +3401,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         return;
                     }
                     calc_alg_context.push_branch_epoch();
+                    super::branch_census::note(super::branch_census::KIND_CHOOSE, None, calc_alg_context.databox_epoch_stack.len());
                     self.record_or_branch_open(qsucc, calc_alg_context);
                     self.or_branch_stack.push(OrBranchPoint {
                         node: qsucc,
@@ -3831,6 +3832,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 return;
             }
             calc_alg_context.push_branch_epoch();
+            super::branch_census::note(super::branch_census::KIND_MERGE, None, calc_alg_context.databox_epoch_stack.len());
             self.record_or_branch_open(*process_indi, calc_alg_context);
             self.or_branch_stack.push(OrBranchPoint {
                 node: *process_indi,
@@ -4463,6 +4465,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 let node_count_at_push = calc_alg_context.process_context().node_count();
                 let first_alt_tp = alt_track_points.first().copied().unwrap_or(Id::NONE);
                 calc_alg_context.push_branch_epoch();
+                super::branch_census::note(super::branch_census::KIND_CHOOSE, None, calc_alg_context.databox_epoch_stack.len());
                 self.record_or_branch_open(qsucc, calc_alg_context);
                 self.or_branch_stack.push(OrBranchPoint {
                     node: qsucc,
@@ -4614,6 +4617,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let (into, from) = pairs[0];
             let first_alt_tp = alt_track_points.first().copied().unwrap_or(Id::NONE);
             calc_alg_context.push_branch_epoch();
+            super::branch_census::note(super::branch_census::KIND_MERGE, None, calc_alg_context.databox_epoch_stack.len());
             self.record_or_branch_open(*process_indi, calc_alg_context);
             self.or_branch_stack.push(OrBranchPoint {
                 node: *process_indi,

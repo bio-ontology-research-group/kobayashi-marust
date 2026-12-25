@@ -26479,6 +26479,17 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 );
                 record_phase(1, phase_start);
             }
+            super::completion::branch_census::report(
+                tin.concepts.get(s).map(String::as_str).unwrap_or("?"),
+                t_subj.elapsed().as_secs_f64(),
+                &|tag| {
+                    usize::try_from(tag - TAG_BASE)
+                        .ok()
+                        .and_then(|i| tin.concepts.get(i).cloned())
+                        .unwrap_or_else(|| format!("tag{tag}"))
+                },
+                ctx,
+            );
             if readoff.is_none() && progress {
                 eprintln!(
                     "BRIDGE-DEFER subject {s} ({}): READ-OFF stop after {:.1}s (signal={:?}, nodes={}, sat-blocks={}, sat-expanded={})",

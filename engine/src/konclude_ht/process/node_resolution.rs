@@ -227,6 +227,23 @@ pub struct IndividualProcessNodeVector {
 }
 
 impl IndividualProcessNodeVector {
+    /// Diagnostic: bytes of tables and chunks this vector holds that are not
+    /// in `seen` yet (allocations shared between snapshots count once).
+    pub(crate) fn retained_bytes(&self, seen: &mut std::collections::HashSet<usize>) -> usize {
+        let mut bytes = 0;
+        for side in [&self.pos, &self.neg] {
+            if seen.insert(std::sync::Arc::as_ptr(&side.chunks) as usize) {
+                bytes += 40 + side.chunks.capacity() * 8;
+                for chunk in side.chunks.iter() {
+                    if seen.insert(std::sync::Arc::as_ptr(chunk) as usize) {
+                        bytes += 16 + std::mem::size_of_val(&**chunk);
+                    }
+                }
+            }
+        }
+        bytes
+    }
+
     /// Port of `CIndividualProcessNodeVector::CIndividualProcessNodeVector`.
     pub fn new() -> Self {
         IndividualProcessNodeVector {

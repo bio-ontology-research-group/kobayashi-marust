@@ -1331,6 +1331,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // next unexplored alternative is index 1.
         let first: NegLink<ConceptId> = operands[first_alt];
         let first_alt_tp = alt_track_points.get(first_alt).copied().unwrap_or(Id::NONE);
+        let census_tag = calc_alg_context.ontology_arenas().concept(concept).get_concept_tag();
+        super::branch_census::note(
+            super::branch_census::KIND_DISJUNCTION,
+            Some(census_tag),
+            calc_alg_context.databox_epoch_stack.len(),
+        );
         self.record_or_branch_open(process_indi, calc_alg_context);
         self.or_branch_stack.push(OrBranchPoint {
             node: process_indi,
