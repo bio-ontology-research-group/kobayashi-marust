@@ -350,7 +350,6 @@ struct EpochReleaseFrame {
     pending: Vec<usize>,
 }
 
-#[derive(Clone)]
 /// w6: the automaton lane of a saturation state (see `sat_lane_init`).
 #[derive(Default, Clone)]
 pub struct SatLane {
@@ -398,6 +397,7 @@ pub enum SatLaneInsert {
     Inserted(ConceptSaturationDescriptorId),
 }
 
+#[derive(Clone)]
 pub struct ProcessContext {
     /// w6: shared storage of the role-chain automaton part of saturation
     /// labels (off unless `sat_lane_init` switched it on).
