@@ -7127,8 +7127,13 @@ impl ProcessContext {
         let mut seen: HashSet<Cint64> = HashSet::default();
         // multiset of label contents, independent of node numbering
         let mut labels_sum = 0u64;
+        // the same over nodes without a clash, and the set of clashed roots
+        let (mut open_labels_sum, mut open_root_sum, mut clashed_root_sum) = (0u64, 0u64, 0u64);
+        let (mut clashed_nodes, mut clashed_roots) = (0u64, 0u64);
         for (index, node) in self.sat_nodes.iter().enumerate() {
             let (mut label_sum, mut label_len) = (0u64, 0u64);
+            let clashed = node.direct_status_flags.has_clashed_flag()
+                || node.indirect_status_flags.has_clashed_flag();
             let label_id = node.reapply_con_sat_label_set;
             if label_id.is_none() || label_id.index() >= self.reapply_con_sat_label_sets.len() {
                 continue;
@@ -7206,12 +7211,24 @@ impl ProcessContext {
                     root_xor ^= mix(item);
                     root_sum = root_sum.wrapping_add(mix(item));
                     root_count += 1;
+                    if !clashed {
+                        open_root_sum = open_root_sum.wrapping_add(mix(item));
+                    }
                 }
             }
             labels_sum = labels_sum.wrapping_add(mix(label_sum ^ mix(label_len)));
+            if clashed {
+                clashed_nodes += 1;
+                if let Some(root) = root {
+                    clashed_roots += 1;
+                    clashed_root_sum = clashed_root_sum.wrapping_add(mix(root ^ 0x7f4a7c15));
+                }
+            } else {
+                open_labels_sum = open_labels_sum.wrapping_add(mix(label_sum ^ mix(label_len)));
+            }
         }
         format!(
-            "nodes={} entries={} other-entries={} family-entries={} all={:016x}/{:016x} root-nodes={} root-entries={} root={:016x}/{:016x} labels={:016x}",
+            "nodes={} entries={} other-entries={} family-entries={} all={:016x}/{:016x} root-nodes={} root-entries={} root={:016x}/{:016x} labels={:016x} clashed-nodes={} clashed-roots={}/{:016x} open-root={:016x} open-labels={:016x}",
             self.sat_nodes.len(),
             all_count,
             real_count,
@@ -7223,6 +7240,11 @@ impl ProcessContext {
             root_xor,
             root_sum,
             labels_sum,
+            clashed_nodes,
+            clashed_roots,
+            clashed_root_sum,
+            open_root_sum,
+            open_labels_sum,
         )
     }
 
