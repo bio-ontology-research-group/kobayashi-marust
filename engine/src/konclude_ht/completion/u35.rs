@@ -898,6 +898,39 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
+        // KM-SOUNDNESS-GATE[pruned-witness]: the same holds for a nominal
+        // next to a pruned tree node. The node may be the only witness of a
+        // generating concept of the nominal: it linked itself to the nominal
+        // before the concept was processed, or its neighbour became a nominal
+        // later. (The merged node itself, pruned without an ancestor, hands
+        // its links on to the merge target.)
+        if ancestor_indi.is_some() {
+            let (own_id, ancestor_id, neighbour_ids) = {
+                let pc = calc_alg_context.process_context();
+                (
+                    pc.node(*indi).individual_node_id(),
+                    pc.node(ancestor_indi).individual_node_id(),
+                    pc.node_role_neighbor_ids(*indi),
+                )
+            };
+            for id in neighbour_ids {
+                if id == own_id || id == ancestor_id {
+                    continue;
+                }
+                let neighbour = calc_alg_context
+                    .processing_data_box()
+                    .individual_process_node_vector()
+                    .get_data(id);
+                if neighbour.is_some()
+                    && calc_alg_context
+                        .process_context()
+                        .node(neighbour)
+                        .is_nominal_individual_node()
+                {
+                    self.pruned_neighbours.push(neighbour);
+                }
+            }
+        }
 
         if remove_nominal_links && ancestor_indi.is_some() {
             let ancestor_indi_id = calc_alg_context
@@ -1022,7 +1055,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// queued. Without value singletons a pruned node's neighbours are its
     /// own tree (pruned with it), its merged parent (whose label moves to the
     /// merge target and is processed there) and nominals linked to it, which
-    /// never rely on it as a witness. A value-singleton merge relocates the
+    /// can rely on it as a witness. A value-singleton merge relocates the
     /// incoming links of one carrier to the other, so a node of a different
     /// tree can rely on the pruned node as the witness of its `∃`; the some
     /// and at-least rules check for a live witness before they create one,
@@ -1088,7 +1121,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         let negated = pc.con_desc(cd).is_negated();
                         let code = onto.concept(pc.con_desc(cd).get_concept()).get_operator_code();
                         let generating = match (code, negated) {
-                            (op::CCSOME, false) | (op::CCATLEAST, false) => true,
+                            (op::CCSOME | op::CCAQSOME | op::CCATLEAST, false) => true,
                             (op::CCALL, true) | (op::CCATMOST, true) => true,
                             _ => false,
                         };

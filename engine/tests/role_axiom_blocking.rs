@@ -349,3 +349,32 @@ fn two_disjointness_axioms_on_one_pair() {
          ClassAssertion(ObjectComplementOf(:A0) :b)",
     );
 }
+
+/// A1 and A0 are equal. A1 below A0: let y be in A1, so y f z. If y is not in
+/// A0, its t-predecessors are in A1; z t y, and with it every r-predecessor of
+/// z has a t-link to y, but z has an r-predecessor outside A1. A0 below A1: o
+/// has two s-successors, so A0 has at most two elements, and A1 is not empty.
+/// With an element of A0 outside A1, A1 has one element. It has an
+/// f-predecessor in A1, which is itself, but f is irreflexive.
+///
+/// The only f-predecessor of a nominal was pruned in a merge elsewhere, and
+/// the nominal's restriction was not applied again.
+#[test]
+fn pruned_witness_of_a_nominal() {
+    expect(
+        "pruned_witness",
+        "SubClassOf(:A0 ObjectSomeValuesFrom(ObjectInverseOf(:s) ObjectOneOf(:o)))
+         SubClassOf(:A0 ObjectMaxCardinality(1 ObjectInverseOf(:g)))
+         SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(2 :s))
+         SubClassOf(ObjectComplementOf(:A0) ObjectAllValuesFrom(ObjectInverseOf(:t) :A1))
+         SubClassOf(:A1 ObjectSomeValuesFrom(:f :A0))
+         SubClassOf(ObjectHasValue(ObjectInverseOf(:h) :a) ObjectMaxCardinality(1 ObjectInverseOf(:h)))
+         IrreflexiveObjectProperty(:f)
+         SubClassOf(owl:Thing ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectComplementOf(:A1)))
+         SubObjectPropertyOf(ObjectPropertyChain(:r :t) :t)
+         SubObjectPropertyOf(ObjectInverseOf(:f) :t)
+         SubClassOf(owl:Thing ObjectSomeValuesFrom(ObjectInverseOf(:f) :A1))
+         SubClassOf(ObjectComplementOf(:A0) ObjectSomeValuesFrom(:g :A0))",
+        &["SUB A0 A1", "SUB A1 A0"],
+    );
+}
