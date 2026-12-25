@@ -1587,17 +1587,17 @@ pub fn is_abox_axiom_node(node: &Node<'_>) -> bool {
     )
 }
 
-/// If `node` is `Declaration(Class(<name>))`, return the raw class token.
+/// If `node` is `Declaration(annotation* Class(<name>))`, return the raw class token.
 /// (Port of the match inside `declared_classes`; the `reg.short` call is
 /// deferred to the caller so the registry call order — all rbox shorts, then
 /// all declared shorts — matches the old two-sweep code exactly.)
 pub fn declared_class_node<'a>(node: &Node<'a>) -> Option<&'a str> {
     if let Node::List(h, args) = node {
-        if *h == "Declaration" && !args.is_empty() {
-            if let Node::List(ch, cargs) = &args[0] {
-                if *ch == "Class" && !cargs.is_empty() {
-                    return cargs[0].as_atom();
-                }
+        if *h == "Declaration" {
+            // Annotations come before the entity.
+            let entity = args.iter().find(|arg| arg.head() != Some("Annotation"));
+            if let Some(Node::List("Class", cargs)) = entity {
+                return cargs.first().and_then(Node::as_atom);
             }
         }
     }

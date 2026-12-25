@@ -42,6 +42,10 @@ same as in 2.1.2.
 - The completion engine could call a satisfiable class unsatisfiable when it
   worked from clauses instead of the source axioms. No route of `km classify`
   does so; the earlier incremental session (`KM_SOURCE_SESSION=legacy`) did.
+- A class that occurs only in a declaration with an annotation, such as
+  `Declaration(Annotation(rdfs:label "x") Class(:C))`, was left out of the
+  answer without `--lenient`. Its superclasses, when every individual
+  belongs to some named class, were then missing.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
