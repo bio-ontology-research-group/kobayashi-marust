@@ -110,6 +110,21 @@ impl NodeSwitchHistory {
     }
 
     /// Port of `CNodeSwitchHistory::getMinIndividualAncestorDepth`.
+    /// KM (not in Konclude): like `get_min_individual_ancestor_depth_and_node_id`
+    /// but INCLUDING the entry whose tag equals `indi_switch_tag`. A caller that
+    /// recorded `indi_switch_tag` in the middle of a switch period needs this:
+    /// labels modified later in that same period are accounted to that entry.
+    pub fn get_min_individual_node_id_inclusive(&self, indi_switch_tag: Cint64) -> Cint64 {
+        let mut min_indi_id = Cint64::MAX;
+        for data in &self.entries {
+            if data.node_switch_tag < indi_switch_tag {
+                break;
+            }
+            min_indi_id = min_indi_id.min(data.node_individual_id);
+        }
+        min_indi_id
+    }
+
     pub fn get_min_individual_ancestor_depth(&self, indi_switch_tag: Cint64) -> Cint64 {
         let (_, min_anc_depth, _) =
             self.get_min_individual_ancestor_depth_and_node_id(indi_switch_tag);

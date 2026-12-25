@@ -1336,6 +1336,21 @@ impl CalculationAlgorithmContextBase {
         }
     }
 
+    /// KM: smallest node id whose label was (possibly) modified since the
+    /// switch period tagged `switch_tag` BEGAN, including the period that is
+    /// still open (its minimum lives in `min_modification_individual_id`
+    /// until the epilogue of `handleTask`).
+    pub fn node_switch_history_min_node_id_inclusive(
+        &self,
+        history: NodeSwitchHistoryId,
+        switch_tag: Cint64,
+    ) -> Cint64 {
+        self.process_context()
+            .node_switch_history(history)
+            .get_min_individual_node_id_inclusive(switch_tag)
+            .min(self.base.min_modification_individual_id())
+    }
+
     /// Port helper for the blocking callers of
     /// `CNodeSwitchHistory::getMinIndividualAncestorDepthAndNodeID`.
     pub fn node_switch_history_min_bounds(

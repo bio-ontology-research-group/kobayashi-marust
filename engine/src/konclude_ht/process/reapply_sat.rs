@@ -668,6 +668,13 @@ pub struct IndividualNodeBlockingTestData {
     pub last_core_block_cand_con_des: ConDescId, // mLastCoreBlockCandConDes
     pub last_added_core_con_des: CoreConceptDescriptorId, // mLastAddedCoreConDes
     pub last_core_block_cand_node_diff: Cint64,  // mLastCoreBlockCandNodeDiff
+    /// KM (not in Konclude): the last candidate search of this node found no
+    /// blocker AND every candidate it looked at was rejected on the labels
+    /// alone (or was skipped by this same filter while it was valid). Only
+    /// then may the next search skip candidates whose label is unchanged
+    /// since `modification_tag`; see u20.rs
+    /// `get_anywhere_blocking_individual_node_canidate_hashed`.
+    pub search_filter_valid: bool,
 }
 
 impl Default for IndividualNodeBlockingTestData {
@@ -681,6 +688,7 @@ impl Default for IndividualNodeBlockingTestData {
             last_core_block_cand_con_des: ConDescId::NONE,
             last_added_core_con_des: CoreConceptDescriptorId::NONE,
             last_core_block_cand_node_diff: 0,
+            search_filter_valid: false,
         }
     }
 }

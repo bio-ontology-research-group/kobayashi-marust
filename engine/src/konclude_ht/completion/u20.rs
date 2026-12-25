@@ -533,6 +533,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context_mut()
             .blocking_test_data_mut(loc_block_data)
             .set_blocking_individual_node(blocker_node);
+        super::block_search_stat(7, 1);
+        if blocker_node.is_none() && super::block_search_verify_enabled() {
+            self.verify_block_search_miss(blocking_test_indi, loc_block_data, true, calc_alg_context);
+        }
 
         blocker_node
     }
@@ -586,14 +590,50 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .set_individual_block_data(new_block_data);
             loc_block_data = new_block_data;
         }
-        let prev_node_switch_tag = calc_alg_context
-            .process_context()
-            .blocking_test_data(loc_block_data)
-            .get_node_switch_tag();
-        let prev_node_concept_label_mod_tag = calc_alg_context
-            .process_context()
-            .blocking_test_data(loc_block_data)
-            .get_concept_label_set_modification_tag();
+        // The filter "skip a candidate whose label is unchanged since my last
+        // failed search" is exact only for candidates that were REJECTED ON THE
+        // LABELS ALONE at that search: such a rejection is a function of
+        // L(test) and L(candidate), and it is permanent while L(candidate) is
+        // unchanged because L(test) only grows within a branch. A rejection by
+        // B2..B6 (they read the predecessor's label and the edge to it), by the
+        // propagation-binding test, or a candidate that was skipped as not a
+        // valid blocker at that time, says nothing about a later search.
+        // Konclude has the same filter and escapes through its task model:
+        // each OR alternative re-localizes the node with fresh block data
+        // (tags 0), so the first search of every task is unfiltered. KM
+        // branches in process, so the filter has to be exact by itself:
+        // `search_filter_valid` records that the last failed search rejected
+        // every candidate on the labels alone; otherwise the tags are not used.
+        let fix_filter = super::block_search_fix(super::BLOCK_FIX_FILTER_VALIDITY);
+        let filter_usable = !fix_filter
+            || calc_alg_context
+                .process_context()
+                .blocking_test_data(loc_block_data)
+                .search_filter_valid;
+        let prev_node_switch_tag = if filter_usable {
+            calc_alg_context
+                .process_context()
+                .blocking_test_data(loc_block_data)
+                .get_node_switch_tag()
+        } else {
+            0
+        };
+        let prev_node_concept_label_mod_tag = if filter_usable {
+            calc_alg_context
+                .process_context()
+                .blocking_test_data(loc_block_data)
+                .get_concept_label_set_modification_tag()
+        } else {
+            0
+        };
+        // Stays true only while every candidate of this search is rejected on
+        // the labels alone or skipped by the (then valid) filter.
+        let mut filter_clean = true;
+        let mut searched_candidates = false;
+        super::block_search_stat(0, 1);
+        if filter_usable && prev_node_concept_label_mod_tag > 0 {
+            super::block_search_stat(4, 1);
+        }
         let mut min_test_indi_node_id: Cint64 = 0;
         let mut min_test_anc_indi_depth: Cint64 = 0;
 
@@ -618,6 +658,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .node(previous_blocking_node)
                     .individual_node_id();
             }
+            searched_candidates = true;
             if node_switch_history != Id::NONE && prev_node_switch_tag > 0 {
                 (min_test_indi_node_id, min_test_anc_indi_depth) = calc_alg_context
                     .node_switch_history_min_bounds(
@@ -626,6 +667,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         0,
                         0,
                     );
+                if super::block_search_fix(super::BLOCK_FIX_SWITCH_BOUND) {
+                    min_test_indi_node_id = min_test_indi_node_id.min(
+                        calc_alg_context.node_switch_history_min_node_id_inclusive(
+                            node_switch_history,
+                            prev_node_switch_tag,
+                        ),
+                    );
+                }
             }
             if calc_alg_context
                 .process_context()
@@ -655,6 +704,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         .process_context()
                         .node(up_indi_node)
                         .individual_node_id();
+                    super::block_search_stat(1, 1);
                     if up_indi_node_id != last_continue_tested_blocking_indi_node_id {
                         if calc_alg_context
                             .process_context()
@@ -669,15 +719,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             indi_node_cand_it.remove_last_individual_candidate_in_context(
                                 calc_alg_context.process_context_mut(),
                             );
-                        } else if self
+                        } else if !self
                             .is_individual_node_valid_blocker(up_indi_node, calc_alg_context)
-                            && self.is_individual_node_concept_label_set_modified(
-                                &mut up_indi_node,
-                                prev_node_concept_label_mod_tag,
-                                calc_alg_context,
-                            )
                         {
+                            // Not a blocker now (blocked itself, cached, ...);
+                            // it can become one without a label change.
+                            filter_clean = false;
+                        } else if self.is_individual_node_concept_label_set_modified(
+                            &mut up_indi_node,
+                            prev_node_concept_label_mod_tag,
+                            calc_alg_context,
+                        ) {
                             // W6-DEFER[macro]: STATINC(ANYWHEREBLOCKINGCANDIDATEHASHSEARCHINDINODECOUNT)
+                            super::block_search_stat(2, 1);
                             if self.is_individual_node_blocking(
                                 blocking_test_indi,
                                 up_indi_node,
@@ -687,8 +741,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 calc_alg_context,
                             ) {
                                 blocker_node = up_indi_node;
+                            } else if !self.block_test_label_only_fail {
+                                filter_clean = false;
                             }
+                        } else {
+                            super::block_search_stat(3, 1);
                         }
+                    } else {
+                        // The former blocker was rejected by the continue test,
+                        // which is not a label-only verdict.
+                        filter_clean = false;
                     }
                 }
             } else {
@@ -702,12 +764,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     && prev_indi_id > 0
                     && prev_indi_id >= min_test_indi_node_id
                 {
+                    super::block_search_stat(1, 1);
                     if prev_indi_id != last_continue_tested_blocking_indi_node_id {
                         prev_indi_node =
                             self.get_up_to_date_individual_by_id(prev_indi_id, calc_alg_context);
                         if prev_indi_node != Id::NONE
-                            && self
+                            && !self
                                 .is_individual_node_valid_blocker(prev_indi_node, calc_alg_context)
+                        {
+                            filter_clean = false;
+                        } else if prev_indi_node != Id::NONE
                             && self.is_individual_node_concept_label_set_modified(
                                 &mut prev_indi_node,
                                 prev_node_concept_label_mod_tag,
@@ -715,6 +781,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             )
                         {
                             // W6-DEFER[macro]: STATINC(ANYWHEREBLOCKINGCANDIDATEHASHSEARCHINDINODECOUNT)
+                            super::block_search_stat(2, 1);
                             if self.is_individual_node_blocking(
                                 blocking_test_indi,
                                 prev_indi_node,
@@ -724,8 +791,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 calc_alg_context,
                             ) {
                                 blocker_node = prev_indi_node;
+                            } else if !self.block_test_label_only_fail {
+                                filter_clean = false;
                             }
                         }
+                    } else {
+                        filter_clean = false;
                     }
                     prev_indi_id -= 1;
                 }
@@ -748,8 +819,92 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .blocking_test_data_mut(loc_block_data);
             loc_block_data_ref.update_node_switch_tag(current_node_switch_tag);
             loc_block_data_ref.update_concept_label_set_modification_tag(current_label_mod_tag);
+            if searched_candidates {
+                loc_block_data_ref.search_filter_valid = filter_clean;
+            }
+            if searched_candidates && super::block_search_verify_enabled() {
+                self.verify_block_search_miss(
+                    blocking_test_indi,
+                    loc_block_data,
+                    false,
+                    calc_alg_context,
+                );
+            }
         }
         blocker_node
+    }
+
+    /// Diagnostic (`KM_HT_BLOCK_SEARCH_VERIFY`): a candidate search found no
+    /// blocker for `test_indi`; test every other node with the same conditions
+    /// as the search loops and report one the search did not offer.
+    /// `linked` = the core-concept search (any id, no descendant) instead of
+    /// the initialization-concept search (smaller ids only).
+    pub fn verify_block_search_miss(
+        &mut self,
+        test_indi: NodeId,
+        loc_block_data: IndiBlockDataId,
+        linked: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        let test_id = calc_alg_context
+            .process_context()
+            .node(test_indi)
+            .individual_node_id();
+        let hi = if linked {
+            calc_alg_context
+                .processing_data_box_mut()
+                .next_individual_node_id(false)
+                - 1
+        } else {
+            test_id - 1
+        };
+        let saved_blocker = calc_alg_context
+            .process_context()
+            .blocking_test_data(loc_block_data)
+            .get_blocking_individual_node();
+        let saved_flag = self.block_test_label_only_fail;
+        let mut id = hi;
+        while id > 0 {
+            if id != test_id {
+                let cand = self.get_up_to_date_individual_by_id(id, calc_alg_context);
+                if cand.is_some()
+                    && calc_alg_context.process_context().node(cand).is_blockable_individual()
+                    && !calc_alg_context
+                        .process_context()
+                        .node(cand)
+                        .has_purged_blocked_processing_restriction_flags()
+                    && self.is_individual_node_valid_blocker(cand, calc_alg_context)
+                    && !(linked && self.is_same_or_descendant_of(cand, test_indi, calc_alg_context))
+                {
+                    let mut scratch_alt: BlockingAlternativeDataHandle = Id::NONE;
+                    if self.is_individual_node_blocking(
+                        test_indi,
+                        cand,
+                        loc_block_data,
+                        false,
+                        &mut scratch_alt,
+                        calc_alg_context,
+                    ) {
+                        static N: std::sync::atomic::AtomicU64 =
+                            std::sync::atomic::AtomicU64::new(0);
+                        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                        if n <= 20 || n.is_power_of_two() {
+                            eprintln!(
+                                "BLOCK-MISS n={n} path={} test={test_id} blocker={id}",
+                                if linked { "core" } else { "init" }
+                            );
+                        }
+                        break;
+                    }
+                }
+            }
+            id -= 1;
+        }
+        self.block_test_label_only_fail = saved_flag;
+        calc_alg_context
+            .process_context_mut()
+            .blocking_test_data_mut(loc_block_data)
+            .set_blocking_individual_node(saved_blocker);
     }
 
     /// Port of `CCalculationTableauCompletionTaskHandleAlgorithm::getBlockingIndividualNodeCandidateIterator`.
@@ -815,6 +970,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if node_switch_history != Id::NONE && node_switch_tag > 0 {
                 (min_test_indi_node_id, min_test_anc_indi_depth) = calc_alg_context
                     .node_switch_history_min_bounds(node_switch_history, node_switch_tag, 1, 0);
+                // The bound above leaves out the switch period in which the
+                // previous update ran (entry tag == node_switch_tag) and the
+                // period that is still open. A label that gained the
+                // initialization concept later in either of them would never
+                // be scanned again. Include both.
+                if super::block_search_fix(super::BLOCK_FIX_SWITCH_BOUND) {
+                    min_test_indi_node_id = min_test_indi_node_id
+                        .min(calc_alg_context.node_switch_history_min_node_id_inclusive(
+                            node_switch_history,
+                            node_switch_tag,
+                        ))
+                        .max(1);
+                }
             }
             if let Some(index) = &self.blocking_base_index {
                 if max_valid_indi_id > index.base_hi
@@ -834,7 +1002,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             if needs_hash_update {
                 // W6-DEFER[macro]: STATINC(ANYWHEREBLOCKINGCANDIDATEHASHUDATECOUNT)
-                if max_valid_indi_id != testing_indi_id {
+                // Invariant of the lazy map (after this update): it holds every
+                // blockable, non-purged node with id <= max(max_valid,
+                // testing id) whose label contains the initialization concept.
+                // Konclude leaves the testing node out when it is the first
+                // node above the valid range (`!=`) and still raises the valid
+                // range over it; the node then enters the map only if its
+                // label changes again. A node whose label is complete at its
+                // first test (label replay from the saturation cache) never
+                // does, and no later node can find it as blocker.
+                super::block_search_stat(5, 1);
+                if max_valid_indi_id != testing_indi_id
+                    || super::block_search_fix(super::BLOCK_FIX_INSERT_TESTING)
+                {
                     // insert testing node
                     // W6-DEFER[macro]: STATINC(ANYWHEREBLOCKINGCANDIDATEHASHUDATEADDCOUNT)
                     calc_alg_context
@@ -859,6 +1039,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                 }
                 let mut indi_id = testing_indi_id - 1;
+                super::block_search_stat(6, (testing_indi_id - dest_indi_id).max(0) as u64);
                 while indi_id >= dest_indi_id {
                     let mut indi = self.get_up_to_date_individual_by_id(indi_id, calc_alg_context);
                     if indi != Id::NONE
