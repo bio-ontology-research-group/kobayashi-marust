@@ -268,6 +268,12 @@ pub struct SaturationTaskHandleAlgorithm {
     /// disjoint roles above them: the edge to the fresh successor can never
     /// carry two disjoint roles (bridge `saturation_exact_disjoint_roles`).
     pub exact_disjoint_roles: crate::fxhash::FxHashSet<super::super::model::RoleId>,
+    /// KM extension (s09 `has_two_flip_disjuncts`): flippable class names `d`
+    /// with the names `S` of their told axioms `d ⊑ S` (bridge
+    /// `flippable_disjuncts`). A disjunction counts as satisfied on a node
+    /// where two of its positive disjuncts are such names, with every `S` in
+    /// the label and neither `d` nor `¬d` there. Empty switches it off.
+    pub flippable_disjuncts: crate::fxhash::FxHashMap<super::super::model::ConceptId, Vec<super::super::model::ConceptId>>,
     /// KM extension (s09 `resolve_or_lookahead`): refute the disjuncts of an
     /// unresolved disjunction on scratch copies of the node.
     pub or_lookahead: bool,
@@ -499,6 +505,7 @@ impl SaturationTaskHandleAlgorithm {
             value_singletons: Default::default(),
             exact_negated_self: Default::default(),
             exact_disjoint_roles: Default::default(),
+            flippable_disjuncts: Default::default(),
             or_lookahead: false,
             or_lookahead_limit: u64::MAX,
             or_lookahead_pending: Vec::new(),

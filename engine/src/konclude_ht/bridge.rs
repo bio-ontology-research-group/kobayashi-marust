@@ -6727,6 +6727,9 @@ pub struct Bridged {
     /// candidate marker (implied by the triggerable conjuncts of its
     /// definition). A complete model lacking the marker refutes the host.
     eq_candidate_markers: HashMap<usize, Cint64>,
+    /// Flippable class names (`flippable_disjuncts`): the concept of `d` ->
+    /// the concepts of the names `S` with a told axiom `d ⊑ S`.
+    flippable: crate::fxhash::FxHashMap<ConceptId, Vec<ConceptId>>,
     /// The SELF concepts built for irreflexivity (`R(x,x) → ⊥`, the GCI
     /// `⊤ ⊑ ¬∃R.Self`): they occur only negated and never create a self
     /// edge (docs/HYBRID-CB-HT.md section 20).
@@ -12986,6 +12989,28 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
     let _ = functional_count;
     certified_unsatisfiable.sort_unstable();
     certified_unsatisfiable.dedup();
+    let flippable: crate::fxhash::FxHashMap<ConceptId, Vec<ConceptId>> = if source_mode && unsupported == 0 {
+        flippable_disjuncts(tin)
+            .into_iter()
+            .filter(|(d, _)| !certified_unsatisfiable.contains(d))
+            .map(|(d, sups)| (named[d], sups.into_iter().map(|s| named[s]).collect()))
+            .collect()
+    } else {
+        if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!("BRIDGE-FLIP-DISJUNCT not analysed: source_mode={source_mode} unsupported={unsupported}");
+        }
+        Default::default()
+    };
+    if !flippable.is_empty() && std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+        let mut shown: Vec<&str> = flippable
+            .keys()
+            .filter_map(|d| named.iter().position(|c| c == d))
+            .map(|i| tin.concepts[i].as_str())
+            .collect();
+        shown.sort_unstable();
+        shown.truncate(8);
+        eprintln!("BRIDGE-FLIP-DISJUNCT flippable={} e.g. {shown:?}", flippable.len());
+    }
     Bridged {
         abox_elided: false,
         named,
@@ -13007,6 +13032,7 @@ fn bridge_tinput_with_trigger_absorption_precomputed(
         retained_base_depth: std::cell::Cell::new(0),
         native_consistency_nominal_nondeterministic_prefix: RefCell::new(None),
         eq_candidate_markers,
+        flippable,
         irreflexive_self_concepts,
         disjoint_data_roles: forced_distinct_data_successors(tin).1,
         native_rules,
@@ -21140,6 +21166,44 @@ fn extract_saturation_outcome(
             certain_subsumers[i] = Some(subs);
         }
     }
+    if !bridged.flippable.is_empty() {
+        // The completion probes read saturation nodes as models with exactly
+        // their labels. The element of a node with a flipped disjunction is
+        // in one more class (`flippable_disjuncts`), so from here on such a
+        // node carries Konclude's INSUFFICIENT flag, as it would without the
+        // flip rule. (After a disjunct-choice pass the graph is dropped.)
+        let mut flip_algo = super::saturation::algorithm::SaturationTaskHandleAlgorithm::new();
+        flip_algo.flippable_disjuncts = bridged.flippable.clone();
+        let mut reflagged = 0usize;
+        for index in 0..ctx.process_context().sat_node_count() {
+            let node = super::process::SatNodeId::new(index as Cint64);
+            {
+                let n = ctx.process_context().sat_node(node);
+                if n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag() {
+                    continue;
+                }
+            }
+            if flip_algo.has_flipped_disjunct(node, ctx) {
+                flip_algo.update_direct_not_dependent_adding_individual_status_flags(
+                    node,
+                    super::process::sat_node::IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    ctx,
+                );
+                reflagged += 1;
+            }
+        }
+        if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!("BRIDGE-FLIP-DISJUNCT nodes-reflagged={reflagged}");
+        }
+        // The representative cache of the individuals was written inside the
+        // run, from the flags before this step: write it again.
+        if let Some(native_nodes) = FLIP_NATIVE_NODES.with(|nodes| nodes.borrow_mut().take()) {
+            if reflagged > 0 {
+                let cache = write_native_abox_representative_cache(ctx, bridged, &native_nodes);
+                *bridged.native_representative_cache.borrow_mut() = cache;
+            }
+        }
+    }
     if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
         eprintln!(
             "BRIDGE-SATURATION-UNKNOWN: no-node={} insufficient={} unprocessed={} eq-candidate={}",
@@ -21221,7 +21285,7 @@ fn bridged_saturate_with_trigger_absorption_precomputed(
     if bridged.unsupported > 0 || bridged.saturates_abox() {
         return None;
     }
-    if !run_bridged_saturation(&mut ctx, &bridged) {
+    if !with_flip_disjuncts(|| run_bridged_saturation(&mut ctx, &bridged)) {
         return None;
     }
     Some(extract_saturation_outcome(&mut ctx, &bridged))
@@ -21369,6 +21433,12 @@ fn refine_outcome_with_disjunct_choices_precomputed(
     }
     let mut bounds = DisjunctChoiceBounds::new(outcome.sat_verdict.len());
     bounds.node_limit = outcome.nodes.saturating_mul(2);
+    if !bridged.flippable.is_empty() {
+        // The limit is relative to an ordinary pass with its look-ahead
+        // probes; the flip rule saves most of them, the choice passes do not
+        // get smaller.
+        bounds.node_limit = outcome.nodes.saturating_add((bridged.named.len() / 5).max(1000)).saturating_mul(2);
+    }
     // `KM_BRIDGE_OR_PASSES`: the passes in order, each `first`, `last` or
     // `mixed` (first disjuncts, except for the disjunctions whose first
     // disjunct clashed a node of a `first` pass). `+r` adds the refutation
@@ -21424,6 +21494,15 @@ fn refine_outcome_with_disjunct_choices_precomputed(
 }
 
 thread_local! {
+    /// Set while a saturation runs whose outcome is extracted right after it
+    /// (`with_flip_disjuncts`): only those runs use the flip rule, because
+    /// the extraction restores Konclude's flags before any probe reads the
+    /// graph.
+    static FLIP_DISJUNCT_RUN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The ABox nodes of the last saturation run, when it used the flip rule
+    /// and published the representative cache (taken by its extraction).
+    static FLIP_NATIVE_NODES: std::cell::RefCell<Option<Vec<(Cint64, super::process::SatNodeId)>>> =
+        const { std::cell::RefCell::new(None) };
     /// The nodes the last ordinary saturation of this thread left
     /// insufficient for a disjunction; `None` after an unfinished run.
     static ORDINARY_OR_INSUFFICIENT: std::cell::Cell<Option<Cint64>> = const { std::cell::Cell::new(None) };
@@ -21432,6 +21511,426 @@ thread_local! {
     /// unfinished run.
     static ORDINARY_ATMOST_OR_NOMINAL_INSUFFICIENT: std::cell::Cell<Option<Cint64>> =
         const { std::cell::Cell::new(None) };
+}
+
+/// Flippable class names (`KM_HT_NO_FLIP_DISJUNCT=1` returns none): for each,
+/// the names `S` of its told axioms `d ⊑ S`.
+///
+/// A class name `d` is flippable when the ontology is antitone in `d` only
+/// through told axioms `d ⊑ S` with `S` a class name:
+///  * in the normalized source TBox, `d` occurs negatively only as the left
+///    side of `SubClassOf(d S)`, or as a disjunct of `EquivalentClasses(A
+///    ObjectUnionOf(.. d ..))` (which says `d ⊑ A`); every other occurrence
+///    is positive (right sides, under `some`, `only`, `min`, conjunction,
+///    disjunction; never under a complement, an at-most filler, a left side,
+///    a disjointness, or either side of another equivalence);
+///  * in the clause form of the same ontology, `d` is a body atom only in
+///    clauses `d(x) → S(x)`, and is never negated in a head (`S` may be the
+///    definer of a disjunction with the disjunct `d`, under the same
+///    condition for the definer);
+///  * `d` is not mentioned by any other part of the input (cardinality
+///    definitions, definers, nominals, assertions, rules), except as the
+///    domain or range of a role, which is a positive occurrence.
+/// The two views are checked independently and both must agree; the told
+/// names are the union of what the two views list.
+///
+/// Consequence (model argument at `has_two_flip_disjuncts` in saturation
+/// `s09`): let `I` satisfy every clause except disjunctions with the positive
+/// disjunct `d`, violated only at elements that are in every told `S`. Then
+/// `I` with those elements added to `d` is a model, and no element's
+/// membership in any other class changes. Saturation counts a disjunction as
+/// satisfied on a node where two of its disjuncts can be flipped: the element
+/// can go into either, so neither class is a consequence.
+fn flippable_disjuncts(tin: &TInput) -> Vec<(usize, Vec<usize>)> {
+    if std::env::var_os("KM_HT_NO_FLIP_DISJUNCT").is_some() {
+        return Vec::new();
+    }
+    // DL-safe rules are read from several payloads; none are analysed.
+    let guards = [
+        !tin.has_complete_source_axioms(),
+        tin.dropped > 0,
+        // A fence that names a combination of constructors or a role axiom
+        // holds no class, and a complex domain or range of a named role is
+        // also a source axiom (`∃R.⊤ ⊑ C`, `⊤ ⊑ ∀R.C`; frontend `parse`).
+        // Any other fence (an incomplete ABox, an unknown record, a domain
+        // or range of an inverse role) may hide an occurrence.
+        tin.fenced.iter().any(|fence| match fence.reason.as_str() {
+            "nominal+inverse(SHOI/SHOIQ)" | "inverse+number(SHIQ)" | "role-chain" | "reflexivity"
+            | "irreflexivity" | "symmetric-role" | "inverse-functional" | "role-constraint"
+            | "complex-domain" | "complex-range" => false,
+            "inverse-role" => !["SubObjectPropertyOf ", "InverseObjectProperties ", "EquivalentObjectProperties "]
+                .iter()
+                .any(|kind| fence.detail.starts_with(kind)),
+            _ => true,
+        }),
+        tin.rule_source_classes.is_some(),
+        tin.rule_source_abox.is_some(),
+        !tin.native_abox.rules.is_empty(),
+    ];
+    if guards.iter().any(|&refused| refused) {
+        if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!(
+                "BRIDGE-FLIP-DISJUNCT not analysed: [no-source, dropped, fenced, rule-classes, rule-abox, rules]={guards:?} fences={:?}",
+                tin.fenced.iter().map(|fence| fence.reason.as_str()).take(6).collect::<Vec<_>>()
+            );
+        }
+        return Vec::new();
+    }
+    let n = tin.concepts.len();
+    let index: crate::fxhash::FxHashMap<&str, usize> =
+        tin.concepts.iter().enumerate().map(|(i, name)| (name.as_str(), i)).collect();
+    // `candidate[d]`: a positive disjunct of some source disjunction.
+    let mut candidate = vec![false; n];
+    // `bad[d]`: an occurrence outside the admitted shapes (0: none; else
+    // where the first one was found, see the progress line at the end).
+    let mut bad = vec![0u8; n];
+    fn mark(bad: &mut [u8], i: usize, reason: u8) {
+        if bad[i] == 0 {
+            bad[i] = reason;
+        }
+    }
+    let mut told: Vec<Vec<usize>> = vec![Vec::new(); n];
+    // Polarity: 1 positive, -1 negative, 0 both.
+    fn walk(
+        concept: &SourceConcept,
+        polarity: i8,
+        index: &crate::fxhash::FxHashMap<&str, usize>,
+        candidate: &mut [bool],
+        bad: &mut [u8],
+    ) {
+        match concept {
+            SourceConcept::Name(name) => {
+                if polarity != 1 {
+                    if let Some(&i) = index.get(name.as_str()) {
+                        mark(bad, i, 1);
+                    }
+                }
+            }
+            SourceConcept::Top
+            | SourceConcept::Bottom
+            | SourceConcept::Nominal(_)
+            | SourceConcept::HasSelf(_) => {}
+            SourceConcept::Not(operand) => walk(operand, -polarity, index, candidate, bad),
+            SourceConcept::And(operands) => {
+                for operand in operands {
+                    walk(operand, polarity, index, candidate, bad);
+                }
+            }
+            SourceConcept::Or(operands) => {
+                for operand in operands {
+                    if let (1, SourceConcept::Name(name)) = (polarity, operand) {
+                        if let Some(&i) = index.get(name.as_str()) {
+                            candidate[i] = true;
+                        }
+                    }
+                    walk(operand, polarity, index, candidate, bad);
+                }
+            }
+            SourceConcept::Exists(_, filler)
+            | SourceConcept::Forall(_, filler)
+            | SourceConcept::AtLeast(_, _, filler) => walk(filler, polarity, index, candidate, bad),
+            SourceConcept::AtMost(_, _, filler) => walk(filler, -polarity, index, candidate, bad),
+        }
+    }
+    for axiom in &tin.source_axioms {
+        match (axiom.kind, &axiom.left, &axiom.right) {
+            (
+                crate::json_io::SourceAxiomKind::SubClass,
+                SourceConcept::Name(left),
+                SourceConcept::Name(right),
+            ) => {
+                // `d ⊑ S`: the admitted negative occurrence of `d`.
+                match (index.get(left.as_str()), index.get(right.as_str())) {
+                    (Some(&d), Some(&s)) => {
+                        if d != s {
+                            told[d].push(s);
+                        }
+                    }
+                    (Some(&d), None) => mark(&mut bad, d, 2),
+                    _ => {}
+                }
+            }
+            (crate::json_io::SourceAxiomKind::SubClass, left, right) => {
+                walk(left, -1, &index, &mut candidate, &mut bad);
+                walk(right, 1, &index, &mut candidate, &mut bad);
+            }
+            (crate::json_io::SourceAxiomKind::Equivalent, left, right) => {
+                let cover = match (left, right) {
+                    (SourceConcept::Name(name), SourceConcept::Or(operands))
+                    | (SourceConcept::Or(operands), SourceConcept::Name(name)) => {
+                        index.get(name.as_str()).map(|&a| (a, operands))
+                    }
+                    _ => None,
+                };
+                if let Some((a, operands)) = cover {
+                    // `A ⊑ B1 or .. or Bk` and `Bi ⊑ A` for every disjunct.
+                    mark(&mut bad, a, 3);
+                    for operand in operands {
+                        match operand {
+                            SourceConcept::Name(name) => match index.get(name.as_str()) {
+                                Some(&d) if d != a => {
+                                    candidate[d] = true;
+                                    told[d].push(a);
+                                }
+                                Some(&d) => mark(&mut bad, d, 3),
+                                None => {}
+                            },
+                            other => walk(other, 0, &index, &mut candidate, &mut bad),
+                        }
+                    }
+                } else {
+                    walk(left, 0, &index, &mut candidate, &mut bad);
+                    walk(right, 0, &index, &mut candidate, &mut bad);
+                }
+            }
+            (crate::json_io::SourceAxiomKind::Disjoint, left, right) => {
+                walk(left, -1, &index, &mut candidate, &mut bad);
+                walk(right, -1, &index, &mut candidate, &mut bad);
+            }
+        }
+    }
+    if !candidate.iter().any(|&c| c) {
+        if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+            eprintln!("BRIDGE-FLIP-DISJUNCT no disjunct names in {} source axioms", tin.source_axioms.len());
+        }
+        return Vec::new();
+    }
+    // The clause view of the same ontology. A candidate `d` may be a body
+    // atom (or negated in a head) only in clauses `d(x) → H(x)`. `H` is a
+    // told name, or the definer `Q` of a disjunction with the disjunct `d`
+    // (`d ⊑ Q` then says nothing about `d`). Such a `Q` is followed: besides
+    // its defining clause `Q(x) → B1(x) ∨ .. ∨ Bk(x)` it may be a body atom
+    // only under the same condition (`Q ⊑ H` says `d ⊑ H`).
+    let definer_markers: crate::fxhash::FxHashSet<usize> =
+        tin.definers.iter().filter_map(|definer| index.get(definer.marker.as_str()).copied()).collect();
+    // Disjunction definers: marker -> operands (sorted), when all are known.
+    let mut or_definers: crate::fxhash::FxHashMap<usize, Vec<usize>> = Default::default();
+    for definer in &tin.definers {
+        if definer.kind != crate::json_io::DefinerKind::Or {
+            continue;
+        }
+        let operands: Option<Vec<usize>> =
+            definer.operands.iter().map(|operand| index.get(operand.as_str()).copied()).collect();
+        if let (Some(&marker), Some(mut operands)) = (index.get(definer.marker.as_str()), operands) {
+            operands.sort_unstable();
+            operands.dedup();
+            or_definers.insert(marker, operands);
+        }
+    }
+    let mut negative_in: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (clause_index, clause) in tin.clauses.iter().enumerate() {
+        for atom in &clause.body {
+            match atom {
+                HAtom::Concept { c, .. } | HAtom::Exist { c, .. } => {
+                    if *c < n {
+                        negative_in[*c].push(clause_index as u32);
+                    }
+                }
+                HAtom::Role { .. } | HAtom::Eq { .. } => {}
+            }
+        }
+        for atom in &clause.head {
+            match atom {
+                HAtom::Concept { neg: true, c, .. } | HAtom::Exist { neg: true, c, .. } => {
+                    if *c < n {
+                        negative_in[*c].push(clause_index as u32);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    // (candidate, definer followed for it)
+    let mut followed: Vec<(usize, usize)> = Vec::new();
+    for d in 0..n {
+        if !candidate[d] || bad[d] != 0 {
+            continue;
+        }
+        let mut stack = vec![d];
+        let mut seen: crate::fxhash::FxHashSet<usize> = Default::default();
+        seen.insert(d);
+        let mut found = Vec::new();
+        let mut admitted = true;
+        'chain: while let Some(current) = stack.pop() {
+            for &clause_index in &negative_in[current] {
+                let clause = &tin.clauses[clause_index as usize];
+                match (clause.body.as_slice(), clause.head.as_slice()) {
+                    (
+                        [HAtom::Concept { neg: false, c: body, t: x }],
+                        [HAtom::Concept { neg: false, c: head, t: y }],
+                    ) if *body == current && x == y && *head < n => {
+                        if or_definers.get(head).is_some_and(|operands| operands.binary_search(&current).is_ok()) {
+                            if seen.insert(*head) {
+                                stack.push(*head);
+                                followed.push((d, *head));
+                            }
+                        } else if definer_markers.contains(head) {
+                            admitted = false;
+                            break 'chain;
+                        } else if *head != d {
+                            found.push(*head);
+                        }
+                    }
+                    ([HAtom::Concept { neg: false, c: body, t: x }], head)
+                        if *body == current && current != d && {
+                            // The defining clause of the disjunction `current`.
+                            let mut atoms: Vec<usize> = Vec::with_capacity(head.len());
+                            let positive_on_x = head.iter().all(|atom| match atom {
+                                HAtom::Concept { neg: false, c, t } if t == x => {
+                                    atoms.push(*c);
+                                    true
+                                }
+                                _ => false,
+                            });
+                            atoms.sort_unstable();
+                            atoms.dedup();
+                            positive_on_x && or_definers.get(&current).is_some_and(|operands| *operands == atoms)
+                        } => {}
+                    _ => {
+                        admitted = false;
+                        break 'chain;
+                    }
+                }
+            }
+            if seen.len() > 64 {
+                admitted = false;
+                break;
+            }
+        }
+        if admitted {
+            told[d].extend(found);
+        } else {
+            mark(&mut bad, d, 4);
+        }
+    }
+    // Every other part of the input that names a concept.
+    let mut other = vec![false; n];
+    let mut mention = |i: usize| {
+        if i < n {
+            other[i] = true;
+        }
+    };
+    for &i in &tin.nominals {
+        mention(i);
+    }
+    for def in &tin.card_defs {
+        mention(def.marker);
+        mention(def.filler);
+    }
+    // A domain or range class occurs positively (`∃R.⊤ ⊑ D`, `⊤ ⊑ ∀R.D`):
+    // `role_domains` and `role_ranges` do not disqualify.
+    for individual in &tin.native_abox.individuals {
+        for &i in individual.proxies.iter().chain(individual.assertions.iter()) {
+            mention(i);
+        }
+    }
+    for rule in &tin.native_abox.rules {
+        for atom in rule.body.iter().chain(rule.head.iter()) {
+            if let crate::orchestrate::cb_to_ht::NativeRuleAtomJson::Class { concept, .. } = atom {
+                mention(*concept);
+            }
+        }
+    }
+    let mut mention_name = |name: &str| {
+        if let Some(&i) = index.get(name) {
+            other[i] = true;
+        }
+    };
+    fn names<'a>(concept: &'a SourceConcept, out: &mut Vec<&'a str>) {
+        match concept {
+            SourceConcept::Name(name) => out.push(name.as_str()),
+            SourceConcept::Top
+            | SourceConcept::Bottom
+            | SourceConcept::Nominal(_)
+            | SourceConcept::HasSelf(_) => {}
+            SourceConcept::Not(operand) => names(operand, out),
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                for operand in operands {
+                    names(operand, out);
+                }
+            }
+            SourceConcept::Exists(_, filler)
+            | SourceConcept::Forall(_, filler)
+            | SourceConcept::AtLeast(_, _, filler)
+            | SourceConcept::AtMost(_, _, filler) => names(filler, out),
+        }
+    }
+    for individual in &tin.nominal_abox.individuals {
+        let mut mentioned: Vec<&str> = Vec::new();
+        for assertion in &individual.assertions {
+            names(assertion, &mut mentioned);
+        }
+        for name in mentioned {
+            mention_name(name);
+        }
+        for name in individual.proxies.iter().chain(individual.assertion_markers.iter()) {
+            mention_name(name.as_str());
+        }
+    }
+    // A followed definer that another input part mentions (a cardinality
+    // filler, a domain, ..) is used outside the clauses that were checked.
+    for &(d, definer) in &followed {
+        if other[definer] {
+            mark(&mut bad, d, 4);
+        }
+    }
+    let mut mention_name = |name: &str| {
+        if let Some(&i) = index.get(name) {
+            other[i] = true;
+        }
+    };
+    for definer in &tin.definers {
+        mention_name(definer.marker.as_str());
+        // The clauses of a disjunction's definer are checked above.
+        if definer.kind == crate::json_io::DefinerKind::Or {
+            continue;
+        }
+        for operand in &definer.operands {
+            mention_name(operand.as_str());
+        }
+    }
+    let queries: crate::fxhash::FxHashSet<usize> = tin.queries.iter().copied().collect();
+    let mut flippable = Vec::new();
+    let mut refused = [0usize; 8];
+    for d in 0..n {
+        if !candidate[d] {
+            continue;
+        }
+        let reason = if bad[d] != 0 {
+            bad[d]
+        } else if other[d] {
+            6
+        } else if tin.concepts[d].starts_with("__") || !(tin.queries.is_empty() || queries.contains(&d)) {
+            7
+        } else {
+            0
+        };
+        refused[reason as usize] += 1;
+        if reason != 0 {
+            continue;
+        }
+        let mut sups = std::mem::take(&mut told[d]);
+        sups.sort_unstable();
+        sups.dedup();
+        flippable.push((d, sups));
+    }
+    if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+        // Disjunct names by the first reason they are not flippable:
+        // 1 negative in a source axiom, 2 told below an unknown name, 3 the
+        // defined name of a covering definition, 4 clause form, 6 mentioned
+        // by another input part, 7 internal name.
+        eprintln!("BRIDGE-FLIP-DISJUNCT disjunct-names flippable={} refused-by-reason={:?}", refused[0], &refused[1..]);
+    }
+    flippable
+}
+
+/// Run a saturation with the flip rule of `flippable_disjuncts` enabled. The
+/// caller must extract the outcome before anything else reads the graph.
+fn with_flip_disjuncts<T>(run: impl FnOnce() -> T) -> T {
+    FLIP_DISJUNCT_RUN.with(|flag| flag.set(true));
+    let result = run();
+    FLIP_DISJUNCT_RUN.with(|flag| flag.set(false));
+    result
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
@@ -21553,7 +22052,7 @@ impl DisjunctChoiceBounds {
         OR_CHOICE_FLIPPED.with(|flipped| *flipped.borrow_mut() = if mixed { self.blamed.clone() } else { Vec::new() });
         OR_CHOICE.with(|choice| choice.set(Some(pick_last)));
         OR_CHOICE_NODE_LIMIT.with(|limit| limit.set(self.node_limit));
-        let finished = run_bridged_saturation(&mut ctx, &choice_bridged);
+        let finished = with_flip_disjuncts(|| run_bridged_saturation(&mut ctx, &choice_bridged));
         OR_CHOICE_NODE_LIMIT.with(|limit| limit.set(usize::MAX));
         OR_CHOICE.with(|choice| choice.set(None));
         OR_CHOICE_FLIPPED.with(|flipped| flipped.borrow_mut().clear());
@@ -21998,6 +22497,10 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // ABox and nominal nodes; `extract_saturation_outcome` withholds
     // certification for nominal-connected probes and when
     // `unguarded_top_gcis > 0`).
+    FLIP_NATIVE_NODES.with(|nodes| nodes.borrow_mut().take());
+    if FLIP_DISJUNCT_RUN.with(|flag| flag.get()) {
+        sat_algo.flippable_disjuncts = bridged.flippable.clone();
+    }
     sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none();
     // One probe per five named concepts, at least 1,000
     // (`KM_BRIDGE_SAT_OR_LOOKAHEAD_MAX` replaces it): mondo creates one per
@@ -22119,6 +22622,11 @@ fn run_bridged_saturation_with_native_consistency_prefix(
                 }
             }
             *bridged.native_representative_cache.borrow_mut() = Some(cache);
+            if !sat_algo.flippable_disjuncts.is_empty() {
+                // The cache was written from flags the flip rule left clear;
+                // the extraction writes it again after restoring them.
+                FLIP_NATIVE_NODES.with(|nodes| *nodes.borrow_mut() = Some(native_nodes.clone()));
+            }
         }
     }
     if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some() {
@@ -24706,16 +25214,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 .native_consistency_nominal_nondeterministic_prefix
                 .borrow()
                 .clone();
-            saturation_complete = if native_consistency_prefix.is_some() {
-                run_bridged_saturation_with_native_consistency_prefix(
-                    &mut ctx,
-                    &bridged,
-                    native_consistency_prefix,
-                    NativeSaturationAssociationMode::ReadOnlyConsumer,
-                )
-            } else {
-                run_bridged_saturation(&mut ctx, &bridged)
-            };
+            // Extracted right below (`extract_finished_saturation_outcome`).
+            saturation_complete = with_flip_disjuncts(|| {
+                if native_consistency_prefix.is_some() {
+                    run_bridged_saturation_with_native_consistency_prefix(
+                        &mut ctx,
+                        &bridged,
+                        native_consistency_prefix,
+                        NativeSaturationAssociationMode::ReadOnlyConsumer,
+                    )
+                } else {
+                    run_bridged_saturation(&mut ctx, &bridged)
+                }
+            });
             report_bridge_memory("saturation-complete");
             // No partial status flag or label can stand in for global queue
             // completion. An interrupted pass must leave every subject for the
@@ -44215,8 +44726,10 @@ mod bridge_role_disjointness_tests {
     fn disjunct_choice_settles_a_subject_whose_label_does_not_depend_on_the_choice() {
         let _test_env = crate::test_env::read();
         // The filler of `r` needs C or D; A's own label is the same either way.
+        // (The disjointness axioms keep C and D from being flippable names,
+        // which would settle A in the ordinary pass.)
         let text = ontology(
-            "ObjectPropertyRange(:r ObjectUnionOf(:C :D)) \
+            "ObjectPropertyRange(:r ObjectUnionOf(:C :D)) DisjointClasses(:C :H) DisjointClasses(:D :H) \
              SubClassOf(:A ObjectSomeValuesFrom(:r :B)) SubClassOf(:A :F)");
         assert!(settled_by_choice(&text, "A"));
         let (result, names) = classify(&text);
@@ -44253,6 +44766,229 @@ mod bridge_role_disjointness_tests {
             "SubClassOf(:A ObjectUnionOf(:C :D)) DisjointClasses(:A :C) DisjointClasses(:A :D)");
         let (result, names) = classify(&text);
         assert!(result.expect("in fragment").unsatisfiable.contains(&id(&names, "A")));
+    }
+
+    fn short_names(tin: &TInput, indices: &[usize]) -> Vec<String> {
+        let mut names: Vec<String> = indices
+            .iter()
+            .map(|&i| tin.concepts[i].rsplit(['#', ':', '/']).next().unwrap_or("").to_string())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn flippable_disjuncts_are_found_by_polarity() {
+        let _test_env = crate::test_env::write();
+        let flippable = |axioms: &str| -> Vec<String> {
+            let tin = tinput(&ontology(axioms));
+            let found: Vec<usize> = flippable_disjuncts(&tin).into_iter().map(|(d, _)| d).collect();
+            short_names(&tin, &found)
+        };
+        let cover = "EquivalentClasses(:B ObjectUnionOf(:C :D)) SubClassOf(:A :B) ";
+        // C and D occur negatively only in `C ⊑ B`, `D ⊑ B`.
+        let tin = tinput(&ontology(cover));
+        assert_eq!(
+            flippable(cover),
+            ["C", "D"],
+            "concepts {:?} queries {:?} clauses {:?} definers {:?} source {:?} complete {}",
+            tin.concepts, tin.queries, tin.clauses, tin.definers, tin.source_axioms, tin.has_complete_source_axioms()
+        );
+        // A told named superclass keeps a disjunct flippable; its names are listed.
+        let tin = tinput(&ontology(&format!("{cover} SubClassOf(:D :F)")));
+        let d = id(&tin.concepts, "D");
+        let told: Vec<usize> = flippable_disjuncts(&tin).into_iter().find(|(x, _)| *x == d).expect("D flippable").1;
+        assert_eq!(short_names(&tin, &told), ["B", "F"]);
+        // Any other negative occurrence of D removes it.
+        for extra in [
+            "SubClassOf(:D ObjectSomeValuesFrom(:r :F))",
+            "DisjointClasses(:D :F)",
+            "SubClassOf(:A ObjectComplementOf(:D))",
+            "SubClassOf(:A ObjectMaxCardinality(1 :r :D))",
+            "SubClassOf(ObjectSomeValuesFrom(:r :D) :F)",
+            "SubClassOf(ObjectIntersectionOf(:D :H) :F)",
+            "EquivalentClasses(:D ObjectSomeValuesFrom(:r :F))",
+            "EquivalentClasses(:F ObjectIntersectionOf(:H ObjectSomeValuesFrom(:r :D)))",
+            "SubClassOf(:A ObjectAllValuesFrom(:r ObjectComplementOf(:D)))",
+        ] {
+            assert_eq!(flippable(&format!("{cover} {extra}")), ["C"], "{extra}");
+        }
+        // A positive occurrence as a told superclass keeps it. (Occurrences
+        // as fillers are positive too, but the frontend may route them
+        // through definers or cardinality definitions, which the analysis
+        // refuses wholesale.)
+        assert!(flippable(&format!("{cover} SubClassOf(:H :D)")).contains(&"D".to_string()));
+        // So does the range or the domain of a role.
+        assert!(flippable(&format!("{cover} ObjectPropertyRange(:r :D)")).contains(&"D".to_string()));
+        assert!(flippable(&format!("{cover} ObjectPropertyDomain(:r :D)")).contains(&"D".to_string()));
+        // The defined class of a covering definition is never flippable.
+        assert_eq!(flippable("EquivalentClasses(:B ObjectUnionOf(:C :D)) SubClassOf(:A ObjectUnionOf(:B :F))"), ["C", "D", "F"]);
+        let _off = crate::test_env::EnvVar::set("KM_HT_NO_FLIP_DISJUNCT", "1");
+        assert!(flippable(cover).is_empty());
+    }
+
+    #[test]
+    fn one_flippable_disjunct_is_left_to_the_ordinary_treatment() {
+        let _test_env = crate::test_env::read();
+        // Only D is flippable (C has an existential): a flip would make D a
+        // possible subsumer, so the disjunction stays open as in Konclude.
+        let text = ontology(
+            "EquivalentClasses(:B ObjectUnionOf(:C :D)) SubClassOf(:C ObjectSomeValuesFrom(:s :F)) \
+             SubClassOf(:A :B) SubClassOf(:H ObjectSomeValuesFrom(:r :A))");
+        let tin = tinput(&text);
+        let flippable: Vec<usize> = flippable_disjuncts(&tin).into_iter().map(|(d, _)| d).collect();
+        assert_eq!(short_names(&tin, &flippable), ["D"]);
+        let (result, names) = classify(&text);
+        let result = result.expect("in fragment");
+        let has = |x: &str, y: &str| result.subsumptions.contains(&(id(&names, x), id(&names, y)));
+        assert!(has("A", "B") && has("C", "B") && has("D", "B"));
+        assert!(!has("A", "C") && !has("A", "D") && !has("B", "C") && !has("B", "D") && !has("H", "B"));
+        assert!(result.unsatisfiable.is_empty());
+    }
+
+    #[test]
+    fn two_flippable_disjuncts_force_neither() {
+        let _test_env = crate::test_env::read();
+        // C and D are both flippable: an element of B outside both can be put
+        // into either, so neither is a consequence and A needs no choice.
+        let text = ontology(
+            "EquivalentClasses(:B ObjectUnionOf(:C :D)) SubClassOf(:A :B) \
+             SubClassOf(:H ObjectSomeValuesFrom(:r :A))");
+        let tin = tinput(&text);
+        let (a, b, h) = (id(&tin.concepts, "A"), id(&tin.concepts, "B"), id(&tin.concepts, "H"));
+        let outcome = bridged_saturate_with_trigger_absorption(&tin, true, false).expect("saturates");
+        for subject in [a, b, h] {
+            assert!(outcome.label_certified(subject), "{subject} is exact after the ordinary pass");
+        }
+        let (result, names) = classify(&text);
+        let result = result.expect("in fragment");
+        let has = |x: &str, y: &str| result.subsumptions.contains(&(id(&names, x), id(&names, y)));
+        assert!(has("A", "B") && has("C", "B") && has("D", "B"));
+        assert!(!has("A", "C") && !has("A", "D") && !has("B", "C") && !has("B", "D"));
+    }
+
+    #[test]
+    fn entailed_disjuncts_next_to_flippable_ones_are_still_reported() {
+        let _test_env = crate::test_env::read();
+        // Two disjuncts, one impossible for A: A ⊑ D although D is flippable
+        // (one flip option only: the ordinary treatment decides).
+        let text = ontology(
+            "EquivalentClasses(:B ObjectUnionOf(:C :D)) SubClassOf(:A :B) DisjointClasses(:A :C) \
+             SubClassOf(:H ObjectSomeValuesFrom(:r :A))");
+        let (result, names) = classify(&text);
+        let result = result.expect("in fragment");
+        assert!(result.subsumptions.contains(&(id(&names, "A"), id(&names, "D"))));
+        assert!(!result.subsumptions.contains(&(id(&names, "B"), id(&names, "D"))));
+        // Three disjuncts, one impossible, two flippable: neither follows.
+        let text = ontology(
+            "EquivalentClasses(:B ObjectUnionOf(:C :D :F)) SubClassOf(:A :B) DisjointClasses(:A :C)");
+        let tin = tinput(&text);
+        let flippable: Vec<usize> = flippable_disjuncts(&tin).into_iter().map(|(d, _)| d).collect();
+        assert_eq!(short_names(&tin, &flippable), ["D", "F"]);
+        let (result, names) = classify(&text);
+        let result = result.expect("in fragment");
+        assert!(!result.subsumptions.contains(&(id(&names, "A"), id(&names, "D"))));
+        assert!(!result.subsumptions.contains(&(id(&names, "A"), id(&names, "F"))));
+        assert!(result.subsumptions.contains(&(id(&names, "A"), id(&names, "B"))));
+        // One of the two flippable disjuncts is told below a class that A is
+        // disjoint with: its told name is not in A's label, so it is no flip
+        // option, and A ⊑ D is found.
+        let text = ontology(
+            "EquivalentClasses(:B ObjectUnionOf(:D :F)) SubClassOf(:A :B) SubClassOf(:F :H) DisjointClasses(:A :H)");
+        let (result, names) = classify(&text);
+        let result = result.expect("in fragment");
+        assert!(result.subsumptions.contains(&(id(&names, "A"), id(&names, "D"))));
+        assert!(!result.subsumptions.contains(&(id(&names, "A"), id(&names, "F"))));
+        assert!(result.unsatisfiable.is_empty());
+    }
+
+    /// Differential check of the flip rule: random ontologies around covering
+    /// definitions, where many class names occur negatively only in told
+    /// subclass axioms. Completion alone is the reference; the saturation
+    /// configurations (which use the rule) must publish the same.
+    #[test]
+    fn flipped_disjuncts_agree_with_completion_on_random_covering_ontologies() {
+        let _test_env = crate::test_env::write();
+        let _trigger_absorb = crate::test_env::EnvVar::set("KM_TRIGGER_ABSORB", "1");
+        let classes = ["A", "B", "C", "D", "F", "H"];
+        let roles = ["r", "s"];
+        let mut state: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = |bound: usize| -> usize {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((state >> 33) as usize) % bound
+        };
+        let (mut flippable_inputs, mut compared) = (0usize, 0usize);
+        for _round in 0..1500 {
+            let mut axioms = String::new();
+            let count = 4 + next(6);
+            for _ in 0..count {
+                let x = classes[next(6)];
+                let y = classes[next(6)];
+                let z = classes[next(6)];
+                let w = classes[next(6)];
+                let p = roles[next(2)];
+                let role = if next(4) == 0 { format!("ObjectInverseOf(:{p})") } else { format!(":{p}") };
+                let axiom = match next(16) {
+                    0 | 1 | 2 if x != y && x != z && y != z => format!("EquivalentClasses(:{x} ObjectUnionOf(:{y} :{z}))"),
+                    3 if x != y && x != z && x != w => format!("EquivalentClasses(:{x} ObjectUnionOf(:{y} :{z} :{w}))"),
+                    0..=5 => format!("SubClassOf(:{x} :{y})"),
+                    6 | 7 => format!("SubClassOf(:{x} ObjectSomeValuesFrom({role} :{y}))"),
+                    8 | 9 => format!("DisjointClasses(:{x} :{y})"),
+                    10 => format!("SubClassOf(ObjectSomeValuesFrom({role} :{x}) :{y})"),
+                    11 => format!("SubClassOf(:{x} ObjectAllValuesFrom({role} :{y}))"),
+                    12 => format!("SubClassOf(:{x} ObjectUnionOf(:{y} :{z}))"),
+                    13 => format!("SubClassOf(:{x} ObjectAllValuesFrom({role} ObjectComplementOf(:{y})))"),
+                    14 => format!("ObjectPropertyDomain(:{p} ObjectUnionOf(:{x} :{y}))"),
+                    _ => format!("EquivalentClasses(:{x} ObjectIntersectionOf(:{y} ObjectSomeValuesFrom({role} :{z})))"),
+                };
+                axioms.push_str(&axiom);
+                axioms.push(' ');
+            }
+            if let Ok(fixed) = std::env::var("KM_RND_AXIOMS") {
+                axioms = fixed;
+            }
+            let text = ontology(&axioms);
+            let tin = tinput(&text);
+            let flippable = !flippable_disjuncts(&tin).is_empty();
+            let user: std::collections::HashSet<usize> = tin
+                .concepts
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| classes.iter().any(|class| {
+                    name.as_str() == *class || name.ends_with(&format!("#{class}"))
+                        || name.ends_with(&format!(":{class}")) || name.ends_with(&format!("/{class}"))
+                }))
+                .map(|(index, _)| index)
+                .collect();
+            let mut answers = Vec::new();
+            for (saturation, satcache) in [(false, false), (true, false), (true, true)] {
+                if let Some(r) = bridged_classify_opts_with_trigger_absorption(&tin, saturation, satcache, true) {
+                    let unsat: Vec<usize> = sorted(&r.unsatisfiable).into_iter().filter(|c| user.contains(c)).collect();
+                    let rows: Vec<(usize, usize)> = sorted_pairs(&r.subsumptions)
+                        .into_iter()
+                        .filter(|(sub, sup)| user.contains(sub) && user.contains(sup) && !unsat.contains(sub))
+                        .collect();
+                    if std::env::var_os("KM_RND_AXIOMS").is_some() {
+                        let short = |i: usize| tin.concepts[i].rsplit(['#', ':', '/']).next().unwrap_or("").to_string();
+                        eprintln!("RND config {:?}: unsat {:?} rows {:?}", (saturation, satcache),
+                            unsat.iter().map(|&c| short(c)).collect::<Vec<_>>(),
+                            rows.iter().map(|&(a, b)| format!("{}<{}", short(a), short(b))).collect::<Vec<_>>());
+                    }
+                    answers.push(((saturation, satcache), (r.consistent, unsat, rows)));
+                }
+            }
+            if std::env::var_os("KM_RND_AXIOMS").is_some() {
+                return;
+            }
+            for other in answers.iter().skip(1) {
+                assert_eq!(other.1, answers[0].1, "configurations {:?} and {:?} disagree on: {axioms}", other.0, answers[0].0);
+            }
+            if answers.len() == 3 {
+                compared += 1;
+                flippable_inputs += usize::from(flippable);
+            }
+        }
+        assert!(compared > 1000 && flippable_inputs > 300, "{compared} {flippable_inputs}");
     }
 
     /// Differential check of the saturation shortcuts (exact irreflexivity,

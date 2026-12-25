@@ -2605,7 +2605,131 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::isCriticalORConceptDescriptorInsufficient`
     /// (cpp 3582–3602). True iff NO disjunct (under disjunct-checking-concept
     /// substitution) is present in the node's saturated label.
+    ///
+    /// KM extension: a disjunction that Konclude's test leaves open counts as
+    /// satisfied when two of its disjuncts can be flipped on this node
+    /// (`has_two_flip_disjuncts`).
     pub fn is_critical_or_concept_descriptor_insufficient(
+        &mut self,
+        con_des: ConceptSaturationDescriptorId,
+        indi_proc_sat_node: &mut SatNodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if !self.is_critical_or_concept_descriptor_open(con_des, indi_proc_sat_node, calc_alg_context) {
+            return false;
+        }
+        if self.flippable_disjuncts.is_empty() {
+            return true;
+        }
+        !self.has_two_flip_disjuncts(con_des, *indi_proc_sat_node, calc_alg_context)
+    }
+
+    /// KM extension. Whether the disjunction `con_des`, open on `node`, has
+    /// two different disjuncts that can be flipped there. A disjunct `d` can
+    /// be flipped when it is positive and a flippable class name, every name
+    /// `S` with a told axiom `d ⊑ S` is in the node's label, and neither `d`
+    /// nor `¬d` is. Individual and nominal nodes are left to the ordinary
+    /// treatment.
+    ///
+    /// Why such a disjunction needs no choice (bridge `flippable_disjuncts`
+    /// has the conditions on `d`): the only clauses with `d` in the body are
+    /// `d(x) → S(x)`, and nothing else in the ontology is antitone in `d`.
+    /// Take an interpretation in which every clause holds except such
+    /// disjunctions, each violated only at elements that are in every told
+    /// `S` of the disjunct chosen for it there. Adding each such element to
+    /// its chosen disjunct repairs the disjunctions, keeps every
+    /// `d(x) → S(x)` true, and cannot falsify any other clause, because the
+    /// flipped names occur in them only in heads. No other symbol changes.
+    /// With two disjuncts to choose from, for every class name there is such
+    /// a model in which the element is not added to that name: the classes of
+    /// the node's element that hold in all models are exactly its label.
+    pub fn has_two_flip_disjuncts(
+        &self,
+        con_des: ConceptSaturationDescriptorId,
+        node: SatNodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> bool {
+        if self.flippable_disjuncts.is_empty() {
+            return false;
+        }
+        let pc = calc_alg_context.process_context();
+        let node_ref = pc.sat_node(node);
+        if node_ref.is_abox_individual_representation_node() || node_ref.get_nominal_individual().is_some() {
+            return false;
+        }
+        let label = node_ref.reapply_con_sat_label_set;
+        if label.is_none() {
+            return false;
+        }
+        let (concept, concept_negation) = {
+            let d = pc.con_sat_desc(con_des);
+            (d.get_concept(), d.get_negation())
+        };
+        let operands = calc_alg_context.ontology_arenas().concept(concept).get_operand_list();
+        let mut first: Option<ConceptId> = None;
+        for operand in operands {
+            if operand.negated ^ concept_negation {
+                continue;
+            }
+            let Some(told) = self.flippable_disjuncts.get(&operand.target) else {
+                continue;
+            };
+            if Self::sat_label_set_contains_concept_get_negation(label, operand.target, calc_alg_context).is_some() {
+                // `¬d` forbids the flip (and `d` itself means: not open).
+                continue;
+            }
+            if told.iter().all(|&s| {
+                Self::sat_label_set_contains_concept_get_negation(label, s, calc_alg_context) == Some(false)
+            }) {
+                match first {
+                    None => first = Some(operand.target),
+                    Some(other) if other != operand.target => return true,
+                    Some(_) => {}
+                }
+            }
+        }
+        false
+    }
+
+    /// KM extension. Whether some disjunction in the final label of `node`
+    /// is satisfied by a flip only (`has_two_flip_disjuncts`): the element of
+    /// such a node is in one more class than its label says.
+    pub fn has_flipped_disjunct(&mut self, node: SatNodeId, calc_alg_context: &mut CalculationAlgorithmContextBase) -> bool {
+        use super::super::model::op;
+        if self.flippable_disjuncts.is_empty() {
+            return false;
+        }
+        let mut disjunctions = Vec::new();
+        {
+            let pc = calc_alg_context.process_context();
+            let label = pc.sat_node(node).reapply_con_sat_label_set;
+            if label.is_none() {
+                return false;
+            }
+            let arenas = calc_alg_context.ontology_arenas();
+            let mut descriptor = pc.reapply_con_sat_label_set(label).get_concept_saturation_description_linker();
+            while descriptor.is_some() {
+                let d = pc.con_sat_desc(descriptor);
+                let code = arenas.concept(d.get_concept()).get_operator_code();
+                if matches!((d.get_negation(), code), (false, op::CCOR) | (true, op::CCAND | op::CCEQ)) {
+                    disjunctions.push(descriptor);
+                }
+                descriptor = d.get_next_concept_desciptor();
+            }
+        }
+        for con_des in disjunctions {
+            let mut n = node;
+            if self.is_critical_or_concept_descriptor_open(con_des, &mut n, calc_alg_context)
+                && self.has_two_flip_disjuncts(con_des, node, calc_alg_context)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Konclude's test proper (see `is_critical_or_concept_descriptor_insufficient`).
+    pub fn is_critical_or_concept_descriptor_open(
         &mut self,
         con_des: ConceptSaturationDescriptorId,
         indi_proc_sat_node: &mut SatNodeId,
