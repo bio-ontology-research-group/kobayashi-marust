@@ -3119,6 +3119,12 @@ follows (ht_bridge): `functional,top` loses `nn1313min` and `nn1348min`,
 `label` loses `nn1348min`, `value` loses `sat1096min`; `nn1064min` needs
 both `functional` and `value` restored to fail; `replay` loses `m53tiny`
 and the 12128 reduction under the completion-only schedule.
+This holds for the engine before entries whose model links the node to a
+nominal were refused by the satisfiable expander cache. Since that repair
+the first four reductions are right with the former absorption too, so they
+no longer serve as its control. `functional_predecessor.ofn` does: with
+`≤1 s⁻` on every element, `∃s.∃s⁻.A` entails `A` without a nominal, and the
+former absorption misses that subsumption.
 
 **Exactness.** None of the changes adds a concept, a merge or a clash that
 the completion could not derive without the caches; each removes a deferral

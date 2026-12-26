@@ -1,0 +1,8 @@
+{
+  "ontology": "functional_predecessor.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["Q1", "A"]
+  ],
+  "unsatisfiable": []
+}
