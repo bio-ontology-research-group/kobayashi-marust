@@ -2687,6 +2687,9 @@ application, on every reapplication through a new link, and in every merge
 alternative (`advance_atmost_merge_alternative` re-enters the loop).
 `KM_HT_NO_NN_RULE=1` turns it off (negative control); `KM_HT_NN_TRACE=1`
 prints each application.
+Since 2.1.3 the condition for blocks next to nominals (section 30.1) alone also
+gives the right answer on the inputs `f1008`, `f439` and `nn1018min`; their
+control turns both off. The input `three_elements` needs the NN-rule in any case: without it, the condition alone refuses blocks for ever and the search does not end.
 
 1. *Functional arm* (`≤1 R` without qualifier, at a nominal `x`): the
    pre-scan above over the live `R`-links (`ht_role_successor_links`, which
@@ -4028,3 +4031,299 @@ release flags, `KM_THREADS=1`):
 - *Tests* (`data/tests/summary.txt`, `data/tests/lib-failures.txt`, clean
   environment, `KM_THREADS=1`, `--test-threads=1`): library has 3,121 passed
   and the exact 21 baseline failures; all 95 integration targets pass (`rc=0`).
+
+## 26. The recorded expansion of a saturation node (2026-12-25, `fix-sat`)
+
+**What is recorded.** After a satisfiable probe, `try_node_satisfiable_caching`
+(`sat_node_exp_handler.rs`) walks the label of each node `n` that was built
+from a saturation node `S`, from the newest concept back to the *last
+confirmed* one. The concepts older than the first one that was chosen or came
+from outside form the deterministic expansion `D(S)`. Later nodes built from
+`S` get the saturation label `L(S)` and then `D(S)` (`u17.rs`).
+
+**Invariant needed.** (I) Every concept of `n` that is not newer than the last
+confirmed one follows from the concept of `S`. Then `D(S)` follows from it
+too: take the oldest concept `c` of `D(S)` that does not. Its derivation uses
+concepts of `n` older than `c`, or concepts of nodes below `n`, which again
+rest on older concepts of `n`. None of them came from the parent, from a
+choice or from another seed, because `c` would then be newer than such a
+concept and not be recorded. So each is not newer than the last confirmed one
+or an earlier member of `D(S)`, and follows from `S`; so does `c`.
+
+**Defect 1 (extra subsumptions, `s12587`, `s7420`).** (I) failed. The last
+confirmed concept is set by `validate_saturation_caching_possible` after each
+replayed concept. It left the newest concept of the label untested when it was
+the replayed one *or merely had its polarity* (Konclude 0.7.0, cpp 21846).
+On a fresh node the newest concept is always from `L(S)`. A second existential
+over a functional role reuses the successor, whose label exists already; the
+first replayed concept is then usually present, and the newest concept is an
+older one, in both inputs one the parent propagated. It was skipped, counted
+as confirmed, and its consequences entered `D(S)`. The concept is now skipped
+only if it is the replayed one, concept and polarity. Any other concept is
+tested against `L(S)`; on a miss the reused node keeps the blocking data of
+its first filler or confirms nothing (section "existing successor" in
+`u22.rs`), so (I) holds. The same skip could let a reused node pass as covered
+by `S` (a lost subsumption); the test closes this as well.
+
+**Defect 2 (lost subsumption, `s9814`).** `D(S)` is a prefix of what was
+derived, not a closed set: a chosen concept may arrive between an implication
+trigger (or a conjunction) and its operands, which are then not recorded. The
+replay used `addConceptToIndividualSkipANDProcessing`, which relies on the
+operands being present. That holds for `L(S)`, which the saturation closed,
+and not for `D(S)`. The operands were never added and a clash was missed. The
+replay of `D(S)` now queues every concept that has a rule, as the satisfiable
+expander cache does since section 23. The label becomes a superset of the
+former one and contains only consequences, so no answer can become unsound.
+
+Refusing to confirm and running a rule that adds present concepts are always
+safe; they can cost time only. Tests: `engine/tests/satnode_expansion_replay.rs`,
+with the expected answers derived by hand.
+
+**Reused nodes (added after an independent review).** The statement that nothing
+from a choice can arrive from nodes below needs a node that was created with
+the saturation concept `c`. A node that is reused as a successor (the parent,
+over an inverse-functional role) can receive `c` under a choice made at its own
+child. `c` then carries the tag of that choice, and so does every other
+consequence of it. A concept is therefore recorded as certain only if `c` has
+the branching tag of the oldest concept of the label. Otherwise the node
+records nothing as certain, which costs caching and no answer. Inputs:
+`engine/tests/fixtures/satnode_expansion/rd.ofn`, `rb.ofn`.
+
+## 27. Complete branch restores for reconstructed clauses (2026-12-25, `fix-sat`)
+
+Without `KM_TRIGGER_ABSORB` the bridge rebuilds its terminology from the
+clauses, and until 2.1.2 it then ran with the *partial* branch restore: a
+failed alternative was undone on the node that branched and nowhere else. What
+the alternative had derived on predecessors, successors or merged nodes stayed
+in their labels and clashed with the next alternative. When every alternative
+of a choice had "failed" this way, a satisfiable class was unsatisfiable
+(`leg1253`: three axioms, all its classes but one). The poison test that defers
+wiped nodes looks for missing concepts, not for left-over ones.
+
+The complete restore (branch epochs over all arenas), which the source path has
+always used, is now the default for both. With it an alternative starts from
+the state before the choice, so a refuted choice means that each alternative
+clashes in that state. `KM_NO_TRIGGER_COW` still selects the partial restore,
+for diagnosis only. Its price is search the left-overs used to cut off.
+
+`run_ht_bridge_in_process` admitted inputs by the rules of the source path even
+when the clause path was going to run; it now asks the same question as the
+bridge. No named route is affected by either change: every route that starts
+the bridge sets `KM_TRIGGER_ABSORB`, which selected the complete restore.
+Test: `engine/tests/clause_bridge_restore.rs`.
+
+## 28. A merged model does not refute a possible subsumer (2026-12-25)
+
+After a satisfiability test of `Q`, a defined class `E` with a non-absorbed
+definition is a possible subsumer. The port of Konclude's
+`testSubsumerCandidatePossibleWithMergedSaturatedModel` dropped `E` when the
+completion node of `Q` merged with the saturation node of `not E` without a
+clash. The merge needs the successors of the saturation node as extended by the
+node's own universals. It reads them only if `INDSUCCESSORNODEEXTENSIONS` is
+set, and nothing sets it, in Konclude either. With
+
+    E == all f.A,   not E [= all f.D,   Q [= all f.(not D)
+
+it saw the successor `{not A}` without `D`, found no clash, and lost `Q [= E`.
+A merge without a clash now leaves the candidate undecided, and `Q and not E`
+gets its own test. A merge with a clash between the two labels still keeps the
+candidate, as before. The change can only add tests, so it cannot lose or add a
+subsumption by itself.
+
+## 29. Certain subsumers read from inner nodes (2026-12-25)
+
+After a model is found, the classification analyser reads subsumptions from
+inner nodes too: if exactly one label concept `B` of node `n` depends on an
+ancestor and `C` carries the branching tag of `B`, then `B [= C` is accepted
+without a test. This needs a node created with `B`. A node created earlier can
+receive `B` from its parent under a choice made at its own successor, and that
+choice can add `C` directly with the same tag (three axioms suffice:
+`engine/tests/fixtures/satnode_expansion/m10.ofn`).
+
+The analyser now requires that the oldest label concept has the tag `t` of `B`.
+Then `n` was created at tag `t` or later. Every choice at `n` or below is made
+after that and has a tag above `t`, so `C` with tag `t` depends on none of them.
+What `n` receives from above is `B` alone. The derivation of `C` therefore uses
+only `B` and the axioms. Otherwise the node reports nothing, and each pair gets
+its own test.
+
+The argument rests on one invariant: every tag in the graph is at most the
+current branching level, and a new choice gets the next level. At-most merges
+always open a new choice, so a merged concept has a tag above `t`. Deterministic
+merges happen at nominals (such nodes are skipped) and for data values (the older
+node is kept). Labels replayed from a saturation node carry the parent's
+dependency, so the node has two ancestor concepts and reports nothing.
+`KM_HT_ATMOST_REST` (diagnostic, off by default) resets the current level and is
+outside this argument. The invariant was checked by reading and by tests; it is
+not formally proved.
+
+## 30. Blocks and witnesses next to nominals (2026-12-25, `fix-disj`)
+
+Six causes of missed entailments. Tests with hand proofs:
+`engine/tests/role_axiom_blocking.rs`. No input is known that needs 3 alone,
+or condition 2 of section 30.1.
+
+1. **Negation edges** (`process/distinct.rs`). The located copy of the
+   per-neighbour set of a `DisjointSuccessorRoleHash` was started empty, as in
+   Konclude. After a branch copy, a second disjointness axiom on one pair of
+   nodes erased the record of the first. The copy now keeps the edges.
+2. **Stale blocks** (`ht_refuse_invalid_blocks`, u19). A nominal that gains an
+   at-most restriction, or a sibling that merges into a nominal, can make a
+   block invalid without a change of the blocked node, its parent or its
+   blocker. Before a clash-free graph is accepted, each direct block is tested
+   once more with the ordinary conditions. A refused node returns to the queue,
+   so the accepted graph has only blocks that hold in it. Nodes below a cached
+   node are skipped: they are not expanded whether they are blocked or not,
+   and the model does not use their blocks. If the same blocks are refused at
+   eight fixpoints of one branch in a row, the search stops without a verdict.
+3. **Shared images** (`copies_keep_nominal_bounds`, u19). When counted
+   successors of a node have one blocker, the model needs a copy of the blocker
+   for each, with everything connected to it through blockable nodes. Section
+   25 tested only nominals next to the blocker.
+4. **Pruned witnesses** (`prune_successors`, u35). A nominal can use a tree node
+   of another branch of the graph as the witness of an existential or at-least
+   restriction. When a merge prunes that node, the nominal applies its
+   generating concepts again; these rules create a node only if no live
+   witness exists.
+5. **A child of a nominal with a second link to it.** Section 25 exempted a
+   blocker that had created a link to the nominal, because the NN-rule would
+   have made it a nominal. The rule does so only if the *counted* link was not
+   created by the nominal. A child `w'` of `o` can have both: its own
+   successor merged into `o`. The exemption is gone.
+6. **The tree below the blocker** was copied without any test. This closes a
+   gap in the argument; no input is known.
+
+### 30.1 The condition for a block next to nominals
+
+Let `w`, a child of `v`, be blocked by `w'`. The labels, and the number
+restrictions of blockable nodes, are the business of B1 to B6: in the
+unravelling every blockable node has the label and the neighbour counts of its
+original. A nominal is one element and is never copied. So a clash-free
+complete graph gives a model if each nominal `o` is satisfied after the
+exchange. The model removes `w` and the tree below it, and puts in place of
+`w` one of (`BlockModel`):
+
+- *Redirect* (c-block): `w'` itself;
+- *Copy* (a-block): a copy of `w'` and of the tree below it;
+- *Unravel* (c-block of counted successors that share an image): a copy per
+  link of everything connected to `w'` through blockable nodes and blocks.
+
+The block is allowed if and only if B1 to B6 hold and for every nominal `o`:
+
+1. *Room.* No at-most restriction in the label of `o` counts a copied node.
+   In a Copy, the copy of `w'` may be counted by a restriction that counts `w`
+   too, since it takes the place of `w`. Redirect copies nothing.
+2. *Witnesses.* No removed node is a witness of a some or at-least restriction
+   of `o`, unless it is `w` and `w'` has a link to `o` over the same role. A
+   restriction to two or more neighbours is not kept by a Redirect, since `w'`
+   can be one of the counted neighbours already. The link between `v` and `w`
+   itself passes to the image; B6 counts it.
+3. *Role axioms.* The links that the image has or gets, to `o` and to `v`,
+   hold no two disjoint roles, and no irreflexive role on a self link.
+
+`nominals_allow_block` (u19) tests exactly this. Each of the three places where
+the optimized blocking test accepts a block calls it. "If" is the
+completeness argument above. "Only if" is not claimed in full: condition 2 does not ask
+whether `o` has another witness, condition 1 does not ask whether the copy
+needs its link to `o`, and a tree of more than 256 nodes is refused. These
+refuse more blocks than necessary; a refused node is expanded, which cannot
+make an answer wrong.
+
+*When the condition is tested.* It speaks about the final graph.
+`ht_refuse_invalid_blocks` tests all used blocks on the final graph, so the
+accepted graph meets the condition whatever the order of the rules was. Before
+that, only the role axioms are tested, and rooms and witnesses only for nodes
+whose block the re-test has refused in this search
+(`nodes_with_refused_block`). A block accepted too early costs one re-test and
+cannot make an answer wrong: a block only delays rules, and a clash found while
+it holds follows from rules that were applied.
+
+A block must not be refused too early either. The number restriction of a
+nominal waits in the queue of nominals; the deterministic expansion of blockable
+nodes comes first. If `o` has an at-most restriction and too many neighbours,
+the merge will repair that, but until then every block next to `o` breaks
+condition 1. A chain in which every node links to `o` then grew for ever and the
+merge never ran (four tests `search_ends_with_*`; found by review). At the
+fixpoint no merge is pending, so a refusal there has a lasting reason.
+
+*Nodes replaced by a cache.* The expansion of a tree node `x` can also be
+replaced by a cached result. The condition above is not tested for these.
+Instead, no cached result may stand for a model with a nominal, because each
+node that uses the result gets a copy of that model, and a nominal cannot be
+copied. Until 2026-12-26 this section said that the marks on the nodes ensure
+this. That was wrong in two ways:
+
+- Only the rule for `{a}` marked a node as connected to a nominal
+  (`PRF_SUCCESSORNOMINALCONNECTION`). A merge by a number restriction can make
+  the same link. In `B ⊑ {a} ⊓ ∃s.C`, `C ⊑ ∃s⁻.({a} ⊓ A)`, `C ⊑ ≤1 s⁻.A` the
+  node for `C` was stored as satisfiable although its witness was `a`, and
+  `B ⊑ A` was lost.
+- A node can use its *parent* as a witness. Then the model it stands for
+  contains the parent. Konclude records such uses, so that the node hears of a
+  nominal that the parent meets later; the port never fills that list.
+
+Now `note_link_to_nominal` (u16) runs in every installer of links and marks the
+tree node, whatever rule makes the link; the mark removes cached states and
+queues the node again. `needs_nominal_through_parent` (u16) reads the finished
+graph before a satisfiable entry is written and refuses it if the node has its
+parent as a possible witness and the parent is a nominal, is marked, or needs
+its own parent in the same way.
+
+What can still be pending at a node when a cache is asked, and why it is safe:
+
+| pending at `x` | satisfiable expander | saturation node | unsatisfiable |
+|---|---|---|---|
+| `{a}` in the label | no entry has such a label: at a fixpoint the node is merged | saturation node is marked, declined | sound for the label alone |
+| at-most merge with a nominal | link exists, so `x` is marked and refused | same mark, refused | sound for the label alone |
+| at-most merge with the parent | compatibility test with the parent's label | no such test; the saturated label must cover the label of `x`, and a saturation node with an open number restriction (`INDSATFLAGCARDINALITYPROPLEMATIC`) lets `x` make its successors | sound for the label alone |
+| link to a nominal that comes later | mark is set then, cached state removed | same | sound for the label alone |
+
+An unsatisfiable entry is a set of concepts of one node. It is not written if
+the clash involves a nominal or a second node (`write_clash_descriptors_to_cache`,
+u22). The cache of expansions of saturation nodes is not filled in the setting
+for nominals (`conf_saturation_satisfiabilitiy_expansion_cache_writing`); its
+writer has the same test nevertheless. This list was made by reading the code.
+It is not a formal proof. The controls are the runs with `KM_HT_NO_SATURATION`,
+`KM_HT_NO_SATCACHE` and `KM_HT_NO_SAT_EXP_CACHE`.
+
+*Not covered.* Individuals of the kept consistency graph whose neighbours stay
+in the backend cache (`PRF_SYNCHRONIZEDBACKEND`). These can be neighbours of a
+nominal, and a number restriction must load them before it counts. That is a
+condition on loading, not on blocks.
+
+### 30.2 Blocks of the retained base
+
+Every class job starts from a copy of the consistency graph (the base). Its
+blocks would be tested again in every job. A block that held in one job is
+skipped in the others if nothing that the test reads has changed since the
+base. The test reads:
+
+- of `w`, `v` and `w'`: label, role reapply queue, links, disjoint-role edges,
+  ancestor link and depth;
+- of each neighbour of these (`b6_redirect_collides`, B4, role axioms): label,
+  merge and purge state, direct block and blocker, whether it is a nominal;
+- the trees below `w` and `w'` and, for Unravel, everything connected to `w'`
+  through blockable nodes and from blocked nodes to their blockers;
+- the label of each nominal next to these nodes, and its links to them;
+- the terminology, which does not change.
+
+`changed_since_retained_base` (process/context.rs) reads the undo journal: a
+node is changed if the node record, its label, its link hashes, its connection
+set or one of its links was written after the base. From each changed node
+`ht_nodes_affected_since_base` marks its neighbours, from a blockable node on
+also everything connected to it, against the direction of blocks as well. The
+walk stops at a nominal that is itself unchanged: the test reads its label and
+its links to the nodes above, but none of its other neighbours. A block is
+skipped only if `w`, `v` and `w'` are all unmarked.
+`KM_HT_VERIFY_BASE_BLOCKS=1` runs the full test on each skipped block and
+aborts on a difference.
+Worker processes discard their messages; `KM_HT_VERIFY_LOG=<file>` also writes
+the number of checks and every difference to a file.
+
+The check does detect a wrong skip. With the NN-rule on, a nominal that gains a
+number limit turns its counted neighbours into nominals, so blocks beside it
+disappear before the re-test, and even a build that ignores every change since
+the base showed no difference. With `KM_HT_NO_NN_RULE=1` the blocks stay: that
+faulty build was then stopped by the check in 32 of 3,000 random cases and on
+the input of the test `limit_on_a_nominal_of_the_kept_graph`; the build with
+the change detection was not.

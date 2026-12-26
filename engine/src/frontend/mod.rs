@@ -2222,7 +2222,19 @@ fn ofn_to_clauses_representation_with(
     // it applies to TBox values too. The CB clause reader drops a kept
     // singleton as unguarded (reasoner.rs `guarded_neighbours`), so eliding
     // here keeps TBox-only data inputs on the CB route.
+    // Source rules over data values that were lowered to clauses or ground
+    // object rules (`normalized_*_rules`) still compare values across
+    // elements: `orchestrate::rules_consistency` checks them on a finite
+    // model in which equal values are one node
+    // (`tableau::finite_datatype_values`), which only the singleton clauses
+    // guarantee. The remaining rules of such an ontology look like pure
+    // object rules here, so they must not license the elision (2.1.1 kept
+    // the singletons for every source with rules).
+    let lowered_data_rules = profile.normalized_unary_rules > 0
+        || profile.normalized_constant_data_rules > 0
+        || profile.normalized_finite_data_rules > 0;
     let elide_value_singletons = !profile.source.axiom_types.contains_key("HasKey")
+        && !lowered_data_rules
         && ontology.datatype_rules().next().is_none()
         && !ontology.dropped_source_axioms().contains_key("DLSafeRule")
         && !literal_profiles::distinct_data_successors_forced(

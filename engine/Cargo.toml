@@ -1,6 +1,6 @@
 [package]
 name = "kobayashi-marust"
-version = "2.1.2"
+version = "2.1.3"
 edition = "2021"
 license = "BSD-3-Clause"
 description = "An experimental hybrid SROIQ / OWL 2 DL reasoner written in Rust."

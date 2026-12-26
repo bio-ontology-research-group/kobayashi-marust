@@ -403,7 +403,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Neighbours of `individual` (its predecessors from the connection-
     /// successor set and the destinations of its successor links), resolved
     /// to live nodes, in a deterministic order.
-    fn ht_live_neighbours(
+    pub(super) fn ht_live_neighbours(
         &mut self,
         individual: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
@@ -641,8 +641,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///   for existentials / `>=m` restrictions, and when `from_ancestor` has no
     ///   `>=2` restriction and nominal `merge_into` has no at-most restriction
     ///   (`nominal_bound_counts_copy(merge_into, from_ancestor) == false`), the
-    ///   relocated live link `from_ancestor -> merge_into` qualifies under
-    ///   `nn_protected` and inherits `L(child) <= L(merge_into)` from phase 4,
+    ///   relocated live link `from_ancestor -> merge_into` counts and inherits `L(child) <= L(merge_into)` from phase 4,
     ///   preserving every `cardinality == 1` witness.
     fn ht_ancestor_link_relocation_preserves_blocking(
         &mut self,
@@ -698,6 +697,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         };
+        // The blocking test compares the links of a blocker to a nominal with
+        // the role disjointness axioms (`block_breaks_role_axioms`, u19).
+        if !self.disjointness_roles_between(from_ancestor, merge_into, calc_alg_context).is_empty() {
+            return false;
+        }
         let into_id = into_node.individual_node_id();
         let anc_id = anc_node.individual_node_id();
         let mut out_it = pc.node_successor_role_iterator(from_ancestor, into_id);
@@ -1200,7 +1204,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // pruneSuccessors(individual, nullptr, false, calcAlgContext)
         let mut individual_mut = individual;
         self.prune_successors(&mut individual_mut, NodeId::NONE, false, calc_alg_context);
-        if !self.singleton_concepts.is_empty() {
+        if !self.pruned_neighbours.is_empty() {
             self.ht_requeue_generating_concepts_of_pruned_neighbours(calc_alg_context);
         }
         // propagate PRFINVALIDBLOCKINGORCACHING, PRFSATURATIONBLOCKINGCACHEDINVALIDATED,

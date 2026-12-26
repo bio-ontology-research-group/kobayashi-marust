@@ -568,6 +568,20 @@ impl<T, S: ArenaStore<T>> Arena<T, S> {
             .take_while(|frame| frame.hi > base_open_depth)
             .any(|frame| frame.saves.iter().any(|&(ix, _)| ix < watermark))
     }
+    /// Indices of the items below `watermark` that were mutated in place in a
+    /// journal frame opened after `base_open_depth` (possibly repeated).
+    pub fn saves_below_since_depth(
+        &self,
+        watermark: usize,
+        base_open_depth: usize,
+    ) -> impl Iterator<Item = usize> + '_ {
+        self.journal_stack
+            .iter()
+            .rev()
+            .take_while(move |frame| frame.hi > base_open_depth)
+            .flat_map(|frame| frame.saves.iter().map(|&(ix, _)| ix))
+            .filter(move |&ix| ix < watermark)
+    }
     /// True if any item below `watermark` saved in a journal frame opened
     /// after `base_open_depth` satisfies `predicate(index, saved_original, current)`.
     #[inline]

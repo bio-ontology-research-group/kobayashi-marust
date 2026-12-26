@@ -3705,8 +3705,11 @@ pub fn run_ht_bridge_in_process(
         tin.anytime_input = Some(id.to_string());
         tin.anytime_faithful = anytime_tbox_only && view.len() == clauses.len();
     }
-    let source_tbox =
-        tin.has_complete_source_axioms() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
+    // Same condition as the bridge itself: without KM_TRIGGER_ABSORB it rebuilds
+    // the terminology from the clauses, and the source-only admissions are void.
+    let source_tbox = std::env::var_os("KM_TRIGGER_ABSORB").is_some()
+        && tin.has_complete_source_axioms()
+        && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
     if let Some(path) = std::env::var_os("KM_DUMP_TIN") {
         if let Ok(bytes) = serde_json::to_vec(&tin) {
             let _ = std::fs::write(path, bytes);

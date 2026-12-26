@@ -658,6 +658,81 @@ impl CompletionTaskHandleAlgorithm {
         );
     }
 
+    /// Marks a tree node that gets a link to a nominal other than its parent
+    /// with `PRF_SUCCESSORNOMINALCONNECTION`, and with it its ancestors. Every
+    /// installer of links calls this first. The at-most merge and the
+    /// functional rule can make such a link without the nominal rule, which
+    /// was the only one to set the mark.
+    ///
+    /// A new node gets the link to its parent before the parent is recorded;
+    /// it still has an empty label. docs/HYBRID-CB-HT.md section 30.1.
+    pub(super) fn note_link_to_nominal(
+        &mut self,
+        a: NodeId,
+        b: NodeId,
+        ctx: &mut CalculationAlgorithmContextBase,
+    ) {
+        for (node, nominal) in [(a, b), (b, a)] {
+            let pc = ctx.process_context();
+            let n = pc.node(node);
+            if n.is_nominal_individual_node()
+                || !pc.node(nominal).is_nominal_individual_node()
+                || n.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+                )
+            {
+                continue;
+            }
+            if n.has_individual_ancestor() {
+                let mut child = node;
+                if self.get_ancestor_individual(&mut child, ctx) == nominal {
+                    continue;
+                }
+            } else {
+                let label = n.use_reapply_con_label_set;
+                if label.is_none() || pc.label_set(label).get_concept_count() == 0 {
+                    continue;
+                }
+            }
+            self.propagate_individual_node_nominal_connection_status_to_ancestors(
+                node, nominal, ctx,
+            );
+        }
+    }
+
+    /// Whether the model of the graph below `node` needs a nominal although no
+    /// node there has a link to one, because `node` uses its parent as a
+    /// witness and the parent is a nominal or needs one.
+    ///
+    /// A satisfiable cache entry says that every node with the label can have
+    /// a copy of that model of its own. A nominal cannot be copied. The parent
+    /// may have become a witness, or may have met the nominal, after the rule
+    /// for `node` ran, so this reads the graph when the entry is written.
+    pub(super) fn needs_nominal_through_parent(
+        &mut self,
+        node: NodeId,
+        ctx: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let mut node = node;
+        while ctx.process_context().node(node).has_individual_ancestor() {
+            let mut child = node;
+            let parent = self.get_ancestor_individual(&mut child, ctx);
+            if parent.is_none() || !self.nominal_loses_witness(node, parent, None, false, ctx) {
+                return false;
+            }
+            let p = ctx.process_context().node(parent);
+            if p.is_nominal_individual_node()
+                || p.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SUCCESSORNOMINALCONNECTION,
+                )
+            {
+                return true;
+            }
+            node = parent;
+        }
+        false
+    }
+
     fn invalidate_caches_on_nominal_connection(
         &mut self,
         anc_indi: NodeId,

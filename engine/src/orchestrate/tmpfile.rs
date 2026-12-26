@@ -22,7 +22,12 @@
 //! `SIGKILL` and an aborting panic (`panic = "abort"`) cannot be observed. A
 //! supervisor therefore removes, at start, every run directory in the temp
 //! directory whose owning process no longer exists, together with legacy
-//! `km-<pid>-...` files of dead processes.
+//! `km-<pid>-...` files of dead processes. A process id says nothing about
+//! a process on another machine, and a temp directory can be shared between
+//! machines (a cluster file system): each run directory therefore records
+//! the host that created it ([`HOST_MARKER`]), and only directories of this
+//! host are judged by process id. An entry without that record is removed
+//! only when it is also older than [`UNMARKED_STALE_AGE`].
 //!
 //! [`TempPath`] remains the RAII handle for one file: it is unlinked on drop
 //! as before, so long runs do not accumulate files.
@@ -40,6 +45,26 @@ static RUN_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// NUL-terminated path of the directory this process owns (null: none). Read
 /// by the exit hook and the signal handler.
 static OWNED: AtomicPtr<libc::c_char> = AtomicPtr::new(std::ptr::null_mut());
+
+/// File in a run directory that names the host of the owning process.
+const HOST_MARKER: &str = ".km-host";
+
+/// Age after which an entry without a host record counts as abandoned.
+const UNMARKED_STALE_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
+
+/// This machine's host name (empty when it cannot be read).
+fn host_name() -> String {
+    #[cfg(unix)]
+    {
+        let mut buffer = [0u8; 256];
+        let ok = unsafe { libc::gethostname(buffer.as_mut_ptr() as *mut libc::c_char, buffer.len() - 1) } == 0;
+        if ok {
+            let length = buffer.iter().position(|&byte| byte == 0).unwrap_or(buffer.len());
+            return String::from_utf8_lossy(&buffer[..length]).into_owned();
+        }
+    }
+    String::new()
+}
 
 fn nonce() -> u128 {
     std::time::SystemTime::now()
@@ -81,6 +106,7 @@ fn create_owned_run_dir_in(base: &Path) -> Option<PathBuf> {
         let dir = base.join(format!("km-run-{}-{}-{attempt}", std::process::id(), nonce()));
         match std::fs::create_dir(&dir) {
             Ok(()) => {
+                let _ = std::fs::write(dir.join(HOST_MARKER), host_name());
                 own(&dir);
                 return Some(dir);
             }
@@ -240,7 +266,9 @@ fn process_alive(pid: libc::pid_t) -> bool {
 }
 
 /// Remove run directories and legacy `km-<pid>-...` files of processes that
-/// no longer exist. Only entries owned by this user are considered.
+/// no longer exist. Only entries owned by this user are considered, and a
+/// process id is trusted only for a directory this host created (see the
+/// module text).
 /// Unix only: other platforms keep stale entries (no portable liveness and
 /// ownership test), which costs disk space and nothing else.
 #[cfg(not(unix))]
@@ -272,6 +300,24 @@ fn sweep_stale(base: &Path) {
             continue;
         }
         let path = entry.path();
+        let recorded_host = if metadata.is_dir() { std::fs::read_to_string(path.join(HOST_MARKER)).ok() } else { None };
+        match recorded_host {
+            Some(host) if !host.is_empty() => {
+                if host != host_name() {
+                    continue;
+                }
+            }
+            _ => {
+                let old = metadata
+                    .modified()
+                    .ok()
+                    .and_then(|modified| modified.elapsed().ok())
+                    .is_some_and(|age| age >= UNMARKED_STALE_AGE);
+                if !old {
+                    continue;
+                }
+            }
+        }
         if metadata.is_dir() {
             let _ = std::fs::remove_dir_all(&path);
         } else {
@@ -351,11 +397,27 @@ mod tests {
     fn stale_entries_of_dead_processes_are_swept() {
         let _test_env = crate::test_env::read();
         let base = super::run_dir().join("sweep-probe");
+        // Dead process of this host: removed.
         std::fs::create_dir_all(base.join("km-run-4000000-1-0")).unwrap();
         std::fs::write(base.join("km-run-4000000-1-0").join("x"), b"x").unwrap();
-        std::fs::write(base.join("km-4000000-7-0.clauses.json"), b"x").unwrap();
+        std::fs::write(base.join("km-run-4000000-1-0").join(super::HOST_MARKER), super::host_name()).unwrap();
+        // The same process id on another host may be a running km: kept.
+        let other_host = "km-run-4000001-1-0".to_string();
+        std::fs::create_dir_all(base.join(&other_host)).unwrap();
+        std::fs::write(base.join(&other_host).join(super::HOST_MARKER), "some-other-host.invalid").unwrap();
+        // No host record and recent: kept (its host is unknown).
+        let unmarked = "km-run-4000002-1-0".to_string();
+        std::fs::create_dir_all(base.join(&unmarked)).unwrap();
+        let unmarked_file = "km-4000000-7-0.clauses.json".to_string();
+        std::fs::write(base.join(&unmarked_file), b"x").unwrap();
+        // No host record and older than the limit: removed.
+        let old = base.join("km-4000003-7-0.clauses.json");
+        std::fs::write(&old, b"x").unwrap();
+        let long_ago = std::time::SystemTime::now() - super::UNMARKED_STALE_AGE - std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(long_ago).unwrap();
         let live = format!("km-run-{}-1-0", std::process::id());
         std::fs::create_dir_all(base.join(&live)).unwrap();
+        std::fs::write(base.join(&live).join(super::HOST_MARKER), super::host_name()).unwrap();
         std::fs::write(base.join("unrelated"), b"x").unwrap();
         super::sweep_stale(&base);
         let mut left: Vec<String> = std::fs::read_dir(&base)
@@ -363,7 +425,9 @@ mod tests {
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         left.sort();
-        assert_eq!(left, vec![live, "unrelated".to_string()]);
+        let mut expected = vec![unmarked_file, other_host, unmarked, live, "unrelated".to_string()];
+        expected.sort();
+        assert_eq!(left, expected);
         std::fs::remove_dir_all(&base).unwrap();
     }
 

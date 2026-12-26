@@ -17,9 +17,17 @@
 //!   kept its backend blocks below its cached bound, so its at-most (and the
 //!   NN-rule) never ran in the class job.
 //!
-//! All three need the NN-rule: a blockable neighbour of a nominal under an
-//! at-most restriction becomes a nominal. With `KM_HT_NO_NN_RULE=1` every
-//! fixture fails again (the negative control below).
+//! - `three_elements`: `A ⊑ ∃t.{o}` with `InverseFunctional(t)`, so `A` has at
+//!   most one element. Every element outside `A` is an `r`-successor of it,
+//!   and it has at most two such successors: the domain has at most three
+//!   elements. An element outside `B` needs three `r`-predecessors in `B`,
+//!   so four elements. Hence every class is under `B`.
+//!
+//! All need the NN-rule: a blockable neighbour of a nominal under an at-most
+//! restriction becomes a nominal. For the first three the condition for
+//! blocks next to nominals (section 30.1) is enough as well, so their
+//! negative control turns off both. `three_elements` needs the rule in any
+//! case: with the condition alone the search does not end.
 //!
 //! Each `.hermit.json` holds HermiT 1.4's answer, checked by hand in
 //! section 22.
@@ -146,7 +154,12 @@ fn forced_bridge_matches_hermit() {
 
 #[test]
 fn negative_control_without_the_nn_rule_misses_both() {
-    let env = with_release(&[("KM_ROUTE", "ht_bridge"), ("KM_HT_NO_NN_RULE", "1")]);
+    // The block condition next to nominals alone repairs three of the inputs.
+    let env = with_release(&[
+        ("KM_ROUTE", "ht_bridge"),
+        ("KM_HT_NO_NN_RULE", "1"),
+        ("KM_HT_NO_NOMINAL_BLOCK_TEST", "1"),
+    ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));
         assert_ne!(

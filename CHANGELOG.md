@@ -2,6 +2,94 @@
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-25
+
+A repair of 2.1.2, which was tagged with one failing engine test and
+without release files, because the Protégé plugin build stopped in its own
+tests. Answers on the OBO, BioPortal, ORE and random benchmark sets are the
+same as in 2.1.2.
+
+### Fixed
+
+- **A subclass relation could be missing from the answer.** The hypertableau
+  engine keeps a cache of labels already shown satisfiable. A node could mark
+  an entry although its own label held more concepts than the entry; a later
+  node with the smaller label was then accepted without a check of the
+  surplus concepts against its neighbour. A mark is now accepted only for
+  exactly the label it was shown for. The defect is present in earlier
+  releases; it was found with small generated ontologies that combine
+  complements, inverse roles and universal restrictions.
+- `km incremental-source` with `KM_SOURCE_SESSION=legacy` (not the default)
+  could report satisfiable classes as unsatisfiable. It prepared the input
+  under the switches of the selected route and classified without them.
+- **An unsatisfiable class, an inconsistency or a subclass relation could be
+  missing** in ontologies that combine nominals (or individuals) with
+  disjoint, asymmetric or irreflexive object properties. The hypertableau
+  engine stops expanding a node when an earlier node can stand for it; that
+  test did not check whether the exchange puts two disjoint properties on
+  one pair of elements, or a self link on an irreflexive property. The
+  defect is present in earlier releases.
+- **The same kinds of answers could be missing for five more reasons**, all
+  with nominals (or individuals) and all present in earlier releases: a
+  second disjointness axiom on one pair of elements erased the record of the
+  first; an exchange as above was not tested again after a nominal gained a
+  number restriction or a merge had changed a neighbour; it was accepted
+  although a number restriction on a nominal left no room for the copies it
+  needs, in two different situations; and a nominal whose only witness for an
+  existential restriction was removed in a merge did not get a new one. The
+  condition under which the engine may exchange nodes next to a nominal is now
+  tested in one place.
+- **A subclass relation could be missing** when a number restriction identifies
+  the witness that an element needs with an individual, for example `F ⊑ A`
+  from `F ⊑ {a} ⊓ ∃s.G`, `G ⊑ ∃s⁻.({a} ⊓ A)` and `G ⊑ ≤1 s⁻.A`. The cache of
+  satisfiable labels kept a result that holds only together with the
+  individual. The defect is present in earlier releases.
+- **A subclass relation could be reported that does not hold, or be missing.**
+  The hypertableau engine records what follows from a class expression and
+  adds it to later nodes of the same kind. A node that serves two
+  existential restrictions over a functional role could record a consequence
+  of its parent as well, which gave extra subclass relations; and recorded
+  conjunctions and rule triggers were added without their parts, which lost
+  some. Both are repaired. The defects are present in earlier releases; the
+  known inputs combine complements with inverse or functional roles.
+- The former edit session (`KM_SOURCE_SESSION=legacy`, not the default) could
+  keep an outdated answer for a class that shares no class name with the edit,
+  for example when a property range connects the two, and could miss an
+  inconsistency in an ontology without classes.
+- **A subsumption between two classes could be reported although it does not
+  hold**, read from an inner element of a model that depended on a choice.
+  Three axioms suffice; 2.1.2 has the defect.
+- **A superclass defined by a universal restriction could be missing**, for
+  example `Q ⊑ E` from `E ≡ ∀f.A`, `¬E ⊑ ∀f.D` and `Q ⊑ ∀f.¬D`. A shortcut
+  ruled out the superclass from an incomplete model. Releases 2.1.0 to 2.1.2
+  have the defect.
+- The completion engine could call a satisfiable class unsatisfiable when it
+  worked from clauses instead of the source axioms. No route of `km classify`
+  does so; the earlier incremental session (`KM_SOURCE_SESSION=legacy`) did.
+- A class that occurs only in a declaration with an annotation, such as
+  `Declaration(Annotation(rdfs:label "x") Class(:C))`, was left out of the
+  answer without `--lenient`. Its superclasses, when every individual
+  belongs to some named class, were then missing.
+- After an edit, the same earlier incremental session could answer
+  "consistent" with every class unsatisfiable for an inconsistent ontology.
+- **Some small ontologies ran for minutes or got no answer.** The search for
+  a node that can stand for a new one left out some candidates, and the
+  model then grew without need. The search is complete now.
+- An ontology whose DL-safe rules compare data values could end with the
+  error "concrete values would identify distinct finite-model nodes" where
+  2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
+  element also when such rules had been turned into clauses or ground
+  rules; they are kept again in that case. No wrong answer resulted: the
+  run stopped with an error.
+- Runs on different machines that share one temporary directory (a cluster
+  file system) could delete each other's working files, and the affected
+  run stopped with "No such file or directory". A run directory now records
+  the machine that created it, and only that machine's leftovers are
+  removed by process id.
+- The plugin tests that check that no `km` process survives an interrupted
+  or timed-out query used an input that 2.1.2 decides in 0.1 s, so there was
+  nothing to interrupt. They use a larger input now.
+
 ## [2.1.2] - 2026-12-24
 
 This release classifies every OBO and BioPortal ontology that Konclude

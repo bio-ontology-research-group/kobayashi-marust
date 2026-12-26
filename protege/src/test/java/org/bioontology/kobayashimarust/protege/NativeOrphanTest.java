@@ -28,8 +28,8 @@ import static org.junit.Assert.*;
  * No km process may outlive the query that started it, however the query
  * ends: normally (then at dispose()), by interrupt(), by the configured time
  * out, by dispose(), by the JVM exiting (normally, SIGTERM, SIGKILL) or by the
- * km supervisor being killed. The slow input is a pigeonhole ABox (7 pairwise
- * different individuals in a 6-element nominal) whose consistency check runs
+ * km supervisor being killed. The slow input is a pigeonhole ABox (13 pairwise
+ * different individuals in a 12-element nominal) whose consistency check runs
  * for minutes in the {@code km engine} worker of {@code km incremental-source}.
  */
 public class NativeOrphanTest {
@@ -57,7 +57,13 @@ public class NativeOrphanTest {
         return s.toString();
     }
 
-    static final String SLOW = pigeonhole(6);
+    /**
+     * An input the engine works on for minutes, so that there is a worker to
+     * interrupt. KM 2.1.2 decides pigeonhole(6) and (7) in under a second
+     * (inconsistent, the right answer); from 9 holes on it runs for more than
+     * two minutes.
+     */
+    static final String SLOW = pigeonhole(12);
     static final String SMALL = IndividualsTest.SMALL;
 
     /** Live processes below {@code root} whose command line names the km executable or contains {@code text}. */
@@ -107,6 +113,17 @@ public class NativeOrphanTest {
         return kmBelow(SELF, text).stream().filter(p -> !before.contains(p.pid())).collect(Collectors.toList());
     }
 
+    /** Waits for a km process that a km supervisor of this test started. */
+    private List<ProcessHandle> awaitWorker(long seconds) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        while (true) {
+            List<ProcessHandle> workers = mine("incremental-source").stream()
+                    .flatMap(supervisor -> kmBelow(supervisor, null).stream()).collect(Collectors.toList());
+            if (!workers.isEmpty() || System.nanoTime() >= deadline) return workers;
+            Thread.sleep(50);
+        }
+    }
+
     @Test
     public void normalEndThenDispose() throws Exception {
         KMReasoner r = reasoner(SMALL, 0);
@@ -122,7 +139,7 @@ public class NativeOrphanTest {
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> running = awaitKm(SELF, " engine", 60);
+            List<ProcessHandle> running = awaitKm(SELF, " engine", 180);
             assertFalse("the km engine worker started", running.isEmpty());
             running = mine(null);
             r.interrupt();
@@ -141,12 +158,15 @@ public class NativeOrphanTest {
 
     @Test
     public void timeOutDuringClassification() throws Exception {
-        KMReasoner r = reasoner(SLOW, 3000);
+        // Which worker runs when the limit strikes depends on the speed of
+        // the machine (the engine worker starts after the bounded first
+        // attempts), so the test waits for any worker of the supervisor.
+        KMReasoner r = reasoner(SLOW, 10000);
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> running = awaitKm(SELF, " engine", 60);
-            assertFalse("the km engine worker started", running.isEmpty());
+            List<ProcessHandle> running = awaitWorker(60);
+            assertFalse("a km worker started", running.isEmpty());
             running = mine(null);
             try {
                 call.get(60, TimeUnit.SECONDS);
@@ -181,7 +201,7 @@ public class NativeOrphanTest {
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> call = ex.submit(r::isConsistent);
-            List<ProcessHandle> engines = awaitKm(SELF, " engine", 60);
+            List<ProcessHandle> engines = awaitKm(SELF, " engine", 180);
             assertFalse("the km engine worker started", engines.isEmpty());
             List<ProcessHandle> supervisors = mine("incremental-source");
             assertEquals(1, supervisors.size());
