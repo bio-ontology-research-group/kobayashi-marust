@@ -27,7 +27,7 @@ Ontology(
 )"#;
 
 #[test]
-fn nominal_cb_addition_retains_state_and_equals_fresh_classify() {
+fn nominal_cb_change_rebuilds_and_equals_fresh_classify() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_km"))
         .arg("incremental-source")
         // The legacy per-route adapter session is what these receipts describe.
@@ -66,13 +66,11 @@ fn nominal_cb_addition_retains_state_and_equals_fresh_classify() {
         rows[0]["route"]
     );
     assert_eq!(rows[0]["retained_backend"], true);
-    assert_eq!(rows[1]["receipt"]["strategy"], "cb_delta");
-    assert_eq!(rows[1]["receipt"]["meaningful_incremental_update"], true);
-    assert!(rows[1]["receipt"]["retained_states"].as_u64().unwrap() > 0);
+    assert_eq!(rows[1]["receipt"]["strategy"], "exact_rebuild");
+    assert_eq!(rows[1]["receipt"]["retained_states"], 0);
 
-    assert_eq!(rows[2]["receipt"]["strategy"], "cb_delta");
-    assert_eq!(rows[2]["receipt"]["meaningful_incremental_update"], true);
-    assert!(rows[2]["receipt"]["retained_states"].as_u64().unwrap() > 0);
+    assert_eq!(rows[2]["receipt"]["strategy"], "exact_rebuild");
+    assert_eq!(rows[2]["receipt"]["retained_states"], 0);
 
     let path = std::env::temp_dir().join(format!(
         "km-source-incremental-nominal-{}.ofn",

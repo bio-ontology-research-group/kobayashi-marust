@@ -2917,6 +2917,7 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_PUBLIC_SUBJECT_IRIS_FILE"))
             .chain(std::iter::once("KM_DATA_ABOX_PROJECT"))
             .chain(std::iter::once("KM_EL_ABOX_CHECK"))
+            .chain(std::iter::once("KM_NO_POSITIVE_EL_ABOX"))
             .chain(std::iter::once("KM_NO_SEPARABLE_ABOX_ELISION"))
             .chain(std::iter::once("KM_NO_INERT_ROLE_ABOX_PROBES"))
             .chain(std::iter::once("KM_DISJOINT_UNION_ABOX_CONSISTENT"))
@@ -2926,6 +2927,17 @@ impl EnvironmentGuard {
             .chain(std::iter::once("KM_CB_FIRST_TYPED_NOMINAL_S"))
             .chain(std::iter::once("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED"))
             .chain(std::iter::once("KM_EXPORT_MODEL_ACTIVE"))
+            .chain(
+                [
+                    "KM_POSITIVE_ABOX_QUOTIENT_ACTIVE",
+                    "KM_ABOX_QUOTIENT_ACTIVE",
+                    "KM_ELC_SEQUENTIAL",
+                    "KM_HT_SATURATION_RSS_GB",
+                    "KM_HT_SOURCE_DEFINITION_CLOSURE",
+                    "KM_HT_REQUEUE_ORPHANED_SATURATION_WORK",
+                    "KM_HT_OBLIG_PROPAGATE_EACH",
+                ],
+            )
             .chain(ROUTE_KEYS.iter().copied())
             .map(|key| (key, std::env::var_os(key)))
             .collect();
@@ -7125,6 +7137,26 @@ mod tests {
         );
         if let Some(out) = std::env::var_os("KM_ELC_CTX_PROJECTION_OUT") {
             std::fs::write(out, rows.join("\n") + "\n").expect("ledger written");
+        }
+    }
+
+    /// The switch of the positive ABox quotient stayed set after a declined
+    /// attempt, and the next classification of the process then failed.
+    #[test]
+    fn environment_guard_clears_the_quotient_switches() {
+        let _test_env = crate::test_env::write();
+        let keys = ["KM_POSITIVE_ABOX_QUOTIENT_ACTIVE", "KM_ABOX_QUOTIENT_ACTIVE"];
+        for key in keys {
+            std::env::remove_var(key);
+        }
+        {
+            let _guard = super::EnvironmentGuard::capture();
+            for key in keys {
+                std::env::set_var(key, "1");
+            }
+        }
+        for key in keys {
+            assert!(std::env::var_os(key).is_none(), "{key} leaked out of EnvironmentGuard");
         }
     }
 

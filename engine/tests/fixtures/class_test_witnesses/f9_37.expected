@@ -1,0 +1,5 @@
+SUB A F
+SUB B A
+SUB B F
+SUB F A
+UNSAT C

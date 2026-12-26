@@ -166,9 +166,41 @@ impl Identities {
     }
 }
 
+/// One full IRI or blank node, and nothing else: `<b>)SameIndividual(<c>` also
+/// starts and ends like an IRI.
 fn individual(token: &str) -> bool {
-    (token.starts_with('<') && token.ends_with('>') && token.len() > 2)
-        || (token.starts_with("_:") && token.len() > 2)
+    let name = match token.strip_prefix('<') {
+        Some(rest) => rest.strip_suffix('>'),
+        None => token.strip_prefix("_:"),
+    };
+    name.is_some_and(|name| !name.is_empty() && !name.contains(['<', '>', '"']))
+        && (token.starts_with('<') || !token.contains(['(', ')']))
+}
+
+/// `line` is exactly one axiom whose last argument is `last`. A second axiom on
+/// the line, or a comment, would otherwise be taken for a part of the first.
+fn one_axiom_ending_in(line: &str, last: &str) -> bool {
+    let (mut depth, mut closed) = (0usize, false);
+    let (mut before, mut previous) = ("", "");
+    for token in crate::frontend::sexpr::tokens(line) {
+        if closed {
+            return false;
+        }
+        match token {
+            "(" => depth += 1,
+            ")" => {
+                let Some(outer) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = outer;
+                closed = depth == 0;
+            }
+            _ => {}
+        }
+        before = previous;
+        previous = token;
+    }
+    closed && before == last
 }
 
 fn identity_args<'a>(line: &'a str, constructor: &str) -> Option<Vec<&'a str>> {
@@ -185,7 +217,10 @@ fn rewrite_class_assertion(line: &str) -> Option<String> {
     let split = body.rfind(char::is_whitespace)?;
     let (class, source_individual) = body.split_at(split);
     let source_individual = source_individual.trim();
-    if class.is_empty() || !individual(source_individual) {
+    if class.is_empty()
+        || !individual(source_individual)
+        || !one_axiom_ending_in(line, source_individual)
+    {
         return None;
     }
     Some(format!("ClassAssertion({class} {MERGED})"))
@@ -205,6 +240,42 @@ fn rewrite_role_assertion(line: &str) -> Option<String> {
         "ObjectPropertyAssertion({} {MERGED} {MERGED})",
         args[0]
     ))
+}
+
+/// An ABox axiom that this rewrite merges, or `Ontology`, occurs as a token.
+fn names_abox_axiom(line: &str) -> bool {
+    crate::frontend::sexpr::tokens(line).any(|token| {
+        matches!(
+            token,
+            "Ontology"
+                | "ClassAssertion"
+                | "ObjectPropertyAssertion"
+                | "SameIndividual"
+                | "DifferentIndividuals"
+        )
+    })
+}
+
+/// End of a string literal whose opening quote is before `text`.
+fn string_end(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 2,
+            b'"' => return Some(i + 1),
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// `text` ends inside a string literal that goes on in the next line.
+fn leaves_string_open(text: &str) -> bool {
+    crate::frontend::sexpr::tokens(text)
+        .last()
+        .and_then(|token| token.strip_prefix('"'))
+        .is_some_and(|rest| string_end(rest).is_none())
 }
 
 /// Build a smaller ontology or return `None` without changing semantics of the
@@ -228,9 +299,25 @@ pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateErro
     let mut saw_class = false;
     let mut saw_ontology = false;
     let mut closed = false;
+    let mut in_string = false;
 
     for line in input.lines() {
         let line = line?;
+        if in_string {
+            // Text of a literal, not axioms: a line such as `ClassAssertion(..)`
+            // here must not count as already written.
+            if line.contains(MERGED_IRI) {
+                return Ok(None);
+            }
+            if let Some(end) = string_end(&line) {
+                if names_abox_axiom(&line[end..]) {
+                    return Ok(None);
+                }
+                in_string = leaves_string_open(&line[end..]);
+            }
+            writeln!(output, "{line}")?;
+            continue;
+        }
         let trimmed = line.trim();
         if trimmed.is_empty() {
             writeln!(output)?;
@@ -243,10 +330,12 @@ pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateErro
             return Ok(None);
         }
         if trimmed.starts_with("Ontology(") {
-            if saw_ontology {
+            // An assertion on this line would be neither merged nor counted.
+            if saw_ontology || names_abox_axiom(&trimmed["Ontology".len()..]) {
                 return Ok(None);
             }
             saw_ontology = true;
+            in_string = leaves_string_open(trimmed);
             writeln!(output, "{line}")?;
         } else if trimmed == ")" {
             closed = true;
@@ -286,18 +375,10 @@ pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateErro
             // Ontology keyword appears as a token (including spaced `Keyword (`
             // or multi-line `Keyword\n(`) so an unmerged assertion is never
             // copied verbatim alongside merged ones.
-            if crate::frontend::sexpr::tokens(trimmed).any(|tok| {
-                matches!(
-                    tok,
-                    "Ontology"
-                        | "ClassAssertion"
-                        | "ObjectPropertyAssertion"
-                        | "SameIndividual"
-                        | "DifferentIndividuals"
-                )
-            }) {
+            if names_abox_axiom(trimmed) {
                 return Ok(None);
             }
+            in_string = leaves_string_open(trimmed);
             // Preserve TBox/RBox/declarations/header material byte-for-byte.
             // Any other semantic ABox constructor remains present, causing the
             // normal frontend certificate checked by the caller to refuse.
@@ -426,6 +507,47 @@ mod tests {
         assert!(!text.contains("SameIndividual("));
         assert!(!text.contains("DifferentIndividuals("));
         assert_eq!(text.matches(MERGED).count(), 3);
+    }
+
+    /// Two axioms on a line: the second one was changed (`<A> ⊑ <B>` became
+    /// `<A> ⊑ <urn:km:positive-abox-quotient>`) or not seen, and its
+    /// consequences, or the inconsistency, were lost.
+    #[test]
+    fn a_line_with_more_than_one_axiom_declines() {
+        let _test_env = crate::test_env::write();
+        for body in [
+            "Ontology(\nClassAssertion(<A> <a>) SubClassOf(<A> <B>)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>)SubClassOf(<A> <B>)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>) DifferentIndividuals(<a> <b>)\nSameIndividual(<a> <b>)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>) # SubClassOf(<A> <B>)\n)\n",
+            "Ontology(<o> SameIndividual(<a> <b>)\nClassAssertion(<A> <a>)\nDifferentIndividuals(<a> <b>)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>)\nSameIndividual(<a> <b>)SameIndividual(<c> <d>)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>)\nSameIndividual(_:a _:b)SameIndividual(_:c _:d)\n)\n",
+            "Ontology(\nClassAssertion(<A> <a>)\nObjectPropertyAssertion(<r> <a>)SameIndividual(<a> <b>)\n)\n",
+        ] {
+            let source = TempPath::new(".source.ofn");
+            fs::write(source.path(), body).unwrap();
+            assert!(try_build(source.path()).unwrap().is_none(), "{body}");
+        }
+        assert!(rewrite_class_assertion(
+            "ClassAssertion(Annotation(<c> \") (\") <A> <http://e/a_(b)>)"
+        )
+        .is_some());
+    }
+
+    /// The line inside the literal was taken for an assertion, and the real one
+    /// after it was left out as a repetition.
+    #[test]
+    fn a_line_inside_a_string_is_not_an_axiom() {
+        let _test_env = crate::test_env::write();
+        let source = TempPath::new(".source.ofn");
+        fs::write(source.path(), "Ontology(\nAnnotationAssertion(<c> <x> \"a \\\"\nClassAssertion(<A> <i>)\n)\n\")\nClassAssertion(<A> <j>)\n)\n").unwrap();
+        let out = try_build(source.path()).unwrap().unwrap();
+        let text = fs::read_to_string(out.path()).unwrap();
+        assert!(text.contains("\nClassAssertion(<A> <i>)\n"), "{text}");
+        assert!(text.contains(&format!("\nClassAssertion(<A> {MERGED})\n")), "{text}");
+        fs::write(source.path(), "Ontology(\nAnnotationAssertion(<c> <x> \"a\n\") ClassAssertion(<A> <i>)\nClassAssertion(<A> <j>)\n)\n").unwrap();
+        assert!(try_build(source.path()).unwrap().is_none());
     }
 
     #[test]

@@ -151,6 +151,78 @@ pub fn estimate_completion_distinct_successor_cost(
     (role_links, explicit_edges, estimated_bytes)
 }
 
+/// A search is watched from the point where its branch estimate reaches this
+/// share of the budget (one sixteenth: 416 MiB of the default 6.5 GiB).
+const BRANCH_MEMORY_WATCH_SHARE: u64 = 16;
+
+/// Resident memory of the process when the branches of a search became worth
+/// watching. The growth since then is what its branches really take.
+///
+/// Resident memory can be read on Linux only. On macOS and Windows no watch
+/// exists and the estimate of `branch_epoch_within_budget` decides alone, so
+/// a search can be refused there although its real memory is small.
+#[derive(Debug, Clone)]
+pub(super) struct BranchMemoryWatch {
+    /// Branch depth at the baseline; a search that returns above it starts anew.
+    depth: u64,
+    /// Resident memory at the baseline.
+    resident_bytes: u64,
+    /// Upper bound of what the branches took before the baseline.
+    earlier_bytes: u64,
+    /// The estimate at which the next reading is due.
+    next_reading: u64,
+}
+
+impl BranchMemoryWatch {
+    /// `Some(bytes)` when the real memory passes the budget. A reading costs
+    /// microseconds; the next one is due when the estimate has grown by a
+    /// tenth. The growth until then is counted now.
+    fn over_budget(&mut self, estimated_bytes: u64, budget_bytes: u64) -> Option<u64> {
+        if estimated_bytes < self.next_reading {
+            return None;
+        }
+        self.next_reading = estimated_bytes.saturating_add(estimated_bytes / 10);
+        // Read once before, so it is readable; count a failure as over budget.
+        let Some(kib) = crate::mem::current_rss_kib() else {
+            return Some(estimated_bytes);
+        };
+        let resident = kib.saturating_mul(1024);
+        let grown = resident.saturating_sub(self.resident_bytes).saturating_add(self.earlier_bytes);
+        if super::bridge_progress_enabled() {
+            eprintln!(
+                "BRIDGE-BRANCH-MEMORY estimated={} grown={} resident={} MiB",
+                crate::mem::bytes_to_mib_ceil(estimated_bytes),
+                crate::mem::bytes_to_mib_ceil(grown),
+                crate::mem::bytes_to_mib_ceil(resident),
+            );
+        }
+        branch_memory_over_budget(
+            resident,
+            grown,
+            budget_bytes,
+            crate::mem::process_memory_limit_bytes(),
+            super::super::bridge::running_classifications() > 1,
+        )
+    }
+}
+
+/// The decision of [`BranchMemoryWatch::over_budget`] on given readings.
+/// `grown` belongs to this search only when no other one runs in the process;
+/// with several, a search stops only when the process nears its own limit.
+fn branch_memory_over_budget(
+    resident: u64,
+    grown: u64,
+    budget: u64,
+    process_limit: Option<u64>,
+    shared: bool,
+) -> Option<u64> {
+    if process_limit.is_some_and(|limit| resident >= limit / 10 * 7) {
+        return Some(resident);
+    }
+    let expected = grown.saturating_add(grown / 10);
+    (!shared && expected > budget).then_some(grown)
+}
+
 impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Cost-based pre-allocation guard for `apply_atleast_rule` /
     /// `ht_create_distinct_successors`. Estimates the memory of THIS expansion
@@ -208,25 +280,49 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         true
     }
 
-    /// Cost-based guard before pushing a COW branch epoch (`databox_epoch_stack`
-    /// clone) when many cardinality-created distinct successors are live in this
+    /// Guard before pushing a COW branch epoch (`databox_epoch_stack` clone)
+    /// when many cardinality-created distinct successors are live in this
     /// probe (`>= 128`). Prevents `O(n^2)` memory blow-up when each of `n`
     /// distinct successors opens a nested branch epoch (e.g. `SubClassOf(≤20000
     /// r.⊤, A)`). Inert on ontologies without large live cardinality graphs.
+    ///
+    /// The estimate charges every open epoch for every live node. An epoch
+    /// shares what it does not change, so for `≤n r.⊤` on the left this is two
+    /// to three times the real memory; other searches need more than the
+    /// estimate (OBO xpo: 10 GiB grown, 6.5 estimated). The estimate therefore
+    /// only decides WHEN to look: past the budget the real memory decides
+    /// (`BranchMemoryWatch`).
     pub(super) fn branch_epoch_within_budget(
         &mut self,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         let pc = calc_alg_context.process_context();
-        let live_distinct_nodes = pc.distinct_hash_count() as u64;
-        if live_distinct_nodes < 128 {
-            return true;
-        }
         let next_depth = (calc_alg_context.databox_epoch_stack.len() + 1) as u64;
         let live_nodes = pc.node_count() as u64;
         let epoch_bytes = next_depth
             .saturating_mul(live_nodes)
             .saturating_mul(COMPLETION_BYTES_PER_EPOCH_NODE);
+        let budget_bytes = crate::mem::expansion_memory_budget_bytes();
+        // The branches opened before the distinct successors exist count as
+        // well, so the baseline is taken without regard to their number.
+        if epoch_bytes < budget_bytes / BRANCH_MEMORY_WATCH_SHARE {
+            self.branch_memory_watch = None;
+        } else if self
+            .branch_memory_watch
+            .as_ref()
+            .is_none_or(|watch| next_depth < watch.depth)
+        {
+            self.branch_memory_watch = crate::mem::current_rss_kib().map(|kib| BranchMemoryWatch {
+                depth: next_depth,
+                resident_bytes: kib.saturating_mul(1024),
+                earlier_bytes: epoch_bytes.min(budget_bytes / BRANCH_MEMORY_WATCH_SHARE),
+                next_reading: 0,
+            });
+        }
+        let live_distinct_nodes = pc.distinct_hash_count() as u64;
+        if live_distinct_nodes < 128 {
+            return true;
+        }
         let live_explicit_edges = pc.distinct_edges().len() as u64;
         let distinct_bytes = live_distinct_nodes
             .saturating_mul(COMPLETION_BYTES_PER_NODE + COMPLETION_BYTES_PER_ROLE_LINK)
@@ -234,18 +330,26 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 live_explicit_edges.saturating_mul(COMPLETION_BYTES_PER_EXPLICIT_DISTINCT_EDGE),
             );
         let total_bytes = epoch_bytes.saturating_add(distinct_bytes);
-        let budget_bytes = crate::mem::expansion_memory_budget_bytes();
-        if total_bytes > budget_bytes {
-            let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
-            let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
-            super::super::bridge::note_bridge_defer(format!(
-                "cardinality branching with {live_distinct_nodes} live distinct successors at epoch depth {next_depth} ({live_nodes} live nodes; estimated {total_mib} MiB) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
-            ));
-            self.completeness_poisoned = true;
-            calc_alg_context.raise_stop(false);
-            return false;
+        if total_bytes <= budget_bytes {
+            return true;
         }
-        true
+        let measured = match self.branch_memory_watch.as_mut() {
+            Some(watch) => match watch.over_budget(total_bytes, budget_bytes) {
+                None => return true,
+                Some(measured) => format!(", measured {} MiB", crate::mem::bytes_to_mib_ceil(measured)),
+            },
+            // No measurement on this system: the estimate decides.
+            None => String::new(),
+        };
+        let total_mib = crate::mem::bytes_to_mib_ceil(total_bytes);
+        let budget_mib = crate::mem::bytes_to_mib_ceil(budget_bytes);
+        super::super::bridge::note_bridge_defer(format!(
+            "cardinality branching with {live_distinct_nodes} live distinct successors at epoch depth {next_depth} ({live_nodes} live nodes; estimated {total_mib} MiB{measured}) exceeds memory budget of {budget_mib} MiB ({budget_bytes} bytes)"
+        ));
+        self.branch_memory_stopped = true;
+        self.completeness_poisoned = true;
+        calc_alg_context.raise_stop(false);
+        false
     }
     // =======================================================================
     // Datatype value-space implication rules (cpp 14102–14135).
@@ -1110,14 +1214,37 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         dep_track_point: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> EdgeId {
+        self.ht_install_role_successor_edge_created_by(
+            source,
+            source,
+            destination,
+            role,
+            dep_track_point,
+            calc_alg_context,
+        )
+    }
+
+    /// `ht_install_role_successor_edge` with the creator of the link. The
+    /// relocation of a merge passes the endpoint that created the old link
+    /// (cpp 21261-21264, 21289-21292), which need not be `source`: the
+    /// NN-rule and `prune_successors` read the creator.
+    pub(super) fn ht_install_role_successor_edge_created_by(
+        &mut self,
+        creator: NodeId,
+        source: NodeId,
+        destination: NodeId,
+        role: RoleId,
+        dep_track_point: TrackPointId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> EdgeId {
         self.note_link_to_nominal(source, destination, calc_alg_context);
-        // new CIndividualLinkEdge; initIndividualLinkEdge(creator=source, source, destination, role, dtp).
+        // new CIndividualLinkEdge; initIndividualLinkEdge(creator, source, destination, role, dtp).
         let mut e = IndividualLinkEdge::new();
         e.set_source_individual(source);
         e.set_destination_individual(destination);
         e.set_link_role(role);
         e.set_dependency_track_point(dep_track_point);
-        e.creator = source;
+        e.creator = creator;
         let link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
         // installIndividualNodeRoleLink → reapply-role hash + successor-role hash.
         let mut reapply_queue_it = super::super::process::rs1::ReapplyQueueIterator::empty();
@@ -1203,7 +1330,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 e.set_destination_individual(destination);
                 e.set_link_role(super_role);
                 e.set_dependency_track_point(dep_track_point);
-                e.creator = source;
+                e.creator = creator;
                 let sup_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
                 let mut sup_reapply_it =
                     super::super::process::rs1::ReapplyQueueIterator::empty();
@@ -1244,7 +1371,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 e.set_destination_individual(source);
                 e.set_link_role(super_role);
                 e.set_dependency_track_point(dep_track_point);
-                e.creator = source;
+                e.creator = creator;
                 let inv_sup_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
                 let mut inv_sup_reapply_it =
                     super::super::process::rs1::ReapplyQueueIterator::empty();
@@ -1304,12 +1431,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             {
                 let mut e = IndividualLinkEdge::new();
                 // C++ initIndividualLinkEdge(creator=indiSource, indiDestination,
-                // indiSource, superRole, dtp): creator stays the ∃-applier.
+                // indiSource, superRole, dtp): the creator stays the same.
                 e.set_source_individual(destination);
                 e.set_destination_individual(source);
                 e.set_link_role(inv_role);
                 e.set_dependency_track_point(dep_track_point);
-                e.creator = source;
+                e.creator = creator;
                 let inv_link: EdgeId = calc_alg_context.process_context_mut().alloc_edge(e);
                 let mut inv_reapply_it = super::super::process::rs1::ReapplyQueueIterator::empty();
                 calc_alg_context
@@ -2708,14 +2835,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             };
             // --- the merge loop (cpp 14812-14864): every other R-successor
-            // into the target, re-gathered after each merge. Each merge
-            // removes one live successor; the bound only guards the loop.
-            let mut remaining_merges = links.len() + 1;
+            // into the target, re-gathered after each merge. A merge can
+            // bring further successors: the links of the node merged away,
+            // for an individual also those of its record. So the loop ends
+            // only when no other successor is left. Each merge removes a node
+            // and makes none; should the guard be reached all the same, the
+            // at-most merge of the caller goes on with the rest.
+            let mut remaining_merges = calc_alg_context.process_context().node_count() + 1;
             loop {
-                if remaining_merges == 0 {
-                    break;
-                }
-                remaining_merges -= 1;
                 {
                     let n = calc_alg_context.process_context().node(*process_indi);
                     if n.has_purged_blocked_processing_restriction_flags()
@@ -2730,6 +2857,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     .into_iter()
                     .find(|&(_, n)| n != target);
                 let Some((link, succ)) = next else { break };
+                if remaining_merges == 0 {
+                    return NnRuleOutcome::NotApplicable;
+                }
+                remaining_merges -= 1;
                 let mut clashes: super::super::process::ClashDescId = Id::NONE;
                 if self.ht_individuals_mergeable_with_clashes(target, succ, &mut clashes, calc_alg_context) {
                     let mut pi = *process_indi;
@@ -6085,5 +6216,38 @@ pub(crate) mod clash_set_compare {
                 DIFFER.fetch_add(1, Ordering::Relaxed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod branch_memory_tests {
+    use super::{branch_memory_over_budget, BranchMemoryWatch};
+
+    const MIB: u64 = 1 << 20;
+
+    #[test]
+    fn a_single_search_stops_on_its_own_growth() {
+        let decide = |grown| branch_memory_over_budget(5_000 * MIB, grown, 1_000 * MIB, Some(64_000 * MIB), false);
+        assert_eq!(decide(500 * MIB), None);
+        // 950 MiB grow past 1,000 before the next reading.
+        assert_eq!(decide(950 * MIB), Some(950 * MIB));
+    }
+
+    #[test]
+    fn several_searches_stop_only_near_the_limit_of_the_process() {
+        let decide = |resident| branch_memory_over_budget(resident, 3_000 * MIB, 1_000 * MIB, Some(10_000 * MIB), true);
+        assert_eq!(decide(6_000 * MIB), None);
+        assert_eq!(decide(7_000 * MIB), Some(7_000 * MIB));
+    }
+
+    #[test]
+    fn a_reading_is_due_after_a_tenth_more() {
+        let mut watch = BranchMemoryWatch { depth: 1, resident_bytes: u64::MAX, earlier_bytes: 0, next_reading: 0 };
+        assert_eq!(watch.over_budget(1_000, u64::MAX), None);
+        assert_eq!(watch.next_reading, 1_100);
+        assert_eq!(watch.over_budget(1_099, 0), None);
+        assert_eq!(watch.next_reading, 1_100);
+        assert_eq!(watch.over_budget(1_100, u64::MAX), None);
+        assert_eq!(watch.next_reading, 1_210);
     }
 }

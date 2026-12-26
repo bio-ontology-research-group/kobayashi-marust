@@ -105,6 +105,18 @@ enum BlockModel {
     Unravel,
 }
 
+/// Such a node is not expanded whether it is blocked or not
+/// (`is_individual_node_processing_blocked` returns before it looks at
+/// the block), so the model does not use its block.
+const NOT_EXPANDED_FOR_ANOTHER_REASON: Cint64 = IndividualProcessNode::PRF_INDIRECTBLOCKED
+    | IndividualProcessNode::PRF_SATISFIABLECACHED
+    | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
+    | IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+    | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
+    | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
+    | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
+    | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED;
+
 impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// Whether an at-most restriction in the label of the nominal `o`
     /// counts `w_pred` (and so a copy of it): a positive `<=n S.C` or a
@@ -269,23 +281,24 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ///
     /// The nodes copied are those reachable from the blocker over links
     /// between blockable nodes and from a blocked node to its blocker. The
-    /// walk is bounded; past the bound the answer is `false`, which only
-    /// refuses a block.
+    /// walk has no size limit: a refusal for size alone would come back for
+    /// every later block of a graph that only grows, and the search would not
+    /// end.
     fn copies_keep_nominal_bounds(
         &mut self,
         start: NodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        const MAX_COPIED_NODES: usize = 256;
         if calc_alg_context.ontology_arenas().individual_count() == 0 {
             return true;
         }
+        if self.nominal_room_connected.as_ref().is_some_and(|known| known.contains(&start)) {
+            return true;
+        }
         let mut copied: Vec<NodeId> = vec![start];
+        let mut seen: crate::fxhash::FxHashSet<NodeId> = copied.iter().copied().collect();
         let mut next = 0;
         while next < copied.len() {
-            if copied.len() > MAX_COPIED_NODES {
-                return false;
-            }
             let node = copied[next];
             next += 1;
             let mut reached = self.ht_live_neighbours(node, calc_alg_context);
@@ -309,29 +322,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     if self.nominal_bound_counts_copy(other, node, None, calc_alg_context) {
                         return false;
                     }
-                } else if !copied.contains(&other) {
+                } else if !self
+                    .nominal_room_connected
+                    .as_ref()
+                    .is_some_and(|known| known.contains(&other))
+                    && seen.insert(other)
+                {
                     copied.push(other);
                 }
             }
         }
+        if let Some(known) = self.nominal_room_connected.as_mut() {
+            known.extend(copied);
+        }
         true
     }
 
-    /// The nodes of the tree below `root` with `root` itself (first), or
-    /// `None` past a bound; a caller refuses the block then. Live blockable
-    /// nodes only; a blocked node of the tree is not followed to its blocker.
+    /// The nodes of the tree below `root` with `root` itself (first). Live
+    /// blockable nodes only; a blocked node of the tree is not followed to its
+    /// blocker. The walk leaves out the nodes of `skip` below `root`.
     fn blockable_subtree(
         &mut self,
         root: NodeId,
+        skip: Option<&crate::fxhash::FxHashSet<NodeId>>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) -> Option<Vec<NodeId>> {
-        const MAX_NODES: usize = 256;
+    ) -> Vec<NodeId> {
         let mut tree: Vec<NodeId> = vec![root];
+        let mut seen: crate::fxhash::FxHashSet<NodeId> = tree.iter().copied().collect();
         let mut next = 0;
         while next < tree.len() {
-            if tree.len() > MAX_NODES {
-                return None;
-            }
             let node = tree[next];
             next += 1;
             let depth = calc_alg_context.process_context().node(node).individual_ancestor_depth();
@@ -339,13 +358,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 let n = calc_alg_context.process_context().node(other);
                 if !n.is_nominal_individual_node()
                     && n.individual_ancestor_depth() > depth
-                    && !tree.contains(&other)
+                    && !skip.is_some_and(|known| known.contains(&other))
+                    && seen.insert(other)
                 {
                     tree.push(other);
                 }
             }
         }
-        Some(tree)
+        tree
     }
 
     /// Whether the nominal `o` may use `d` as a witness of a some or at-least
@@ -354,12 +374,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// the same role keeps the witness; for a restriction to two or more
     /// neighbours only if the image is a new element (`image_is_copy`),
     /// because otherwise it may have been counted already.
+    ///
+    /// With `removed`, the nodes that leave the model together with `d`, the
+    /// restriction also holds if `o` has as many other witnesses as it needs
+    /// among the nodes that stay in the model (`stays_in_model`). Two nodes of
+    /// the accepted graph are two elements of the model, so a restriction to
+    /// `n` neighbours needs `n` such nodes.
     pub(super) fn nominal_loses_witness(
         &mut self,
         o: NodeId,
         d: NodeId,
         image: Option<NodeId>,
         image_is_copy: bool,
+        removed: Option<&crate::fxhash::FxHashSet<NodeId>>,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         let o_set = calc_alg_context.process_context().node(o).use_reapply_con_label_set;
@@ -367,7 +394,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return false;
         }
         let d_set = calc_alg_context.process_context().node(d).use_reapply_con_label_set;
-        let mut generating: Vec<(RoleId, Vec<NegLink<ConceptId>>, bool, bool)> = Vec::new();
+        let mut generating: Vec<(RoleId, Vec<NegLink<ConceptId>>, bool, Cint64)> = Vec::new();
         {
             let pc = calc_alg_context.process_context();
             let onto = calc_alg_context.ontology_arenas();
@@ -379,17 +406,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
                 let negated = pc.con_desc(con_des).is_negated();
                 let c = onto.concept(pc.con_desc(con_des).get_concept());
-                let (negate_ops, single) = match (c.get_operator_code(), negated) {
-                    (CCSOME | CCAQSOME, false) => (false, true),
-                    (CCALL, true) => (true, true),
-                    (CCATLEAST, false) => (false, c.get_parameter() <= 1),
-                    (CCATMOST, true) => (false, c.get_parameter() <= 0),
+                let (negate_ops, needed) = match (c.get_operator_code(), negated) {
+                    (CCSOME | CCAQSOME, false) => (false, 1),
+                    (CCALL, true) => (true, 1),
+                    (CCATLEAST, false) => (false, c.get_parameter()),
+                    (CCATMOST, true) => (false, c.get_parameter() + 1),
                     _ => continue,
                 };
-                generating.push((c.get_role(), c.get_operand_list().to_vec(), negate_ops, single));
+                generating.push((c.get_role(), c.get_operand_list().to_vec(), negate_ops, needed));
             }
         }
-        for (role, ops, negate_ops, single) in generating {
+        for (role, ops, negate_ops, needed) in generating {
             let (mut oo, mut dd) = (o, d);
             if !self.has_individuals_link(&mut oo, &mut dd, role, false, calc_alg_context)
                 || !(ops.is_empty()
@@ -402,15 +429,69 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             {
                 continue;
             }
-            if let Some(image) = image.filter(|_| single || image_is_copy) {
+            if let Some(image) = image.filter(|_| needed <= 1 || image_is_copy) {
                 let (mut oo, mut ii) = (o, image);
                 if self.has_individuals_link(&mut oo, &mut ii, role, false, calc_alg_context) {
+                    continue;
+                }
+            }
+            if let Some(removed) = removed {
+                let mut others: Vec<NodeId> = Vec::new();
+                for (_, other) in self.ht_role_successor_links(o, role, calc_alg_context) {
+                    let label = calc_alg_context.process_context().node(other).use_reapply_con_label_set;
+                    if !removed.contains(&other)
+                        && !others.contains(&other)
+                        && (ops.is_empty()
+                            || self.contains_individual_node_concepts_label_negated(
+                                label,
+                                &ops,
+                                negate_ops,
+                                calc_alg_context,
+                            ))
+                        && self.stays_in_model(other, calc_alg_context)
+                    {
+                        others.push(other);
+                    }
+                }
+                if others.len() as Cint64 >= needed {
+                    self.block_kept_by_other_witnesses = true;
                     continue;
                 }
             }
             return true;
         }
         false
+    }
+
+    /// Whether `node` is an element of every model that the graph stands for:
+    /// a nominal, or a node that neither is blocked or answered from a cache
+    /// nor lies below such a node.
+    fn stays_in_model(
+        &mut self,
+        node: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let mut node = node;
+        loop {
+            let n = calc_alg_context.process_context().node(node);
+            if n.is_nominal_individual_node() {
+                return true;
+            }
+            if n.has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_DIRECTBLOCKED | NOT_EXPANDED_FOR_ANOTHER_REASON,
+            ) {
+                return false;
+            }
+            if !n.has_individual_ancestor() {
+                return true;
+            }
+            let mut child = node;
+            let parent = self.get_ancestor_individual(&mut child, calc_alg_context);
+            if parent.is_none() {
+                return false;
+            }
+            node = parent;
+        }
     }
 
     /// KM-SOUNDNESS-GATE[nominal-block]: the one condition on nominals that
@@ -466,9 +547,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         {
             return true;
         }
-        let Some(removed) = self.blockable_subtree(w, calc_alg_context) else {
-            return false;
-        };
+        let removed = self.blockable_subtree(w, None, calc_alg_context);
+        let removed_set: crate::fxhash::FxHashSet<NodeId> = removed.iter().copied().collect();
         for d in removed {
             for o in self.ht_live_neighbours(d, calc_alg_context) {
                 // The link between `v` and `w` is kept for the image.
@@ -483,6 +563,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     d,
                     image,
                     model != BlockModel::Redirect,
+                    Some(&removed_set),
                     calc_alg_context,
                 ) {
                     return false;
@@ -493,10 +574,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             BlockModel::Redirect => true,
             BlockModel::Unravel => self.copies_keep_nominal_bounds(w_pred, calc_alg_context),
             BlockModel::Copy => {
-                let Some(copied) = self.blockable_subtree(w_pred, calc_alg_context) else {
-                    return false;
-                };
-                for node in copied {
+                let known = self.nominal_room_below.take();
+                let copied = self.blockable_subtree(w_pred, known.as_ref(), calc_alg_context);
+                self.nominal_room_below = known;
+                for &node in &copied {
                     let replaced = (node == w_pred).then_some(w);
                     for o in self.ht_live_neighbours(node, calc_alg_context) {
                         if calc_alg_context.process_context().node(o).is_nominal_individual_node()
@@ -505,6 +586,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             return false;
                         }
                     }
+                }
+                if let Some(known) = self.nominal_room_below.as_mut() {
+                    // `w_pred` itself was tested against `w`, not alone.
+                    known.extend(copied.into_iter().filter(|&node| node != w_pred));
                 }
                 true
             }
@@ -533,17 +618,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         const MAX_EQUAL_REFUSALS: u32 = 8;
-        // Such a node is not expanded whether it is blocked or not
-        // (`is_individual_node_processing_blocked` returns before it looks at
-        // the block), so the model does not use its block.
-        const NOT_EXPANDED_FOR_ANOTHER_REASON: Cint64 = IndividualProcessNode::PRF_INDIRECTBLOCKED
-            | IndividualProcessNode::PRF_SATISFIABLECACHED
-            | IndividualProcessNode::PRF_ANCESTORSATISFIABLECACHED
-            | IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
-            | IndividualProcessNode::PRF_ANCESTORSIGNATUREBLOCKINGCACHED
-            | IndividualProcessNode::PRF_ANCESTORSATURATIONBLOCKINGCACHED
-            | IndividualProcessNode::PRF_ANCESTORREUSINGINDIVIDUALBLOCKED
-            | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED;
         if calc_alg_context.ontology_arenas().individual_count() == 0 {
             return false;
         }
@@ -554,6 +628,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         let base_index = self.blocking_base_index.clone();
         let mut affected: Option<crate::fxhash::FxHashSet<Cint64>> = None;
         let mut refused: Vec<(Cint64, Cint64)> = Vec::new();
+        self.nominal_room_connected = Some(Default::default());
+        self.nominal_room_below = Some(Default::default());
         for id in lo..=hi {
             let node = calc_alg_context
                 .processing_data_box()
@@ -614,6 +690,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
             self.strict_nominal_blocks = true;
+            self.block_kept_by_other_witnesses = false;
             let valid = blocker.is_some()
                 && self.is_individual_node_valid_blocker(blocker, calc_alg_context)
                 && self.is_individual_node_blocking(
@@ -626,6 +703,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             self.strict_nominal_blocks = false;
             if calc_alg_context.has_pending_signal() {
+                self.nominal_room_connected = None;
+                self.nominal_room_below = None;
                 return true;
             }
             if known_valid {
@@ -635,7 +714,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
             if valid {
-                if let Some(index) = base_index.as_ref().filter(|_| unchanged_since_base) {
+                if let Some(index) = base_index.as_ref().filter(|_| {
+                    unchanged_since_base && !self.block_kept_by_other_witnesses
+                }) {
                     index
                         .valid_blocks
                         .lock()
@@ -662,6 +743,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             }
             let localized = self.get_localized_individual(node, true, calc_alg_context);
+            if localized != node {
+                self.nominal_room_connected = Some(Default::default());
+                self.nominal_room_below = Some(Default::default());
+            }
             calc_alg_context
                 .process_context_mut()
                 .node_mut(localized)
@@ -670,6 +755,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             self.add_individual_to_processing_queue(localized, calc_alg_context);
         }
+        self.nominal_room_connected = None;
+        self.nominal_room_below = None;
         if refused.is_empty() {
             return false;
         }

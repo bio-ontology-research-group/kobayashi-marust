@@ -396,7 +396,28 @@ pub struct NativeNominalBackendReplay {
     /// cached labels, which restores the deterministic merges of the recorded
     /// model (bridge_merge_min, r2730: `c = b` from `{b,c} <= {b}`).
     pub deterministic_same_nominal_concepts: Vec<ConceptId>,
+    /// The cached neighbours whose own cached label limits their links to
+    /// this individual by a qualified number restriction, as
+    /// `(neighbour tag, qualifier concept, qualifier negation)`. Filled at the
+    /// first use (`native_label_counting_neighbours`, u36): the record itself
+    /// is immutable input shared by every class job.
+    pub label_counting_neighbours: LabelCountingNeighbours,
 }
+
+/// `NativeNominalBackendReplay::label_counting_neighbours`. Derived from the
+/// records at the first use, so it does not take part in their comparison.
+#[derive(Clone, Debug, Default)]
+pub struct LabelCountingNeighbours(
+    pub std::sync::OnceLock<Vec<(Cint64, ConceptId, bool)>>,
+);
+
+impl PartialEq for LabelCountingNeighbours {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for LabelCountingNeighbours {}
 
 impl Default for NativeNominalBackendReplay {
     /// The "no association at all" record: every label empty, every
@@ -424,6 +445,7 @@ impl Default for NativeNominalBackendReplay {
             reuse_replay_representable: false,
             has_reusable_elements: false,
             deterministic_same_nominal_concepts: Vec::new(),
+            label_counting_neighbours: LabelCountingNeighbours::default(),
         }
     }
 }
@@ -1096,6 +1118,16 @@ pub struct CompletionTaskHandleAlgorithm {
     /// While set, every block is tested with the condition on nominals
     /// (`nominals_allow_block`, u19): the re-test at the fixpoint.
     pub strict_nominal_blocks: bool,
+    /// The last block test accepted the loss of a witness of a nominal because
+    /// the nominal has others. This depends on the blocks of nodes that
+    /// `ht_nodes_affected_since_base` does not follow, so it is not stored.
+    pub block_kept_by_other_witnesses: bool,
+    /// Nodes for which the walks of `nominals_allow_block` found room at every
+    /// nominal: for the node and all that a copy of everything connected to it
+    /// would copy, and for the node and the tree below it. Only kept during
+    /// one pass of `ht_refuse_invalid_blocks`, which does not change the graph.
+    pub nominal_room_connected: Option<crate::fxhash::FxHashSet<NodeId>>,
+    pub nominal_room_below: Option<crate::fxhash::FxHashSet<NodeId>>,
     /// Nodes whose block that re-test refused in this search. Their blocks
     /// are tested with the condition on nominals at once.
     pub nodes_with_refused_block: crate::fxhash::FxHashSet<Cint64>,
@@ -1335,6 +1367,13 @@ pub struct CompletionTaskHandleAlgorithm {
     /// `bridged_classify` escalate deferred subjects' budgets through it
     /// without mutating process-global env.
     pub probe_budget: Option<std::time::Duration>,
+    /// Real memory of the branches of the present search, read by
+    /// `branch_epoch_within_budget` when its estimate becomes large.
+    pub(super) branch_memory_watch: Option<super::u08::BranchMemoryWatch>,
+    /// `branch_epoch_within_budget` stopped a search since the caller last
+    /// cleared this. Like a time limit it says nothing about the subject: the
+    /// caches filled by other subjects can make a second search short.
+    pub branch_memory_stopped: bool,
     /// DDB diagnostics: analyses aborted at tracking-line initialization
     /// (error-flagged closures — the fallback precursor).
     pub ddb_line_init_fail_count: u64,
@@ -1808,6 +1847,9 @@ impl CompletionTaskHandleAlgorithm {
             native_reuse_lazy_lookup_hit_count: 0,
             blocking_base_index: None,
             strict_nominal_blocks: false,
+            block_kept_by_other_witnesses: false,
+            nominal_room_connected: None,
+            nominal_room_below: None,
             nodes_with_refused_block: Default::default(),
             retained_singleton_base: None,
             native_reuse_queue_drain_count: 0,
@@ -1905,6 +1947,8 @@ impl CompletionTaskHandleAlgorithm {
             conf_or_reverse: false,
             completeness_poisoned: false,
             probe_budget: None,
+            branch_memory_watch: None,
+            branch_memory_stopped: false,
             ddb_line_init_fail_count: 0,
             ddb_already_marked_count: 0,
             ddb_refuted_discard_count: 0,

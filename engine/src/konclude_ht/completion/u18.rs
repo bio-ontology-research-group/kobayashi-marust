@@ -275,6 +275,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED,
                 )
             {
+                // The typed association keeps the named neighbours in the record;
+                // the node's next visit loads them
+                // (`process_native_nominal_backend_retest`, u36).
+                if self.has_unmaterialized_native_role_assertions(individual_node, calc_alg_context) {
+                    self.add_individual_to_processing_queue(individual_node, calc_alg_context);
+                }
                 let has_reverse_assertion = !calc_alg_context
                     .process_context()
                     .node(individual_node)

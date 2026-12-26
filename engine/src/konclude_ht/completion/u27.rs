@@ -776,7 +776,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     /// other non-deterministic value. `install_native_role_assertion_edge`
     /// skips existing links. Returns false only when an install fails, which
     /// declines the cache-backed route as the single-role install does.
-    fn ht_expand_remaining_native_neighbour_values(
+    pub(super) fn ht_expand_remaining_native_neighbour_values(
         &mut self,
         indi_node: NodeId,
         assoc_tag: Cint64,

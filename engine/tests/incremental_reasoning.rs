@@ -2,7 +2,9 @@ use std::io::Cursor;
 use std::sync::RwLock;
 
 use kobayashi_marust::elcomplete::{self, ElResult};
-use kobayashi_marust::incremental::{run_jsonl_session, IncrementalElClassifier, IncrementalError};
+use kobayashi_marust::incremental::{
+    run_jsonl_session, IncrementalClassifier, IncrementalElClassifier, IncrementalError,
+};
 use kobayashi_marust::json_io::JClause;
 
 /// The tests of this binary run on parallel threads of one process; two of
@@ -112,7 +114,7 @@ fn addition_reuses_fixpoint_and_matches_fresh_completion() {
 }
 
 #[test]
-fn removal_rebuilds_only_the_affected_el_component() {
+fn removal_rebuilds_the_el_state() {
     let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let a_to_b = clauses(&format!(
         "[{}]",
@@ -133,11 +135,10 @@ fn removal_rebuilds_only_the_affected_el_component() {
     let candidate = vec![a_to_b, x_to_y];
     let incremental = IncrementalElClassifier::new(initial).expect("pure EL++");
     let (retracted, update) = incremental
-        .replace_clauses(candidate.clone(), &[b_to_c])
-        .expect("component-local EL removal");
+        .replace_clauses(candidate.clone())
+        .expect("EL removal");
 
-    assert!(update.reused_fixpoint);
-    assert!(update.reused_subsumptions > 0);
+    assert!(!update.reused_fixpoint);
     assert_eq!(retracted.is_subsumed_by("A", "C"), Some(false));
     assert_eq!(retracted.is_subsumed_by("X", "Y"), Some(true));
     assert_eq!(
@@ -160,10 +161,33 @@ fn removal_preserves_global_consequences_in_disconnected_rows() {
         let candidate = vec![global.clone(), independent.clone()];
         let session = IncrementalElClassifier::new(vec![global, removed.clone(), independent])
             .expect("EL with a global superclass");
-        let (next, _) = session.replace_clauses(candidate.clone(), &[removed])
+        let (next, _) = session.replace_clauses(candidate.clone())
             .expect("remove redundant local inclusion");
         assert_eq!(next.is_subsumed_by("X", "G"), Some(true));
         assert_eq!(next.result(), normalise(elcomplete::classify(candidate).unwrap()));
+    }
+}
+
+/// `⊤`, the filler of `∃R.⊤`, belongs to every component. After the removal of
+/// an unrelated clause, `A ⊑ ∃R.⊤` and `∃R.⊤ ⊑ B` lost `A ⊑ B`.
+#[test]
+fn removal_keeps_consequences_of_an_existential_without_a_filler() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let exists = clauses(&format!("[{}]", clause(&[concept("A", "x")], &[role_fun("R", "x", "f")]))).remove(0);
+    let domain = clauses(&format!("[{}]", clause(&[role("R", "x", "y")], &[concept("B", "x")]))).remove(0);
+    let old = clauses(&format!("[{}]", clause(&[concept("B", "x")], &[concept("C", "x")]))).remove(0);
+    let apart = clauses(&format!("[{}]", clause(&[concept("X", "x")], &[concept("Y", "x")]))).remove(0);
+    for (first, removed, last) in [
+        (vec![exists.clone(), domain.clone(), old.clone()], 2, vec![exists.clone(), domain.clone()]),
+        (vec![exists.clone(), apart, old], 1, vec![exists, domain.clone()]),
+    ] {
+        let mut session = IncrementalClassifier::new(first).unwrap();
+        let id = session.clause_ids()[removed];
+        session.apply_change(&[id], vec![]).unwrap();
+        if last.len() == 2 && removed == 1 {
+            session.add_clauses(vec![domain.clone()]).unwrap();
+        }
+        assert_eq!(session.is_subsumed_by("A", "B"), Some(true), "removed {removed}");
     }
 }
 

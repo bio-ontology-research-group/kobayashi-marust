@@ -542,7 +542,7 @@ fn limit_on_a_nominal_of_the_kept_graph() {
     assert_eq!(classify("kept_graph_check", body, &env), (true, rows));
 }
 
-/// The four inputs below have answers in milliseconds. A number restriction
+/// The first four inputs below have answers in milliseconds. A number restriction
 /// of a nominal waits for a merge. A block that is refused while it waits lets
 /// the chain next to the nominal grow, and the rules that grow it come first:
 /// the merge never happened and the search did not end. The time limit is far
@@ -623,6 +623,67 @@ fn search_ends_with_two_inverse_functional_roles() {
          InverseFunctionalObjectProperty(:s)
          InverseFunctionalObjectProperty(:r)",
         &[],
+    );
+}
+
+/// x in A has an s-successor y, and s is the inverse of r, so x is a
+/// t-successor of itself and in B. B is below A by an axiom. One element o
+/// with all classes and roles is a model with A not empty.
+///
+/// Each element of the chain of s-successors can choose Q and then has an
+/// r-link to o, so o in A counts it as a witness of its own restriction. The
+/// former test refused every block that removes a witness, although o has
+/// others, and the chain grew for ever.
+#[test]
+fn search_ends_with_a_nominal_that_has_other_witnesses() {
+    expect_soon(
+        "other_witnesses",
+        "SubClassOf(:A ObjectSomeValuesFrom(:s owl:Thing))
+         SubObjectPropertyOf(ObjectPropertyChain(:s :r) :t)
+         SubClassOf(ObjectComplementOf(:Q) :N)
+         SubObjectPropertyOf(:f :r)
+         SubClassOf(ObjectSomeValuesFrom(:t :C) :A)
+         SubObjectPropertyOf(ObjectPropertyChain(:t ObjectInverseOf(:r)) :t)
+         SubClassOf(:Q ObjectSomeValuesFrom(:f ObjectOneOf(:o)))
+         InverseObjectProperties(:r :s)
+         SubClassOf(:A ObjectAllValuesFrom(:t :B))
+         SubClassOf(:B :A)
+         SubObjectPropertyOf(ObjectPropertyChain(:s :t) :t)",
+        &["SUB A B", "SUB B A"],
+    );
+}
+
+/// The input from which the one above was reduced. A and B are equal as above.
+/// x in C is in Q or not. In Q, it has an f-predecessor p, so x s p r x makes x
+/// a t-successor of itself, in C: x is in A. Not in Q, it has an f-successor z;
+/// z s x r z gives z t z, and with t after s z t x: z is in A, so x is in B.
+/// W is a. b is in C, so in A, and has a t-link to a: a is in B. HermiT finds
+/// the same rows and no others.
+#[test]
+fn search_ends_with_disjoint_roles_and_other_witnesses() {
+    expect_soon(
+        "disjoint_other_witnesses",
+        "SubClassOf(:W ObjectOneOf(:a))
+         SubClassOf(:A ObjectSomeValuesFrom(:s ObjectComplementOf(:N)))
+         DisjointObjectProperties(:g :f)
+         SubObjectPropertyOf(ObjectPropertyChain(:s :r) :t)
+         SubClassOf(ObjectOneOf(:o) ObjectSomeValuesFrom(:g :Q))
+         SubClassOf(ObjectComplementOf(:Q) ObjectSomeValuesFrom(:f :N))
+         SubObjectPropertyOf(:f :r)
+         SubClassOf(:M ObjectSomeValuesFrom(:r ObjectComplementOf(:B)))
+         SubClassOf(ObjectSomeValuesFrom(:t :C) :A)
+         SubObjectPropertyOf(ObjectPropertyChain(:t ObjectInverseOf(:r)) :t)
+         ObjectPropertyAssertion(:t :b :a)
+         SubClassOf(:Q ObjectSomeValuesFrom(:f ObjectOneOf(:o)))
+         SubClassOf(:B ObjectSomeValuesFrom(:t ObjectComplementOf(:W)))
+         ClassAssertion(:C :b)
+         InverseObjectProperties(:r :s)
+         SubClassOf(:A ObjectAllValuesFrom(:t :B))
+         ObjectPropertyAssertion(:t :a :a)
+         SubClassOf(:B :A)
+         SubClassOf(:Q ObjectSomeValuesFrom(ObjectInverseOf(:f) :Q))
+         SubObjectPropertyOf(ObjectPropertyChain(:s :t) :t)",
+        &["SUB A B", "SUB B A", "SUB C A", "SUB C B", "SUB W A", "SUB W B"],
     );
 }
 

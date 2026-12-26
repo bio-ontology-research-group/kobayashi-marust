@@ -225,6 +225,19 @@ pub(crate) fn max_drive_iterations() -> u64 {
             .unwrap_or(25_000_000)
     })
 }
+/// Number of applied rules between two pauses of the saturation loop, 80 as in
+/// Konclude. `KM_HT_TASK_SLICE_RULES` changes it for tests: a pause only
+/// publishes the caches, so its position must never change an answer.
+pub(crate) fn task_slice_rules() -> i64 {
+    static RULES: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *RULES.get_or_init(|| {
+        std::env::var("KM_HT_TASK_SLICE_RULES")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .filter(|rules| *rules > 0)
+            .unwrap_or(80)
+    })
+}
 cached_completion_flag!(ht_singleton_scan_after_merge_enabled, "KM_HT_SINGLETON_SCAN_AFTER_MERGE");
 cached_completion_flag!(bridge_base_audit_enabled, "KM_BRIDGE_BASE_AUDIT");
 cached_completion_flag!(bridge_search_log_enabled, "KM_BRIDGE_SEARCH_LOG");

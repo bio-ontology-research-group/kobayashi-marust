@@ -4219,21 +4219,36 @@ The block is allowed if and only if B1 to B6 hold and for every nominal `o`:
 1. *Room.* No at-most restriction in the label of `o` counts a copied node.
    In a Copy, the copy of `w'` may be counted by a restriction that counts `w`
    too, since it takes the place of `w`. Redirect copies nothing.
-2. *Witnesses.* No removed node is a witness of a some or at-least restriction
-   of `o`, unless it is `w` and `w'` has a link to `o` over the same role. A
-   restriction to two or more neighbours is not kept by a Redirect, since `w'`
-   can be one of the counted neighbours already. The link between `v` and `w`
-   itself passes to the image; B6 counts it.
+2. *Witnesses.* Each some or at-least restriction of `o` that a removed node
+   serves is still met: either the node is `w` and `w'` has a link to `o` over
+   the same role, or `o` has as many witnesses as the restriction asks for
+   among the nodes that stay in the model (`stays_in_model`). A restriction to
+   two or more neighbours is not kept by a Redirect of `w`, since `w'` can be
+   one of the counted neighbours already. The link between `v` and `w` itself
+   passes to the image; B6 counts it.
 3. *Role axioms.* The links that the image has or gets, to `o` and to `v`,
    hold no two disjoint roles, and no irreflexive role on a self link.
 
 `nominals_allow_block` (u19) tests exactly this. Each of the three places where
 the optimized blocking test accepts a block calls it. "If" is the
-completeness argument above. "Only if" is not claimed in full: condition 2 does not ask
-whether `o` has another witness, condition 1 does not ask whether the copy
-needs its link to `o`, and a tree of more than 256 nodes is refused. These
-refuse more blocks than necessary; a refused node is expanded, which cannot
-make an answer wrong.
+completeness argument above. "Only if" is not claimed: condition 1 does not
+ask whether the copy needs its link to `o`. That refuses more blocks than
+necessary. A refused node is expanded, which cannot make an answer wrong, but
+the search may then not end, so each refusal needs the argument under *Why the
+search ends*. Two stricter tests were removed on 2026-12-26 for this reason:
+condition 2 did not ask for other witnesses, and a tree of more than 256 nodes
+was refused.
+
+*Witnesses that stay.* A node stays in the model if it is a nominal, or if
+neither it nor a node above it is blocked or answered from a cache. The model
+is made of these nodes and of images of them, with their labels and their links
+to nominals, whatever the other blocks do. So two blocks cannot each rely on a
+witness that the other one removes: both witnesses lie below a blocked node and
+neither counts. The nodes of the accepted graph are the elements of the model,
+so different nodes are different elements, and `n` nodes serve a restriction to
+`n` neighbours; two names of one element are one node after the merge. Such an
+answer depends on blocks anywhere in the graph, so it is not stored for the
+blocks of the retained base (section 30.2).
 
 *When the condition is tested.* It speaks about the final graph.
 `ht_refuse_invalid_blocks` tests all used blocks on the final graph, so the
@@ -4251,6 +4266,56 @@ the merge will repair that, but until then every block next to `o` breaks
 condition 1. A chain in which every node links to `o` then grew for ever and the
 merge never ran (four tests `search_ends_with_*`; found by review). At the
 fixpoint no merge is pending, so a refusal there has a lasting reason.
+
+*Why the search ends.* Assume an infinite search without a clash. Assumptions:
+SROIQ has finitely many labels and the search has finitely many nominals (the
+NN-rule is bounded); without condition 1 to 3 the search ends (Horrocks and
+Sattler, SHOIQ), in particular merges do not go on for ever and the candidate
+search offers every node; labels and links to nominals only grow, and a merge
+passes both to the surviving node. From some step on, the nominals, their
+labels and the at-most merges at them are then fixed. If conditions 1 to 3
+refused only finitely many nodes, the graph would be finite. So one condition
+refuses infinitely many nodes for one nominal `o`.
+
+- *Condition 2.* One restriction, to `n` neighbours, is then the reason
+  infinitely often. Each refusal finds a witness `d` below `w` and fewer than
+  `n` witnesses that stay. The refused node is not blocked again unless the
+  test succeeds. A node between `w` and `d` that is blocked later removes `d`
+  again and is refused in turn, and so is each node above `w`. There are
+  finitely many nodes above `d`, so after finitely many fixpoints `d` stays or
+  `n` others do. A witness that stays is given up only by a test that has
+  counted `n` others. So the number of witnesses that stay does not fall below
+  the number reached, each new refusal raises it, and after at most `n` rounds
+  the restriction refuses nothing. The argument does not use the link of `w'`
+  to `o`; that link need not exist, because `w'` can have made another choice.
+  It only makes some refusals unnecessary.
+  A merge above `d` can prune `d`. That one restriction does not lose its
+  witnesses this way for ever is part of the assumption on merges.
+- *Condition 1.* At a fixpoint a blockable node that an at-most restriction of
+  `o` counts is a child of `o`: the NN-rule makes every other one a nominal.
+  The restriction bounds their number, so finitely many nodes are counted. A
+  Copy copies `w'` and the tree below it, and the children of `o` are roots of
+  their trees, so it is refused only if `w'` is one of these. An infinite path
+  has two other nodes with equal labels, parents and links, and that pair can
+  be blocked by a Copy. An Unravel can always be refused (it contains the root
+  of the tree); then the Copy is tested.
+- *Condition 3.* An infinite path also has such a pair with the same roles to
+  each nominal. The links of the image are then links that `w` has already, and
+  the rules have tested those for disjoint roles.
+
+This is an argument on paper, not a formal proof. An input whose own chain of
+refusals needed the size limit gone is not known: 256 refusals for size were
+seen in one search, which ended because later nodes with the same label had
+small trees. The stop after eight equal refusals (`MAX_EQUAL_REFUSALS`) gives
+no answer; it does not replace this argument.
+
+The case that showed the error: in `A ⊑ ∃s.⊤`, `A ⊑ ∀t.A` with `s = r⁻` and
+`s ∘ r ⊑ t`, `Q ⊑ ∃f.{o}`, `f ⊑ r`, each node of the chain of `s`-successors
+can choose `Q`. Then it has an `f`-link to `o`, and `o` an `s`-link to it. When
+`o` is in `A`, every node of the chain is a possible witness of `∃s.⊤` at `o`,
+and every block in the chain was refused, although all the nodes nearer to the
+root are witnesses too (`search_ends_with_*_witness*`,
+`tests/role_axiom_blocking.rs`).
 
 *Nodes replaced by a cache.* The expansion of a tree node `x` can also be
 replaced by a cached result. The condition above is not tested for these.
@@ -4333,3 +4398,144 @@ the base showed no difference. With `KM_HT_NO_NN_RULE=1` the blocks stay: that
 faulty build was then stopped by the check in 32 of 3,000 random cases and on
 the input of the test `limit_on_a_nominal_of_the_kept_graph`; the build with
 the change detection was not.
+
+## 31. Asserted links that a class test must load (2026-12-25)
+
+A named individual of the kept consistency graph has a record: its label, its
+links to other individuals and the roles of these links. A class test starts
+with the label only. The links stay in the record while no rule needs them
+(`PRF_SYNCHRONIZEDBACKEND` and the block flags). As soon as a class test adds a
+concept, a link, a merge or a distinctness, the record no longer describes the
+node, and a rule can need a link that is not loaded. Tests with hand proofs:
+`engine/tests/asserted_links_in_class_tests.rs`.
+
+The condition, for a node `x` with recorded links:
+
+1. *No block flag, all links.* A node that has neither a block flag nor the
+   mark of a partial expansion has all its recorded links loaded.
+2. *A new link repeats the count.* When a node with a block flag, or with part
+   of its links loaded, gets a new link, its number restrictions are tested
+   against the record again, and the links they count are loaded.
+3. *A larger label repeats the count of the neighbour.* When the label of `x`
+   comes to hold a concept `C` beyond its record, and a recorded neighbour `y`
+   has a restriction `<=n R.C` that counts `x`, then the link between `x` and
+   `y` is loaded and `y` tests its restrictions again. This holds as well when
+   `x` has all its links loaded: the other links of `y` may not be.
+
+Each was broken at one place. (1) `detect_individual_node_backend_cache_synchronized`
+(u21) clears the block flags of a node; Konclude's caller then queues the raw
+assertions, a step that is not ported. The node counted as expanded.
+`process_native_nominal_backend_retest` (u36) now asks whether recorded links
+are left. (2) `retest_native_nominal_after_new_links` (u36) looked at the block
+flags only, not at the mark of a partial expansion. (3) had no code:
+`native_load_label_counting_neighbours` (u36) is new.
+
+*Why these are all cases.* A rule at `x` reads its own label and its links, and
+the label of a neighbour. A universal restriction, a disjointness, asymmetry or
+irreflexivity at `x` over a recorded link concerns a new concept or a new link
+of `x`; the existing modification test loads the links for a new concept, and
+2 does so for a new link. The label of a neighbour is read by one rule only, a
+qualified number restriction (at-most and its choose rule); that is 3. For a
+merge see 31.1. This argument reads the code; it is not a formal proof.
+
+*Why the loading ends.* Two individuals can count each other, and a request
+from each to the other after every test never ends. A request therefore has a
+revision: one plus the number of qualifiers of `y` that hold at `x` beyond the
+record. It is sent only if the revision is higher than that of the last request
+for the pair (upper bits of the entry of `y` in `neighbour_expansion_data_hash`,
+which a branch restores). The label only grows within a branch, so the revision
+never falls and is bounded by the number of qualifiers. Nothing is lost: a
+repeated count can find more only if a further qualifier holds, which raises
+the revision, or if `y` gets a new link, which is 2. A qualifier that is not
+atomic and still open at `x` counts from the start (revision one): `y` then
+applies its choose rule over the loaded link.
+
+### 31.1 Merged individuals
+
+When a test makes two individuals `p` and `q` equal and `q` survives, `q` gets
+from `p`: its label, its links, its distinctness and the restrictions of its
+neighbours. The merge is often a choice (a union with a nominal, an at-most
+restriction). The invariant:
+
+> Everything that the record of `p` brings to `q` depends on the merge, in
+> addition to its own derivation. The lists of recorded links stay with the
+> individual that owns them.
+
+Before 2.1.3 the merge appended the lists of `p` to those of `q`. A later load
+of the links of `q` installed them all on the dependency of `q`, which is
+certain. A clash from such a link did not name the choice, the other branch was
+closed as well, and a class was reported as unsatisfiable or below another
+without reason. The merge (u15) now installs the links of `p` at once, under
+the merge dependency, and leaves the lists alone. All recorded links are
+installed by `install_native_role_assertion_edge` (u36). It follows the merges
+of both ends of the link and adds each to the dependency; before, it did so for
+the target only.
+
+A neighbour `y` with a restriction that counts `p` now counts `q`, whose label
+the record of `y` does not describe. `expand_neighbours_that_count_merged_individual`
+(u36) loads the links of such a neighbour at the merge and queues it, so that
+its restrictions are applied again.
+
+*Writing the record.* The consistency search can end with `p` merged into `q`
+by a choice. The record of `p` is then read from the node of `q`. What is
+certain at `q` is certain for `p` only if the merge is: a concept is marked
+certain if the last node that `p` reaches by certain merges has it for certain,
+and a link if that node is `q` itself (`native_completion_role_metadata`,
+bridge.rs). Links were marked as at `q` before 2.1.3, so `r(q,q)` became a
+certain link from `p` to `q`. An uncertain link is loaded only if it is
+asserted.
+
+*Merges bring successors.* The rule for `<=1 r` at a nominal (`ht_apply_nn_rule`,
+u08) merges all `r`-successors into one, in a loop. The loop used to end after
+as many steps as there were successors at the start. The merge of an individual
+also brings its recorded links, so successors could remain while the rule
+counted as done. The loop now ends when one successor is left; its guard, the
+number of nodes, hands the rest to the ordinary at-most merge.
+
+*Pauses.* The saturation loop pauses after every 80 rules, so that the caches
+can be published, and puts the current node back into the queue. The queue
+refuses an individual whose recorded links are still blocked, and the concepts
+it had not yet processed were lost. The loop now goes on in that case and
+pauses after a later rule. `KM_HT_TASK_SLICE_RULES` sets the length for tests.
+
+*Merges remove only own children.* A merge of `p` into `q` prunes the tree
+below `p`: the blockable nodes at greater depth over links that `p` created
+(`prune_successors`, u35). The relocation of a link used to name the source as
+its creator, although Konclude keeps the creator (`getMergedIndividualNodes`,
+phase 5). If a tree node with a link to `p` took over the links of a merged
+node, its inverse link then counted as created by `p`, and the merge of `p`
+pruned this node of another tree. The parent of the pruned node kept a dead
+successor and was not queued again. The repair is that relocated links keep
+their creator.
+
+As a safeguard, a node is also pruned only if its ancestor is the node that goes
+away. No known input needs this second test. It covers a case that is known
+from reading the code only: the rule for `∃` can extend the successor of a
+functional role, so a nominal could itself create a link to a node of another
+tree.
+
+*The queues of a node.* Two rules keep work from being lost. No released
+version is known to break an answer here; development versions after 2.1.2 did
+not finish on the three inputs `x_l1` to `x_l3`.
+
+- The loop takes a concept from the queue of a node, tests whether the node is
+  blocked, and puts the concept back if it is. The test can queue concepts at
+  the same node: when the label no longer agrees with the saturation node that
+  stood for its successors, the restrictions left out so far are queued.
+  `reinsert_concept_process_descriptor` (process/queues.rs) wrote the old
+  concept over the head of the chain, so the new ones were cut off while the
+  queue still counted them. A later take from the empty chain ended in a panic.
+  If the chain has changed, a copy is now inserted in the ordinary way.
+- `add_individual_to_processing_queue` skips the node in processing, because
+  the end of its processing queues it. A node that is found blocked when it is
+  taken has no such end, but stayed recorded as the node in processing. If its
+  block was then refused at the fixpoint (section 30), the request to test it
+  again was dropped, and the search stopped after eight equal refusals. The
+  drive loop (u02) now clears the record.
+
+Neither can give a wrong answer by itself: the first ends in an error, the
+second in a stop without a verdict.
+
+*Leaving the branch.* The flags of a node, its lists, links, label and the
+requests between neighbours are written through the undo journal, so they
+return together to the state before the choice.

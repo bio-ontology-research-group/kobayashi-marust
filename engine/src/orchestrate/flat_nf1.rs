@@ -51,6 +51,13 @@ fn valid_full_iri(iri: &str) -> bool {
         .any(|ch| ch.is_whitespace() || matches!(ch, '<' | '>' | '"' | '{' | '}' | '|'))
 }
 
+/// A trimmed line that is one comment to its end. A comment ends at a CR as
+/// well as at a LF (FSS 2.3), so an axiom may follow a CR inside the line; such
+/// a line matches no shape of this module and makes every reader decline.
+fn comment_line(text: &str) -> bool {
+    text.starts_with('#') && !text.contains('\r')
+}
+
 fn input_format_allows_direct(value: Option<&str>) -> bool {
     value.is_none_or(|value| {
         matches!(
@@ -117,7 +124,7 @@ fn source_certainly_declines<R: BufRead>(
             return Ok(false);
         }
         let text = line.trim();
-        if text.is_empty() || text.starts_with('#') {
+        if text.is_empty() || comment_line(text) {
             continue;
         }
         if !SCREEN_ACCEPTED_LINE_PREFIXES
@@ -879,7 +886,7 @@ fn positive_abox_empty_taxonomy_screen<R: BufRead>(mut reader: R) -> io::Result<
             break;
         }
         let text = line.trim();
-        if text.is_empty() || text.starts_with('#') {
+        if text.is_empty() || comment_line(text) {
             continue;
         }
         if closed {
@@ -925,7 +932,7 @@ fn pure_leaf_source_screen<R: BufRead>(mut reader: R) -> io::Result<bool> {
             break;
         }
         let text = line.trim();
-        if text.is_empty() || text.starts_with('#') {
+        if text.is_empty() || comment_line(text) {
             continue;
         }
         if closed {
@@ -1019,7 +1026,7 @@ fn flat_source_screen<R: BufRead>(mut reader: R) -> io::Result<bool> {
         }
         let text = line.trim();
         if text.is_empty()
-            || text.starts_with('#')
+            || comment_line(text)
             || text == ")"
             || prefix_declaration(text)
             || ontology_header(text)
@@ -1368,7 +1375,7 @@ fn classify_sparse_horn_reader<R: BufRead>(
             break;
         }
         let text = line.trim();
-        if text.is_empty() || text.starts_with('#') {
+        if text.is_empty() || comment_line(text) {
             continue;
         }
         if closed {
@@ -1402,6 +1409,11 @@ fn classify_sparse_horn_reader<R: BufRead>(
         }
         if let Some((sub, sup)) = subclass_iris(text) {
             saw_logical_axiom = true;
+            // A second axiom on the line would otherwise hide in the end that
+            // is not interned.
+            if !valid_full_iri(sub) || !valid_full_iri(sup) {
+                return Ok(None);
+            }
             if sub == OWL_NOTHING || sup == OWL_THING {
                 continue;
             }
@@ -1992,7 +2004,7 @@ fn classify_reader<R: BufRead>(
             break;
         }
         let text = line.trim();
-        if text.is_empty() || text.starts_with('#') {
+        if text.is_empty() || comment_line(text) {
             continue;
         }
         if closed {
@@ -3000,6 +3012,29 @@ ClassAssertion(",
                 .unwrap()
                 .is_none()
         );
+    }
+
+    /// The axiom after the CR was skipped with the comment, and the one after
+    /// `owl:Nothing ⊑ B` with the valid axiom; both answers lost `A ⊑ B`.
+    #[test]
+    fn a_comment_ended_by_cr_or_a_second_axiom_declines() {
+        let _test_env = crate::test_env::write();
+        let doc = |line: &str| {
+            format!("Ontology(\nDeclaration(Class(<a>))\nSubClassOf(<b> <c>)\n{line}\n)\n")
+        };
+        let cr = doc("# note\rSubClassOf(<a> <b>)");
+        let second = doc(&format!("SubClassOf(<{OWL_NOTHING}> <b>) SubClassOf(<a> <b>)"));
+        let crlf = doc("# note\r\nSubClassOf(<a> <b>)\r");
+        assert!(classify_reader(cr.as_bytes(), 1).unwrap().is_none());
+        assert!(!flat_source_screen(cr.as_bytes()).unwrap());
+        assert!(!pure_leaf_source_screen(cr.as_bytes()).unwrap());
+        assert!(!positive_abox_empty_taxonomy_screen(cr.as_bytes()).unwrap());
+        assert!(source_certainly_declines(cr.as_bytes(), true).unwrap());
+        for text in [&cr, &second] {
+            assert!(classify_sparse_horn_reader(text.as_bytes(), 1, false).unwrap().is_none());
+        }
+        assert!(classify_reader(crlf.as_bytes(), 1).unwrap().is_some());
+        assert!(classify_sparse_horn_reader(crlf.as_bytes(), 1, false).unwrap().is_some());
     }
 
     #[test]

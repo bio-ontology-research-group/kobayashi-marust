@@ -170,8 +170,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .process_context()
             .node(from)
             .individual_node_id();
-        // snapshot (role, link dep track point) of every pred→from link.
-        let links: Vec<(super::super::model::RoleId, TrackPointId)> = {
+        // snapshot (role, link dep track point, created by `pred`) of every
+        // pred→from link.
+        let links: Vec<(super::super::model::RoleId, TrackPointId, bool)> = {
             let pc = calc_alg_context.process_context();
             let mut it = pc.node_successor_role_iterator(pred, from_id);
             let mut v = Vec::new();
@@ -181,26 +182,30 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     continue;
                 }
                 let e = pc.edge(link);
-                v.push((e.get_link_role(), e.get_dependency_track_point()));
+                v.push((
+                    e.get_link_role(),
+                    e.get_dependency_track_point(),
+                    pc.link_created_by(link, pred),
+                ));
             }
             v
         };
         let mut links = links;
         if self_loop {
-            let inverses: Vec<(super::super::model::RoleId, TrackPointId)> = links.iter()
-                .filter_map(|&(role, dep)| {
+            let inverses: Vec<(super::super::model::RoleId, TrackPointId, bool)> = links.iter()
+                .filter_map(|&(role, dep, by_pred)| {
                     let inverse = calc_alg_context.ontology_arenas().role(role).get_inverse_role();
-                    inverse.is_some().then_some((inverse, dep))
+                    inverse.is_some().then_some((inverse, dep, by_pred))
                 })
                 .collect();
             for entry in inverses {
-                if !links.iter().any(|&(role, _)| role == entry.0) {
+                if !links.iter().any(|&(role, _, _)| role == entry.0) {
                     links.push(entry);
                 }
             }
         }
         let mut added = false;
-        for (role, link_dep_track_point) in links {
+        for (role, link_dep_track_point, by_pred) in links {
             // hasRoleSuccessorToIndividual(role, into) — skip existing.
             let exists = self
                 .ht_role_successor_links(pred, role, calc_alg_context)
@@ -234,7 +239,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             ) {
                 return added;
             }
-            self.ht_install_role_successor_edge(
+            // The creator stays the same: `pred`, or the merged node, for
+            // which `into` stands now (cpp 21261-21264).
+            self.ht_install_role_successor_edge_created_by(
+                if by_pred { pred } else { into },
                 pred,
                 into,
                 role,
@@ -567,7 +575,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             // and reverse: individual -> neighbour becomes into -> neighbour.
             let neighbour_id = calc_alg_context.process_context().node(neighbour).individual_node_id();
-            let links: Vec<(super::super::model::RoleId, TrackPointId)> = {
+            let links: Vec<(super::super::model::RoleId, TrackPointId, bool)> = {
                 let pc = calc_alg_context.process_context();
                 let mut it = pc.node_successor_role_iterator(individual, neighbour_id);
                 let mut v = Vec::new();
@@ -575,12 +583,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     let link = it.next(true);
                     if link.is_some() {
                         let e = pc.edge(link);
-                        v.push((e.get_link_role(), e.get_dependency_track_point()));
+                        v.push((
+                            e.get_link_role(),
+                            e.get_dependency_track_point(),
+                            pc.link_created_by(link, neighbour),
+                        ));
                     }
                 }
                 v
             };
-            for (role, link_dep_track_point) in links {
+            for (role, link_dep_track_point, by_neighbour) in links {
                 if self
                     .ht_role_successor_links(into, role, calc_alg_context)
                     .iter()
@@ -606,7 +618,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 ) {
                     return relocated;
                 }
-                self.ht_install_role_successor_edge(
+                self.ht_install_role_successor_edge_created_by(
+                    if by_neighbour { neighbour } else { into },
                     into,
                     neighbour,
                     role,
@@ -932,13 +945,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 };
                 // containsConcept(concept, nullptr) — ANY polarity, tag-RESOLVED
                 // (ls1::has_concept is a W2-DEFER stub; see u35 resolved helpers).
-                let contained_any_polarity = self.contains_individual_node_concept_label(
+                // Should the target have gained the complement since that test,
+                // the concept is added all the same and raises the clash.
+                let mut contained_negated = false;
+                let contained = self.contains_individual_node_concept_label(
                     merge_into_label_set,
                     concept,
-                    None,
+                    Some(&mut contained_negated),
                     calc_alg_context,
                 );
-                if !contained_any_polarity {
+                if !contained || contained_negated != negation {
                     // STATINC(INDINODEMERGECONCEPTSADDCOUNT)
                     let mut new_dep_track_point = TrackPointId::NONE;
                     let mut merge_into_mut = merge_into_individual_node;
@@ -1638,11 +1654,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
 
         // Rust's native ABox bridge stores the same assertion chains by value
         // because the C++ intrusive-linker addresses are not stable here.
-        // Preserve them on the surviving node and materialize only newly
-        // transferred assertions with the merge dependency. Existing target
-        // assertions retain their original derivations; a later lazy replay
-        // may see these values again, but the role-link deduplication makes
-        // that idempotent.
+        // The links are installed on the surviving node now, under the merge
+        // dependency. The chains themselves stay with their owner: the
+        // surviving node installs its own chain later on its own dependency
+        // (`materialize_native_role_assertion_vectors`, u36), and an assertion
+        // of the merged individual in it would lose the merge.
         let mut transferred_role_assertions: Vec<RoleAssertion> = Vec::new();
         let mut transferred_reverse_role_assertions: Vec<ReverseRoleAssertion> = Vec::new();
         {
@@ -1665,17 +1681,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if !transferred_role_assertions.is_empty()
             || !transferred_reverse_role_assertions.is_empty()
         {
-            {
-                let target = calc_alg_context
-                    .process_context_mut()
-                    .node_mut(merge_into_individual_node);
-                let mut combined = target.assertion_role_assertions().to_vec();
-                combined.extend(transferred_role_assertions.iter().copied());
-                target.set_assertion_role_assertions(combined);
-                let mut combined_reverse = target.reverse_assertion_role_assertions().to_vec();
-                combined_reverse.extend(transferred_reverse_role_assertions.iter().copied());
-                target.set_reverse_assertion_role_assertions(combined_reverse);
-            }
             for assertion in transferred_role_assertions {
                 if assertion.individual.is_none()
                     || assertion.individual.index()
@@ -1758,6 +1763,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
             new_links_added = true;
+        }
+        if assertion_owner_tag >= 0 {
+            self.expand_neighbours_that_count_merged_individual(
+                assertion_owner_tag,
+                calc_alg_context,
+            );
+            if calc_alg_context.has_pending_signal() {
+                return;
+            }
         }
         for (source_individual, role_linker, reverse_role_linker, dep_track_point) in
             additional_role_entries.drain(..)
@@ -2852,10 +2866,9 @@ mod tests {
         let merge_dependency = calc_ctx.get_or_create_base_dependency_track_point();
         algo.merge_individual_node_into(merge_into, merged, merge_dependency, &mut calc_ctx);
         let survivor = calc_ctx.process_context().node(merge_into);
-        assert!(survivor.assertion_role_assertions().contains(&forward));
-        assert!(survivor
-            .reverse_assertion_role_assertions()
-            .contains(&reverse));
+        // The chains stay with their owner; only the links move.
+        assert!(survivor.assertion_role_assertions().is_empty());
+        assert!(survivor.reverse_assertion_role_assertions().is_empty());
         assert!(algo
             .ht_role_successor_links(merge_into, role, &calc_ctx)
             .iter()

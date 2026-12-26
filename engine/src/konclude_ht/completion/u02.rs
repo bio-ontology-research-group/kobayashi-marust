@@ -1794,7 +1794,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // rules. KPSet classification keeps several tests in flight, so these
         // yields are also the cache-publication boundary. The bridge has no
         // CTask owner and therefore resumes the requeued node synchronously.
-        self.process_rule_to_task_processing_verification_count = 80;
+        self.process_rule_to_task_processing_verification_count = super::task_slice_rules();
         self.remain_process_rule_to_task_processing_verification =
             self.process_rule_to_task_processing_verification_count;
         let cache_task_slicing = calc_alg_context
@@ -1856,6 +1856,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if calc_alg_context.has_pending_signal() {
                 return false;
             }
+            if !initialized {
+                // No `individual_node_conclusion` follows, so nothing puts the
+                // node back into a queue. While it is still recorded as the
+                // node in processing, `add_individual_to_processing_queue`
+                // relies on that and drops the request.
+                calc_alg_context
+                    .base
+                    .set_current_individual_node(NodeId::NONE);
+            }
             if initialized {
                 let mut continue_processing_individual =
                     self.continue_individual_processing(indi_proc_node, calc_alg_context);
@@ -1916,8 +1925,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     if cache_task_slicing
                         && self.remain_process_rule_to_task_processing_verification <= 0
                     {
-                        self.remain_process_rule_to_task_processing_verification =
-                            self.process_rule_to_task_processing_verification_count;
                         // Exact state transition from the C++ scheduler-pause
                         // branch (cpp 1245-1250): clear the current node and put
                         // it back on the processing queue before `handleTask`
@@ -1925,11 +1932,21 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                         calc_alg_context
                             .base
                             .set_current_individual_node(NodeId::NONE);
-                        self.add_individual_to_processing_queue(indi_proc_node, calc_alg_context);
+                        let requeued = self
+                            .add_individual_to_processing_queue(indi_proc_node, calc_alg_context);
                         if calc_alg_context.has_pending_signal() {
                             return false;
                         }
-                        return true;
+                        // The queue refuses some nodes, for example an individual
+                        // whose recorded links are still blocked. A pause here
+                        // would lose the concepts that this node has not yet
+                        // processed. Then go on, and pause after a later rule.
+                        if requeued || !continue_processing_individual {
+                            return true;
+                        }
+                        calc_alg_context
+                            .base
+                            .set_current_individual_node(indi_proc_node);
                     }
                 }
 

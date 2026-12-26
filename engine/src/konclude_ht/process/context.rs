@@ -8362,6 +8362,14 @@ impl ProcessContext {
         self.node(node).use_succ_role_hash
     }
 
+    /// Whether `node` created `link` (cpp `isCreatorIndividualID`); compared by
+    /// individual node id, as a localized node has another arena index.
+    pub fn link_created_by(&self, link: EdgeId, node: NodeId) -> bool {
+        let creator = self.edge(link).get_creator_individual();
+        creator.is_some()
+            && self.node(creator).individual_node_id() == self.node(node).individual_node_id()
+    }
+
     /// Context-threaded port of `CIndividualProcessNode::getSuccessorRoleIterator(indiID)`
     /// — seeds the real `SuccessorRoleIterator` from the node's successor-role hash.
     pub fn node_successor_role_iterator(

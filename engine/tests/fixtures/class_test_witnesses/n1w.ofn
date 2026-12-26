@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/x#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/e>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(ObjectProperty(:a))
+Declaration(ObjectProperty(:r))
+SubClassOf(:A ObjectMaxCardinality(1 :r))
+SubClassOf(owl:Thing ObjectHasValue(ObjectInverseOf(:r) :a))
+EquivalentClasses(:A ObjectSomeValuesFrom(:r :B))
+)

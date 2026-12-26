@@ -847,7 +847,9 @@ fn likely_atomic_class_only_abox(text: &str) -> bool {
 ///
 /// Each assertion must be `a : exists R.C`, for one named role R and a named
 /// filler C. R may not occur in a TBox concept or in a constraining RBox axiom;
-/// the sole admitted RBox occurrence is `R o S <= R`. If every C is satisfiable,
+/// the sole admitted RBox occurrence is `R o S <= R`. R may have no domain or
+/// range either: a named one is not an `Axiom` but a retained source node, and
+/// `has_domain_or_range` looks there. If every C is satisfiable,
 /// take one pointed model per assertion, add a fresh root for each individual,
 /// connect that root to the assertion's witness by R, and close R under the
 /// admitted chains. R is otherwise semantically unread, so this construction
@@ -857,6 +859,7 @@ fn likely_atomic_class_only_abox(text: &str) -> bool {
 fn existential_witness_abox_projection(
     ontology: &syntax::Ontology,
     profile: &profile::OntologyProfile,
+    has_domain_or_range: impl Fn(&str) -> bool,
 ) -> Option<BTreeSet<String>> {
     use syntax::{Axiom, Concept, Role};
 
@@ -891,6 +894,9 @@ fn existential_witness_abox_projection(
         return None;
     }
     let role = assertion_role?;
+    if has_domain_or_range(role) {
+        return None;
+    }
 
     fn concept_mentions_role(concept: &Concept, sought: &str) -> bool {
         let role_matches = |role: &Role| match role {
@@ -1845,7 +1851,19 @@ fn ofn_to_clauses_representation_with(
         .unsupported_rule_axioms
         .saturating_sub(certified_unsupported_rules);
     let existential_witness_fillers =
-        existential_witness_abox_projection(&ontology, &profile).unwrap_or_default();
+        existential_witness_abox_projection(&ontology, &profile, |role| {
+            raw_rbox.source_nodes().any(|node| match node {
+                sexpr::Node::List("ObjectPropertyDomain" | "ObjectPropertyRange", args) => {
+                    // Annotations come first; the property is the last but one.
+                    args.len() >= 2
+                        && args[args.len() - 2]
+                            .as_atom()
+                            .is_some_and(|name| reg.assigned(name) == Some(role))
+                }
+                _ => false,
+            })
+        })
+        .unwrap_or_default();
     profile.existential_witness_abox_candidate = !existential_witness_fillers.is_empty();
     let automatic = requested == crate::routing::Route::Auto;
     let mut route = if automatic {
@@ -3760,6 +3778,12 @@ mod separable_abox_elision_tests {
         for rejected in [
             "Ontology(SubClassOf(<urn:X> owl:Nothing) \
              SubClassOf(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:D>) \
+             ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:a>))",
+            "Ontology(ObjectPropertyRange(<urn:r> <urn:D>) \
+             SubClassOf(<urn:C> ObjectComplementOf(<urn:D>)) \
+             ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:a>))",
+            "Prefix(u:=<urn:>) Ontology(ObjectPropertyDomain(Annotation(rdfs:label \"x\") u:r <urn:D>) \
+             SubClassOf(<urn:C> ObjectComplementOf(<urn:D>)) \
              ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:a>))",
             "Ontology(SubClassOf(<urn:X> owl:Nothing) \
              SubObjectPropertyOf(ObjectPropertyChain(<urn:s> <urn:r>) <urn:r>) \

@@ -717,7 +717,7 @@ impl CompletionTaskHandleAlgorithm {
         while ctx.process_context().node(node).has_individual_ancestor() {
             let mut child = node;
             let parent = self.get_ancestor_individual(&mut child, ctx);
-            if parent.is_none() || !self.nominal_loses_witness(node, parent, None, false, ctx) {
+            if parent.is_none() || !self.nominal_loses_witness(node, parent, None, false, None, ctx) {
                 return false;
             }
             let p = ctx.process_context().node(parent);

@@ -1639,6 +1639,13 @@ impl ConceptProcessingQueue {
     }
 
     /// Port of `CConceptProcessingQueue::reinsertConceptProcessDescriptor`.
+    ///
+    /// Konclude puts the descriptor back in front of the chain it was taken
+    /// from and relies on that chain being unchanged. Here the block test
+    /// between the take and the reinsertion can queue further concepts at the
+    /// same node; they would be cut off while `des_count` still counts them.
+    /// Then a copy is inserted instead: the taken descriptor can also belong
+    /// to the queue of an earlier state.
     pub fn reinsert_concept_process_descriptor(
         queue: ConceptProcessingQueueId,
         con_pro_des: ConProcDescId,
@@ -1649,6 +1656,20 @@ impl ConceptProcessingQueue {
             .get_process_priority()
             .get_priority();
         let priority_index = priority as i64;
+        {
+            let data = &ctx.concept_proc_queue(queue).priority_vec[priority_index as usize];
+            let head = if priority == priority_index as f64 {
+                data.default_linker
+            } else {
+                data.sorted_linker
+            };
+            if head != ctx.con_proc_desc(con_pro_des).get_next() {
+                let copy = *ctx.con_proc_desc(con_pro_des);
+                let copy = ctx.alloc_con_proc_desc(copy);
+                Self::insert_concept_process_descriptor(queue, copy, ctx);
+                return;
+            }
+        }
         {
             let q = ctx.concept_proc_queue_mut(queue);
             q.des_count += 1;

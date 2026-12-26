@@ -4,13 +4,28 @@
 
 ## [2.1.3] - 2026-12-25
 
-A repair of 2.1.2, which was tagged with one failing engine test and
-without release files, because the Protégé plugin build stopped in its own
-tests. Answers on the OBO, BioPortal, ORE and random benchmark sets are the
-same as in 2.1.2.
+A repair release. It corrects wrong answers that random tests against HermiT
+found in 2.1.2, most of them also in earlier releases; each entry below names
+the releases. On the OBO, BioPortal and ORE benchmark ontologies the answers
+are the same as in 2.1.2. It also has the files that are missing from 2.1.2,
+whose release stopped at a failing test.
 
 ### Fixed
 
+- **An inconsistent ontology could be called consistent** when all its
+  assertions have the form `ClassAssertion(ObjectSomeValuesFrom(:r :C) :a)`
+  for one property `r`, and `r` has a named class as its domain or range. For
+  example, with the range `D` and `C ⊑ ¬D` the assertion is impossible. Such
+  assertions were left out after a check of `C` alone. All releases since 1.4.0
+  have the defect.
+- **An axiom after a comment could be ignored** in a functional-syntax file of
+  any size, if the comment ends with a carriage return alone (the line end of
+  old Macintosh files): the next axiom was taken for a part of the comment.
+  Files with the usual line ends (LF or CRLF) are not affected.
+- In files of more than 24 MB, the second of two axioms on one line could be
+  ignored, for example in `SubClassOf(<owl:Nothing> <C>) SubClassOf(<A> <B>)`.
+  Files with one axiom per line, as KM and the OWL API write them, are not
+  affected.
 - **A subclass relation could be missing from the answer.** The hypertableau
   engine keeps a cache of labels already shown satisfiable. A node could mark
   an entry although its own label held more concepts than the entry; a later
@@ -44,6 +59,30 @@ same as in 2.1.2.
   from `F ⊑ {a} ⊓ ∃s.G`, `G ⊑ ∃s⁻.({a} ⊓ A)` and `G ⊑ ≤1 s⁻.A`. The cache of
   satisfiable labels kept a result that holds only together with the
   individual. The defect is present in earlier releases.
+- **A subclass relation or an unsatisfiable class could be missing** in
+  ontologies with nominals and property assertions, in three cases.
+  - KM did not take a property assertion of an individual into account when
+    the test of a class made it relevant. Example: `r(y, p)`, `r(y, x)`, `y`
+    in `≤1 r.A`, `x` in `A` and `C`, `q` in `A` and `B`, `B` and `C` disjoint,
+    and `D ⊑ {p} ⊓ {q}`. `D` is unsatisfiable, but was not reported. Releases
+    2.0.0 to 2.1.2 have this defect.
+  - When a functional property made two individuals equal, the assertions of
+    the second one could be left out. Releases 2.0.0 to 2.1.2 have this
+    defect.
+  - The work on an individual could be dropped when the search paused, which
+    it does at regular intervals. The known inputs are wrong in 2.1.0 to
+    2.1.2.
+- **A subclass relation could be missing** in ontologies with nominals and a
+  number restriction. When KM tried out that two individuals are equal, it
+  could remove an element that a third element still needed for an existential
+  restriction, and it did not notice the gap. The known input has nine axioms
+  and one individual that is a member of a class; it is wrong in 2.1.2 and
+  right in 2.0.0 to 2.1.1.
+- **A subclass relation could be reported that does not hold**, also with
+  nominals and property assertions. When KM tried out that two individuals are
+  equal and gave this up, an assertion of the one could stay with the other.
+  Releases 2.0.0 to 2.1.2 have this defect. Releases before 2.0.0 were not
+  tested for the defects in this entry and the one before.
 - **A subclass relation could be reported that does not hold, or be missing.**
   The hypertableau engine records what follows from a class expression and
   adds it to later nodes of the same kind. A node that serves two
@@ -52,10 +91,31 @@ same as in 2.1.2.
   conjunctions and rule triggers were added without their parts, which lost
   some. Both are repaired. The defects are present in earlier releases; the
   known inputs combine complements with inverse or functional roles.
-- The former edit session (`KM_SOURCE_SESSION=legacy`, not the default) could
-  keep an outdated answer for a class that shares no class name with the edit,
-  for example when a property range connects the two, and could miss an
-  inconsistency in an ontology without classes.
+- **The edit session (`km incremental-source`) could answer "consistent" after
+  an added assertion made the ontology inconsistent.** It asked only for the
+  classes that the edit affects, and left out the class of the individual, on
+  which the answer depended. An example is `ClassAssertion(:A :a)` added to
+  `A ⊑ ⊥` and `Z ⊑ ∃r.Self ⊔ ∀r⁻.A`. `km classify` was not affected. Release
+  2.1.2 has the defect.
+- An edit session on an ontology of more than 30 MB with many assertions could
+  report an error for a later edit, because an internal switch stayed set.
+- **`km incremental` could give a wrong answer after an edit**, and so could
+  the former edit session (`KM_SOURCE_SESSION=legacy`, not the default). Both
+  reuse earlier results where an edit shares no name with a class. That is not
+  exact if an axiom holds for every element or names an individual. With
+  `⊤ ⊑ G`, the replacement of `P ⊑ Q` by `P ⊑ R` lost `P ⊑ G`; with
+  `⊤ ⊑ {o}` an unsatisfiable class could be reported as satisfiable; and an
+  added `⊤ ⊑ A` could leave an inconsistent ontology "consistent". In the EL
+  fragment, any removal could lose `A ⊑ B` from `A ⊑ ∃r.⊤` and `∃r.⊤ ⊑ B`.
+  With such axioms, and after a removal in the EL fragment, everything is now
+  classified anew, which takes longer. The default session does not use this
+  code. Releases up to 2.1.2 have the defect.
+- The former edit session could also keep an outdated answer for a class that
+  shares no class name with the edit, for example when a property range
+  connects the two. It answered "consistent" for some ontologies that are
+  inconsistent because of an individual, for example with
+  `ClassAssertion(owl:Nothing :a)`: it did not pass the individuals on. Such
+  revisions are now classified anew.
 - **A subsumption between two classes could be reported although it does not
   hold**, read from an inner element of a model that depended on a choice.
   Three axioms suffice; 2.1.2 has the defect.
@@ -75,6 +135,10 @@ same as in 2.1.2.
 - **Some small ontologies ran for minutes or got no answer.** The search for
   a node that can stand for a new one left out some candidates, and the
   model then grew without need. The search is complete now.
+- Some ontologies with individuals were refused ("positive EL ABox consistency
+  certificate declined"), for example `∃r⁻.B ⊑ A` with disjoint `A` and `B` and
+  the assertion `r(a, a)`. They are now classified by the general method.
+  Releases 2.0.0 to 2.1.2 refuse them.
 - An ontology whose DL-safe rules compare data values could end with the
   error "concrete values would identify distinct finite-model nodes" where
   2.1.1 answered. 2.1.2 dropped the clauses that make equal data values one
@@ -89,6 +153,11 @@ same as in 2.1.2.
 - The plugin tests that check that no `km` process survives an interrupted
   or timed-out query used an input that 2.1.2 decides in 0.1 s, so there was
   nothing to interrupt. They use a larger input now.
+- A search with many branches was given up on an estimate of its memory, which
+  can be two to three times too high for `ObjectMaxCardinality` on the left of
+  a subclass axiom. On Linux the memory really used now decides. A class whose
+  search is stopped for its memory in the first phase is tried again after the
+  others, as after a time limit.
 
 ## [2.1.2] - 2026-12-24
 

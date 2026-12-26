@@ -714,6 +714,55 @@ Ontology(
     assert_eq!(parse_json(&out_taon)["consistent"], true);
 }
 
+fn at_most_on_the_left(n: usize) -> String {
+    format!(
+        "Prefix(:=<http://example.org/lhs#>)\nOntology(\n\
+         Declaration(Class(:A)) Declaration(Class(:B)) Declaration(ObjectProperty(:r))\n\
+         Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\n\
+         SubClassOf(ObjectMaxCardinality({n} :r) :A)\n)"
+    )
+}
+
+/// The branch guard stops on the real memory of the search, not on its
+/// estimate (6 GiB for 8,000 successors, of which 1.8 GiB are used).
+/// 2,000 successors are estimated at 401 MiB and take about 90: a budget of
+/// 256 MiB must not cost the answer. 8,000 successors pass 512 MiB for real
+/// and stop soon after. Both ontologies are consistent: the only axiom is met
+/// by an `:A` that holds everything.
+#[cfg(target_os = "linux")]
+#[test]
+fn branch_guard_stops_on_real_memory() {
+    let run = |n: usize, mb: &str| {
+        classify_with_peak_rss_kib(
+            &at_most_on_the_left(n),
+            "auto",
+            &[],
+            &[("KM_SYMBOLIC_SOURCE_BRIDGE", "1"), ("KM_EXPANSION_BUDGET_MB", mb)],
+        )
+    };
+    let (within, _) = run(2000, "256");
+    assert!(within.status.success(), "{}", String::from_utf8_lossy(&within.stderr));
+    assert_eq!(parse_json(&within)["consistent"], true);
+    let (beyond, peak_kib) = run(8000, "512");
+    assert_clean_refusal(&beyond, "lhs_max_8000", "cardinality branching", "8001", "512 MiB");
+    assert!(peak_kib < 900 * 1024, "peak {peak_kib} KiB under a budget of 512 MiB");
+}
+
+/// The default budget stops 20,000 successors before 8 GiB.
+#[cfg(target_os = "linux")]
+#[ignore = "takes almost 8 GiB of memory"]
+#[test]
+fn branch_guard_stops_20000_successors_before_8_gib() {
+    let (out, peak_kib) = classify_with_peak_rss_kib(
+        &at_most_on_the_left(20_000),
+        "auto",
+        &[],
+        &[("KM_SYMBOLIC_SOURCE_BRIDGE", "1")],
+    );
+    assert_clean_refusal(&out, "lhs_max_20000", "cardinality branching", "20001", "6656 MiB");
+    assert!(peak_kib < 8 * 1024 * 1024, "peak {peak_kib} KiB");
+}
+
 /// Completion cost-based guards (`u08.rs`):
 /// - `A9` role-hierarchy multiplier (`1,000` super-roles x `4,096`) refuses cleanly before allocating.
 /// - `A11` depth-2 nesting (`512 -> 512` under tight budget) stops cleanly via live distinct-node tracking.
