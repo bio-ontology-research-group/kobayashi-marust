@@ -159,6 +159,14 @@ whose release stopped at a failing test.
   search is stopped for its memory in the first phase is tried again after the
   others, as after a time limit.
 
+### Known slower cases
+
+- The repairs of the hypertableau engine cost time on some ontologies. On the
+  machines of our tests, SLSO takes about 90 to 120 s instead of 40 s and AGRO
+  about 90 s instead of 60 s. Some small ontologies that combine nominals or
+  inverse roles with large cardinalities take much longer: one generated input
+  that 2.1.2 classified in 0.1 s has no answer after 45 s.
+
 ## [2.1.2] - 2026-12-24
 
 This release classifies every OBO and BioPortal ontology that Konclude
