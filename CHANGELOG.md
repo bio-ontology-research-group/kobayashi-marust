@@ -164,7 +164,8 @@ whose release stopped at a failing test.
 
 - The repairs of the hypertableau engine cost time on some ontologies. On the
   machines of our tests, SLSO takes about 90 to 120 s instead of 40 s and AGRO
-  about 90 s instead of 60 s. Some small ontologies that combine nominals or
+  about 90 s instead of 60 s, CDAO 7.2 s instead of 5.5 s and MIAPA 26 s
+  instead of 22 s. Some small ontologies that combine nominals or
   inverse roles with large cardinalities take much longer: one generated input
   that 2.1.2 classified in 0.1 s has no answer after 45 s.
 - `ore_ont_15753`, which has DL-safe rules over data values, is refused with
