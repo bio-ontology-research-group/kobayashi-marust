@@ -47,10 +47,7 @@ pub(crate) const KIND_CHOOSE: usize = 2;
 pub(crate) const KIND_REUSE: usize = 3;
 pub(crate) const KIND_NATIVE_RULE: usize = 4;
 
-fn threshold() -> Option<usize> {
-    static LIMIT: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
-    *LIMIT.get_or_init(|| std::env::var("KM_HT_BRANCH_CENSUS").ok()?.trim().parse().ok())
-}
+use super::branch_census_limit as threshold;
 
 /// One branch opened by `kind`; `concept_tag` names the disjunction.
 pub(crate) fn note(kind: usize, concept_tag: Option<Cint64>, depth: usize) {

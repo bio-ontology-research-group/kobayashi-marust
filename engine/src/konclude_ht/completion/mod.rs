@@ -208,6 +208,13 @@ pub(crate) fn automat_rest_link_refire() {
             AUTOMAT_REST_LINK_AUDIT_MISSES.load(std::sync::atomic::Ordering::Relaxed));
     }
 }
+/// `KM_HT_BRANCH_CENSUS=<n>` (diagnostic, off by default): report the branches
+/// and node states of every class probe with at least `n` nodes.
+pub(crate) fn branch_census_limit() -> Option<usize> {
+    static LIMIT: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| std::env::var("KM_HT_BRANCH_CENSUS").ok()?.trim().parse().ok())
+}
+
 pub(crate) static AUTOMAT_REST_LINK_REFIRES: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 pub(crate) static AUTOMAT_REST_LINK_AUDIT_MISSES: std::sync::atomic::AtomicU64 =
