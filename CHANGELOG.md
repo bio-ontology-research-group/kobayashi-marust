@@ -167,7 +167,8 @@ whose release stopped at a failing test.
   about 90 s instead of 60 s, CDAO 7.2 s instead of 5.5 s and MIAPA 26 s
   instead of 22 s. Some small ontologies that combine nominals or
   inverse roles with large cardinalities take much longer: one generated input
-  that 2.1.2 classified in 0.1 s has no answer after 45 s.
+  that 2.1.2 classified in 0.1 s has no answer after 45 s, and one with 13
+  axioms that 2.1.2 classified within a minute has none after 36 minutes.
 - `ore_ont_15753`, which has DL-safe rules over data values, is refused with
   exit code 3, as in 2.1.1. 2.1.2 answered it without the clauses that make
   equal data values one element. These clauses are kept now (see above), and
