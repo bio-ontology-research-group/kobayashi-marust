@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [2.1.3] - 2026-12-25
+## [2.1.3] - 2026-12-26
 
 A repair release. It corrects wrong answers that random tests against HermiT
 found in 2.1.2, most of them also in earlier releases; each entry below names
