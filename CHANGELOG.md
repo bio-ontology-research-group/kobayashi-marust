@@ -7,7 +7,8 @@
 A repair release. It corrects wrong answers that random tests against HermiT
 found in 2.1.2, most of them also in earlier releases; each entry below names
 the releases. On the OBO, BioPortal and ORE benchmark ontologies the answers
-are the same as in 2.1.2. It also has the files that are missing from 2.1.2,
+are the same as in 2.1.2, except that one ORE ontology is refused again (see
+"Known slower cases and refusals"). It also has the files that are missing from 2.1.2,
 whose release stopped at a failing test.
 
 ### Fixed
@@ -159,13 +160,18 @@ whose release stopped at a failing test.
   search is stopped for its memory in the first phase is tried again after the
   others, as after a time limit.
 
-### Known slower cases
+### Known slower cases and refusals
 
 - The repairs of the hypertableau engine cost time on some ontologies. On the
   machines of our tests, SLSO takes about 90 to 120 s instead of 40 s and AGRO
   about 90 s instead of 60 s. Some small ontologies that combine nominals or
   inverse roles with large cardinalities take much longer: one generated input
   that 2.1.2 classified in 0.1 s has no answer after 45 s.
+- `ore_ont_15753`, which has DL-safe rules over data values, is refused with
+  exit code 3, as in 2.1.1. 2.1.2 answered it without the clauses that make
+  equal data values one element. These clauses are kept now (see above), and
+  the selected engine cannot use all of them. We have not shown that the
+  answer without them is complete.
 
 ## [2.1.2] - 2026-12-24
 
