@@ -164,7 +164,8 @@ whose release stopped at a failing test.
 
 - The repairs of the hypertableau engine cost time on some ontologies. In our
   benchmark SLSO and AGRO take about twice as long as with 2.1.2 (SLSO 104 s
-  instead of 53 s), and CHEAR took 346 s instead of 55 s. CDAO and MIAPA take up
+  instead of 53 s), and CHEAR takes 6 to 12 times as long (346 to 769 s
+  instead of about 60 s). CDAO and MIAPA take up
   to 15% longer. Some small ontologies that combine nominals or
   inverse roles with large cardinalities take much longer: one generated input
   that 2.1.2 classified in 0.1 s has no answer after 45 s, and one with 13
