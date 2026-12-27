@@ -477,10 +477,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: direct_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(direct_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let first = ctx
@@ -523,7 +520,7 @@ mod tests {
             .concept_des_dep_hash
             .get(&trigger_tag)
             .unwrap()
-            .imp_reapply_con_sat_des;
+            .imp_reapply_con_sat_des();
         assert_eq!(head, second);
         assert_eq!(
             ctx.process_context()
@@ -586,10 +583,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 second_trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: second_trigger_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(second_trigger_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let initial_reapply = {
@@ -616,7 +610,7 @@ mod tests {
             .concept_des_dep_hash
             .get(&second_trigger_tag)
             .unwrap()
-            .imp_reapply_con_sat_des;
+            .imp_reapply_con_sat_des();
         assert!(queued.is_some());
         let cursor = ctx
             .process_context()
@@ -678,10 +672,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: queued_reapply,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::NONE, queued_reapply),
             );
         let trigger_descriptor = {
             let mut descriptor = ConceptSaturationDescriptor::new();
@@ -737,10 +728,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concept_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: positive_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(positive_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         let negative_descriptor = {
             let mut descriptor = ConceptSaturationDescriptor::new();
@@ -797,10 +785,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concept_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: positive_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(positive_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let before = ctx.process_context().con_sat_desc_count();

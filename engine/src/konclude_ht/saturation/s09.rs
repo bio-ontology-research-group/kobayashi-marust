@@ -2603,7 +2603,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             (
                                 d.active_count >= 1,
                                 d.value_nominal_connection,
-                                d.succ_indi_node,
+                                d.get_successor_individual_node(),
                             )
                         };
                         if !active {

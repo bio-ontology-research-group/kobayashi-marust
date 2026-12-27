@@ -5002,11 +5002,11 @@ impl ProcessContext {
         let mut count = 0usize;
         for (label_index, label) in self.reapply_con_sat_label_sets.iter().enumerate() {
             let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
-                let (concept, negated) = if data.con_sat_des.is_some()
-                    && data.con_sat_des.index() < self.con_sat_descs.len()
+                let (concept, negated) = if data.con_sat_des().is_some()
+                    && data.con_sat_des().index() < self.con_sat_descs.len()
                 {
-                    let descriptor = self.con_sat_descs.get(data.con_sat_des);
-                    (descriptor.concept.raw as u64, u64::from(descriptor.negated))
+                    let descriptor = self.con_sat_descs.get(data.con_sat_des());
+                    (descriptor.get_concept().raw as u64, u64::from(descriptor.get_negation()))
                 } else {
                     (u64::MAX, 0)
                 };
@@ -5014,7 +5014,7 @@ impl ProcessContext {
                     ^ mix(tag as u64).rotate_left(11)
                     ^ mix(concept).rotate_left(29)
                     ^ mix(negated).rotate_left(47)
-                    ^ mix(data.imp_reapply_con_sat_des.raw as u64).rotate_left(53);
+                    ^ mix(data.imp_reapply_con_sat_des().raw as u64).rotate_left(53);
                 xor ^= item;
                 sum = sum.wrapping_add(item);
                 count += 1;
@@ -5140,25 +5140,25 @@ impl ProcessContext {
             let mut sig_other = (0u64, 0u64, 0usize);
             let mut sig_auto = (0u64, 0u64, 0usize);
             let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
-                if data.con_sat_des.is_none()
-                    || data.con_sat_des.index() >= self.con_sat_descs.len()
+                if data.con_sat_des().is_none()
+                    || data.con_sat_des().index() >= self.con_sat_descs.len()
                     || !seen_tags.insert(tag)
                 {
                     return;
                 }
-                let descriptor = self.con_sat_descs.get(data.con_sat_des);
-                if descriptor.concept.is_none() {
+                let descriptor = self.con_sat_descs.get(data.con_sat_des());
+                if descriptor.get_concept().is_none() {
                     return;
                 }
-                let code = onto.concept(descriptor.concept).get_operator_code();
-                let item = mix(descriptor.concept.raw as u64)
-                    ^ mix(u64::from(descriptor.negated)).rotate_left(47);
+                let code = onto.concept(descriptor.get_concept()).get_operator_code();
+                let item = mix(descriptor.get_concept().raw as u64)
+                    ^ mix(u64::from(descriptor.get_negation())).rotate_left(47);
                 let sig = if matches!(
                     code,
                     10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48
                 ) {
                     auto_ids.push(
-                        ((descriptor.concept.raw as u32) << 1) | u32::from(descriptor.negated),
+                        ((descriptor.get_concept().raw as u32) << 1) | u32::from(descriptor.get_negation()),
                     );
                     &mut sig_auto
                 } else {
@@ -5324,18 +5324,18 @@ impl ProcessContext {
                 let label = self.reapply_con_sat_label_sets.get(label_id);
                 seen_tags.clear();
                 let mut visit = |tag: Cint64, data: ConceptSaturationDescriptorReapplyData| {
-                    if data.con_sat_des.is_none()
-                        || data.con_sat_des.index() >= self.con_sat_descs.len()
+                    if data.con_sat_des().is_none()
+                        || data.con_sat_des().index() >= self.con_sat_descs.len()
                         || !seen_tags.insert(tag)
                     {
                         return;
                     }
-                    let descriptor = self.con_sat_descs.get(data.con_sat_des);
-                    if descriptor.concept.is_none() || descriptor.negated {
+                    let descriptor = self.con_sat_descs.get(data.con_sat_des());
+                    if descriptor.get_concept().is_none() || descriptor.get_negation() {
                         return;
                     }
-                    if is_automaton(onto.concept(descriptor.concept).get_operator_code()) {
-                        ids.push(descriptor.concept.raw as u32);
+                    if is_automaton(onto.concept(descriptor.get_concept()).get_operator_code()) {
+                        ids.push(descriptor.get_concept().raw as u32);
                     }
                 };
                 for (&tag, &data) in &label.concept_des_dep_hash {
@@ -6113,10 +6113,10 @@ impl ProcessContext {
             return old_head;
         }
         let mut tail = head;
-        while self.con_sat_desc(tail).next.is_some() {
-            tail = self.con_sat_desc(tail).next;
+        while self.con_sat_desc(tail).get_next_concept_desciptor().is_some() {
+            tail = self.con_sat_desc(tail).get_next_concept_desciptor();
         }
-        self.con_sat_desc_mut(tail).next = old_head;
+        self.con_sat_desc_mut(tail).set_next(old_head);
         head
     }
 
@@ -6130,10 +6130,10 @@ impl ProcessContext {
             return old_head;
         }
         let mut tail = head;
-        while self.imp_reapply_con_sat_desc(tail).next.is_some() {
-            tail = self.imp_reapply_con_sat_desc(tail).next;
+        while self.imp_reapply_con_sat_desc(tail).get_next().is_some() {
+            tail = self.imp_reapply_con_sat_desc(tail).get_next();
         }
-        self.imp_reapply_con_sat_desc_mut(tail).next = old_head;
+        self.imp_reapply_con_sat_desc_mut(tail).set_next(old_head);
         head
     }
 
@@ -6199,7 +6199,7 @@ impl ProcessContext {
             let main_missing = label_set_ref
                 .concept_des_dep_hash
                 .get(&con_tag)
-                .map(|data| data.con_sat_des.is_none() && data.imp_reapply_con_sat_des.is_none())
+                .map(|data| data.con_sat_des().is_none() && data.imp_reapply_con_sat_des().is_none())
                 .unwrap_or(true);
             if main_missing && label_set_ref.has_additional_concept_des_dep_hash {
                 label_set_ref
@@ -6217,18 +6217,18 @@ impl ProcessContext {
                 .concept_des_dep_hash
                 .entry(con_tag)
                 .or_insert_with(ConceptSaturationDescriptorReapplyData::new);
-            if data.con_sat_des.is_none() && data.imp_reapply_con_sat_des.is_none() {
+            if data.con_sat_des().is_none() && data.imp_reapply_con_sat_des().is_none() {
                 if let Some(prev_data) = copy_from_additional {
-                    if prev_data.con_sat_des.is_some() {
-                        data.con_sat_des = prev_data.con_sat_des;
+                    if prev_data.con_sat_des().is_some() {
+                        data.set_con_sat_des(prev_data.con_sat_des());
                     }
-                    if prev_data.imp_reapply_con_sat_des.is_some() {
-                        data.imp_reapply_con_sat_des = prev_data.imp_reapply_con_sat_des;
+                    if prev_data.imp_reapply_con_sat_des().is_some() {
+                        data.set_imp_reapply_con_sat_des(prev_data.imp_reapply_con_sat_des());
                     }
                 }
             }
-            let old_head = data.imp_reapply_con_sat_des;
-            let direct_con_sat_des = data.con_sat_des;
+            let old_head = data.imp_reapply_con_sat_des();
+            let direct_con_sat_des = data.con_sat_des();
             let had_reapply = old_head.is_some();
             (old_head, direct_con_sat_des, had_reapply)
         };
@@ -6267,7 +6267,7 @@ impl ProcessContext {
             .concept_des_dep_hash
             .entry(con_tag)
             .or_insert_with(ConceptSaturationDescriptorReapplyData::new)
-            .imp_reapply_con_sat_des = new_head;
+            .set_imp_reapply_con_sat_des(new_head);
 
         triggered
     }
@@ -6304,7 +6304,7 @@ impl ProcessContext {
             let main_missing = label_set_ref
                 .concept_des_dep_hash
                 .get(&con_tag)
-                .map(|data| data.con_sat_des.is_none() && data.imp_reapply_con_sat_des.is_none())
+                .map(|data| data.con_sat_des().is_none() && data.imp_reapply_con_sat_des().is_none())
                 .unwrap_or(true);
             if main_missing && label_set_ref.has_additional_concept_des_dep_hash {
                 label_set_ref
@@ -6323,20 +6323,20 @@ impl ProcessContext {
                 .concept_des_dep_hash
                 .entry(con_tag)
                 .or_insert_with(ConceptSaturationDescriptorReapplyData::new);
-            if data.con_sat_des.is_none() && data.imp_reapply_con_sat_des.is_none() {
+            if data.con_sat_des().is_none() && data.imp_reapply_con_sat_des().is_none() {
                 if let Some(prev_data) = copy_from_additional {
-                    if prev_data.con_sat_des.is_some() {
-                        data.con_sat_des = prev_data.con_sat_des;
+                    if prev_data.con_sat_des().is_some() {
+                        data.set_con_sat_des(prev_data.con_sat_des());
                     }
-                    if prev_data.imp_reapply_con_sat_des.is_some() {
-                        data.imp_reapply_con_sat_des = prev_data.imp_reapply_con_sat_des;
+                    if prev_data.imp_reapply_con_sat_des().is_some() {
+                        data.set_imp_reapply_con_sat_des(prev_data.imp_reapply_con_sat_des());
                     }
                 }
             }
-            if data.con_sat_des.is_none() {
+            if data.con_sat_des().is_none() {
                 let old_head = label_set_ref.concept_sat_des_linker;
-                data.con_sat_des = con_sat_des;
-                let imp_head = data.imp_reapply_con_sat_des;
+                data.set_con_sat_des(con_sat_des);
+                let imp_head = data.imp_reapply_con_sat_des();
                 (
                     true,
                     ConceptSaturationDescriptorId::NONE,
@@ -6346,9 +6346,9 @@ impl ProcessContext {
             } else {
                 (
                     false,
-                    data.con_sat_des,
+                    data.con_sat_des(),
                     ConceptSaturationDescriptorId::NONE,
-                    data.imp_reapply_con_sat_des,
+                    data.imp_reapply_con_sat_des(),
                 )
             }
         };
@@ -6508,10 +6508,10 @@ impl ProcessContext {
             return old_head;
         }
         let mut tail = head;
-        while self.backward_sat_prop_link(tail).next.is_some() {
-            tail = self.backward_sat_prop_link(tail).next;
+        while self.backward_sat_prop_link(tail).get_next().is_some() {
+            tail = self.backward_sat_prop_link(tail).get_next();
         }
-        self.backward_sat_prop_link_mut(tail).next = old_head;
+        self.backward_sat_prop_link_mut(tail).set_next(old_head);
         head
     }
 
@@ -7546,11 +7546,7 @@ impl ProcessContext {
             .map(|tag| {
                 (
                     tag as Cint64,
-                    ConceptSaturationDescriptorReapplyData {
-                        con_sat_des: self.sat_lane.desc_by_tag[tag as usize],
-                        imp_reapply_con_sat_des:
-                            ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                    },
+                    ConceptSaturationDescriptorReapplyData::of(self.sat_lane.desc_by_tag[tag as usize], ImplicationReapplyConceptSaturationDescriptorId::NONE),
                 )
             })
             .collect()
@@ -7576,8 +7572,8 @@ impl ProcessContext {
             for (tag, data) in lane {
                 if let Some(&index) = position.get(&tag) {
                     // a waiting implication of this tag sits in the hash
-                    if entries[index].data.con_sat_des.is_none() {
-                        entries[index].data.con_sat_des = data.con_sat_des;
+                    if entries[index].data.con_sat_des().is_none() {
+                        entries[index].data.set_con_sat_des(data.con_sat_des());
                     }
                 } else {
                     entries.push(ReapplyConceptSaturationLabelSetIteratorEntry { key: tag, data });
@@ -7704,16 +7700,16 @@ impl ProcessContext {
                     if !seen.insert(tag) {
                         return;
                     }
-                    if data.con_sat_des.is_none()
-                        || data.con_sat_des.index() >= self.con_sat_descs.len()
+                    if data.con_sat_des().is_none()
+                        || data.con_sat_des().index() >= self.con_sat_descs.len()
                     {
                         return;
                     }
-                    let descriptor = self.con_sat_descs.get(data.con_sat_des);
-                    if descriptor.concept.is_none() {
+                    let descriptor = self.con_sat_descs.get(data.con_sat_des());
+                    if descriptor.get_concept().is_none() {
                         return;
                     }
-                    items.push((descriptor.concept.raw as u64, descriptor.negated));
+                    items.push((descriptor.get_concept().raw as u64, descriptor.get_negation()));
                 };
                 // main entries shadow inherited ones; layers are visited newest first
                 for (&tag, &data) in &label.concept_des_dep_hash {
@@ -7730,8 +7726,8 @@ impl ProcessContext {
                     // also counted from the hash: would be a defect
                     lane_count += 1 << 40;
                 }
-                let descriptor = self.con_sat_descs.get(data.con_sat_des);
-                items.push((descriptor.concept.raw as u64, false));
+                let descriptor = self.con_sat_descs.get(data.con_sat_des());
+                items.push((descriptor.get_concept().raw as u64, false));
             }
             for (concept, negated) in items {
                 let code = onto.concept(ConceptId::new(concept as Cint64)).get_operator_code();
@@ -9325,13 +9321,13 @@ impl ProcessContext {
             succ_data.extension = prev.extension;
             succ_data.value_nominal_connection = prev.value_nominal_connection;
             succ_data.value_nominal_id = prev.value_nominal_id;
-            succ_data.succ_indi_node = prev.succ_indi_node;
+            succ_data.set_successor_individual_node(prev.get_successor_individual_node());
             succ_data.creation_role_linker = prev.creation_role_linker;
             self.sat_succ_data_mut(prev_succ_data).active_count = 0;
         }
-        succ_data.next_link = self
+        succ_data.set_next(self
             .linked_role_sat_succ_data(role_succ_data)
-            .get_last_successor_link_data();
+            .get_last_successor_link_data());
         let succ_data = self.alloc_sat_succ_data(succ_data);
         self.linked_role_sat_succ_data_mut(role_succ_data)
             .succ_node_data_map
@@ -9602,14 +9598,14 @@ impl ProcessContext {
             self.linked_role_successor_data_for_individual_id(role_succ_data, succ_key, true);
         let creation_role_already_exists =
             self.saturation_successor_data_has_active_creation_role(succ_data, creation_role);
-        let prev_succ_node = self.sat_succ_data(succ_data).succ_indi_node;
+        let prev_succ_node = self.sat_succ_data(succ_data).get_successor_individual_node();
         if !creation_role_already_exists {
             self.sat_succ_data_mut(succ_data).active_count += 1;
         }
         {
             let succ_ref = self.sat_succ_data_mut(succ_data);
             succ_ref.extension = true;
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         if !creation_role_already_exists {
             self.sat_succ_prepend_creation_role_with_count(
@@ -9659,7 +9655,7 @@ impl ProcessContext {
             self.saturation_successor_data_has_active_creation_role(succ_data, creation_role);
         let (was_nominal, prev_succ_node) = {
             let succ_ref = self.sat_succ_data(succ_data);
-            (succ_ref.value_nominal_connection, succ_ref.succ_indi_node)
+            (succ_ref.value_nominal_connection, succ_ref.get_successor_individual_node())
         };
         if !creation_role_already_exists {
             self.sat_succ_data_mut(succ_data).active_count += 1;
@@ -9668,7 +9664,7 @@ impl ProcessContext {
             let succ_ref = self.sat_succ_data_mut(succ_data);
             succ_ref.extension = false;
             succ_ref.value_nominal_connection = false;
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         if !creation_role_already_exists {
             self.sat_succ_prepend_creation_role_with_count(
@@ -9722,7 +9718,7 @@ impl ProcessContext {
             succ_ref.extension = false;
             succ_ref.value_nominal_connection = true;
             succ_ref.value_nominal_id = nominal_id;
-            succ_ref.succ_indi_node = SatNodeId::NONE;
+            succ_ref.set_successor_individual_node(SatNodeId::NONE);
         }
         if !creation_role_already_exists {
             self.sat_succ_prepend_creation_role_with_count(

@@ -269,11 +269,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_succ_data(link_linker_it);
                 (
                     link_ref.value_nominal_connection,
-                    link_ref.succ_indi_node,
+                    link_ref.get_successor_individual_node(),
                     calc_alg_context
                         .process_context()
                         .creation_roles_with_counts(link_ref.creation_role_linker),
-                    link_ref.next_link,
+                    link_ref.get_next(),
                 )
             };
             if !value_nominal_connection {
@@ -1082,8 +1082,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             linked_succ_data.active_count,
                             linked_succ_data.value_nominal_connection,
                             linked_succ_data.succ_count,
-                            linked_succ_data.succ_indi_node,
-                            linked_succ_data.next_link,
+                            linked_succ_data.get_successor_individual_node(),
+                            linked_succ_data.get_next(),
                         )
                     };
                     if active_count >= 1 && !value_nominal_connection {
@@ -1132,7 +1132,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             (
                                 linked_succ_data_ref.active_count,
                                 linked_succ_data_ref.value_nominal_connection,
-                                linked_succ_data_ref.succ_indi_node,
+                                linked_succ_data_ref.get_successor_individual_node(),
                             )
                         };
                         if active_count >= 1 && !value_nominal_connection {
@@ -1177,7 +1177,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         calc_alg_context
                             .process_context()
                             .sat_succ_data(resolve_linked_succ_data)
-                            .succ_indi_node
+                            .get_successor_individual_node()
                     } else {
                         SatNodeId::NONE
                     };
@@ -1198,7 +1198,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             let succ_node = calc_alg_context
                                 .process_context()
                                 .sat_succ_data(linked_succ_data)
-                                .succ_indi_node;
+                                .get_successor_individual_node();
                             merge_walked_sources.push(succ_node);
                             self.collect_resolve_individual_extendable_concept_map(
                                 copy_indi_proc_sat_node,
@@ -1370,7 +1370,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     linked_succ_data_ref.active_count,
                                     linked_succ_data_ref.value_nominal_connection,
                                     linked_succ_data_ref.succ_count,
-                                    linked_succ_data_ref.succ_indi_node,
+                                    linked_succ_data_ref.get_successor_individual_node(),
                                     calc_alg_context.process_context().creation_roles(linked_succ_data_ref.creation_role_linker),
                                 )
                             };
@@ -1771,9 +1771,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let next = linked_succ_ref.get_next();
                 if linked_succ_ref.get_active_count() >= 1
                     && !linked_succ_ref.value_nominal_connection
-                    && linked_succ_ref.succ_indi_node.is_some()
+                    && linked_succ_ref.get_successor_individual_node().is_some()
                 {
-                    let succ_indi_node = linked_succ_ref.succ_indi_node;
+                    let succ_indi_node = linked_succ_ref.get_successor_individual_node();
                     let creation_roles = calc_alg_context
                         .process_context()
                         .creation_roles(linked_succ_ref.creation_role_linker);
@@ -2685,7 +2685,7 @@ mod tests {
         let succ = active_successor(&mut ctx, 3);
         {
             let succ_ref = ctx.process_context_mut().sat_succ_data_mut(succ);
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ, super::super::super::model::substrate::NegLink {
@@ -2786,7 +2786,7 @@ mod tests {
         let succ = active_successor(&mut ctx, 1);
         {
             let succ_ref = ctx.process_context_mut().sat_succ_data_mut(succ);
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ, super::super::super::model::substrate::NegLink {
@@ -3312,7 +3312,7 @@ mod tests {
         let active_succ = active_successor(&mut ctx, 1);
         ctx.process_context_mut()
             .sat_succ_data_mut(active_succ)
-            .succ_indi_node = succ_node;
+            .set_successor_individual_node(succ_node);
         {
             let succ_data_ref = ctx
                 .process_context_mut()
@@ -3373,7 +3373,7 @@ mod tests {
         {
             let succ_a_ref = ctx.process_context_mut().sat_succ_data_mut(succ_a);
             succ_a_ref.set_next(succ_b);
-            succ_a_ref.succ_indi_node = succ_node_a;
+            succ_a_ref.set_successor_individual_node(succ_node_a);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_a, super::super::super::model::substrate::NegLink {
@@ -3382,7 +3382,7 @@ mod tests {
             });
         {
             let succ_b_ref = ctx.process_context_mut().sat_succ_data_mut(succ_b);
-            succ_b_ref.succ_indi_node = succ_node_b;
+            succ_b_ref.set_successor_individual_node(succ_node_b);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_b, super::super::super::model::substrate::NegLink {
@@ -3494,7 +3494,7 @@ mod tests {
         {
             let succ_a_ref = ctx.process_context_mut().sat_succ_data_mut(succ_a);
             succ_a_ref.set_next(succ_b);
-            succ_a_ref.succ_indi_node = succ_node_a;
+            succ_a_ref.set_successor_individual_node(succ_node_a);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_a, super::super::super::model::substrate::NegLink {
@@ -3503,7 +3503,7 @@ mod tests {
             });
         {
             let succ_b_ref = ctx.process_context_mut().sat_succ_data_mut(succ_b);
-            succ_b_ref.succ_indi_node = succ_node_b;
+            succ_b_ref.set_successor_individual_node(succ_node_b);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_b, super::super::super::model::substrate::NegLink {

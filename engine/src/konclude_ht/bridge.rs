@@ -19872,13 +19872,13 @@ fn write_native_abox_representative_cache(
                         None
                     };
                     if neighbour_tag.is_none()
-                        && successor_data.succ_indi_node.is_some()
-                        && successor_data.succ_indi_node.index()
+                        && successor_data.get_successor_individual_node().is_some()
+                        && successor_data.get_successor_individual_node().index()
                             < ctx.process_context().sat_node_count()
                     {
                         let successor_node = ctx
                             .process_context()
-                            .sat_node(successor_data.succ_indi_node);
+                            .sat_node(successor_data.get_successor_individual_node());
                         let nominal = successor_node.get_nominal_individual();
                         neighbour_tag = if nominal.is_some()
                             && nominal.index() < ctx.ontology_arenas().individual_count() as usize
@@ -22820,7 +22820,7 @@ pub(crate) fn automaton_label_census(ctx: &CalculationAlgorithmContextBase) {
             .iter()
             .chain(ls.additional_concept_des_dep_hash.iter())
         {
-            let des = data.con_sat_des;
+            let des = data.con_sat_des();
             if !des.is_some() {
                 continue;
             }
@@ -22881,7 +22881,7 @@ fn debug_dump_saturation_nodes(ctx: &CalculationAlgorithmContextBase) {
                 .iter()
                 .chain(ls.additional_concept_des_dep_hash.iter())
             {
-                let des = data.con_sat_des;
+                let des = data.con_sat_des();
                 if des.is_some() {
                     let c = ctx.process_context().con_sat_desc(des).get_concept();
                     let neg = ctx.process_context().con_sat_desc(des).get_negation();
@@ -28996,7 +28996,7 @@ fn extract_bridge_component(
                         if sd.value_nominal_connection {
                             (0u8, sd.value_nominal_id as usize)
                         } else {
-                            (1u8, usize::MAX - sd.succ_indi_node.index())
+                            (1u8, usize::MAX - sd.get_successor_individual_node().index())
                         }
                     }
                 });
@@ -29013,7 +29013,7 @@ fn extract_bridge_component(
                             sd.succ_count,
                             sd.value_nominal_connection,
                             sd.value_nominal_id,
-                            sd.succ_indi_node,
+                            sd.get_successor_individual_node(),
                         )
                     };
                     if !active {
@@ -29715,7 +29715,7 @@ fn extract_saturation_subject_component(
                     if sd.value_nominal_connection {
                         (0u8, sd.value_nominal_id as usize)
                     } else {
-                        (1u8, usize::MAX - sd.succ_indi_node.index())
+                        (1u8, usize::MAX - sd.get_successor_individual_node().index())
                     }
                 }
             });
@@ -29733,7 +29733,7 @@ fn extract_saturation_subject_component(
                         sd.succ_count,
                         sd.value_nominal_connection,
                         sd.value_nominal_id,
-                        sd.succ_indi_node,
+                        sd.get_successor_individual_node(),
                     )
                 };
                 if !active {

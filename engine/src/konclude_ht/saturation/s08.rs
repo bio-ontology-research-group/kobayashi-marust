@@ -1029,7 +1029,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return None;
         }
         let sd = pc.sat_succ_data(sd_id);
-        if sd.active_count >= 1 && !sd.value_nominal_connection && sd.succ_indi_node == target {
+        if sd.active_count >= 1 && !sd.value_nominal_connection && sd.get_successor_individual_node() == target {
             Some(sd.succ_count.max(1))
         } else {
             None
@@ -1065,14 +1065,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if sd.active_count < 1 {
                 continue;
             }
-            if sd.value_nominal_connection || sd.succ_indi_node.is_none() {
+            if sd.value_nominal_connection || sd.get_successor_individual_node().is_none() {
                 return None;
             }
             let cnt = sd.succ_count.max(1);
-            if let Some((_, prev_cnt)) = out.iter_mut().find(|(n, _)| *n == sd.succ_indi_node) {
+            if let Some((_, prev_cnt)) = out.iter_mut().find(|(n, _)| *n == sd.get_successor_individual_node()) {
                 *prev_cnt = (*prev_cnt).max(cnt);
             } else {
-                out.push((sd.succ_indi_node, cnt));
+                out.push((sd.get_successor_individual_node(), cnt));
             }
         }
         out.sort_unstable_by_key(|(n, _)| n.raw);
@@ -1108,7 +1108,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if sd.active_count < 1 {
                 continue;
             }
-            if sd.value_nominal_connection || sd.succ_indi_node.is_none() {
+            if sd.value_nominal_connection || sd.get_successor_individual_node().is_none() {
                 return None;
             }
             let mut crs: smallvec::SmallVec<[RoleId; 2]> = smallvec::SmallVec::new();
@@ -1120,7 +1120,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if crs.is_empty() {
                 return None;
             }
-            out.push((sd.succ_indi_node, crs));
+            out.push((sd.get_successor_individual_node(), crs));
         }
         out.sort_unstable_by_key(|(n, _)| n.raw);
         Some(out)
@@ -1509,11 +1509,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             let link = calc_alg_context
                                 .process_context()
                                 .backward_sat_prop_link(link_it);
-                            if link.source_individual == dep {
+                            if link.get_source_individual() == dep {
                                 already_linked = true;
                                 break;
                             }
-                            link_it = link.next;
+                            link_it = link.get_next();
                         }
                     }
                     if !already_linked {
@@ -4420,7 +4420,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let link = calc_alg_context
                         .process_context()
                         .backward_sat_prop_link(back_prop_link_it);
-                    (link.source_individual, link.next)
+                    (link.get_source_individual(), link.get_next())
                 };
                 self.update_direct_adding_individual_status_flags(
                     source_indi,
@@ -4504,7 +4504,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let link = calc_alg_context
                         .process_context()
                         .backward_sat_prop_link(back_prop_link_it);
-                    (link.source_individual, link.next)
+                    (link.get_source_individual(), link.get_next())
                 };
                 let mut ancestor_insufficient = true;
                 // Only skip the functional-exemption check when `source_indi`
@@ -7279,10 +7279,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 operand_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: operand_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(operand_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let succ_data = {
@@ -7642,20 +7639,14 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 atom_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: atom_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(atom_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(subset_set)
             .concept_des_dep_hash
             .insert(
                 and_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: and_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(and_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(subset_set)
@@ -7665,10 +7656,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 atom_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: atom_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(atom_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(super_set)
@@ -7856,10 +7844,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 operand_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: operand_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(operand_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(matching_set)
@@ -7873,10 +7858,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 operand_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: neg_operand_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(neg_operand_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(opposite_set)
@@ -8038,20 +8020,14 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: merging_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(merging_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(prop_test_set)
             .concept_des_dep_hash
             .insert(
                 tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: prop_test_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(prop_test_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let mut root_ref = root;
@@ -8108,11 +8084,7 @@ mod tests {
                 .concept_des_dep_hash
                 .insert(
                     tag,
-                    ConceptSaturationDescriptorReapplyData {
-                        con_sat_des: descriptor,
-                        imp_reapply_con_sat_des:
-                            ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                    },
+                    ConceptSaturationDescriptorReapplyData::of(descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
                 );
         }
 
@@ -8184,20 +8156,14 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: merging_des,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(merging_des, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.process_context_mut()
             .reapply_con_sat_label_set_mut(prop_test_set)
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: imp_reapply_des,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::NONE, imp_reapply_des),
             );
 
         let mut root_ref = root;
@@ -8642,10 +8608,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 a_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: d_sat,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::NONE, d_sat),
             );
 
         assert!(
@@ -10857,11 +10820,11 @@ mod tests {
             .unwrap_or(BackwardSaturationPropagationLinkId::NONE);
         while link_it.is_some() {
             let link = ctx.process_context().backward_sat_prop_link(link_it);
-            if link.source_individual == dep {
+            if link.get_source_individual() == dep {
                 found_link = true;
                 break;
             }
-            link_it = link.next;
+            link_it = link.get_next();
         }
         assert!(
             found_link,

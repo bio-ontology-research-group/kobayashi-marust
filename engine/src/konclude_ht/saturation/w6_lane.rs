@@ -479,7 +479,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .values()
                     .map(|data| pc.sat_succ_data(*data))
                     .filter(|data| data.active_count >= 1)
-                    .map(|data| (data.value_nominal_connection, data.succ_indi_node))
+                    .map(|data| (data.value_nominal_connection, data.get_successor_individual_node()))
                     .collect()
             };
             if successors.is_empty() {

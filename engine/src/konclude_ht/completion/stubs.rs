@@ -4515,7 +4515,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                     None
                 }
             })
-            .map(|data| (data.con_sat_des, data.imp_reapply_con_sat_des))
+            .map(|data| (data.con_sat_des(), data.imp_reapply_con_sat_des()))
     }
 
     /// Port of the opening trivial-concept/substitute-resolution block in
@@ -9110,10 +9110,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 con_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(imp_reapply),
-                },
+                ConceptSaturationDescriptorReapplyData::of(con_sat_des, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(imp_reapply)),
             );
         con_sat_des
     }
@@ -12811,10 +12808,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(concept).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
         let mut trigger_hash = crate::fxhash::FxHashMap::default();
 
@@ -13639,10 +13633,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(sub).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
         assert!(analyser
             .prepare_single_saturated_successor_merge_state(
@@ -15860,10 +15851,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(concept).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
 
         assert_eq!(

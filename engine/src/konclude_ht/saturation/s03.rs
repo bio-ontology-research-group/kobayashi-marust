@@ -1529,8 +1529,8 @@ mod tests {
             .get(&trigger_tag)
             .copied()
             .expect("trigger tag should receive an implication reapply entry");
-        assert!(trigger_data.con_sat_des.is_none());
-        assert!(trigger_data.imp_reapply_con_sat_des.is_some());
+        assert!(trigger_data.con_sat_des().is_none());
+        assert!(trigger_data.imp_reapply_con_sat_des().is_some());
     }
 
     #[test]

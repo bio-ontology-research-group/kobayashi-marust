@@ -91,6 +91,56 @@ impl<T> Id<T> {
     }
 }
 
+/// An `Id` stored in four bytes, for the records a saturation allocates by the
+/// hundred million. `u32::MAX` is the null id. An id that does not fit stops
+/// the program (hence no answer) instead of being cut off.
+pub struct Id32<T> {
+    raw: u32,
+    _k: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for Id32<T> {
+    #[inline]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for Id32<T> {}
+
+impl<T> Id32<T> {
+    pub const NONE: Self = Id32 {
+        raw: u32::MAX,
+        _k: PhantomData,
+    };
+    #[inline]
+    pub fn new(id: Id<T>) -> Self {
+        if id.is_none() {
+            return Self::NONE;
+        }
+        assert!(id.raw < u32::MAX as Cint64, "id beyond 32 bits");
+        Id32 {
+            raw: id.raw as u32,
+            _k: PhantomData,
+        }
+    }
+    #[inline]
+    pub fn get(self) -> Id<T> {
+        if self.raw == u32::MAX {
+            Id::NONE
+        } else {
+            Id::new(self.raw as Cint64)
+        }
+    }
+    #[inline]
+    pub fn is_none(self) -> bool {
+        self.raw == u32::MAX
+    }
+    #[inline]
+    pub fn is_some(self) -> bool {
+        self.raw != u32::MAX
+    }
+}
+
 impl<T> std::fmt::Debug for Id<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "#{}", self.raw)

@@ -4062,7 +4062,7 @@ mod tests {
         let succ = ctx.process_context().sat_succ_data(succ_data);
         assert!(succ.value_nominal_connection);
         assert_eq!(succ.value_nominal_id, 90210);
-        assert_eq!(succ.succ_indi_node, SatNodeId::NONE);
+        assert_eq!(succ.get_successor_individual_node(), SatNodeId::NONE);
         assert_eq!(succ.succ_count, 1);
         assert_eq!(succ.active_count, 1);
         assert_eq!(
