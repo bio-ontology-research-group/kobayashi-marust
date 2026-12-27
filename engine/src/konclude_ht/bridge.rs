@@ -21448,10 +21448,17 @@ fn refine_outcome_with_disjunct_choices(
 ///
 /// There the passes run before the ordinary saturation is repeated for the
 /// class tests, and that repetition is saved only when at most `goal`
-/// subjects stay open. Every pass costs a whole saturation. A pass that took
-/// the open subjects from `before` to `after` left the share
-/// `after / before`; the passes left try other disjuncts on the same residue,
-/// so each is credited with the same share. They run if that reaches `goal`.
+/// subjects stay open. Every pass costs a whole saturation.
+///
+/// Only a subject with an upper bound can be settled, and it gets one in a
+/// pass that ends with its node sufficient and unclashed. Of `before` open
+/// subjects the pass left `after` open and without a bound. The passes left
+/// try other disjuncts on these, so each is credited with the same share
+/// `after / before`. They run if that reaches `goal`. How many subjects a
+/// pass settled says little: the bound of the first pass alone is often one
+/// disjunct too large, and the next pass settles nearly all (OBO upheno:
+/// 102,939 open, 19,373 after the first pass, 7 after the last; only a few
+/// had no bound after the first).
 ///
 /// This decides about time only. A pass settles a subject solely when its
 /// upper bound equals the sound label (`DisjunctChoiceBounds::apply`), and a
@@ -21583,11 +21590,23 @@ fn refine_outcome_with_disjunct_choices_precomputed(
         // Without a settled subject there is no yield to go by.
         if let (Some(goal), true) = (residue_goal, settled > 0) {
             let open_after = count_open(outcome);
+            let unbounded = pending
+                .iter()
+                .filter(|&&s| {
+                    s < outcome.sat_verdict.len()
+                        && !outcome.label_certified(s)
+                        && (bounds.upper[s].is_none()
+                            || outcome.nominal_connected.get(s).copied().unwrap_or(false))
+                })
+                .count();
             let left = passes - index - 1;
-            if left > 0 && !further_choice_passes_can_reach(goal, open_before, open_after, left) {
+            if progress {
+                eprintln!("BRIDGE-OR-CHOICE open {open_before} before, {open_after} after, {unbounded} without a bound");
+            }
+            if left > 0 && !further_choice_passes_can_reach(goal, open_before, unbounded, left) {
                 if progress {
                     eprintln!(
-                        "BRIDGE-OR-CHOICE stops: {open_before} open subjects before the pass, {open_after} after, goal {goal}, {left} pass(es) left out"
+                        "BRIDGE-OR-CHOICE stops: goal {goal}, {left} pass(es) left out"
                     );
                 }
                 break;
@@ -41326,12 +41345,14 @@ mod tests {
         assert!(!res.subsumptions.contains(&(d, h)));
     }
 
-    /// The passes left run only if the yield measured so far takes the open
-    /// subjects down to the number that saves the repeated saturation.
+    /// The passes left run only if the share of subjects that got a bound
+    /// takes those without one down to the number that saves the repeated
+    /// saturation.
     #[test]
     fn choice_passes_stop_when_their_yield_cannot_save_the_repeated_saturation() {
         use super::further_choice_passes_can_reach as reach;
-        assert!(!reach(16, 22_895, 21_947, 2));
+        assert!(!reach(16, 22_895, 17_000, 2));
+        assert!(reach(16, 102_939, 7, 2));
         assert!(reach(16, 1_000, 100, 1));
         assert!(!reach(16, 1_000, 500, 2));
         assert!(reach(16, 1_000, 16, 0));
