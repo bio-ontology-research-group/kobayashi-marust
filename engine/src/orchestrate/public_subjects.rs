@@ -35,8 +35,9 @@ pub(crate) fn select_restricted(named:&[String],map:&BTreeMap<String,String>,
     })
 }
 /// Append any names in `extra` not already present in `names`, preserving order.
-/// Used to keep internal inert-role ABox consistency probes in every restricted
-/// bridge subject list so the consistency check still runs when public subjects
+/// Used to keep every asserted class (internal inert-role ABox probes included)
+/// in a restricted bridge subject list, because an unsatisfiable asserted class
+/// is what makes the answer inconsistent, also when the public subjects
 /// are narrowed (for example by `km incremental-source` or `KM_PUBLIC_SUBJECT_IRIS_FILE`).
 pub(crate) fn append_unique(names: &mut Vec<String>, extra: &[String]) {
     let mut seen: BTreeSet<String> = names.iter().cloned().collect();

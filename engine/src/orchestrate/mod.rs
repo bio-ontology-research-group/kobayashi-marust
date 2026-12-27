@@ -4793,9 +4793,9 @@ fn classify_after_source_rewrites(
                 wanted.as_ref(),
             )
             .map_err(OrchestrateError::OutOfFragment)?;
-            if meta.profile.inert_role_abox_probe_candidate {
-                public_subjects::append_unique(&mut names, &meta.asserted_classes);
-            }
+            // An unsatisfiable class with an asserted member is how the output
+            // mapping finds an inconsistent ABox (`unsat_asserted`).
+            public_subjects::append_unique(&mut names, &meta.asserted_classes);
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4814,15 +4814,13 @@ fn classify_after_source_rewrites(
         } else if let Some(path) = std::env::var_os("KM_PUBLIC_SUBJECT_IRIS_FILE") {
             // Retained-session subject restriction: the complete revision is
             // classified; only the bridge's subject probes are restricted.
-            // Keep inert-role ABox consistency probes in the subject list so
-            // ABox consistency is still checked whenever the fast path applies.
             let wanted: std::collections::BTreeSet<String> =
                 serde_json::from_slice(&std::fs::read(path)?)
                     .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
             let mut names = public_subjects::select_iris(&meta.named, &meta.iri_map, &wanted);
-            if meta.profile.inert_role_abox_probe_candidate {
-                public_subjects::append_unique(&mut names, &meta.asserted_classes);
-            }
+            // An unsatisfiable class with an asserted member is how the output
+            // mapping finds an inconsistent ABox (`unsat_asserted`).
+            public_subjects::append_unique(&mut names, &meta.asserted_classes);
             let file = tmpfile::TempPath::new("-public-subjects.json");
             std::fs::write(
                 file.path(),
@@ -4831,10 +4829,9 @@ fn classify_after_source_rewrites(
             )?;
             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", file.path());
             (Some(file), None)
-        } else if meta.profile.inert_role_abox_probe_candidate {
-            // Direct caller-provided `KM_BRIDGE_PUBLIC_SUBJECT_FILE`: retain
-            // every internal inert-role ABox probe alongside the caller's
-            // subject list so ABox consistency cannot be skipped.
+        } else if !meta.asserted_classes.is_empty() {
+            // Direct caller-provided `KM_BRIDGE_PUBLIC_SUBJECT_FILE`: likewise
+            // keep every asserted class beside the caller's subject list.
             if let Some(path) = std::env::var_os("KM_BRIDGE_PUBLIC_SUBJECT_FILE") {
                 let mut names: Vec<String> = serde_json::from_slice(&std::fs::read(path)?)
                     .map_err(|e| OrchestrateError::OutOfFragment(e.to_string()))?;
@@ -5672,6 +5669,21 @@ fn classify_after_source_rewrites(
                         }
                     }
                 }
+            }
+            // The profile admits some sources that the completion does not
+            // take, for example `∃r⁻.B ⊑ A` with an ABox. The route was chosen
+            // on the strength of this certificate, so start again without it.
+            None if meta.profile.positive_el_abox_materializable => {
+                if timing {
+                    eprintln!(
+                        "KM_TIMING positive EL ABox certificate declined @ {:.2}s; general route",
+                        t_start.elapsed().as_secs_f64()
+                    );
+                }
+                drop(_environment_guard);
+                let _without_certificate = crate::routing::EnvironmentGuard::capture();
+                std::env::set_var("KM_NO_POSITIVE_EL_ABOX", "1");
+                return classify_after_source_rewrites(initial_cfg, ont, retain_grouped_output);
             }
             None => {
                 return Err(OrchestrateError::OutOfFragment(

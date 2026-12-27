@@ -13,8 +13,10 @@
 //! plus every `lo` and every `hi + 1` (for `hi < full.hi`). Define the atomic
 //! upper-threshold concepts
 //!
-//!     T_i := DatatypeRestriction(xsd:float|double, xsd:minInclusive unrank(r_i))
-//!          = [r_i, +INF]   (excluding NaN).
+//! ```text
+//! T_i := DatatypeRestriction(xsd:float|double, xsd:minInclusive unrank(r_i))
+//!      = [r_i, +INF]   (excluding NaN).
+//! ```
 //!
 //! Because `r_i != sign`, each `T_i` denotes `[r_i, +INF]` exactly in the OWL 2
 //! datatype map. Every facet interval `[r_a, r_b)` (where `r_b = hi + 1`) is

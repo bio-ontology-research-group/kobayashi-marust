@@ -7,7 +7,9 @@
 //! intervals of character lengths (`LenSet`), never as linear automata of
 //! `N` states. A general language is represented in length-partitioned form
 //!
-//!     L = ⋃_i (dfa_i ∩ { w ∈ Σ_XML* : |w| ∈ lens_i })
+//! ```text
+//! L = ⋃_i (dfa_i ∩ { w ∈ Σ_XML* : |w| ∈ lens_i })
+//! ```
 //!
 //! where the `lens_i` are pairwise disjoint non-empty `LenSet`s and each
 //! `dfa_i` is either `SliceDfa::All` (all XML strings of those lengths, zero

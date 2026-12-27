@@ -18,14 +18,19 @@
 //!   An element other than `a` is not in `Q5`, so it has two
 //!   `s`-predecessors that are `s`-predecessors of `a`, and then `a ∉ Q5`:
 //!   `Q5` is non-empty only in the one-element model, where `Q5 ⊑ Q4`.
+//! - `functional_predecessor`: `Q1 ≡ ∃s.∃s⁻.A`, `⊤ ⊑ ≤1 s⁻`. The `s`-successor
+//!   of a `Q1` element has that element as its only `s`-predecessor, so the
+//!   element is in `A`: `Q1 ⊑ A`.
 //!
 //! In each, a successor was answered from a correct satisfiable-expander-cache
 //! entry, and the port deferred on the cached node what Konclude does not
 //! defer: its functional `≤1 R`, an existential whose successor must be
 //! merged into the ancestor, or the merge of an `∃R.{a}` successor into `a`
 //! (Konclude's VALUE shortcut links the node to `a`). With
-//! `KM_HT_SATEXP_ABSORB_LEGACY=1` every fixture fails again (the negative
-//! control below). Each `.hermit.json` holds HermiT 1.4's answer, checked by
+//! `KM_HT_SATEXP_ABSORB_LEGACY=1` `functional_predecessor` fails again (the
+//! negative control below). The other four need an entry whose model links the
+//! cached node to a nominal; such entries are no longer written (section 30.1),
+//! so the former absorption answers them as well. Each `.hermit.json` holds HermiT 1.4's answer, checked by
 //! hand in section 23.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -157,7 +162,7 @@ fn forced_bridge_completion_only_matches_hermit() {
 }
 
 #[test]
-fn negative_control_with_the_former_absorption_misses_each() {
+fn negative_control_with_the_former_absorption_misses_the_unique_predecessor() {
     let env = with_release(&[
         ("KM_ROUTE", "ht_bridge"),
         ("KM_HT_SATEXP_ABSORB_LEGACY", "1"),
@@ -187,15 +192,14 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // restores the 2.1.2 search.
         ("KM_HT_BLOCK_SEARCH_FIX", "0"),
     ]);
-    for path in fixtures() {
-        let got = normalise(&classify(&path, &env));
-        assert_ne!(
-            got,
-            expected(&path),
-            "{}: the fixture no longer needs the absorption fix",
-            path.display()
-        );
-    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/bridge_satcache/functional_predecessor.ofn");
+    let miss = (true, BTreeSet::new(), BTreeSet::new());
+    assert_eq!(
+        normalise(&classify(&path, &env)),
+        miss,
+        "the fixture no longer needs the absorption fix"
+    );
 }
 
 /// The 23-axiom reduction of ore_ont_12128 (section 20) under the

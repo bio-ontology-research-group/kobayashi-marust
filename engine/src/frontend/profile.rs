@@ -1240,12 +1240,16 @@ impl<'a> SourceProfileBuilder<'a> {
             self.top_class_assertions,
             any_concept_nominal,
         );
-        let positive_el_abox_materializable = positive_el_abox_materializable(
-            &self.stats,
-            &self.expr,
-            any_concept_nominal,
-            identity_consistent,
-        );
+        // The orchestrator sets the key when the completion declined this
+        // source, and classifies it again on the general route.
+        let positive_el_abox_materializable = std::env::var_os("KM_NO_POSITIVE_EL_ABOX")
+            .is_none()
+            && positive_el_abox_materializable(
+                &self.stats,
+                &self.expr,
+                any_concept_nominal,
+                identity_consistent,
+            );
         let disjoint_union_abox_candidate =
             disjoint_union_abox_candidate(&self.stats, &self.expr, any_concept_nominal);
         let mut separable_class_names =

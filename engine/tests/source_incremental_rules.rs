@@ -237,8 +237,10 @@ fn source_session_migrates_el_rules_el_and_rolls_back_a_declined_revision() {
     assert_eq!(rows[6]["receipt"]["strategy"], "exact_rebuild");
     assert_eq!(rows[6]["retained_backend"], true);
 
-    assert_eq!(rows[7]["receipt"]["strategy"], "el_delta");
-    assert_eq!(rows[7]["receipt"]["meaningful_incremental_update"], true);
+    // The first use of `D` removes the clause `D(x) -> D(x)` of the unused
+    // declaration, and a removal starts the EL completion afresh.
+    assert_eq!(rows[7]["receipt"]["strategy"], "exact_rebuild");
+    assert_eq!(rows[7]["receipt"]["meaningful_incremental_update"], false);
     let fresh = run_source_commands(&[serde_json::json!({
         "op": "init",
         "functional_syntax": MIGRATION_EL_EXTENDED

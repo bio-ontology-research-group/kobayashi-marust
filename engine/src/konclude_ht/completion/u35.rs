@@ -1032,8 +1032,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 .node(creator_indi)
                 .individual_node_id();
             if creator_indi_id == source_indi_id {
-                let succ_indi = self.get_successor_individual(indi, succ_link, calc_alg_context);
-                let prune_succ = {
+                let mut succ_indi =
+                    self.get_successor_individual(indi, succ_link, calc_alg_context);
+                // A nominal can create a link to a node of a tree elsewhere:
+                // the `some` rule extends an existing successor of a
+                // functional role. That node belongs to its own parent and
+                // stays; only the children of `indi` go with it.
+                let parent = self.get_ancestor_individual(&mut succ_indi, calc_alg_context);
+                let own_child = parent.is_none()
+                    || calc_alg_context.process_context().node(parent).individual_node_id()
+                        == source_indi_id;
+                let prune_succ = own_child && {
                     let succ_node = calc_alg_context.process_context().node(succ_indi);
                     succ_node.individual_ancestor_depth() > ancestor_depth
                         && succ_node.is_blockable_individual()

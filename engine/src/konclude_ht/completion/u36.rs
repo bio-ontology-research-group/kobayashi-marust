@@ -92,6 +92,7 @@ use crate::fxhash::FxHashSet as HashSet;
 
 use super::super::model::individual::{ReverseRoleAssertion, RoleAssertion};
 use super::super::model::substrate::{Cint64, Id, NegLink, INVALID};
+use super::super::model::op::{CCF_ATLEAST, CCF_ATMOST};
 use super::super::model::{ConceptId, IndividualId, RoleId};
 use super::super::process::descriptor::ClashDescriptor;
 use super::super::process::marker_hash::MarkerIndividualNodeHash;
@@ -651,6 +652,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .node(node)
             .has_partial_processing_restriction_flags(native_blocking_flags)
         {
+            // Its own links are loaded, but a named neighbour may count this
+            // node by a restriction whose other links are still in the record.
+            if !self.shared_label_counting_neighbours(tag, calc_alg_context).is_empty() {
+                self.add_individual_to_backend_synchronisation_retest_queue(node, calc_alg_context);
+            }
             return false;
         }
         if !calc_alg_context
@@ -699,7 +705,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .node(node)
             .has_partial_processing_restriction_flags(
                 IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
-                    | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDSUCCESSOREXPANSIONBLOCKED,
+                    | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDSUCCESSOREXPANSIONBLOCKED
+                    | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENNEIGHBOURDPARTIALEXPANSION,
             )
         {
             return;
@@ -870,12 +877,29 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
             | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENNEIGHBOURDPARTIALEXPANSION
             | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDINDIRECTNOMINALEXPANSIONBLOCKED;
+        // A node without any of the flags is expanded, unless
+        // `detectIndividualNodeBackendCacheSynchronized` (u21) released the
+        // last block: it only clears flags, and its caller's re-queueing of the
+        // raw assertion linkers (u18) is not ported. Such a node still has its
+        // named neighbours in the record only, so load them here.
         if !calc_alg_context
             .process_context()
             .node(node)
             .has_partial_processing_restriction_flags(native_blocking_flags)
+            && (calc_alg_context
+                .process_context()
+                .node(node)
+                .has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_SYNCHRONIZEDBACKENNEIGHBOURDFULLEXPANSION,
+                )
+                || !self.has_unmaterialized_native_role_assertions(node, calc_alg_context))
         {
-            return true;
+            return match self.native_association_tag(node, calc_alg_context) {
+                Some(tag) => {
+                    self.native_load_label_counting_neighbours(node, tag, calc_alg_context)
+                }
+                None => true,
+            };
         }
         let Some(tag) = self.native_association_tag(node, calc_alg_context) else {
             return true;
@@ -979,6 +1003,13 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // target it modifies outside the cached neighbour view.
         }
 
+        if !self.native_load_label_counting_neighbours(node, tag, calc_alg_context) {
+            self.ensure_native_role_assertions_materialized(node, calc_alg_context);
+        }
+        if calc_alg_context.has_pending_signal() {
+            return true;
+        }
+
         // cpp 8919/8740: the raw assertion linkers are consumed only while the
         // neighbour-expansion block is released, and never once a full expansion
         // has already been performed.
@@ -1042,6 +1073,248 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             dependency_track_point,
             calc_alg_context,
         )
+    }
+
+    /// The cached neighbours of `tag` that count their links to it by a
+    /// qualified number restriction of their cached label.
+    fn native_label_counting_neighbours(
+        &self,
+        tag: Cint64,
+        replay: &super::algorithm::NativeNominalBackendReplay,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Vec<(Cint64, ConceptId, bool)> {
+        let onto = calc_alg_context.ontology_arenas();
+        let mut counting: Vec<(Cint64, ConceptId, bool)> = Vec::new();
+        let mut last = INVALID;
+        // `cached_neighbour_roles` is sorted by neighbour.
+        for &(neighbour, _, _, _) in &replay.cached_neighbour_roles {
+            if neighbour == last {
+                continue;
+            }
+            last = neighbour;
+            let Some(record) = self.native_nominal_backend_replay.get(&neighbour) else {
+                continue;
+            };
+            if record.cached_at_most_cardinalities.is_empty() {
+                continue;
+            }
+            for &(concept, negated, _) in record.cached_concept_values.iter() {
+                let data = onto.concept(concept);
+                let operator = data.get_concept_operator();
+                let limits = if negated {
+                    operator.has_partial_operator_code_flag(CCF_ATLEAST)
+                } else {
+                    operator.has_partial_operator_code_flag(CCF_ATMOST)
+                };
+                if !limits || data.get_operand_list().is_empty() {
+                    continue;
+                }
+                let role = data.get_role();
+                if !record.cached_neighbour_roles.iter().any(
+                    |&(counted, counted_role, inversed, _)| {
+                        counted == tag && counted_role == role && !inversed
+                    },
+                ) {
+                    continue;
+                }
+                for operand in data.get_operand_list() {
+                    counting.push((neighbour, operand.target, operand.negated));
+                }
+            }
+        }
+        counting.sort_unstable_by_key(|&(neighbour, concept, negated)| {
+            (neighbour, concept.raw, negated)
+        });
+        counting.dedup();
+        counting
+    }
+
+    /// `native_label_counting_neighbours`, computed once per record.
+    fn shared_label_counting_neighbours(
+        &self,
+        tag: Cint64,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> &[(Cint64, ConceptId, bool)] {
+        self.native_nominal_backend_replay.get(&tag).map_or(&[], |shared| {
+            shared
+                .label_counting_neighbours
+                .0
+                .get_or_init(|| self.native_label_counting_neighbours(tag, shared, calc_alg_context))
+        })
+    }
+
+    /// The merge of the individual `tag` into another one: its neighbours that
+    /// count it now count the surviving node, whose label their records do not
+    /// describe. They load all their links, so that the ordinary rules apply.
+    pub(super) fn expand_neighbours_that_count_merged_individual(
+        &mut self,
+        tag: Cint64,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        let mut last = INVALID;
+        for (neighbour, _, _) in
+            self.shared_label_counting_neighbours(tag, calc_alg_context).to_vec()
+        {
+            if neighbour == last || calc_alg_context.has_pending_signal() {
+                continue;
+            }
+            last = neighbour;
+            let node = self.get_up_to_date_individual_by_id(-neighbour, calc_alg_context);
+            let Some((node, _, _)) = self.resolve_native_merge_chain(node, calc_alg_context) else {
+                continue;
+            };
+            self.ensure_native_role_assertions_materialized(node, calc_alg_context);
+            // Its restrictions were settled over the record; apply them again.
+            self.add_individual_to_processing_queue(node, calc_alg_context);
+        }
+    }
+
+    /// Load the links to those cached neighbours that must count `node` anew.
+    ///
+    /// A rule of a named neighbour `m` reads the label of `node` in one case
+    /// only: a qualified number restriction `<=k R.C` of `m` over a link to
+    /// `node`. The record of `m` settled that restriction for the recorded
+    /// label of `node`. Once the label holds `C` beyond the record (or leaves a
+    /// non-atomic `C` open), `m` has to apply the at-most rule again, and it
+    /// sees `node` only over a materialized link. The restriction of `m` over
+    /// its other neighbours is then handled by the retest of `m`.
+    /// Returns false when a link could not be installed.
+    fn native_load_label_counting_neighbours(
+        &mut self,
+        node: NodeId,
+        tag: Cint64,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if calc_alg_context
+            .process_context()
+            .node(node)
+            .has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_SYNCHRONIZEDBACKEND,
+            )
+        {
+            return true;
+        }
+        let counting: Vec<(Cint64, ConceptId, bool)> =
+            self.shared_label_counting_neighbours(tag, calc_alg_context).to_vec();
+        if counting.is_empty() {
+            return true;
+        }
+        let label = calc_alg_context.process_context().node(node).use_reapply_con_label_set;
+        if label.is_none() {
+            return true;
+        }
+        // Per neighbour, one plus the number of its qualifiers that hold here
+        // beyond the record. The label only grows within a branch, so this
+        // revision never falls, it rises whenever a further qualifier holds, and
+        // it is bounded by the number of qualifiers. A qualifier that is open
+        // here was open from the start: revision one covers it.
+        let mut affected: Vec<(Cint64, Cint64)> = Vec::new();
+        for (neighbour, concept, negated) in counting {
+            let recorded = [true, false].iter().any(|&deterministic| {
+                self.native_has_concept_in_full_concept_set_label(
+                    tag,
+                    concept,
+                    negated,
+                    deterministic,
+                )
+            });
+            if recorded {
+                continue;
+            }
+            // The absence of an atomic concept decides it negatively; any other
+            // qualifier is open until its complement is in the label.
+            let decided_by_absence = !negated
+                && matches!(
+                    calc_alg_context.ontology_arenas().concept(concept).get_operator_code(),
+                    super::super::model::op::CCATOM
+                        | super::super::model::op::CCSUB
+                        | super::super::model::op::CCNOMINAL
+                );
+            let holds = self.label_set_contains_concept_resolved(
+                label,
+                concept,
+                negated,
+                calc_alg_context,
+            );
+            let open = !holds
+                && !decided_by_absence
+                && !self.label_set_contains_concept_resolved(
+                    label,
+                    concept,
+                    !negated,
+                    calc_alg_context,
+                );
+            if holds || open {
+                if affected.last().map(|&(last, _)| last) != Some(neighbour) {
+                    affected.push((neighbour, 1));
+                }
+                if holds {
+                    affected.last_mut().expect("pushed above").1 += 1;
+                }
+            }
+        }
+        for (neighbour, revision) in affected {
+            let neighbour_node =
+                self.get_up_to_date_individual_by_id(-neighbour, calc_alg_context);
+            if neighbour_node.is_none() {
+                return false;
+            }
+            // The merge of a neighbour moved its assertions, `node`'s link
+            // included, to the surviving node.
+            if calc_alg_context
+                .process_context()
+                .node(neighbour_node)
+                .has_merged_into_individual_node_id()
+            {
+                continue;
+            }
+            let sync_data = self.get_localized_individual_backend_cache_snychronisation_data(
+                node,
+                calc_alg_context,
+            );
+            if calc_alg_context
+                .process_context()
+                .backend_sync_data(sync_data)
+                .neighbour_recount_revision(neighbour)
+                >= revision
+            {
+                // Nothing new to count since the last request. Without this
+                // test two neighbours that count each other would exchange
+                // requests forever.
+                continue;
+            }
+            calc_alg_context
+                .process_context_mut()
+                .backend_sync_data_mut(sync_data)
+                .set_neighbour_recount_revision(neighbour, revision);
+            if !calc_alg_context
+                .process_context()
+                .backend_sync_data(sync_data)
+                .is_neighbour_possibly_influenced(neighbour)
+            {
+                calc_alg_context
+                    .process_context_mut()
+                    .backend_sync_data_mut(sync_data)
+                    .set_neighbour_possibly_influenced(neighbour, true);
+                let base = calc_alg_context.get_or_create_base_dependency_track_point();
+                if !self.ht_expand_remaining_native_neighbour_values(
+                    node,
+                    tag,
+                    neighbour,
+                    base,
+                    calc_alg_context,
+                ) {
+                    return false;
+                }
+                if calc_alg_context.has_pending_signal() {
+                    return true;
+                }
+            }
+            // The link is part of the neighbour's record and does not mark it
+            // as modified, so ask for its cardinality test explicitly.
+            self.retest_native_nominal_after_new_links(neighbour_node, calc_alg_context);
+        }
+        true
     }
 
     /// Follow the merged-into chain of `node` to its live representative.
@@ -1129,6 +1402,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ) -> bool {
         if source.is_none() || role.is_none() || target_tag < 0 {
             return false;
+        }
+        // The individual that owns the assertion may have been merged away. Its
+        // link belongs on the surviving node and holds only with that merge.
+        let Some((source, source_merge_track_point, _)) =
+            self.resolve_native_merge_chain(source, calc_alg_context)
+        else {
+            return false;
+        };
+        let mut prev_dep_track_point = prev_dep_track_point;
+        if source_merge_track_point.is_some() {
+            let mut combined = TrackPointId::NONE;
+            let mut survivor = source;
+            self.create_merged_individual_dependency(
+                &mut combined,
+                &mut survivor,
+                source_merge_track_point,
+                prev_dep_track_point,
+                calc_alg_context,
+            );
+            prev_dep_track_point =
+                if combined.is_some() { combined } else { source_merge_track_point };
         }
         let original_target = self.get_up_to_date_individual_by_id(-target_tag, calc_alg_context);
         if original_target.is_none() {

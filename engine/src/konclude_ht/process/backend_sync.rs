@@ -528,7 +528,27 @@ impl IndividualNodeBackendCacheSynchronisationData {
     pub fn is_neighbour_possibly_influenced(&self, neighbour_indi_id: Cint64) -> bool {
         self.neighbour_expansion_data_hash
             .get(&neighbour_indi_id)
-            .is_some_and(|value| *value != 0)
+            .is_some_and(|value| *value & 1 != 0)
+    }
+
+    /// Revision of this node's label at which the neighbour was last asked to
+    /// apply its number restrictions again, zero if never (upper bits of the
+    /// same value; computed in
+    /// `native_load_label_counting_neighbours`, u36).
+    pub fn neighbour_recount_revision(&self, neighbour_indi_id: Cint64) -> Cint64 {
+        self.neighbour_expansion_data_hash
+            .get(&neighbour_indi_id)
+            .map_or(0, |value| *value >> 1)
+    }
+
+    pub fn set_neighbour_recount_revision(
+        &mut self,
+        neighbour_indi_id: Cint64,
+        revision: Cint64,
+    ) -> &mut Self {
+        let value = self.neighbour_expansion_data_hash.entry(neighbour_indi_id).or_insert(0);
+        *value = (*value & 1) | (revision << 1);
+        self
     }
 
     /// `(*getNeighbourExpansionDataHash(true))[id].setNeighbourPossiblyInfluenced(true)`.
@@ -537,8 +557,8 @@ impl IndividualNodeBackendCacheSynchronisationData {
         neighbour_indi_id: Cint64,
         influenced: bool,
     ) -> &mut Self {
-        self.neighbour_expansion_data_hash
-            .insert(neighbour_indi_id, Cint64::from(influenced));
+        let value = self.neighbour_expansion_data_hash.entry(neighbour_indi_id).or_insert(0);
+        *value = (*value & !1) | Cint64::from(influenced);
         self
     }
 
