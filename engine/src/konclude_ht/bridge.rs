@@ -21470,8 +21470,8 @@ fn grace_round_pays(left: usize, few: usize, budget_s: u64, spent: std::time::Du
 /// `after / before`. They run if that reaches `goal`. How many subjects a
 /// pass settled says little: the bound of the first pass alone is often one
 /// disjunct too large, and the next pass settles nearly all (OBO upheno:
-/// 102,939 open, 19,373 after the first pass, 7 after the last; only a few
-/// had no bound after the first).
+/// 102,939 open, 19,373 after the first pass, 7 after the last; 4 had no
+/// bound after the first. OBO Uberon: 21,946 of 21,947 had none).
 ///
 /// This decides about time only. A pass settles a subject solely when its
 /// upper bound equals the sound label (`DisjunctChoiceBounds::apply`), and a
@@ -41401,8 +41401,8 @@ mod tests {
     #[test]
     fn choice_passes_stop_when_their_yield_cannot_save_the_repeated_saturation() {
         use super::further_choice_passes_can_reach as reach;
-        assert!(!reach(16, 22_895, 17_000, 2));
-        assert!(reach(16, 102_939, 7, 2));
+        assert!(!reach(16, 22_895, 21_946, 2));
+        assert!(reach(16, 102_939, 4, 2));
         assert!(reach(16, 1_000, 100, 1));
         assert!(!reach(16, 1_000, 500, 2));
         assert!(reach(16, 1_000, 16, 0));
