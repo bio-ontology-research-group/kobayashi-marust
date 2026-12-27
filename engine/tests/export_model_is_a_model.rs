@@ -243,3 +243,35 @@ fn no_finite_model_refuses_export() {
     assert_eq!(h["status"], "declined", "{h}");
     assert_eq!(lines(&text, "element").count(), 0, "a refused export has no elements");
 }
+
+/// `KM_HT_FREE_DISJUNCT=1` lets a class test leave `D or E` open where both
+/// names are free. The class test is right, but the completion graph is then
+/// not a model, and the check before publication cannot tell on these inputs
+/// (a blocked node, a data value): every A element must be in D or in E.
+#[test]
+fn free_disjuncts_are_decided_in_an_exported_model() {
+    for name in ["free-disjunct-cycle.ofn", "free-disjunct-data.ofn"] {
+        for free in ["0", "1"] {
+            let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+                .join(format!("export_free_{}_{free}_{name}.jsonl", std::process::id()));
+            let result = km()
+                .env("KM_HT_FREE_DISJUNCT", free)
+                .args(["classify", "--lines", "--export-model"])
+                .arg(&out)
+                .args(["--export-model-budget", "3"])
+                .arg(fixture(name))
+                .output()
+                .expect("run km");
+            assert!(result.status.success(), "{name}: {}", String::from_utf8_lossy(&result.stderr));
+            let text = std::fs::read_to_string(&out).expect("export file written");
+            assert_eq!(header(&text)["status"], "ok", "{name}: {text}");
+            let m = structure(&text);
+            let [a, d, e] = ["A", "D", "E"].map(|c| format!("http://x.org/f#{c}"));
+            let elements: Vec<&String> = m.classes.keys().filter(|x| m.has(x, &a)).collect();
+            assert!(!elements.is_empty(), "{name}: {text}");
+            for x in elements {
+                assert!(m.has(x, &d) || m.has(x, &e), "{name}, free={free}: {x} is in A, not in D or E:\n{text}");
+            }
+        }
+    }
+}

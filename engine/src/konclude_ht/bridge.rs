@@ -17569,9 +17569,13 @@ fn precompute_native_representative_batches(
 
 /// `KM_HT_FREE_DISJUNCT=1` (opt-in): the class probes too leave a disjunction
 /// with two flippable disjuncts open (completion
-/// `leave_disjunction_with_two_free_disjuncts`).
+/// `leave_disjunction_with_two_free_disjuncts`). Not while a model is exported
+/// (`--export-model`): there the completion graph itself is written out, and a
+/// node with an open disjunction is not an element of a model until one of the
+/// free disjuncts is added to it.
 fn free_disjuncts_in_probes() -> bool {
     std::env::var("KM_HT_FREE_DISJUNCT").is_ok_and(|value| value == "1")
+        && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
 }
 
 fn install_native_rules_on_algo(
