@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [2.1.3] - 2026-12-26
+## [2.1.3] - 2026-12-27
 
 A repair release. It corrects wrong answers that random tests against HermiT
 found in 2.1.2, most of them also in earlier releases; each entry below names
@@ -163,10 +163,10 @@ whose release stopped at a failing test.
 ### Known slower cases and refusals
 
 - The repairs of the hypertableau engine cost time on some ontologies. In our
-  benchmark SLSO and AGRO take about twice as long as with 2.1.2 (SLSO 104 s
-  instead of 53 s), and CHEAR takes 6 to 12 times as long (346 to 769 s
-  instead of about 60 s). CDAO and MIAPA take up
-  to 15% longer. Some small ontologies that combine nominals or
+  benchmark CHEAR takes 88 s instead of 55 s with 2.1.2, and PSO and PsDO
+  about 1 s instead of 0.6 to 0.7 s. No other OBO or BioPortal ontology that
+  takes 1 s or more is over 25% slower, and the total time of both sets is
+  lower than with 2.1.2. Some small ontologies that combine nominals or
   inverse roles with large cardinalities take much longer: one generated input
   that 2.1.2 classified in 0.1 s has no answer after 45 s, and one with 13
   axioms that 2.1.2 classified within a minute has none after 36 minutes.

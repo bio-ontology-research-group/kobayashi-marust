@@ -638,6 +638,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             if node.is_none() {
                 continue;
             }
+            // Nothing that the test of this base block reads has changed. The
+            // node record is that of the base, so the block is the same one.
+            let mut known_valid = false;
+            if let Some(index) = base_index.as_ref() {
+                if let Some(block) = index.valid_block_slot(id).and_then(|slot| slot.get()) {
+                    if affected.is_none() {
+                        affected = Some(self.ht_nodes_affected_since_base(index, calc_alg_context));
+                    }
+                    let affected = affected.as_ref().expect("computed above");
+                    if block.node == node
+                        && ![id, block.blocker_id, block.parent_id]
+                            .iter()
+                            .any(|id| affected.contains(id))
+                    {
+                        if !super::ht_verify_base_blocks() {
+                            continue;
+                        }
+                        known_valid = true;
+                    }
+                }
+            }
             let blocker = {
                 let n = calc_alg_context.process_context().node(node);
                 if !n.has_partial_processing_restriction_flags(
@@ -658,7 +679,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             // A block of the retained base outside the affected region reads
             // the same data as in the base: one test serves every job.
             let mut unchanged_since_base = false;
-            let mut known_valid = false;
+            let mut parent_id = 0;
             if let Some(index) = base_index.as_ref().filter(|index| {
                 blocker.is_some()
                     && node.index() < index.base_node_count
@@ -671,22 +692,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 let mut own = node;
                 let parent = self.get_ancestor_individual(&mut own, calc_alg_context);
                 let pc = calc_alg_context.process_context();
+                parent_id = if parent.is_some() { pc.node(parent).individual_node_id() } else { 0 };
                 unchanged_since_base = parent.is_some()
                     && [node, blocker, parent]
                         .into_iter()
                         .all(|n| !affected.contains(&pc.node(n).individual_node_id()));
-                if unchanged_since_base
-                    && index
-                        .valid_blocks
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .contains(&(node, blocker))
-                {
-                    if !super::ht_verify_base_blocks() {
-                        continue;
-                    }
-                    known_valid = true;
-                }
             }
             let mut alternative: BlockingAlternativeDataHandle = Id::NONE;
             self.strict_nominal_blocks = true;
@@ -717,11 +727,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 if let Some(index) = base_index.as_ref().filter(|_| {
                     unchanged_since_base && !self.block_kept_by_other_witnesses
                 }) {
-                    index
-                        .valid_blocks
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .insert((node, blocker));
+                    let blocker_id =
+                        calc_alg_context.process_context().node(blocker).individual_node_id();
+                    if let Some(slot) = index.valid_block_slot(id) {
+                        let _ = slot.set(super::u20::ValidBaseBlock { node, blocker_id, parent_id });
+                    }
                 }
                 continue;
             }
@@ -784,36 +794,28 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
     ) -> crate::fxhash::FxHashSet<Cint64> {
         let mut affected: crate::fxhash::FxHashSet<Cint64> = Default::default();
         let mut open: Vec<NodeId> = Vec::new();
-        let mut blocked_by: crate::fxhash::FxHashMap<Cint64, Vec<NodeId>> = Default::default();
-        {
-            let pc = calc_alg_context.process_context();
-            let changed =
-                pc.changed_since_retained_base(index.base_node_count, index.base_epoch_depth);
-            let vector = calc_alg_context.processing_data_box().individual_process_node_vector();
-            for id in vector.get_item_min_index()..=vector.get_item_max_index() {
-                let node = vector.get_data(id);
-                if node.is_none() {
-                    continue;
-                }
-                let n = pc.node(node);
-                let blocker = n.blocker_individual_node();
-                if n.has_partial_processing_restriction_flags(
-                    IndividualProcessNode::PRF_DIRECTBLOCKED,
-                ) && blocker.is_some()
-                {
-                    let blocker_id = pc.node(blocker).individual_node_id();
-                    blocked_by.entry(blocker_id).or_default().push(node);
-                }
-                if changed(node) {
-                    affected.insert(n.individual_node_id());
-                    open.push(node);
-                }
+        let changed = calc_alg_context.process_context().nodes_changed_since_retained_base(
+            &index.owners,
+            index.base_node_count,
+            index.base_epoch_depth,
+        );
+        for node in changed {
+            let id = calc_alg_context.process_context().node(node).individual_node_id();
+            if affected.insert(id) {
+                open.push(node);
             }
         }
         while let Some(node) = open.pop() {
+            // The record in use now: a job can have replaced the node by a copy.
             let id = calc_alg_context.process_context().node(node).individual_node_id();
+            let current = calc_alg_context
+                .processing_data_box()
+                .individual_process_node_vector()
+                .get_data(id);
+            let node = if current.is_some() { current } else { node };
             let mut reached = self.ht_live_neighbours(node, calc_alg_context);
-            reached.extend(blocked_by.get(&id).into_iter().flatten().copied());
+            // A node with another block than in the base is itself changed.
+            reached.extend(index.blocked_by.get(&id).into_iter().flatten().copied());
             for other in reached {
                 let pc = calc_alg_context.process_context();
                 if affected.insert(pc.node(other).individual_node_id())

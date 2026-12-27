@@ -349,6 +349,17 @@ struct EpochReleaseFrame {
     pending: Vec<usize>,
 }
 
+/// The nodes that use each label set and each table of links, by arena index
+/// (`ProcessContext::satellite_owners`).
+#[derive(Default)]
+pub struct BaseSatelliteOwners {
+    label_sets: crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+    role_succ_hashes: crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+    succ_role_hashes: crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+    conn_succ_sets: crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+    disjoint_succ_role_hashes: crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+}
+
 #[derive(Clone)]
 pub struct ProcessContext {
     /// KM saturation look-ahead: the probe nodes of every node that was left
@@ -2051,53 +2062,86 @@ impl ProcessContext {
     }
 
     /// For a graph that grew from a retained base (`node_count` nodes, epoch
-    /// depth `base_epoch_depth`): a predicate that is true for every node
-    /// whose own data, label or links may differ from the base. The journal
-    /// saves each object at its first mutation after the base.
-    pub(crate) fn changed_since_retained_base(
+    /// depth `base_epoch_depth`): every node that is new, or whose own data,
+    /// label or links may differ from the base. `owners` belongs to the base.
+    ///
+    /// The journal saves each object at its first mutation after the base. A
+    /// node record and a role hash are compared with the saved original,
+    /// because many writes to them leave what the blocking test reads as it was:
+    /// - a node record that differs only in `blocked_individuals_linker`, the
+    ///   list of nodes that it blocks. The test does not read it; it is used to
+    ///   queue those nodes again;
+    /// - a role hash in which a lookup built an index of the links
+    ///   (`same_content_as_base`).
+    pub(crate) fn nodes_changed_since_retained_base(
         &self,
+        owners: &BaseSatelliteOwners,
         node_count: usize,
         base_epoch_depth: usize,
-    ) -> impl Fn(NodeId) -> bool + '_ {
-        use crate::fxhash::FxHashSet;
-        fn saves<T, S: crate::konclude_ht::model::substrate::ArenaStore<T>>(
+    ) -> Vec<NodeId> {
+        use crate::konclude_ht::model::substrate::ArenaStore;
+        fn add<T, S: ArenaStore<T>>(
+            out: &mut Vec<NodeId>,
             arena: &Arena<T, S>,
             depth: usize,
-        ) -> FxHashSet<usize> {
-            arena.saves_below_since_depth(usize::MAX, depth).collect()
+            owners: &crate::fxhash::FxHashMap<usize, Vec<NodeId>>,
+        ) {
+            for ix in arena.saves_below_since_depth(usize::MAX, depth) {
+                out.extend(owners.get(&ix).into_iter().flatten());
+            }
         }
-        let mut nodes = saves(&self.nodes, base_epoch_depth);
-        for ix in saves(&self.edges, base_epoch_depth) {
+        let mut out: Vec<NodeId> =
+            (node_count..self.nodes.len()).map(|ix| Id::new(ix as Cint64)).collect();
+        for (ix, original) in self.nodes.originals_since_depth(base_epoch_depth) {
+            let current = self.node(Id::new(ix as Cint64));
+            let mut original = original.clone();
+            original.blocked_individuals_linker = current.blocked_individuals_linker.clone();
+            if original != *current {
+                out.push(Id::new(ix as Cint64));
+            }
+        }
+        for ix in self.edges.saves_below_since_depth(usize::MAX, base_epoch_depth) {
             let edge = self.edge(Id::new(ix as Cint64));
             for end in [edge.get_source_individual(), edge.get_destination_individual()] {
                 if end.is_some() {
-                    nodes.insert(end.index());
+                    out.push(end);
                 }
             }
         }
-        let labels = saves(&self.label_sets, base_epoch_depth);
-        let role_succs = saves(&self.role_succ_hashes, base_epoch_depth);
-        let succ_roles = saves(&self.succ_role_hashes, base_epoch_depth);
-        let conn_succs = saves(&self.conn_succ_sets, base_epoch_depth);
-        let disjoint_succs = saves(&self.disjoint_succ_role_hashes, base_epoch_depth);
-        move |node| {
-            if node.index() >= node_count || nodes.contains(&node.index()) {
-                return true;
+        for (ix, original) in self.role_succ_hashes.originals_since_depth(base_epoch_depth) {
+            if !self
+                .role_succ_hash(Id::new(ix as Cint64))
+                .same_content_as_base(original.as_ref())
+            {
+                out.extend(owners.role_succ_hashes.get(&ix).into_iter().flatten());
             }
-            let n = self.node(node);
-            let (label, role_succ, succ_role, conn_succ, disjoint_succ) = (
-                n.use_reapply_con_label_set,
-                n.use_reapply_role_succ_hash,
-                n.use_succ_role_hash,
-                n.use_conn_succ_set,
-                n.use_disjoint_succ_role_hash,
-            );
-            (label.is_some() && labels.contains(&label.index()))
-                || (role_succ.is_some() && role_succs.contains(&role_succ.index()))
-                || (succ_role.is_some() && succ_roles.contains(&succ_role.index()))
-                || (conn_succ.is_some() && conn_succs.contains(&conn_succ.index()))
-                || (disjoint_succ.is_some() && disjoint_succs.contains(&disjoint_succ.index()))
         }
+        add(&mut out, &self.label_sets, base_epoch_depth, &owners.label_sets);
+        add(&mut out, &self.succ_role_hashes, base_epoch_depth, &owners.succ_role_hashes);
+        add(&mut out, &self.conn_succ_sets, base_epoch_depth, &owners.conn_succ_sets);
+        add(&mut out, &self.disjoint_succ_role_hashes, base_epoch_depth, &owners.disjoint_succ_role_hashes);
+        out
+    }
+
+    /// The nodes that use each label set and each table of links now.
+    pub(crate) fn satellite_owners(&self) -> BaseSatelliteOwners {
+        let mut owners = BaseSatelliteOwners::default();
+        for ix in 0..self.nodes.len() {
+            let node: NodeId = Id::new(ix as Cint64);
+            let n = self.node(node);
+            for (map, used) in [
+                (&mut owners.label_sets, n.use_reapply_con_label_set.raw),
+                (&mut owners.role_succ_hashes, n.use_reapply_role_succ_hash.raw),
+                (&mut owners.succ_role_hashes, n.use_succ_role_hash.raw),
+                (&mut owners.conn_succ_sets, n.use_conn_succ_set.raw),
+                (&mut owners.disjoint_succ_role_hashes, n.use_disjoint_succ_role_hash.raw),
+            ] {
+                if used >= 0 {
+                    map.entry(used as usize).or_default().push(node);
+                }
+            }
+        }
+        owners
     }
 
     pub fn node_count(&self) -> usize {
@@ -8621,8 +8665,23 @@ impl ProcessContext {
         if hash.is_none() {
             ReapplyQueueIterator::empty()
         } else {
-            self.role_succ_hash_mut(hash)
-                .get_role_reapply_iterator(role, clear_dynamic_reapply_queue)
+            // Write access copies the hash and records it as changed, so take
+            // it only if the dynamic queue has something to clear.
+            let queue = self
+                .role_succ_hash(hash)
+                .role_successor_data_hash
+                .get(&role)
+                .map(|data| data.reapply_queue)
+                .unwrap_or_default();
+            if clear_dynamic_reapply_queue && queue.dynamic_reapply_des_linker.is_some() {
+                return self
+                    .role_succ_hash_mut(hash)
+                    .get_role_reapply_iterator(role, true);
+            }
+            ReapplyQueueIterator::new(
+                queue.static_reapply_des_linker,
+                queue.dynamic_reapply_des_linker,
+            )
         }
     }
 
@@ -9831,6 +9890,111 @@ mod tests {
         ctx.pop_spine_journal_epoch();
         assert_eq!(ctx.spine_lens()[0], 1);
         assert!(!ctx.track_point(base).clashed_irrelevant);
+    }
+
+    /// docs/HYBRID-CB-HT.md section 30.2: what counts as a change of a node of
+    /// the retained base. A read of a reapply queue, an index of links that a
+    /// lookup builds, and an entry in the list of blocked nodes do not; a new
+    /// node, link, reapply entry, flag or label does.
+    #[test]
+    fn nodes_changed_since_base_ignore_reads_but_see_every_change() {
+        let _test_env = crate::test_env::read();
+        let mut ctx = ProcessContext::new();
+        let role = RoleId::new(3);
+        let nodes: Vec<NodeId> = (0..8)
+            .map(|id| {
+                let mut n = IndividualProcessNode::new(Id::NONE);
+                n.set_individual_node_id(id + 1);
+                ctx.alloc_node(n)
+            })
+            .collect();
+        let link = |ctx: &mut ProcessContext, from: NodeId, to: NodeId| {
+            let mut edge = IndividualLinkEdge::new();
+            edge.init_individual_link_edge(from, from, to, role, Id::NONE);
+            let edge = ctx.alloc_edge(edge);
+            ctx.node_install_individual_link(from, edge, &mut ReapplyQueueIterator::empty());
+            edge
+        };
+        let links: Vec<EdgeId> = nodes[1..7].iter().map(|&to| link(&mut ctx, nodes[0], to)).collect();
+        let label = ctx.node_reapply_concept_label_set(nodes[2]);
+        let base_count = ctx.node_count();
+        let base_depth = ctx.branch_epoch_depth();
+        let owners = ctx.satellite_owners();
+        let changed = |ctx: &ProcessContext| {
+            let mut out: Vec<usize> = ctx
+                .nodes_changed_since_retained_base(&owners, base_count, base_depth)
+                .into_iter()
+                .map(|node| node.index())
+                .collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        };
+        // Runs one job in two nested epochs and undoes it.
+        let after = |ctx: &mut ProcessContext, job: &dyn Fn(&mut ProcessContext)| {
+            ctx.push_branch_epoch();
+            // A harmless write first: the comparison must use the oldest save.
+            ctx.node_mut(nodes[5]).add_blocked_individuals_linker(vec![nodes[6]]);
+            ctx.push_branch_epoch();
+            job(ctx);
+            let out = changed(ctx);
+            ctx.pop_branch_epoch();
+            ctx.pop_branch_epoch();
+            assert!(changed(ctx).is_empty());
+            out
+        };
+
+        assert!(after(&mut ctx, &|ctx| {
+            ctx.node_role_reapply_iterator(nodes[0], role, false);
+            ctx.node_role_reapply_iterator(nodes[0], role, true);
+            assert!(!ctx.role_succ_hashes.has_saves_below_since_depth(usize::MAX, base_depth));
+            // More than four links: the lookup builds an index.
+            let hash = ctx.node(nodes[0]).use_reapply_role_succ_hash;
+            assert!(ctx.node_has_role_successor_to_individual_id(nodes[0], role, 4, true));
+            assert!(ctx.role_succ_hash(hash).role_successor_data_hash[&role].link_set.is_some());
+            assert!(ctx.role_succ_hashes.has_saves_below_since_depth(usize::MAX, base_depth));
+        })
+        .is_empty());
+
+        let removed = after(&mut ctx, &|ctx| ctx.node_remove_individual_link(nodes[0], links[2]));
+        assert!(removed.contains(&0), "{removed:?}");
+        let added = after(&mut ctx, &|ctx| {
+            link(ctx, nodes[0], nodes[7]);
+        });
+        assert!(added.contains(&0), "{added:?}");
+        let swapped = after(&mut ctx, &|ctx| {
+            ctx.node_remove_individual_link(nodes[0], links[2]);
+            link(ctx, nodes[0], nodes[7]);
+        });
+        assert!(swapped.contains(&0), "same count, another link: {swapped:?}");
+        let queued = after(&mut ctx, &|ctx| {
+            let hash = ctx.node(nodes[0]).use_reapply_role_succ_hash;
+            ctx.role_succ_hash_mut(hash)
+                .get_role_reapply_queue(role, true)
+                .expect("created")
+                .dynamic_reapply_des_linker = Id::new(0);
+        });
+        assert_eq!(queued, vec![0]);
+        assert_eq!(
+            after(&mut ctx, &|ctx| {
+                ctx.node_mut(nodes[5]).add_processing_restriction_flags(
+                    IndividualProcessNode::PRF_DIRECTBLOCKED,
+                );
+            }),
+            vec![5]
+        );
+        assert_eq!(
+            after(&mut ctx, &|ctx| {
+                ctx.label_set_mut(label);
+            }),
+            vec![2]
+        );
+        assert_eq!(
+            after(&mut ctx, &|ctx| {
+                ctx.alloc_node(IndividualProcessNode::new(Id::NONE));
+            }),
+            vec![8]
+        );
     }
 
     fn backward_source_context(reverse: bool) -> (ProcessContext, SatNodeId) {

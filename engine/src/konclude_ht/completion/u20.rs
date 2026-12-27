@@ -2520,9 +2520,29 @@ pub struct BlockingBaseIndex {
     /// Set once the first class job has swept the base ids for satisfiable
     /// cache writes (`cache_satisfiable_individual_nodes`, u21).
     pub base_cache_swept: std::sync::atomic::AtomicBool,
-    /// Direct blocks `(blocked, blocker)` of the base that hold in it
+    /// Smallest node id of the base.
+    pub base_lo: Cint64,
+    /// By node id minus `base_lo`: the direct block of this base node, once a
+    /// job has tested it on data that are those of the base
     /// (`ht_refuse_invalid_blocks`, u19).
-    pub valid_blocks: std::sync::Mutex<crate::fxhash::FxHashSet<(NodeId, NodeId)>>,
+    pub valid_blocks: Vec<std::sync::OnceLock<ValidBaseBlock>>,
+    /// The base nodes that each node id blocks directly.
+    pub blocked_by: crate::fxhash::FxHashMap<Cint64, Vec<NodeId>>,
+    pub owners: super::super::process::context::BaseSatelliteOwners,
+}
+
+/// A direct block of the retained base that holds in it.
+#[derive(Clone, Copy)]
+pub struct ValidBaseBlock {
+    pub node: NodeId,
+    pub blocker_id: Cint64,
+    pub parent_id: Cint64,
+}
+
+impl BlockingBaseIndex {
+    pub fn valid_block_slot(&self, id: Cint64) -> Option<&std::sync::OnceLock<ValidBaseBlock>> {
+        usize::try_from(id - self.base_lo).ok().and_then(|ix| self.valid_blocks.get(ix))
+    }
 }
 
 impl super::algorithm::CompletionTaskHandleAlgorithm {
@@ -2574,7 +2594,28 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
         }
+        let lo = vector.get_item_min_index();
+        let mut blocked_by: crate::fxhash::FxHashMap<Cint64, Vec<NodeId>> = Default::default();
+        for id in lo..=hi {
+            let node = vector.get_data(id);
+            if node.is_none() || node.index() >= pc.node_count() {
+                continue;
+            }
+            let n = pc.node(node);
+            let blocker = n.blocker_individual_node();
+            if n.has_partial_processing_restriction_flags(IndividualProcessNode::PRF_DIRECTBLOCKED)
+                && blocker.is_some()
+            {
+                blocked_by.entry(pc.node(blocker).individual_node_id()).or_default().push(node);
+            }
+        }
         BlockingBaseIndex {
+            base_lo: lo,
+            valid_blocks: std::iter::repeat_with(Default::default)
+                .take(usize::try_from(hi - lo + 1).unwrap_or(0))
+                .collect(),
+            blocked_by,
+            owners: pc.satellite_owners(),
             base_hi: hi.max(0),
             base_node_count: pc.node_count(),
             base_label_set_count: pc.label_set_count(),
@@ -2583,7 +2624,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             node_switch_tag: pc.used_process_tagger().get_current_node_switch_tag(),
             by_key: lists.into_iter().map(|(k, v)| (k, std::sync::Arc::new(v))).collect(),
             base_cache_swept: std::sync::atomic::AtomicBool::new(false),
-            valid_blocks: Default::default(),
         }
     }
 

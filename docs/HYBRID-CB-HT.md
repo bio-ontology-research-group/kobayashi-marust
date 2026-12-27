@@ -4378,14 +4378,41 @@ base. The test reads:
 - the label of each nominal next to these nodes, and its links to them;
 - the terminology, which does not change.
 
-`changed_since_retained_base` (process/context.rs) reads the undo journal: a
-node is changed if the node record, its label, its link hashes, its connection
-set or one of its links was written after the base. From each changed node
-`ht_nodes_affected_since_base` marks its neighbours, from a blockable node on
-also everything connected to it, against the direction of blocks as well. The
-walk stops at a nominal that is itself unchanged: the test reads its label and
-its links to the nodes above, but none of its other neighbours. A block is
-skipped only if `w`, `v` and `w'` are all unmarked.
+`nodes_changed_since_retained_base` (process/context.rs) reads the undo
+journal: a node is changed if it is new, or if the node record, its label, its
+link hashes, its connection set or one of its links was written after the base.
+From each changed node `ht_nodes_affected_since_base` marks its neighbours, from
+a blockable node on also everything connected to it, against the direction of
+blocks as well. The walk stops at a nominal that is itself unchanged: the test
+reads its label and its links to the nodes above, but none of its other
+neighbours. A block is skipped only if `w`, `v` and `w'` are all unmarked.
+
+*Writes that change nothing (2026-12-26).* For two kinds of objects the saved
+original is compared with the present value, because most writes leave the data
+that the test reads as they were:
+
+- *The role hash.* A lookup of a link may build an index of the links; the
+  chain and the reapply queues stay. The hash is unchanged if each role has the
+  same chain head, link count and queue heads: an inserted link becomes the new
+  head and no operation brings an old head back; a removal lowers the count,
+  and only an insertion raises it.
+- *The node record.* All fields must be equal except
+  `blocked_individuals_linker`, the list of the nodes that this node blocks. It
+  is used to queue those nodes again, and the test does not read it.
+
+Reading a reapply queue took write access to the hash even when nothing was
+cleared. B2, B3 and B5 read such queues, so a class test that asked whether a
+base node blocks one of its nodes "changed" this base node. In BioPortal CHEAR
+13 of 5,170 base nodes were changed in this way, the region that hangs together
+with them was the whole graph, and every class test repeated the tests of all
+3,903 blocks. Now the read is a read.
+
+The index of the base also holds, by node id, the block that was found valid,
+with its blocker and parent, and which nodes use each label set and link hash.
+So the work at the end of a class test follows the size of the changed region.
+With the check described next, all skipped tests were run in full on CHEAR (more
+than 78 million), slso and agro: no difference, and the usual answer.
+
 `KM_HT_VERIFY_BASE_BLOCKS=1` runs the full test on each skipped block and
 aborts on a difference.
 Worker processes discard their messages; `KM_HT_VERIFY_LOG=<file>` also writes

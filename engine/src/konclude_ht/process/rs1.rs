@@ -750,6 +750,27 @@ impl ReapplyRoleSuccessorHash {
         false
     }
 
+    /// Whether `self`, a later state of `base`, holds the same links and
+    /// reapply queues. An inserted link becomes the new head of its chain and
+    /// no operation brings an old head back; a removal lowers the count, and
+    /// only an insertion raises it. So the same head and count mean that no
+    /// link came or went. The link sets are left out: they are an index of the
+    /// chain that a lookup may build.
+    pub fn same_content_as_base(&self, base: &ReapplyRoleSuccessorHash) -> bool {
+        self.link_count == base.link_count
+            && self.role_successor_data_hash.len() == base.role_successor_data_hash.len()
+            && self.role_successor_data_hash.iter().all(|(role, data)| {
+                base.role_successor_data_hash.get(role).is_some_and(|old| {
+                    data.link_linker == old.link_linker
+                        && data.link_count == old.link_count
+                        && data.reapply_queue.static_reapply_des_linker
+                            == old.reapply_queue.static_reapply_des_linker
+                        && data.reapply_queue.dynamic_reapply_des_linker
+                            == old.reapply_queue.dynamic_reapply_des_linker
+                })
+            })
+    }
+
     /// Port of `CReapplyRoleSuccessorHash::getRoleReapplyIterator`.
     ///
     pub fn get_role_reapply_iterator(
