@@ -450,6 +450,8 @@ pub struct ProcessContext {
     /// w6: shared storage of the role-chain automaton part of saturation
     /// labels (off unless `sat_lane_init` switched it on).
     pub sat_lane: SatLane,
+    /// See `release_saturation_worktables`.
+    saturation_worktables_released: bool,
     /// KM saturation look-ahead: the probe nodes of every node that was left
     /// with two or more possible disjuncts (read by the bridge's outcome
     /// extraction).
@@ -873,6 +875,7 @@ impl ProcessContext {
     pub fn new() -> Self {
         ProcessContext {
             sat_lane: SatLane::default(),
+            saturation_worktables_released: false,
             singleton_descriptor_limit: None,
             singleton_descriptor_epoch: 0,
             next_label_singleton_stamp: 1,
@@ -1197,6 +1200,54 @@ impl ProcessContext {
         self.release_large_partial_saturation_capacity();
     }
 
+    /// Free the tables that only a running saturation reads, once a completed
+    /// saturation has been extracted; returns the bytes released.
+    ///
+    /// The class tests read nodes, labels, concept descriptors, successor
+    /// records with their creation roles, the backward-propagation tables per
+    /// role and the extension-resolve tables; these stay. What goes is the
+    /// work list and the bookkeeping of rule applications still to be
+    /// repeated: implications waiting for a second operand, the links along
+    /// which a universal is propagated back, the universal operands per
+    /// successor, the successor extensions and the process linkers.
+    ///
+    /// Ids into the freed tables stay behind in the kept records. They are
+    /// never followed: only saturation follows them, and
+    /// `run_saturation_on` declines a state released this way until it is
+    /// cleared. A reader overlooked here would index an empty table and stop
+    /// the worker without an answer; since nothing is allocated in the freed
+    /// tables before that clearing, an old id cannot meet a new record.
+    pub fn release_saturation_worktables(&mut self) -> usize {
+        let mut released = 0usize;
+        macro_rules! release {
+            ($($field:ident),* $(,)?) => {$(
+                debug_assert!(!self.$field.epoch_open());
+                if !self.$field.epoch_open() {
+                    released += self.$field.reserved_item_bytes();
+                    self.$field.clear_releasing_capacity();
+                }
+            )*};
+        }
+        release!(
+            imp_reapply_con_sat_descs,
+            backward_sat_prop_links,
+            backward_sat_prop_reapply_descs,
+            sat_indi_node_all_concept_ext_datas,
+            sat_linked_succ_indi_all_concept_ext_datas,
+            sat_successor_all_concept_ext_datas,
+            sat_succ_ext_datas,
+            con_sat_proc_linkers,
+        );
+        self.saturation_worktables_released = true;
+        released
+    }
+
+    /// Whether `release_saturation_worktables` ran on the present state.
+    #[inline]
+    pub fn saturation_worktables_released(&self) -> bool {
+        self.saturation_worktables_released
+    }
+
     fn clear_transient_arenas_preserving_capacity(&mut self) {
         self.nodes.clear_preserving_capacity();
         self.edges.clear_preserving_capacity();
@@ -1351,6 +1402,7 @@ impl ProcessContext {
         // `con_sat_descs`, and its sets are referenced by the labels: both
         // are cleared below, so the lane goes with them.
         self.sat_lane = SatLane::default();
+        self.saturation_worktables_released = false;
         self.backward_sat_prop_links.clear_preserving_capacity();
         self.backward_sat_prop_reapply_descs
             .clear_preserving_capacity();
@@ -5865,6 +5917,10 @@ impl ProcessContext {
         );
         swap(&mut self.con_sat_descs, &mut other.con_sat_descs);
         swap(&mut self.sat_lane, &mut other.sat_lane);
+        swap(
+            &mut self.saturation_worktables_released,
+            &mut other.saturation_worktables_released,
+        );
         swap(
             &mut self.con_sat_proc_linkers,
             &mut other.con_sat_proc_linkers,

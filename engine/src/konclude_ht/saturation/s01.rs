@@ -594,6 +594,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // `complete_saturated_individual_nodes` (see the bail at the bottom): a
         // tripped valve can leave CRITICAL concepts queued but never tested, so no
         // per-node flag is trustworthy — the caller must discard the whole pass.
+        // Not on a state whose work tables were freed after an earlier run: its
+        // records refer to entries that are gone.
+        if calc_alg_context.process_context().saturation_worktables_released() {
+            return false;
+        }
         let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
         if self.w6_mode != 0 && calc_alg_context.process_context().sat_lane.mode == 0 {
             if let Some(family) = super::super::process::context::ProcessContext::sat_lane_family(

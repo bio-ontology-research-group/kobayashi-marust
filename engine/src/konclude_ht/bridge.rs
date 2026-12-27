@@ -25372,6 +25372,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 }
             }
             report_bridge_memory("saturation-extracted");
+            // `KM_SAT_KEEP_WORKTABLES=1` keeps the tables (comparison runs).
+            if saturation_complete && std::env::var_os("KM_SAT_KEEP_WORKTABLES").is_none() {
+                let released = ctx.process_context_mut().release_saturation_worktables();
+                if progress {
+                    eprintln!("BRIDGE-SAT-WORKTABLES released: {} MiB", released >> 20);
+                }
+                report_bridge_memory("saturation-worktables-released");
+            }
             if progress {
                 eprintln!(
                     "BRIDGE-SAT-PHASE extract: {:.2}s",
