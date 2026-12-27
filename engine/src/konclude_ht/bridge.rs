@@ -21439,9 +21439,50 @@ fn refine_outcome_with_disjunct_choices(
         pending,
         progress,
         None,
+        None,
     )
 }
 
+/// Whether the choice passes still to come can be expected to pay off on a
+/// large input.
+///
+/// There the passes run before the ordinary saturation is repeated for the
+/// class tests, and that repetition is saved only when at most `goal`
+/// subjects stay open. Every pass costs a whole saturation. A pass that took
+/// the open subjects from `before` to `after` left the share
+/// `after / before`; the passes left try other disjuncts on the same residue,
+/// so each is credited with the same share. They run if that reaches `goal`.
+///
+/// This decides about time only. A pass settles a subject solely when its
+/// upper bound equals the sound label (`DisjunctChoiceBounds::apply`), and a
+/// subject that is not settled gets its own completion test, so with fewer
+/// passes the same subsumers are found by the test.
+fn further_choice_passes_can_reach(goal: usize, before: usize, after: usize, passes_left: usize) -> bool {
+    if after <= goal {
+        return true;
+    }
+    if before == 0 || after >= before {
+        return false;
+    }
+    let share = after as f64 / before as f64;
+    let mut open = after as f64;
+    for _ in 0..passes_left {
+        open *= share;
+        if open <= goal as f64 {
+            return true;
+        }
+    }
+    false
+}
+
+/// At most this many open subjects are tested without the saturation graph
+/// (large inputs; `KM_BRIDGE_RESIDUE_PROBES_MAX`).
+fn residue_probes_max() -> usize {
+    std::env::var("KM_BRIDGE_RESIDUE_PROBES_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16usize)
+}
+
+/// `residue_goal`: set where the passes only pay off when they leave at most
+/// this many subjects open (`further_choice_passes_can_reach`).
 fn refine_outcome_with_disjunct_choices_precomputed(
     tin: &TInput,
     trigger_absorb: bool,
@@ -21450,11 +21491,15 @@ fn refine_outcome_with_disjunct_choices_precomputed(
     pending: &[usize],
     progress: bool,
     precomputed: Option<&PrecomputedExactOne>,
+    residue_goal: Option<usize>,
 ) -> Option<DisjunctChoiceBounds> {
-    let open_pending = pending
-        .iter()
-        .filter(|&&s| s < outcome.sat_verdict.len() && !outcome.label_certified(s))
-        .count();
+    let count_open = |outcome: &SaturationOutcome| {
+        pending
+            .iter()
+            .filter(|&&s| s < outcome.sat_verdict.len() && !outcome.label_certified(s))
+            .count()
+    };
+    let open_pending = count_open(outcome);
     if !disjunct_choice_enabled(bridged) || open_pending == 0 {
         return None;
     }
@@ -21489,6 +21534,8 @@ fn refine_outcome_with_disjunct_choices_precomputed(
     // nodes: a model of "C and not E" is looked for for every candidate E
     // still open for an unknown C.
     let plan = std::env::var("KM_BRIDGE_OR_PASSES").unwrap_or_else(|_| String::from("first,mixed,last+r"));
+    let mut open_before = open_pending;
+    let passes = plan.split(',').count();
     for (index, pass) in plan.split(',').enumerate() {
         let (policy, refute) = pass.strip_suffix("+r").map_or((pass, false), |policy| (policy, true));
         if policy == "mixed" && bounds.blamed.is_empty() {
@@ -21532,6 +21579,20 @@ fn refine_outcome_with_disjunct_choices_precomputed(
         let continue_mixed_bounded = policy == "mixed" && bounded > 0;
         if (settled == 0 && !continue_first_clash && !continue_mixed_bounded) || open == 0 {
             break;
+        }
+        // Without a settled subject there is no yield to go by.
+        if let (Some(goal), true) = (residue_goal, settled > 0) {
+            let open_after = count_open(outcome);
+            let left = passes - index - 1;
+            if left > 0 && !further_choice_passes_can_reach(goal, open_before, open_after, left) {
+                if progress {
+                    eprintln!(
+                        "BRIDGE-OR-CHOICE stops: {open_before} open subjects before the pass, {open_after} after, goal {goal}, {left} pass(es) left out"
+                    );
+                }
+                break;
+            }
+            open_before = open_after;
         }
     }
     Some(bounds)
@@ -25252,6 +25313,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             bridged.abox_elided,
             Some(&precomputed_exact_one),
         ) {
+            let probes_alone = residue_probes_max();
             let bounds = refine_outcome_with_disjunct_choices_precomputed(
                 tin,
                 trigger_absorb,
@@ -25260,9 +25322,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 &pending,
                 progress,
                 Some(&precomputed_exact_one),
+                Some(probes_alone),
             );
             let open = pending.iter().filter(|&&s| s < n_named && !ordinary.label_certified(s)).count();
-            let probes_alone = std::env::var("KM_BRIDGE_RESIDUE_PROBES_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16usize);
             if open <= probes_alone {
                 precomputed_saturation_outcome = Some(ordinary);
                 saturation_graph_dropped = true;
@@ -25354,6 +25416,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         &pending,
                         progress,
                         Some(&precomputed_exact_one),
+                        None,
                     );
                 }
             }
@@ -41253,6 +41316,20 @@ mod tests {
         assert!(res.subsumptions.contains(&(m2, h)));
         assert!(!res.subsumptions.contains(&(m, h)));
         assert!(!res.subsumptions.contains(&(d, h)));
+    }
+
+    /// The passes left run only if the yield measured so far takes the open
+    /// subjects down to the number that saves the repeated saturation.
+    #[test]
+    fn choice_passes_stop_when_their_yield_cannot_save_the_repeated_saturation() {
+        use super::further_choice_passes_can_reach as reach;
+        assert!(!reach(16, 22_895, 21_947, 2));
+        assert!(reach(16, 1_000, 100, 1));
+        assert!(!reach(16, 1_000, 500, 2));
+        assert!(reach(16, 1_000, 16, 0));
+        assert!(!reach(16, 1_000, 17, 0));
+        assert!(!reach(16, 100, 100, 5));
+        assert!(!reach(16, 0, 17, 3));
     }
 
     #[test]
