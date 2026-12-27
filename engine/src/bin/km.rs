@@ -44,6 +44,12 @@ fn main() {
         Some("check-model") => check_model_cmd(&args[2..]),
         // worker subcommands: the orchestrator re-invokes `km <sub>` for these.
         Some("ofn") => cli::run_ofn(&args[2..]),
+        Some("horn-contexts") => {
+            if let Err(reason) = kobayashi_marust::horn_contexts::worker(&args[2..]) {
+                eprintln!("{reason}");
+                exit(3);
+            }
+        }
         Some("elc") => cli::run_elc(),
         Some("engine") => cli::run_engine(),
         Some("tableau") => cli::run_tableau(),

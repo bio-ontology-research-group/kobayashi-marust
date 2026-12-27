@@ -1,0 +1,566 @@
+//! From the Horn fixpoint to the full answer: model runs give upper bounds,
+//! case distinctions give more proved facts, until both agree for every class
+//! (docs sections 4 and 5).
+
+use super::base::Base;
+use super::clauses::{Program, NONE};
+use super::nodes::{Engine, Node};
+use super::tables::Tables;
+use super::{timing, Limits, Refusal};
+use crate::fxhash::{FxHashMap, FxHashSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+/// Result for one class: `None` if unsatisfiable, else its named superclasses.
+pub type Answer = Vec<(u32, Option<Vec<u32>>)>;
+
+const PHASES: usize = 5;
+const RUNS: usize = 7;
+/// Most alternatives opened in one phase, and contexts one look-ahead may add.
+const MOST_ALTERNATIVES: usize = 400_000;
+const MOST_NEW_NODES: usize = 1_500_000;
+
+struct State {
+    /// Contexts of the classes still undecided, with the superclasses proved so far.
+    open: BTreeSet<u32>,
+    low: BTreeMap<u32, Vec<u32>>,
+    /// Superclasses in every model found so far.
+    high: BTreeMap<u32, Vec<u32>>,
+    unsat: BTreeSet<u32>,
+}
+
+/// Classifies every class of `p`, or says why it did not.
+pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
+    let t = Tables::new(p);
+    let mut base = Base::new(&t);
+    let roots: Vec<u32> = (0..p.atoms as u32).filter(|a| p.class[*a as usize]).collect();
+    let mut steps = 0u32;
+    for a in &roots {
+        base.class(*a);
+    }
+    while base.step() {
+        steps += 1;
+        if steps & 0xFFF == 0 {
+            limits.exceeded().map_or(Ok(()), Err)?;
+        }
+    }
+    timing(|| format!("base labels: {} contexts", base.ctx.len()));
+    let mut e = Engine::new(&t, base, limits);
+    let class_contexts: Vec<u32> = (0..e.base.ctx.len() as u32).filter(|c| e.base.ctx[*c as usize].need == NONE).collect();
+    let mut s = State { open: BTreeSet::new(), low: BTreeMap::new(), high: BTreeMap::new(), unsat: BTreeSet::new() };
+    for c in class_contexts {
+        let n = e.root(c);
+        if !e.z[n].dead {
+            e.run(n);
+        }
+        s.open.insert(n);
+    }
+    let roots: Vec<u32> = s.open.iter().copied().collect();
+    e.settle()?;
+    s.update(&e);
+    timing(|| format!("Horn fixpoint: {} contexts, {} classes contradictory", e.z.len(), s.unsat.len()));
+    for phase in 0..PHASES {
+        if s.open.is_empty() {
+            break;
+        }
+        if phase > 0 {
+            e.case_distinctions(&s, phase as u32)?;
+            s.update(&e);
+            timing(|| format!("case distinctions of depth {phase}: {} classes open", s.open.len()));
+            if s.open.is_empty() {
+                break;
+            }
+        } else {
+            for _ in 0..2 {
+                let (used, nodes) = e.reachable(&s.open);
+                let pairs = e.without_witness(&nodes, &used);
+                if pairs.is_empty() {
+                    break;
+                }
+                e.give_successors(&pairs, &nodes, false);
+                e.settle()?;
+            }
+            s.update(&e);
+        }
+        e.model_runs(&mut s, phase)?;
+        timing(|| format!("model runs of phase {phase}: {} classes open", s.open.len()));
+    }
+    if !s.open.is_empty() {
+        return Err(format!("{} classes are not decided", s.open.len()));
+    }
+    let name = |n: u32| e.base.ctx[e.z[n].base as usize].root;
+    Ok(roots.iter().map(|n| (name(*n), if s.unsat.contains(n) { None } else { s.low.remove(n) })).collect())
+}
+
+impl State {
+    /// Reads off what is proved now; closes classes whose bounds agree.
+    fn update(&mut self, e: &Engine) {
+        for n in self.open.clone() {
+            if e.z[n].dead || e.has(n, e.t.bot) {
+                self.unsat.insert(n);
+                self.open.remove(&n);
+                continue;
+            }
+            let names = e.names(n);
+            if self.high.get(&n) == Some(&names) {
+                self.open.remove(&n);
+            }
+            self.low.insert(n, names);
+        }
+    }
+}
+
+/// What a model run reports for a class, and the choices to avoid.
+#[derive(Default)]
+struct Report {
+    classes: Vec<(u32, Vec<u32>)>,
+    blamed: Vec<(u64, (u32, u32, u32))>,
+}
+const COMPLETE: u64 = 0x4b4d_5f4d_4f44_454c;
+impl Report {
+    fn write(&self) -> Vec<u8> {
+        let mut v: Vec<u64> = vec![self.classes.len() as u64];
+        for (n, names) in &self.classes {
+            v.extend([*n as u64, names.len() as u64]);
+            v.extend(names.iter().map(|a| *a as u64));
+        }
+        v.push(self.blamed.len() as u64);
+        for (place, (a, b, c)) in &self.blamed {
+            v.extend([*place, *a as u64, *b as u64, *c as u64]);
+        }
+        v.push(COMPLETE);
+        v.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+    fn read(bytes: &[u8]) -> Option<Report> {
+        let mut it = bytes.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap()));
+        let mut r = Report::default();
+        for _ in 0..it.next()? {
+            let (n, len) = (it.next()? as u32, it.next()? as usize);
+            let names: Vec<u32> = it.by_ref().take(len).map(|x| x as u32).collect();
+            if names.len() != len {
+                return None;
+            }
+            r.classes.push((n, names));
+        }
+        for _ in 0..it.next()? {
+            let place = it.next()?;
+            r.blamed.push((place, (it.next()? as u32, it.next()? as u32, it.next()? as u32)));
+        }
+        (it.next()? == COMPLETE && it.next().is_none()).then_some(r)
+    }
+}
+
+impl Engine<'_, '_> {
+    /// Runs everything scheduled, or reports the limit that was hit.
+    fn settle(&mut self) -> Result<(), Refusal> {
+        self.drain();
+        self.check_limits();
+        self.stop.clone().map_or(Ok(()), Err)
+    }
+    /// Named superclasses at the context of a class, sorted.
+    fn names(&self, n: u32) -> Vec<u32> {
+        let root = self.base.ctx[self.z[n].base as usize].root;
+        let all = self.label(n).iter().chain(self.z[n].delta.iter());
+        let mut v: Vec<u32> =
+            all.filter(|a| *a != self.t.bot && *a != root && self.t.p.class[*a as usize]).collect();
+        v.sort_unstable();
+        v
+    }
+    fn unfinished(&self, n: u32) -> bool {
+        let z: &Node = &self.z[n];
+        !z.init || !z.todo.is_empty() || !z.wait.is_empty()
+    }
+    /// Contexts reachable from `from`: flags for all, and the live ones in order.
+    fn reachable(&self, from: &BTreeSet<u32>) -> (Vec<bool>, Vec<u32>) {
+        let mut used = vec![false; self.z.len()];
+        let mut stack: Vec<u32> = from.iter().copied().collect();
+        stack.iter().for_each(|n| used[*n as usize] = true);
+        while let Some(n) = stack.pop() {
+            if self.z[n].dead {
+                continue;
+            }
+            for c in self.z[n].tg.iter().filter(|c| **c != NONE) {
+                if !std::mem::replace(&mut used[*c as usize], true) {
+                    stack.push(*c);
+                }
+            }
+        }
+        let live = (0..used.len() as u32).filter(|n| used[*n as usize] && !self.z[*n].dead).collect();
+        (used, live)
+    }
+
+    /// Proves more facts at the contexts below the open classes: a context with
+    /// an open disjunction gets one copy per alternative, and what holds in all
+    /// copies that are not contradictory holds in it. Also counts successors.
+    fn case_distinctions(&mut self, s: &State, depth: u32) -> Result<(), Refusal> {
+        let t = self.t;
+        let involved: BTreeSet<u32> =
+            self.choice.clashes_by_type.keys().map(|k| k.1).filter(|q| *q != NONE).collect();
+        let mut cases: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+        let mut count = 0;
+        for _ in 0..200 {
+            let mut changed = false;
+            // Contexts within `depth` nested distinctions of an open class.
+            let mut below: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+            for ((n, _), v) in &cases {
+                below.entry(*n).or_default().extend(v);
+            }
+            let mut level = vec![u32::MAX; self.z.len()];
+            let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
+            for n in s.open.iter().filter(|n| !self.z[**n].dead) {
+                level[*n as usize] = 0;
+                queue.push_back((*n, 0));
+            }
+            while let Some((n, d)) = queue.pop_front() {
+                if d > level[n as usize] || self.z[n].dead {
+                    continue;
+                }
+                for c in self.z[n].tg.iter().filter(|c| **c != NONE) {
+                    if level[*c as usize] > d {
+                        level[*c as usize] = d;
+                        queue.push_front((*c, d));
+                    }
+                }
+                if d < depth {
+                    for c in below.get(&n).into_iter().flatten() {
+                        if level[*c as usize] > d + 1 {
+                            level[*c as usize] = d + 1;
+                            queue.push_back((*c, d + 1));
+                        }
+                    }
+                }
+            }
+            for n in 0..level.len() as u32 {
+                if level[n as usize] == u32::MAX || self.z[n].dead || !self.z[n].init {
+                    continue;
+                }
+                let mut hit = false;
+                for l in &t.p.at_most {
+                    if (l.trig == NONE || self.has(n, l.trig))
+                        && !self.has(n, t.bot)
+                        && self.certain(n, l.role, l.inv, l.d, l.max as usize + 1, &mut changed)
+                    {
+                        hit |= self.add(n, t.bot);
+                    }
+                }
+                for g in &t.p.pairs {
+                    if !self.has(n, g.sat)
+                        && !self.has(n, g.add)
+                        && self.certain(n, g.role, g.inv, g.d, 2, &mut changed)
+                    {
+                        hit |= self.add(n, g.add);
+                    }
+                }
+                if hit {
+                    self.sched(n);
+                    changed = true;
+                }
+                if self.has(n, t.bot) || level[n as usize] >= depth {
+                    continue;
+                }
+                for q in &involved {
+                    let d = &t.p.disj[*q as usize];
+                    if count > MOST_ALTERNATIVES
+                        || !self.is_open(n, d)
+                        || cases.contains_key(&(n, *q))
+                        || self.free_alternative(n, d).is_some()
+                    {
+                        continue;
+                    }
+                    let mut v = Vec::with_capacity(d.add.len());
+                    for a in &d.add {
+                        let c = self.with(n, *a);
+                        self.z[c].refs += 1;
+                        if !self.z[c].init {
+                            self.sched(c);
+                        }
+                        v.push(c);
+                    }
+                    count += v.len();
+                    cases.insert((n, *q), v);
+                    changed = true;
+                }
+            }
+            self.settle()?;
+            for ((n, _), copies) in &cases {
+                if self.z[*n].dead || self.z[*n].refs == 0 {
+                    continue;
+                }
+                let live: Vec<u32> = copies.iter().copied().filter(|c| !self.z[*c].dead).collect();
+                let gained: Vec<u32> = match live.split_first() {
+                    None => vec![t.bot],
+                    Some((c, rest)) => self.z[*c]
+                        .delta
+                        .iter()
+                        .filter(|a| !self.has(*n, *a) && rest.iter().all(|r| self.has(*r, *a)))
+                        .collect(),
+                };
+                let mut new = false;
+                for a in gained {
+                    new |= self.add(*n, a);
+                }
+                if new {
+                    self.sched(*n);
+                    changed = true;
+                }
+            }
+            self.settle()?;
+            if !changed {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Repeated model runs, each in a forked copy of the proved state.
+    fn model_runs(&mut self, s: &mut State, phase: usize) -> Result<(), Refusal> {
+        let (_, nodes) = self.reachable(&s.open);
+        // Contexts with something to decide before any choice is made.
+        let mut start = vec![false; self.z.len()];
+        for n in nodes {
+            start[n as usize] =
+                self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
+        }
+        let mut idle = 0;
+        for run in 0..RUNS {
+            if s.open.is_empty() || idle >= if phase > 0 { 2 } else { 1 } {
+                break;
+            }
+            self.check_limits();
+            self.stop.clone().map_or(Ok(()), Err)?;
+            let bytes = in_copy(|| self.model_run(s, &start, phase > 0 && run > 0).write())?;
+            let report = Report::read(&bytes).ok_or("a model run ended early")?;
+            let mut gain = 0;
+            for (n, names) in report.classes {
+                if !s.open.contains(&n) {
+                    return Err("a model run answered for a closed class".into());
+                }
+                let high = match s.high.remove(&n) {
+                    None => {
+                        gain += 1;
+                        names
+                    }
+                    Some(mut old) => {
+                        let before = old.len();
+                        old.retain(|a| names.binary_search(a).is_ok());
+                        gain += (old.len() < before) as usize;
+                        old
+                    }
+                };
+                if s.low.get(&n) == Some(&high) {
+                    s.open.remove(&n);
+                }
+                s.high.insert(n, high);
+            }
+            let stuck = report.blamed.is_empty() && gain == 0;
+            for (place, kind) in report.blamed {
+                *self.choice.clashes.entry(place).or_default() += 1;
+                if kind.1 != NONE {
+                    *self.choice.clashes_by_type.entry(kind).or_default() += 1;
+                }
+            }
+            idle = if gain * 10 >= s.open.len().max(1) { 0 } else { idle + 1 };
+            timing(|| format!("  model run {run}: {gain} classes gained, {} open", s.open.len()));
+            if stuck {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Has something at `n` changed since the proved state in which it had nothing to decide?
+    fn to_check(&self, n: u32, start: &[bool]) -> bool {
+        start.get(n as usize).copied().unwrap_or(true)
+            || self.trace.changed.get(n)
+            || self.z[n].tg.iter().any(|c| *c != NONE && (*c as usize >= start.len() || self.trace.counted.get(*c)))
+    }
+
+    /// Decides everything open below the open classes, then checks every
+    /// context that is part of the result. Only classes from which no
+    /// unchecked or failed context can be reached are reported.
+    fn model_run(&mut self, s: &State, start: &[bool], ahead: bool) -> Report {
+        let known = start.len();
+        self.trace.on = true;
+        for n in &s.open {
+            if let Some(high) = s.high.get(n) {
+                let mut v: Vec<u32> = high.iter().copied().filter(|a| s.low[n].binary_search(a).is_err()).collect();
+                v.sort_unstable();
+                if !v.is_empty() {
+                    self.choice.avoid.insert(*n, v);
+                }
+            }
+        }
+        let roots: Vec<u32> = s.open.iter().copied().collect();
+        let mut work = Vec::new();
+        if ahead {
+            self.look_ahead(&roots, known + MOST_NEW_NODES);
+        } else {
+            work = self.reachable(&s.open).1;
+            work.retain(|n| start.get(*n as usize).copied().unwrap_or(true));
+        }
+        let mut no_witness: Vec<u32> = Vec::new();
+        let mut last: Vec<u32> = Vec::new();
+        let mut merges: FxHashMap<u32, u32> = FxHashMap::default();
+        let (mut witness_rounds, mut passes) = (0, 0);
+        const PASSES: usize = 20;
+        while self.stop.is_none() {
+            let mut chosen = Vec::new();
+            for n in work.drain(..) {
+                let z = &self.z[n];
+                if z.refs > 0 && !z.dead && z.init && self.choose(n) {
+                    self.sched(n);
+                    chosen.push(n);
+                }
+            }
+            self.trace.next_round();
+            if chosen.is_empty() && self.queue.is_empty() {
+                // Nothing pending: look at everything the classes can reach now.
+                let (used, nodes) = self.reachable(&s.open);
+                let mut open = Vec::new();
+                for n in &nodes {
+                    if self.unfinished(*n) {
+                        self.sched(*n);
+                    } else if self.to_check(*n, start) && !self.trace.quiet.get(*n) {
+                        if self.undecided(*n) {
+                            open.push(*n);
+                        } else {
+                            self.trace.quiet.set(*n, true);
+                        }
+                    }
+                }
+                if open.is_empty() && self.queue.is_empty() {
+                    self.shares.clear();
+                    let mut too_many = Vec::new();
+                    for n in &nodes {
+                        if self.to_check(*n, start) && (self.exceeded(*n) || self.pairs_open(*n)) {
+                            self.share_successors(*n);
+                            if self.exceeded(*n) && merges.get(n).copied().unwrap_or(0) < 12 {
+                                too_many.push(*n);
+                            }
+                        }
+                    }
+                    let mut merged = false;
+                    for n in &too_many {
+                        *merges.entry(*n).or_default() += 1;
+                        merged |= !self.z[*n].dead && self.merge_successors(*n);
+                    }
+                    if merged {
+                        self.shares.clear();
+                        last.clear();
+                        for n in too_many {
+                            if !self.z[n].dead {
+                                self.sched(n);
+                            }
+                        }
+                        self.drain();
+                        continue;
+                    }
+                    let pairs = self.without_witness(&nodes, &used);
+                    witness_rounds += 1;
+                    if self.give_successors(&pairs, &nodes, witness_rounds >= 3) == 0 {
+                        no_witness = pairs.iter().map(|p| p.0).collect();
+                        break;
+                    }
+                    self.shares.clear();
+                    last.clear();
+                }
+                if ahead && !open.is_empty() && self.queue.is_empty() && passes < PASSES {
+                    passes += 1;
+                    let before = self.choice.made.len();
+                    self.look_ahead(&roots, known + MOST_NEW_NODES);
+                    last.clear();
+                    if self.choice.made.len() > before || !self.queue.is_empty() {
+                        continue;
+                    }
+                }
+                if open == last && self.queue.is_empty() {
+                    break;
+                }
+                last.clone_from(&open);
+                if !open.is_empty() {
+                    work = open;
+                    continue;
+                }
+            }
+            self.drain();
+            chosen.iter().for_each(|n| self.trace.touch(*n));
+            if !(ahead && passes < PASSES) {
+                work.clone_from(&self.trace.touched);
+            }
+        }
+        self.report(s, start, &no_witness)
+    }
+
+    /// The final check of a model run.
+    fn report(&mut self, s: &State, start: &[bool], no_witness: &[u32]) -> Report {
+        let mut r = Report::default();
+        if self.stop.is_some() || !self.queue.is_empty() {
+            return r;
+        }
+        let (_, nodes) = self.reachable(&s.open);
+        let mut bad = vec![false; self.z.len()];
+        no_witness.iter().for_each(|n| bad[*n as usize] = true);
+        for n in &nodes {
+            bad[*n as usize] |= self.unfinished(*n)
+                || (self.to_check(*n, start) && (self.undecided(*n) || self.exceeded(*n) || self.pairs_open(*n)));
+        }
+        let mut stack: Vec<u32> = (0..bad.len() as u32).filter(|n| bad[*n as usize]).collect();
+        while let Some(n) = stack.pop() {
+            for (p, i) in &self.z[n].preds {
+                if self.z[*p].tg[*i as usize] == n && !self.z[*p].dead && !bad[*p as usize] {
+                    bad[*p as usize] = true;
+                    stack.push(*p);
+                }
+            }
+        }
+        let mut blamed: FxHashSet<u32> = std::mem::take(&mut self.trace.blamed);
+        for n in &s.open {
+            if self.z[*n].dead {
+                blamed.insert(self.trace.of(*n, self.t.bot));
+            } else if !bad[*n as usize] {
+                let names = self.names(*n);
+                let more = names.iter().filter(|a| s.low[n].binary_search(a).is_err());
+                blamed.extend(more.map(|a| self.trace.of(*n, *a)));
+                r.classes.push((*n, names));
+            }
+        }
+        let made = &self.choice.made;
+        let blamed: BTreeSet<u32> = blamed.into_iter().filter(|b| *b != 0).collect();
+        r.blamed = blamed.iter().map(|b| made[*b as usize - 1]).filter(|m| m.place != 0).map(|m| (m.place, m.kind)).collect();
+        r
+    }
+}
+
+/// Runs `f` in a forked copy of this process and returns what it wrote. Must be
+/// called while no other thread of the process runs (`super::worker`).
+fn in_copy(f: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
+    use std::io::{Read, Write};
+    use std::os::fd::FromRawFd;
+    let mut ends = [0; 2];
+    // SAFETY: plain system calls; both descriptors are owned by the `File`s below.
+    let (mut reader, mut writer, pid) = unsafe {
+        if libc::pipe(ends.as_mut_ptr()) != 0 {
+            return Err("no pipe for a model run".into());
+        }
+        let files = (std::fs::File::from_raw_fd(ends[0]), std::fs::File::from_raw_fd(ends[1]));
+        (files.0, files.1, libc::fork())
+    };
+    if pid == 0 {
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok();
+        let ok = done.is_some_and(|v| writer.write_all(&v).is_ok());
+        // SAFETY: ends the copy without running the parent's exit handlers.
+        unsafe { libc::_exit(if ok { 0 } else { 1 }) }
+    }
+    drop(writer);
+    if pid < 0 {
+        return Err("no memory for a model run".into());
+    }
+    let mut out = Vec::new();
+    let read = reader.read_to_end(&mut out);
+    let mut status = 0;
+    // SAFETY: waits for the child made above.
+    let waited = unsafe { libc::waitpid(pid, &mut status, 0) };
+    if read.is_err() || waited != pid || status != 0 {
+        return Err(format!("a model run failed (status {status})"));
+    }
+    Ok(out)
+}

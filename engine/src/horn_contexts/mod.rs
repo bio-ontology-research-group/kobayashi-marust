@@ -1,0 +1,104 @@
+//! Classification by Horn contexts (opt-in: `KM_HORN_CONTEXTS=1`).
+//!
+//! The Horn part of the clauses is saturated in contexts that tell elements
+//! apart only by the existential they were made for and by what their
+//! predecessor sent. That gives a sound lower bound. Model runs then decide the
+//! disjunctions and number restrictions and check the finished model, which
+//! gives an upper bound; case distinctions prove what is still missing. An
+//! answer is published only if the bounds meet for every class. In all other
+//! cases the worker fails and KM takes its ordinary route.
+//! Proofs: `docs/HORN-CONTEXTS.md`.
+
+mod base;
+mod choose;
+mod clauses;
+mod nodes;
+mod search;
+mod simplify;
+mod store;
+mod tables;
+mod witness;
+
+use crate::json_io::JClause;
+use clauses::Refusal;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+/// Row of an unsatisfiable class, as the other workers write it.
+pub const NOTHING: &str = "owl:Nothing";
+
+#[derive(Clone)]
+pub struct Limits {
+    pub until: Instant,
+    pub bytes: u64,
+}
+impl Limits {
+    fn exceeded(&self) -> Option<Refusal> {
+        if Instant::now() >= self.until {
+            return Some("time limit".into());
+        }
+        (resident_bytes() > self.bytes).then(|| "memory limit".into())
+    }
+}
+fn resident_bytes() -> u64 {
+    let pages = std::fs::read_to_string("/proc/self/statm")
+        .ok()
+        .and_then(|s| s.split_whitespace().nth(1)?.parse::<u64>().ok());
+    pages.unwrap_or(0) * 4096
+}
+fn timing(message: impl Fn() -> String) {
+    if std::env::var_os("KM_TIMING").is_some() {
+        crate::orchestrate::timing_mark(&format!("horn contexts: {} ({} MiB)", message(), resident_bytes() >> 20));
+    }
+}
+
+/// Is `name` one the clausifier makes up? A class with such a name is refused.
+pub fn is_internal(name: &str) -> bool {
+    clauses::internal(name)
+}
+
+/// Superclasses of every class in `clauses` and `classes`; an unsatisfiable
+/// class has the single row entry [`NOTHING`]. `Err` says why there is no answer.
+pub fn classify(
+    clauses: &[JClause],
+    classes: &[String],
+    limits: Limits,
+) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
+    let program = clauses::prepare(clauses, classes)?;
+    timing(|| format!("{} clauses prepared, {} atoms", clauses.len(), program.atoms));
+    let name = |a: u32| program.names[a as usize].clone();
+    let answer = search::classify(&program, limits)?;
+    if answer.iter().all(|(_, supers)| supers.is_none()) {
+        return Err("no satisfiable class: consistency is not shown".into());
+    }
+    let row = |s: Option<Vec<u32>>| s.map_or_else(|| vec![NOTHING.to_string()], |v| v.into_iter().map(name).collect());
+    Ok(answer.into_iter().map(|(c, supers)| (name(c), row(supers))).collect())
+}
+
+#[derive(serde::Deserialize)]
+struct Input {
+    clauses: Vec<JClause>,
+}
+
+/// `km horn-contexts CLAUSES CLASSES SECONDS BYTES`: the answer as JSON on
+/// standard output, or exit code 3 and the reason on standard error. A process
+/// of its own because the model runs are forked copies: this thread is the only
+/// one that runs while they are made.
+pub fn worker(args: &[String]) -> Result<(), Refusal> {
+    let [clauses, classes, seconds, bytes] = args else { return Err("arguments".into()) };
+    let text = |e: &dyn std::fmt::Display| e.to_string();
+    let limits = Limits {
+        until: Instant::now() + Duration::from_secs(seconds.parse().map_err(|e| text(&e))?),
+        bytes: bytes.parse().map_err(|e| text(&e))?,
+    };
+    let input: Input =
+        serde_json::from_slice(&std::fs::read(clauses).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
+    let classes: Vec<String> =
+        serde_json::from_slice(&std::fs::read(classes).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
+    let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || classify(&input.clauses, &classes, limits))??;
+    let out = std::io::BufWriter::new(std::io::stdout().lock());
+    serde_json::to_writer(out, &rows).map_err(|e| text(&e))
+}
+
+#[cfg(test)]
+mod tests;

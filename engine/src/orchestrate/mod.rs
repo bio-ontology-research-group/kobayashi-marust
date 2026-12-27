@@ -27,6 +27,7 @@ pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;
 pub mod frontend_run;
 pub(crate) mod inert_sorts;
+mod horn_contexts;
 pub mod input;
 pub mod mirror;
 pub mod model_export;
@@ -4204,6 +4205,9 @@ fn classify_after_source_rewrites(
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
     timing_mark("second source check done");
+    if let Some(evidence) = horn_contexts::attempt(initial_cfg, ont)? {
+        return Ok(evidence);
+    }
     // Capture whether the caller explicitly disabled DL-safe rules BEFORE any
     // in-process frontend parse (`run_ofn_in_process` calls `route.apply_environment()`,
     // which sets `KM_NO_HT_RULES=1` for `Route::HtBridge`).
