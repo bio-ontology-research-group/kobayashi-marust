@@ -175,6 +175,9 @@ whose release stopped at a failing test.
   equal data values one element. These clauses are kept now (see above), and
   the selected engine cannot use all of them. We have not shown that the
   answer without them is complete.
+- In RDF/XML and Turtle files, a cardinality restriction on an inverse
+  property is refused with exit code 3 ("OWL/RDF mapping was incomplete"), as
+  in 2.1.2. The same ontology in functional syntax or OWL/XML is accepted.
 
 ## [2.1.2] - 2026-12-24
 
