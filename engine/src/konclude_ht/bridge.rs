@@ -21443,6 +21443,19 @@ fn refine_outcome_with_disjunct_choices(
     )
 }
 
+/// Whether `left` subjects without a model get their last attempt of
+/// `budget_s` seconds each: always for up to `few`, and for more as long as
+/// all of them together take no longer than the finished subjects did
+/// (`spent`). The time limit of a subject is wall-clock time, so a slow or
+/// shared machine leaves more subjects than a fast one (OBO Uberon: 1 or 13 of
+/// 21,947), and giving up then discards all finished work.
+///
+/// Time only: a subject counts as satisfiable only with a finished model, and
+/// one that has none after this attempt still defers the classification.
+fn grace_round_pays(left: usize, few: usize, budget_s: u64, spent: std::time::Duration) -> bool {
+    left <= few || (left as u64).saturating_mul(budget_s) <= spent.as_secs()
+}
+
 /// Whether the choice passes still to come can be expected to pay off on a
 /// large input.
 ///
@@ -27491,7 +27504,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let verification_subjects = pending.clone();
     let t_prepare = std::time::Instant::now();
     let mut permanent_defer = 0usize;
-    // A grace round: when at most `GRACE_SUBJECTS` subjects are left without
+    // A grace round: when few subjects (`grace_round_pays`) are left without
     // a model after the last round, they run once more with up to
     // `GRACE_BUDGET_S`, if that is more than they had. Deferring the whole
     // classification for a few large models discards every finished subject
@@ -27504,7 +27517,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     let mut memory_stops = 0usize;
     for round in 0..=last_round {
         let budget = if round > retry_rounds {
-            if pending.len() > GRACE_SUBJECTS {
+            if !grace_round_pays(pending.len(), GRACE_SUBJECTS, GRACE_BUDGET_S, t_prepare.elapsed()) {
                 break;
             }
             GRACE_BUDGET_S
@@ -27531,6 +27544,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     permanent_defer += 1;
                 } else {
                     deferred.push(s);
+                }
+                if round > retry_rounds {
+                    // The last attempt failed: the classification is deferred
+                    // whatever the other subjects give.
+                    deferred.extend_from_slice(&pending[k + 1..]);
+                    break;
                 }
             }
             log_bridge_satisfiable_expander_cache_stats(&ctx, "prepare", s);
@@ -41363,6 +41382,17 @@ mod tests {
         assert!(res.subsumptions.contains(&(m2, h)));
         assert!(!res.subsumptions.contains(&(m, h)));
         assert!(!res.subsumptions.contains(&(d, h)));
+    }
+
+    #[test]
+    fn last_attempt_is_bounded_by_the_work_already_done() {
+        use super::grace_round_pays as pays;
+        let seconds = std::time::Duration::from_secs;
+        assert!(pays(8, 8, 120, seconds(0)));
+        assert!(!pays(9, 8, 120, seconds(1_079)));
+        assert!(pays(9, 8, 120, seconds(1_080)));
+        assert!(pays(13, 8, 120, seconds(8_000)));
+        assert!(!pays(21_947, 8, 120, seconds(8_000)));
     }
 
     /// The passes left run only if the share of subjects that got a bound
