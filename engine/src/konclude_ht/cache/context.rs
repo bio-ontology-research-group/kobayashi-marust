@@ -31,7 +31,7 @@
 
 use crate::fxhash::FxHashMap as HashMap;
 
-use super::super::model::substrate::{Arena, Cint64, Id, INVALID};
+use super::super::model::substrate::{Arena, ChunkedArena, Cint64, Id, INVALID};
 use super::super::model::IndividualId;
 use super::super::process::context::ProcessContext;
 use super::{
@@ -113,7 +113,9 @@ pub struct CacheContext {
     pub sig_expander_redirection_items:
         Arena<sigexpand::SignatureSatisfiableExpanderCacheRedirectionItem>,
     pub sig_expander_cache_readers: Arena<sigexpand::SignatureSatisfiableExpanderCacheReader>,
-    pub expander_cache_value_linkers: Arena<sigexpand::ExpanderCacheValueLinker>,
+    /// In chunks: the largest table of a long classification, never moved when
+    /// it grows.
+    pub expander_cache_value_linkers: ChunkedArena<sigexpand::ExpanderCacheValueLinker>,
     pub expander_branched_linkers: Arena<sigexpand::ExpanderBranchedLinker>,
     pub sig_expander_cache_value_lists:
         Arena<sigexpand::SignatureSatisfiableExpanderCacheValueList>,
@@ -207,14 +209,17 @@ impl CacheContext {
         let (mut items, mut bytes) = (0, self.sig_expander_cache_entries.reserved_item_bytes());
         for entry in self.sig_expander_cache_entries.iter() {
             items += entry.tag_expander_cache_value_hash.len();
-            bytes += entry.tag_expander_cache_value_hash.capacity()
-                * (size_of::<(super::super::model::substrate::Cint64, sigexpand::ExpanderCacheValueLinkerId)>() + 1);
+            bytes += entry.tag_expander_cache_value_hash.storage_bytes();
         }
         rows.push(("signature-entries", self.sig_expander_cache_entries.len(), items, bytes));
         let (mut items, mut bytes) = (0, self.expander_cache_value_linkers.reserved_item_bytes());
         for linker in self.expander_cache_value_linkers.iter() {
-            items += linker.dep_list.len();
-            bytes += linker.dep_list.capacity() * size_of::<sigexpand::ExpanderCacheValueLinkerId>();
+            let dependencies = linker.get_expander_dependency_list().len();
+            items += dependencies;
+            if dependencies > 0 {
+                bytes += size_of::<Vec<sigexpand::ExpanderCacheValueLinkerId>>()
+                    + dependencies * size_of::<sigexpand::ExpanderCacheValueLinkerId>();
+            }
         }
         rows.push(("signature-values", self.expander_cache_value_linkers.len(), items, bytes));
         let (mut items, mut bytes) = (0, self.expander_branched_linkers.reserved_item_bytes());

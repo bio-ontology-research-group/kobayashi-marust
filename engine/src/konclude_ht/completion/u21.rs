@@ -2476,7 +2476,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         while exp_linker.is_some() {
             let linker = cache_context.expander_cache_value_linker(exp_linker);
             let cache_value = linker.get_cache_value();
-            let dependency_linkers = linker.get_expander_dependency_list().clone();
+            let dependency_linkers = linker.get_expander_dependency_list().to_vec();
             let next_linker = linker.get_next();
             let concept = ConceptId::new(cache_value.get_identification());
             let concept_negated = cache_value.get_cache_value_identifier()
