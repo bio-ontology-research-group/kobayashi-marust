@@ -23940,6 +23940,25 @@ fn report_bridge_memory(phase: &str) {
     eprintln!("BRIDGE-MEM phase={phase} rss={rss} hwm={hwm}");
 }
 
+/// `KM_BRIDGE_MEM`: what the caches hold that survive from class to class.
+fn report_long_lived_caches(ctx: &CalculationAlgorithmContextBase) {
+    if std::env::var_os("KM_BRIDGE_MEM").is_none() {
+        return;
+    }
+    let contexts = [
+        ("sat-node", ctx.base.used_sat_node_exp_cache_handler_state.as_ref().map(|state| &state.cache_context)),
+        ("signature", ctx.base.used_sat_exp_cache_handler_state.as_ref().map(|state| &state.handler.cache_context)),
+        ("unsat", ctx.base.used_unsat_cache_handler_state.as_ref().map(|state| &state.cache_context)),
+    ];
+    for (owner, context) in contexts {
+        for (name, records, items, bytes) in context.map(|c| c.long_lived_storage()).unwrap_or_default() {
+            if bytes >> 20 > 0 {
+                eprintln!("BRIDGE-MEM-CACHE {owner} {name}: records={records} items={items} MiB={}", bytes >> 20);
+            }
+        }
+    }
+}
+
 /// Bridge classifications running in this process: more than one only with
 /// several subject workers (`KM_BRIDGE_SUBJECT_WORKERS`).
 static RUNNING_CLASSIFICATIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -27517,6 +27536,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             log_bridge_satisfiable_expander_cache_stats(&ctx, "prepare", s);
             if k % 1024 == 0 {
                 report_bridge_memory("prepare");
+                report_long_lived_caches(&ctx);
             }
             if progress && (k % 64 == 0 || k + 1 == total || permanent_defer > 0) {
                 eprintln!(
