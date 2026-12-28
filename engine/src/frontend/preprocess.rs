@@ -1494,7 +1494,9 @@ pub enum ChainConsumerPass {
 }
 
 /// Complete role-automaton encoding for every consumer of a role whose
-/// language contains a role-chain word.
+/// language contains a role-chain word, and for the consumers of a role with
+/// a transitive closure below it that the closure encodings do not cover
+/// (`closure_only` in the body).
 ///
 /// The CB worker never materializes chain edges: the raw `R∘S ⊑ T`
 /// compositions are filtered from the clause stream, and the one-level
@@ -1555,7 +1557,7 @@ pub fn chain_consumer_automaton_clauses(
     info: &ChainInfo,
     pass: ChainConsumerPass,
 ) -> (Vec<DLClause>, u64) {
-    if info.chains.is_empty() && !(info.ground_edges && !info.trans.is_empty()) {
+    if info.chains.is_empty() && info.trans.is_empty() {
         return (Vec::new(), 0);
     }
     let trans: HashSet<&str> = info.trans.iter().map(String::as_str).collect();
@@ -1623,15 +1625,39 @@ pub fn chain_consumer_automaton_clauses(
         &same_up,
         &inv_up,
     );
-    if affected.is_empty() {
-        return (Vec::new(), 0);
-    }
     // Roles whose edges the clause stream does not all materialize.
     let non_simple = close_up(
         chains_into.keys().copied().chain(trans.iter().copied()).collect(),
         &same_up,
         &inv_up,
     );
+    // Roles whose language has no chain word but a transitive closure
+    // (`closure_only`): every word below such a role `p` is a sequence of
+    // letters that are each below `p`, so the edge of every single letter is
+    // materialized as a `p`-edge by the role inclusion clauses. The three
+    // closure encodings cover these consumers of `p(a,b)`:
+    //
+    // * head on `b` only, guarded on `a`: [`forall_transitivity_clauses`]
+    //   (both orientations);
+    // * no concept on the far end (a domain, a range, `∃p.⊤`): the first or
+    //   last letter's own edge fires the consumer, no marker is needed;
+    // * head on `a` only, filler on `b`, and a language that the
+    //   same-orientation unfolding produces: [`transitivity_clauses`] and
+    //   [`regular_role_automaton_clauses`].
+    //
+    // Every other consumer was read over single edges only. The family that
+    // was lost: a consumer `Γa(x) ∧ p(x,y) ∧ Γb(y) → Δa(x)` (`∃p.C ⊑ D`)
+    // whose role reaches a transitive role through an inverse inclusion
+    // (`Trans(r)`, `r ⊑ u`, `Inverse(u w)`, `w ⊑ s`, `∃s.A ⊑ B`,
+    // `A ⊑ ∃k.∃r.∃k.C` with `k ⊑ r` missed `C ⊑ B` at the path's end), a
+    // consumer with an empty head on a transitive role, and a consumer with
+    // head atoms on both ends. They get the automaton markers below, as
+    // consumers of chain-affected roles always did.
+    let closure_only: HashSet<&str> =
+        non_simple.iter().copied().filter(|role| !affected.contains(role)).collect();
+    if affected.is_empty() && closure_only.is_empty() {
+        return (Vec::new(), 0);
+    }
     // The existing (same-orientation) encodings' notion of non-simple roles
     // and of the roles that receive a backward automaton.
     let existing_non_simple = {
@@ -1981,7 +2007,8 @@ pub fn chain_consumer_automaton_clauses(
     for c in consumers {
         let Some(role_atom) = single_body_role(c) else { continue };
         let (p, a, b) = role_parts(role_atom);
-        if !affected.contains(p) {
+        let closure_consumer = !affected.contains(p);
+        if closure_consumer && !closure_only.contains(p) {
             continue;
         }
         if c.body.len() == 1 && c.head.len() == 1 && matches!(c.head[0], Atom::Role(..)) {
@@ -2016,6 +2043,18 @@ pub fn chain_consumer_automaton_clauses(
         let delta_a = concept_on(&c.head, a);
         let delta_b = concept_on(&c.head, b);
         let forward = !delta_b.is_empty();
+        if closure_consumer {
+            // See `closure_only`: the universal form and the consumers
+            // without a concept on the far end are complete already.
+            let covered_closure = if forward {
+                delta_a.is_empty()
+            } else {
+                gamma_b.is_empty()
+            };
+            if covered_closure {
+                continue;
+            }
+        }
         let nfa = nfas.entry(p).or_insert_with(|| root_nfa(p, &graph, &mut main_classes));
         if nfa.recursive {
             // Fail closed, as for an unrepresentable consumer.
@@ -2065,8 +2104,18 @@ pub fn chain_consumer_automaton_clauses(
                 }
                 ChainConsumerPass::Abox => false,
             };
+            // A transitive role without a chain word in its language
+            // (`closure_only`): `L(p)` is exactly the non-empty sequences of
+            // the letters below `p`. Each such letter's edge is materialized
+            // as a `p`-edge, in either orientation, by the role inclusion
+            // clauses, and [`transitivity_clauses`] reads `p⁺` over the
+            // `p`-edges for exactly the Tbox shape above. That is complete
+            // even when the letters include inverses (a symmetric transitive
+            // role, a transitive role with an inverse sub-role), where the
+            // automata below differ.
+            let own_closure = closure_consumer && pass == ChainConsumerPass::Tbox && trans.contains(p);
             let covered = shape
-                && *same_language.entry(p).or_insert_with(|| {
+                && (own_closure || *same_language.entry(p).or_insert_with(|| {
                     let same = root_nfa(p, &same_graph, &mut same_classes);
                     let same_moves: Vec<(usize, (String, bool), usize)> = same
                         .moves
@@ -2084,7 +2133,7 @@ pub fn chain_consumer_automaton_clauses(
                     // beside `has_part` when `starts ⊑ part_of`); compare
                     // without such letters.
                     same_automaton == *automaton || same_automaton.without_implied_letters(&edge_implies) == *automaton
-                });
+                }));
             if covered {
                 continue;
             }
@@ -3413,6 +3462,93 @@ mod tests {
                 return cs;
             }
         }
+    }
+
+    /// A consumer `∃s.A ⊑ B` whose role reaches a transitive role only
+    /// through an inverse inclusion (`Trans(r)`, `k ⊑ r ⊑ u`, `u⁻ ⊑ w ⊑ s`)
+    /// is read over the whole closure of `r⁻`, and a consumer the closure
+    /// encodings already cover gets no marker.
+    #[test]
+    fn closure_consumers_through_an_inverse_get_markers() {
+        let _test_env = crate::test_env::read();
+        let x = var_x();
+        let y = var_y();
+        let z = Term::Var("z".to_string());
+        let sub = |r: &str, s: &str| clause([role(r, x.clone(), y.clone())], [role(s, x.clone(), y.clone())]);
+        let inv = |r: &str, s: &str| clause([role(r, x.clone(), y.clone())], [role(s, y.clone(), x.clone())]);
+        let transitive = |r: &str| {
+            clause([role(r, x.clone(), y.clone()), role(r, y.clone(), z.clone())], [role(r, x.clone(), z.clone())])
+        };
+        let consumer = |r: &str| {
+            clause(
+                [role(r, x.clone(), y.clone()), Atom::Concept("A".into(), y.clone())],
+                [Atom::Concept("B".into(), x.clone())],
+            )
+        };
+        let hierarchy = vec![sub("k", "r"), sub("r", "u"), inv("u", "w"), inv("w", "u"), sub("w", "s")];
+        let mut tbox = hierarchy.clone();
+        tbox.extend([transitive("r"), consumer("s")]);
+        let info = detect_role_chains(&tbox);
+        assert_eq!(info.trans, vec!["r"]);
+        assert!(info.chains.is_empty());
+        assert!(transitivity_clauses_with(&tbox, &info).is_empty());
+        let (markers, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+        assert_eq!(unencoded, 0, "{markers:?}");
+        assert!(!markers.is_empty(), "the consumer of s needs markers");
+        let rules: Vec<DLClause> = hierarchy.iter().chain(&markers).cloned().chain([consumer("s")]).collect();
+        // x0 -k-> x1 -r-> x2 -k-> x3, A at x0: B holds at x1, x2 and x3.
+        let model = least_model(&rules, 4, &[("A", 0)], &[("k", 0, 1), ("r", 1, 2), ("k", 2, 3)]);
+        for node in 1..4 {
+            assert!(model.contains(&("B".to_string(), node)), "B at {node}: {rules:?}");
+        }
+        assert!(!model.contains(&("B".to_string(), 0)));
+        // Against the closure: no B behind the A node, none over another role.
+        let model = least_model(&rules, 4, &[("A", 2)], &[("k", 0, 1), ("r", 1, 2), ("u", 2, 3)]);
+        assert!(model.contains(&("B".to_string(), 3)), "one u edge is an inverse s edge");
+        let model = least_model(&rules, 4, &[("A", 3)], &[("k", 0, 1), ("r", 1, 2), ("k", 2, 3)]);
+        assert!((0..4).all(|node| !model.contains(&("B".to_string(), node))), "{model:?}");
+        let model = least_model(&rules, 3, &[("A", 0)], &[("u", 0, 1), ("u", 1, 2)]);
+        assert!(model.contains(&("B".to_string(), 1)) && !model.contains(&("B".to_string(), 2)), "u is not transitive");
+        // The same consumer on the transitive role itself, and on a role
+        // above it in the same orientation, stays with the existing encodings;
+        // so does a transitive role with inverse letters below it (symmetric,
+        // or with an inverse sub-role), whose edges the stream materializes.
+        for (role_name, extra) in [
+            ("r", vec![sub("k", "r")]),
+            ("u", vec![sub("k", "r"), sub("r", "u")]),
+            ("r", vec![sub("k", "r"), inv("r", "r")]),
+            ("r", vec![inv("k", "r")]),
+        ] {
+            let mut tbox = extra;
+            tbox.extend([transitive("r"), consumer(role_name)]);
+            let info = detect_role_chains(&tbox);
+            let (markers, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+            assert_eq!((markers.len(), unencoded), (0, 0), "{role_name}: {markers:?}");
+        }
+        // A guarded universal and a domain on such a role need no marker here.
+        let universal = clause(
+            [Atom::Concept("A".into(), x.clone()), role("s", x.clone(), y.clone())],
+            [Atom::Concept("B".into(), y.clone())],
+        );
+        let domain = clause([role("s", x.clone(), y.clone())], [Atom::Concept("B".into(), x.clone())]);
+        let mut tbox = hierarchy.clone();
+        tbox.extend([transitive("r"), universal, domain]);
+        let info = detect_role_chains(&tbox);
+        let (markers, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+        assert_eq!((markers.len(), unencoded), (0, 0), "{markers:?}");
+        // An empty head on a transitive role is read over the closure too.
+        let disjoint = clause(
+            [Atom::Concept("B".into(), x.clone()), role("r", x.clone(), y.clone()), Atom::Concept("A".into(), y.clone())],
+            Vec::<Atom>::new(),
+        );
+        let tbox = vec![transitive("r"), disjoint.clone()];
+        let info = detect_role_chains(&tbox);
+        let (markers, unencoded) = chain_consumer_automaton_clauses(&tbox, &info, ChainConsumerPass::Tbox);
+        assert_eq!(unencoded, 0);
+        assert!(
+            markers.iter().any(|c| c.head.is_empty() && c.body.iter().all(|a| matches!(a, Atom::Concept(..)))),
+            "the empty-head consumer must be restated over a marker: {markers:?}"
+        );
     }
 
     /// C10 for `chain_consumer_automaton_clauses`: its own markers (here

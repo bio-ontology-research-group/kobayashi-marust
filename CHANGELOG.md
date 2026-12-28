@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **An unsatisfiable class or a subclass relation could be missing** when a
+  class expression `∃s.A` on the left of an axiom (also in an equivalence or a
+  disjointness) uses a property `s` that contains a transitive property only
+  through an inverse. Example: `r` transitive, `k ⊑ r`, `r ⊑ u`, `u` inverse
+  of `w`, `w ⊑ s`, `∃s.A ⊑ B`, `A ⊑ ∃k.∃r.∃k.C`, `B` and `C` disjoint: `A` is
+  unsatisfiable and was reported satisfiable. The default route answered such
+  inputs with the consequence-based engine, whose input replaces transitivity
+  by marker clauses for each reader of a property; a reader on the far side of
+  an inverse got none and saw single edges only. It now gets the same
+  automaton markers as readers of properties with chains. The hypertableau
+  route (`--route ht_bridge`) was not affected. All releases since 1.9.0 have
+  the defect (earlier ones were not tried).
+
 ## [2.1.3] - 2026-12-27
 
 A repair release. It corrects wrong answers that random tests against HermiT
