@@ -528,6 +528,8 @@ struct Work {
     loop_gives: Vec<(u32, u32)>,
     no_loop: BTreeSet<u32>,
     role_names: Vec<String>,
+    /// Heads of role-chain clauses met in the clause list (r2 review, defect D3).
+    chain_heads: Vec<u32>,
     /// (automaton recogniser, recogniser read by the existential)
     recm: Vec<(u32, u32)>,
 }
@@ -697,7 +699,7 @@ fn convert(cl: &[Clause], names: Vec<String>, funs: usize) -> Result<Work, Refus
             ([], [(r, s, t), (q, u, v)], None) if s != t && (s, t) == (u, v) => w.disjoint.push((*r, *q)),
             ([], [(r, s, t), (q, u, v)], None) if s != t && (s, t) == (v, u) => w.antisym.push((*r, *q)),
             // A role chain. Its consumers are compiled into role automata; the frontend counts what it cannot compile.
-            ([], [_, _, ..], Some(Atom::Role(_, u, v))) if u != v && roles.iter().all(|(_, s, t)| s != t) => {}
+            ([], [_, _, ..], Some(Atom::Role(h, u, v))) if u != v && roles.iter().all(|(_, s, t)| s != t) => w.chain_heads.push(h),
             _ => return bad(),
         }
     }
@@ -976,6 +978,100 @@ type Step2 = (bool, u32, u32, u32);
 /// Reads the clause set and prepares it. `Err`: outside the supported shapes.
 /// `classes` get an answer even if no clause mentions them.
 pub fn prepare(clauses: &[JClause], classes: &[String]) -> Result<Program, Refusal> {
+    prepare_with(clauses, classes, &[])
+}
+
+/// r2 review, defect D3. The chain and transitivity axioms are not among the clauses: every reader of a
+/// non-simple role must have been compiled into an automaton by the frontend. For a recogniser
+/// `C(y) & R(x,y) -> Q(x)` the frontend does that along named sub-roles only; where R contains a transitive or
+/// chain-defined role through an inverse (`inv(r) <= s` read as `ex inv(s).C`, a symmetric super-role, ...)
+/// no automaton is made and the entailment was lost on both bounds. Such a source is refused here.
+/// `rbox`: the frontend's role records (`["transitive", r]`, `["chain", .., r]`, `["inverse", r, s]`).
+fn unread_role_paths(w: &Work, rbox: &[Vec<String>]) -> Result<(), Refusal> {
+    let ids: FxHashMap<&str, u32> = w.role_names.iter().enumerate().map(|(i, s)| (s.as_str(), i as u32)).collect();
+    let n = w.role_names.len();
+    let mut transitive = vec![false; n];
+    let mut heads: BTreeSet<u32> = w.chain_heads.iter().copied().collect();
+    let mut twins: FxHashSet<(u32, u32)> = FxHashSet::default();
+    for rec in rbox {
+        let id = |i: usize| rec.get(i).and_then(|s| ids.get(s.as_str())).copied();
+        match rec.first().map(String::as_str) {
+            Some("transitive") => {
+                if let Some(r) = id(1) {
+                    transitive[r as usize] = true;
+                    heads.insert(r);
+                }
+            }
+            Some("chain") => {
+                if let Some(r) = id(rec.len() - 1) {
+                    if rec.len() == 4 && rec[1] == rec[3] && rec[2] == rec[3] {
+                        transitive[r as usize] = true;
+                    }
+                    heads.insert(r);
+                }
+            }
+            Some("inverse") => {
+                if let (Some(a), Some(b)) = (id(1), id(2)) {
+                    twins.extend([(a, b), (b, a)]);
+                }
+            }
+            _ => {}
+        }
+    }
+    if heads.is_empty() {
+        return Ok(());
+    }
+    let inv: FxHashSet<(u32, u32)> = w.sub_inv.iter().copied().collect();
+    twins.extend(inv.iter().filter(|(a, b)| inv.contains(&(*b, *a))).copied());
+    let mut next: Vec<Vec<(u32, bool)>> = vec![Vec::new(); n];
+    w.sub.iter().for_each(|(a, b)| next[*a as usize].push((*b, false)));
+    w.sub_inv.iter().for_each(|(a, b)| next[*a as usize].push((*b, true)));
+    let mut twin: Vec<Vec<u32>> = vec![Vec::new(); n];
+    twins.iter().for_each(|(a, b)| twin[*a as usize].push(*b));
+    let marker = |a: u32| {
+        let name = w.names[a as usize].strip_prefix("__not__").unwrap_or(&w.names[a as usize]);
+        ["__forall__", "__riaf__", "__ria__", "__riab__", "__trans__", "__chain__"].iter().any(|p| name.starts_with(p))
+    };
+    let mut read = vec![false; n];
+    for s in &w.steps {
+        read[s.role as usize] |= !s.down && !marker(s.x) && !marker(s.d);
+    }
+    for h in heads {
+        // (role, turned): what holds, and what the frontend follows by name.
+        let reach = |named: bool| {
+            let mut seen: FxHashSet<(u32, bool)> = FxHashSet::default();
+            let mut work = vec![(h, false, transitive[h as usize])];
+            while let Some((r, o, top)) = work.pop() {
+                if !seen.insert((r, o)) && !top {
+                    continue;
+                }
+                for (q, turn) in &next[r as usize] {
+                    if !(named && *turn) && !seen.contains(&(*q, o ^ *turn)) {
+                        work.push((*q, o ^ *turn, false));
+                    }
+                }
+                if named && top {
+                    for q in &twin[r as usize] {
+                        if !seen.contains(&(*q, !o)) {
+                            work.push((*q, !o, true));
+                        }
+                    }
+                }
+            }
+            seen
+        };
+        let (all, named) = (reach(false), reach(true));
+        if let Some((r, _)) = all.iter().find(|k| read[k.0 as usize] && !named.contains(k)) {
+            return Err(format!(
+                "a class reads role {} which contains {} through an inverse: no automaton",
+                w.role_names[*r as usize], w.role_names[h as usize]
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn prepare_with(clauses: &[JClause], classes: &[String], rbox: &[Vec<String>]) -> Result<Program, Refusal> {
     let mut rd = Reader { con: Interner::default(), role: Interner::default(), fun: Interner::default() };
     let mut cl = Vec::with_capacity(clauses.len());
     for c in clauses {
@@ -990,6 +1086,7 @@ pub fn prepare(clauses: &[JClause], classes: &[String]) -> Result<Program, Refus
     let mut w = convert(&cl, rd.con.names, rd.fun.names.len())?;
     drop(cl);
     w.role_names = rd.role.names;
+    unread_role_paths(&w, rbox)?;
     instantiate_loops(&mut w)?;
     drop_encodings(&mut w);
     let neg = split(&mut w);

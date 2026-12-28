@@ -64,7 +64,17 @@ pub fn classify(
     classes: &[String],
     limits: Limits,
 ) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
-    let program = clauses::prepare(clauses, classes)?;
+    classify_with(clauses, classes, &[], limits)
+}
+
+/// As [`classify`], with the frontend's role records (see `clauses::prepare_with`).
+pub fn classify_with(
+    clauses: &[JClause],
+    classes: &[String],
+    rbox: &[Vec<String>],
+    limits: Limits,
+) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
+    let program = clauses::prepare_with(clauses, classes, rbox)?;
     timing(|| format!("{} clauses prepared, {} atoms", clauses.len(), program.atoms));
     let name = |a: u32| program.names[a as usize].clone();
     let answer = search::classify(&program, limits)?;
@@ -78,6 +88,8 @@ pub fn classify(
 #[derive(serde::Deserialize)]
 struct Input {
     clauses: Vec<JClause>,
+    #[serde(default)]
+    rbox: Vec<Vec<String>>,
 }
 
 /// `km horn-contexts CLAUSES CLASSES SECONDS BYTES`: the answer as JSON on
@@ -95,7 +107,7 @@ pub fn worker(args: &[String]) -> Result<(), Refusal> {
         serde_json::from_slice(&std::fs::read(clauses).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let classes: Vec<String> =
         serde_json::from_slice(&std::fs::read(classes).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
-    let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || classify(&input.clauses, &classes, limits))??;
+    let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || classify_with(&input.clauses, &classes, &input.rbox, limits))??;
     let out = std::io::BufWriter::new(std::io::stdout().lock());
     serde_json::to_writer(out, &rows).map_err(|e| text(&e))
 }
