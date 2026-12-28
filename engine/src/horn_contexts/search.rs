@@ -513,6 +513,38 @@ impl Engine<'_, '_> {
         self.report(s, start, no_witness)
     }
 
+    /// What keeps class `n` open after this run (for `KM_TIMING`).
+    fn why_open(&self, s: &State, n: u32, failed: &[u32], no_witness: &[u32]) -> String {
+        let name = |a: u32| self.t.p.names.get(a as usize).map_or("false", |s| s.as_str());
+        let list = |v: &mut dyn Iterator<Item = u32>| v.map(name).collect::<Vec<_>>().join(" ");
+        let mut text = format!("    {}: ", name(self.base.ctx[self.z[n].base as usize].root));
+        if self.z[n].dead {
+            return text + "contradictory in this run";
+        }
+        let names = self.names(n);
+        text += &format!("extra [{}]", list(&mut names.iter().copied().filter(|a| s.low[&n].binary_search(a).is_err())));
+        if let Some(high) = s.high.get(&n) {
+            text += &format!(", extra in all runs [{}]", list(&mut high.iter().copied().filter(|a| s.low[&n].binary_search(a).is_err())));
+        }
+        let (_, below) = self.reachable(&BTreeSet::from([n]));
+        for c in below.iter().filter(|c| failed.binary_search(c).is_ok()).take(3) {
+            let z = &self.z[*c];
+            let p = self.t.p;
+            let disj = p.disj.iter().filter(|d| self.is_open(*c, d) && self.free_alternative(*c, d).is_none());
+            text += &format!(
+                "; context {c} of {} (key [{}]): unfinished {}, no witness {}, too many {}, pairs {}, open [{}]",
+                name(self.base.ctx[z.base as usize].root),
+                list(&mut self.keys[z.key as usize].iter().copied()),
+                self.unfinished(*c),
+                no_witness.contains(c),
+                self.exceeded(*c),
+                self.pairs_open(*c),
+                disj.map(|d| list(&mut d.add.iter().copied())).collect::<Vec<_>>().join(" | "),
+            );
+        }
+        text
+    }
+
     /// The final check of a model run.
     fn report(&mut self, s: &State, start: &[bool], no_witness: Option<Vec<u32>>) -> Report {
         let mut r = Report::default();
@@ -531,7 +563,13 @@ impl Engine<'_, '_> {
                 || self.z[*n].tg.iter().any(|c| *c == NONE || self.z[*c].dead)
                 || (self.to_check(*n, start) && (self.undecided(*n) || self.exceeded(*n) || self.pairs_open(*n)));
         }
-        let mut stack: Vec<u32> = (0..bad.len() as u32).filter(|n| bad[*n as usize]).collect();
+        let failed: Vec<u32> = (0..bad.len() as u32).filter(|n| bad[*n as usize]).collect();
+        if s.open.len() <= 12 {
+            for n in &s.open {
+                timing(|| self.why_open(s, *n, &failed, &no_witness));
+            }
+        }
+        let mut stack = failed;
         while let Some(n) = stack.pop() {
             for (p, i) in &self.z[n].preds {
                 if self.z[*p].tg[*i as usize] == n && !self.z[*p].dead && !bad[*p as usize] {
