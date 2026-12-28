@@ -58,16 +58,21 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
     e.settle()?;
     s.update(&e);
     timing(|| format!("Horn fixpoint: {} contexts, {} classes contradictory", e.z.len(), s.unsat.len()));
+    // What the previous phase had reached. If a phase changes nothing, the clashes met
+    // so far do not name the disjunctions that matter, and the next one takes all.
+    let mut reached = None;
     for phase in 0..PHASES {
         if s.open.is_empty() {
             break;
         }
+        let now = Some((s.open.len(), s.proved()));
+        let all = std::mem::replace(&mut reached, now) == now;
         // While deeper case distinctions prove more, the dear look-ahead runs wait:
         // most classes they would work on are contradictory one level further down.
         let mut deepen = false;
         if phase > 0 {
             let before = s.proved();
-            e.case_distinctions(&s, phase as u32)?;
+            e.case_distinctions(&s, phase as u32, all)?;
             s.update(&e);
             deepen = s.proved() > before && phase + 1 < PHASES;
             timing(|| format!("case distinctions of depth {phase}: {} classes open", s.open.len()));
@@ -199,10 +204,14 @@ impl Engine<'_, '_> {
     /// Proves more facts at the contexts below the open classes: a context with
     /// an open disjunction gets one copy per alternative, and what holds in all
     /// copies that are not contradictory holds in it. Also counts successors.
-    fn case_distinctions(&mut self, s: &State, depth: u32) -> Result<(), Refusal> {
+    /// Takes the disjunctions met in clashes, or `all` of them.
+    fn case_distinctions(&mut self, s: &State, depth: u32, all: bool) -> Result<(), Refusal> {
         let t = self.t;
-        let involved: BTreeSet<u32> =
-            self.choice.clashes_by_type.keys().map(|k| k.1).filter(|q| *q != NONE).collect();
+        let involved: BTreeSet<u32> = if all {
+            (0..t.p.disj.len() as u32).collect()
+        } else {
+            self.choice.clashes_by_type.keys().map(|k| k.1).filter(|q| *q != NONE).collect()
+        };
         let mut cases: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
         let mut count = 0;
         for _ in 0..200 {
@@ -321,9 +330,11 @@ impl Engine<'_, '_> {
 
     /// Repeated model runs, each in a forked copy of the proved state.
     fn model_runs(&mut self, s: &mut State, phase: usize, runs: usize) -> Result<(), Refusal> {
-        let (_, nodes) = self.reachable(&s.open);
-        // Contexts with something to decide before any choice is made.
-        let mut start = vec![false; self.z.len()];
+        // Contexts to check even if they do not change: those with something to
+        // decide already, and all that are not in use now. A choice can bring
+        // such a context into use, and nobody has looked at it.
+        let (used, nodes) = self.reachable(&s.open);
+        let mut start: Vec<bool> = used.iter().map(|u| !u).collect();
         for n in nodes {
             start[n as usize] =
                 self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
@@ -517,6 +528,7 @@ impl Engine<'_, '_> {
         no_witness.iter().for_each(|n| bad[*n as usize] = true);
         for n in &nodes {
             bad[*n as usize] |= self.unfinished(*n)
+                || self.z[*n].tg.iter().any(|c| *c == NONE || self.z[*c].dead)
                 || (self.to_check(*n, start) && (self.undecided(*n) || self.exceeded(*n) || self.pairs_open(*n)));
         }
         let mut stack: Vec<u32> = (0..bad.len() as u32).filter(|n| bad[*n as usize]).collect();

@@ -981,8 +981,8 @@ pub fn prepare(clauses: &[JClause], classes: &[String]) -> Result<Program, Refus
         .map(|(b, h)| Disj { body: b.iter().map(|a| read(*a)).collect(), add: h.clone(), sat: h.iter().map(|a| read(*a)).collect() })
         .collect();
     let pairs: Vec<Pair> =
-        w.pairs.iter().map(|&(d, role, inv, add)| Pair { d, role, inv, add, sat: read(add) }).collect();
-    let at_most: Vec<AtMost> = w.at_most.iter().map(|m| AtMost { trig: read(m.trig), ..m.clone() }).collect();
+        w.pairs.iter().map(|&(d, role, inv, add)| Pair { d: read(d), role, inv, add, sat: read(add) }).collect();
+    let at_most: Vec<AtMost> = w.at_most.iter().map(|m| AtMost { trig: read(m.trig), d: read(m.d), ..m.clone() }).collect();
     let mut keep: Vec<bool> = w.names.iter().map(|n| !internal(n)).collect();
     let used = disj.iter().flat_map(|d| d.body.iter().chain(&d.add).chain(&d.sat));
     let used = used.chain(pairs.iter().flat_map(|p| [&p.d, &p.add, &p.sat]));

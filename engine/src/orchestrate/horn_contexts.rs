@@ -33,7 +33,10 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
         Some("only") => true,
         _ => return Ok(None),
     };
-    if FAILED.load(Ordering::Relaxed) && !only {
+    if FAILED.load(Ordering::Relaxed) {
+        if only {
+            return Err(OrchestrateError::OutOfFragment("horn contexts: failed before".into()));
+        }
         return Ok(None);
     }
     let other_mode = super::reference_force_enabled()

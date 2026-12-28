@@ -63,6 +63,66 @@ fn inverse_roles_and_sub_roles() {
     );
     assert_eq!(rows.unwrap(), ["A: C", "B: ", "C: "]);
 }
+/// A27 < ex p.A27, ex p.A27 = ex p.A26 or ex p.A4, A4 contradictory, A26 < B or C with
+/// both contradictory one step down. The successor made for A26 exists, unused, from
+/// an earlier case distinction, and its open disjunction must still be seen.
+#[test]
+fn contexts_that_come_into_use_are_checked() {
+    let q = |n: u32, role: &str, fill: &str| {
+        format!("Q_{n} x -> {role} x f{n}(x)\nQ_{n} x -> {fill} f{n}(x)\n{fill} y & {role} x y -> Q_{n} x\n")
+    };
+    let text = q(0, "p", "A27")
+        + &q(16, "p", "A26")
+        + &q(17, "p", "A4")
+        + &q(1, "s", "D")
+        + "A27 x -> Q_0 x
+           Q_0 x -> Q_15 x
+           Q_15 x -> Q_0 x
+           Q_15 x -> Q_16 x | Q_17 x
+           Q_16 x -> Q_15 x
+           Q_17 x -> Q_15 x
+           A26 x -> A14 x
+           A14 x -> Q_21 x
+           Q_21 x -> B x | C x
+           B x -> Q_1 x
+           C x -> Q_1 x
+           A4 x -> Q_1 x
+           D x ->";
+    let rows = answer(&text).unwrap();
+    for c in ["A27", "A26", "A14", "A4", "B", "C", "D"] {
+        assert!(rows.contains(&format!("{c}: {NOTHING}")), "{c} in {rows:?}");
+    }
+}
+/// B has two different r-successors, both in ex s.E only by recognition
+/// (their s-successor is in F, and F < E), but at most one such is allowed.
+#[test]
+fn recognised_neighbours_are_counted() {
+    let text = "B x -> r x g1(x)
+        B x -> G1 g1(x)
+        B x -> r x g2(x)
+        B x -> G2 g2(x)
+        G1 x & G2 x ->
+        G1 x -> s x h1(x)
+        G1 x -> F h1(x)
+        G2 x -> s x h2(x)
+        G2 x -> F h2(x)
+        F x -> E x
+        Q_1 x -> s x h3(x)
+        Q_1 x -> E h3(x)
+        E y & s x y -> Q_1 x
+        B x & Q_1 y & Q_1 z & r x y & r x z -> = y z";
+    match answer(text) {
+        Ok(rows) => assert!(rows.contains(&format!("B: {NOTHING}")), "{rows:?}"),
+        Err(why) => assert!(why.contains("not decided"), "{why}"),
+    }
+}
+/// Every element is in A or C, so an element that is not in C has the superclass A.
+/// A occurs in no other clause, and must be stored all the same.
+#[test]
+fn a_class_chosen_true_is_reported() {
+    let rows = answer("-> A x | C x\nB x & C x ->\nD x -> D x").unwrap();
+    assert!(rows.contains(&"B: A".to_string()) && rows.contains(&"D: ".to_string()), "{rows:?}");
+}
 #[test]
 fn unsupported_clauses_are_refused() {
     for c in ["A x & B y -> C x", "A x -> r x y", "r x y & A x & B y & C x -> D x", "A x & r x y & r x z -> = y z | = x y"] {

@@ -70,10 +70,10 @@ impl Engine<'_, '_> {
         }
         Some(seen.len() + extra)
     }
-    /// Can `a` at `n` matter to a neighbour?
-    pub fn visible(&self, n: u32, a: u32) -> bool {
+    /// Can `a` at `n` matter to anything but the clauses at `n`?
+    fn observed(&self, n: u32, a: u32) -> bool {
         let need = self.need(n);
-        self.t.down_atoms.has(a) || (need != NONE && self.t.edge_of(need).up_mask.has(a))
+        self.t.observed[a as usize] || (need != NONE && self.t.edge_of(need).up_mask.has(a))
     }
     /// How many elements the successor at edge `i` stands for.
     pub fn share(&self, n: u32, i: usize) -> u32 {
@@ -121,7 +121,7 @@ impl Engine<'_, '_> {
         if !d.body.is_empty() {
             return None;
         }
-        d.add.iter().copied().find(|a| self.try_add(n, &[*a]) == Some(1) && !self.visible(n, *a))
+        d.add.iter().copied().find(|a| !self.observed(n, *a) && self.try_add(n, &[*a]) == Some(1))
     }
 
     /// Two successors are counted as different, and the rule's head is missing.

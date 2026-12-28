@@ -72,6 +72,10 @@ pub struct Tables<'p> {
     /// Atoms counted at a neighbour.
     pub counted: Vec<bool>,
     pub edge_counts: Vec<bool>,
+    /// Atoms whose truth can matter beyond the clauses at their own element:
+    /// classes (they are reported), counted atoms, bodies of disjunctions, and
+    /// what a successor is told. They are never read as true without being stored.
+    pub observed: Vec<bool>,
 }
 
 fn invert(m: &Map) -> Map {
@@ -107,6 +111,7 @@ impl<'p> Tables<'p> {
             decides: vec![false; m],
             counted: vec![false; m],
             edge_counts: Vec::new(),
+            observed: p.class.iter().copied().chain([true]).collect(),
         };
         for (a, b) in &p.unary {
             t.implied[*a as usize].push(*b);
@@ -172,6 +177,12 @@ impl<'p> Tables<'p> {
             if l.d != NONE {
                 t.counted[l.d as usize] = true;
             }
+        }
+        for d in &p.disj {
+            d.body.iter().for_each(|a| t.observed[*a as usize] = true);
+        }
+        for a in 0..m {
+            t.observed[a] |= t.counted[a] || t.down_atoms.has(a as u32);
         }
         t.edge_counts = t
             .edge

@@ -76,6 +76,7 @@ valid, and the kept facts are finite derivations by induction on their order.
 - Relevance: a context whose label, successors and successors' labels did not change since a complete check in the parent state is not checked again. The conditions
   (a)-(e) of 6.2 at n mention only: atoms of n that occur in a disjunction or trigger a counting rule (`decides`), atoms at successors that a counting rule counts or
   forbids (`counted`), and the presence of edges it counts (`edge_counts`). A change of one of these marks n (or n's successor) as changed; new contexts are always checked.
+  The shortcut needs that complete check: a context not in use in the parent state was not looked at and is always checked.
   Contexts for which a virtual alternative was used are re-examined if any body atom of a clause with that alternative arrives (also in `decides`).
 
 - The order of successors (largest label first) only changes how often the rule applies.
@@ -107,7 +108,7 @@ or no class at all is satisfiable, the attempt gives no answer.
 6.2 Upper bound by models. Starting from the finished Horn state, open disjunctions are decided by adding one alternative in a context, then the Horn
 rules run on. At the end every context reachable from the root of A is checked:
   (a) no contradiction, nothing pending, all witnesses exist (3b); (b) every disjunction whose body holds has a true alternative; (c) every at-most restriction whose trigger holds has at
-  most max counted neighbours: successors with multiplicity (an at-least-n existential stands for n distinct successors; merged equal existentials add up)
+  most max counted neighbours (D is read as D-, section 3: a neighbour recognised to be in D counts): successors with multiplicity (an at-least-n existential stands for n distinct successors; merged equal existentials add up)
   plus 1 if the edge from the predecessor can count, whether or not the predecessor is in the filler; (d) the same for 'two neighbours in D -> Q or equal';
   When (c) or (d) fails, successors may be shared first (`share_successors`): successors are taken in a fixed order; if all fillers of successor i hold at an earlier successor j
       of the same edge type, the w_j distinct elements kept for j are also elements i asks for, so i needs only w_i minus the sum of such w_j more. Elements kept
@@ -118,7 +119,8 @@ Then the unfolding along the current edges is a model of the whole ontology (com
 universal restriction over them; restricted roles are simple, so counts, disjointness and asymmetry see only direct edges and loops). Its root is in A. Hence A is
 satisfiable, and a class not in the root's label is not a superclass of A.
 A true disjunction without storing anything: for a disjunction without body, an alternative a that has no consequence in this context (no clause fires, no
-existential, nothing is sent to a neighbour, no at-most restriction with trigger a is exceeded) may be read as true. All such atoms of a context are tried
+existential, nothing is sent to a neighbour, no at-most restriction with trigger a is exceeded) may be read as true, unless a is a class (it is
+reported), is counted at a neighbour, or is in the body of a disjunction (`observed`). All such atoms of a context are tried
 together, so clauses with two of them in the body are covered. The atoms are internal, so no class name is affected.
 The choice of alternatives (previous conflicts are avoided) is a heuristic and has no influence on correctness: only checked models count.
 
