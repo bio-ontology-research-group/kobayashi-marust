@@ -7,6 +7,8 @@ use super::nodes::{union, Engine};
 use crate::fxhash::{FxHashMap, FxHashSet};
 
 const MERGES: u32 = 12;
+/// Cost of a name to avoid.
+const UNWANTED: usize = 3_000_000;
 
 /// A choice made in a model run.
 #[derive(Clone, Copy)]
@@ -39,13 +41,17 @@ fn mix(h: u64, x: u64) -> u64 {
 
 impl Engine<'_, '_> {
     /// Local consequences of adding `atoms`: a cost, or `None` for a contradiction.
+    /// Names to avoid only cost more: one model need not be without all of them.
     pub fn try_add(&self, n: u32, atoms: &[u32]) -> Option<usize> {
         let t = self.t;
         let avoid = self.choice.avoid.get(&n);
         let (mut stack, mut seen, mut extra) = (atoms.to_vec(), atoms.to_vec(), 0);
         while let Some(x) = stack.pop() {
-            if x == t.bot || avoid.is_some_and(|v| v.binary_search(&x).is_ok()) {
+            if x == t.bot {
                 return None;
+            }
+            if avoid.is_some_and(|v| v.binary_search(&x).is_ok()) {
+                extra += UNWANTED;
             }
             extra += t.need_of[x as usize].len() * 20;
             let mut add = |y: u32, seen: &mut Vec<u32>| {
@@ -71,6 +77,10 @@ impl Engine<'_, '_> {
             }
         }
         Some(seen.len() + extra)
+    }
+    /// Does `a` lead to a contradiction or a name to avoid?
+    fn unwanted(&self, n: u32, a: u32) -> bool {
+        self.try_add(n, &[a]).is_none_or(|cost| cost >= UNWANTED)
     }
     /// Can `a` at `n` matter to anything but the clauses at `n`?
     fn observed(&self, n: u32, a: u32) -> bool {
@@ -132,7 +142,7 @@ impl Engine<'_, '_> {
     }
     /// The head is unwanted here, and sharing successors makes it unnecessary.
     fn pair_shared(&self, n: u32, g: &Pair) -> bool {
-        self.try_add(n, &[g.add]).is_none()
+        self.unwanted(n, g.add)
             && self.shared_weights(n).is_some_and(|w| {
                 let z = &self.z[n];
                 let counts = |i: &usize| {
@@ -237,7 +247,7 @@ impl Engine<'_, '_> {
                 }
                 // Before accepting an unwanted head: can two of them be one element?
                 let tried = self.choice.merged.get(&n).copied().unwrap_or(0);
-                if tried < MERGES && self.try_add(n, &[g.add]).is_none() {
+                if tried < MERGES && self.unwanted(n, g.add) {
                     self.choice.merged.insert(n, tried + 1);
                     if self.merge_two(n, g.role, g.inv, g.d) {
                         return true;
@@ -478,7 +488,7 @@ impl Engine<'_, '_> {
             }
             let up: Vec<u32> =
                 self.z[m].outs.iter().copied().filter(|y| *y != t.bot && !self.has(n, *y)).collect();
-            if !up.is_empty() && self.try_add(n, &up).is_none() {
+            if !up.is_empty() && self.try_add(n, &up).is_none_or(|cost| cost >= UNWANTED) {
                 continue;
             }
             self.retarget(n, i, key, Some(&tags));

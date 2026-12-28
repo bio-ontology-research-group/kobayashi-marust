@@ -134,7 +134,7 @@ some ai, so it is described by one of them: what all not contradictory ones shar
 The contexts made to test whether two successors can be one element (counting) are treated like alternatives: what is proved in them, up to a contradiction,
 is about any element that has both keys. Sound for any depth; not complete (what all send to the predecessor is sent there, but a conflict between one alternative and the predecessor is not seen), which is why it is only used to prove, never to refute.
 
-6.3a Few classes left. When at most a tenth of the classes is undecided, a new engine is started for these alone (`search.rs::classify`). Each engine works on
+6.3a Few classes left. When few of the classes (one in forty) are undecided, a new engine is started for these alone (`search.rs::classify`). Each engine works on
 the whole ontology and only leaves out contexts not reachable from its classes, so its proofs and its checked models are as good as those of the first one. For a class the proved
 superclasses of all engines are united and the models of all engines intersected; it is closed when both agree. Remembered clashes only guide choices.
 

@@ -48,6 +48,11 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
     }
     timing(|| format!("base labels: {} contexts", base.ctx.len()));
     let mut contexts: Vec<u32> = (0..base.ctx.len() as u32).filter(|c| base.ctx[*c as usize].need == NONE).collect();
+    if let Ok(only) = std::env::var("KM_HORN_CONTEXTS_ROOTS") {
+        // For tests: these classes only (the caller refuses an answer without the others).
+        let only: Vec<&str> = only.split(',').collect();
+        contexts.retain(|c| only.contains(&p.names[base.ctx[*c as usize].root as usize].as_str()));
+    }
     let mut answer: BTreeMap<u32, Option<Vec<u32>>> = BTreeMap::new();
     let (mut known, mut choice) = (BTreeMap::new(), Choices::default());
     loop {
@@ -170,7 +175,7 @@ impl Engine<'_, '_> {
             let (all, dead) = (self.z.len(), s.unsat.len());
             format!("Horn fixpoint for {} classes: {all} contexts, {dead} classes contradictory", classes.len())
         });
-        let few = classes.len() / 10;
+        let few = classes.len() / 40;
         // With few classes a run is cheap, and worth repeating with other choices.
         let time = if s.high.is_empty() { Duration::ZERO } else { start.elapsed() };
         // What the previous phase had reached. If a phase changes nothing, the clashes met
@@ -404,7 +409,7 @@ impl Engine<'_, '_> {
         let begin = Instant::now();
         let mut idle = 0;
         for run in 0..runs {
-            if s.open.len() <= few || (idle >= if phase > 0 { 2 } else { 1 } && begin.elapsed() >= time) {
+            if s.open.len() <= few || (idle >= if phase > 0 { 2 } else { 1 } && (phase == 0 || begin.elapsed() >= time)) {
                 break;
             }
             self.check_limits();
@@ -582,12 +587,28 @@ impl Engine<'_, '_> {
         let list = |v: &mut dyn Iterator<Item = u32>| v.map(name).collect::<Vec<_>>().join(" ");
         let mut text = format!("    {}: ", name(self.base.ctx[self.z[n].base as usize].root));
         if self.z[n].dead {
-            return text + "contradictory in this run";
+            text += "contradictory in this run; choices blamed:";
+            for b in self.trace.blamed.iter().filter(|b| **b != 0) {
+                let (need, q, a) = self.choice.made[*b as usize - 1].kind;
+                let at = self.t.need.get(need as usize).map_or("a class".into(), |k| list(&mut k.fills.iter().copied()));
+                let of = self.t.p.disj.get(q as usize).map_or(String::new(), |d| list(&mut d.add.iter().copied()));
+                text += &format!(" {} of [{of}] at [{at}] ({b});", name(a));
+            }
+            return text;
         }
         let names = self.names(n);
         text += &format!("extra [{}]", list(&mut names.iter().copied().filter(|a| s.low[&n].binary_search(a).is_err())));
         if let Some(high) = s.high.get(&n) {
             text += &format!(", extra in all runs [{}]", list(&mut high.iter().copied().filter(|a| s.low[&n].binary_search(a).is_err())));
+        }
+        for g in self.t.p.pairs.iter().filter(|g| self.has(n, g.add) || self.has(n, g.sat)) {
+            let z = &self.z[n];
+            let neighbours = (0..z.ks.len()).filter(|i| self.t.edge_of(z.ks[*i]).to_child(g.role, g.inv));
+            let show = neighbours.map(|i| {
+                let k = &self.t.need[z.ks[i] as usize];
+                format!("{}x{}{}", list(&mut k.fills.iter().copied()), self.share(n, i), if self.has(z.tg[i], g.d) { "*" } else { "" })
+            });
+            text += &format!("; two in {} give {}: {}", name(g.d), name(g.add), show.collect::<Vec<_>>().join(", "));
         }
         let (_, below) = self.reachable(&BTreeSet::from([n]));
         for c in below.iter().filter(|c| failed.binary_search(c).is_ok()).take(3) {
