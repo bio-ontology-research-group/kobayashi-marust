@@ -115,7 +115,7 @@ rules run on. At the end every context reachable from the root of A is checked:
   (a) no contradiction, nothing pending, all witnesses exist (3b); (b) every disjunction whose body holds has a true alternative; (c) every at-most restriction whose trigger holds has at
   most max counted neighbours (D is read as D-, section 3: a neighbour recognised to be in D counts): successors with multiplicity (an at-least-n existential stands for n distinct successors; merged equal existentials add up)
   plus 1 if the edge from the predecessor can count, whether or not the predecessor is in the filler; (d) the same for 'two neighbours in D -> Q or equal';
-  When (c) or (d) fails, successors may be shared first (`share_successors`): successors are taken in a fixed order; if all fillers of successor i hold at an earlier successor j
+  When (c) fails, and always before a rule of kind (d) is applied (also when Q is a name the run tries to avoid), successors may be shared first (`share_successors`): successors are taken in a fixed order; if all fillers of successor i hold at an earlier successor j
       whose edge has at least the roles of the edge of i, the w_j distinct elements kept for j are also elements i asks for, so i needs only w_i minus the sum of such w_j more. Elements kept
       for different j are distinct, so the sum counts distinct elements. The order is free (the largest label first is a heuristic). Taking elements away violates no clause except existentials, and those are served by j; section 3b is checked again
       without the removed ones;
