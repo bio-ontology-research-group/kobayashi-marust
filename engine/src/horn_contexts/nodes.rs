@@ -249,6 +249,15 @@ impl<'t, 'p> Engine<'t, 'p> {
         true
     }
 
+    /// Sends a proved fact about every predecessor to them on the next `run`.
+    pub fn send_up(&mut self, n: u32, a: u32) -> bool {
+        let new = !self.base.ctx[self.z[n].base as usize].image.has(a) && self.z[n].out_set.insert(a);
+        if new {
+            self.z[n].outs.push(a);
+        }
+        new
+    }
+
     fn fresh(&mut self, base: u32, key: u32, tags: Option<&KeyTags>) -> u32 {
         let id = self.z.push(Node { base, key, ..Node::default() });
         if self.trace.on {

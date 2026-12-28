@@ -4,7 +4,7 @@
 
 use super::clauses::{AtMost, Disj, Pair, NONE};
 use super::nodes::{union, Engine};
-use crate::fxhash::FxHashMap;
+use crate::fxhash::{FxHashMap, FxHashSet};
 
 const MERGES: u32 = 12;
 
@@ -27,7 +27,9 @@ pub struct Choices {
     pub clashes_by_type: FxHashMap<(u32, u32, u32), u32>,
     /// How often successors were merged at a context to keep a pair rule from firing.
     pub merged: FxHashMap<u32, u32>,
-    cached: Option<(u32, u64)>,
+    /// Contexts made to see if two successors of a context can be one element.
+    pub common: FxHashMap<u32, FxHashSet<u32>>,
+    pub cached: Option<(u32, u64)>,
 }
 
 fn mix(h: u64, x: u64) -> u64 {
@@ -331,6 +333,7 @@ impl Engine<'_, '_> {
                 if self.z[c].refs == 0 {
                     self.z[c].refs = 1;
                 }
+                self.choice.common.entry(n).or_default().insert(c);
                 if self.z[c].dead {
                     apart[x] |= 1 << y;
                     apart[y] |= 1 << x;
@@ -405,7 +408,7 @@ impl Engine<'_, '_> {
     /// clashes with the predecessor is passed over (docs section 6.3d).
     pub fn look_ahead(&mut self, roots: &[u32], most_nodes: usize) {
         let t = self.t;
-        let mut seen = crate::fxhash::FxHashSet::default();
+        let mut seen = FxHashSet::default();
         let mut queue: std::collections::VecDeque<u32> = roots.iter().copied().collect();
         while let Some(n) = queue.pop_front() {
             if self.z.len() > most_nodes || self.stop.is_some() {

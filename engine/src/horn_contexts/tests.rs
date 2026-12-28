@@ -130,3 +130,25 @@ fn unsupported_clauses_are_refused() {
     }
     assert!(answer("Z x ->").is_err());
 }
+
+/// One class needs a case distinction; the many others are answered before a new
+/// engine takes over the rest, and their rows must be there all the same.
+#[test]
+fn classes_left_over_are_finished_alone() {
+    let mut text = String::from(
+        "A x -> r x f0(x)
+         A x -> B f0(x)
+         B x -> C x | D x
+         C x -> G x
+         D x -> H x
+         r x y & G y -> K x
+         r x y & H y -> K x",
+    );
+    for i in 0..30 {
+        text += &format!("\nE{i} x -> F{i} x");
+    }
+    let rows = answer(&text).unwrap();
+    assert_eq!(rows.len(), 7 + 60, "{rows:?}");
+    assert!(rows.iter().any(|r| r.starts_with("A:") && r.contains('K')), "{rows:?}");
+    assert!(rows.contains(&"E7: F7".to_string()), "{rows:?}");
+}

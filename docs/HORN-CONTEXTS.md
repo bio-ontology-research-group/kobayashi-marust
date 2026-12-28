@@ -131,7 +131,12 @@ The choice of alternatives (previous conflicts are avoided) is a heuristic and h
 
 6.3 Case distinction. For a context n=(f,G) with an open disjunction a1|..|ak, the contexts (f,G+ai) are saturated. Every element described by n has all of G and
 some ai, so it is described by one of them: what all not contradictory ones share holds in n; if all are contradictory, n is. Nesting is allowed for the same reason.
-Sound for any depth; not complete (a conflict that only appears at the predecessor is not seen), which is why it is only used to prove, never to refute.
+The contexts made to test whether two successors can be one element (counting) are treated like alternatives: what is proved in them, up to a contradiction,
+is about any element that has both keys. Sound for any depth; not complete (what all send to the predecessor is sent there, but a conflict between one alternative and the predecessor is not seen), which is why it is only used to prove, never to refute.
+
+6.3a Few classes left. When at most a tenth of the classes is undecided, a new engine is started for these alone (`search.rs::classify`). Each engine works on
+the whole ontology and only leaves out contexts not reachable from its classes, so its proofs and its checked models are as good as those of the first one. For a class the proved
+superclasses of all engines are united and the models of all engines intersected; it is closed when both agree. Remembered clashes only guide choices.
 
 6.3b Counting (`choose.rs::certain`). An existential k carries certain(k), a number of successors that are CERTAINLY pairwise different: certain=n only if the
 input has the n existentials of Q with the same role and filler and all n(n-1)/2 clauses Q(x) & f_i(x)=f_j(x) -> false; otherwise 1. When simplification makes two

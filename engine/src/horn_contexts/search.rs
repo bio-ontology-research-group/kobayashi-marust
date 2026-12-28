@@ -4,21 +4,24 @@
 
 use super::base::Base;
 use super::clauses::{Program, NONE};
-use super::nodes::{Engine, Node};
+use super::choose::Choices;
+use super::nodes::{union, Engine, Node};
 use super::tables::Tables;
 use super::{timing, Limits, Refusal};
 use crate::fxhash::{FxHashMap, FxHashSet};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::time::{Duration, Instant};
 
 /// Result for one class: `None` if unsatisfiable, else its named superclasses.
 pub type Answer = Vec<(u32, Option<Vec<u32>>)>;
 
 const PHASES: usize = 8;
-const RUNS: usize = 7;
+const RUNS: usize = 60;
 /// Most alternatives opened in one phase, and contexts one look-ahead may add.
 const MOST_ALTERNATIVES: usize = 400_000;
 const MOST_NEW_NODES: usize = 1_500_000;
 
+#[derive(Default)]
 struct State {
     /// Contexts of the classes still undecided, with the superclasses proved so far.
     open: BTreeSet<u32>,
@@ -44,62 +47,42 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
         }
     }
     timing(|| format!("base labels: {} contexts", base.ctx.len()));
-    let mut e = Engine::new(&t, base, limits);
-    let class_contexts: Vec<u32> = (0..e.base.ctx.len() as u32).filter(|c| e.base.ctx[*c as usize].need == NONE).collect();
-    let mut s = State { open: BTreeSet::new(), low: BTreeMap::new(), high: BTreeMap::new(), unsat: BTreeSet::new() };
-    for c in class_contexts {
-        let n = e.root(c);
-        if !e.z[n].dead {
-            e.run(n);
-        }
-        s.open.insert(n);
-    }
-    let roots: Vec<u32> = s.open.iter().copied().collect();
-    e.settle()?;
-    s.update(&e);
-    timing(|| format!("Horn fixpoint: {} contexts, {} classes contradictory", e.z.len(), s.unsat.len()));
-    // What the previous phase had reached. If a phase changes nothing, the clashes met
-    // so far do not name the disjunctions that matter, and the next one takes all.
-    let mut reached = None;
-    for phase in 0..PHASES {
-        if s.open.is_empty() {
-            break;
-        }
-        let now = Some((s.open.len(), s.proved()));
-        let all = std::mem::replace(&mut reached, now) == now;
-        // While deeper case distinctions prove more, the dear look-ahead runs wait:
-        // most classes they would work on are contradictory one level further down.
-        let mut deepen = false;
-        if phase > 0 {
-            let before = s.proved();
-            e.case_distinctions(&s, phase as u32, all)?;
-            s.update(&e);
-            deepen = s.proved() > before && phase + 1 < PHASES;
-            timing(|| format!("case distinctions of depth {phase}: {} classes open", s.open.len()));
-            if s.open.is_empty() {
-                break;
+    let mut contexts: Vec<u32> = (0..base.ctx.len() as u32).filter(|c| base.ctx[*c as usize].need == NONE).collect();
+    let mut answer: BTreeMap<u32, Option<Vec<u32>>> = BTreeMap::new();
+    let (mut known, mut choice) = (BTreeMap::new(), Choices::default());
+    loop {
+        let mut e = Engine::new(&t, base, limits.clone());
+        e.choice = choice;
+        let mut s = State::default();
+        e.work_on(&mut s, &contexts, known)?;
+        // Everything about the classes that are left, by the context of the class.
+        let class = |n: u32| e.z[n].base;
+        let name = |n: u32| e.base.ctx[class(n) as usize].root;
+        answer.extend(s.unsat.iter().map(|n| (name(*n), None)));
+        let left: Vec<u32> = s.open.iter().map(|n| class(*n)).collect();
+        known = BTreeMap::new();
+        for (n, low) in std::mem::take(&mut s.low) {
+            if s.open.contains(&n) {
+                known.insert(class(n), (low, s.high.remove(&n)));
+            } else if !s.unsat.contains(&n) {
+                answer.insert(name(n), Some(low));
             }
-        } else {
-            for _ in 0..2 {
-                let (used, nodes) = e.reachable(&s.open);
-                let pairs = e.without_witness(&nodes, &used);
-                if pairs.is_empty() {
-                    break;
-                }
-                e.give_successors(&pairs, &nodes, false);
-                e.settle()?;
-            }
-            s.update(&e);
         }
-        e.model_runs(&mut s, phase, if deepen { 1 } else { RUNS })?;
-        timing(|| format!("model runs of phase {phase}: {} classes open", s.open.len()));
+        if left.is_empty() {
+            return Ok(answer.into_iter().collect());
+        }
+        if left.len() >= contexts.len() {
+            return Err(format!("{} classes are not decided", left.len()));
+        }
+        // Few are left: go on with these alone, on a much smaller set of contexts.
+        contexts = left;
+        choice = Choices { clashes: e.choice.clashes, clashes_by_type: e.choice.clashes_by_type, ..Choices::default() };
+        base = e.base;
     }
-    if !s.open.is_empty() {
-        return Err(format!("{} classes are not decided", s.open.len()));
-    }
-    let name = |n: u32| e.base.ctx[e.z[n].base as usize].root;
-    Ok(roots.iter().map(|n| (name(*n), if s.unsat.contains(n) { None } else { s.low.remove(n) })).collect())
 }
+
+/// Proved superclasses of an undecided class, and those in all models so far.
+type Known = BTreeMap<u32, (Vec<u32>, Option<Vec<u32>>)>;
 
 impl State {
     fn proved(&self) -> usize {
@@ -113,7 +96,8 @@ impl State {
                 self.open.remove(&n);
                 continue;
             }
-            let names = e.names(n);
+            // What an earlier engine proved stays proved.
+            let names = union(&e.names(n), self.low.get(&n).map_or(&[], |v| v));
             if self.high.get(&n) == Some(&names) {
                 self.open.remove(&n);
             }
@@ -163,6 +147,67 @@ impl Report {
 }
 
 impl Engine<'_, '_> {
+    /// Decides the classes with these contexts, until few or none are left or
+    /// nothing helps.
+    fn work_on(&mut self, s: &mut State, classes: &[u32], mut known: Known) -> Result<(), Refusal> {
+        let start = Instant::now();
+        for c in classes {
+            let n = self.root(*c);
+            if !self.z[n].dead {
+                self.run(n);
+            }
+            s.open.insert(n);
+            if let Some((low, high)) = known.remove(c) {
+                s.low.insert(n, low);
+                if let Some(high) = high {
+                    s.high.insert(n, high);
+                }
+            }
+        }
+        self.settle()?;
+        s.update(self);
+        timing(|| {
+            let (all, dead) = (self.z.len(), s.unsat.len());
+            format!("Horn fixpoint for {} classes: {all} contexts, {dead} classes contradictory", classes.len())
+        });
+        let few = classes.len() / 10;
+        // With few classes a run is cheap, and worth repeating with other choices.
+        let time = if s.high.is_empty() { Duration::ZERO } else { start.elapsed() };
+        // What the previous phase had reached. If a phase changes nothing, the clashes met
+        // so far do not name the disjunctions that matter, and the next one takes all.
+        let (mut reached, mut same) = (None, 0);
+        for phase in 0..PHASES {
+            let now = Some((s.open.len(), s.proved()));
+            same = if std::mem::replace(&mut reached, now) == now { same + 1 } else { 0 };
+            if s.open.len() <= few || same == 4 {
+                break;
+            }
+            // While deeper case distinctions prove more, the dear look-ahead runs wait:
+            // most classes they would work on are contradictory one level further down.
+            let mut deepen = false;
+            if phase > 0 {
+                let before = s.proved();
+                self.case_distinctions(s, phase as u32, same > 0)?;
+                s.update(self);
+                deepen = s.proved() > before && phase + 1 < PHASES;
+                timing(|| format!("case distinctions of depth {phase}: {} classes open", s.open.len()));
+            } else {
+                for _ in 0..2 {
+                    let (used, nodes) = self.reachable(&s.open);
+                    let pairs = self.without_witness(&nodes, &used);
+                    if pairs.is_empty() {
+                        break;
+                    }
+                    self.give_successors(&pairs, &nodes, false);
+                    self.settle()?;
+                }
+                s.update(self);
+            }
+            self.model_runs(s, phase, if deepen { 1 } else { RUNS }, few, time)?;
+            timing(|| format!("model runs of phase {phase}: {} classes open", s.open.len()));
+        }
+        Ok(())
+    }
     /// Runs everything scheduled, or reports the limit that was hit.
     fn settle(&mut self) -> Result<(), Refusal> {
         self.drain();
@@ -213,12 +258,17 @@ impl Engine<'_, '_> {
             self.choice.clashes_by_type.keys().map(|k| k.1).filter(|q| *q != NONE).collect()
         };
         let mut cases: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+        self.choice.common.clear();
         let mut count = 0;
         for _ in 0..200 {
             let mut changed = false;
             // Contexts within `depth` nested distinctions of an open class.
             let mut below: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
             for ((n, _), v) in &cases {
+                below.entry(*n).or_default().extend(v);
+            }
+            // Two successors are different if a context for both is contradictory.
+            for (n, v) in &self.choice.common {
                 below.entry(*n).or_default().extend(v);
             }
             let mut level = vec![u32::MAX; self.z.len()];
@@ -311,9 +361,20 @@ impl Engine<'_, '_> {
                         .filter(|a| !self.has(*n, *a) && rest.iter().all(|r| self.has(*r, *a)))
                         .collect(),
                 };
+                // What every alternative says about the predecessor holds as well.
+                let sent: Vec<u32> = match live.split_first() {
+                    None => Vec::new(),
+                    Some((c, rest)) => {
+                        let all = |a: &u32| rest.iter().all(|r| self.z[*r].outs.contains(a));
+                        self.z[*c].outs.iter().copied().filter(all).collect()
+                    }
+                };
                 let mut new = false;
                 for a in gained {
                     new |= self.add(*n, a);
+                }
+                for a in sent {
+                    new |= self.send_up(*n, a);
                 }
                 if new {
                     self.sched(*n);
@@ -328,8 +389,9 @@ impl Engine<'_, '_> {
         Ok(())
     }
 
-    /// Repeated model runs, each in a forked copy of the proved state.
-    fn model_runs(&mut self, s: &mut State, phase: usize, runs: usize) -> Result<(), Refusal> {
+    /// Repeated model runs, each in a forked copy of the proved state, until few
+    /// classes are left, or for at least `time` while they gain little.
+    fn model_runs(&mut self, s: &mut State, phase: usize, runs: usize, few: usize, time: Duration) -> Result<(), Refusal> {
         // Contexts to check even if they do not change: those with something to
         // decide already, and all that are not in use now. A choice can bring
         // such a context into use, and nobody has looked at it.
@@ -339,9 +401,10 @@ impl Engine<'_, '_> {
             start[n as usize] =
                 self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
         }
+        let begin = Instant::now();
         let mut idle = 0;
         for run in 0..runs {
-            if s.open.is_empty() || idle >= if phase > 0 { 2 } else { 1 } {
+            if s.open.len() <= few || (idle >= if phase > 0 { 2 } else { 1 } && begin.elapsed() >= time) {
                 break;
             }
             self.check_limits();
