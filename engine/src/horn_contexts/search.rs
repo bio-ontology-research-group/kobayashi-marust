@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 /// Result for one class: `None` if unsatisfiable, else its named superclasses.
 pub type Answer = Vec<(u32, Option<Vec<u32>>)>;
 
-const PHASES: usize = 5;
+const PHASES: usize = 8;
 const RUNS: usize = 7;
 /// Most alternatives opened in one phase, and contexts one look-ahead may add.
 const MOST_ALTERNATIVES: usize = 400_000;
@@ -62,9 +62,14 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
         if s.open.is_empty() {
             break;
         }
+        // While deeper case distinctions prove more, the dear look-ahead runs wait:
+        // most classes they would work on are contradictory one level further down.
+        let mut deepen = false;
         if phase > 0 {
+            let before = s.proved();
             e.case_distinctions(&s, phase as u32)?;
             s.update(&e);
+            deepen = s.proved() > before && phase + 1 < PHASES;
             timing(|| format!("case distinctions of depth {phase}: {} classes open", s.open.len()));
             if s.open.is_empty() {
                 break;
@@ -81,7 +86,7 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
             }
             s.update(&e);
         }
-        e.model_runs(&mut s, phase)?;
+        e.model_runs(&mut s, phase, if deepen { 1 } else { RUNS })?;
         timing(|| format!("model runs of phase {phase}: {} classes open", s.open.len()));
     }
     if !s.open.is_empty() {
@@ -92,6 +97,9 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
 }
 
 impl State {
+    fn proved(&self) -> usize {
+        self.unsat.len() + self.low.values().map(Vec::len).sum::<usize>()
+    }
     /// Reads off what is proved now; closes classes whose bounds agree.
     fn update(&mut self, e: &Engine) {
         for n in self.open.clone() {
@@ -312,7 +320,7 @@ impl Engine<'_, '_> {
     }
 
     /// Repeated model runs, each in a forked copy of the proved state.
-    fn model_runs(&mut self, s: &mut State, phase: usize) -> Result<(), Refusal> {
+    fn model_runs(&mut self, s: &mut State, phase: usize, runs: usize) -> Result<(), Refusal> {
         let (_, nodes) = self.reachable(&s.open);
         // Contexts with something to decide before any choice is made.
         let mut start = vec![false; self.z.len()];
@@ -321,7 +329,7 @@ impl Engine<'_, '_> {
                 self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
         }
         let mut idle = 0;
-        for run in 0..RUNS {
+        for run in 0..runs {
             if s.open.is_empty() || idle >= if phase > 0 { 2 } else { 1 } {
                 break;
             }
@@ -397,7 +405,9 @@ impl Engine<'_, '_> {
             work = self.reachable(&s.open).1;
             work.retain(|n| start.get(*n as usize).copied().unwrap_or(true));
         }
-        let mut no_witness: Vec<u32> = Vec::new();
+        // Contexts lacking a witness, once the check has been made on the final graph.
+        let mut no_witness: Option<Vec<u32>> = None;
+        let mut progress = false;
         let mut last: Vec<u32> = Vec::new();
         let mut merges: FxHashMap<u32, u32> = FxHashMap::default();
         let (mut witness_rounds, mut passes) = (0, 0);
@@ -411,6 +421,7 @@ impl Engine<'_, '_> {
                     chosen.push(n);
                 }
             }
+            progress |= !chosen.is_empty();
             self.trace.next_round();
             if chosen.is_empty() && self.queue.is_empty() {
                 // Nothing pending: look at everything the classes can reach now.
@@ -457,7 +468,7 @@ impl Engine<'_, '_> {
                     let pairs = self.without_witness(&nodes, &used);
                     witness_rounds += 1;
                     if self.give_successors(&pairs, &nodes, witness_rounds >= 3) == 0 {
-                        no_witness = pairs.iter().map(|p| p.0).collect();
+                        no_witness = Some(pairs.iter().map(|p| p.0).collect());
                         break;
                     }
                     self.shares.clear();
@@ -472,9 +483,10 @@ impl Engine<'_, '_> {
                         continue;
                     }
                 }
-                if open == last && self.queue.is_empty() {
+                if open == last && self.queue.is_empty() && !progress {
                     break;
                 }
+                progress = false;
                 last.clone_from(&open);
                 if !open.is_empty() {
                     work = open;
@@ -487,16 +499,20 @@ impl Engine<'_, '_> {
                 work.clone_from(&self.trace.touched);
             }
         }
-        self.report(s, start, &no_witness)
+        self.report(s, start, no_witness)
     }
 
     /// The final check of a model run.
-    fn report(&mut self, s: &State, start: &[bool], no_witness: &[u32]) -> Report {
+    fn report(&mut self, s: &State, start: &[bool], no_witness: Option<Vec<u32>>) -> Report {
         let mut r = Report::default();
         if self.stop.is_some() || !self.queue.is_empty() {
             return r;
         }
-        let (_, nodes) = self.reachable(&s.open);
+        let (used, nodes) = self.reachable(&s.open);
+        // The loop can also end with contexts it cannot decide. The other classes
+        // are reported all the same, so the witnesses are checked in that case too.
+        let no_witness =
+            no_witness.unwrap_or_else(|| self.without_witness(&nodes, &used).iter().map(|p| p.0).collect());
         let mut bad = vec![false; self.z.len()];
         no_witness.iter().for_each(|n| bad[*n as usize] = true);
         for n in &nodes {
