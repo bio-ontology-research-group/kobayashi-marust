@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-28
+
+Three defects of 2.1.3 are repaired; no new features. On the 158 and 43
+real ontologies of the regression sets and on the OBO (201 of 213) and
+BioPortal (1,221 of 1,239) benchmarks every answer is the same as in 2.1.3,
+in the same time (+0.3 % and +0.5 %).
+
 ### Fixed
 
 - **An unsatisfiable class or a subclass relation could be missing** when a
