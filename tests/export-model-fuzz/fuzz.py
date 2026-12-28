@@ -65,6 +65,8 @@ with cf.ThreadPoolExecutor(int(os.environ.get('SLURM_CPUS_PER_TASK', '2'))) as p
             if 'old' + r in o:
                 a, b = o['old' + r], o['new' + r]
                 N['%s: old %s -> new %s' % (r, a[0], b[0])] += 1
+                if a[0] != b[0] and a[0] not in ('UNVERIFIED', 'WRONG', 'CRASH', 'TIMEOUT'):
+                    print('NOTE', seed, mode, r, a[0], '->', b[0], '|', a[1][:150], '|', b[1][:150]); keep = True
                 if a[2] and b[2] and a[2] != b[2]:
                     N['classification differs ' + r] += 1; print('CASE', seed, mode, r, 'CLASSIFICATION-DIFFERS', a[0], b[0]); keep = True
                 if a[2] and not b[2]: N['classification lost ' + r] += 1; print('CASE', seed, mode, r, 'CLASSIFICATION-LOST', b[0], b[1][:200]); keep = True
