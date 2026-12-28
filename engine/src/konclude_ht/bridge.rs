@@ -15363,6 +15363,22 @@ fn reset_classification_probe_env(
     }
 }
 
+/// Whether a retained base's blocking index can belong to the graph in `ctx`:
+/// the graph holds at least the base's nodes and node ids. An index of a
+/// larger graph (a retained leaf) names nodes the graph does not have.
+fn blocking_index_fits_graph(
+    index: &super::completion::u20::BlockingBaseIndex,
+    ctx: &CalculationAlgorithmContextBase,
+) -> bool {
+    index.base_node_count <= ctx.process_context().node_count()
+        && index.base_hi
+            <= ctx
+                .processing_data_box()
+                .individual_process_node_vector()
+                .get_item_max_index()
+                .max(0)
+}
+
 type NativeReplaySnapshot = std::sync::Arc<
     HashMap<Cint64, super::completion::algorithm::NativeNominalBackendReplay>,
 >;
@@ -26982,6 +26998,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 } else {
                     None
                 };
+                if restored.is_some() {
+                    // The graph is the retained base again, so the blocking
+                    // index and the singleton base must be the base's, as in
+                    // the class jobs. `algo` can still carry those of a
+                    // retained leaf (a larger graph): its node ids lie past
+                    // the end of the base's node arena (index out of bounds
+                    // in `ht_nodes_affected_since_base`), or name other nodes.
+                    algo.blocking_base_index = retained_base_blocking_index
+                        .clone()
+                        .filter(|index| blocking_index_fits_graph(index, ctx));
+                    algo.retained_singleton_base = retained_base_singleton_base.clone();
+                }
                 if restored.is_none() {
                     reset_classification_probe_env(
                         algo,
