@@ -97,11 +97,16 @@ such Q (a loop cannot arise otherwise: successors are new elements). Chain words
 instantiated role clauses.
 
 ## 6. Outside Horn (`choose.rs`, `search.rs`)
-Setting: no nominals, no role assertions, no (in)equalities, no universal role, no data axioms. `orchestrate/horn_contexts.rs` refuses every other source.
+Setting: no nominals, no (in)equalities, no universal role, no data axioms. `orchestrate/horn_contexts.rs` refuses every other source.
 Class assertions: each individual a gets a fresh class X_a, and ClassAssertion(C a) becomes X_a < C. The ontology has a model iff the TBox has one in which
 no X_a is empty: the disjoint union of models with an instance of X_a, one per a, is a model of the TBox (nothing in it relates different components), and a is
 read as the instance of X_a. If all X_a are satisfiable the assertions entail no subsumption beyond the TBox: add a counter-model to the union. If one is not,
 or no class at all is satisfiable, the attempt gives no answer.
+Property assertions must form trees when all assertions between two individuals are one undirected edge (a cycle or a loop is refused). From a root down, the edge
+from a to b becomes X_a < ex P_ab.X_b with a fresh P_ab below each asserted property (or its inverse, by direction). An instance of X_root then has a P-successor
+in X_b for each child b, and so on: one element per individual, with every assertion true. So the argument above holds with one model per tree. Conversely, in a
+model of the ontology read X_a as {a} and P_ab as {(a,b)}; and the added classes and properties can be empty, so the TBox entails nothing new about its own names.
+SubObjectPropertyOf(.. owl:topObjectProperty) holds in every model and is dropped.
 
 6.1 Lower bound. Every fact of the Horn part is a consequence (sections 1-5).
 
@@ -111,7 +116,7 @@ rules run on. At the end every context reachable from the root of A is checked:
   most max counted neighbours (D is read as D-, section 3: a neighbour recognised to be in D counts): successors with multiplicity (an at-least-n existential stands for n distinct successors; merged equal existentials add up)
   plus 1 if the edge from the predecessor can count, whether or not the predecessor is in the filler; (d) the same for 'two neighbours in D -> Q or equal';
   When (c) or (d) fails, successors may be shared first (`share_successors`): successors are taken in a fixed order; if all fillers of successor i hold at an earlier successor j
-      of the same edge type, the w_j distinct elements kept for j are also elements i asks for, so i needs only w_i minus the sum of such w_j more. Elements kept
+      whose edge has at least the roles of the edge of i, the w_j distinct elements kept for j are also elements i asks for, so i needs only w_i minus the sum of such w_j more. Elements kept
       for different j are distinct, so the sum counts distinct elements. The order is free (the largest label first is a heuristic). Taking elements away violates no clause except existentials, and those are served by j; section 3b is checked again
       without the removed ones;
   (e) edges with disjoint or asymmetric roles are contradictory; loops are treated in section 5.

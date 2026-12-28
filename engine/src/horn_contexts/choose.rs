@@ -254,7 +254,7 @@ impl Engine<'_, '_> {
 
     /// Successors that can be shared. The most specific ones first; a successor
     /// needs `weight` elements with its fillers, and every element kept for
-    /// another one of the same edge type that has all of them is one.
+    /// another one that has all of them, and at least the same roles, is one.
     pub fn share_successors(&mut self, n: u32) {
         if let Some(w) = self.shared_weights(n) {
             self.shares.insert(n, w);
@@ -275,7 +275,7 @@ impl Engine<'_, '_> {
                 .iter()
                 .filter(|j| {
                     w[**j] > 0
-                        && t.need[z.ks[**j] as usize].edge == need.edge
+                        && t.covers(t.need[z.ks[**j] as usize].edge, need.edge)
                         && !self.z[z.tg[**j]].dead
                         && need.fills.iter().all(|a| self.has(z.tg[**j], *a))
                 })
@@ -354,7 +354,7 @@ impl Engine<'_, '_> {
         }
         clique(0, 0, u32::MAX, want, &size, &apart, &mut 20_000)
     }
-    /// Too many successors at `n`: let two of the same edge type be one element
+    /// Too many successors at `n`: let two be one element, with the roles of the first,
     /// if that is not contradictory.
     pub fn merge_successors(&mut self, n: u32) -> bool {
         let t = self.t;
@@ -379,7 +379,7 @@ impl Engine<'_, '_> {
         for &i in &ix {
             for &j in &ix {
                 let edge = |i: usize| t.need[self.z[n].ks[i] as usize].edge;
-                if i == j || self.share(n, i) < self.share(n, j) || edge(i) != edge(j) {
+                if i == j || self.share(n, i) < self.share(n, j) || !t.covers(edge(i), edge(j)) {
                     continue;
                 }
                 let key = self.both(n, i, j);

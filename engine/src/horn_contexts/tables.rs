@@ -193,6 +193,11 @@ impl<'p> Tables<'p> {
             .collect();
         t
     }
+    /// Does an edge of type `a` have every role that one of type `b` has?
+    pub fn covers(&self, a: u32, b: u32) -> bool {
+        let (x, y) = (&self.edge[a as usize], &self.edge[b as usize]);
+        a == b || y.fw.iter().zip(&x.fw).chain(y.bw.iter().zip(&x.bw)).all(|(y, x)| !y || *x)
+    }
     pub fn edge_of(&self, need: u32) -> &Edge {
         &self.edge[self.need[need as usize].edge as usize]
     }

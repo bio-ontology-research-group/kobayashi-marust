@@ -2,10 +2,16 @@
 //!
 //! The worker decides satisfiability of classes under a TBox. Class assertions
 //! are reduced to that: each individual `a` gets a fresh class `X_a` and each
-//! `ClassAssertion(C a)` becomes `SubClassOf(X_a C)`. Without nominals, role
-//! assertions, (in)equalities and the universal role the ontology has a model
-//! iff every `X_a` is satisfiable: the disjoint union of models with an
-//! instance of each `X_a` is a model of the TBox and names every individual.
+//! `ClassAssertion(C a)` becomes `SubClassOf(X_a C)`. Property assertions must
+//! form trees (seen as undirected, with all assertions between two individuals
+//! as one edge); from the root down each edge becomes `SubClassOf(X_a
+//! ObjectSomeValuesFrom(P X_b))` with a fresh `P` below each asserted property,
+//! or its inverse. Without nominals, (in)equalities and the universal role the
+//! ontology has a model iff every `X_a` is satisfiable: an instance of the class
+//! of a root has instances of the classes of its children, and so on down, which
+//! name the individuals of that tree with all their assertions, and the disjoint
+//! union of such models, one for each tree, is a model of the TBox. Conversely
+//! `X_a` as the individual `a` and `P` as the edge it stands for is a model.
 //! Then the assertions entail no subsumption that the TBox does not, by the same
 //! union with a counter-model. If some `X_a` is not satisfiable KM takes its
 //! ordinary route.
@@ -170,15 +176,8 @@ fn run(mut command: Command) -> Result<(), String> {
 fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), String> {
     let text = crate::frontend::builtin_aliases::canonicalize(text)?;
     let text: &str = &text;
-    for t in tokens(text) {
-        let t = t.trim_start_matches('<').trim_end_matches('>');
-        let outside = t.starts_with(FRESH)
-            || ["topObjectProperty", "bottomObjectProperty"].iter().any(|p| t.ends_with(p))
-            || matches!(t, "ObjectOneOf" | "ObjectHasValue" | "HasKey" | "DLSafeRule")
-            || (t.starts_with("Data") && t.bytes().all(|b| b.is_ascii_alphabetic()) && !matches!(t, "DataProperty" | "Datatype"));
-        if outside {
-            return Err(format!("the source uses {t}"));
-        }
+    if tokens(text).any(|t| t.trim_start_matches('<').starts_with(FRESH)) {
+        return Err("the source uses the names of this module".into());
     }
     let mut p = Parser::new(text);
     let at = |t: Option<&str>| t.map_or(text.len(), |t| t.as_ptr() as usize - text.as_ptr() as usize);
@@ -188,17 +187,45 @@ fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), Stri
     if (p.next_tok(), p.next_tok()) != (Some("Ontology"), Some("(")) {
         return Err("not a functional-syntax ontology".into());
     }
-    let (mut out, mut classes) = (String::with_capacity(text.len()), BTreeMap::new());
+    let mut out = String::with_capacity(text.len());
+    let mut classes: BTreeMap<&str, usize> = BTreeMap::new();
+    // Between two individuals: the asserted properties, and whether each goes from the first to the second.
+    let mut edges: BTreeMap<(usize, usize), BTreeSet<(&str, bool)>> = BTreeMap::new();
     let mut copied = 0;
     while let Some(head) = p.peek().filter(|t| *t != ")") {
         let start = at(Some(head));
+        if matches!(head, "SubObjectPropertyOf" | "Declaration") {
+            if says_nothing(&p.parse()?) {
+                out.push_str(&text[copied..start]);
+                copied = at(p.peek());
+            }
+            continue;
+        }
+        if head == "ObjectPropertyAssertion" {
+            let node = p.parse()?;
+            let args: Vec<&Node> = node_args(&node);
+            let [role, Node::Atom(a), Node::Atom(b)] = args[..] else { return Err("malformed ObjectPropertyAssertion".into()) };
+            let (role, a, b) = match role {
+                Node::Atom(r) => (*r, *a, *b),
+                Node::List("ObjectInverseOf", r) => match r[..] {
+                    [Node::Atom(r)] => (r, *b, *a),
+                    _ => return Err("malformed ObjectInverseOf".into()),
+                },
+                _ => return Err("malformed ObjectPropertyAssertion".into()),
+            };
+            let (a, b) = (number(a, &mut classes), number(b, &mut classes));
+            edges.entry((a.min(b), a.max(b))).or_default().insert((role, a < b));
+            out.push_str(&text[copied..start]);
+            copied = at(p.peek());
+            continue;
+        }
         if head != "ClassAssertion" {
             p.skip_node()?;
             let known = head.starts_with('<') || head.contains(':') || matches!(
                 head,
-                "Import" | "Annotation" | "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf"
+                "Import" | "Annotation" | "AnnotationAssertion" | "SubAnnotationPropertyOf"
                     | "AnnotationPropertyDomain" | "AnnotationPropertyRange" | "SubClassOf" | "EquivalentClasses"
-                    | "DisjointClasses" | "DisjointUnion" | "SubObjectPropertyOf" | "EquivalentObjectProperties"
+                    | "DisjointClasses" | "DisjointUnion" | "EquivalentObjectProperties"
                     | "DisjointObjectProperties" | "InverseObjectProperties" | "ObjectPropertyDomain"
                     | "ObjectPropertyRange" | "FunctionalObjectProperty" | "InverseFunctionalObjectProperty"
                     | "ReflexiveObjectProperty" | "IrreflexiveObjectProperty" | "SymmetricObjectProperty"
@@ -209,13 +236,12 @@ fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), Stri
             }
             continue;
         }
-        let Node::List(_, args) = p.parse()? else { return Err("malformed ClassAssertion".into()) };
-        let args: Vec<&Node> = args.iter().filter(|a| a.head() != Some("Annotation")).collect();
+        let node = p.parse()?;
+        let args: Vec<&Node> = node_args(&node);
         let [class, Node::Atom(individual)] = args[..] else { return Err("malformed ClassAssertion".into()) };
-        let next = classes.len();
-        let fresh = classes.entry(individual.to_string()).or_insert_with(|| format!("{FRESH}{next}"));
+        let individual = number(individual, &mut classes);
         out.push_str(&text[copied..start]);
-        write!(out, "SubClassOf(<{fresh}> ").unwrap();
+        write!(out, "SubClassOf(<{FRESH}{individual}> ").unwrap();
         print(class, &mut out);
         out.push_str(")\n");
         copied = at(p.peek());
@@ -225,12 +251,89 @@ fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), Stri
         return Err("text after the ontology".into());
     }
     out.push_str(&text[copied..end]);
-    let classes: BTreeSet<String> = classes.into_values().collect();
+    out.push('\n');
+    assertion_trees(classes.len(), &edges, &mut out)?;
+    let classes: BTreeSet<String> = classes.into_values().map(|i| format!("{FRESH}{i}")).collect();
     for c in &classes {
         write!(out, "\nDeclaration(Class(<{c}>))").unwrap();
     }
     out.push_str("\n)\n");
+    covered(&out)?;
     Ok((out, classes))
+}
+/// The number of an individual.
+fn number<'a>(name: &'a str, classes: &mut BTreeMap<&'a str, usize>) -> usize {
+    let next = classes.len();
+    *classes.entry(name).or_insert(next)
+}
+fn node_args<'n, 'a>(axiom: &'n Node<'a>) -> Vec<&'n Node<'a>> {
+    match axiom {
+        Node::List(_, args) => args.iter().filter(|a| a.head() != Some("Annotation")).collect(),
+        Node::Atom(_) => Vec::new(),
+    }
+}
+/// Writes the asserted edges as existentials from the root of each tree down.
+fn assertion_trees(
+    individuals: usize,
+    edges: &BTreeMap<(usize, usize), BTreeSet<(&str, bool)>>,
+    out: &mut String,
+) -> Result<(), String> {
+    let mut next: Vec<Vec<usize>> = vec![Vec::new(); individuals];
+    for (a, b) in edges.keys() {
+        next[*a].push(*b);
+        next[*b].push(*a);
+    }
+    let mut seen = vec![false; individuals];
+    let mut property = 0;
+    for root in 0..individuals {
+        if std::mem::replace(&mut seen[root], true) {
+            continue;
+        }
+        let mut stack = vec![(root, root)];
+        while let Some((a, from)) = stack.pop() {
+            for &b in next[a].iter().filter(|b| **b != from || from == a) {
+                if std::mem::replace(&mut seen[b], true) {
+                    return Err("the property assertions have a cycle".into());
+                }
+                write!(out, "SubClassOf(<{FRESH}{a}> ObjectSomeValuesFrom(<{FRESH}property:{property}> <{FRESH}{b}>))\n").unwrap();
+                write!(out, "Declaration(ObjectProperty(<{FRESH}property:{property}>))\n").unwrap();
+                for (role, up) in &edges[&(a.min(b), a.max(b))] {
+                    let role = if *up == (a < b) { role.to_string() } else { format!("ObjectInverseOf({role})") };
+                    write!(out, "SubObjectPropertyOf(<{FRESH}property:{property}> {role})\n").unwrap();
+                }
+                property += 1;
+                stack.push((b, a));
+            }
+        }
+    }
+    Ok(())
+}
+/// `Err` if `text` uses something that relates arbitrary elements or data.
+fn covered(text: &str) -> Result<(), String> {
+    for t in tokens(text) {
+        let t = t.trim_start_matches('<').trim_end_matches('>');
+        let outside = ["topObjectProperty", "bottomObjectProperty"].iter().any(|p| t.ends_with(p))
+            || matches!(t, "ObjectOneOf" | "ObjectHasValue" | "HasKey" | "DLSafeRule")
+            || (t.starts_with("Data") && t.bytes().all(|b| b.is_ascii_alphabetic()) && !matches!(t, "DataProperty" | "Datatype"));
+        if outside {
+            return Err(format!("the source uses {t}"));
+        }
+    }
+    Ok(())
+}
+/// `SubObjectPropertyOf(.. owl:topObjectProperty)` and the declaration of that
+/// property say nothing.
+fn says_nothing(axiom: &Node) -> bool {
+    let top = |n: Option<&Node>| {
+        matches!(n, Some(Node::Atom("owl:topObjectProperty" | "<http://www.w3.org/2002/07/owl#topObjectProperty>")))
+    };
+    match axiom {
+        Node::List("SubObjectPropertyOf", args) => top(args.last()),
+        Node::List("Declaration", args) => {
+            matches!(args.last(), Some(Node::List("ObjectProperty", p)) if top(p.first()))
+        }
+        _ => false,
+    }
 }
 fn print(node: &Node, out: &mut String) {
     match node {
@@ -272,9 +375,33 @@ mod tests {
     }
 
     #[test]
+    fn property_assertions_become_trees() {
+        let text = "Prefix(:=<urn:t:>)\nOntology(<urn:t> SubObjectPropertyOf(:r owl:topObjectProperty)\n\
+            ObjectPropertyAssertion(:r :a :b) ObjectPropertyAssertion(:s :b :a) ObjectPropertyAssertion(:r :a :b)\n\
+            ObjectPropertyAssertion(ObjectInverseOf(:r) :b :c) ClassAssertion(:A :c))";
+        let (out, fresh) = individuals_to_classes(text).unwrap();
+        assert_eq!(fresh.len(), 3);
+        for axiom in [
+            "SubClassOf(<urn:km:horn-contexts:individual:0> ObjectSomeValuesFrom(<urn:km:horn-contexts:individual:property:0> <urn:km:horn-contexts:individual:1>))",
+            "SubObjectPropertyOf(<urn:km:horn-contexts:individual:property:0> :r)",
+            "SubObjectPropertyOf(<urn:km:horn-contexts:individual:property:0> ObjectInverseOf(:s))",
+            "SubClassOf(<urn:km:horn-contexts:individual:1> ObjectSomeValuesFrom(<urn:km:horn-contexts:individual:property:1> <urn:km:horn-contexts:individual:2>))",
+            "SubObjectPropertyOf(<urn:km:horn-contexts:individual:property:1> ObjectInverseOf(:r))",
+            "SubClassOf(<urn:km:horn-contexts:individual:2> :A)",
+        ] {
+            assert!(out.contains(axiom), "{axiom} in {out}");
+        }
+        assert_eq!(out.matches("SubObjectPropertyOf").count(), 3);
+        assert!(!out.contains("PropertyAssertion"));
+    }
+
+    #[test]
     fn sources_outside_the_reduction_are_refused() {
         for axiom in [
-            "ObjectPropertyAssertion(:r :a :b)",
+            "ObjectPropertyAssertion(:r :a :a)",
+            "ObjectPropertyAssertion(:r :a :b) ObjectPropertyAssertion(:r :b :c) ObjectPropertyAssertion(:s :a :c)",
+            "NegativeObjectPropertyAssertion(:r :a :b)",
+            "SubObjectPropertyOf(owl:topObjectProperty :r)",
             "SameIndividual(:a :b)",
             "SubClassOf(:A ObjectOneOf(:a))",
             "SubClassOf(:A ObjectHasValue(:r :a))",
