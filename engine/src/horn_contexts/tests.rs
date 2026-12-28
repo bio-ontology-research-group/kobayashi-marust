@@ -152,3 +152,23 @@ fn classes_left_over_are_finished_alone() {
     assert!(rows.iter().any(|r| r.starts_with("A:") && r.contains('K')), "{rows:?}");
     assert!(rows.contains(&"E7: F7".to_string()), "{rows:?}");
 }
+
+/// A has two r-successors, in B and in C, both below D, and at least two in D
+/// make Q (so E). They can be the same element, also when B with two makes P.
+#[test]
+fn successors_that_can_be_one_are_not_counted_twice() {
+    let text = "A x -> r x f(x)
+        A x -> B f(x)
+        A x -> r x g(x)
+        A x -> C g(x)
+        B x -> D x
+        C x -> D x
+        r x y & r x z & D y & D z -> Q_1 x | = y z
+        Q_1 x -> E x
+        r x y & r x z & B y & B z -> Q_2 x | = y z
+        Q_2 x -> r x h(x)
+        Q_2 x -> D h(x)
+        Q_2 x -> F x";
+    let rows = answer(text).unwrap();
+    assert!(rows.contains(&"A: ".to_string()), "{rows:?}");
+}

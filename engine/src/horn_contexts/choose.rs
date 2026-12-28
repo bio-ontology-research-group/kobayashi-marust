@@ -140,16 +140,17 @@ impl Engine<'_, '_> {
     fn pair_fires(&self, n: u32, g: &Pair) -> bool {
         !self.has(n, g.sat) && self.successors(n, g.role, g.inv, g.d) >= 2
     }
-    /// The head is unwanted here, and sharing successors makes it unnecessary.
+    /// The head is unnecessary because successors can be shared. (It would ask
+    /// for two successors, and so on: a model with less to satisfy is better.)
     fn pair_shared(&self, n: u32, g: &Pair) -> bool {
-        self.unwanted(n, g.add)
-            && self.shared_weights(n).is_some_and(|w| {
-                let z = &self.z[n];
-                let counts = |i: &usize| {
-                    self.t.edge_of(z.ks[*i]).to_child(g.role, g.inv) && self.has(z.tg[*i], g.d)
-                };
-                (0..w.len()).filter(counts).map(|i| w[i]).sum::<u32>() < 2
-            })
+        self.shared_weights(n).is_some_and(|w| {
+            let z = &self.z[n];
+            let need = self.need(n);
+            let parent = need != NONE && self.t.edge_of(need).to_parent(g.role, g.inv);
+            let counts =
+                |i: &usize| self.t.edge_of(z.ks[*i]).to_child(g.role, g.inv) && self.has(z.tg[*i], g.d);
+            (0..w.len()).filter(counts).map(|i| w[i]).sum::<u32>() + (parent as u32) < 2
+        })
     }
 
     fn place(&mut self, n: u32, q: u32, a: u32) -> u64 {
