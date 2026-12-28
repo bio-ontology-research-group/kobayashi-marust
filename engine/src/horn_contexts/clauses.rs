@@ -991,6 +991,9 @@ fn unread_role_paths(w: &Work, rbox: &[Vec<String>]) -> Result<(), Refusal> {
     let ids: FxHashMap<&str, u32> = w.role_names.iter().enumerate().map(|(i, s)| (s.as_str(), i as u32)).collect();
     let n = w.role_names.len();
     let mut transitive = vec![false; n];
+    // Only the transitive roles: for a proper chain the frontend builds a two-way automaton (measured, not proved:
+    // variants v18-v20, v40-v56 of the review and its role-closure family). A chain clause in the clause list
+    // itself is taken as one of these.
     let mut heads: BTreeSet<u32> = w.chain_heads.iter().copied().collect();
     let mut twins: FxHashSet<(u32, u32)> = FxHashSet::default();
     for rec in rbox {
@@ -1006,8 +1009,8 @@ fn unread_role_paths(w: &Work, rbox: &[Vec<String>]) -> Result<(), Refusal> {
                 if let Some(r) = id(rec.len() - 1) {
                     if rec.len() == 4 && rec[1] == rec[3] && rec[2] == rec[3] {
                         transitive[r as usize] = true;
+                        heads.insert(r);
                     }
-                    heads.insert(r);
                 }
             }
             Some("inverse") => {
@@ -1063,7 +1066,7 @@ fn unread_role_paths(w: &Work, rbox: &[Vec<String>]) -> Result<(), Refusal> {
         let (all, named) = (reach(false), reach(true));
         if let Some((r, _)) = all.iter().find(|k| read[k.0 as usize] && !named.contains(k)) {
             return Err(format!(
-                "a class reads role {} which contains {} through an inverse: no automaton",
+                "a class reads role {} which contains the transitive role {} through an inverse: no automaton",
                 w.role_names[*r as usize], w.role_names[h as usize]
             ));
         }
