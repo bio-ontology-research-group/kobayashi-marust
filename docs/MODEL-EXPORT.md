@@ -309,6 +309,34 @@ entailed inequalities:
      exact probe classification (`__val_subj__` / `__val_obj__` in
      `residual_extension`). When every edge of `M_0` between named individuals
      is already in `H_0`, `residual_value_targets` is empty and `0` probes run.
+   - **Only a verified structure is a bound.** "Because `M_0` is a verified
+     model" above was not true up to 2.1.3: the check ran on the *rendered*
+     structure (pruned to what class witnesses reach, close to empty in a
+     realization run) while the rows are read from the *consistency graph*
+     (`base_labels`, `base_edges`, `base_blocked`), and a structure with a
+     blocked node or with a data value was read without any check. One
+     consequence was a wrong answer: on three of 20,000 random ontologies the
+     hypertableau extraction puts a literal and an individual on one element
+     (labels `__dt__val__"true"^^xsd:boolean` and `__nom__o0`), a data
+     property edge ends there, the reader takes the individual for a data
+     value, and `--different` printed `DIFFERENT :o0 :o1` without a probe
+     although one element can interpret both
+     (`tests/fixtures/values_bound/data-edge-into-individual-*.ofn`).
+     Now (`model_export::verified_bound`) the structure that is read, the
+     consistency graph itself, is checked against the source before it is
+     used. With blocked nodes it is checked, and read, with every blocked
+     node identified with its blocker. With data property assertions it is
+     checked without its literal elements against the source without those
+     assertions; this decides the object part, and the reader then takes
+     data rows from probes as before. A structure that fails, that cannot be
+     checked (other data constructs, keys, rules, the universal role), or
+     that has an individual on a data cell is not used: every row then comes
+     from the exact probes. `from_exported_model` refuses on its own a
+     structure with an individual on a data cell. `KM_TIMING` prints
+     `realize: structure check=... used=...` for each run.
+     `KM_REALIZE_UNCHECKED_BOUND=1` restores the reading of 2.1.3 (for
+     comparisons only; it is unsound). The cause in the extraction, a literal
+     and an individual on one element, is not repaired.
    - **Reconstructed structures are not models (anonymous excursions).** The
      negative bound above needs `M_0` to be a model of `O`. That holds for the
      `ht-bridge` and `cb-horn` models read from the export, but not when the

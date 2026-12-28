@@ -1,0 +1,13 @@
+Prefix(:=<http://x.org/f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://x.org/f>
+Declaration(Class(:C0))
+Declaration(Class(:C2))
+Declaration(ObjectProperty(:s1))
+Declaration(DataProperty(:p0))
+SubClassOf(:C2 DataMaxCardinality(1 :p0 DataComplementOf(xsd:boolean)))
+SubClassOf(:C0 DataMinCardinality(2 :p0 DataComplementOf(xsd:integer)))
+ClassAssertion(ObjectAllValuesFrom(:s1 :C2) :o0)
+DataPropertyAssertion(:p0 :o1 "true"^^xsd:boolean)
+)

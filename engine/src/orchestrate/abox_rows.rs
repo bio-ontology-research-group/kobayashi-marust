@@ -1579,7 +1579,7 @@ pub(super) fn from_exported_model(
         .collect();
     let mut data_value_elem = vec![false; n_elems];
     for (u, lbl) in labels.iter().enumerate() {
-        if lbl.iter().any(|l| l == crate::frontend::sorts::DATA_SORT) {
+        if lbl.iter().any(|l| l == crate::frontend::sorts::DATA_SORT || l.starts_with("__dt__")) {
             data_value_elem[u] = true;
         }
     }
@@ -1587,6 +1587,21 @@ pub(super) fn from_exported_model(
         if *t < n_elems && data_role_set.contains(r) {
             data_value_elem[*t] = true;
         }
+    }
+    // An element that interprets an individual is an object. A structure in
+    // which a data property edge ends in such an element (or which gives it
+    // the data sort, a datatype or a literal: the hypertableau extraction
+    // does that on the three inputs named below, where the elements are
+    // labelled `__dt__val__"true"^^xsd:boolean` and `__nom__o0` at once) is
+    // not an interpretation at all; reading it made the
+    // individual a data value, and "an object and a data value are different"
+    // then put unentailed rows into DIFFERENT (seeds 2018579, 2009951 and
+    // 2002097 of the v1 fuzz, KM 2.1.3). Decline: the exact probes answer.
+    if (0..n_elems).any(|u| data_value_elem[u] && !elem_inds[u].is_empty()) {
+        if std::env::var_os("KM_TIMING").is_some() {
+            eprintln!("KM_TIMING abox_rows: an individual's element is a data value in the structure; exact probes");
+        }
+        return None;
     }
     for u in 0..n_elems {
         let sort = if data_value_elem[u] {

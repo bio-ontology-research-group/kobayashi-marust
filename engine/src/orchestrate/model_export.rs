@@ -1691,21 +1691,293 @@ pub fn finish_and_write(
     status.map_err(OrchestrateError::OutOfFragment)
 }
 
-/// Whether the model check proves that `raw` (rendered as the export would
-/// be) is not a model of the functional-syntax `source`. `false` when it is a
-/// model or the check cannot decide.
-pub(crate) fn raw_is_proved_non_model(raw: &RawModel, meta: &frontend_run::Meta, source: &str) -> bool {
-    let mut buf = Vec::new();
-    if write_model(&mut buf, raw, meta, &meta.data_roles).is_err() {
-        return false;
+/// The structure `abox_rows::from_exported_model` reads from `raw`, as a
+/// structure of its own: on `ht-bridge` the consistency completion
+/// (`base_labels`, `base_edges`, `base_blocked`) when there is one, else the
+/// primary structure. The two differ: the primary one is pruned to what the
+/// witnesses reach, which is nothing when realization asks for the ABox only,
+/// and it is the primary one that `write_model` renders. So the model check
+/// of `raw` says nothing about the completion the consumer reads; the check
+/// of this view does, and the consumer is given the view.
+fn bound_view(raw: RawModel) -> RawModel {
+    if raw.route != "ht-bridge" || raw.base_labels.is_empty() {
+        return raw;
     }
-    let verdict = super::model_check::check_export(source, &String::from_utf8_lossy(&buf));
-    if let super::model_check::Verdict::NotModel(why) = &verdict {
-        if std::env::var_os("KM_TIMING").is_some() {
-            eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+    let contexts = raw
+        .base_labels
+        .iter()
+        .map(|label| {
+            label
+                .iter()
+                .find(|c| c.starts_with(NOMINAL_PREFIX))
+                .or_else(|| label.first())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .collect();
+    RawModel {
+        route: raw.route,
+        contexts,
+        labels: raw.base_labels,
+        edges: raw.base_edges,
+        blocked: raw.base_blocked,
+        witness_exact: true,
+        witness_exact_by_class: BTreeMap::new(),
+        witnesses: BTreeMap::new(),
+        extra_witnesses: Vec::new(),
+        closure: raw.closure,
+        partial_reason: raw.partial_reason,
+        extra_values: raw.extra_values,
+        base_labels: Vec::new(),
+        base_edges: Vec::new(),
+        base_blocked: Vec::new(),
+        abox_elided: raw.abox_elided,
+    }
+}
+
+/// `source` without its `DataPropertyAssertion` axioms, or `None` when it has
+/// none. A character scan: string literals (with `\` escapes) and `<...>`
+/// IRIs are skipped, so a parenthesis inside them does not end an axiom.
+///
+/// Used by [`verified_bound`]: when the remaining text has no data construct
+/// at all (the model check refuses every other one), the data properties
+/// occur in assertions only, and then every model of the remaining axioms
+/// extends to a model of the source (interpret each data property by its
+/// asserted pairs). So for a consistent source, an object property assertion
+/// or an (in)equality of individuals follows from the source iff it follows
+/// from the remaining axioms, and a model of those is a countermodel for the
+/// source too.
+fn without_data_assertions(source: &str) -> Option<String> {
+    const HEAD: &str = "DataPropertyAssertion(";
+    let bytes = source.as_bytes();
+    let mut out = String::with_capacity(source.len());
+    let (mut i, mut copied, mut removed) = (0usize, 0usize, false);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => {
+                i += 1;
+                while i < bytes.len() && bytes[i] != b'"' {
+                    i += if bytes[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            b'<' => {
+                while i < bytes.len() && bytes[i] != b'>' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            b'D' if source[i..].starts_with(HEAD)
+                && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_' || bytes[i - 1] == b':')) =>
+            {
+                let start = i;
+                let mut depth = 0usize;
+                loop {
+                    if i >= bytes.len() {
+                        return None;
+                    }
+                    match bytes[i] {
+                        b'"' => {
+                            i += 1;
+                            while i < bytes.len() && bytes[i] != b'"' {
+                                i += if bytes[i] == b'\\' { 2 } else { 1 };
+                            }
+                        }
+                        b'<' => {
+                            while i < bytes.len() && bytes[i] != b'>' {
+                                i += 1;
+                            }
+                        }
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                i += 1;
+                out.push_str(source.get(copied..start)?);
+                copied = i.min(bytes.len());
+                removed = true;
+            }
+            _ => i += 1,
         }
     }
-    matches!(verdict, super::model_check::Verdict::NotModel(_))
+    if !removed {
+        return None;
+    }
+    out.push_str(source.get(copied..)?);
+    Some(out)
+}
+
+/// The structure `km classify --values` / `--different` may read as the model
+/// `M_0` of its negative bounds (`abox_rows::from_exported_model`), with a
+/// word for `KM_TIMING` saying why.
+///
+/// Those bounds conclude "not entailed" from `M_0` (an edge that `M_0` lacks,
+/// two individuals `M_0` keeps apart or merges), which is sound only when
+/// `M_0` is a model of the source. So a structure is handed on only when the
+/// model check has accepted exactly what is handed on ([`bound_view`]):
+///
+/// * `model`: the check accepts the structure.
+/// * `folded_model`: the structure has blocked elements, which stand for an
+///   infinite unravelling the check cannot read; the finite structure with
+///   every blocked element identified with its blocker (`fold_blocked`) passes
+///   the check and is handed on in its place.
+/// * `not_model`, `folded_not_model`, `unchecked` (data restrictions, the
+///   universal role, anonymous individuals, other axioms the check does not
+///   read): `None`, and the caller decides every row with the exact probes.
+/// * `elided`: the ABox is not in the structure; the caller rebuilds the
+///   named part from the source and does not read this structure as a model.
+///
+/// Data: the check reads no data values. When data properties occur in
+/// `DataPropertyAssertion` axioms only, the object part of the structure is
+/// checked against the source without those assertions
+/// ([`without_data_assertions`] has the argument); any other data axiom
+/// leaves the structure `unchecked`.
+///
+/// Until 2.1.3 the primary structure was checked while the consistency
+/// completion was read, and only a structure proved not to be a model was
+/// withheld: one the check could not decide (blocked elements, any data
+/// value) was read as a model. `KM_REALIZE_UNCHECKED_BOUND` restores that for
+/// comparisons (`unchecked_trusted`, `old_model`).
+pub(crate) fn verified_bound(
+    raw: RawModel,
+    meta: &frontend_run::Meta,
+    source: &str,
+) -> (Option<RawModel>, &'static str) {
+    use super::model_check::Verdict;
+    if raw.abox_elided {
+        return (Some(raw), "elided");
+    }
+    let timing = std::env::var_os("KM_TIMING").is_some();
+    let render = |raw: &RawModel, values: bool| -> Result<String, String> {
+        let mut buf = Vec::new();
+        write_model(&mut buf, raw, meta, &meta.data_roles)
+            .map_err(|e| format!("the structure cannot be rendered: {e}"))?;
+        let text = String::from_utf8_lossy(&buf).into_owned();
+        if values {
+            return Ok(text);
+        }
+        Ok(text
+            .lines()
+            .filter(|l| !l.starts_with("{\"kind\":\"value\"") && !l.contains("\"kind\":\"value\""))
+            .fold(String::with_capacity(text.len()), |mut acc, l| {
+                acc.push_str(l);
+                acc.push('\n');
+                acc
+            }))
+    };
+    if std::env::var_os("KM_REALIZE_UNCHECKED_BOUND").is_some() {
+        let verdict = match render(&raw, true) {
+            Ok(text) => super::model_check::check_export(source, &text),
+            Err(e) => Verdict::Unchecked(e),
+        };
+        return match verdict {
+            Verdict::NotModel(why) => {
+                if timing {
+                    eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+                }
+                (None, "old_not_model")
+            }
+            Verdict::Model => (Some(raw), "old_model"),
+            Verdict::Unchecked(reason) => {
+                if timing {
+                    eprintln!("KM_TIMING realize: exported structure cannot be checked ({reason})");
+                }
+                (Some(raw), "unchecked_trusted")
+            }
+        };
+    }
+    let reduct = without_data_assertions(source);
+    let check = |raw: &RawModel| -> Verdict {
+        let first = match render(raw, true) {
+            Ok(text) => super::model_check::check_export(source, &text),
+            Err(e) => Verdict::Unchecked(e),
+        };
+        if let (Verdict::Unchecked(_), Some(reduct)) = (&first, &reduct) {
+            return match render(raw, false) {
+                Ok(text) => super::model_check::check_export(reduct, &text),
+                Err(e) => Verdict::Unchecked(e),
+            };
+        }
+        first
+    };
+    let view = bound_view(raw);
+    // Diagnostics: the structure the consumer would read, as an export.
+    if let Some(path) = std::env::var_os("KM_REALIZE_DUMP_BOUND") {
+        if let Ok(mut text) = render(&view, true) {
+            // And as it is, with internal names (data cells, sorts, definers).
+            for (i, label) in view.labels.iter().enumerate() {
+                text.push_str(&serde_json::json!({"kind": "raw_element", "index": i, "labels": label}).to_string());
+                text.push('\n');
+            }
+            for (f, r, t) in &view.edges {
+                text.push_str(&serde_json::json!({"kind": "raw_edge", "from": f, "role": r, "to": t}).to_string());
+                text.push('\n');
+            }
+            for (e, b) in &view.blocked {
+                text.push_str(&serde_json::json!({"kind": "raw_blocked", "element": e, "blocker": b}).to_string());
+                text.push('\n');
+            }
+            let _ = std::fs::write(path, text);
+        }
+    }
+    // An individual on a data cell: no interpretation (the check would skip
+    // the cell and, when no checked axiom names the individual, accept).
+    if view.labels.iter().any(|label| {
+        label.iter().any(|c| c.starts_with(NOMINAL_PREFIX))
+            && label.iter().any(|c| c.starts_with("__dt__") || c == crate::frontend::sorts::DATA_SORT)
+    }) {
+        if timing {
+            eprintln!("KM_TIMING realize: exported structure is not a model (an individual on a data value); exact probes");
+        }
+        return (None, "not_model");
+    }
+    match check(&view) {
+        Verdict::Model => (Some(view), "model"),
+        Verdict::NotModel(why) => {
+            if timing {
+                eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+            }
+            (None, "not_model")
+        }
+        Verdict::Unchecked(reason) => {
+            if timing {
+                eprintln!("KM_TIMING realize: exported structure cannot be checked ({reason})");
+            }
+            if view.blocked.is_empty() {
+                return (None, "unchecked");
+            }
+            match fold_blocked(&view, &meta.rbox) {
+                Ok(folded) => match check(&folded) {
+                    Verdict::Model => (Some(folded), "folded_model"),
+                    Verdict::NotModel(why) => {
+                        if timing {
+                            eprintln!("KM_TIMING realize: folded structure is not a model ({why}); exact probes");
+                        }
+                        (None, "folded_not_model")
+                    }
+                    Verdict::Unchecked(reason) => {
+                        if timing {
+                            eprintln!("KM_TIMING realize: folded structure cannot be checked ({reason})");
+                        }
+                        (None, "unchecked")
+                    }
+                },
+                Err(reason) => {
+                    if timing {
+                        eprintln!("KM_TIMING realize: the structure cannot be folded ({reason})");
+                    }
+                    (None, "unchecked")
+                }
+            }
+        }
+    }
 }
 
 /// Seconds the finite model search may take when an export fails its check

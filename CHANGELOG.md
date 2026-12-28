@@ -23,6 +23,21 @@
   come with `"checked": true`, and files have no `blocked` lines any more.
   The classification is not affected. In all releases (the check exists
   since 1.9.1).
+- **`km classify --different` could print a `DIFFERENT` row that is not
+  entailed.** `--values` and `--different` read the consistency structure of
+  the hypertableau route and take what is absent from it as not entailed,
+  and what it separates by a data value as different. The structure was
+  used without a check whenever it had a blocked node or a data value, and
+  the check that did run looked at another part of the export than the one
+  read. On three of 20,000 random ontologies with data properties the
+  structure has a literal and an individual on one element, and KM printed
+  `DIFFERENT :o0 :o1` for two individuals that one element can interpret
+  (four axioms, `tests/fixtures/values_bound/data-edge-into-individual-1.ofn`;
+  the Protégé plugin uses the same command). Now the structure that is read
+  is checked against the ontology first and used only when it is a model;
+  otherwise every row comes from the exact tests, as with
+  `KM_ABOX_PROBES_ONLY=1`. No missing row was found. In 2.1.3; earlier
+  releases were not tested.
 - **`--export-model` could lose the classification.** After a class test on
   a retained search state, the export's own searches used an index of that
   state on the smaller base state. With `KM_ROUTE=ht_bridge` KM stopped with
