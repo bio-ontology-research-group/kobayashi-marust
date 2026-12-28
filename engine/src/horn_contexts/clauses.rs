@@ -725,7 +725,7 @@ fn convert(cl: &[Clause], names: Vec<String>, funs: usize) -> Result<Work, Refus
 /// `Q(x) -> r(x,x)`: every role clause for a role above r holds with s=t=x.
 fn instantiate_loops(w: &mut Work) -> Result<(), Refusal> {
     let mut new: BTreeSet<Vec<u32>> = BTreeSet::new();
-    for &(q, r) in &w.loops {
+    let closure = |r: u32| {
         let mut above = BTreeSet::from([r]);
         loop {
             let n = above.len();
@@ -735,9 +735,28 @@ fn instantiate_loops(w: &mut Work) -> Result<(), Refusal> {
                 }
             }
             if above.len() == n {
-                break;
+                return above;
             }
         }
+    };
+    // Two loops at one element: roles above the one and above the other hold on the same pair (x,x).
+    // (r2 review, defect D2: the clash of two loops was looked for within one loop clause only.)
+    for (i, &(q1, r1)) in w.loops.iter().enumerate() {
+        let a1 = closure(r1);
+        for &(q2, r2) in &w.loops[i + 1..] {
+            let a2 = closure(r2);
+            let both = |a: &u32, b: &u32| (a1.contains(a) && a2.contains(b)) || (a2.contains(a) && a1.contains(b));
+            if w.disjoint.iter().chain(&w.antisym).any(|(a, b)| both(a, b)) {
+                if q1 == q2 {
+                    new.insert(vec![q1, BOT]);
+                } else {
+                    w.nary.push((vec![q1, q2], BOT));
+                }
+            }
+        }
+    }
+    for &(q, r) in &w.loops {
+        let above = closure(r);
         if w.pairs.iter().map(|p| p.1).chain(w.at_most.iter().map(|m| m.role)).any(|r| above.contains(&r)) {
             return Err("a counted role with Self".into());
         }
@@ -978,10 +997,13 @@ pub fn prepare(clauses: &[JClause], classes: &[String]) -> Result<Program, Refus
     let disj: Vec<Disj> = w
         .disj
         .iter()
-        .map(|(b, h)| Disj { body: b.iter().map(|a| read(*a)).collect(), add: h.clone(), sat: h.iter().map(|a| read(*a)).collect() })
+        // r2 review, defect D1: a disjunct counts as true only by its own atom. Reading the "recognised" side
+        // (`read`) here let a fact sent by a successor that was later redirected or shared away close the
+        // disjunction; with the atom itself the existential is skipped only with a checked witness (witness.rs).
+        .map(|(b, h)| Disj { body: b.iter().map(|a| read(*a)).collect(), add: h.clone(), sat: h.clone() })
         .collect();
     let pairs: Vec<Pair> =
-        w.pairs.iter().map(|&(d, role, inv, add)| Pair { d: read(d), role, inv, add, sat: read(add) }).collect();
+        w.pairs.iter().map(|&(d, role, inv, add)| Pair { d: read(d), role, inv, add, sat: add }).collect();
     let at_most: Vec<AtMost> = w.at_most.iter().map(|m| AtMost { trig: read(m.trig), d: read(m.d), ..m.clone() }).collect();
     let mut keep: Vec<bool> = w.names.iter().map(|n| !internal(n)).collect();
     let used = disj.iter().flat_map(|d| d.body.iter().chain(&d.add).chain(&d.sat));
