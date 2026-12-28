@@ -69,6 +69,8 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
     let source = std::fs::read_to_string(ont).map_err(|e| text(&e))?;
     let (rewritten, fresh) = individuals_to_classes(&source)?;
     drop(source);
+    // The classes to answer for are the declared ones, so none may be undeclared.
+    crate::frontend::conformance::check_declarations(&rewritten)?;
     let file = TempPath::new("-horn-contexts.ofn");
     std::fs::write(file.path(), rewritten).map_err(|e| text(&e))?;
     let _trusted = super::TrustedRewrite::register(file.path());
@@ -95,12 +97,13 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
     if !exact {
         return Err("the clauses do not carry the whole source".into());
     }
-    if let Some(name) = meta.named.iter().find(|n| is_internal(n)) {
+    // Not `meta.named`: it lists the properties too, and a property is no class to answer for.
+    if let Some(name) = meta.declared.iter().find(|n| is_internal(n)) {
         return Err(format!("class name {name} looks like an internal one"));
     }
 
     let (classes, rows) = (TempPath::new("-horn-contexts.classes.json"), TempPath::new("-horn-contexts.rows.json"));
-    let names: BTreeSet<&String> = meta.named.iter().chain(&meta.declared).collect();
+    let names: BTreeSet<&String> = meta.declared.iter().collect();
     std::fs::write(classes.path(), serde_json::to_vec(&names).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let number = |key: &str, default: u64| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
     let usable = engine_run::usable_memory_bytes().map_or(64 << 30, |b| b / 10 * 8);
