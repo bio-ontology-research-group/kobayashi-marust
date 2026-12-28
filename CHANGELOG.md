@@ -4,6 +4,21 @@
 
 ### Fixed
 
+- **An unsatisfiable class or a subclass relation could be missing** when a
+  class expression `∃s.A` on the left of an axiom (also in an equivalence or a
+  disjointness) uses a property `s` that contains a transitive property only
+  through an inverse. Example: `r` transitive, `k ⊑ r`, `r ⊑ u`, `u` inverse
+  of `w`, `w ⊑ s`, `∃s.A ⊑ B`, `A ⊑ ∃k.∃r.∃k.C`, `B` and `C` disjoint: `A` is
+  unsatisfiable and was reported satisfiable. The default route answered such
+  inputs with the consequence-based engine, whose input replaces transitivity
+  by marker clauses for each reader of a property; a reader on the far side of
+  an inverse got none and saw single edges only. It now gets the same
+  automaton markers as readers of properties with chains. The hypertableau
+  route (`--route ht_bridge`) was not affected. All releases since 1.9.0 have
+  the defect (earlier ones were not tried).
+- **The domain of a transitive property could miss a property chain below
+  it.** Example: `t` transitive, `u ⊑ t` (or `u ≡ t`), `p ∘ q ⊑ u`, domain of
+  `t` is `B`: `∃p.∃q.⊤ ⊑ B` was not derived on the default route.
 - **`km classify --export-model` could write a structure that is not a model**
   of the ontology, with `"status": "ok"` and `"checked": false` in its first
   line. The check before writing was skipped for every structure with a
