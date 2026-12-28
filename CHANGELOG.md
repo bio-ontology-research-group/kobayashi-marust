@@ -16,6 +16,9 @@
   automaton markers as readers of properties with chains. The hypertableau
   route (`--route ht_bridge`) was not affected. All releases since 1.9.0 have
   the defect (earlier ones were not tried).
+- **The domain of a transitive property could miss a property chain below
+  it.** Example: `t` transitive, `u ⊑ t` (or `u ≡ t`), `p ∘ q ⊑ u`, domain of
+  `t` is `B`: `∃p.∃q.⊤ ⊑ B` was not derived on the default route.
 
 ## [2.1.3] - 2026-12-27
 

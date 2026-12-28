@@ -109,6 +109,46 @@ const CASES: &[(&str, &str, Expect)] = &[
     ),
 ];
 
+/// The domain of a transitive role that has a chain target below it. The
+/// domain reader of a transitive role was left to the closure encoding of
+/// that role alone, which does not read the chain words of a sub-role:
+/// `∃p.∃q.⊤ ⊑ B` was missed (same releases). These cases do not use the
+/// shared path.
+const DOMAIN_CASES: &[(&str, &str, Expect)] = &[
+    (
+        // p(x,y), q(y,z) give u(x,z), t(x,z): x is in B by the domain.
+        "domain_of_transitive_role_over_chain_of_equivalent_role",
+        "TransitiveObjectProperty(:r) EquivalentObjectProperties(:r :u)\n\
+         SubObjectPropertyOf(ObjectPropertyChain(:p :q) :u) ObjectPropertyDomain(:r :B)\n\
+         SubClassOf(:A ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q :C))) DisjointClasses(:A :B)",
+        Expect::Unsat("A"),
+    ),
+    (
+        "domain_of_transitive_role_over_chain_of_sub_role",
+        "TransitiveObjectProperty(:r) SubObjectPropertyOf(:u :r)\n\
+         SubObjectPropertyOf(ObjectPropertyChain(:p :q) :u) ObjectPropertyDomain(:r :B)\n\
+         SubClassOf(:A ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q :C))) DisjointClasses(:A :B)",
+        Expect::Unsat("A"),
+    ),
+    (
+        // q ≡ p⁻: q(x,y) gives p(y,x), so u(y,y) and y, in C, is in B.
+        "domain_of_transitive_role_over_chain_closing_a_loop",
+        "TransitiveObjectProperty(:r) EquivalentObjectProperties(:r :u)\n\
+         SubObjectPropertyOf(ObjectPropertyChain(:p :q) :u) EquivalentObjectProperties(:q ObjectInverseOf(:p))\n\
+         ObjectPropertyDomain(:r :B) SubClassOf(:A ObjectSomeValuesFrom(:q :C)) DisjointClasses(:C :B)",
+        Expect::Unsat("A"),
+    ),
+    (
+        // Control: the chain target lies above the transitive role, so the
+        // domain of the transitive role says nothing about x.
+        "control_chain_above_the_transitive_role",
+        "TransitiveObjectProperty(:r) SubObjectPropertyOf(:r :u)\n\
+         SubObjectPropertyOf(ObjectPropertyChain(:p :q) :u) ObjectPropertyDomain(:r :B)\n\
+         SubClassOf(:A ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q :C))) DisjointClasses(:A :B)",
+        Expect::Sat("A"),
+    ),
+];
+
 fn write_case(name: &str, shared: &str, axioms: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("closure_consumers_through_inverse");
     std::fs::create_dir_all(&dir).unwrap();
@@ -145,6 +185,11 @@ fn answer(path: &PathBuf, route: &str) -> Option<(Vec<String>, Vec<String>)> {
 #[test]
 fn closure_consumers_through_an_inverse_on_every_route() {
     check(CASES, PATH);
+}
+
+#[test]
+fn domain_of_a_transitive_role_over_a_chain_on_every_route() {
+    check(DOMAIN_CASES, "");
 }
 
 fn check(cases: &[(&str, &str, Expect)], shared: &str) {

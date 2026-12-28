@@ -2100,7 +2100,16 @@ pub fn chain_consumer_automaton_clauses(
                         && (one_level || existing_automaton(p) || transitive_only)
                 }
                 ChainConsumerPass::DomainRange => {
-                    *a == x && gamma_b.is_empty() && !c.head.is_empty() && (one_level || transitive_only)
+                    // `domain_consumer_chain_clauses` reads a direct chain
+                    // over simple roles or the closure of the role itself,
+                    // not the chain words of a non-simple sub-role: a
+                    // transitive role with a chain target below it
+                    // (`Trans(t)`, `t ≡ u`, `a∘b ⊑ u`, `Domain(t D)` missed
+                    // `∃a.∃b.⊤ ⊑ D`) is not covered by it.
+                    *a == x
+                        && gamma_b.is_empty()
+                        && !c.head.is_empty()
+                        && (one_level || (transitive_only && !existing_automaton(p)))
                 }
                 ChainConsumerPass::Abox => false,
             };
