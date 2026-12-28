@@ -317,6 +317,19 @@ DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:Bad Variable(:x))))
     );
 }
 
+/// Both inputs assert a data value. The check before publication reads no
+/// data values, and after release 2.1.3 a structure it cannot check is not written:
+/// the file is one `declined` line with `"checked": false`. Then there is no
+/// structure to look at; when KM learns to check data values, the assertions
+/// on the elements apply again.
+fn export_declined_as_unverifiable(lines: &[serde_json::Value]) -> bool {
+    let declined = lines[0]["status"] == "declined" && lines[0]["checked"] == false;
+    if declined {
+        assert_eq!(lines.len(), 1, "a declined export has no structure: {lines:?}");
+    }
+    declined
+}
+
 #[test]
 fn a16_d2_export_model_never_leaks_ground_assertion_classes() {
     let path = witness("a16_d2_export_model_ground_assertion_leak.ofn");
@@ -331,8 +344,11 @@ fn a16_d2_export_model_never_leaks_ground_assertion_classes() {
             assert_eq!(val["consistent"], true, "{val}");
             let lines = read_export_lines(&export_path);
             let _ = std::fs::remove_file(&export_path);
-            assert_eq!(lines[0]["status"], "ok", "{lines:?}");
             assert_no_synthetic_in_export("a16_d2", &lines);
+            if export_declined_as_unverifiable(&lines) {
+                continue;
+            }
+            assert_eq!(lines[0]["status"], "ok", "{lines:?}");
             let has_a_class = lines.iter().any(|r| {
                 r["kind"] == "element"
                     && r["classes"].as_array().is_some_and(|cs| {
@@ -368,8 +384,11 @@ fn a16_d3_export_model_and_probes_preserve_user_km_invalid_iris() {
             assert_eq!(val["consistent"], true, "{val}");
             let lines = read_export_lines(&export_path);
             let _ = std::fs::remove_file(&export_path);
-            assert_eq!(lines[0]["status"], "ok", "{lines:?}");
             assert_no_synthetic_in_export("a16_d3", &lines);
+            if export_declined_as_unverifiable(&lines) {
+                continue;
+            }
+            assert_eq!(lines[0]["status"], "ok", "{lines:?}");
             let has_user_class = lines.iter().any(|r| {
                 r["kind"] == "element"
                     && r["classes"].as_array().is_some_and(|cs| {

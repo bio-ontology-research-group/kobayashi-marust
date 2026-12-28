@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`km classify --export-model` could write a structure that is not a model**
+  of the ontology, with `"status": "ok"` and `"checked": false` in its first
+  line. The check before writing was skipped for every structure with a
+  blocked node and for every ontology with data properties, and the
+  structures of the hypertableau route are not models by construction (parts
+  of several searches are joined, and classes and edges are added afterwards
+  without a new search). Example: an individual written as a member of C2
+  and of neither F4 nor F2, with `C2 ⊑ F4 ⊔ F2` in the ontology. Now every
+  structure is checked before it is written. A structure with blocked nodes
+  is checked, and written, as the finite structure in which each blocked
+  node is identified with its blocker (`"folded"` in the first line). A
+  structure that fails the check is replaced by a searched finite model or
+  refused, as before. A structure that cannot be checked (data values, keys,
+  rules, the universal role) is no longer written: the file says
+  `"status": "declined"`. This takes the export away from every ontology
+  with a data property assertion, until the check reads data values. So `"status": "ok"` and `"partial"` now always
+  come with `"checked": true`, and files have no `blocked` lines any more.
+  The classification is not affected. In all releases (the check exists
+  since 1.9.1).
+- **`--export-model` could lose the classification.** After a class test on
+  a retained search state, the export's own searches used an index of that
+  state on the smaller base state. With `KM_ROUTE=ht_bridge` KM stopped with
+  "index out of bounds" and printed nothing; on the default route it did not
+  answer within 100 s on an ontology that it classifies in 20 ms without the
+  option. In 2.1.3; 1 % to 2 % of small random ontologies with unions and
+  number restrictions.
+
 ## [2.1.3] - 2026-12-27
 
 A repair release. It corrects wrong answers that random tests against HermiT

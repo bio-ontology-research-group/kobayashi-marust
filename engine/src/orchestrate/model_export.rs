@@ -1651,16 +1651,7 @@ pub fn finish_and_write(
     let (bytes, status) = match resolved {
         Ok(Some((raw, meta))) => {
             let data_roles = meta.data_roles.clone();
-            let mut buf = Vec::new();
-            write_model(&mut buf, &raw, &meta, &data_roles)?;
-            let summary = format!(
-                "model export: route {}{}, {} elements, {} edges",
-                raw.route,
-                if raw.partial_reason.is_some() { " (partial)" } else { "" },
-                raw.contexts.len(),
-                raw.edges.len()
-            );
-            publish_checked(ont, buf, raw.route, summary, search_budget)
+            publish_checked(ont, &raw, &meta, &data_roles, search_budget)
         }
         Ok(None) => {
             let mut buf = Vec::new();
@@ -1761,43 +1752,220 @@ fn refusal(message: String) -> (Vec<u8>, Result<String, String>) {
     (buf, Err(format!("model export refused: {message}")))
 }
 
-/// Check a rendered export against the source before it is published
-/// (`model_check`). A model is published with `"checked": true`; an export
-/// the check cannot decide (data values, rules, blocked nodes) is published
-/// with `"checked": false` and the reason. An export that is not a model is
-/// replaced by a finite model found by search (`finite_cover::search_model`)
-/// with the same class separations, itself checked; when there is none, the
-/// export is refused: the file holds a `declined` header and the caller exits
-/// nonzero. A non-model is never published.
+/// A structure KM has but cannot verify: nothing of it is written. The file
+/// holds a `declined` header with the reason and `"checked": false`; the
+/// caller reports it and exits 0, as for a route without a structure.
+fn unverified(route: &str, reason: &str) -> (Vec<u8>, Result<String, String>) {
+    let message = format!(
+        "the {route} structure cannot be verified against the source ({reason}); only a verified model is written"
+    );
+    let mut buf = Vec::new();
+    let _ = line(
+        &mut buf,
+        serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined",
+            "reason": message, "checked": false, "check_note": reason}),
+    );
+    (buf, Ok(format!("model export declined: {message}")))
+}
+
+/// The finite structure a blocked export stands for when every blocked
+/// element is identified with its blocker: the edges of a blocked element
+/// move to its blocker, the element goes, and the edges are closed under the
+/// RBox again. The unravelling the tableau argues with is infinite and is not
+/// checked; this structure is finite, and it is published only when the model
+/// check accepts it (`publish_checked`). `Err`: no such structure (a blocker
+/// that is not an element, a blocked element that interprets an individual).
+fn fold_blocked(raw: &RawModel, rbox: &[Vec<String>]) -> Result<RawModel, String> {
+    let n = raw.contexts.len();
+    if raw.labels.len() != n
+        || raw.blocked.iter().any(|(e, b)| *e >= n || *b >= n)
+        || raw.edges.iter().any(|(f, _, t)| *f >= n || *t >= n)
+        || raw.witnesses.values().any(|e| *e >= n)
+        || raw.extra_witnesses.iter().any(|(_, e)| *e >= n)
+    {
+        return Err(format!("a reference outside the {n} elements"));
+    }
+    let mut blocker: HashMap<usize, usize> = HashMap::new();
+    for &(e, b) in &raw.blocked {
+        if e == b {
+            return Err(format!("element e{e} is blocked by a node that is not an element"));
+        }
+        if blocker.insert(e, b).is_some_and(|other| other != b) {
+            return Err(format!("element e{e} has two blockers"));
+        }
+    }
+    let mut target: Vec<usize> = (0..n).collect();
+    for &e in blocker.keys() {
+        let (mut cur, mut hops) = (e, 0usize);
+        while let Some(&b) = blocker.get(&cur) {
+            cur = b;
+            hops += 1;
+            if hops > n {
+                return Err(format!("the blockers of e{e} form a cycle"));
+            }
+        }
+        target[e] = cur;
+        if raw.labels[e]
+            .iter()
+            .chain(std::iter::once(&raw.contexts[e]))
+            .any(|c| c.starts_with(NOMINAL_PREFIX))
+        {
+            return Err(format!("the blocked element e{e} interprets an individual"));
+        }
+    }
+    let mut new_index = vec![usize::MAX; n];
+    let mut kept = 0usize;
+    for i in 0..n {
+        if target[i] == i {
+            new_index[i] = kept;
+            kept += 1;
+        }
+    }
+    let map = |i: usize| new_index[target[i]];
+    let mut edge_set: HashSet<(usize, String, usize)> =
+        raw.edges.iter().map(|(f, r, t)| (map(*f), r.clone(), map(*t))).collect();
+    crate::engine::close_edges_under_rbox_rows(rbox, kept, &mut edge_set)?;
+    let mut edges: Vec<(usize, String, usize)> = edge_set.into_iter().collect();
+    edges.sort();
+    // A witness that moves to a blocker with other classes is no longer exact.
+    let same_label = |e: usize| {
+        let (a, b): (BTreeSet<&String>, BTreeSet<&String>) =
+            (raw.labels[e].iter().collect(), raw.labels[target[e]].iter().collect());
+        a == b
+    };
+    let mut witness_exact_by_class = raw.witness_exact_by_class.clone();
+    let mut witness_exact = raw.witness_exact;
+    let mut witnesses = BTreeMap::new();
+    for (class, &e) in &raw.witnesses {
+        if !same_label(e) {
+            witness_exact_by_class.insert(class.clone(), false);
+            witness_exact = false;
+        }
+        witnesses.insert(class.clone(), map(e));
+    }
+    let mut extra_witnesses: Vec<(String, usize)> = Vec::new();
+    for (class, e) in &raw.extra_witnesses {
+        let moved = (class.clone(), map(*e));
+        if witnesses.get(class) != Some(&moved.1) && !extra_witnesses.contains(&moved) {
+            extra_witnesses.push(moved);
+        }
+    }
+    Ok(RawModel {
+        route: raw.route,
+        contexts: (0..n).filter(|&i| target[i] == i).map(|i| raw.contexts[i].clone()).collect(),
+        labels: (0..n).filter(|&i| target[i] == i).map(|i| raw.labels[i].clone()).collect(),
+        edges,
+        blocked: Vec::new(),
+        witness_exact,
+        witness_exact_by_class,
+        witnesses,
+        extra_witnesses,
+        closure: "none: the edges of each role are closed under the RBox (sub-roles, inverses, symmetry, reflexivity, transitivity, and role chains); blocked elements are identified with their blockers",
+        partial_reason: raw.partial_reason.clone(),
+        extra_values: raw.extra_values.clone(),
+        // The base model has its own element numbers; the folded export
+        // carries no auxiliary model.
+        base_labels: Vec::new(),
+        base_edges: Vec::new(),
+        base_blocked: Vec::new(),
+        abox_elided: raw.abox_elided,
+    })
+}
+
+/// Check a structure against the source before it is published
+/// (`model_check`), and write nothing that the check has not accepted.
+///
+/// * A model is published with `"checked": true`.
+/// * A structure with blocked elements stands for an infinite unravelling,
+///   which the check cannot read. Its finite folding (`fold_blocked`) is
+///   checked instead and, when it is a model, published in its place with
+///   `"blocked": 0` and `"folded"`: the number of elements identified.
+/// * A structure that fails the check (as written, or folded) is replaced by
+///   a finite model found by search (`finite_cover::search_model`) with the
+///   same class separations, itself checked; when there is none, the export
+///   is refused: the file holds a `declined` header and the caller exits
+///   nonzero. For a structure with blocked elements the same header is a
+///   decline (exit 0): the infinite model it stands for was not shown wrong.
+/// * A structure the check cannot decide (data values, keys, rules, the
+///   universal role, anonymous individuals, axioms the parser drops) is not
+///   written either: `declined`, with the reason (`unverified`).
+///
+/// So a file with `"status": "ok"` or `"partial"` always has
+/// `"checked": true`. Until 2.1.3 the second and the fourth case were written
+/// as they were with `"checked": false`, and non-models were among them
+/// (`tests/export_model_is_a_model.rs`).
 fn publish_checked(
     ont: &Path,
-    rendered: Vec<u8>,
-    route: &str,
-    summary: String,
+    raw: &RawModel,
+    meta: &frontend_run::Meta,
+    data_roles: &[String],
     search_budget: f64,
 ) -> (Vec<u8>, Result<String, String>) {
     let started = std::time::Instant::now();
+    let route = raw.route;
+    let render = |model: &RawModel| -> Result<String, String> {
+        let mut buf = Vec::new();
+        write_model(&mut buf, model, meta, data_roles).map_err(|e| e.to_string())?;
+        String::from_utf8(buf).map_err(|e| e.to_string())
+    };
+    let export = match render(raw) {
+        Ok(export) => export,
+        Err(e) => return refusal(format!("the {route} structure cannot be written ({e})")),
+    };
+    if export_status(&export) == "declined" {
+        // `write_model` found a reference outside the elements.
+        return (export.into_bytes(), Ok("model export declined: the structure refers to an element outside its elements".to_string()));
+    }
+    let summary = format!(
+        "model export: route {route}{}, {} elements, {} edges",
+        if raw.partial_reason.is_some() { " (partial)" } else { "" },
+        raw.contexts.len(),
+        raw.edges.len()
+    );
     let text = match source_text(ont) {
         Ok(t) => t,
-        Err(e) => {
-            let reason = format!("source not readable for the model check: {e}");
-            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
-            return (out, Ok(format!("{summary}; not checked ({reason})")));
-        }
+        Err(e) => return unverified(route, &format!("source not readable for the model check: {e}")),
     };
-    let export = String::from_utf8_lossy(&rendered).into_owned();
-    let verdict = super::model_check::check_export(&text, &export);
-    let ms = started.elapsed().as_secs_f64() * 1e3;
-    let why = match verdict {
-        super::model_check::Verdict::Model => {
-            let out = amend_header(&rendered, &[("checked", true.into())]);
-            return (out, Ok(format!("{summary}; checked against the source in {ms:.1} ms")));
+    use super::model_check::Verdict;
+    let why = if raw.blocked.is_empty() {
+        match super::model_check::check_export(&text, &export) {
+            Verdict::Model => {
+                let ms = started.elapsed().as_secs_f64() * 1e3;
+                let out = amend_header(export.as_bytes(), &[("checked", true.into())]);
+                return (out, Ok(format!("{summary}; checked against the source in {ms:.1} ms")));
+            }
+            Verdict::Unchecked(reason) => return unverified(route, &reason),
+            Verdict::NotModel(why) => why,
         }
-        super::model_check::Verdict::Unchecked(reason) => {
-            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
-            return (out, Ok(format!("{summary}; not checked ({reason})")));
+    } else {
+        let blocked = raw.blocked.len();
+        let folded = fold_blocked(raw, &meta.rbox).and_then(|folded| {
+            let n = (folded.contexts.len(), folded.edges.len());
+            render(&folded).map(|text| (text, n))
+        });
+        match folded {
+            Err(e) => format!("its {blocked} blocked element(s) cannot be identified with their blockers: {e}"),
+            Ok((folded, (elements, edges))) => match super::model_check::check_export(&text, &folded) {
+                Verdict::Model => {
+                    let ms = started.elapsed().as_secs_f64() * 1e3;
+                    let out = amend_header(
+                        folded.as_bytes(),
+                        &[("checked", true.into()), ("folded", blocked.into())],
+                    );
+                    return (
+                        out,
+                        Ok(format!(
+                            "model export: route {route}{}, {elements} elements, {edges} edges ({blocked} blocked element(s) identified with their blockers); checked against the source in {ms:.1} ms",
+                            if raw.partial_reason.is_some() { " (partial)" } else { "" },
+                        )),
+                    );
+                }
+                Verdict::Unchecked(reason) => return unverified(route, &reason),
+                Verdict::NotModel(why) => {
+                    format!("with its {blocked} blocked element(s) identified with their blockers: {why}")
+                }
+            },
         }
-        super::model_check::Verdict::NotModel(why) => why,
     };
     eprintln!("model export: the {route} structure is not a model ({why}); searching a finite model");
     let separations = match export_separations(&text, &export) {
@@ -1810,7 +1978,18 @@ fn publish_checked(
     };
     let status = export_status(&export);
     let replaced = format!("{route} export failed the model check: {why}");
-    let problem = format!("the {route} export is not a model of the ontology ({why})");
+    // A structure with blocked elements stands for an infinite model. That
+    // its finite folding is not a model does not show that the route was
+    // wrong, so without a searched model this is a decline, not a refusal.
+    let infinite = !raw.blocked.is_empty();
+    let problem = if infinite {
+        format!(
+            "the {route} structure has {} blocked element(s) and stands for an infinite model, which is not written; as a finite structure it is not a model of the ontology ({why})",
+            raw.blocked.len()
+        )
+    } else {
+        format!("the {route} export is not a model of the ontology ({why})")
+    };
     match search_checked(&text, &separations, &status, &replaced, &problem, search_budget) {
         Ok((out, n)) => {
             let ms = started.elapsed().as_secs_f64() * 1e3;
@@ -1820,6 +1999,10 @@ fn publish_checked(
                     "model export: route finite-search (the {route} structure was not a model), {n} elements; checked against the source in {ms:.1} ms"
                 )),
             )
+        }
+        Err(message) if infinite => {
+            let (out, _) = refusal(message.clone());
+            (out, Ok(format!("model export declined: {message}")))
         }
         Err(message) => refusal(message),
     }
@@ -2183,16 +2366,7 @@ pub fn export(cfg: &Config, ont: &Path, out: &Path) -> Result<String, Orchestrat
     let (meta, input) = parse_for_export(&text)?;
     let mut w = Vec::new();
     let (bytes, status) = match raw_model(cfg, &text, &meta, &input) {
-        Ok(Some(raw)) => {
-            write_model(&mut w, &raw, &meta, &input.data_roles)?;
-            let summary = format!(
-                "model export: route {}, {} elements, {} edges",
-                raw.route,
-                raw.contexts.len(),
-                raw.edges.len()
-            );
-            publish_checked(ont, w, raw.route, summary, search_budget)
-        }
+        Ok(Some(raw)) => publish_checked(ont, &raw, &meta, &input.data_roles, search_budget),
         Ok(None) => {
             line(
                 &mut w,
@@ -2940,6 +3114,59 @@ mod tests {
         let output: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(destination.path()).unwrap()).unwrap();
         assert_eq!(output["status"], "inconsistent");
+    }
+
+    fn raw_with_blocked(blocked: Vec<(usize, usize)>) -> RawModel {
+        // e0 -r-> e1 -r-> e2, and e2 is blocked by e1 (same classes).
+        let label = |cs: &[&str]| cs.iter().map(|c| c.to_string()).collect::<Vec<String>>();
+        RawModel {
+            route: "ht-bridge",
+            contexts: label(&["A", "__ht_node_1", "__ht_node_2"]),
+            labels: vec![label(&["A"]), label(&["B"]), label(&["B"])],
+            edges: vec![(0, "r".to_string(), 1), (1, "r".to_string(), 2)],
+            blocked,
+            witness_exact: true,
+            witness_exact_by_class: BTreeMap::new(),
+            witnesses: [("A".to_string(), 0), ("B".to_string(), 2)].into_iter().collect(),
+            extra_witnesses: vec![("B".to_string(), 1)],
+            closure: "unravelling of blocked nodes along blocker edges, closed under the RBox",
+            partial_reason: None,
+            extra_values: Vec::new(),
+            base_labels: Vec::new(),
+            base_edges: Vec::new(),
+            base_blocked: Vec::new(),
+            abox_elided: false,
+        }
+    }
+
+    #[test]
+    fn folding_identifies_a_blocked_element_with_its_blocker() {
+        let folded = fold_blocked(&raw_with_blocked(vec![(2, 1)]), &[]).expect("folds");
+        assert_eq!(folded.contexts.len(), 2);
+        assert_eq!(folded.labels.len(), 2);
+        assert!(folded.blocked.is_empty());
+        assert_eq!(folded.edges, vec![(0, "r".to_string(), 1), (1, "r".to_string(), 1)]);
+        assert_eq!(folded.witnesses["B"], 1, "the witness moves to the blocker");
+        assert!(folded.extra_witnesses.is_empty(), "and is not listed twice");
+        assert!(folded.witness_exact);
+        // The edges are closed under the RBox again: with r transitive, e0 r e1.
+        let rbox = vec![vec!["transitive".to_string(), "r".to_string()]];
+        let closed = fold_blocked(&raw_with_blocked(vec![(2, 1)]), &rbox).expect("folds");
+        assert!(closed.edges.contains(&(0, "r".to_string(), 1)) && closed.edges.contains(&(1, "r".to_string(), 1)));
+    }
+
+    #[test]
+    fn folding_declines_what_it_cannot_identify() {
+        // a blocker that is not an element (`(u, u)` marks one)
+        assert!(fold_blocked(&raw_with_blocked(vec![(2, 2)]), &[]).is_err());
+        // blockers in a cycle
+        assert!(fold_blocked(&raw_with_blocked(vec![(2, 1), (1, 2)]), &[]).is_err());
+        // a blocked element that interprets an individual
+        let mut named = raw_with_blocked(vec![(2, 1)]);
+        named.labels[2].push(format!("{NOMINAL_PREFIX}a"));
+        assert!(fold_blocked(&named, &[]).is_err());
+        // a pair outside the elements
+        assert!(fold_blocked(&raw_with_blocked(vec![(5, 1)]), &[]).is_err());
     }
 
     fn render_jsonl(text: &str, route: Option<&str>) -> Vec<serde_json::Value> {

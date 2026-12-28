@@ -184,6 +184,13 @@ fn a34_blocker1_universal_role_values_and_export_model() {
         let text = std::fs::read_to_string(export.path()).expect("export jsonl");
         let mut lines = text.lines();
         let hdr: serde_json::Value = serde_json::from_str(lines.next().expect("header")).unwrap();
+        if hdr["status"] == "declined" && hdr["checked"] == false {
+            // The check before publication does not read the universal
+            // role, and after release 2.1.3 a structure it cannot check is not
+            // written (until then: written with `"checked": false`).
+            assert!(lines.next().is_none(), "{name}: a declined export has no structure");
+            continue;
+        }
         assert_eq!(hdr["status"], "ok", "{name} export header: {hdr}");
         let edge_count = hdr["edges"].as_u64().unwrap_or(0);
         assert!(edge_count > 0, "{name} exported 0 edges (non-model): {hdr}");
