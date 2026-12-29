@@ -3385,6 +3385,77 @@ fn same_taxonomy_closure<'a>(weak: &'a Classification, strong: &'a Classificatio
     true
 }
 
+thread_local! {
+    /// Set while a classification runs on the output of
+    /// `strict_source_rewrites`, so nested calls do not scan it again.
+    static STRICT_REWRITES_DONE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+struct StrictRewritesDone;
+
+impl StrictRewritesDone {
+    fn enter() -> Self {
+        STRICT_REWRITES_DONE.with(|depth| depth.set(depth.get() + 1));
+        StrictRewritesDone
+    }
+}
+
+impl Drop for StrictRewritesDone {
+    fn drop(&mut self) {
+        STRICT_REWRITES_DONE.with(|depth| depth.set(depth.get().saturating_sub(1)));
+    }
+}
+
+/// The exact source rewrites of `classify` and `explain` without `--lenient`
+/// (issue #14): value-blind data property assertions and, under
+/// `--unknown-datatypes=free`, datatypes outside the OWL 2 datatype map.
+/// `None` when nothing applies or the rewrites are not requested.
+fn strict_source_rewrites(source: &str) -> Option<(String, Vec<String>)> {
+    if !crate::frontend::conformance::tolerate::full_repair()
+        || crate::frontend::lenient::enabled()
+        || std::env::var_os("KM_NO_STRICT_SOURCE_REWRITES").is_some()
+        || std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some()
+        || STRICT_REWRITES_DONE.with(|depth| depth.get() > 0)
+        || crate::tableau::ht_lean_certification_requested()
+        || rules_route_first_requested(|key| std::env::var_os(key))
+        || std::env::var_os("KM_NATIVE_BRIDGE_RULES").is_some()
+    {
+        return None;
+    }
+    let mut text: Option<String> = None;
+    let mut notes = Vec::new();
+    // The assertions are rewritten for the automatic schedule and for the
+    // named hypertableau routes, which otherwise decline them. Another named
+    // route keeps the assertions as written, as in 2.1.4: the consequence-based
+    // routes answer a class taxonomy with data property assertions but decline
+    // the class assertions the rewrite would put in their place.
+    let rewrite_assertions = match std::env::var("KM_ROUTE")
+        .ok()
+        .and_then(|name| name.parse::<crate::routing::Route>().ok())
+    {
+        None
+        | Some(crate::routing::Route::Auto)
+        | Some(crate::routing::Route::HtBridge)
+        | Some(crate::routing::Route::CertifiedNominals) => true,
+        Some(_) => false,
+    };
+    if rewrite_assertions {
+        if let Some(rewritten) = crate::frontend::idle_data_properties::value_blind(source) {
+            text = Some(rewritten);
+        }
+    }
+    if crate::frontend::conformance::unknown_datatypes_free() {
+        let freed = crate::frontend::free_datatypes::encode(
+            text.as_deref().unwrap_or(source),
+            &mut notes,
+        );
+        if freed.is_some() {
+            text = freed;
+        }
+    }
+    text.map(|text| (text, notes))
+}
+
 fn classify_with_evidence_inner(
     initial_cfg: &Config,
     ont: &Path,
@@ -3450,6 +3521,35 @@ fn classify_with_evidence_inner(
             crate::frontend::conformance::check_source(
                 &source,
             ).map_err(OrchestrateError::from_conformance)?;
+        }
+        // The `classify` and `explain` commands without `--lenient`
+        // (issue #14). Two exact rewrites of the class taxonomy that the
+        // tolerant mode applies in its step 6b ran only there, so the same
+        // ontology took another route, or none, without the flag:
+        // * data property assertions whose value cannot matter
+        //   (`idle_data_properties::value_blind`) kept an ontology whose
+        //   only assertions are such metadata on the nominal routes, where
+        //   the hypertableau declined it;
+        // * under `--unknown-datatypes=free`, a datatype outside the
+        //   OWL 2 datatype map in positions where a larger datatype
+        //   weakens the axiom is `rdfs:Literal` (`free_datatypes`), and
+        //   was left as a symbol no tableau gate admits.
+        // Both keep consistency, unsatisfiable classes and subsumptions
+        // (proofs at the two functions). They run here, on the validated
+        // source and before any route is chosen, so the named hypertableau
+        // routes see the same ontology as the automatic schedule (see
+        // `strict_source_rewrites` for the other named routes). The extended modes (`--realize`, `--values`, ...)
+        // do not ask for the full repair and keep every assertion; a model
+        // export and a certificate request keep the exact source.
+        // `KM_NO_STRICT_SOURCE_REWRITES` restores 2.1.4.
+        if let Some((rewritten_text, notes)) = strict_source_rewrites(&source) {
+            crate::frontend::lenient::record_published_notes(notes);
+            let rewritten = tmpfile::TempPath::new("-strict-rewrites.ofn");
+            std::fs::write(rewritten.path(), rewritten_text)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            let _done = StrictRewritesDone::enter();
+            timing_mark("strict source rewritten (value-blind assertions, free datatypes)");
+            return classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
         }
         // OWL/XML, RDF/XML and Turtle input was converted to functional
         // syntax above, and that conversion has just been validated. Every
