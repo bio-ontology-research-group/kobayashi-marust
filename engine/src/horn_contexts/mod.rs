@@ -136,6 +136,10 @@ pub fn worker(args: &[String]) -> Result<(), Refusal> {
     let classes: Vec<String> =
         serde_json::from_slice(&std::fs::read(classes).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let source = std::fs::read_to_string(source).map_err(|e| text(&e))?;
+    // For `km finite-check` on the structures written with `KM_HC_DUMP` (`export::dump`).
+    if let Some(dir) = std::env::var_os("KM_HC_DUMP") {
+        let _ = std::fs::write(std::path::Path::new(&dir).join("source.ofn"), &source);
+    }
     let about: About = serde_json::from_slice(&std::fs::read(about).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || {
         let source = crate::orchestrate::model_check::parse_source(&source)
