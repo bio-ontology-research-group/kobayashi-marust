@@ -1850,7 +1850,21 @@ fn ofn_to_clauses_representation_with(
         .source
         .unsupported_rule_axioms
         .saturating_sub(certified_unsupported_rules);
-    let existential_witness_fillers =
+    // The witness certificate is consumed as "the ABox HAS BEEN replaced by
+    // its fillers": the router then selects the clause portfolio, whose CB arm
+    // never reads an assertion, and the orchestrator decides consistency from
+    // the recorded fillers alone. It may therefore be issued only where the
+    // replacement below (`omit_separable_abox`) is certain to run: on the
+    // automatic route or a requested ELC leaf, and not when the caller keeps
+    // the ABox (`KM_NO_SEPARABLE_ABOX_ELISION`: retained sessions, model
+    // export, realization). Otherwise the retained ABox reached the portfolio
+    // with an empty filler record, and `a : ∃r.E` over an empty `E` beside an
+    // inverse-role axiom was answered "consistent" (cert5 seed 142500137).
+    // Without the certificate the input is routed like any other ABox.
+    let existential_witness_projection_runs = (requested == crate::routing::Route::Auto
+        || requested == crate::routing::Route::Elc)
+        && std::env::var_os("KM_NO_SEPARABLE_ABOX_ELISION").is_none();
+    let existential_witness_fillers = if existential_witness_projection_runs {
         existential_witness_abox_projection(&ontology, &profile, |role| {
             raw_rbox.source_nodes().any(|node| match node {
                 sexpr::Node::List("ObjectPropertyDomain" | "ObjectPropertyRange", args) => {
@@ -1863,7 +1877,10 @@ fn ofn_to_clauses_representation_with(
                 _ => false,
             })
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+    } else {
+        BTreeSet::new()
+    };
     profile.existential_witness_abox_candidate = !existential_witness_fillers.is_empty();
     let automatic = requested == crate::routing::Route::Auto;
     let mut route = if automatic {
