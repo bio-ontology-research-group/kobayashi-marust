@@ -234,5 +234,5 @@ These are NOT replayed by an independent checker: a positive answer has no small
 the lower bound equals the upper bound, and the upper bound is now verified (section 8). A fact wrongly proved for C (D in the label although C is not below D)
 therefore needs every verified model's element of C to carry D as well, and a class wrongly proved unsatisfiable never gets a model; both are possible in
 principle, so positives rest on the written arguments plus tests: the comparison of whole answers with the ordinary route, the hypertableau route and Konclude on
-the generated families, and for large ontologies a random sample of reported subsumptions and all reported unsatisfiable classes re-decided by another reasoner
-(`REPORT` of branch agent-x3b: script `sample_check.py`).
+the generated families (HermiT and Konclude as references). On Uberon no other reasoner could re-decide a sample (Konclude ran out of 60 GB): there the
+subsumptions rest on the arguments and on the equality with the answer of the ordinary route.
