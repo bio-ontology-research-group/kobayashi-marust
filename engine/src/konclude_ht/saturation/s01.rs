@@ -646,6 +646,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     );
                 }
                 let _ = (this, ctx);
+                super::note_rss_limit_hit(limit);
                 return true;
             }
             false

@@ -807,11 +807,12 @@ fn classify_help() {
     println!("                      strict (default): reject a datatype outside the OWL 2 datatype map;");
     println!("                      free: read it as a fresh datatype and its literals as opaque values");
     println!("                      (see docs/DATATYPES.md, \"Unknown datatypes\")");
-    println!("  --large             settings for very large ontologies with role chains and disjointness, such as");
-    println!("                      Uberon (docs/LARGE-ONTOLOGIES.md; env KM_LARGE=1): the saturation may use 56 %");
-    println!("                      of the memory instead of at most 38 GiB, and two switches that are off by");
-    println!("                      default are set (KM_HT_FREE_DISJUNCT=1, KM_SAT_W6=3). The answer is the same;");
-    println!("                      a variable set by the caller is kept");
+    println!("  --large             use the settings for very large ontologies with property chains and disjointness,");
+    println!("                      such as Uberon, from the start (docs/LARGE-ONTOLOGIES.md; env KM_LARGE=1). Without");
+    println!("                      the option KM switches to them by itself when the default settings reach their");
+    println!("                      memory ceiling and the machine has about 102 GiB or more (KM_LARGE=0: never).");
+    println!("                      The answer is the same; KM_HT_SATURATION_RSS_GB, KM_HT_FREE_DISJUNCT and KM_SAT_W6");
+    println!("                      set by the caller are kept");
     println!("  --lenient           accept inputs OWL API and HermiT load in Protege by a source-level");
     println!("                      rewrite to valid OWL 2 DL (see docs/V1.7.0-LENIENT-INPUT.md)");
     println!();

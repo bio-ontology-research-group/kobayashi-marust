@@ -460,6 +460,13 @@ fn free_disjuncts_are_decided_in_an_exported_model() {
                 .expect("run km");
             assert!(result.status.success(), "{name}: {}", String::from_utf8_lossy(&result.stderr));
             let text = std::fs::read_to_string(&out).expect("export file written");
+            // Since 2.1.4 a structure with data values cannot pass the check
+            // before publication and is declined: then nothing is written,
+            // with the switch as without it.
+            if name == "free-disjunct-data.ofn" && header(&text)["status"] == "declined" {
+                assert_eq!(lines(&text, "element").count(), 0, "{name}, free={free}: {text}");
+                continue;
+            }
             assert_eq!(header(&text)["status"], "ok", "{name}: {text}");
             let m = structure(&text);
             let [a, d, e] = ["A", "D", "E"].map(|c| format!("http://x.org/f#{c}"));

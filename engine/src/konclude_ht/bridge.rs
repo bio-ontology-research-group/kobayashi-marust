@@ -24015,7 +24015,44 @@ impl Drop for RunningClassification {
     }
 }
 
+/// One classification, and a second one with the settings for large
+/// ontologies when the first gave up for that reason: its main saturation
+/// stopped at the default memory ceiling and this machine allows a clearly
+/// higher one (`saturation::large_restart_after_main_saturation`,
+/// docs/LARGE-ONTOLOGIES.md). The first run has published nothing then, and
+/// the second starts from the input again, so the answer is the one
+/// `KM_LARGE=1` gives from the start.
 fn bridged_classify_opts_with_trigger_absorption_inner(
+    tin: &TInput,
+    use_saturation: bool,
+    use_satcache: bool,
+    trigger_absorb: bool,
+    subject_queries: Option<&[usize]>,
+) -> Option<BridgedClassification> {
+    super::saturation::clear_rss_limit_hit();
+    let first = bridged_classify_opts_with_trigger_absorption_inner_once(
+        tin,
+        use_saturation,
+        use_satcache,
+        trigger_absorb,
+        subject_queries,
+    );
+    if !super::saturation::take_large_restart() {
+        return first;
+    }
+    debug_assert!(first.is_none());
+    drop(first);
+    super::saturation::clear_rss_limit_hit();
+    bridged_classify_opts_with_trigger_absorption_inner_once(
+        tin,
+        use_saturation,
+        use_satcache,
+        trigger_absorb,
+        subject_queries,
+    )
+}
+
+fn bridged_classify_opts_with_trigger_absorption_inner_once(
     tin: &TInput,
     use_saturation: bool,
     use_satcache: bool,
@@ -24471,6 +24508,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         saturation_aborted = true;
                         let _ = extract_finished_saturation_outcome(&mut ctx, &bridged, false);
                         reset_probe_env(&mut algo, &mut ctx, &bridged, false);
+                    }
+                    if super::saturation::large_restart_after_main_saturation(!saturation_ok) {
+                        return None;
                     }
                 }
                 if saturation_ok {
@@ -25441,6 +25481,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 if progress {
                     eprintln!("BRIDGE-SATURATION-DISCARDED: unfinished pass, no verdicts reused");
                 }
+            }
+            if super::saturation::large_restart_after_main_saturation(!saturation_complete) {
+                return None;
             }
             report_bridge_memory("saturation-extracted");
             // `KM_SAT_KEEP_WORKTABLES=1` keeps the tables (comparison runs).

@@ -95,6 +95,171 @@ pub(crate) fn saturation_rss_limit_kib() -> Option<u64> {
     compute_saturation_rss_limit_kib(env_gb.as_deref(), crate::mem::usable_memory_bytes())
 }
 
+/// The large settings start by themselves only when their memory ceiling is
+/// at least this many times the default one (numerator, denominator): a new
+/// start throws the work done so far away, and pays only for a ceiling that
+/// is clearly higher. With the default ceiling of 38 GiB and the 56 % share
+/// this means a machine or job of about 102 GiB or more.
+const LARGE_RESTART_GAIN: (u64, u64) = (3, 2);
+
+/// What to do when the main saturation of a classification stopped at its
+/// memory ceiling (docs/LARGE-ONTOLOGIES.md).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LargeDecision {
+    /// Nothing new: the ceiling was set by the caller or by a route, the
+    /// automatic start is switched off (`KM_LARGE=0`), or the memory is unknown.
+    Keep,
+    /// Start the classification again with the large settings.
+    Restart,
+    /// The large settings would not raise the ceiling enough on this
+    /// machine; they need about `need_gib` GiB of usable memory.
+    NoRoom { need_gib: u64, have_gib: u64 },
+    /// The large settings are in force and their ceiling was reached too.
+    Exhausted { have_gib: u64 },
+}
+
+/// Pure form of [`large_decision`]. `limit_kib`: the ceiling that was reached.
+pub(crate) fn compute_large_decision(
+    limit_kib: u64,
+    usable_bytes: Option<u64>,
+    km_large: Option<&str>,
+    large_active: bool,
+    ceiling_set_by_caller: bool,
+) -> LargeDecision {
+    let Some(usable) = usable_bytes else {
+        return LargeDecision::Keep;
+    };
+    let have_gib = usable >> 30;
+    if large_active || km_large == Some("1") {
+        return LargeDecision::Exhausted { have_gib };
+    }
+    if km_large == Some("0") || ceiling_set_by_caller {
+        return LargeDecision::Keep;
+    }
+    let large_kib = (u128::from(usable) * 56 / 100 / 1024) as u64;
+    let (num, den) = LARGE_RESTART_GAIN;
+    if u128::from(large_kib) * u128::from(den) >= u128::from(limit_kib) * u128::from(num) {
+        return LargeDecision::Restart;
+    }
+    // Smallest usable memory whose 56 % share is `num/den` times the ceiling.
+    let need_kib = (u128::from(limit_kib) * u128::from(num) * 100).div_ceil(u128::from(den) * 56);
+    LargeDecision::NoRoom { need_gib: need_kib.div_ceil(1 << 20) as u64, have_gib }
+}
+
+thread_local! {
+    /// The ceiling (KiB) at which a saturation pass of this thread stopped.
+    static RSS_LIMIT_HIT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    /// Set where the classification gives up for a new start with the large settings.
+    static LARGE_RESTART_NOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Called by the saturation loop when it stops at its memory ceiling.
+pub(crate) fn note_rss_limit_hit(limit_kib: u64) {
+    RSS_LIMIT_HIT.with(|hit| hit.set(Some(limit_kib)));
+}
+
+pub(crate) fn clear_rss_limit_hit() {
+    RSS_LIMIT_HIT.with(|hit| hit.set(None));
+}
+
+/// Whether the large settings are in force in this process.
+pub(crate) fn large_settings_active() -> bool {
+    std::env::var_os("KM_LARGE_ACTIVE").is_some() || std::env::var("KM_LARGE").is_ok_and(|v| v == "1")
+}
+
+/// A line for the person who started `km classify`. The worker's own standard
+/// error is discarded unless `KM_TIMING` is set, so the line goes to the
+/// standard error of the supervising process.
+fn tell_user(line: &str) {
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("BRIDGE-LARGE: {line}");
+        return;
+    }
+    use std::io::Write;
+    let supervisor = std::env::var(crate::cli::SUPERVISOR_PID_ENV).ok();
+    let written = supervisor.and_then(|pid| {
+        let mut file = std::fs::OpenOptions::new().append(true).open(format!("/proc/{pid}/fd/2")).ok()?;
+        writeln!(file, "km: {line}").ok()
+    });
+    if written.is_none() {
+        eprintln!("km: {line}");
+    }
+}
+
+/// After the main saturation of a classification returned: `stopped` says
+/// that it did not finish. Returns `true` when the classification must give
+/// up now so that it is started again with the large settings
+/// ([`take_large_restart`]). Otherwise it says once, where there is something
+/// to say, why the large settings do not help on this machine.
+/// `KM_LARGE_RESTART_TEST=1` (tests only) takes the new start after every
+/// first main saturation, whatever its result.
+pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
+    let hit = RSS_LIMIT_HIT.with(|hit| hit.take());
+    let active = large_settings_active();
+    if !active && std::env::var("KM_LARGE_RESTART_TEST").is_ok_and(|v| v == "1") {
+        LARGE_RESTART_NOW.with(|now| now.set(true));
+        return true;
+    }
+    let (true, Some(limit_kib)) = (stopped, hit) else {
+        return false;
+    };
+    let usable = crate::mem::usable_memory_bytes();
+    let gib = |kib: u64| kib as f64 / (1u64 << 20) as f64;
+    match compute_large_decision(
+        limit_kib,
+        usable,
+        std::env::var("KM_LARGE").ok().as_deref(),
+        active,
+        std::env::var_os("KM_HT_SATURATION_RSS_GB").is_some(),
+    ) {
+        LargeDecision::Keep => false,
+        LargeDecision::Restart => {
+            LARGE_RESTART_NOW.with(|now| now.set(true));
+            true
+        }
+        LargeDecision::NoRoom { need_gib, have_gib } => {
+            static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                tell_user(&format!(
+                    "this ontology needs the settings for large ontologies, and they need about {need_gib} GiB of memory;                      this machine or job has {have_gib} GiB. The first phase stopped at its memory ceiling of {:.1} GiB.                      Continuing with the default settings, which may not finish (docs/LARGE-ONTOLOGIES.md)",
+                    gib(limit_kib)
+                ));
+            }
+            false
+        }
+        LargeDecision::Exhausted { have_gib } => {
+            static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                tell_user(&format!(
+                    "not enough memory: with the settings for large ontologies the first phase needs more than {:.1} GiB,                      that is a machine or job with more than {:.0} GiB; this one has {have_gib} GiB.                      Continuing without the result of that phase, which may take many times longer or not finish                      (docs/LARGE-ONTOLOGIES.md)",
+                    gib(limit_kib),
+                    (gib(limit_kib) / 0.56).ceil()
+                ));
+            }
+            false
+        }
+    }
+}
+
+/// Whether the classification gave up for a new start; clears the mark, sets
+/// the large settings ([`crate::routing::apply_large_ontology_settings`]) and
+/// tells the user.
+pub(crate) fn take_large_restart() -> bool {
+    if !LARGE_RESTART_NOW.with(|now| now.replace(false)) {
+        return false;
+    }
+    let before = saturation_rss_limit_kib();
+    crate::routing::apply_large_ontology_settings();
+    std::env::set_var("KM_LARGE_ACTIVE", "1");
+    let gib = |kib: Option<u64>| kib.map_or(0.0, |kib| kib as f64 / (1u64 << 20) as f64);
+    tell_user(&format!(
+        "the default settings reached their memory ceiling ({:.1} GiB); starting again with the settings for          large ontologies (ceiling {:.1} GiB; docs/LARGE-ONTOLOGIES.md)",
+        gib(before),
+        gib(saturation_rss_limit_kib())
+    ));
+    true
+}
+
 /// Cached `KM_SAT_ADD_TRACE=<concept index>` watch target (`None` = off).
 pub(crate) fn sat_add_trace_watch() -> Option<usize> {
     static WATCH: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
@@ -176,6 +341,30 @@ pub mod pending;
 #[cfg(test)]
 mod rss_limit_tests {
     use super::{compute_saturation_rss_limit_kib, DEFAULT_SATURATION_RSS_CAP_KIB};
+
+    #[test]
+    fn large_settings_start_only_with_a_clearly_higher_ceiling() {
+        use super::{compute_large_decision as decide, LargeDecision::*};
+        let gib = 1u64 << 30;
+        let cap = DEFAULT_SATURATION_RSS_CAP_KIB;
+        let default_limit = |usable: u64| compute_saturation_rss_limit_kib(None, Some(usable)).unwrap();
+        // The benchmark sizes: nothing changes.
+        assert_eq!(decide(default_limit(20 * gib), Some(20 * gib), None, false, false), NoRoom { need_gib: 30, have_gib: 20 });
+        assert_eq!(decide(default_limit(64 * gib), Some(64 * gib), None, false, false), NoRoom { need_gib: 96, have_gib: 64 });
+        assert_eq!(decide(cap, Some(70 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 70 });
+        assert_eq!(decide(cap, Some(96 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 96 });
+        // Enough memory: a new start.
+        for usable in [102 * gib, 128 * gib, 200 * gib, 1024 * gib] {
+            assert_eq!(decide(cap, Some(usable), None, false, false), Restart, "{usable}");
+        }
+        // Switched off, a ceiling of the caller or of a route, memory unknown.
+        assert_eq!(decide(cap, Some(200 * gib), Some("0"), false, false), Keep);
+        assert_eq!(decide(14 << 20, Some(200 * gib), None, false, true), Keep);
+        assert_eq!(decide(cap, None, None, false, false), Keep);
+        // Never a second new start.
+        assert_eq!(decide(112 << 20, Some(200 * gib), None, true, false), Exhausted { have_gib: 200 });
+        assert_eq!(decide(35 << 20, Some(64 * gib), Some("1"), false, false), Exhausted { have_gib: 64 });
+    }
 
     #[test]
     fn default_rss_limit_scales_below_ht_race_cap_and_caps_at_38_gib() {

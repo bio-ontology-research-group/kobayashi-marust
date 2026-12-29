@@ -87,3 +87,56 @@ fn large_on_the_default_route_and_under_a_time_limit() {
         assert_eq!(run(&["--time-limit", "60"]), run(&["--time-limit", "60", "--large"]), "{name}");
     }
 }
+
+/// The large settings start by themselves when the main saturation stops at
+/// the default memory ceiling on a machine with clearly more memory
+/// (`saturation::large_restart_after_main_saturation`). The test switch takes
+/// that new start after every first main saturation: the answer is the one of
+/// a run without it, the settings are in force afterwards, and there is one
+/// new start only.
+#[test]
+fn a_new_start_with_the_large_settings_gives_the_same_answer() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bridge_free_disjunct");
+    let mut started = 0;
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        for route in [None, Some("ht_bridge")] {
+            let run = |env: &[(&str, &str)]| {
+                let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
+                for (key, _) in std::env::vars() {
+                    if key.starts_with("KM_") {
+                        command.env_remove(key);
+                    }
+                }
+                command.args(["classify", "--iris", "full", "--lenient"]).arg(&path);
+                command.env("KM_THREADS", "1").env("KM_TIMING", "1").env("KM_HT_BRANCH_CENSUS", "1");
+                if let Some(route) = route {
+                    command.env("KM_ROUTE", route);
+                }
+                for (key, value) in env {
+                    command.env(key, value);
+                }
+                let output = command.output().unwrap();
+                assert!(output.status.success(), "{name} {route:?} {env:?}: {}", String::from_utf8_lossy(&output.stderr));
+                output
+            };
+            let ordinary = run(&[]);
+            let restarted = run(&[("KM_LARGE_RESTART_TEST", "1")]);
+            let off = run(&[("KM_LARGE_RESTART_TEST", "1"), ("KM_LARGE", "0")]);
+            let from_the_start = run(&[("KM_LARGE", "1")]);
+            assert_eq!(ordinary.stdout, restarted.stdout, "{name} {route:?}");
+            assert_eq!(ordinary.stdout, off.stdout, "{name} {route:?}");
+            assert_eq!(ordinary.stdout, from_the_start.stdout, "{name} {route:?}");
+            let starts = |output: &Output| String::from_utf8_lossy(&output.stderr).matches("starting again with the settings").count();
+            assert_eq!(starts(&ordinary), 0, "{name} {route:?}");
+            assert_eq!(starts(&from_the_start), 0, "{name} {route:?}");
+            assert!(starts(&restarted) <= 1, "{name} {route:?}");
+            started += starts(&restarted);
+            if starts(&restarted) == 1 && route.is_some() {
+                assert_eq!(rule_used(&restarted), rule_used(&from_the_start), "{name}");
+            }
+        }
+    }
+    assert!(started >= 10, "the new start was taken on {started} runs only");
+}
