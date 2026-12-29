@@ -596,6 +596,42 @@ pub(crate) fn check_interpretation(source: &Source, m: &Interpretation) -> Verdi
     Verdict::Model
 }
 
+/// A `witness` (or `aux_witness`) line that the structure does not bear out:
+/// its element is not an element of that model, or is not in the class. The
+/// line claims that the class has an instance in the model.
+fn witness_defect(export: &str) -> Option<String> {
+    let mut classes: HashMap<(bool, String), HashSet<String>> = HashMap::new();
+    let mut witnesses: Vec<(bool, String, String)> = Vec::new();
+    for line in export.lines() {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        let s = |key: &str| v.get(key).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let kind = s("kind");
+        let aux = kind.starts_with("aux_");
+        match kind.trim_start_matches("aux_") {
+            "element" => {
+                let cs = v
+                    .get("classes")
+                    .and_then(|c| c.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                classes.insert((aux, s("id")), cs);
+            }
+            "witness" => witnesses.push((aux, s("class"), s("element"))),
+            _ => {}
+        }
+    }
+    for (aux, class, element) in witnesses {
+        match classes.get(&(aux, element.clone())) {
+            None => return Some(format!("the witness of {class} names {element}, which is not an element")),
+            Some(cs) if !cs.contains(&class) => {
+                return Some(format!("the witness {element} of {class} is not in that class"))
+            }
+            Some(_) => {}
+        }
+    }
+    None
+}
+
 /// Check a written export (JSON lines) against a functional-syntax source:
 /// the primary model, and the auxiliary base model when present.
 pub fn check_export(source_text: &str, export: &str) -> Verdict {
@@ -611,6 +647,9 @@ pub fn check_export(source_text: &str, export: &str) -> Verdict {
     match check_interpretation(&source, &primary) {
         Verdict::Model => {}
         other => return other,
+    }
+    if let Some(defect) = witness_defect(export) {
+        return Verdict::NotModel(defect);
     }
     match read_export(export, true) {
         Ok(Some(aux)) => match check_interpretation(&source, &aux) {
@@ -698,6 +737,25 @@ mod tests {
             r#"{"kind":"edge","role":"urn:q","from":"e0","to":"e0"}"#,
         ]);
         assert!(matches!(check_export(ont, &no_loop), Verdict::NotModel(_)));
+    }
+
+    #[test]
+    fn a_witness_outside_its_class_is_a_defect() {
+        let ont = "Ontology(<urn:t>\nSubClassOf(<urn:A> <urn:B>)\n)";
+        let elements = [
+            r#"{"kind":"element","id":"e0","classes":["urn:A","urn:B"]}"#,
+            r#"{"kind":"element","id":"e1","classes":["urn:B"]}"#,
+        ];
+        let with = |w: &str| export(&[elements[0], elements[1], w]);
+        assert_eq!(check_export(ont, &with(r#"{"kind":"witness","class":"urn:A","element":"e0","exact":true}"#)), Verdict::Model);
+        assert!(matches!(
+            check_export(ont, &with(r#"{"kind":"witness","class":"urn:A","element":"e1","exact":true}"#)),
+            Verdict::NotModel(_)
+        ));
+        assert!(matches!(
+            check_export(ont, &with(r#"{"kind":"witness","class":"urn:A","element":"e7","exact":true}"#)),
+            Verdict::NotModel(_)
+        ));
     }
 
     #[test]

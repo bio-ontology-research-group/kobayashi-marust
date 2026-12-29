@@ -1,0 +1,8 @@
+SUB A B
+SUB A D
+SUB D B
+SUB E B
+SUB E D
+SUB E H
+SUB G B
+SUB G D

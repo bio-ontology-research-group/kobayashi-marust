@@ -3,8 +3,7 @@
 //! The batch route translates named individuals into fresh EL completion
 //! roots and proves both consistency and the unchanged named TBox taxonomy in
 //! one fixpoint. This adapter retains that exact translated fixpoint. Pure
-//! additions use ordinary EL replay; removals and replacements use EL's
-//! dependency-component retraction.
+//! additions use ordinary EL replay; removals and replacements start afresh.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -74,11 +73,9 @@ impl IncrementalPositiveAboxClassifier {
                 .add_clauses(additions)
                 .map_err(|error| error.to_string())?
         } else {
-            let mut changed = removed;
-            changed.extend(additions);
             let (next, stats) = self
                 .classifier
-                .replace_clauses(clauses.clone(), &changed)
+                .replace_clauses(clauses.clone())
                 .map_err(|error| error.to_string())?;
             self.classifier = next;
             stats
@@ -108,8 +105,7 @@ fn positive_result_consistent(
         })
 }
 
-/// Duplicate-preserving delta. The returned first vector contains removed
-/// clause values because the EL dependency graph needs their symbols.
+/// Duplicate-preserving delta: the removed and the added clauses.
 fn clause_delta(old: &[JClause], new: &[JClause]) -> (Vec<JClause>, Vec<JClause>) {
     let mut available: HashMap<&JClause, VecDeque<usize>> = HashMap::new();
     for (index, clause) in old.iter().enumerate() {

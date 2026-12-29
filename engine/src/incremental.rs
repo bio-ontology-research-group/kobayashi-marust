@@ -388,7 +388,11 @@ impl IncrementalClassifier {
         }
 
         let old_pairs = self.backend.pair_count();
+        let guarded = retained_cb_state_applies(
+            self.clauses.iter().map(|stored| &stored.clause).chain(&additions),
+        );
         let retained = match &mut self.backend {
+            BackendState::Cb(_) if !guarded => None,
             BackendState::Cb(state) => match state.add_retained(&additions) {
                 Some(update) => match update {
                     Ok(stats) => Some(stats),
@@ -492,14 +496,7 @@ impl IncrementalClassifier {
             .collect();
         candidate.extend(additions.iter().cloned());
         if let BackendState::El(state) = &self.backend {
-            let mut changed: Vec<JClause> = self
-                .clauses
-                .iter()
-                .filter(|stored| seen.contains(&stored.id))
-                .map(|stored| stored.clause.clone())
-                .collect();
-            changed.extend(additions.iter().cloned());
-            if let Ok((next, update)) = state.replace_clauses(candidate.clone(), &changed) {
+            if let Ok((next, update)) = state.replace_clauses(candidate.clone()) {
                 self.clauses.retain(|stored| !seen.contains(&stored.id));
                 self.commit_additions(added_ids.clone(), additions);
                 self.backend = BackendState::El(next);
@@ -751,21 +748,98 @@ impl IncrementalClassifier {
     }
 }
 
-/// Reclassify only CB dependency components touched by a removal/replacement.
-/// A syntactic component split is a semantic split for DL clauses because no
-/// rule can communicate between components without sharing a concept, role,
-/// function, individual, or auxiliary constant. Builtin top/bottom names stay
-/// in the graph, making the partition deliberately conservative. We decline
+/// Whether a change may reuse the retained state of the clause engine. The one
+/// condition is on every clause of the old and of the new revision:
+/// `clause_is_guarded`. If it fails, the new revision is classified afresh.
+///
+/// Addition. The engine keeps its contexts and resumes. A context starts from
+/// its core, the classes that its element is in, and every clause it holds
+/// follows from the core by clauses whose body it matched. The resumed run puts
+/// all kept clauses through the new ones again, and the kept fixpoint is closed
+/// under the old ones, so nothing that starts from a class or a role is missed.
+/// That is all there is if every clause is guarded: without a class or a role
+/// no guarded clause applies. An unguarded clause also holds for elements that
+/// no context stands for; `⊤ ⊑ A` with `A(o) → ⊥` was answered consistent,
+/// because no context held `o`.
+///
+/// Removal or replacement. `rebuild_changed_cb_components` splits the clauses
+/// into components without a common class, role, function or auxiliary constant,
+/// keeps the rows of the components that the change does not touch and
+/// classifies the others alone. Take a model of each component and put them
+/// side by side in one domain. The elements of the other components are in no
+/// class and no role of this one, so its guarded clauses hold for them, and the
+/// whole is a model of all clauses: a class has the superclasses that its own
+/// component gives it. An unguarded clause constrains those elements as well:
+/// `⊤ ⊑ G` puts `G` in the row of every class, and `⊤ ⊑ {o}` leaves one element
+/// and makes classes of other components unsatisfiable.
+///
+/// The EL state is kept for additions only, and not with a clause about every
+/// element (`IncrementalElClassifier::add_clauses`); a removal starts afresh.
+fn retained_cb_state_applies<'a>(mut clauses: impl Iterator<Item = &'a JClause>) -> bool {
+    clauses.all(clause_is_guarded)
+}
+
+/// The body is not empty, every variable of the clause occurs in a class or
+/// role atom of the body, and no individual or proxy class of a nominal occurs.
+/// `owl:Thing` and the universal role hold everywhere and guard nothing.
+fn clause_is_guarded(clause: &JClause) -> bool {
+    /// Adds the variables of `term`; false if it names an individual.
+    fn variables<'a>(term: &'a JTerm, found: &mut HashSet<&'a str>) -> bool {
+        match term {
+            JTerm::Var { name } => {
+                found.insert(name);
+                true
+            }
+            JTerm::Fun { arg, .. } => variables(arg, found),
+            JTerm::Ind { .. } | JTerm::Aux { .. } => false,
+        }
+    }
+    fn atom_variables<'a>(atom: &'a JAtom, found: &mut HashSet<&'a str>) -> bool {
+        match atom {
+            JAtom::Concept { concept, term } => {
+                !concept.starts_with("__nom__") && variables(term, found)
+            }
+            JAtom::Role { source, target, .. } => variables(source, found) && variables(target, found),
+            JAtom::Eq { left, right } => variables(left, found) && variables(right, found),
+        }
+    }
+    fn guards(atom: &JAtom) -> bool {
+        match atom {
+            JAtom::Concept { concept, .. } => {
+                !is_top(concept) && !matches!(concept.as_str(), "Thing" | "__top__")
+            }
+            JAtom::Role { role, .. } => {
+                role != "__U__"
+                    && !role.contains("topObjectProperty")
+                    && !role.contains("topDataProperty")
+            }
+            JAtom::Eq { .. } => false,
+        }
+    }
+    let mut guarded = HashSet::new();
+    let mut used = HashSet::new();
+    !clause.body.is_empty()
+        && clause.body.iter().filter(|atom| guards(atom)).all(|atom| atom_variables(atom, &mut guarded))
+        && clause.body.iter().chain(&clause.head).all(|atom| atom_variables(atom, &mut used))
+        && used.is_subset(&guarded)
+}
+
+/// Reclassify only CB dependency components touched by a removal/replacement;
+/// `retained_cb_state_applies` says when and why that is exact. We also decline
 /// when the old ontology was inconsistent (its exploding taxonomy has no
-/// component-local rows), when a changed clause has no dependency symbol, or
-/// when no old taxonomy row can actually be retained.
+/// component-local rows), when a changed clause has no dependency symbol, when
+/// a row outside the affected components names an affected class (it would be
+/// neither kept nor rebuilt), or when no old row can actually be retained.
 fn rebuild_changed_cb_components(
     old_result: &IncrementalResult,
     old: &[JClause],
     candidate: &[JClause],
     changed: &[JClause],
 ) -> Result<Option<(IncrementalResult, usize, usize)>, IncrementalReasoningError> {
-    if old_result.inconsistent || changed.is_empty() {
+    if old_result.inconsistent
+        || changed.is_empty()
+        || !retained_cb_state_applies(old.iter().chain(candidate))
+    {
         return Ok(None);
     }
     let seeds: BTreeSet<String> = changed
@@ -798,11 +872,13 @@ fn rebuild_changed_cb_components(
         .collect();
     let mut retained = BTreeMap::new();
     for (subject, supers) in &old_result.subsumptions {
-        if !affected_concepts.contains(subject)
-            && supers.iter().all(|sup| !affected_concepts.contains(sup))
-        {
-            retained.insert(subject.clone(), supers.clone());
+        if affected_concepts.contains(subject) {
+            continue;
         }
+        if supers.iter().any(|sup| affected_concepts.contains(sup)) {
+            return Ok(None);
+        }
+        retained.insert(subject.clone(), supers.clone());
     }
     let reused_subsumptions = retained.values().map(Vec::len).sum();
     if reused_subsumptions == 0 {
@@ -847,6 +923,54 @@ fn rebuild_changed_cb_components(
         reused_subsumptions,
         rebuilt_subsumptions,
     )))
+}
+
+/// Gives every individual that occurs in no fact the fact `→ __individual__(o)`,
+/// as the frontend does through a proxy or marker class. The clause engine makes
+/// instances of the clauses about every element only for individuals of facts:
+/// `⊤ ⊑ A` with `A(o) → ⊥` was answered consistent. The class is new, so the
+/// clauses entail nothing else, and its name is internal, so it gets no row.
+fn with_facts_for_individuals(clauses: &[JClause]) -> std::borrow::Cow<'_, [JClause]> {
+    fn individuals<'a>(term: &'a JTerm, found: &mut BTreeSet<&'a str>) {
+        match term {
+            JTerm::Ind { name } => {
+                found.insert(name);
+            }
+            JTerm::Fun { arg, .. } => individuals(arg, found),
+            JTerm::Var { .. } | JTerm::Aux { .. } => {}
+        }
+    }
+    let (mut named, mut in_facts) = (BTreeSet::new(), BTreeSet::new());
+    for clause in clauses {
+        let fact = clause.body.is_empty() && clause.head.len() == 1;
+        for atom in clause.body.iter().chain(&clause.head) {
+            let (terms, positive) = match atom {
+                JAtom::Concept { term, .. } => ([Some(term), None], true),
+                JAtom::Role { source, target, .. } => ([Some(source), Some(target)], true),
+                JAtom::Eq { left, right } => ([Some(left), Some(right)], false),
+            };
+            for term in terms.into_iter().flatten() {
+                individuals(term, &mut named);
+                if fact && positive {
+                    individuals(term, &mut in_facts);
+                }
+            }
+        }
+    }
+    let missing: Vec<JClause> = named
+        .difference(&in_facts)
+        .map(|name| JClause {
+            body: Vec::new(),
+            head: vec![JAtom::Concept {
+                concept: "__individual__".to_string(),
+                term: JTerm::Ind { name: name.to_string() },
+            }],
+        })
+        .collect();
+    if missing.is_empty() {
+        return std::borrow::Cow::Borrowed(clauses);
+    }
+    clauses.iter().cloned().chain(missing).collect::<Vec<_>>().into()
 }
 
 fn incremental_dependency_graph(clauses: &[JClause]) -> HashMap<String, BTreeSet<String>> {
@@ -933,7 +1057,7 @@ pub fn classify_ht_fresh(
 pub fn classify_cb_fresh(
     clauses: &[JClause],
 ) -> Result<IncrementalResult, IncrementalReasoningError> {
-    let mut reasoner = Reasoner::new(clauses);
+    let mut reasoner = Reasoner::new(&with_facts_for_individuals(clauses));
     let dropped = reasoner.dropped_unsupported();
     if dropped != 0 {
         return Err(IncrementalReasoningError::UnsupportedClauses { dropped });
@@ -980,7 +1104,7 @@ fn build_backend(
     }
     debug_assert!(requested.is_none() || requested == Some(IncrementalBackend::Cb));
     if RetainedCbReasoner::available_for_current_route() {
-        let reasoner = RetainedCbReasoner::new(clauses);
+        let reasoner = RetainedCbReasoner::new(&with_facts_for_individuals(clauses));
         let dropped = reasoner.dropped_unsupported();
         if dropped != 0 {
             return Err(IncrementalReasoningError::UnsupportedClauses { dropped });

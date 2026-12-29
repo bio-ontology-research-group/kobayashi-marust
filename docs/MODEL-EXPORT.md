@@ -1,9 +1,11 @@
 # Model export (`km classify --export-model FILE [--export-model-budget SECONDS]`)
 
-Status: implemented on the `el-canonical`, `ht-bridge`, and `cb-horn` routes;
-every export is checked against the source before it is written (below), and
-an export that is not a model is replaced by a searched finite model
-(`finite-search`) or refused.
+Status: implemented on the `el-canonical`, `ht-bridge`, and `cb-horn` routes.
+A file with `"status": "ok"` or `"partial"` holds a finite structure that KM
+has checked against every axiom of the source (`"checked": true`, below). A
+structure that fails the check is replaced by a searched finite model
+(`finite-search`) or refused; a structure that cannot be checked is not
+written.
 
 `km classify --export-model FILE` writes a finite representation of a model of
 the input ontology over source-level IRIs after classification finishes. The
@@ -80,11 +82,13 @@ normalizer symbols such as `Q_*`, `__def__*`, and `__trig__*` are stripped).
    individuals).
 
 6. **Blocked tableau nodes (`"kind": "blocked"`)**
-   ```json
-   {"kind":"blocked","element":"e4","blocker":"e2"}
-   ```
-   Marks a finite cycle in a tableau completion graph: in the unravelled model,
-   `element` inherits the outgoing role successors of `blocker`.
+   Not written after release 2.1.3. A blocked node of a completion graph stands for
+   an infinite unravelling, which no finite check reads. The export now holds
+   the finite structure in which each blocked node is identified with its
+   blocker (`"folded": N` in the header, `"blocked": 0`), and only when that
+   structure passes the check; see "Checked before publication". Files of
+   earlier releases can have such lines, with `"checked": false`: they are
+   not checked models (`km check-model` answers "cannot check").
 
 7. **Satisfiable class witnesses (`"kind": "witness"`)**
    ```json
@@ -150,10 +154,25 @@ expressions are evaluated as sets of elements (or complements of sets),
 memoised per expression. Then:
 
 - **a model**: written with `"checked": true` in the header;
-- **cannot check** (data values or data axioms, keys, rules, anonymous
-  individuals, axioms the parser drops, blocked nodes whose model is the
-  unravelling): written as before with `"checked": false` and the reason in
-  `"check_note"`;
+- **blocked nodes** (`ht-bridge`): the structure as the tableau left it is
+  not a finite model; its model is the unravelling. KM identifies each
+  blocked node with its blocker (the edges of the blocked node move to the
+  blocker, the edges are closed under the RBox again) and checks that finite
+  structure. A model is written with `"checked": true`, `"blocked": 0` and
+  `"folded"`: the number of nodes identified; it carries no auxiliary base
+  model. Otherwise KM searches a finite model as for a structure that is
+  not a model (below); when it finds none, the export is declined (exit 0),
+  not refused: the infinite model the structure stands for was not shown
+  wrong, it is only not written.
+  Identifying can break a functional or inverse-functional role and a
+  maximum cardinality, so some ontologies whose only models are infinite, or
+  larger than the search finds, are now refused.
+- **cannot check** (data values or data axioms, keys, rules, the universal
+  role, anonymous individuals, axioms the parser drops): nothing of the
+  structure is written. The file holds a `"status": "declined"` header with
+  `"checked": false`, the reason in `"check_note"` and in `"reason"`; stderr
+  says `model export declined: the … structure cannot be verified …`, and
+  `km classify` exits 0, as for every input it has no model to offer for.
 - **not a model**: KM searches a finite model (`finite_cover::search_model`,
   the finite-cover grounding and SAT solver over 1 to 32 elements) in which
   each witnessed class `C` has an instance and, for each class `D` outside the
@@ -185,8 +204,50 @@ memoised per expression. Then:
   `model export refused: …`, and `km classify` exits 1 after printing the
   classification. A non-model is never written.
 
+What the header says, then:
+
+| header | meaning |
+|---|---|
+| `"status": "ok"` or `"partial"`, always with `"checked": true` | the lines are a finite model of the ontology: every source axiom was evaluated on them and holds |
+| `"status": "declined"` with `"checked": false` | KM had a structure and could not check it; it is not in the file |
+| `"status": "declined"` without `"checked"` | no structure (the route offers none); or a structure with blocked nodes that is not a model when folded, and no finite model was found; or a finite structure that failed the check, and no finite model was found in its place (only then exit 1) |
+| `"status": "inconsistent"` | the ontology has no model |
+
+The exit status of an export without a model can differ between two runs on
+the same input: exit 1 says that a route's structure failed the check, exit
+0 that KM had no structure to check. Which route answers can depend on time
+(the first hypertableau attempt has a wall-clock budget), so a machine under
+load can give exit 0 where an idle one gives exit 1. The classification and
+the absence of a model in the file are the same in both.
+
+`"checked": false` never stands on a file with elements. Until 2.1.3 it did:
+structures with blocked nodes and structures of ontologies with data
+properties were written unchecked with `"status": "ok"`, and some were not
+models. Two inputs show it (`engine/tests/export_model_is_a_model.rs`,
+fixtures `nominal-gains-classes-*.ofn`): the individual `o1` was written in
+C1 and C2 and in neither F4 nor F2 although `C2 ⊑ F4 ⊔ F2`. The cause lies in
+how `ht-bridge` builds the structure: it joins the consistency completion
+graph, completion graphs of class tests, and unfoldings of saturation nodes,
+and afterwards adds edges and classes that the parts lack: an edge to an
+individual for a told `C ⊑ ∃r.{o}`, the domain and range classes of each
+edge, the told superclasses of each class. Such additions are not followed
+by a new search. Here a class witness got its edge `s0⁻` to `o1`; `o1` got C1
+from the domain of `s0` and C2 from `C1 ⊑ C2`; nothing decided `F4 ⊔ F2` for
+it, and its other consequences were not drawn either. The check finds this,
+but it declined the whole structure because of a blocked node elsewhere in
+it. No rule of the construction guarantees a model, so the guarantee is the
+check: it now reads every structure before it is written.
+
+What the check does not establish: that the witnesses are those of the
+classification beyond membership (a `witness` line is checked to name an
+element of its class; `"exact"` is the exporter's statement), and anything
+about data values.
+
 `km check-model ONTOLOGY EXPORT.jsonl` runs the same check on any export
-(exit 0: a model, 1: not a model, 3: cannot check).
+(exit 0: a model, 1: not a model, 3: cannot check). An independent checker
+outside KM, with its own reader of the functional syntax, is
+`tests/export-model-fuzz/model_check.py`; `tests/export-model-fuzz/README.md`
+says how the exports of random ontologies are judged with it.
 
 Cost: the check reads the export once and evaluates each axiom over the
 element sets: under 2 ms on the 53 inputs; on the generated benchmark inputs
@@ -248,6 +309,34 @@ entailed inequalities:
      exact probe classification (`__val_subj__` / `__val_obj__` in
      `residual_extension`). When every edge of `M_0` between named individuals
      is already in `H_0`, `residual_value_targets` is empty and `0` probes run.
+   - **Only a verified structure is a bound.** "Because `M_0` is a verified
+     model" above was not true up to 2.1.3: the check ran on the *rendered*
+     structure (pruned to what class witnesses reach, close to empty in a
+     realization run) while the rows are read from the *consistency graph*
+     (`base_labels`, `base_edges`, `base_blocked`), and a structure with a
+     blocked node or with a data value was read without any check. One
+     consequence was a wrong answer: on three of 20,000 random ontologies the
+     hypertableau extraction puts a literal and an individual on one element
+     (labels `__dt__val__"true"^^xsd:boolean` and `__nom__o0`), a data
+     property edge ends there, the reader takes the individual for a data
+     value, and `--different` printed `DIFFERENT :o0 :o1` without a probe
+     although one element can interpret both
+     (`tests/fixtures/values_bound/data-edge-into-individual-*.ofn`).
+     Now (`model_export::verified_bound`) the structure that is read, the
+     consistency graph itself, is checked against the source before it is
+     used. With blocked nodes it is checked, and read, with every blocked
+     node identified with its blocker. With data property assertions it is
+     checked without its literal elements against the source without those
+     assertions; this decides the object part, and the reader then takes
+     data rows from probes as before. A structure that fails, that cannot be
+     checked (other data constructs, keys, rules, the universal role), or
+     that has an individual on a data cell is not used: every row then comes
+     from the exact probes. `from_exported_model` refuses on its own a
+     structure with an individual on a data cell. `KM_TIMING` prints
+     `realize: structure check=... used=...` for each run.
+     `KM_REALIZE_UNCHECKED_BOUND=1` restores the reading of 2.1.3 (for
+     comparisons only; it is unsound). The cause in the extraction, a literal
+     and an individual on one element, is not repaired.
    - **Reconstructed structures are not models (anonymous excursions).** The
      negative bound above needs `M_0` to be a model of `O`. That holds for the
      `ht-bridge` and `cb-horn` models read from the export, but not when the

@@ -15280,6 +15280,7 @@ fn install_native_nominal_backend_replay(
                 has_reusable_elements: saturation_labels_replayable && replay_entry
                     .is_some_and(NativeAboxRepresentativeEntry::has_reusable_elements),
                 deterministic_same_nominal_concepts,
+                label_counting_neighbours: Default::default(),
             },
         );
     }
@@ -15534,6 +15535,22 @@ fn reset_classification_probe_env(
             }
         }
     }
+}
+
+/// Whether a retained base's blocking index can belong to the graph in `ctx`:
+/// the graph holds at least the base's nodes and node ids. An index of a
+/// larger graph (a retained leaf) names nodes the graph does not have.
+fn blocking_index_fits_graph(
+    index: &super::completion::u20::BlockingBaseIndex,
+    ctx: &CalculationAlgorithmContextBase,
+) -> bool {
+    index.base_node_count <= ctx.process_context().node_count()
+        && index.base_hi
+            <= ctx
+                .processing_data_box()
+                .individual_process_node_vector()
+                .get_item_max_index()
+                .max(0)
 }
 
 type NativeReplaySnapshot = std::sync::Arc<
@@ -16815,9 +16832,17 @@ fn native_completion_assertion_journal(
     Some(NativeCompletionAssertionJournal { edges, by_node })
 }
 
+/// The links and restrictions of `node` for the record of `seed`.
+///
+/// `deterministic_node` is where the certain merges of `seed` end. If a choice
+/// merged it further into `node`, a link of `node` is certain for `node` but
+/// not for `seed`: it is recorded as uncertain. An asserted link of `seed` is
+/// installed all the same (`native_cached_role_value_installable`, u36).
+/// `native_completion_label_values` treats concepts in the same way.
 fn native_completion_role_metadata(
     ctx: &CalculationAlgorithmContextBase,
     node: NodeId,
+    deterministic_node: NodeId,
     concept_values: &[NativeAboxConceptValue],
     bridged: &Bridged,
     seed: &NominalSeed,
@@ -16895,6 +16920,7 @@ fn native_completion_role_metadata(
         }
     }
 
+    let certainly_here = node == deterministic_node;
     let mut instantiated_values: BTreeMap<(Cint64, bool), bool> = previous_entry
         .as_ref()
         .and_then(|entry| entry.instantiated_role_values.as_ref())
@@ -16989,10 +17015,11 @@ fn native_completion_role_metadata(
             if role.is_none() || role.index() >= ctx.ontology_arenas().role_count() as usize {
                 return None;
             }
-            let deterministic = native_completion_dependency_is_deterministic(
-                ctx,
-                edge_ref.get_dependency_track_point(),
-            );
+            let deterministic = certainly_here
+                && native_completion_dependency_is_deterministic(
+                    ctx,
+                    edge_ref.get_dependency_track_point(),
+                );
             if neighbour_tags.is_empty() {
                 instantiated_values
                     .entry((role.raw, false))
@@ -17039,7 +17066,8 @@ fn native_completion_role_metadata(
         let source_merge_deterministic = edge.source_merge_deterministic;
         let target_merge_deterministic = edge.target_merge_deterministic;
         {
-            let edge_deterministic = source_merge_deterministic && target_merge_deterministic;
+            let edge_deterministic =
+                certainly_here && source_merge_deterministic && target_merge_deterministic;
             if source_final == node {
                 let mut aliases = native_completion_connection_aliases(ctx, target_final)?;
                 aliases
@@ -17303,6 +17331,7 @@ fn write_completed_native_representative_associations(
             native_completion_role_metadata(
                 ctx,
                 extraction_node,
+                deterministic_node,
                 &raw_concept_values,
                 bridged,
                 seed,
@@ -23847,6 +23876,29 @@ fn report_bridge_memory(phase: &str) {
     eprintln!("BRIDGE-MEM phase={phase} rss={rss} hwm={hwm}");
 }
 
+/// Bridge classifications running in this process: more than one only with
+/// several subject workers (`KM_BRIDGE_SUBJECT_WORKERS`).
+static RUNNING_CLASSIFICATIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(super) fn running_classifications() -> usize {
+    RUNNING_CLASSIFICATIONS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+struct RunningClassification;
+
+impl RunningClassification {
+    fn enter() -> Self {
+        RUNNING_CLASSIFICATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        RunningClassification
+    }
+}
+
+impl Drop for RunningClassification {
+    fn drop(&mut self) {
+        RUNNING_CLASSIFICATIONS.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 fn bridged_classify_opts_with_trigger_absorption_inner(
     tin: &TInput,
     use_saturation: bool,
@@ -23854,6 +23906,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     trigger_absorb: bool,
     subject_queries: Option<&[usize]>,
 ) -> Option<BridgedClassification> {
+    let _running = RunningClassification::enter();
     ht_cert_set_names(tin);
     // Typed role facts are admitted only through the exact source-mode
     // metadata gate below. The terminology builder gives them the exact
@@ -27354,7 +27407,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     const GRACE_BUDGET_S: u64 = 120;
     let last_budget = base_budget.saturating_mul(4u64.saturating_pow(retry_rounds));
     let grace_round = std::env::var_os("KM_BRIDGE_NO_GRACE_ROUND").is_none() && last_budget < GRACE_BUDGET_S;
-    for round in 0..=retry_rounds + u32::from(grace_round) {
+    let last_round = retry_rounds + u32::from(grace_round);
+    let mut memory_stops = 0usize;
+    for round in 0..=last_round {
         let budget = if round > retry_rounds {
             if pending.len() > GRACE_SUBJECTS {
                 break;
@@ -27367,9 +27422,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
+            algo.branch_memory_stopped = false;
             let prepared = classify_one(s, &mut algo, &mut ctx, &mut out, true);
             if prepared.is_none() {
-                if algo.completeness_poisoned {
+                if algo.branch_memory_stopped && memory_stops < GRACE_SUBJECTS && round < last_round {
+                    // Stopped for its memory, not for a gap in the search. A
+                    // slow machine reaches the time limit first and tries the
+                    // subject again when the others have filled the caches
+                    // (OBO xpo); a fast one must not lose the answer.
+                    memory_stops += 1;
+                    let _ = take_bridge_defer_reason();
+                    note_bridge_defer("consistency or classification phase (no specific reason recorded)");
+                    deferred.push(s);
+                } else if algo.completeness_poisoned {
                     permanent_defer += 1;
                 } else {
                     deferred.push(s);
@@ -27712,6 +27777,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 } else {
                     None
                 };
+                if restored.is_some() {
+                    // The graph is the retained base again, so the blocking
+                    // index and the singleton base must be the base's, as in
+                    // the class jobs. `algo` can still carry those of a
+                    // retained leaf (a larger graph): its node ids lie past
+                    // the end of the base's node arena (index out of bounds
+                    // in `ht_nodes_affected_since_base`), or name other nodes.
+                    algo.blocking_base_index = retained_base_blocking_index
+                        .clone()
+                        .filter(|index| blocking_index_fits_graph(index, ctx));
+                    algo.retained_singleton_base = retained_base_singleton_base.clone();
+                }
                 if restored.is_none() {
                     reset_classification_probe_env(
                         algo,
@@ -39630,7 +39707,7 @@ mod tests {
             native_completion_label_values(&ctx, extraction_node, deterministic_node)
                 .expect("completion label");
         let metadata =
-            native_completion_role_metadata(&ctx, extraction_node, &concept_values, &bridged, seed, &mut None)
+            native_completion_role_metadata(&ctx, extraction_node, deterministic_node, &concept_values, &bridged, seed, &mut None)
                 .expect("live-successor role metadata");
         assert!(
             metadata

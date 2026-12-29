@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/x#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/e>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+Declaration(NamedIndividual(:c))
+Declaration(ObjectProperty(:s))
+ObjectPropertyAssertion(:s :a :b) ClassAssertion(ObjectComplementOf(:A) :b) SubClassOf(:C ObjectIntersectionOf(ObjectOneOf(:a) ObjectOneOf(:c) :B)) SubClassOf(:B ObjectAllValuesFrom(:s :A))
+)

@@ -912,6 +912,14 @@ fn ht_routable(tin: &cb_to_ht::TInput) -> bool {
     true
 }
 
+/// Whether the clause and role input alone decides this revision. The retained
+/// bridge, HT and quasi-order inputs do not carry the individuals, so a clash
+/// that needs an assertion (`owl:Nothing(a)`) would be lost and the session
+/// would answer "consistent". With assertions the session classifies anew.
+fn retained_input_is_complete(frontend: &crate::frontend::FrontendResult) -> bool {
+    frontend.nominal_abox.is_empty() && frontend.profile.source.abox_axioms == 0
+}
+
 /// Build the exact typed input used by the ordinary production HT fragment for
 /// a retained source-level session.  This deliberately exposes only the
 /// fragment for which [`ht_routable`] itself is the complete publication gate;
@@ -951,7 +959,8 @@ pub(crate) fn prepare_incremental_ht(
         && !tin.inverse
         && tin.native_abox.is_empty()
         && tin.card_defs.is_empty();
-    (ht_routable(&tin) || general_clause_only).then_some(tin)
+    (general_clause_only || (retained_input_is_complete(frontend) && ht_routable(&tin)))
+        .then_some(tin)
 }
 
 /// Build the typed input used by the production first-class-cardinality arm.
@@ -1054,7 +1063,7 @@ pub(crate) fn prepare_incremental_nominal_ni(
 pub(crate) fn prepare_incremental_qo(
     frontend: &crate::frontend::FrontendResult,
 ) -> Option<cb_to_ht::TInput> {
-    if !frontend.rules.is_empty() {
+    if !frontend.rules.is_empty() || !retained_input_is_complete(frontend) {
         return None;
     }
     let named = frontend.named.iter().cloned().collect();
@@ -1085,7 +1094,7 @@ pub(crate) fn prepare_incremental_qo(
 pub(crate) fn prepare_incremental_bridge(
     frontend: &crate::frontend::FrontendResult,
 ) -> Option<cb_to_ht::TInput> {
-    if !frontend.rules.is_empty() {
+    if !frontend.rules.is_empty() || !retained_input_is_complete(frontend) {
         return None;
     }
     let named = frontend.named.iter().cloned().collect();

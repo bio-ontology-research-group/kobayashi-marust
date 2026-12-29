@@ -1784,11 +1784,20 @@ pub fn classify_extended_with_abbrev(
         }
         let model_plan = exported_model
             .and_then(|res| res.ok().flatten())
-            // The negative bound needs `M_0` to be a model when the ABox was
-            // not elided (docs/MODEL-EXPORT.md); a structure the check proves
-            // is not one goes to the exact probes instead.
-            .filter(|(raw, meta)| {
-                raw.abox_elided || !super::model_export::raw_is_proved_non_model(raw, meta, &text)
+            // The negative bounds need `M_0` to be a model when the ABox was
+            // not elided (docs/MODEL-EXPORT.md): only a structure the model
+            // check has accepted is read; every other one goes to the exact
+            // probes (`model_export::verified_bound`).
+            .and_then(|(raw, meta)| {
+                let (route, blocked, elided) = (raw.route, raw.blocked.len(), raw.abox_elided);
+                let (bound, why) = super::model_export::verified_bound(raw, &meta, &text);
+                if std::env::var_os("KM_TIMING").is_some() {
+                    eprintln!(
+                        "KM_TIMING realize: structure check={why} route={route} blocked={blocked} elided={elided} used={}",
+                        bound.is_some()
+                    );
+                }
+                bound.map(|raw| (raw, meta))
             })
             .and_then(|(raw, meta)| {
                 super::abox_rows::from_exported_model(

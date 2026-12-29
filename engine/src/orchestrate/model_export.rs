@@ -1651,16 +1651,7 @@ pub fn finish_and_write(
     let (bytes, status) = match resolved {
         Ok(Some((raw, meta))) => {
             let data_roles = meta.data_roles.clone();
-            let mut buf = Vec::new();
-            write_model(&mut buf, &raw, &meta, &data_roles)?;
-            let summary = format!(
-                "model export: route {}{}, {} elements, {} edges",
-                raw.route,
-                if raw.partial_reason.is_some() { " (partial)" } else { "" },
-                raw.contexts.len(),
-                raw.edges.len()
-            );
-            publish_checked(ont, buf, raw.route, summary, search_budget)
+            publish_checked(ont, &raw, &meta, &data_roles, search_budget)
         }
         Ok(None) => {
             let mut buf = Vec::new();
@@ -1700,21 +1691,293 @@ pub fn finish_and_write(
     status.map_err(OrchestrateError::OutOfFragment)
 }
 
-/// Whether the model check proves that `raw` (rendered as the export would
-/// be) is not a model of the functional-syntax `source`. `false` when it is a
-/// model or the check cannot decide.
-pub(crate) fn raw_is_proved_non_model(raw: &RawModel, meta: &frontend_run::Meta, source: &str) -> bool {
-    let mut buf = Vec::new();
-    if write_model(&mut buf, raw, meta, &meta.data_roles).is_err() {
-        return false;
+/// The structure `abox_rows::from_exported_model` reads from `raw`, as a
+/// structure of its own: on `ht-bridge` the consistency completion
+/// (`base_labels`, `base_edges`, `base_blocked`) when there is one, else the
+/// primary structure. The two differ: the primary one is pruned to what the
+/// witnesses reach, which is nothing when realization asks for the ABox only,
+/// and it is the primary one that `write_model` renders. So the model check
+/// of `raw` says nothing about the completion the consumer reads; the check
+/// of this view does, and the consumer is given the view.
+fn bound_view(raw: RawModel) -> RawModel {
+    if raw.route != "ht-bridge" || raw.base_labels.is_empty() {
+        return raw;
     }
-    let verdict = super::model_check::check_export(source, &String::from_utf8_lossy(&buf));
-    if let super::model_check::Verdict::NotModel(why) = &verdict {
-        if std::env::var_os("KM_TIMING").is_some() {
-            eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+    let contexts = raw
+        .base_labels
+        .iter()
+        .map(|label| {
+            label
+                .iter()
+                .find(|c| c.starts_with(NOMINAL_PREFIX))
+                .or_else(|| label.first())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .collect();
+    RawModel {
+        route: raw.route,
+        contexts,
+        labels: raw.base_labels,
+        edges: raw.base_edges,
+        blocked: raw.base_blocked,
+        witness_exact: true,
+        witness_exact_by_class: BTreeMap::new(),
+        witnesses: BTreeMap::new(),
+        extra_witnesses: Vec::new(),
+        closure: raw.closure,
+        partial_reason: raw.partial_reason,
+        extra_values: raw.extra_values,
+        base_labels: Vec::new(),
+        base_edges: Vec::new(),
+        base_blocked: Vec::new(),
+        abox_elided: raw.abox_elided,
+    }
+}
+
+/// `source` without its `DataPropertyAssertion` axioms, or `None` when it has
+/// none. A character scan: string literals (with `\` escapes) and `<...>`
+/// IRIs are skipped, so a parenthesis inside them does not end an axiom.
+///
+/// Used by [`verified_bound`]: when the remaining text has no data construct
+/// at all (the model check refuses every other one), the data properties
+/// occur in assertions only, and then every model of the remaining axioms
+/// extends to a model of the source (interpret each data property by its
+/// asserted pairs). So for a consistent source, an object property assertion
+/// or an (in)equality of individuals follows from the source iff it follows
+/// from the remaining axioms, and a model of those is a countermodel for the
+/// source too.
+fn without_data_assertions(source: &str) -> Option<String> {
+    const HEAD: &str = "DataPropertyAssertion(";
+    let bytes = source.as_bytes();
+    let mut out = String::with_capacity(source.len());
+    let (mut i, mut copied, mut removed) = (0usize, 0usize, false);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => {
+                i += 1;
+                while i < bytes.len() && bytes[i] != b'"' {
+                    i += if bytes[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            b'<' => {
+                while i < bytes.len() && bytes[i] != b'>' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            b'D' if source[i..].starts_with(HEAD)
+                && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_' || bytes[i - 1] == b':')) =>
+            {
+                let start = i;
+                let mut depth = 0usize;
+                loop {
+                    if i >= bytes.len() {
+                        return None;
+                    }
+                    match bytes[i] {
+                        b'"' => {
+                            i += 1;
+                            while i < bytes.len() && bytes[i] != b'"' {
+                                i += if bytes[i] == b'\\' { 2 } else { 1 };
+                            }
+                        }
+                        b'<' => {
+                            while i < bytes.len() && bytes[i] != b'>' {
+                                i += 1;
+                            }
+                        }
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                i += 1;
+                out.push_str(source.get(copied..start)?);
+                copied = i.min(bytes.len());
+                removed = true;
+            }
+            _ => i += 1,
         }
     }
-    matches!(verdict, super::model_check::Verdict::NotModel(_))
+    if !removed {
+        return None;
+    }
+    out.push_str(source.get(copied..)?);
+    Some(out)
+}
+
+/// The structure `km classify --values` / `--different` may read as the model
+/// `M_0` of its negative bounds (`abox_rows::from_exported_model`), with a
+/// word for `KM_TIMING` saying why.
+///
+/// Those bounds conclude "not entailed" from `M_0` (an edge that `M_0` lacks,
+/// two individuals `M_0` keeps apart or merges), which is sound only when
+/// `M_0` is a model of the source. So a structure is handed on only when the
+/// model check has accepted exactly what is handed on ([`bound_view`]):
+///
+/// * `model`: the check accepts the structure.
+/// * `folded_model`: the structure has blocked elements, which stand for an
+///   infinite unravelling the check cannot read; the finite structure with
+///   every blocked element identified with its blocker (`fold_blocked`) passes
+///   the check and is handed on in its place.
+/// * `not_model`, `folded_not_model`, `unchecked` (data restrictions, the
+///   universal role, anonymous individuals, other axioms the check does not
+///   read): `None`, and the caller decides every row with the exact probes.
+/// * `elided`: the ABox is not in the structure; the caller rebuilds the
+///   named part from the source and does not read this structure as a model.
+///
+/// Data: the check reads no data values. When data properties occur in
+/// `DataPropertyAssertion` axioms only, the object part of the structure is
+/// checked against the source without those assertions
+/// ([`without_data_assertions`] has the argument); any other data axiom
+/// leaves the structure `unchecked`.
+///
+/// Until 2.1.3 the primary structure was checked while the consistency
+/// completion was read, and only a structure proved not to be a model was
+/// withheld: one the check could not decide (blocked elements, any data
+/// value) was read as a model. `KM_REALIZE_UNCHECKED_BOUND` restores that for
+/// comparisons (`unchecked_trusted`, `old_model`).
+pub(crate) fn verified_bound(
+    raw: RawModel,
+    meta: &frontend_run::Meta,
+    source: &str,
+) -> (Option<RawModel>, &'static str) {
+    use super::model_check::Verdict;
+    if raw.abox_elided {
+        return (Some(raw), "elided");
+    }
+    let timing = std::env::var_os("KM_TIMING").is_some();
+    let render = |raw: &RawModel, values: bool| -> Result<String, String> {
+        let mut buf = Vec::new();
+        write_model(&mut buf, raw, meta, &meta.data_roles)
+            .map_err(|e| format!("the structure cannot be rendered: {e}"))?;
+        let text = String::from_utf8_lossy(&buf).into_owned();
+        if values {
+            return Ok(text);
+        }
+        Ok(text
+            .lines()
+            .filter(|l| !l.starts_with("{\"kind\":\"value\"") && !l.contains("\"kind\":\"value\""))
+            .fold(String::with_capacity(text.len()), |mut acc, l| {
+                acc.push_str(l);
+                acc.push('\n');
+                acc
+            }))
+    };
+    if std::env::var_os("KM_REALIZE_UNCHECKED_BOUND").is_some() {
+        let verdict = match render(&raw, true) {
+            Ok(text) => super::model_check::check_export(source, &text),
+            Err(e) => Verdict::Unchecked(e),
+        };
+        return match verdict {
+            Verdict::NotModel(why) => {
+                if timing {
+                    eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+                }
+                (None, "old_not_model")
+            }
+            Verdict::Model => (Some(raw), "old_model"),
+            Verdict::Unchecked(reason) => {
+                if timing {
+                    eprintln!("KM_TIMING realize: exported structure cannot be checked ({reason})");
+                }
+                (Some(raw), "unchecked_trusted")
+            }
+        };
+    }
+    let reduct = without_data_assertions(source);
+    let check = |raw: &RawModel| -> Verdict {
+        let first = match render(raw, true) {
+            Ok(text) => super::model_check::check_export(source, &text),
+            Err(e) => Verdict::Unchecked(e),
+        };
+        if let (Verdict::Unchecked(_), Some(reduct)) = (&first, &reduct) {
+            return match render(raw, false) {
+                Ok(text) => super::model_check::check_export(reduct, &text),
+                Err(e) => Verdict::Unchecked(e),
+            };
+        }
+        first
+    };
+    let view = bound_view(raw);
+    // Diagnostics: the structure the consumer would read, as an export.
+    if let Some(path) = std::env::var_os("KM_REALIZE_DUMP_BOUND") {
+        if let Ok(mut text) = render(&view, true) {
+            // And as it is, with internal names (data cells, sorts, definers).
+            for (i, label) in view.labels.iter().enumerate() {
+                text.push_str(&serde_json::json!({"kind": "raw_element", "index": i, "labels": label}).to_string());
+                text.push('\n');
+            }
+            for (f, r, t) in &view.edges {
+                text.push_str(&serde_json::json!({"kind": "raw_edge", "from": f, "role": r, "to": t}).to_string());
+                text.push('\n');
+            }
+            for (e, b) in &view.blocked {
+                text.push_str(&serde_json::json!({"kind": "raw_blocked", "element": e, "blocker": b}).to_string());
+                text.push('\n');
+            }
+            let _ = std::fs::write(path, text);
+        }
+    }
+    // An individual on a data cell: no interpretation (the check would skip
+    // the cell and, when no checked axiom names the individual, accept).
+    if view.labels.iter().any(|label| {
+        label.iter().any(|c| c.starts_with(NOMINAL_PREFIX))
+            && label.iter().any(|c| c.starts_with("__dt__") || c == crate::frontend::sorts::DATA_SORT)
+    }) {
+        if timing {
+            eprintln!("KM_TIMING realize: exported structure is not a model (an individual on a data value); exact probes");
+        }
+        return (None, "not_model");
+    }
+    match check(&view) {
+        Verdict::Model => (Some(view), "model"),
+        Verdict::NotModel(why) => {
+            if timing {
+                eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+            }
+            (None, "not_model")
+        }
+        Verdict::Unchecked(reason) => {
+            if timing {
+                eprintln!("KM_TIMING realize: exported structure cannot be checked ({reason})");
+            }
+            if view.blocked.is_empty() {
+                return (None, "unchecked");
+            }
+            match fold_blocked(&view, &meta.rbox) {
+                Ok(folded) => match check(&folded) {
+                    Verdict::Model => (Some(folded), "folded_model"),
+                    Verdict::NotModel(why) => {
+                        if timing {
+                            eprintln!("KM_TIMING realize: folded structure is not a model ({why}); exact probes");
+                        }
+                        (None, "folded_not_model")
+                    }
+                    Verdict::Unchecked(reason) => {
+                        if timing {
+                            eprintln!("KM_TIMING realize: folded structure cannot be checked ({reason})");
+                        }
+                        (None, "unchecked")
+                    }
+                },
+                Err(reason) => {
+                    if timing {
+                        eprintln!("KM_TIMING realize: the structure cannot be folded ({reason})");
+                    }
+                    (None, "unchecked")
+                }
+            }
+        }
+    }
 }
 
 /// Seconds the finite model search may take when an export fails its check
@@ -1761,43 +2024,220 @@ fn refusal(message: String) -> (Vec<u8>, Result<String, String>) {
     (buf, Err(format!("model export refused: {message}")))
 }
 
-/// Check a rendered export against the source before it is published
-/// (`model_check`). A model is published with `"checked": true`; an export
-/// the check cannot decide (data values, rules, blocked nodes) is published
-/// with `"checked": false` and the reason. An export that is not a model is
-/// replaced by a finite model found by search (`finite_cover::search_model`)
-/// with the same class separations, itself checked; when there is none, the
-/// export is refused: the file holds a `declined` header and the caller exits
-/// nonzero. A non-model is never published.
+/// A structure KM has but cannot verify: nothing of it is written. The file
+/// holds a `declined` header with the reason and `"checked": false`; the
+/// caller reports it and exits 0, as for a route without a structure.
+fn unverified(route: &str, reason: &str) -> (Vec<u8>, Result<String, String>) {
+    let message = format!(
+        "the {route} structure cannot be verified against the source ({reason}); only a verified model is written"
+    );
+    let mut buf = Vec::new();
+    let _ = line(
+        &mut buf,
+        serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined",
+            "reason": message, "checked": false, "check_note": reason}),
+    );
+    (buf, Ok(format!("model export declined: {message}")))
+}
+
+/// The finite structure a blocked export stands for when every blocked
+/// element is identified with its blocker: the edges of a blocked element
+/// move to its blocker, the element goes, and the edges are closed under the
+/// RBox again. The unravelling the tableau argues with is infinite and is not
+/// checked; this structure is finite, and it is published only when the model
+/// check accepts it (`publish_checked`). `Err`: no such structure (a blocker
+/// that is not an element, a blocked element that interprets an individual).
+fn fold_blocked(raw: &RawModel, rbox: &[Vec<String>]) -> Result<RawModel, String> {
+    let n = raw.contexts.len();
+    if raw.labels.len() != n
+        || raw.blocked.iter().any(|(e, b)| *e >= n || *b >= n)
+        || raw.edges.iter().any(|(f, _, t)| *f >= n || *t >= n)
+        || raw.witnesses.values().any(|e| *e >= n)
+        || raw.extra_witnesses.iter().any(|(_, e)| *e >= n)
+    {
+        return Err(format!("a reference outside the {n} elements"));
+    }
+    let mut blocker: HashMap<usize, usize> = HashMap::new();
+    for &(e, b) in &raw.blocked {
+        if e == b {
+            return Err(format!("element e{e} is blocked by a node that is not an element"));
+        }
+        if blocker.insert(e, b).is_some_and(|other| other != b) {
+            return Err(format!("element e{e} has two blockers"));
+        }
+    }
+    let mut target: Vec<usize> = (0..n).collect();
+    for &e in blocker.keys() {
+        let (mut cur, mut hops) = (e, 0usize);
+        while let Some(&b) = blocker.get(&cur) {
+            cur = b;
+            hops += 1;
+            if hops > n {
+                return Err(format!("the blockers of e{e} form a cycle"));
+            }
+        }
+        target[e] = cur;
+        if raw.labels[e]
+            .iter()
+            .chain(std::iter::once(&raw.contexts[e]))
+            .any(|c| c.starts_with(NOMINAL_PREFIX))
+        {
+            return Err(format!("the blocked element e{e} interprets an individual"));
+        }
+    }
+    let mut new_index = vec![usize::MAX; n];
+    let mut kept = 0usize;
+    for i in 0..n {
+        if target[i] == i {
+            new_index[i] = kept;
+            kept += 1;
+        }
+    }
+    let map = |i: usize| new_index[target[i]];
+    let mut edge_set: HashSet<(usize, String, usize)> =
+        raw.edges.iter().map(|(f, r, t)| (map(*f), r.clone(), map(*t))).collect();
+    crate::engine::close_edges_under_rbox_rows(rbox, kept, &mut edge_set)?;
+    let mut edges: Vec<(usize, String, usize)> = edge_set.into_iter().collect();
+    edges.sort();
+    // A witness that moves to a blocker with other classes is no longer exact.
+    let same_label = |e: usize| {
+        let (a, b): (BTreeSet<&String>, BTreeSet<&String>) =
+            (raw.labels[e].iter().collect(), raw.labels[target[e]].iter().collect());
+        a == b
+    };
+    let mut witness_exact_by_class = raw.witness_exact_by_class.clone();
+    let mut witness_exact = raw.witness_exact;
+    let mut witnesses = BTreeMap::new();
+    for (class, &e) in &raw.witnesses {
+        if !same_label(e) {
+            witness_exact_by_class.insert(class.clone(), false);
+            witness_exact = false;
+        }
+        witnesses.insert(class.clone(), map(e));
+    }
+    let mut extra_witnesses: Vec<(String, usize)> = Vec::new();
+    for (class, e) in &raw.extra_witnesses {
+        let moved = (class.clone(), map(*e));
+        if witnesses.get(class) != Some(&moved.1) && !extra_witnesses.contains(&moved) {
+            extra_witnesses.push(moved);
+        }
+    }
+    Ok(RawModel {
+        route: raw.route,
+        contexts: (0..n).filter(|&i| target[i] == i).map(|i| raw.contexts[i].clone()).collect(),
+        labels: (0..n).filter(|&i| target[i] == i).map(|i| raw.labels[i].clone()).collect(),
+        edges,
+        blocked: Vec::new(),
+        witness_exact,
+        witness_exact_by_class,
+        witnesses,
+        extra_witnesses,
+        closure: "none: the edges of each role are closed under the RBox (sub-roles, inverses, symmetry, reflexivity, transitivity, and role chains); blocked elements are identified with their blockers",
+        partial_reason: raw.partial_reason.clone(),
+        extra_values: raw.extra_values.clone(),
+        // The base model has its own element numbers; the folded export
+        // carries no auxiliary model.
+        base_labels: Vec::new(),
+        base_edges: Vec::new(),
+        base_blocked: Vec::new(),
+        abox_elided: raw.abox_elided,
+    })
+}
+
+/// Check a structure against the source before it is published
+/// (`model_check`), and write nothing that the check has not accepted.
+///
+/// * A model is published with `"checked": true`.
+/// * A structure with blocked elements stands for an infinite unravelling,
+///   which the check cannot read. Its finite folding (`fold_blocked`) is
+///   checked instead and, when it is a model, published in its place with
+///   `"blocked": 0` and `"folded"`: the number of elements identified.
+/// * A structure that fails the check (as written, or folded) is replaced by
+///   a finite model found by search (`finite_cover::search_model`) with the
+///   same class separations, itself checked; when there is none, the export
+///   is refused: the file holds a `declined` header and the caller exits
+///   nonzero. For a structure with blocked elements the same header is a
+///   decline (exit 0): the infinite model it stands for was not shown wrong.
+/// * A structure the check cannot decide (data values, keys, rules, the
+///   universal role, anonymous individuals, axioms the parser drops) is not
+///   written either: `declined`, with the reason (`unverified`).
+///
+/// So a file with `"status": "ok"` or `"partial"` always has
+/// `"checked": true`. Until 2.1.3 the second and the fourth case were written
+/// as they were with `"checked": false`, and non-models were among them
+/// (`tests/export_model_is_a_model.rs`).
 fn publish_checked(
     ont: &Path,
-    rendered: Vec<u8>,
-    route: &str,
-    summary: String,
+    raw: &RawModel,
+    meta: &frontend_run::Meta,
+    data_roles: &[String],
     search_budget: f64,
 ) -> (Vec<u8>, Result<String, String>) {
     let started = std::time::Instant::now();
+    let route = raw.route;
+    let render = |model: &RawModel| -> Result<String, String> {
+        let mut buf = Vec::new();
+        write_model(&mut buf, model, meta, data_roles).map_err(|e| e.to_string())?;
+        String::from_utf8(buf).map_err(|e| e.to_string())
+    };
+    let export = match render(raw) {
+        Ok(export) => export,
+        Err(e) => return refusal(format!("the {route} structure cannot be written ({e})")),
+    };
+    if export_status(&export) == "declined" {
+        // `write_model` found a reference outside the elements.
+        return (export.into_bytes(), Ok("model export declined: the structure refers to an element outside its elements".to_string()));
+    }
+    let summary = format!(
+        "model export: route {route}{}, {} elements, {} edges",
+        if raw.partial_reason.is_some() { " (partial)" } else { "" },
+        raw.contexts.len(),
+        raw.edges.len()
+    );
     let text = match source_text(ont) {
         Ok(t) => t,
-        Err(e) => {
-            let reason = format!("source not readable for the model check: {e}");
-            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
-            return (out, Ok(format!("{summary}; not checked ({reason})")));
-        }
+        Err(e) => return unverified(route, &format!("source not readable for the model check: {e}")),
     };
-    let export = String::from_utf8_lossy(&rendered).into_owned();
-    let verdict = super::model_check::check_export(&text, &export);
-    let ms = started.elapsed().as_secs_f64() * 1e3;
-    let why = match verdict {
-        super::model_check::Verdict::Model => {
-            let out = amend_header(&rendered, &[("checked", true.into())]);
-            return (out, Ok(format!("{summary}; checked against the source in {ms:.1} ms")));
+    use super::model_check::Verdict;
+    let why = if raw.blocked.is_empty() {
+        match super::model_check::check_export(&text, &export) {
+            Verdict::Model => {
+                let ms = started.elapsed().as_secs_f64() * 1e3;
+                let out = amend_header(export.as_bytes(), &[("checked", true.into())]);
+                return (out, Ok(format!("{summary}; checked against the source in {ms:.1} ms")));
+            }
+            Verdict::Unchecked(reason) => return unverified(route, &reason),
+            Verdict::NotModel(why) => why,
         }
-        super::model_check::Verdict::Unchecked(reason) => {
-            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
-            return (out, Ok(format!("{summary}; not checked ({reason})")));
+    } else {
+        let blocked = raw.blocked.len();
+        let folded = fold_blocked(raw, &meta.rbox).and_then(|folded| {
+            let n = (folded.contexts.len(), folded.edges.len());
+            render(&folded).map(|text| (text, n))
+        });
+        match folded {
+            Err(e) => format!("its {blocked} blocked element(s) cannot be identified with their blockers: {e}"),
+            Ok((folded, (elements, edges))) => match super::model_check::check_export(&text, &folded) {
+                Verdict::Model => {
+                    let ms = started.elapsed().as_secs_f64() * 1e3;
+                    let out = amend_header(
+                        folded.as_bytes(),
+                        &[("checked", true.into()), ("folded", blocked.into())],
+                    );
+                    return (
+                        out,
+                        Ok(format!(
+                            "model export: route {route}{}, {elements} elements, {edges} edges ({blocked} blocked element(s) identified with their blockers); checked against the source in {ms:.1} ms",
+                            if raw.partial_reason.is_some() { " (partial)" } else { "" },
+                        )),
+                    );
+                }
+                Verdict::Unchecked(reason) => return unverified(route, &reason),
+                Verdict::NotModel(why) => {
+                    format!("with its {blocked} blocked element(s) identified with their blockers: {why}")
+                }
+            },
         }
-        super::model_check::Verdict::NotModel(why) => why,
     };
     eprintln!("model export: the {route} structure is not a model ({why}); searching a finite model");
     let separations = match export_separations(&text, &export) {
@@ -1810,7 +2250,18 @@ fn publish_checked(
     };
     let status = export_status(&export);
     let replaced = format!("{route} export failed the model check: {why}");
-    let problem = format!("the {route} export is not a model of the ontology ({why})");
+    // A structure with blocked elements stands for an infinite model. That
+    // its finite folding is not a model does not show that the route was
+    // wrong, so without a searched model this is a decline, not a refusal.
+    let infinite = !raw.blocked.is_empty();
+    let problem = if infinite {
+        format!(
+            "the {route} structure has {} blocked element(s) and stands for an infinite model, which is not written; as a finite structure it is not a model of the ontology ({why})",
+            raw.blocked.len()
+        )
+    } else {
+        format!("the {route} export is not a model of the ontology ({why})")
+    };
     match search_checked(&text, &separations, &status, &replaced, &problem, search_budget) {
         Ok((out, n)) => {
             let ms = started.elapsed().as_secs_f64() * 1e3;
@@ -1820,6 +2271,10 @@ fn publish_checked(
                     "model export: route finite-search (the {route} structure was not a model), {n} elements; checked against the source in {ms:.1} ms"
                 )),
             )
+        }
+        Err(message) if infinite => {
+            let (out, _) = refusal(message.clone());
+            (out, Ok(format!("model export declined: {message}")))
         }
         Err(message) => refusal(message),
     }
@@ -2183,16 +2638,7 @@ pub fn export(cfg: &Config, ont: &Path, out: &Path) -> Result<String, Orchestrat
     let (meta, input) = parse_for_export(&text)?;
     let mut w = Vec::new();
     let (bytes, status) = match raw_model(cfg, &text, &meta, &input) {
-        Ok(Some(raw)) => {
-            write_model(&mut w, &raw, &meta, &input.data_roles)?;
-            let summary = format!(
-                "model export: route {}, {} elements, {} edges",
-                raw.route,
-                raw.contexts.len(),
-                raw.edges.len()
-            );
-            publish_checked(ont, w, raw.route, summary, search_budget)
-        }
+        Ok(Some(raw)) => publish_checked(ont, &raw, &meta, &input.data_roles, search_budget),
         Ok(None) => {
             line(
                 &mut w,
@@ -2940,6 +3386,59 @@ mod tests {
         let output: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(destination.path()).unwrap()).unwrap();
         assert_eq!(output["status"], "inconsistent");
+    }
+
+    fn raw_with_blocked(blocked: Vec<(usize, usize)>) -> RawModel {
+        // e0 -r-> e1 -r-> e2, and e2 is blocked by e1 (same classes).
+        let label = |cs: &[&str]| cs.iter().map(|c| c.to_string()).collect::<Vec<String>>();
+        RawModel {
+            route: "ht-bridge",
+            contexts: label(&["A", "__ht_node_1", "__ht_node_2"]),
+            labels: vec![label(&["A"]), label(&["B"]), label(&["B"])],
+            edges: vec![(0, "r".to_string(), 1), (1, "r".to_string(), 2)],
+            blocked,
+            witness_exact: true,
+            witness_exact_by_class: BTreeMap::new(),
+            witnesses: [("A".to_string(), 0), ("B".to_string(), 2)].into_iter().collect(),
+            extra_witnesses: vec![("B".to_string(), 1)],
+            closure: "unravelling of blocked nodes along blocker edges, closed under the RBox",
+            partial_reason: None,
+            extra_values: Vec::new(),
+            base_labels: Vec::new(),
+            base_edges: Vec::new(),
+            base_blocked: Vec::new(),
+            abox_elided: false,
+        }
+    }
+
+    #[test]
+    fn folding_identifies_a_blocked_element_with_its_blocker() {
+        let folded = fold_blocked(&raw_with_blocked(vec![(2, 1)]), &[]).expect("folds");
+        assert_eq!(folded.contexts.len(), 2);
+        assert_eq!(folded.labels.len(), 2);
+        assert!(folded.blocked.is_empty());
+        assert_eq!(folded.edges, vec![(0, "r".to_string(), 1), (1, "r".to_string(), 1)]);
+        assert_eq!(folded.witnesses["B"], 1, "the witness moves to the blocker");
+        assert!(folded.extra_witnesses.is_empty(), "and is not listed twice");
+        assert!(folded.witness_exact);
+        // The edges are closed under the RBox again: with r transitive, e0 r e1.
+        let rbox = vec![vec!["transitive".to_string(), "r".to_string()]];
+        let closed = fold_blocked(&raw_with_blocked(vec![(2, 1)]), &rbox).expect("folds");
+        assert!(closed.edges.contains(&(0, "r".to_string(), 1)) && closed.edges.contains(&(1, "r".to_string(), 1)));
+    }
+
+    #[test]
+    fn folding_declines_what_it_cannot_identify() {
+        // a blocker that is not an element (`(u, u)` marks one)
+        assert!(fold_blocked(&raw_with_blocked(vec![(2, 2)]), &[]).is_err());
+        // blockers in a cycle
+        assert!(fold_blocked(&raw_with_blocked(vec![(2, 1), (1, 2)]), &[]).is_err());
+        // a blocked element that interprets an individual
+        let mut named = raw_with_blocked(vec![(2, 1)]);
+        named.labels[2].push(format!("{NOMINAL_PREFIX}a"));
+        assert!(fold_blocked(&named, &[]).is_err());
+        // a pair outside the elements
+        assert!(fold_blocked(&raw_with_blocked(vec![(5, 1)]), &[]).is_err());
     }
 
     fn render_jsonl(text: &str, route: Option<&str>) -> Vec<serde_json::Value> {

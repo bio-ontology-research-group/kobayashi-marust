@@ -988,7 +988,9 @@ impl SourceIncrementalClassifier {
         }
 
         if clause_state_is_complete(&candidate) {
-            if let SourceBackend::Incremental {
+            if names_individuals(&self.frontend) || names_individuals(&candidate) {
+                // Classified afresh below.
+            } else if let SourceBackend::Incremental {
                 classifier,
                 clauses,
                 ids,
@@ -1476,6 +1478,13 @@ fn receipt_from_change(
 /// alone.
 fn retained_backend_allowed(frontend: &FrontendResult) -> bool {
     frontend.uncarried_data_assertions == 0
+}
+
+/// The revision has assertions or a typed individual. Its clauses then get no
+/// retained state (`incremental::retained_cb_state_applies`), even if none of
+/// them names the individual.
+fn names_individuals(frontend: &FrontendResult) -> bool {
+    frontend.profile.source.abox_axioms != 0 || !frontend.nominal_abox.is_empty()
 }
 
 fn clause_state_is_complete(frontend: &FrontendResult) -> bool {
@@ -2503,15 +2512,16 @@ ClassAssertion(<http://example.org/B> <http://example.org/a>)
         assert!(fresh.frontend.abox_inconsistent);
         assert!(!fresh.classification().consistent);
         assert!(fresh.classification().subsumptions.is_empty());
-        assert!(fresh.classification().unsatisfiable.is_empty());
+        // A revision with assertions gets the answer of a complete run.
+        let complete = super::classify_source_exact(inconsistent).unwrap();
+        assert_eq!(fresh.classification(), &complete);
         let mut session = SourceIncrementalClassifier::new(consistent).unwrap();
         let initial = session.classification().clone();
         assert!(initial.consistent);
         assert!(!initial.subsumptions.is_empty());
         session.replace_source(inconsistent).unwrap();
         assert!(!session.classification().consistent);
-        assert!(session.classification().subsumptions.is_empty());
-        assert!(session.classification().unsatisfiable.is_empty());
+        assert_eq!(session.classification(), &complete);
         session.replace_source(consistent).unwrap();
         assert_eq!(session.classification(), &initial);
     }
@@ -2639,7 +2649,7 @@ Ontology(
     }
 
     #[test]
-    fn complete_source_el_removal_retains_an_independent_component() {
+    fn complete_source_el_removal_rebuilds_and_keeps_an_independent_component() {
         let _test_env = crate::test_env::write();
         let _environment = lock_environment();
         let before = r#"Prefix(:=<http://example.org/>)
@@ -2656,9 +2666,8 @@ Ontology(
 )"#;
         let mut session = SourceIncrementalClassifier::new(before).unwrap();
         let receipt = session.replace_source(after).unwrap();
-        assert_eq!(receipt.strategy, ChangeStrategy::ElDelta);
-        assert!(receipt.meaningful_incremental_update);
-        assert!(receipt.reused_subsumptions > 0);
+        assert_eq!(receipt.strategy, ChangeStrategy::ExactRebuild);
+        assert_eq!(receipt.reused_subsumptions, 0);
         assert!(!session.classification().subsumptions.iter().any(|pair| {
             pair == &[
                 "http://example.org/A".to_string(),
@@ -2814,8 +2823,7 @@ Ontology(
         assert!(!session.classification().consistent);
 
         let removal = session.replace_source(&consistent).unwrap();
-        assert_eq!(removal.strategy, ChangeStrategy::ElDelta);
-        assert!(removal.meaningful_incremental_update);
+        assert_eq!(removal.strategy, ChangeStrategy::ExactRebuild);
         assert_eq!(session.classification(), &initial);
         assert_eq!(std::env::var_os("KM_NO_SEPARABLE_ABOX_ELISION"), prior_elision);
     }
@@ -2857,7 +2865,7 @@ Ontology(
     }
 
     #[test]
-    fn exact_nominal_clause_route_reuses_cb_state_and_matches_fresh() {
+    fn exact_nominal_clause_route_rebuilds_and_matches_fresh() {
         let _test_env = crate::test_env::write();
         let _environment = lock_environment();
         let before = r#"Prefix(:=<http://example.org/>)
@@ -2886,9 +2894,10 @@ Ontology(
         assert!(session.retained_backend());
 
         let receipt = session.replace_source(after).unwrap();
-        assert_eq!(receipt.strategy, ChangeStrategy::CbDelta);
-        assert!(receipt.meaningful_incremental_update);
-        assert!(receipt.retained_states > 0);
+        // Clauses that name an individual are never retained.
+        assert_eq!(receipt.strategy, ChangeStrategy::ExactRebuild);
+        assert!(!receipt.meaningful_incremental_update);
+        assert_eq!(receipt.retained_states, 0);
         let fresh = SourceIncrementalClassifier::new(after).unwrap();
         assert_eq!(session.classification(), fresh.classification());
     }
@@ -3124,7 +3133,7 @@ Ontology(
     }
 
     #[test]
-    fn certified_nominal_route_preserves_singleton_taxonomy_during_cb_delta() {
+    fn certified_nominal_route_preserves_singleton_taxonomy_across_rebuilds() {
         let _test_env = crate::test_env::write();
         let _environment = lock_environment();
         let before = r#"Prefix(:=<http://example.org/>)
@@ -3158,16 +3167,14 @@ Ontology(
             .contains(&[":N".into(), ":A".into()]));
 
         let addition = session.replace_source(after).unwrap();
-        assert_eq!(addition.strategy, ChangeStrategy::CbDelta);
-        assert!(addition.meaningful_incremental_update);
-        assert!(addition.retained_states > 0);
+        assert_eq!(addition.strategy, ChangeStrategy::ExactRebuild);
+        assert_eq!(addition.retained_states, 0);
         let fresh = SourceIncrementalClassifier::new(after).unwrap();
         assert_eq!(session.classification(), fresh.classification());
 
         let removal = session.replace_source(before).unwrap();
-        assert_eq!(removal.strategy, ChangeStrategy::CbDelta);
-        assert!(removal.meaningful_incremental_update);
-        assert!(removal.retained_states > 0);
+        assert_eq!(removal.strategy, ChangeStrategy::ExactRebuild);
+        assert_eq!(removal.retained_states, 0);
         let restored = SourceIncrementalClassifier::new(before).unwrap();
         assert_eq!(session.classification(), restored.classification());
     }

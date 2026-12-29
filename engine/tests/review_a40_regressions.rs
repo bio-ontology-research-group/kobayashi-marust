@@ -727,6 +727,120 @@ fn round2_blocker1_incremental_source_and_subject_restriction_preserve_probes() 
     }
 }
 
+/// Assertions `a : ∃r.C` were left out of the reasoning although `r` has a
+/// domain or range, and the inconsistent ontology was called consistent.
+#[test]
+fn an_asserted_existential_meets_the_domain_and_range_of_its_property() {
+    let source = |axioms: &str| {
+        format!(
+            "{PFX}Ontology(<http://example.org/a40reg/witness>\n\
+             Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) \
+             Declaration(Class(:X)) Declaration(ObjectProperty(:r)) \
+             Declaration(ObjectProperty(:s)) Declaration(NamedIndividual(:a))\n{axioms}\n)\n"
+        )
+    };
+    let disjoint = "SubClassOf(:C ObjectComplementOf(:D))";
+    for (axioms, consistent) in [
+        (format!("{disjoint} ObjectPropertyRange(:r :D) ClassAssertion(ObjectSomeValuesFrom(:r :C) :a)"), false),
+        (format!("{disjoint} ObjectPropertyRange(:s :D) ClassAssertion(ObjectSomeValuesFrom(:r :C) :a)"), true),
+        (
+            "SubClassOf(:X ObjectIntersectionOf(ObjectSomeValuesFrom(:s :D) :B ObjectComplementOf(:C)))\n\
+             ObjectPropertyDomain(:r :C) ObjectPropertyDomain(:r :X)\n\
+             ClassAssertion(ObjectSomeValuesFrom(:r :C) :a)"
+                .to_string(),
+            false,
+        ),
+        (
+            format!(
+                "{disjoint} SubObjectPropertyOf(ObjectPropertyChain(:r :s) :r) \
+                 ObjectPropertyRange(:r :D) SubClassOf(owl:Thing ObjectSomeValuesFrom(:s :C)) \
+                 ClassAssertion(ObjectSomeValuesFrom(:r :B) :a)"
+            ),
+            false,
+        ),
+    ] {
+        let answer = classify_json(&source(&axioms), &["--iris", "full"], &[]);
+        assert_eq!(answer["consistent"], consistent, "{axioms}: {answer}");
+    }
+}
+
+/// A run restricted to some subjects must find the inconsistency of an asserted
+/// class outside the request, also without inert-role probes. The edit session
+/// answered "consistent" after such an assertion was added.
+#[test]
+fn a_restricted_run_finds_an_unsatisfiable_asserted_class() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let source = |axioms: &str| {
+        format!(
+            "{PFX}Ontology(<http://example.org/a40reg/asserted>\n\
+             Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) \
+             Declaration(Class(:D)) Declaration(Class(:Z)) Declaration(ObjectProperty(:r)) \
+             Declaration(NamedIndividual(:b))\n{axioms}\n)\n"
+        )
+    };
+    let base = "SubClassOf(:Z ObjectUnionOf(ObjectHasSelf(:r) \
+                ObjectAllValuesFrom(ObjectInverseOf(:r) :A)))\nSubClassOf(:A owl:Nothing)";
+    let named = format!("{base}\nClassAssertion(:A :b)");
+    let anonymous = "SubClassOf(:A ObjectComplementOf(:D))\n\
+                     SubClassOf(:D ObjectUnionOf(:D :B))\nSubClassOf(:C owl:Nothing)\n\
+                     SubClassOf(owl:Thing :D)\n\
+                     SubClassOf(:C ObjectComplementOf(ObjectIntersectionOf(:B :Z)))\n\
+                     SubClassOf(:Z owl:Nothing)\n\
+                     ClassAssertion(ObjectSomeValuesFrom(:r :Z) :b)";
+    for (axioms, consistent) in [(base, true), (&named, false), (anonymous, false)] {
+        for (key, payload) in [
+            ("KM_PUBLIC_SUBJECT_IRIS_FILE", "[]"),
+            ("KM_PUBLIC_SUBJECT_IRIS_FILE", r#"["http://example.org/a40reg#Z"]"#),
+            ("KM_BRIDGE_PUBLIC_SUBJECT_FILE", "[]"),
+            ("KM_BRIDGE_PUBLIC_SUBJECT_FILE", r#"["D"]"#),
+        ] {
+            let path = std::env::temp_dir().join(format!(
+                "km-review-a40-asserted-{}-{}.json",
+                std::process::id(),
+                NEXT_ID.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::write(&path, payload).expect("write subject file");
+            let answer = classify_json(
+                &source(axioms),
+                &["--iris", "full"],
+                &[(key, &path.to_string_lossy())],
+            );
+            let _ = std::fs::remove_file(&path);
+            assert_eq!(answer["consistent"], consistent, "{key}={payload} {axioms}: {answer}");
+        }
+    }
+
+    let script = format!(
+        "{}\n{}\n",
+        serde_json::json!({"op": "init", "functional_syntax": source(base)}),
+        serde_json::json!({"op": "replace", "functional_syntax": source(&named)}),
+    );
+    let mut command = Command::new(km_bin());
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KM_") && key != "KM_A40_TEST_BIN" {
+            command.env_remove(key);
+        }
+    }
+    let mut child = command
+        .args(["incremental-source", "--iris", "full"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn km incremental-source");
+    child.stdin.take().unwrap().write_all(script.as_bytes()).expect("write script");
+    let output = child.wait_with_output().expect("wait incremental-source");
+    let answers: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("valid JSONL response"))
+        .collect();
+    assert_eq!(answers.len(), 2, "{answers:?}");
+    assert_eq!(answers[0]["result"]["consistent"], true, "{}", answers[0]);
+    assert_eq!(answers[1]["result"]["consistent"], false, "{}", answers[1]);
+}
+
 /// Round-2 BLOCKER-2: `--time-limit` (anytime mode) must retain lower bounds
 /// and snapshots on `inert_role_abox_probes` ontologies instead of dropping
 /// them to 0 subsumptions, and must never leak internal probe names.

@@ -230,16 +230,212 @@ fn the_export_does_not_depend_on_the_answering_arm() {
     assert_eq!(h["unseparated_rows"], serde_json::json!([["http://ex.org/B", "http://ex.org/C"]]), "{h}");
 }
 
+/// Everything one export run left, for a failure message.
+fn report(result: &Output, text: &str) -> String {
+    format!(
+        "exit {:?}\nstdout:\n{}\nstderr:\n{}\nexport:\n{text}",
+        result.status,
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    )
+}
+
+/// One export of `name` with `env`, into a file of its own (`tag`). At most
+/// `seconds`: an export that does not end is a failure, not a hung test.
+fn export_with(name: &str, env: &[(&str, &str)], tag: &str, seconds: u64) -> (Output, String, PathBuf) {
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("export_is_model_{tag}_{}_{name}.jsonl", std::process::id()));
+    let _ = std::fs::remove_file(&out);
+    let mut command = km();
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    let mut child = command
+        .args(["classify", "--lines", "--export-model"])
+        .arg(&out)
+        .args(["--export-model-budget", "3"])
+        .arg(fixture(name))
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("run km");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    while child.try_wait().expect("wait for km").is_none() {
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let result = child.wait_with_output().expect("km output");
+            panic!("{name} {env:?}: no end within {seconds} s\n{}", report(&result, ""));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let result = child.wait_with_output().expect("km output");
+    let text = std::fs::read_to_string(&out).unwrap_or_default();
+    (result, text, out)
+}
+
+/// What every export file must be: a model that KM has checked (finite, no
+/// blocked element, `km check-model` agrees), or no structure at all. Returns
+/// the header.
+fn assert_checked_model_or_no_structure(name: &str, result: &Output, text: &str, path: &Path) -> serde_json::Value {
+    assert!(!text.is_empty(), "{name}: no export file\n{}", report(result, text));
+    let h = header(text);
+    match h["status"].as_str() {
+        Some("ok" | "partial") => {
+            assert_eq!(h["checked"], true, "{name}: written without a check\n{}", report(result, text));
+            assert_eq!(h["blocked"], 0, "{name}: blocked elements\n{}", report(result, text));
+            assert_eq!(lines(text, "blocked").count(), 0, "{name}\n{}", report(result, text));
+            assert!(lines(text, "element").count() > 0, "{name}: a model has elements\n{}", report(result, text));
+            let check = km().arg("check-model").arg(fixture(name)).arg(path).output().unwrap();
+            assert!(check.status.success(), "{name}: km check-model: {}\n{}", String::from_utf8_lossy(&check.stdout), report(result, text));
+        }
+        Some("declined" | "inconsistent") => {
+            for kind in ["element", "edge", "value", "witness", "blocked"] {
+                assert_eq!(lines(text, kind).count(), 0, "{name}: {kind} lines without a model\n{}", report(result, text));
+            }
+        }
+        other => panic!("{name}: status {other:?}\n{}", report(result, text)),
+    }
+    h
+}
+
 /// No finite model exists (inverse-functional `r`, `A ⊑ ∃r.A`, `x` in A
-/// without an r-predecessor): KM must refuse rather than print the folded
-/// structure, keep the classification, and exit nonzero.
+/// without an r-predecessor): KM must not print the folded structure, and
+/// must keep the classification. Two answers are right, and which one comes
+/// depends on the route that answered:
+///
+/// * the hypertableau route has a structure, it fails the check, no finite
+///   model is found: "model export refused", exit 1;
+/// * another route answered and has no structure for this input, no finite
+///   model is found: "model export declined", exit 0.
+///
+/// On the default route the hypertableau attempt has a wall-clock budget
+/// (8 s). On a machine under load it can run out, and then the second answer
+/// comes. This test asserted the first answer alone and failed once in a
+/// parallel run of the test suite; a process stopped for 10 s in its first
+/// 40 ms gives the second answer in 25 of 160 runs. Both arms are now tested
+/// on their own, and the default route is held to what is common to them.
 #[test]
 fn no_finite_model_refuses_export() {
-    let (result, text, _) = export("no-finite-model.ofn");
-    assert!(!result.status.success(), "export of a non-model must fail");
-    assert!(String::from_utf8_lossy(&result.stdout).contains("CONSISTENT 1"));
-    assert!(String::from_utf8_lossy(&result.stderr).contains("model export refused"));
-    let h = header(&text);
-    assert_eq!(h["status"], "declined", "{h}");
-    assert_eq!(lines(&text, "element").count(), 0, "a refused export has no elements");
+    let name = "no-finite-model.ofn";
+    // Some(true): must refuse; Some(false): must decline; None: either.
+    let no_model = |env: &[(&str, &str)], tag: &str, refused: Option<bool>| {
+        let (result, text, path) = export_with(name, env, tag, 120);
+        let all = report(&result, &text);
+        assert!(String::from_utf8_lossy(&result.stdout).contains("CONSISTENT 1"), "{env:?}\n{all}");
+        let h = assert_checked_model_or_no_structure(name, &result, &text, &path);
+        assert_eq!(h["status"], "declined", "{env:?}\n{all}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        let said_refused = stderr.contains("model export refused");
+        assert!(said_refused || stderr.contains("model export declined"), "{env:?}\n{all}");
+        assert_eq!(!result.status.success(), said_refused, "{env:?}: exit 1 exactly for a refusal\n{all}");
+        if let Some(expected) = refused {
+            assert_eq!(said_refused, expected, "{env:?}\n{all}");
+        }
+    };
+    no_model(&[("KM_ROUTE", "ht_bridge")], "nofin_b", Some(true));
+    // No hypertableau attempt at all: what a machine under load gives.
+    no_model(&[("KM_BRIDGE_FIRST_BUDGET_S", "0")], "nofin_c", Some(false));
+    no_model(&[], "nofin", None);
+    std::thread::scope(|scope| {
+        for i in 0..12 {
+            let no_model = &no_model;
+            scope.spawn(move || no_model(&[], &format!("nofin_par{i}"), None));
+        }
+    });
+}
+
+/// KM 2.1.3 wrote this structure with `"status": "ok"`: the individual `o1`
+/// in C1 and C2 and in neither F4 nor F2, against `C2 ⊑ F4 ⊔ F2`. The
+/// individual got its s0-edges, and with them C1 (the domain of s0) and C2,
+/// when the witnesses of other classes were joined to the model, after the
+/// search that had decided its disjunctions. The check before publication did
+/// not look: a blocked element elsewhere in the structure made it decline,
+/// and the structure was written with `"checked": false`.
+#[test]
+fn an_individual_that_gains_classes_after_the_search_is_not_exported() {
+    for name in ["nominal-gains-classes-min.ofn", "nominal-gains-classes-seed3000202.ofn"] {
+        for (tag, env) in [("gain_d", vec![]), ("gain_b", vec![("KM_ROUTE", "ht_bridge")])] {
+            let (result, text, path) = export_with(name, &env, tag, 120);
+            assert!(String::from_utf8_lossy(&result.stdout).contains("CONSISTENT 1"), "{name}\n{}", report(&result, &text));
+            let h = assert_checked_model_or_no_structure(name, &result, &text, &path);
+            // These inputs have small models, and KM finds one.
+            assert!(result.status.success(), "{name}\n{}", report(&result, &text));
+            assert!(h["status"] == "ok" || h["status"] == "partial", "{name}: {h}");
+            // Independent of the checker: C2 ⊑ F4 ⊔ F2 on the written elements.
+            let m = structure(&text);
+            let [c2, f4, f2] = ["C2", "F4", "F2"].map(|c| format!("http://x.org/f#{c}"));
+            for x in m.classes.keys().filter(|x| m.has(x, &c2)) {
+                assert!(m.has(x, &f4) || m.has(x, &f2), "{name} {env:?}: {x} is in C2, not in F4 or F2\n{text}");
+            }
+        }
+    }
+}
+
+/// A structure with a blocked element stands for an infinite unravelling,
+/// which no check reads. KM 2.1.3 wrote it unchecked; now the finite
+/// structure with each blocked element identified with its blocker is
+/// checked and written when it is a model (`"folded"`), as here: `A ⊑ D ⊔ E`,
+/// `A ⊑ ∃r.A`. (r1's input for the free-disjunct switch of a later branch,
+/// whose open disjunction the same check finds.)
+#[test]
+fn a_blocked_structure_is_written_folded_and_checked() {
+    let name = "blocked-cycle-with-union.ofn";
+    for (tag, env) in [("fold_d", vec![]), ("fold_b", vec![("KM_ROUTE", "ht_bridge")]), ("fold_f", vec![("KM_HT_FREE_DISJUNCT", "1")])] {
+        let (result, text, path) = export_with(name, &env, tag, 120);
+        assert!(result.status.success(), "{}", report(&result, &text));
+        let h = assert_checked_model_or_no_structure(name, &result, &text, &path);
+        assert_eq!(h["status"], "ok", "{}", report(&result, &text));
+        let m = structure(&text);
+        let [a, d, e, r] = ["A", "D", "E", "r"].map(|c| format!("http://x.org/f#{c}"));
+        let in_a: Vec<&String> = m.classes.keys().filter(|x| m.has(x, &a)).collect();
+        assert!(!in_a.is_empty(), "{text}");
+        for x in in_a {
+            assert!(m.has(x, &d) || m.has(x, &e), "{env:?}: {x} is in A, not in D or E\n{text}");
+            assert!(m.succ(x, &r).any(|y| m.has(y, &a)), "{env:?}: {x} is in A without an r-successor in A\n{text}");
+        }
+    }
+}
+
+/// The check reads no data values. A structure it cannot decide is not
+/// written (KM 2.1.3 wrote it with `"status": "ok"` and `"checked": false`):
+/// the file says `declined` and why, the classification stays, the exit
+/// status is 0 as for every input KM has no model to offer for.
+#[test]
+fn a_structure_that_cannot_be_checked_is_not_written() {
+    let name = "data-value-with-union.ofn";
+    for (tag, env) in [("data_d", vec![]), ("data_b", vec![("KM_ROUTE", "ht_bridge")]), ("data_f", vec![("KM_HT_FREE_DISJUNCT", "1")])] {
+        let (result, text, path) = export_with(name, &env, tag, 120);
+        let all = report(&result, &text);
+        assert!(result.status.success(), "{all}");
+        assert!(String::from_utf8_lossy(&result.stdout).contains("CONSISTENT 1"), "{all}");
+        assert!(String::from_utf8_lossy(&result.stderr).contains("model export declined"), "{all}");
+        let h = assert_checked_model_or_no_structure(name, &result, &text, &path);
+        assert_eq!(h["status"], "declined", "{all}");
+        assert_eq!(h["checked"], false, "{all}");
+        assert!(h["reason"].as_str().is_some_and(|r| r.contains("cannot be verified")), "{all}");
+    }
+}
+
+/// KM 2.1.3 aborted here with `KM_ROUTE=ht_bridge` (index out of bounds in
+/// `ht_nodes_affected_since_base`, no answer and no file), and on the default
+/// route did not answer within 100 s: the export's witness searches ran on the
+/// retained base graph with the blocking index of a retained leaf, a larger
+/// graph, left from the last class job.
+#[test]
+fn export_after_a_class_job_on_a_retained_leaf() {
+    let name = "export-after-leaf-job-seed3000550.ofn";
+    let plain = km().args(["classify", "--lines"]).arg(fixture(name)).output().expect("run km");
+    assert!(plain.status.success());
+    for (tag, env) in [("leaf_b", vec![("KM_ROUTE", "ht_bridge")]), ("leaf_d", vec![])] {
+        let (result, text, path) = export_with(name, &env, tag, 60);
+        let all = report(&result, &text);
+        assert!(result.status.code().is_some(), "{env:?}: killed by a signal\n{all}");
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("panicked"), "{env:?}\n{all}");
+        assert_eq!(
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&plain.stdout),
+            "{env:?}: the classification with an export differs from the one without\n{all}"
+        );
+        assert_checked_model_or_no_structure(name, &result, &text, &path);
+    }
 }

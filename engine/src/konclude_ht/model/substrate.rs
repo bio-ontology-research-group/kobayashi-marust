@@ -582,6 +582,24 @@ impl<T, S: ArenaStore<T>> Arena<T, S> {
             .flat_map(|frame| frame.saves.iter().map(|&(ix, _)| ix))
             .filter(move |&ix| ix < watermark)
     }
+    /// The items that were saved in a journal frame opened after
+    /// `base_open_depth`, each with its value when the first of these frames
+    /// was opened.
+    pub fn originals_since_depth(
+        &self,
+        base_open_depth: usize,
+    ) -> crate::fxhash::FxHashMap<usize, &T> {
+        let mut originals: crate::fxhash::FxHashMap<usize, &T> = Default::default();
+        for frame in
+            self.journal_stack.iter().rev().take_while(|frame| frame.hi > base_open_depth)
+        {
+            // Newest frame first: the oldest save of an item is written last.
+            for (ix, original) in &frame.saves {
+                originals.insert(*ix, original);
+            }
+        }
+        originals
+    }
     /// True if any item below `watermark` saved in a journal frame opened
     /// after `base_open_depth` satisfies `predicate(index, saved_original, current)`.
     #[inline]

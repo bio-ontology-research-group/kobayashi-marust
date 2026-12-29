@@ -123,7 +123,7 @@ fn assert_fresh_route(session: &IncrementalClassifier, snapshot: &[JClause]) {
 
 #[test]
 fn cb_additions_removals_and_rejections_match_every_fresh_fixpoint() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -220,7 +220,7 @@ fn cb_additions_removals_and_rejections_match_every_fresh_fixpoint() {
 
 #[test]
 fn cb_removal_and_replacement_retain_disconnected_component_fixpoints() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -270,7 +270,7 @@ fn cb_removal_and_replacement_retain_disconnected_component_fixpoints() {
 
 #[test]
 fn roles_chains_and_cardinality_equalities_match_fresh_batches() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -362,7 +362,7 @@ fn roles_chains_and_cardinality_equalities_match_fresh_batches() {
 
 #[test]
 fn nominal_updates_match_fresh_nominal_cb() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -373,9 +373,7 @@ fn nominal_updates_match_fresh_nominal_cb() {
         vec![concept("A", var("x"))],
         vec![equality(var("x"), ind("a"))],
     );
-    // Establish B as an existing CB trigger before the delta. This makes the
-    // later B -> C insertion ordering-stable while still exercising ground
-    // nominal replay and equality/Join propagation.
+    // B is an existing CB trigger, so that only the individual prevents reuse.
     let b_to_d = clause(vec![concept("B", var("x"))], vec![concept("D", var("x"))]);
     let b_to_c = clause(vec![concept("B", var("x"))], vec![concept("C", var("x"))]);
     let mut snapshot = vec![nominal_fact, nominal_link, b_to_d];
@@ -386,8 +384,9 @@ fn nominal_updates_match_fresh_nominal_cb() {
         .add_clauses(vec![b_to_c.clone()])
         .expect("nominal CB addition");
     snapshot.push(b_to_c);
-    assert_eq!(update.strategy, ChangeStrategy::CbDelta);
-    assert!(update.reused_fixpoint);
+    // Clauses that name an individual are never retained.
+    assert_eq!(update.strategy, ChangeStrategy::ExactRebuild);
+    assert!(!update.reused_fixpoint);
     assert_fresh_cb(&session, &snapshot, true);
     session
         .remove_clauses(&update.added_clause_ids)
@@ -417,7 +416,7 @@ fn nominal_updates_match_fresh_nominal_cb() {
 
 #[test]
 fn retained_cb_disjunction_and_role_updates_match_each_fresh_worker_revision() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -600,9 +599,9 @@ fn retained_cb_disjunction_and_role_updates_match_each_fresh_worker_revision() {
     let global_fact = clause(Vec::new(), vec![concept("Global", var("x"))]);
     let update = session
         .add_clauses(vec![global_fact.clone()])
-        .expect("retained ontology-fact insertion");
+        .expect("insertion of a clause about every element");
     snapshot.push(global_fact);
-    assert_eq!(update.strategy, ChangeStrategy::CbDelta);
+    assert_eq!(update.strategy, ChangeStrategy::ExactRebuild);
     assert_eq!(session.is_subsumed_by("Source", "Global"), Some(true));
     assert_fresh_cb(&session, &snapshot, false);
 }
@@ -614,7 +613,7 @@ fn retained_cb_disjunction_and_role_updates_match_each_fresh_worker_revision() {
 /// inverse(t).D), TOP <= D, B <= exists t.C).
 #[test]
 fn retained_cb_insertion_that_enables_r_succ_rebuilds() {
-    let _env = ENV_LOCK.lock().unwrap();
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     std::env::set_var("KM_THREADS", "1");
     std::env::remove_var("KM_ELC_CERT");
     std::env::remove_var("KM_MSG_CAP");
@@ -657,4 +656,189 @@ fn retained_cb_insertion_that_enables_r_succ_rebuilds() {
     assert_eq!(update.strategy, ChangeStrategy::ExactRebuild);
     assert_eq!(session.is_subsumed_by("B", "Q3"), Some(true));
     assert_fresh_cb(&session, &snapshot, false);
+}
+
+/// A clause that holds for every element reaches the rows of components that
+/// share no name with it. The component rebuild kept rows without `G`, left out
+/// `G` when it rebuilt the changed component, dropped the rows that named a
+/// removed `G`, and forgot that a domain with one element makes `A` empty.
+#[test]
+fn clauses_about_every_element_reach_every_component() {
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::env::set_var("KM_THREADS", "1");
+    for name in ["KM_ELC_CERT", "KM_MSG_CAP", "KM_NOM_BUDGET", "KM_NOMINALS"] {
+        std::env::remove_var(name);
+    }
+    let x = || var("x");
+    let sub = |a: &str, b: &str| clause(vec![concept(a, x())], vec![concept(b, x())]);
+    let all = |names: &[&str]| {
+        clause(vec![], names.iter().map(|name| concept(name, x())).collect())
+    };
+    let union = clause(vec![concept("K", x())], vec![concept("L", x()), concept("M", x())]);
+    let one = clause(vec![], vec![equality(x(), ind("o"))]);
+    let successor = [
+        clause(vec![concept("A", x())], vec![role("r", x(), fun("f"))]),
+        clause(vec![concept("A", x())], vec![concept("B", fun("f"))]),
+        clause(vec![concept("A", x()), concept("B", x())], vec![]),
+    ];
+    let base = || vec![union.clone(), sub("Z", "Y")];
+    let with = |extra: &[JClause]| base().into_iter().chain(extra.iter().cloned()).collect::<Vec<_>>();
+    // (name, nominals, first clauses, index removed, clauses added, expected (class, superclass or none))
+    let mut one_element = vec![one, sub("Z", "Y")];
+    one_element.extend(successor);
+    one_element.push(sub("A", "E"));
+    let mut loaded_nominal = vec![clause(vec![concept("N", x())], vec![equality(x(), ind("o"))])];
+    loaded_nominal.extend([sub("Z", "Y"), all(&["G"]), sub("P", "Q")]);
+    let cases = [
+        ("kept", false, with(&[all(&["G"]), sub("P", "Q")]), 3, vec![sub("P", "R")]),
+        ("added", false, with(&[sub("P", "G")]), 2, vec![all(&["G"])]),
+        ("removed", false, with(&[all(&["G"]), sub("V", "W")]), 2, vec![]),
+        ("cover", false, with(&[sub("P", "Q"), sub("V", "W")]), 3, vec![all(&["P", "Q"])]),
+        ("nominal", true, loaded_nominal, 3, vec![sub("P", "R")]),
+        ("one element", true, one_element, 5, vec![]),
+        ("local", false, with(&[sub("P", "Q")]), 2, vec![sub("P", "R")]),
+    ];
+    for (name, nominals, first, removed, added) in cases {
+        if nominals {
+            std::env::set_var("KM_NOMINALS", "1");
+        } else {
+            std::env::remove_var("KM_NOMINALS");
+        }
+        let mut session = IncrementalClassifier::new(first.clone()).expect(name);
+        assert_eq!(session.backend(), IncrementalBackend::Cb, "{name}");
+        let id = session.clause_ids()[removed];
+        let change = session.apply_change(&[id], added.clone()).expect(name);
+        let mut last = first;
+        last.remove(removed);
+        last.extend(added);
+        assert_eq!(session.result(), classify_fresh(&last).expect(name).1, "{name}");
+        // Without such a clause the component rebuild is still used.
+        assert_eq!(change.strategy == ChangeStrategy::CbDelta, name == "local", "{name}");
+    }
+
+    // Pure additions: `⊤ ⊑ A` reaches an individual that only a condition names.
+    std::env::set_var("KM_NOMINALS", "1");
+    let not_a = clause(vec![concept("A", ind("b"))], vec![]);
+    let steps = [
+        (vec![not_a.clone(), union.clone()], vec![all(&["A"])]),
+        (vec![not_a, sub("C", "A"), union.clone()], vec![all(&["C"])]),
+        (
+            vec![all(&["A"]), all(&["C"]), union],
+            vec![clause(vec![concept("A", ind("b")), concept("C", ind("b"))], vec![])],
+        ),
+    ];
+    for (index, (first, added)) in steps.into_iter().enumerate() {
+        let mut session = IncrementalClassifier::new(first.clone()).unwrap();
+        assert!(!session.result().inconsistent, "{index}");
+        session.add_clauses(added.clone()).unwrap();
+        assert!(session.result().inconsistent, "{index}");
+        let last: Vec<JClause> = first.into_iter().chain(added).collect();
+        assert!(classify_fresh(&last).unwrap().1.inconsistent, "{index}");
+    }
+    std::env::remove_var("KM_NOMINALS");
+}
+
+/// Long edit sessions of additions, removals and replacements, with clauses
+/// about every element present from the start, added later or taken away again,
+/// have the result of a fresh classification after every step.
+#[test]
+fn random_edit_sessions_match_fresh_classifications() {
+    let _env = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::env::set_var("KM_THREADS", "1");
+    for name in ["KM_ELC_CERT", "KM_MSG_CAP", "KM_NOM_BUDGET"] {
+        std::env::remove_var(name);
+    }
+    std::env::set_var("KM_NOMINALS", "1");
+    let mut state = 0x9e37_79b9_7f4a_7c15u64;
+    let mut below = |bound: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 33) as usize % bound
+    };
+    let x = || var("x");
+    // An unsatisfiable class is below every class; not all of them are listed.
+    let rows = |result: IncrementalResult| -> BTreeMap<String, Vec<String>> {
+        let bottom = "owl:Nothing".to_string();
+        let mut rows = result.subsumptions;
+        for supers in rows.values_mut().filter(|supers| supers.contains(&bottom)) {
+            *supers = vec![bottom.clone()];
+        }
+        rows
+    };
+    let (mut retained, mut rebuilt) = (0, 0);
+    for round in 0..240 {
+        // Two components with their own names; `n` picks a class of one of them.
+        let mut random_clause = |unguarded: bool| {
+            let part = below(2);
+            let names = [["A", "B", "C", "D"], ["P", "Q", "R", "S"]][part];
+            let link = ["r", "t"][part];
+            let function = ["f", "g"][part];
+            let mut n = || names[below(4)];
+            let (a, b, c) = (n(), n(), n());
+            match (unguarded, below(6)) {
+                (false, 0) => clause(vec![concept(a, x())], vec![concept(b, x()), concept(c, x())]),
+                (false, 1) => clause(vec![concept(a, x())], vec![role(link, x(), fun(function))]),
+                (false, 2) => clause(vec![concept(a, x())], vec![concept(b, fun(function))]),
+                (false, 3) => clause(vec![role(link, x(), var("y")), concept(a, var("y"))], vec![concept(b, x())]),
+                (false, 4) => clause(vec![concept(a, x()), concept(b, x())], vec![]),
+                (false, _) => clause(vec![concept(a, x())], vec![concept(b, x())]),
+                (true, 0 | 1) => clause(vec![], vec![concept(a, x())]),
+                (true, 2) => clause(vec![], vec![concept(a, x()), concept(b, x())]),
+                (true, 3) => clause(vec![], vec![equality(x(), ind("o"))]),
+                (true, 4) => clause(vec![concept(a, ind("o"))], vec![]),
+                (true, _) => clause(vec![concept(a, x())], vec![equality(x(), ind("o"))]),
+            }
+        };
+        let mut snapshot: Vec<JClause> = (0..8).map(|_| random_clause(false)).collect();
+        // Never, from the start, or from the third step on.
+        if round % 3 == 1 {
+            snapshot.push(random_clause(true));
+        }
+        let mut session = IncrementalClassifier::new(snapshot.clone()).unwrap();
+        for step in 0..8 {
+            let removed = if step % 3 == 0 { None } else { Some(step * 5 % snapshot.len()) };
+            let mut added = Vec::new();
+            if step % 3 != 1 {
+                added.push(random_clause(false));
+            }
+            if round % 3 == 2 && step == 2 {
+                added.push(random_clause(true));
+            }
+            let mut ids: Vec<u64> = removed.map(|index| session.clause_ids()[index]).into_iter().collect();
+            let mut gone: Vec<usize> = removed.into_iter().collect();
+            if round % 3 != 0 && step == 5 {
+                // The clause about every element is taken away.
+                for (index, stored) in snapshot.iter().enumerate() {
+                    let individual = stored.body.iter().chain(&stored.head).any(|atom| {
+                        matches!(atom, JAtom::Eq { .. })
+                            || matches!(atom, JAtom::Concept { term: JTerm::Ind { .. }, .. })
+                    });
+                    if (stored.body.is_empty() || individual) && !gone.contains(&index) {
+                        ids.push(session.clause_ids()[index]);
+                        gone.push(index);
+                    }
+                }
+            }
+            let change = session.apply_change(&ids, added.clone()).unwrap();
+            gone.sort_unstable();
+            for index in gone.into_iter().rev() {
+                snapshot.remove(index);
+            }
+            snapshot.extend(added);
+            let (backend, fresh) = classify_fresh(&snapshot).unwrap();
+            assert_eq!(session.result().inconsistent, fresh.inconsistent, "round {round} step {step}");
+            if !fresh.inconsistent {
+                assert_eq!(rows(session.result()), rows(fresh), "round {round} step {step}");
+            }
+            if backend == IncrementalBackend::Cb {
+                match change.strategy {
+                    ChangeStrategy::CbDelta => retained += 1,
+                    _ => rebuilt += 1,
+                }
+            }
+        }
+    }
+    std::env::remove_var("KM_NOMINALS");
+    assert!(retained > 50 && rebuilt > 50, "retained {retained}, rebuilt {rebuilt}");
 }
