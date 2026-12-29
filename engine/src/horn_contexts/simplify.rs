@@ -25,6 +25,8 @@ pub struct Simplifier {
     pub antisym: Vec<(u32, u32)>,
     pub facts: Vec<u32>,
     pub recm: Vec<(u32, u32)>,
+    /// `Q(x) -> r(x,x)`, for the written model only; the atoms are kept.
+    pub loops: Vec<(u32, u32)>,
     pub rep: Vec<u32>,
 }
 
@@ -494,6 +496,8 @@ pub fn simplify(mut s: Simplifier, disj: Vec<Disj>, pairs: Vec<Pair>, at_most: V
             p.path[id[r as usize] as usize] = true;
         }
     }
+    let loops: Vec<(u32, u32)> = std::mem::take(&mut s.loops).into_iter().map(|(q, r)| (s.find(q), r)).collect();
+    p.loops = loops.into_iter().filter(|(q, _)| id[*q as usize] != NONE).map(|(q, r)| (id[q as usize], r)).collect();
     let m = |a: u32| if a == NONE { NONE } else { id[a as usize] };
     let head = |a: u32| if a == NONE { bot } else { id[a as usize] };
     let all = |v: &[u32]| v.iter().map(|a| m(*a)).collect::<Vec<u32>>();

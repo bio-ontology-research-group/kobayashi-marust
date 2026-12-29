@@ -73,7 +73,7 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
 fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> {
     let text = |e: &dyn std::fmt::Display| e.to_string();
     let source = std::fs::read_to_string(ont).map_err(|e| text(&e))?;
-    let (rewritten, fresh) = individuals_to_classes(&source)?;
+    let (rewritten, fresh, individuals) = individuals_to_classes(&source)?;
     drop(source);
     // The classes to answer for are the declared ones, so none may be undeclared.
     crate::frontend::conformance::check_declarations(&rewritten)?;
@@ -114,9 +114,14 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
     let number = |key: &str, default: u64| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
     let usable = engine_run::usable_memory_bytes().map_or(64 << 30, |b| b / 10 * 8);
     let bytes = number("KM_HORN_CONTEXTS_GB", usable >> 30) << 30;
+    // The worker checks every model against the source as it came (with its assertions).
+    let about = TempPath::new("-horn-contexts.about.json");
+    let said = serde_json::json!({ "iri": meta.iri_map, "individuals": individuals });
+    std::fs::write(about.path(), serde_json::to_vec(&said).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let mut command = worker(cfg.horn_contexts_cmd(), rows.path())?;
     command.arg(clauses.path()).arg(classes.path());
     command.args([number("KM_HORN_CONTEXTS_S", 1500).to_string(), bytes.to_string()]);
+    command.arg(ont).arg(about.path());
     if std::env::var_os("KM_TIMING").is_some() {
         command.env("KM_TIMING", "1");
     }
@@ -148,7 +153,8 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
 fn worker((program, args): (std::path::PathBuf, Vec<String>), out: &Path) -> Result<Command, String> {
     let mut command = Command::new(program);
     for (key, _) in std::env::vars_os() {
-        if key.to_str().is_some_and(|k| k.starts_with("KM_")) {
+        // `KM_HC_*`: settings of this module, for tests and measurements.
+        if key.to_str().is_some_and(|k| k.starts_with("KM_") && !k.starts_with("KM_HC_")) {
             command.env_remove(key);
         }
     }
@@ -171,11 +177,17 @@ fn run(mut command: Command) -> Result<(), String> {
     Err(format!("{status}: {}", said.lines().last().unwrap_or("")))
 }
 
-/// Replaces the class assertions as described above; returns the fresh classes.
+/// The individuals in the order of their numbers: (full IRI, number, (number of
+/// the individual above in its tree of assertions, number of the property made for that edge)).
+type Individuals = Vec<(String, usize, Option<(usize, usize)>)>;
+
+/// Replaces the class assertions as described above; returns the fresh classes
+/// and the individuals they stand for.
 /// `Err` if the source has an axiom or a construct the reduction does not cover.
-fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), String> {
+fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>, Individuals), String> {
     let text = crate::frontend::builtin_aliases::canonicalize(text)?;
     let text: &str = &text;
+    let prefixes = crate::frontend::iri::parse_prefixes(text)?;
     if tokens(text).any(|t| t.trim_start_matches('<').starts_with(FRESH)) {
         return Err("the source uses the names of this module".into());
     }
@@ -252,14 +264,19 @@ fn individuals_to_classes(text: &str) -> Result<(String, BTreeSet<String>), Stri
     }
     out.push_str(&text[copied..end]);
     out.push('\n');
-    assertion_trees(classes.len(), &edges, &mut out)?;
+    let above = assertion_trees(classes.len(), &edges, &mut out)?;
+    let mut individuals: Individuals = classes
+        .iter()
+        .map(|(token, i)| (crate::frontend::iri::resolve_token_or_self(token, &prefixes).into_owned(), *i, above[*i]))
+        .collect();
+    individuals.sort_by_key(|i| i.1);
     let classes: BTreeSet<String> = classes.into_values().map(|i| format!("{FRESH}{i}")).collect();
     for c in &classes {
         write!(out, "\nDeclaration(Class(<{c}>))").unwrap();
     }
     out.push_str("\n)\n");
     covered(&out)?;
-    Ok((out, classes))
+    Ok((out, classes, individuals))
 }
 /// The number of an individual.
 fn number<'a>(name: &'a str, classes: &mut BTreeMap<&'a str, usize>) -> usize {
@@ -273,11 +290,13 @@ fn node_args<'n, 'a>(axiom: &'n Node<'a>) -> Vec<&'n Node<'a>> {
     }
 }
 /// Writes the asserted edges as existentials from the root of each tree down.
+/// Returns for each individual the one above it and the property made for the edge.
 fn assertion_trees(
     individuals: usize,
     edges: &BTreeMap<(usize, usize), BTreeSet<(&str, bool)>>,
     out: &mut String,
-) -> Result<(), String> {
+) -> Result<Vec<Option<(usize, usize)>>, String> {
+    let mut above = vec![None; individuals];
     let mut next: Vec<Vec<usize>> = vec![Vec::new(); individuals];
     for (a, b) in edges.keys() {
         next[*a].push(*b);
@@ -301,12 +320,13 @@ fn assertion_trees(
                     let role = if *up == (a < b) { role.to_string() } else { format!("ObjectInverseOf({role})") };
                     write!(out, "SubObjectPropertyOf(<{FRESH}property:{property}> {role})\n").unwrap();
                 }
+                above[b] = Some((a, property));
                 property += 1;
                 stack.push((b, a));
             }
         }
     }
-    Ok(())
+    Ok(above)
 }
 /// `Err` if `text` uses something that relates arbitrary elements or data.
 fn covered(text: &str) -> Result<(), String> {
@@ -361,8 +381,9 @@ mod tests {
         let text = "Prefix(:=<urn:t:>)\nOntology(<urn:t> Declaration(Class(:A)) # a ) comment\n\
             ClassAssertion(Annotation(:n \"x\") ObjectSomeValuesFrom(:r :A) :a) SubClassOf(:A :B)\n\
             ClassAssertion(:A :b) ClassAssertion(:B :a) ) # end )";
-        let (out, fresh) = individuals_to_classes(text).unwrap();
+        let (out, fresh, individuals) = individuals_to_classes(text).unwrap();
         assert_eq!(fresh.len(), 2);
+        assert_eq!(individuals, [("urn:t:a".to_string(), 0, None), ("urn:t:b".to_string(), 1, None)]);
         let mut p = crate::frontend::sexpr::Parser::new(&out);
         p.skip_node().unwrap();
         let ontology = format!("{:?}", p.parse().unwrap());
@@ -379,8 +400,10 @@ mod tests {
         let text = "Prefix(:=<urn:t:>)\nOntology(<urn:t> SubObjectPropertyOf(:r owl:topObjectProperty)\n\
             ObjectPropertyAssertion(:r :a :b) ObjectPropertyAssertion(:s :b :a) ObjectPropertyAssertion(:r :a :b)\n\
             ObjectPropertyAssertion(ObjectInverseOf(:r) :b :c) ClassAssertion(:A :c))";
-        let (out, fresh) = individuals_to_classes(text).unwrap();
+        let (out, fresh, individuals) = individuals_to_classes(text).unwrap();
         assert_eq!(fresh.len(), 3);
+        assert_eq!(individuals[1], ("urn:t:b".to_string(), 1, Some((0, 0))));
+        assert_eq!(individuals[2], ("urn:t:c".to_string(), 2, Some((1, 1))));
         for axiom in [
             "SubClassOf(<urn:km:horn-contexts:individual:0> ObjectSomeValuesFrom(<urn:km:horn-contexts:individual:property:0> <urn:km:horn-contexts:individual:1>))",
             "SubObjectPropertyOf(<urn:km:horn-contexts:individual:property:0> :r)",

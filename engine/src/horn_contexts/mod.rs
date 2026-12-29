@@ -12,6 +12,7 @@
 mod base;
 mod choose;
 mod clauses;
+mod export;
 mod nodes;
 mod search;
 mod simplify;
@@ -59,25 +60,41 @@ pub fn is_internal(name: &str) -> bool {
 
 /// Superclasses of every class in `clauses` and `classes`; an unsatisfiable
 /// class has the single row entry [`NOTHING`]. `Err` says why there is no answer.
-pub fn classify(
+#[cfg(test)]
+fn classify(
     clauses: &[JClause],
     classes: &[String],
     limits: Limits,
 ) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
-    classify_with(clauses, classes, &[], limits)
+    classify_with(clauses, classes, &[], limits, None)
 }
 
-/// As [`classify`], with the frontend's role records (see `clauses::prepare_with`).
-pub fn classify_with(
+/// The source the answer is checked against: every structure from which a
+/// class is reported as satisfiable, or as not below another, is verified to be
+/// a model of its axioms (`export`). `None` only in the unit tests of the engine.
+pub(crate) struct Checked<'a> {
+    pub source: &'a crate::orchestrate::model_check::Source,
+    /// Names of the clauses to full IRIs.
+    pub iri: &'a BTreeMap<String, String>,
+    pub individuals: &'a export::IndividualSpec,
+}
+
+/// Superclasses of every class; with the frontend's role records (see `clauses::prepare_with`).
+fn classify_with(
     clauses: &[JClause],
     classes: &[String],
     rbox: &[Vec<String>],
     limits: Limits,
+    checked: Option<Checked>,
 ) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
     let program = clauses::prepare_with(clauses, classes, rbox)?;
     timing(|| format!("{} clauses prepared, {} atoms", clauses.len(), program.atoms));
+    let check = match &checked {
+        None => None,
+        Some(c) => Some(export::Check::new(c.source, &program, c.iri, c.individuals).map_err(|why| format!("no check of models: {why}"))?),
+    };
     let name = |a: u32| program.names[a as usize].clone();
-    let answer = search::classify(&program, limits)?;
+    let answer = search::classify(&program, limits, check.as_ref())?;
     if answer.iter().all(|(_, supers)| supers.is_none()) {
         return Err("no satisfiable class: consistency is not shown".into());
     }
@@ -92,12 +109,21 @@ struct Input {
     rbox: Vec<Vec<String>>,
 }
 
-/// `km horn-contexts CLAUSES CLASSES SECONDS BYTES`: the answer as JSON on
-/// standard output, or exit code 3 and the reason on standard error. A process
-/// of its own because the model runs are forked copies: this thread is the only
-/// one that runs while they are made.
+/// What the caller says about the source besides its clauses.
+#[derive(serde::Deserialize)]
+struct About {
+    /// Names of the clauses to full IRIs.
+    iri: BTreeMap<String, String>,
+    individuals: export::IndividualSpec,
+}
+
+/// `km horn-contexts CLAUSES CLASSES SECONDS BYTES SOURCE ABOUT`: the answer as
+/// JSON on standard output, or exit code 3 and the reason on standard error.
+/// `SOURCE` is the ontology as the caller got it (with its assertions); every
+/// model is checked against it. A process of its own because the model runs are
+/// forked copies: this thread is the only one that runs while they are made.
 pub fn worker(args: &[String]) -> Result<(), Refusal> {
-    let [clauses, classes, seconds, bytes] = args else { return Err("arguments".into()) };
+    let [clauses, classes, seconds, bytes, source, about] = args else { return Err("arguments".into()) };
     let text = |e: &dyn std::fmt::Display| e.to_string();
     let limits = Limits {
         until: Instant::now() + Duration::from_secs(seconds.parse().map_err(|e| text(&e))?),
@@ -107,7 +133,15 @@ pub fn worker(args: &[String]) -> Result<(), Refusal> {
         serde_json::from_slice(&std::fs::read(clauses).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let classes: Vec<String> =
         serde_json::from_slice(&std::fs::read(classes).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
-    let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || classify_with(&input.clauses, &classes, &input.rbox, limits))??;
+    let source = std::fs::read_to_string(source).map_err(|e| text(&e))?;
+    let about: About = serde_json::from_slice(&std::fs::read(about).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
+    let rows = crate::bigstack::run("horn-contexts", 1 << 30, move || {
+        let source = crate::orchestrate::model_check::parse_source(&source)
+            .map_err(|why| format!("no check of models: {why}"))?;
+        timing(|| format!("source read for the check: {} axioms", source.axioms.len()));
+        let checked = Checked { source: &source, iri: &about.iri, individuals: &about.individuals };
+        classify_with(&input.clauses, &classes, &input.rbox, limits, Some(checked))
+    })??;
     let out = std::io::BufWriter::new(std::io::stdout().lock());
     serde_json::to_writer(out, &rows).map_err(|e| text(&e))
 }

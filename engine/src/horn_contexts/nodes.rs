@@ -121,6 +121,9 @@ pub struct Engine<'t, 'p> {
     pub stop: Option<Refusal>,
     pub choice: super::choose::Choices,
     pub witness: super::witness::Witnesses,
+    /// The independent check of every model (`super::export`); without it (unit
+    /// tests of the engine only) the engine's own test of a model run decides.
+    pub check: Option<&'t super::export::Check<'t>>,
 }
 
 fn sorted(mut v: Vec<u32>) -> Vec<u32> {
@@ -170,6 +173,7 @@ impl<'t, 'p> Engine<'t, 'p> {
             stop: None,
             choice: Default::default(),
             witness: Default::default(),
+            check: None,
         };
         e.key(Vec::new());
         e

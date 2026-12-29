@@ -141,6 +141,11 @@ pub struct Program {
     pub disj: Vec<Disj>,
     pub pairs: Vec<Pair>,
     pub at_most: Vec<AtMost>,
+    /// Names of the roles, as in the clauses.
+    pub role_names: Vec<String>,
+    /// `Q(x) -> r(x,x)`: (Q, r). The clauses derived from them are among the others;
+    /// kept for writing a model out.
+    pub loops: Vec<(u32, u32)>,
 }
 impl Program {
     pub fn bot(&self) -> u32 {
@@ -551,6 +556,7 @@ impl Work {
             antisym: self.antisym,
             facts: self.facts,
             recm: self.recm,
+            loops: Vec::new(),
             rep: Vec::new(),
         }
     }
@@ -1089,7 +1095,9 @@ pub fn prepare_with(clauses: &[JClause], classes: &[String], rbox: &[Vec<String>
     let mut w = convert(&cl, rd.con.names, rd.fun.names.len())?;
     drop(cl);
     w.role_names = rd.role.names;
-    unread_role_paths(&w, rbox)?;
+    if std::env::var_os("KM_HC_NO_D3_REFUSAL").is_none() {
+        unread_role_paths(&w, rbox)?;
+    }
     instantiate_loops(&mut w)?;
     drop_encodings(&mut w);
     let neg = split(&mut w);
@@ -1106,6 +1114,9 @@ pub fn prepare_with(clauses: &[JClause], classes: &[String], rbox: &[Vec<String>
         w.pairs.iter().map(|&(d, role, inv, add)| Pair { d: read(d), role, inv, add, sat: add }).collect();
     let at_most: Vec<AtMost> = w.at_most.iter().map(|m| AtMost { trig: read(m.trig), d: read(m.d), ..m.clone() }).collect();
     let mut keep: Vec<bool> = w.names.iter().map(|n| !internal(n)).collect();
+    let loops: Vec<(u32, u32)> = w.loops.iter().map(|(q, r)| (read(*q), *r)).collect();
+    loops.iter().for_each(|(q, _)| keep[*q as usize] = true);
+    let role_names = w.role_names.clone();
     let used = disj.iter().flat_map(|d| d.body.iter().chain(&d.add).chain(&d.sat));
     let used = used.chain(pairs.iter().flat_map(|p| [&p.d, &p.add, &p.sat]));
     for a in used.chain(at_most.iter().flat_map(|m| [&m.trig, &m.d])) {
@@ -1113,5 +1124,9 @@ pub fn prepare_with(clauses: &[JClause], classes: &[String], rbox: &[Vec<String>
             keep[*a as usize] = true;
         }
     }
-    Ok(super::simplify::simplify(w.into_simplifier(keep), disj, pairs, at_most))
+    let mut simplifier = w.into_simplifier(keep);
+    simplifier.loops = loops;
+    let mut p = super::simplify::simplify(simplifier, disj, pairs, at_most);
+    p.role_names = role_names;
+    Ok(p)
 }

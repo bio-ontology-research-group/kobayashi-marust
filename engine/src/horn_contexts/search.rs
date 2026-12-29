@@ -29,11 +29,15 @@ struct State {
     /// Superclasses in every model found so far.
     high: BTreeMap<u32, Vec<u32>>,
     unsat: BTreeSet<u32>,
+    /// A model run verified a structure with all individuals.
+    individuals: bool,
 }
 
 /// Classifies every class of `p`, or says why it did not.
-pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
+pub fn classify(p: &Program, limits: Limits, check: Option<&super::export::Check>) -> Result<Answer, Refusal> {
     let t = Tables::new(p);
+    // Was some structure with all individuals of the source verified?
+    let mut individuals = false;
     let mut base = Base::new(&t);
     let roots: Vec<u32> = (0..p.atoms as u32).filter(|a| p.class[*a as usize]).collect();
     let mut steps = 0u32;
@@ -58,8 +62,10 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
     loop {
         let mut e = Engine::new(&t, base, limits.clone());
         e.choice = choice;
+        e.check = check;
         let mut s = State::default();
         e.work_on(&mut s, &contexts, known)?;
+        individuals |= s.individuals;
         // Everything about the classes that are left, by the context of the class.
         let class = |n: u32| e.z[n].base;
         let name = |n: u32| e.base.ctx[class(n) as usize].root;
@@ -74,6 +80,9 @@ pub fn classify(p: &Program, limits: Limits) -> Result<Answer, Refusal> {
             }
         }
         if left.is_empty() {
+            if check.is_some_and(|c| !c.individuals.is_empty()) && !individuals {
+                return Err("no checked model with the individuals of the source".into());
+            }
             return Ok(answer.into_iter().collect());
         }
         if left.len() >= contexts.len() {
@@ -116,6 +125,8 @@ impl State {
 struct Report {
     classes: Vec<(u32, Vec<u32>)>,
     blamed: Vec<(u64, (u32, u32, u32))>,
+    /// The classes were verified in a structure with all individuals.
+    individuals: bool,
 }
 const COMPLETE: u64 = 0x4b4d_5f4d_4f44_454c;
 impl Report {
@@ -129,7 +140,7 @@ impl Report {
         for (place, (a, b, c)) in &self.blamed {
             v.extend([*place, *a as u64, *b as u64, *c as u64]);
         }
-        v.push(COMPLETE);
+        v.extend([self.individuals as u64, COMPLETE]);
         v.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
     fn read(bytes: &[u8]) -> Option<Report> {
@@ -147,6 +158,7 @@ impl Report {
             let place = it.next()?;
             r.blamed.push((place, (it.next()? as u32, it.next()? as u32, it.next()? as u32)));
         }
+        r.individuals = it.next()? == 1;
         (it.next()? == COMPLETE && it.next().is_none()).then_some(r)
     }
 }
@@ -416,6 +428,7 @@ impl Engine<'_, '_> {
             self.stop.clone().map_or(Ok(()), Err)?;
             let bytes = in_copy(|| self.model_run(s, &start, phase > 0 && run > 0).write())?;
             let report = Report::read(&bytes).ok_or("a model run ended early")?;
+            s.individuals |= report.individuals;
             let mut gain = 0;
             for (n, names) in report.classes {
                 if !s.open.contains(&n) {
@@ -663,15 +676,28 @@ impl Engine<'_, '_> {
             }
         }
         let mut blamed: FxHashSet<u32> = std::mem::take(&mut self.trace.blamed);
-        for n in &s.open {
-            if self.z[*n].dead {
-                blamed.insert(self.trace.of(*n, self.t.bot));
-            } else if !bad[*n as usize] {
-                let names = self.names(*n);
-                let more = names.iter().filter(|a| s.low[n].binary_search(a).is_err());
-                blamed.extend(more.map(|a| self.trace.of(*n, *a)));
-                r.classes.push((*n, names));
+        // The engine's own test of the run chooses the candidates; what is reported for a class is read
+        // from the structure the independent check accepted.
+        let candidates: Vec<u32> = s.open.iter().copied().filter(|n| !self.z[*n].dead && !bad[*n as usize]).collect();
+        let accepted: Vec<(u32, Vec<u32>)> = match self.check {
+            None => candidates.iter().map(|n| (*n, self.names(*n))).collect(),
+            Some(check) => {
+                let root_of: FxHashMap<u32, u32> =
+                    s.open.iter().map(|n| (self.base.ctx[self.z[*n].base as usize].root, *n)).collect();
+                let (found, individuals) = self.verified(check, &candidates, &root_of);
+                r.individuals = individuals;
+                found
             }
+        };
+        for n in s.open.iter().filter(|n| self.z[**n].dead) {
+            blamed.insert(self.trace.of(*n, self.t.bot));
+        }
+        for (n, mut names) in accepted {
+            let root = self.base.ctx[self.z[n].base as usize].root;
+            names.retain(|a| *a != root);
+            let more = names.iter().filter(|a| s.low[&n].binary_search(a).is_err());
+            blamed.extend(more.map(|a| self.trace.of(n, *a)));
+            r.classes.push((n, names));
         }
         let made = &self.choice.made;
         let blamed: BTreeSet<u32> = blamed.into_iter().filter(|b| *b != 0).collect();
