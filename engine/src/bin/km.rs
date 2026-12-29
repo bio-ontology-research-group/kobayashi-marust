@@ -766,7 +766,7 @@ fn cb_to_ht_cmd() {
 }
 
 fn classify_help() {
-    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] [--time-limit SECONDS] [--memory-limit GB] <ontology>");
+    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] [--time-limit SECONDS] [--memory-limit GB] [--large] <ontology>");
     println!();
     println!("  --lines             tab-separated line output (default: JSON)");
     println!("  --time-limit SECONDS");
@@ -807,6 +807,11 @@ fn classify_help() {
     println!("                      strict (default): reject a datatype outside the OWL 2 datatype map;");
     println!("                      free: read it as a fresh datatype and its literals as opaque values");
     println!("                      (see docs/DATATYPES.md, \"Unknown datatypes\")");
+    println!("  --large             settings for very large ontologies with role chains and disjointness, such as");
+    println!("                      Uberon (docs/LARGE-ONTOLOGIES.md; env KM_LARGE=1): the saturation may use 56 %");
+    println!("                      of the memory instead of at most 38 GiB, and two switches that are off by");
+    println!("                      default are set (KM_HT_FREE_DISJUNCT=1, KM_SAT_W6=3). The answer is the same;");
+    println!("                      a variable set by the caller is kept");
     println!("  --lenient           accept inputs OWL API and HermiT load in Protege by a source-level");
     println!("                      rewrite to valid OWL 2 DL (see docs/V1.7.0-LENIENT-INPUT.md)");
     println!();
@@ -973,6 +978,11 @@ fn classify_cmd(rest: &[String]) {
     // the unchanged classification below as a child process. Without either
     // option (or its KM_TIME_LIMIT / KM_MEMORY_LIMIT form) nothing changes.
     let started = std::time::Instant::now();
+    // `--large` / `KM_LARGE=1` (docs/LARGE-ONTOLOGIES.md): three environment
+    // variables, set here so that every later process inherits them.
+    if kobayashi_marust::routing::large_ontology_requested(rest) {
+        kobayashi_marust::routing::apply_large_ontology_settings();
+    }
     if !rest.iter().any(|a| a == "-h" || a == "--help") {
         match orchestrate::anytime::take_limits(rest) {
             Err(message) => {
@@ -1143,6 +1153,8 @@ fn classify_cmd(rest: &[String]) {
             // `frontend::conformance::unknown_datatypes_free`).
             "--unknown-datatypes=strict" => std::env::remove_var("KM_UNKNOWN_DATATYPES"),
             "--unknown-datatypes=free" => std::env::set_var("KM_UNKNOWN_DATATYPES", "free"),
+            // Applied at the top of this function.
+            "--large" => {}
             "--lenient" | "--lenient=true" | "--lenient=1" => std::env::set_var("KM_LENIENT", "1"),
             "--lenient=false" | "--lenient=0" => std::env::remove_var("KM_LENIENT"),
             value if value.starts_with("--lenient=") => {

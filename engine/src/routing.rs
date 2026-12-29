@@ -3543,6 +3543,47 @@ pub fn apply_release_defaults() {
     }
 }
 
+/// What `km classify --large` (or `KM_LARGE=1`) sets besides the memory value
+/// (docs/LARGE-ONTOLOGIES.md): class tests leave a disjunction with two free
+/// disjuncts open, and the saturation stores the role-chain part of its labels
+/// once per set. Both are off by default.
+pub const LARGE_ONTOLOGY_SETTINGS: &[(&str, &str)] =
+    &[("KM_HT_FREE_DISJUNCT", "1"), ("KM_SAT_W6", "3")];
+
+/// The saturation memory value of `--large`, in GiB with two decimals: 56 %
+/// of the usable memory. This is the share the default uses, without the
+/// default's ceiling of 38 GiB, and it stays below the 60 % at which the
+/// supervisor stops the worker (`engine_run::ht_memory_cap_bytes`). `None`
+/// when the usable memory is unknown: the default then stays in force.
+pub fn large_saturation_rss_gib(usable_bytes: Option<u64>) -> Option<String> {
+    let hundredths = (u128::from(usable_bytes?) * 56 / (1u128 << 30)) as u64;
+    (hundredths > 0).then(|| format!("{}.{:02}", hundredths / 100, hundredths % 100))
+}
+
+/// `km classify --large` / `KM_LARGE=1`: set every [`LARGE_ONTOLOGY_SETTINGS`]
+/// variable and `KM_HT_SATURATION_RSS_GB` ([`large_saturation_rss_gib`]) that
+/// the caller left unset. A user value wins. Nothing else is changed, so the
+/// option is the same as setting the three variables by hand. Call it at the
+/// user-facing entry before any worker runs.
+pub fn apply_large_ontology_settings() {
+    for (key, value) in LARGE_ONTOLOGY_SETTINGS {
+        if std::env::var_os(key).is_none() {
+            std::env::set_var(key, value);
+        }
+    }
+    if std::env::var_os("KM_HT_SATURATION_RSS_GB").is_none() {
+        if let Some(gib) = large_saturation_rss_gib(crate::mem::usable_memory_bytes()) {
+            std::env::set_var("KM_HT_SATURATION_RSS_GB", gib);
+        }
+    }
+}
+
+/// Whether the large-ontology settings were asked for: `--large` among the
+/// arguments of `km classify`, or `KM_LARGE=1`.
+pub fn large_ontology_requested(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--large") || std::env::var("KM_LARGE").is_ok_and(|value| value == "1")
+}
+
 const ROUTE_KEYS: &[&str] = &[
     "KM_MECHANISM",
     "KM_THREADS",
@@ -7157,6 +7198,70 @@ mod tests {
         }
         for key in keys {
             assert!(std::env::var_os(key).is_none(), "{key} leaked out of EnvironmentGuard");
+        }
+    }
+
+    #[test]
+    fn large_option_sets_exactly_three_variables_and_a_user_value_wins() {
+        let _lock = crate::test_env::write();
+        let _a = crate::test_env::EnvVar::remove("KM_HT_FREE_DISJUNCT");
+        let _b = crate::test_env::EnvVar::remove("KM_SAT_W6");
+        let _c = crate::test_env::EnvVar::remove("KM_HT_SATURATION_RSS_GB");
+        let _d = crate::test_env::EnvVar::remove("KM_LARGE");
+        let before: std::collections::BTreeMap<_, _> = std::env::vars_os().collect();
+        assert!(!super::large_ontology_requested(&["--lenient".to_string(), "large.ofn".to_string()]));
+        assert!(super::large_ontology_requested(&["--large".to_string(), "x.ofn".to_string()]));
+        std::env::set_var("KM_LARGE", "0");
+        assert!(!super::large_ontology_requested(&[]));
+        std::env::set_var("KM_LARGE", "1");
+        assert!(super::large_ontology_requested(&[]));
+        std::env::remove_var("KM_LARGE");
+        super::apply_large_ontology_settings();
+        assert_eq!(std::env::var("KM_HT_FREE_DISJUNCT").as_deref(), Ok("1"));
+        assert_eq!(std::env::var("KM_SAT_W6").as_deref(), Ok("3"));
+        let expected = super::large_saturation_rss_gib(crate::mem::usable_memory_bytes());
+        assert_eq!(std::env::var("KM_HT_SATURATION_RSS_GB").ok(), expected);
+        let after: std::collections::BTreeMap<_, _> = std::env::vars_os().collect();
+        let changed: Vec<_> = after
+            .iter()
+            .filter(|(key, value)| before.get(*key) != Some(*value))
+            .map(|(key, _)| key.to_string_lossy().into_owned())
+            .collect();
+        let mut names = vec!["KM_HT_FREE_DISJUNCT", "KM_SAT_W6"];
+        if expected.is_some() {
+            names.insert(1, "KM_HT_SATURATION_RSS_GB");
+        }
+        assert_eq!(changed, names);
+        // A value the caller set is kept.
+        std::env::set_var("KM_HT_FREE_DISJUNCT", "0");
+        std::env::set_var("KM_SAT_W6", "1");
+        std::env::set_var("KM_HT_SATURATION_RSS_GB", "7");
+        super::apply_large_ontology_settings();
+        assert_eq!(std::env::var("KM_HT_FREE_DISJUNCT").as_deref(), Ok("0"));
+        assert_eq!(std::env::var("KM_SAT_W6").as_deref(), Ok("1"));
+        assert_eq!(std::env::var("KM_HT_SATURATION_RSS_GB").as_deref(), Ok("7"));
+    }
+
+    #[test]
+    fn large_saturation_value_is_the_default_share_without_its_ceiling() {
+        let gib = 1u64 << 30;
+        let value = |usable: u64| super::large_saturation_rss_gib(Some(usable));
+        assert_eq!(super::large_saturation_rss_gib(None), None);
+        assert_eq!(value(0), None);
+        assert_eq!(value(64 * gib).as_deref(), Some("35.84"));
+        assert_eq!(value(128 * gib).as_deref(), Some("71.68"));
+        assert_eq!(value(200 * gib).as_deref(), Some("112.00"));
+        assert_eq!(value(1536 * gib).as_deref(), Some("860.16"));
+        for usable in [4 * gib, 20 * gib, 64 * gib, 70 * gib, 200 * gib, 1024 * gib] {
+            let text = value(usable).unwrap();
+            // What the saturation makes of the text ...
+            let limit_kib =
+                crate::konclude_ht::saturation::compute_saturation_rss_limit_kib(Some(&text), Some(usable)).unwrap();
+            // ... is the default's 56 % share (to a hundredth of a GiB), and
+            // below the supervisor's stop at 60 % of the usable memory.
+            let share_kib = (u128::from(usable) * 56 / 100 / 1024) as u64;
+            assert!(limit_kib <= share_kib + 1 && share_kib <= limit_kib + 11 * 1024, "{usable}: {text}");
+            assert!(limit_kib * 1024 < usable / 5 * 3, "{usable}: {text}");
         }
     }
 
