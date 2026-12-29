@@ -33,10 +33,15 @@ const FRESH: &str = "urn:km:horn-contexts:individual:";
 /// The full answer, or `None` for the ordinary route. `KM_HORN_CONTEXTS=only`
 /// (for tests) refuses instead of taking the ordinary route.
 pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationEvidence>, OrchestrateError> {
-    let set = |key: &str| std::env::var_os(key).is_some();
+    // What a later hand-over would be about (`handoff_precheck`).
+    let _ = FIRST_SOURCE.set(ont.to_path_buf());
+    // The process that took over from the default route (`handoff`) tries the method first.
+    let stage = super::handoff::stage();
     let only = match std::env::var("KM_HORN_CONTEXTS").ok().as_deref() {
-        Some("1") => false,
         Some("only") => true,
+        Some("1") => false,
+        Some("0") => return Ok(None),
+        _ if stage => false,
         _ => return Ok(None),
     };
     if FAILED.load(Ordering::Relaxed) {
@@ -45,13 +50,7 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
         }
         return Ok(None);
     }
-    let other_mode = super::reference_force_enabled()
-        || crate::tableau::ht_lean_certification_requested()
-        || crate::lean_checkers::active()
-        || ["KM_EXPORT_MODEL_ACTIVE", "KM_CBALG_FRONT", "KM_GROUND_RULE_SOURCE", "KM_DATA_ABOX_PROJECT", "KM_POSITIVE_ABOX_QUOTIENT_ACTIVE"]
-            .into_iter()
-            .any(set);
-    if other_mode && !only {
+    if other_mode() && !only {
         return Ok(None);
     }
     match classify(cfg, ont) {
@@ -65,9 +64,39 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
             if only {
                 return Err(OrchestrateError::OutOfFragment(format!("horn contexts: {reason}")));
             }
+            if stage {
+                eprintln!("km: that method gave no answer ({reason}); going on with the ordinary route");
+            }
             Ok(None)
         }
     }
+}
+
+/// The source of the first classification of this process.
+static FIRST_SOURCE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Modes of KM in which the method is not used.
+fn other_mode() -> bool {
+    super::reference_force_enabled()
+        || crate::tableau::ht_lean_certification_requested()
+        || crate::lean_checkers::active()
+        || ["KM_EXPORT_MODEL_ACTIVE", "KM_CBALG_FRONT", "KM_GROUND_RULE_SOURCE", "KM_DATA_ABOX_PROJECT", "KM_POSITIVE_ABOX_QUOTIENT_ACTIVE"]
+            .into_iter()
+            .any(|key| std::env::var_os(key).is_some())
+}
+
+/// `Err` if [`attempt`] in a new process would refuse for a reason that the
+/// source text of this process's first classification shows (the same tests
+/// `classify` begins with). `Ok` promises nothing: the attempt can still fail.
+pub(super) fn handoff_precheck() -> Result<(), String> {
+    if other_mode() {
+        return Err("another mode of KM is in force".into());
+    }
+    let Some(source) = FIRST_SOURCE.get().and_then(|path| std::fs::read_to_string(path).ok()) else {
+        return Ok(());
+    };
+    let (rewritten, _, _) = individuals_to_classes(&source)?;
+    crate::frontend::conformance::check_declarations(&rewritten)
 }
 
 fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> {
@@ -120,7 +149,8 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
     std::fs::write(about.path(), serde_json::to_vec(&said).map_err(|e| text(&e))?).map_err(|e| text(&e))?;
     let mut command = worker(cfg.horn_contexts_cmd(), rows.path())?;
     command.arg(clauses.path()).arg(classes.path());
-    command.args([number("KM_HORN_CONTEXTS_S", 1500).to_string(), bytes.to_string()]);
+    // No time limit unless the caller sets one (docs/LARGE-ONTOLOGIES.md): the worker stops at its memory limit.
+    command.args([number("KM_HORN_CONTEXTS_S", 0).to_string(), bytes.to_string()]);
     command.arg(ont).arg(about.path());
     if std::env::var_os("KM_TIMING").is_some() {
         command.env("KM_TIMING", "1");

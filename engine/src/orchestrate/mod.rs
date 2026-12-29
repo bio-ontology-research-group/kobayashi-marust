@@ -28,6 +28,7 @@ pub mod frontend_check;
 pub mod frontend_run;
 pub(crate) mod inert_sorts;
 mod horn_contexts;
+pub mod handoff;
 pub mod input;
 pub mod mirror;
 pub mod model_export;

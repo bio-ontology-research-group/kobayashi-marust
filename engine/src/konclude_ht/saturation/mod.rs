@@ -199,6 +199,9 @@ fn tell_user(line: &str) {
 pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
     let hit = RSS_LIMIT_HIT.with(|hit| hit.take());
     let active = large_settings_active();
+    if !active && std::env::var("KM_LARGE_HANDOFF_TEST").is_ok_and(|v| v == "1") {
+        crate::orchestrate::handoff::offer("were left by the test switch");
+    }
     if !active && std::env::var("KM_LARGE_RESTART_TEST").is_ok_and(|v| v == "1") {
         LARGE_RESTART_NOW.with(|now| now.set(true));
         return true;
@@ -208,13 +211,19 @@ pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
     };
     let usable = crate::mem::usable_memory_bytes();
     let gib = |kib: u64| kib as f64 / (1u64 << 20) as f64;
-    match compute_large_decision(
+    let decision = compute_large_decision(
         limit_kib,
         usable,
         std::env::var("KM_LARGE").ok().as_deref(),
         active,
         std::env::var_os("KM_HT_SATURATION_RSS_GB").is_some(),
-    ) {
+    );
+    if matches!(decision, LargeDecision::Restart | LargeDecision::NoRoom { .. }) {
+        // First the method for very large ontologies, which needs less memory
+        // (`orchestrate::handoff`). Comes back if it is not tried.
+        crate::orchestrate::handoff::offer(&format!("reached their memory ceiling ({:.1} GiB)", gib(limit_kib)));
+    }
+    match decision {
         LargeDecision::Keep => false,
         LargeDecision::Restart => {
             LARGE_RESTART_NOW.with(|now| now.set(true));
@@ -261,6 +270,7 @@ pub(crate) fn large_restart_after_unfinished_class_test() -> bool {
     {
         return false;
     }
+    crate::orchestrate::handoff::offer("gave up on a class test");
     LARGE_RESTART_REASON.with(|reason| reason.set("gave up on a class test"));
     LARGE_RESTART_NOW.with(|now| now.set(true));
     true

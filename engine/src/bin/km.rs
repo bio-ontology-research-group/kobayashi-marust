@@ -986,6 +986,9 @@ fn classify_cmd(rest: &[String]) {
     // the unchanged classification below as a child process. Without either
     // option (or its KM_TIME_LIMIT / KM_MEMORY_LIMIT form) nothing changes.
     let started = std::time::Instant::now();
+    // What this process was started with, for a hand-over (`orchestrate::handoff`).
+    let caller_environment: Vec<_> = std::env::vars_os().collect();
+    orchestrate::handoff::clean_up_after_replacement();
     // `--large` / `KM_LARGE=1` (docs/LARGE-ONTOLOGIES.md): three environment
     // variables, set here so that every later process inherits them.
     if kobayashi_marust::routing::large_ontology_requested(rest) {
@@ -1474,6 +1477,20 @@ fn classify_cmd(rest: &[String]) {
                 exit(e.exit_code());
             }
         }
+    }
+    // A plain classification may be handed to the method for very large
+    // ontologies when the default settings cannot do the input
+    // (`orchestrate::handoff`, docs/LARGE-ONTOLOGIES.md).
+    if route.is_none()
+        && export_model.is_none()
+        && el_front_log.is_none()
+        && cbalg_log.is_none()
+        && lean_run.is_none()
+        && !strict_classification
+        && !rest.iter().any(|a| a == "--large")
+        && orchestrate::handoff::allowed(&caller_environment)
+    {
+        orchestrate::handoff::arm(caller_environment, std::env::args_os().collect());
     }
     orchestrate::request_full_repair();
     let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));

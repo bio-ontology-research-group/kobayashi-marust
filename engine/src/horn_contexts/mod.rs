@@ -122,8 +122,11 @@ struct About {
 pub fn worker(args: &[String]) -> Result<(), Refusal> {
     let [clauses, classes, seconds, bytes, source, about] = args else { return Err("arguments".into()) };
     let text = |e: &dyn std::fmt::Display| e.to_string();
+    // 0 seconds: no time limit.
+    let seconds: u64 = seconds.parse().map_err(|e| text(&e))?;
+    let never = Duration::from_secs(100 * 365 * 86400);
     let limits = Limits {
-        until: Instant::now() + Duration::from_secs(seconds.parse().map_err(|e| text(&e))?),
+        until: Instant::now() + if seconds == 0 { never } else { Duration::from_secs(seconds).min(never) },
         bytes: bytes.parse().map_err(|e| text(&e))?,
     };
     let input: Input =
