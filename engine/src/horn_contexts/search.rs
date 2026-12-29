@@ -237,7 +237,7 @@ impl Engine<'_, '_> {
         self.stop.clone().map_or(Ok(()), Err)
     }
     /// Named superclasses at the context of a class, sorted.
-    fn names(&self, n: u32) -> Vec<u32> {
+    pub(super) fn names(&self, n: u32) -> Vec<u32> {
         let root = self.base.ctx[self.z[n].base as usize].root;
         let all = self.label(n).iter().chain(self.z[n].delta.iter());
         let mut v: Vec<u32> =

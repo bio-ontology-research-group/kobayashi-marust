@@ -456,9 +456,15 @@ pub(crate) struct Prepared<'s> {
 }
 
 /// The conjuncts of the right side of `C ⊑ D`: those of the form `∃r.F` with
-/// `r` not simple, as (oriented role, `F`), and the others. The first kind is
-/// checked element by element of `C` ([`Checker::reaches`]) when `C` is small.
-fn right_side<'c>(roles: &Roles, reg: &IriRegistry, d: &'c Concept) -> (Vec<(u32, &'c Concept)>, Vec<&'c Concept>) {
+/// `r` not simple, as (oriented role, the conjunct, `F`), and the others. The
+/// first kind is checked element by element of `C` ([`Checker::reaches`]) when
+/// `C` is a class with few elements ([`Checker::few`]).
+#[allow(clippy::type_complexity)]
+fn right_side<'c>(
+    roles: &Roles,
+    reg: &IriRegistry,
+    d: &'c Concept,
+) -> (Vec<(u32, &'c Concept, &'c Concept)>, Vec<&'c Concept>) {
     fn flat<'c>(d: &'c Concept, out: &mut Vec<&'c Concept>) {
         match d {
             Concept::And(xs) => xs.iter().for_each(|x| flat(x, out)),
@@ -475,7 +481,7 @@ fn right_side<'c>(roles: &Roles, reg: &IriRegistry, d: &'c Concept) -> (Vec<(u32
             _ => None,
         };
         match (o, part) {
-            (Some(o), Concept::Exists(_, filler)) if !roles.simple[o as usize] => paths.push((o, &**filler)),
+            (Some(o), Concept::Exists(_, filler)) if !roles.simple[o as usize] => paths.push((o, part, &**filler)),
             _ => rest.push(part),
         }
     }
@@ -518,7 +524,7 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
             Axiom::SubClassOf(a, b) => {
                 count(a, &mut uses);
                 let (paths, rest) = right_side(&roles, &source.reg, b);
-                paths.iter().for_each(|(_, filler)| count(filler, &mut uses));
+                paths.iter().for_each(|(_, _, filler)| count(filler, &mut uses));
                 rest.iter().for_each(|part| count(part, &mut uses));
             }
             Axiom::EquivalentClasses(a, b) | Axiom::DisjointClasses(a, b) => {
@@ -536,7 +542,13 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
         }
     }
     for c in uses.keys() {
-        if let Concept::AtMost(_, role, _) = c {
+        // At least two on the left of an axiom is an at-most restriction too.
+        let role = match c {
+            Concept::AtMost(_, role, _) => Some(role),
+            Concept::AtLeast(k, role, _) if *k >= 2 => Some(role),
+            _ => None,
+        };
+        if let Some(role) = role {
             match role {
                 Role::Name(r) | Role::Inverse(r) => counted.extend(roles.oriented(&source.reg, r, false).ok()),
                 Role::Universal => {}
@@ -629,8 +641,8 @@ fn and(a: &Ext, b: &Ext) -> Ext {
 
 /// The masks of the elements at one state of an automaton during a search: a
 /// table while few elements have one, an array (kept between searches) once
-/// more than one in sixteen do, for at most [`MOST_DENSE`] states. With each
-/// mask: is the element waiting to be taken up?
+/// more than [`FEW`] do, while all arrays together stay below [`MOST_DENSE`]
+/// bytes. With each mask: is the element waiting to be taken up?
 #[derive(Default)]
 struct Masks {
     few: FxHashMap<u32, (u64, bool)>,
@@ -639,7 +651,8 @@ struct Masks {
     /// The elements with a mask in `all`.
     set: Vec<u32>,
 }
-const MOST_DENSE: usize = 64;
+const FEW: usize = 256;
+const MOST_DENSE: usize = 3 << 30;
 impl Masks {
     /// The mask of an element that is taken up now.
     fn take_up(&mut self, x: u32) -> u64 {
@@ -660,8 +673,8 @@ impl Masks {
             entry.0 |= bits;
             let push = grew && !entry.1;
             entry.1 |= grew;
-            if self.few.len() > n / 16 && *dense < MOST_DENSE {
-                *dense += 1;
+            if self.few.len() > FEW && *dense + n * 9 <= MOST_DENSE {
+                *dense += n * 9;
                 self.all = vec![0; n];
                 self.waiting = vec![0; n.div_ceil(64)];
                 for (x, (mask, waiting)) in self.few.drain() {
@@ -707,8 +720,11 @@ struct Checker<'a> {
     memo: HashMap<Concept, (Ext, u32)>,
     /// The search in progress: per state of the automaton the masks of the elements.
     masks: Vec<Masks>,
-    /// How many states have their masks as an array.
+    /// Bytes of the states that have their masks as an array.
     dense: usize,
+    /// Work done, for the timing line: searches, pairs taken up in them, searches from one
+    /// element, pairs seen in those, pairs of simple roles looked at.
+    work: [u64; 5],
 }
 
 impl<'a> Checker<'a> {
@@ -756,7 +772,7 @@ impl<'a> Checker<'a> {
             offsets[i + 1] += offsets[i];
         }
         let adj = adj.into_iter().map(|(_, o, y)| (o, y)).collect();
-        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0 })
+        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0, work: [0; 5] })
     }
     #[inline]
     fn edges(&self, x: u32) -> &[(u32, u32)] {
@@ -796,7 +812,7 @@ impl<'a> Checker<'a> {
         out
     }
     /// (x, y) with `y` in `filler` and `x -o-> y`, for a simple role; sorted.
-    fn pairs_into(&self, o: u32, filler: &Ext) -> Vec<(u32, u32)> {
+    fn pairs_into(&mut self, o: u32, filler: &Ext) -> Vec<(u32, u32)> {
         let mut out = Vec::new();
         let mut from = |y: u32| {
             // `y -s-> x` at `y` is `x -(s inverted)-> y`.
@@ -810,6 +826,7 @@ impl<'a> Checker<'a> {
         } else {
             filler.set.iter().copied().for_each(&mut from);
         }
+        self.work[4] += out.len() as u64 + if filler.neg { self.n as u64 } else { filler.set.len() as u64 };
         out.sort_unstable();
         out.dedup();
         out
@@ -855,7 +872,9 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        self.work[0] += 1;
         while let Some((q, x)) = queue.pop_front() {
+            self.work[1] += 1;
             let bits = self.masks[q as usize].take_up(x);
             let into = &nfa.into[q as usize];
             let (lo, hi) = (self.offsets[x as usize] as usize, self.offsets[x as usize + 1] as usize);
@@ -881,6 +900,15 @@ impl<'a> Checker<'a> {
         }
         Ok(out.into_iter().map(Ext::pos).collect())
     }
+    /// Is `c` a class name with at most [`SMALL`] elements?
+    fn few(&self, c: &Concept) -> bool {
+        match c {
+            Concept::Name(name) if !name.starts_with("__") => {
+                self.by_class.get(&self.p.source.reg.full_iri(name)).map_or(0, |set| set.len()) <= SMALL
+            }
+            _ => false,
+        }
+    }
     /// Has `x` an `o`-path into `filler`? For a role that is not simple. The
     /// search goes from `x` and ends at the first element of `filler`: `x` has
     /// an `o`-path to `y` exactly if `y` has a path of the inverse of `o` to `x`
@@ -891,7 +919,9 @@ impl<'a> Checker<'a> {
         let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
         seen.insert((nfa.end, x));
         queue.push_back((nfa.end, x));
+        self.work[2] += 1;
         while let Some((q, y)) = queue.pop_front() {
+            self.work[3] += 1;
             if nfa.starts[q as usize] && filler.has(y) {
                 return Ok(true);
             }
@@ -914,22 +944,26 @@ impl<'a> Checker<'a> {
     /// values where [`Self::ext`] looks for them. Only saves time: an expression
     /// not found there is evaluated on its own.
     fn ahead(&mut self, axioms: &[Axiom], assertions: bool) -> Result<(), String> {
-        // (depth of nesting, expression), each once.
+        // (depth of nesting, expression), each once; and how often each is met here.
         let mut found: Vec<(u32, &Concept)> = Vec::new();
-        let mut seen: HashSet<&Concept> = HashSet::new();
+        let mut seen: HashMap<&Concept, u32> = HashMap::new();
         fn walk<'c>(
             ck: &Checker,
             c: &'c Concept,
             found: &mut Vec<(u32, &'c Concept)>,
-            seen: &mut HashSet<&'c Concept>,
+            seen: &mut HashMap<&'c Concept, u32>,
         ) -> u32 {
             match c {
                 Concept::Exists(role, x) | Concept::Forall(role, x) => {
                     let inside = walk(ck, x, found, seen);
                     match ck.role(role) {
                         Ok(o) if !ck.p.roles.simple[o as usize] => {
-                            if !ck.memo.contains_key(c) && seen.insert(c) {
-                                found.push((inside, c));
+                            if !ck.memo.contains_key(c) {
+                                let met = seen.entry(c).or_insert(0);
+                                *met += 1;
+                                if *met == 1 {
+                                    found.push((inside, c));
+                                }
                             }
                             inside + 1
                         }
@@ -946,7 +980,8 @@ impl<'a> Checker<'a> {
                 Axiom::SubClassOf(a, b) => {
                     walk(self, a, &mut found, &mut seen);
                     let (paths, rest) = right_side(&self.p.roles, &self.p.source.reg, b);
-                    for part in paths.iter().map(|p| p.1).chain(rest) {
+                    let few = self.few(a);
+                    for part in paths.iter().map(|p| if few { p.2 } else { p.1 }).chain(rest) {
                         walk(self, part, &mut found, &mut seen);
                     }
                 }
@@ -960,7 +995,6 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
-        drop(seen);
         // Inner expressions first; then by role.
         let mut keyed: Vec<(u32, u32, &Concept)> = Vec::with_capacity(found.len());
         for (depth, c) in found {
@@ -985,7 +1019,7 @@ impl<'a> Checker<'a> {
             let values = self.exists_many(keyed[i].1, &fillers)?;
             for ((_, _, c), value) in keyed[i..j].iter().zip(values) {
                 let value = if matches!(c, Concept::Forall(..)) { value.not() } else { value };
-                let uses = self.p.uses.get(*c).copied().unwrap_or(1);
+                let uses = self.p.uses.get(*c).copied().unwrap_or(0).max(seen[*c]);
                 self.memo.insert((*c).clone(), (value, uses));
             }
             i = j;
@@ -1100,6 +1134,7 @@ impl<'a> Checker<'a> {
         let sources = |pairs: Vec<(u32, u32)>| pairs.into_iter().map(|(x, _)| x).collect::<Vec<u32>>();
         Ok(match ax {
             Axiom::SubClassOf(c, d) => {
+                let few = self.few(c);
                 let c = self.ext(c)?;
                 let (paths, rest) = right_side(&p.roles, reg, d);
                 let mut failed = Vec::new();
@@ -1107,16 +1142,16 @@ impl<'a> Checker<'a> {
                     let part = self.ext(part)?;
                     failed.extend(and(&c, &part.not()).members(n));
                 }
-                for (o, filler) in paths {
+                for (o, part, filler) in paths {
+                    if !few {
+                        let part = self.ext(part)?;
+                        failed.extend(and(&c, &part.not()).members(n));
+                        continue;
+                    }
                     let filler = self.ext(filler)?;
-                    if c.neg || c.set.len() > SMALL {
-                        let all = self.exists(o, &filler)?;
-                        failed.extend(and(&c, &all.not()).members(n));
-                    } else {
-                        for x in c.set.iter() {
-                            if !self.reaches(o, *x, &filler)? {
-                                failed.push(*x);
-                            }
+                    for x in c.set.iter() {
+                        if !self.reaches(o, *x, &filler)? {
+                            failed.push(*x);
                         }
                     }
                 }
@@ -1198,6 +1233,8 @@ pub(crate) struct Found {
     pub failed: Vec<u32>,
     /// The first axiom that fails, for a message.
     pub first: Option<String>,
+    /// Where the time went, for a message.
+    pub work: String,
 }
 
 /// The elements at which a source axiom fails in the structure; none: the
@@ -1209,13 +1246,24 @@ pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Foun
         return Err("no elements: a model has a domain that is not empty".into());
     }
     let mut ck = Checker::new(p, s)?;
-    let mut found = Found { failed: Vec::new(), first: None };
+    let mut found = Found { failed: Vec::new(), first: None, work: String::new() };
+    // Seconds: looking ahead, subclass axioms, equivalences, the other axioms.
+    let mut seconds = [0f64; 4];
     for (i, ax) in p.source.axioms.iter().enumerate() {
+        let start = std::time::Instant::now();
         if i % AHEAD == 0 {
             let next = &p.source.axioms[i..(i + AHEAD).min(p.source.axioms.len())];
             ck.ahead(next, assertions)?;
+            seconds[0] += start.elapsed().as_secs_f64();
         }
+        let start = std::time::Instant::now();
         let at = ck.axiom(ax, assertions)?;
+        let kind = match ax {
+            Axiom::SubClassOf(..) => 1,
+            Axiom::EquivalentClasses(..) => 2,
+            _ => 3,
+        };
+        seconds[kind] += start.elapsed().as_secs_f64();
         if !at.is_empty() && found.first.is_none() {
             let mut text = format!("{ax:?}");
             if text.len() > 300 {
@@ -1232,6 +1280,10 @@ pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Foun
     }
     found.failed.sort_unstable();
     found.failed.dedup();
+    found.work = format!(
+        "ahead {:.1} s, subclass {:.1} s, equivalent {:.1} s, other {:.1} s; {} searches took up {} pairs; {} searches from one element saw {} pairs; {} pairs of simple roles",
+        seconds[0], seconds[1], seconds[2], seconds[3], ck.work[0], ck.work[1], ck.work[2], ck.work[3], ck.work[4]
+    );
     Ok(found)
 }
 

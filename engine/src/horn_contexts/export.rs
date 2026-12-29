@@ -178,6 +178,8 @@ pub struct Exported {
     /// The successors of each element.
     child_off: Vec<u32>,
     children: Vec<u32>,
+    /// Per element: its context and how many own copies in a row end at it.
+    origin: Vec<(u32, u8)>,
     pub with_individuals: bool,
 }
 
@@ -285,7 +287,8 @@ impl Engine<'_, '_> {
         });
         let with_individuals = root_of
             .is_some_and(|root_of| self.place_individuals(c, root_of, roots, &order, &child_off, &children, &mut s));
-        Some(Exported { structure: s, root_names, child_off, children, with_individuals })
+        let origin = order.iter().map(|o| (o.0, o.2)).collect();
+        Some(Exported { structure: s, root_names, child_off, children, origin, with_individuals })
     }
 
     /// Gives every individual its element; `false` (and none placed) if one has none.
@@ -395,7 +398,7 @@ impl Engine<'_, '_> {
                 break;
             }
             let Some(ex) = self.export(c, &roots, shape, root_of) else { break };
-            let Exported { structure, root_names, child_off, children, with_individuals } = ex;
+            let Exported { structure, root_names, child_off, children, origin, with_individuals } = ex;
             if root_of.is_some() && !with_individuals {
                 break;
             }
@@ -418,12 +421,26 @@ impl Engine<'_, '_> {
             timing(|| {
                 let first = found.first.as_ref().map_or(String::new(), |a| format!("; first: {a}"));
                 format!(
-                    "  check of {} classes: {layers}, {n} elements, {edges} edges, {:.1} s, {} elements fail{first}",
+                    "  check of {} classes: {layers}, {n} elements, {edges} edges, {:.1} s, {} elements fail{first} [{}]",
                     roots.len(),
                     start.elapsed().as_secs_f64(),
-                    found.failed.len()
+                    found.failed.len(),
+                    found.work
                 )
             });
+            // Where the first failures are: for looking into a structure the check refuses.
+            (!found.failed.is_empty()).then(|| timing(|| {
+                let mut text = String::from("    fails at:");
+                for x in found.failed.iter().take(3) {
+                    let (n, depth) = origin[*x as usize];
+                    let parents = children.iter().filter(|y| *y == x).count();
+                    let names: Vec<&str> =
+                        self.names(n).iter().take(4).map(|a| self.t.p.names[*a as usize].as_str()).collect();
+                    let root = self.t.p.names[self.base.ctx[self.z[n].base as usize].root as usize].as_str();
+                    text += &format!(" [element {x}, context of {root}, {parents} predecessors, own depth {depth}, classes {names:?}]");
+                }
+                text
+            }));
             if found.failed.is_empty() {
                 *stage = at;
                 return (roots.into_iter().zip(root_names).collect(), with_individuals);
