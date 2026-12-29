@@ -151,6 +151,7 @@ thread_local! {
     static RSS_LIMIT_HIT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
     /// Set where the classification gives up for a new start with the large settings.
     static LARGE_RESTART_NOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LARGE_RESTART_REASON: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
 }
 
 /// Called by the saturation loop when it stops at its memory ceiling.
@@ -241,6 +242,25 @@ pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
     }
 }
 
+/// A class test of the first round ended without a result (its time budget,
+/// as a rule) under the default settings. Returns `true` when the
+/// classification must give up now and start again with the large settings:
+/// they are not in force yet and not switched off (`KM_LARGE=0`), and the
+/// caller set none of the two that matter for class tests. No memory
+/// condition: these settings need no more memory than the default ones.
+pub(crate) fn large_restart_after_unfinished_class_test() -> bool {
+    if large_settings_active()
+        || std::env::var("KM_LARGE").is_ok_and(|v| v == "0")
+        || std::env::var_os("KM_HT_FREE_DISJUNCT").is_some()
+        || std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some()
+    {
+        return false;
+    }
+    LARGE_RESTART_REASON.with(|reason| reason.set("gave up on a class test"));
+    LARGE_RESTART_NOW.with(|now| now.set(true));
+    true
+}
+
 /// Whether the classification gave up for a new start; clears the mark, sets
 /// the large settings ([`crate::routing::apply_large_ontology_settings`]) and
 /// tells the user.
@@ -248,13 +268,19 @@ pub(crate) fn take_large_restart() -> bool {
     if !LARGE_RESTART_NOW.with(|now| now.replace(false)) {
         return false;
     }
+    let reason = LARGE_RESTART_REASON.with(|reason| reason.replace(""));
     let before = saturation_rss_limit_kib();
     crate::routing::apply_large_ontology_settings();
     std::env::set_var("KM_LARGE_ACTIVE", "1");
     let gib = |kib: Option<u64>| kib.map_or(0.0, |kib| kib as f64 / (1u64 << 20) as f64);
+    let reason = if reason.is_empty() {
+        format!("reached their memory ceiling ({:.1} GiB)", gib(before))
+    } else {
+        reason.to_string()
+    };
     tell_user(&format!(
-        "the default settings reached their memory ceiling ({:.1} GiB); starting again with the settings for          large ontologies (ceiling {:.1} GiB; docs/LARGE-ONTOLOGIES.md)",
-        gib(before),
+        "the default settings {reason}; starting again with the settings for large ontologies \
+         (memory ceiling of the first phase {:.1} GiB; docs/LARGE-ONTOLOGIES.md)",
         gib(saturation_rss_limit_kib())
     ));
     true

@@ -809,8 +809,9 @@ fn classify_help() {
     println!("                      (see docs/DATATYPES.md, \"Unknown datatypes\")");
     println!("  --large             use the settings for very large ontologies with property chains and disjointness,");
     println!("                      such as Uberon, from the start (docs/LARGE-ONTOLOGIES.md; env KM_LARGE=1). Without");
-    println!("                      the option KM switches to them by itself when the default settings reach their");
-    println!("                      memory ceiling and the machine has about 102 GiB or more (KM_LARGE=0: never).");
+    println!("                      the option KM starts again with them by itself when the default settings reach their");
+    println!("                      memory ceiling on a machine with about 102 GiB or more, or give up on a class test");
+    println!("                      (KM_LARGE=0: never).");
     println!("                      The answer is the same; KM_HT_SATURATION_RSS_GB, KM_HT_FREE_DISJUNCT and KM_SAT_W6");
     println!("                      set by the caller are kept");
     println!("  --lenient           accept inputs OWL API and HermiT load in Protege by a source-level");

@@ -27607,6 +27607,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner_once(
                     permanent_defer += 1;
                 } else {
                     deferred.push(s);
+                    // The first class test that the default settings give up
+                    // on: start again with the settings for large ontologies
+                    // (`bridged_classify_opts_with_trigger_absorption_inner`).
+                    if round == 0 && super::saturation::large_restart_after_unfinished_class_test() {
+                        return None;
+                    }
                 }
                 if round > retry_rounds {
                     // The last attempt failed: the classification is deferred
