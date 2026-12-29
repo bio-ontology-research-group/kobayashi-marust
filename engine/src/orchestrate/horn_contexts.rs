@@ -193,7 +193,8 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
 ///
 /// The second run may take a twentieth of the time the method took, and at
 /// least 30 s; if that is not enough the answer of the method stands as it is.
-/// `KM_HC_CONFIRM=0` leaves the step out.
+/// `KM_HC_CONFIRM=0` leaves the step out; `KM_HC_CONFIRM=2` uses a larger part
+/// (inverse properties kept), which also gives unsatisfiable classes.
 fn confirm_by_part(
     cfg: &Config,
     ont: &Path,
@@ -201,14 +202,19 @@ fn confirm_by_part(
     iri: &dyn Fn(&String) -> String,
     started: std::time::Instant,
 ) -> Result<(), String> {
-    if std::env::var("KM_HC_CONFIRM").is_ok_and(|v| v == "0") {
+    let level = std::env::var("KM_HC_CONFIRM").unwrap_or_default();
+    if level == "0" {
         return Ok(());
     }
+    // `KM_HC_CONFIRM=2`: the part keeps inverse properties as well, and may take
+    // a quarter of the method's time. Measured on Uberon: 226 s and 44.7 GB
+    // instead of 13 s and 1.7 GB; it also gives 352 of the 495 unsatisfiable classes.
+    let inverses = level == "2";
     let text = |e: &dyn std::fmt::Display| e.to_string();
     let begin = std::time::Instant::now();
-    let allowed = (started.elapsed() / 20).max(std::time::Duration::from_secs(30));
+    let allowed = (started.elapsed() / if inverses { 4 } else { 20 }).max(std::time::Duration::from_secs(30));
     let source = std::fs::read_to_string(ont).map_err(|e| text(&e))?;
-    let Ok(part) = el_part(&source) else {
+    let Ok(part) = el_part(&source, inverses) else {
         timing_mark("horn contexts: no second derivation (the source could not be cut)");
         return Ok(());
     };
@@ -268,7 +274,7 @@ fn confirm_by_part(
         }
     }
     let total = pairs.iter().filter(|(c, d)| c != d).count();
-    let (mut confirmed, mut seen) = (0usize, 0usize);
+    let (mut confirmed, mut seen, mut empty) = (0usize, 0usize, 0usize);
     const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
     for line in said.lines() {
         let mut fields = line.split('\t');
@@ -290,13 +296,14 @@ fn confirm_by_part(
                 if known.contains(&c) && !nothing.contains(&c) {
                     return Err(format!("the EL part of the source makes {a} unsatisfiable; the answer does not"));
                 }
+                empty += known.contains(&c) as usize;
             }
             _ => {}
         }
     }
     timing_mark(&format!(
         "horn contexts: second derivation from the EL part: {confirmed} of {total} subsumptions of the answer follow from it \
-         ({seen} rows of the part, none missing in the answer), {} unsatisfiable classes not covered, {:.1} s",
+         ({seen} rows of the part, none missing in the answer), and {empty} of {} unsatisfiable classes, {:.1} s",
         nothing.len(),
         begin.elapsed().as_secs_f64()
     ));
@@ -308,7 +315,7 @@ fn confirm_by_part(
 /// `DisjointClasses`; sub-properties (with chains), equivalent and transitive
 /// properties, domains and ranges; and every declaration. Any subset of the
 /// axioms would do for [`confirm_by_part`]; this one KM classifies fast.
-fn el_part(text: &str) -> Result<String, String> {
+fn el_part(text: &str, inverses: bool) -> Result<String, String> {
     let mut p = Parser::new(text);
     let at = |t: Option<&str>| t.map_or(text.len(), |t| t.as_ptr() as usize - text.as_ptr() as usize);
     while p.peek() == Some("Prefix") {
@@ -333,10 +340,11 @@ fn el_part(text: &str) -> Result<String, String> {
             head,
             "Declaration" | "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "SubObjectPropertyOf"
                 | "EquivalentObjectProperties" | "TransitiveObjectProperty" | "ObjectPropertyDomain" | "ObjectPropertyRange"
-        ) && !tokens(axiom).any(|t| {
+        ) || (inverses && head == "InverseObjectProperties");
+        let keep = keep && !tokens(axiom).any(|t| {
             let t = t.trim_start_matches('<').trim_end_matches('>');
             ["topObjectProperty", "bottomObjectProperty"].iter().any(|p| t.ends_with(p))
-                || (t.starts_with("Object") && !matches!(t, "ObjectIntersectionOf" | "ObjectSomeValuesFrom" | "ObjectPropertyChain" | "ObjectProperty" | "ObjectPropertyDomain" | "ObjectPropertyRange"))
+                || (t.starts_with("Object") && !(inverses && t == "ObjectInverseOf") && !matches!(t, "ObjectIntersectionOf" | "ObjectSomeValuesFrom" | "ObjectPropertyChain" | "ObjectProperty" | "ObjectPropertyDomain" | "ObjectPropertyRange"))
                 || (t.starts_with("Data") && t.bytes().all(|b| b.is_ascii_alphabetic()) && !matches!(t, "DataProperty" | "Datatype"))
         });
         if keep {
@@ -606,7 +614,9 @@ mod tests {
             SubObjectPropertyOf(ObjectPropertyChain(:r :s) :r)\nTransitiveObjectProperty(:r)\nInverseObjectProperties(:r :s)\n\
             SubClassOf(:A DataSomeValuesFrom(:d xsd:int))\nClassAssertion(:A :a)\nObjectPropertyDomain(:r :A)\n\
             SubObjectPropertyOf(:r owl:topObjectProperty)\nFunctionalObjectProperty(:r)\n)";
-        let part = super::el_part(text).unwrap();
+        let with = super::el_part(text, true).unwrap();
+        assert!(with.contains("ObjectInverseOf(:r) :B))") && with.contains("InverseObjectProperties(:r :s)") && !with.contains("ObjectUnionOf(:B"));
+        let part = super::el_part(text, false).unwrap();
         for kept in ["Declaration(Class(:A))", "ObjectSomeValuesFrom(:r :B))\nSubClassOf", "EquivalentClasses(:D", "DisjointClasses(:A :B)", "ObjectPropertyChain(:r :s)", "TransitiveObjectProperty(:r)", "ObjectPropertyDomain(:r :A)", "Ontology(<urn:t> <urn:t/1>"] {
             assert!(part.contains(kept), "{kept} in {part}");
         }
