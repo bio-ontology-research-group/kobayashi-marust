@@ -278,6 +278,9 @@ impl Config {
     pub fn ofn_cmd(&self) -> (PathBuf, Vec<String>) {
         self.worker_cmd(&self.ofn_bin_override, "ofn")
     }
+    pub fn horn_contexts_cmd(&self) -> (PathBuf, Vec<String>) {
+        self.worker_cmd(&None, "horn-contexts")
+    }
     pub fn elc_cmd(&self) -> (PathBuf, Vec<String>) {
         self.worker_cmd(&self.elc_bin_override, "elc")
     }

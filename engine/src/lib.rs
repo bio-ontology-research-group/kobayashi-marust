@@ -25,6 +25,7 @@ mod flatcore_tests;
 pub mod engine;
 pub mod frontend;
 pub mod fxhash;
+pub mod horn_contexts;
 pub mod incremental;
 mod incremental_activation;
 mod incremental_deletion;
