@@ -3771,6 +3771,75 @@ mod separable_abox_elision_tests {
         assert_eq!(projected.rbox, stripped.rbox);
     }
 
+    /// cert5 seed 142500137. The witness certificate tells the router and the
+    /// orchestrator that the ABox was replaced by its fillers. A caller that
+    /// keeps the ABox (`KM_NO_SEPARABLE_ABOX_ELISION`) or forces a route on
+    /// which the replacement does not run must not receive it: the portfolio's
+    /// CB arm never reads the kept assertion and no filler is recorded, so
+    /// `b : ∃r.E` over an empty `E` was answered "consistent".
+    #[test]
+    fn existential_witness_certificate_is_issued_only_with_the_projection() {
+        let _test_env = crate::test_env::write();
+        let _environment_lock = lock_environment();
+        let source = "Ontology(\
+               SubClassOf(<urn:E> owl:Nothing) \
+               ObjectPropertyDomain(ObjectInverseOf(<urn:s>) <urn:A>) \
+               ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:E>) <urn:b>))";
+        let projected =
+            with_ofn_to_clauses_requested_route(source, Route::Auto, |result| result)
+                .expect("projected source");
+        assert!(projected.profile.existential_witness_abox_candidate);
+        assert!(projected.nominal_abox.individuals.is_empty());
+        assert_eq!(projected.asserted_classes, vec!["E"]);
+
+        let kept = {
+            let _guard = crate::routing::EnvironmentGuard::capture();
+            std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
+            with_ofn_to_clauses_requested_route(source, Route::Auto, |result| result)
+                .expect("kept source")
+        };
+        assert!(
+            !kept.profile.existential_witness_abox_candidate,
+            "a kept ABox must not carry the certificate of its projection"
+        );
+        assert_eq!(kept.nominal_abox.individuals.len(), 1, "the assertion is kept");
+
+        // A forced route other than the ELC leaf keeps the ABox as well.
+        let forced =
+            with_ofn_to_clauses_requested_route(source, Route::ProductionAll, |result| result)
+                .expect("forced source");
+        assert!(!forced.profile.existential_witness_abox_candidate);
+
+        // The invariant itself, on every admitted shape of the unit tests
+        // above: certificate present <=> assertions gone and fillers recorded.
+        for (keep, text) in [false, true].into_iter().flat_map(|keep| {
+            [
+                source,
+                "Ontology(SubClassOf(<urn:X> owl:Nothing) \
+                 SubObjectPropertyOf(ObjectPropertyChain(<urn:r> <urn:s>) <urn:r>) \
+                 ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:a>) \
+                 ClassAssertion(ObjectSomeValuesFrom(<urn:r> <urn:D>) <urn:a>))",
+            ]
+            .map(|text| (keep, text))
+        }) {
+            let _guard = crate::routing::EnvironmentGuard::capture();
+            if keep {
+                std::env::set_var("KM_NO_SEPARABLE_ABOX_ELISION", "1");
+            }
+            let result = with_ofn_to_clauses_requested_route(text, Route::Auto, |result| result)
+                .expect("well-formed source");
+            assert_eq!(
+                result.profile.existential_witness_abox_candidate, !keep,
+                "keep={keep} {text}"
+            );
+            assert_eq!(
+                result.nominal_abox.individuals.is_empty(),
+                !keep,
+                "keep={keep} {text}"
+            );
+        }
+    }
+
     #[test]
     fn existential_witness_projection_rejects_every_role_coupling() {
         let _test_env = crate::test_env::write();
