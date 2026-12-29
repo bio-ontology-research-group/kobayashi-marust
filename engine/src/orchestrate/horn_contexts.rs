@@ -184,7 +184,8 @@ fn worker((program, args): (std::path::PathBuf, Vec<String>), out: &Path) -> Res
     let mut command = Command::new(program);
     for (key, _) in std::env::vars_os() {
         // `KM_HC_*`: settings of this module, for tests and measurements.
-        if key.to_str().is_some_and(|k| k.starts_with("KM_") && !k.starts_with("KM_HC_")) {
+        // `KM_SAMPLE_PROFILE`: the diagnostic profiler of builds that have it.
+        if key.to_str().is_some_and(|k| k.starts_with("KM_") && !k.starts_with("KM_HC_") && k != "KM_SAMPLE_PROFILE") {
             command.env_remove(key);
         }
     }
