@@ -224,6 +224,14 @@ What is still trusted for a NEGATIVE answer (C satisfiable, C not below D):
  (t2) the rewrites KM applies to the user's file before any route sees it (lenient rewrites when asked for, removal of idle DL-safe rules, closed enumerations as
       assertions): the structure is a model of the rewritten source;
  (t3) for sources with individuals, the disjoint-union argument above.
+What trusting the parser cost (review r4, finding F1, repaired in 2.1.5): the parser removed repeated operands of `DisjointClasses` / `DisjointUnion` AFTER
+simplifying them, so `DisjointClasses(A ObjectIntersectionOf(A owl:Thing))` gave no axiom on any route, and none for the check either: a structure with a member
+of A passed. The parser now compares the operands as source expressions (`parse.rs::structural_key`). The check no longer takes the parser's word for it:
+`model_check.rs::disjointness_as_written` reads these two axiom kinds from the source text again and asks every two operands that are not the same text (names
+resolved) to be disjoint. That is more than the specification asks when two operands are one expression written in two ways (`ObjectIntersectionOf(A B)`,
+`ObjectIntersectionOf(B A)`); then a model can be refused and the method gives no answer. The other n-ary axioms were read for the same pattern: none removes or
+compares operands after a simplification (EquivalentClasses, SameIndividual: chains of pairs, no removal; DisjointObjectProperties, DisjointDataProperties,
+DifferentIndividuals: names or one inverse, compared by IRI; unions, intersections, enumerations: a repeated member changes no meaning).
 Not trusted any more: clausification, the role automata of the frontend, sections 1, 3-5 and 7 as far as they are used for models, and all of 6.2/6.3c-e and 3b.
 
 ### 8a. Two ways the check saves work, and why they change no verdict (`finite_check.rs::targeted`, `region`)
