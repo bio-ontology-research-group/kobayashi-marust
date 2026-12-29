@@ -60,7 +60,7 @@ fn saturation_label_checkpoint_layers() -> usize {
 }
 
 use super::super::model::ontology::OntologyArenas;
-use super::super::model::substrate::{Arena, Cint64, Id, NegLink, INVALID};
+use super::super::model::substrate::{Arena, Cint64, Id, Id32, NegLink, INVALID};
 use super::super::model::{ConceptId, RoleId};
 use super::super::process::nominal_conn::SaturationIndividualNodeNominalHandlingDataId;
 use super::super::process::sat_linker::{
@@ -246,25 +246,25 @@ pub type SaturationModifiedProcessUpdateLinkerId = Id<SaturationModifiedProcessU
 /// negation bit, and the intrusive self next-link.
 #[derive(Clone)]
 pub struct ConceptSaturationDescriptor {
-    /// `CNegLinkerBase` data (the described concept).
-    pub concept: ConceptId,
-    /// `CNegLinkerBase` negation bit.
-    pub negated: bool,
+    /// `CNegLinkerBase` data and negation bit in one word: twice the concept
+    /// id plus the negation; the largest even value stands for no concept.
+    concept_and_negation: u32,
     /// `CNegLinkerBase` intrusive next link (`getNextConceptDesciptor`).
-    pub next: ConceptSaturationDescriptorId,
+    next: Id32<ConceptSaturationDescriptor>,
 }
 
 impl Default for ConceptSaturationDescriptor {
     fn default() -> Self {
         ConceptSaturationDescriptor {
-            concept: ConceptId::NONE,
-            negated: false,
-            next: ConceptSaturationDescriptorId::NONE,
+            concept_and_negation: Self::NO_CONCEPT,
+            next: Id32::NONE,
         }
     }
 }
 
 impl ConceptSaturationDescriptor {
+    const NO_CONCEPT: u32 = u32::MAX - 1;
+
     /// Port of `CConceptSaturationDescriptor::CConceptSaturationDescriptor`.
     pub fn new() -> Self {
         Self::default()
@@ -275,33 +275,47 @@ impl ConceptSaturationDescriptor {
         concept: ConceptId,
         negated: bool,
     ) -> &mut Self {
-        self.concept = concept;
-        self.negated = negated;
+        let word = if concept.is_none() {
+            Self::NO_CONCEPT
+        } else {
+            assert!(
+                concept.raw < (Self::NO_CONCEPT >> 1) as Cint64,
+                "concept id beyond 31 bits"
+            );
+            (concept.raw as u32) << 1
+        };
+        self.concept_and_negation = word | u32::from(negated);
         self
     }
     /// Port of `getConcept` (`return getData()`).
+    #[inline]
     pub fn get_concept(&self) -> ConceptId {
-        self.concept
+        let word = self.concept_and_negation & !1;
+        if word == Self::NO_CONCEPT {
+            ConceptId::NONE
+        } else {
+            ConceptId::new((word >> 1) as Cint64)
+        }
     }
     /// `CNegLinkerBase` negation bit (`getNegation`).
     pub fn get_negation(&self) -> bool {
-        self.negated
+        self.concept_and_negation & 1 != 0
     }
     /// Port of `getConceptTag` (`return getData()->getConceptTag()`).
     pub fn get_concept_tag(&self, onto: &OntologyArenas) -> Cint64 {
-        onto.concept(self.concept).get_concept_tag()
+        onto.concept(self.get_concept()).get_concept_tag()
     }
     /// Port of `getTerminologyTag` (`return getData()->getTerminologyTag()`).
     pub fn get_terminology_tag(&self, onto: &OntologyArenas) -> Cint64 {
-        onto.concept(self.concept).get_terminology_tag()
+        onto.concept(self.get_concept()).get_terminology_tag()
     }
     /// Port of `getNextConceptDesciptor` (`return getNext()`).
     pub fn get_next_concept_desciptor(&self) -> ConceptSaturationDescriptorId {
-        self.next
+        self.next.get()
     }
     /// `CNegLinkerBase::setNext`.
     pub fn set_next(&mut self, next: ConceptSaturationDescriptorId) -> &mut Self {
-        self.next = next;
+        self.next = Id32::new(next);
         self
     }
 }
@@ -426,19 +440,19 @@ impl RoleSaturationProcessLinker {
 #[derive(Clone)]
 pub struct BackwardSaturationPropagationLink {
     /// `CLinkerBase` data (the link role).
-    pub role: RoleId,
+    role: Id32<super::super::model::role::Role>,
     /// `mSourceIndividual`.
-    pub source_individual: SatNodeId,
+    source_individual: Id32<super::super::process::sat_node::IndividualSaturationProcessNode>,
     /// `CLinkerBase` intrusive next link.
-    pub next: BackwardSaturationPropagationLinkId,
+    next: Id32<BackwardSaturationPropagationLink>,
 }
 
 impl Default for BackwardSaturationPropagationLink {
     fn default() -> Self {
         BackwardSaturationPropagationLink {
-            role: RoleId::NONE,
-            source_individual: SatNodeId::NONE,
-            next: BackwardSaturationPropagationLinkId::NONE,
+            role: Id32::NONE,
+            source_individual: Id32::NONE,
+            next: Id32::NONE,
         }
     }
 }
@@ -455,30 +469,30 @@ impl BackwardSaturationPropagationLink {
         source_individual: SatNodeId,
         role: RoleId,
     ) -> &mut Self {
-        self.role = role;
-        self.source_individual = source_individual;
+        self.role = Id32::new(role);
+        self.source_individual = Id32::new(source_individual);
         self
     }
     /// Port of `getLinkRole` (`return getData()`).
     pub fn get_link_role(&self) -> RoleId {
-        self.role
+        self.role.get()
     }
     /// Port of `setLinkRole` (`setData(role)`).
     pub fn set_link_role(&mut self, role: RoleId) -> &mut Self {
-        self.role = role;
+        self.role = Id32::new(role);
         self
     }
     /// Port of `getSourceIndividual` (`return mSourceIndividual`).
     pub fn get_source_individual(&self) -> SatNodeId {
-        self.source_individual
+        self.source_individual.get()
     }
     /// `CLinkerBase::getNext`.
     pub fn get_next(&self) -> BackwardSaturationPropagationLinkId {
-        self.next
+        self.next.get()
     }
     /// `CLinkerBase::setNext`.
     pub fn set_next(&mut self, next: BackwardSaturationPropagationLinkId) -> &mut Self {
-        self.next = next;
+        self.next = Id32::new(next);
         self
     }
 }
@@ -567,6 +581,11 @@ pub struct RoleBackwardSaturationPropagationHashData {
     pub link_linker: BackwardSaturationPropagationLinkId,
     /// `CBackwardSaturationPropagationReapplyDescriptor* mReapplyLinker`.
     pub reapply_linker: BackwardSaturationPropagationReapplyDescriptorId,
+    /// w6 (lane mode 2): the role-chain automaton transitions over this role
+    /// that wait here for predecessors and successors, as a shared set (0 =
+    /// none). They have no descriptor in the `reapply_linker` chain. The
+    /// set belongs to `ProcessContext::sat_lane.sets`.
+    pub reapply_set: u32,
     /// `bool mSelfConnected`.
     pub self_connected: bool,
     /// `mutable bool mRoleALLConceptsProcessingQueued`.
@@ -582,6 +601,7 @@ impl Default for RoleBackwardSaturationPropagationHashData {
         Self {
             link_linker: BackwardSaturationPropagationLinkId::NONE,
             reapply_linker: BackwardSaturationPropagationReapplyDescriptorId::NONE,
+            reapply_set: 0,
             self_connected: false,
             role_all_concepts_processing_queued: false,
             role_predecessor_merging_queuing_required: false,
@@ -596,11 +616,19 @@ impl RoleBackwardSaturationPropagationHashData {
         Self::default()
     }
 
+    /// Whether a universal restriction over the role waits here (in the
+    /// chain or in the shared set).
+    #[inline]
+    pub fn has_reapply(&self) -> bool {
+        self.reapply_linker.is_some() || self.reapply_set != 0
+    }
+
     /// Port of the C++ copy constructor.
     pub fn copy_without_links(data: &Self) -> Self {
         Self {
             link_linker: BackwardSaturationPropagationLinkId::NONE,
             reapply_linker: data.reapply_linker,
+            reapply_set: data.reapply_set,
             self_connected: data.self_connected,
             role_all_concepts_processing_queued: false,
             role_predecessor_merging_queuing_required: false,
@@ -811,9 +839,9 @@ pub struct SaturationSuccessorData {
     /// `mVALUENominalID`.
     pub value_nominal_id: Cint64,
     /// `mSuccIndiNode`.
-    pub succ_indi_node: SatNodeId,
+    succ_indi_node: Id32<super::super::process::sat_node::IndividualSaturationProcessNode>,
     /// `mNextLink`.
-    pub next_link: SaturationSuccessorDataId,
+    next_link: Id32<SaturationSuccessorData>,
     /// `mCreationRoleLinker` (`CXNegLinker<CRole*>*`): the head of a shared,
     /// immutable list in the context's cell pool (see `CreationRoleList`).
     pub creation_role_linker: CreationRoleList,
@@ -827,8 +855,8 @@ impl Default for SaturationSuccessorData {
             extension: false,
             value_nominal_connection: false,
             value_nominal_id: 0,
-            succ_indi_node: SatNodeId::NONE,
-            next_link: SaturationSuccessorDataId::NONE,
+            succ_indi_node: Id32::NONE,
+            next_link: Id32::NONE,
             creation_role_linker: CreationRoleList::EMPTY,
         }
     }
@@ -841,11 +869,11 @@ impl SaturationSuccessorData {
     }
     /// Port of `getSuccessorIndividualNode`.
     pub fn get_successor_individual_node(&self) -> SatNodeId {
-        self.succ_indi_node
+        self.succ_indi_node.get()
     }
     /// Port of `setSuccessorIndividualNode`.
     pub fn set_successor_individual_node(&mut self, succ_indi_node: SatNodeId) -> &mut Self {
-        self.succ_indi_node = succ_indi_node;
+        self.succ_indi_node = Id32::new(succ_indi_node);
         self
     }
     /// Port of `getSuccessorCount`.
@@ -872,11 +900,11 @@ impl SaturationSuccessorData {
     }
     /// Port of `getNext`.
     pub fn get_next(&self) -> SaturationSuccessorDataId {
-        self.next_link
+        self.next_link.get()
     }
     /// Port of `setNext`.
     pub fn set_next(&mut self, next_link: SaturationSuccessorDataId) -> &mut Self {
-        self.next_link = next_link;
+        self.next_link = Id32::new(next_link);
         self
     }
 }
@@ -1162,6 +1190,8 @@ pub struct SaturationSuccessorExtensionData {
     /// `mLastExaminedALLConReaDes`.
     pub last_examined_all_concept_reapply_descriptor:
         BackwardSaturationPropagationReapplyDescriptorId,
+    /// w6: the `reapply_set` of the role when it was last examined.
+    pub last_examined_reapply_set: u32,
 }
 
 impl Default for SaturationSuccessorExtensionData {
@@ -1171,6 +1201,7 @@ impl Default for SaturationSuccessorExtensionData {
             last_examined_link_linker: SaturationSuccessorDataId::NONE,
             last_examined_all_concept_reapply_descriptor:
                 BackwardSaturationPropagationReapplyDescriptorId::NONE,
+            last_examined_reapply_set: 0,
         }
     }
 }
@@ -1188,6 +1219,7 @@ impl SaturationSuccessorExtensionData {
     pub fn init_successor_extension_data(&mut self) -> &mut Self {
         self.last_examined_all_concept_reapply_descriptor =
             BackwardSaturationPropagationReapplyDescriptorId::NONE;
+        self.last_examined_reapply_set = 0;
         self.last_examined_link_linker = SaturationSuccessorDataId::NONE;
         self
     }
@@ -1246,6 +1278,10 @@ pub struct LinkedRoleSaturationSuccessorHash {
     pub role_succ_data_hash: SaturationRoleIdMap<LinkedRoleSaturationSuccessorDataId>,
     /// `mLastExaminedConDes`.
     pub last_examined_con_des: ConceptSaturationDescriptorId,
+    /// w6: the automaton set of the label when `last_examined_con_des` was
+    /// recorded (family members are not in the chain, so the head alone no
+    /// longer says whether the label grew).
+    pub last_examined_lane_set: u32,
     /// `mLastExaminedRoleAssLinker` (`CSaturationSuccessorRoleAssertionLinker*`, opaque).
     pub last_examined_role_ass_linker: Cint64,
     /// True once `create_ancestor_successor_merging_extension` has installed a
@@ -1262,6 +1298,7 @@ impl Default for LinkedRoleSaturationSuccessorHash {
         LinkedRoleSaturationSuccessorHash {
             role_succ_data_hash: SaturationRoleIdMap::default(),
             last_examined_con_des: ConceptSaturationDescriptorId::NONE,
+            last_examined_lane_set: 0,
             last_examined_role_ass_linker: INVALID,
             has_predecessor_merged_extension_link: false,
         }
@@ -1277,6 +1314,7 @@ impl LinkedRoleSaturationSuccessorHash {
     pub fn init_role_successor_hash(&mut self) -> &mut Self {
         self.role_succ_data_hash.clear();
         self.last_examined_con_des = ConceptSaturationDescriptorId::NONE;
+        self.last_examined_lane_set = 0;
         self.last_examined_role_ass_linker = INVALID;
         self.has_predecessor_merged_extension_link = false;
         self
@@ -1288,6 +1326,7 @@ impl LinkedRoleSaturationSuccessorHash {
     ) -> &mut Self {
         self.role_succ_data_hash = copy.role_succ_data_hash.clone();
         self.last_examined_con_des = copy.last_examined_con_des;
+        self.last_examined_lane_set = copy.last_examined_lane_set;
         self.last_examined_role_ass_linker = copy.last_examined_role_ass_linker;
         self.has_predecessor_merged_extension_link = copy.has_predecessor_merged_extension_link;
         self
@@ -1789,6 +1828,9 @@ pub struct SaturationDisjunctExtractionLinker {
     pub next: SaturationDisjunctExtractionLinkerId,
     /// `mLastExaminedConSatDes`.
     pub last_examined_con_sat_des: ConceptSaturationDescriptorId,
+    /// w6: the automaton set of the disjunct node's label when it was last
+    /// examined (the set counterpart of `last_examined_con_sat_des`).
+    pub last_examined_lane_set: u32,
 }
 
 impl Default for SaturationDisjunctExtractionLinker {
@@ -1797,6 +1839,7 @@ impl Default for SaturationDisjunctExtractionLinker {
             disjunct_node: SatNodeId::NONE,
             next: SaturationDisjunctExtractionLinkerId::NONE,
             last_examined_con_sat_des: ConceptSaturationDescriptorId::NONE,
+            last_examined_lane_set: 0,
         }
     }
 }
@@ -2454,6 +2497,9 @@ impl SaturationSuccessorConceptExtensionMapData {
 pub struct SaturationSuccessorConceptExtensionMap {
     /// `mConceptExtensionMap`.
     pub concept_extension_map: Arc<SaturationSuccessorConceptMap>,
+    /// w6 (lane mode 3): the role-chain automaton concepts of the extension,
+    /// a reference into `ProcessContext::sat_lane.sets`.
+    pub lane_set: u32,
 }
 
 pub type SaturationSuccessorConceptMap =
@@ -2463,6 +2509,7 @@ impl Default for SaturationSuccessorConceptExtensionMap {
     fn default() -> Self {
         Self {
             concept_extension_map: Arc::new(HashMap::default()),
+            lane_set: 0,
         }
     }
 }
@@ -2475,6 +2522,7 @@ impl SaturationSuccessorConceptExtensionMap {
     /// Port of `initSuccessorConceptExtensionMap`.
     pub fn init_successor_concept_extension_map(&mut self) -> &mut Self {
         Arc::make_mut(&mut self.concept_extension_map).clear();
+        self.lane_set = 0;
         self
     }
     /// Port-facing accessor for `getSuccessorConceptExtensionMap`.
@@ -2518,7 +2566,7 @@ impl SaturationSuccessorConceptExtensionMap {
         self.concept_extension_map.iter()
     }
     pub fn is_empty(&self) -> bool {
-        self.concept_extension_map.is_empty()
+        self.concept_extension_map.is_empty() && self.lane_set == 0
     }
 }
 
@@ -2812,6 +2860,9 @@ pub struct SaturationIndividualNodeExtensionResolveHash {
     pub role_resolve_hash: SaturationRoleIdMap<SaturationIndividualNodeExtensionResolveHashData>,
     /// Neighbour-key slice (`nullptr,true`).
     pub neighbour_resolve_data: SaturationIndividualNodeExtensionResolveHashData,
+    /// w6 (lane mode 3): automaton-set-key slice.
+    pub lane_resolve_hash:
+        Option<Box<HashMap<u32, SaturationIndividualNodeExtensionResolveDataId>>>,
 }
 
 impl Default for SaturationIndividualNodeExtensionResolveHash {
@@ -2821,6 +2872,7 @@ impl Default for SaturationIndividualNodeExtensionResolveHash {
             individual_resolve_hash: HashMap::default(),
             role_resolve_hash: SaturationRoleIdMap::default(),
             neighbour_resolve_data: SaturationIndividualNodeExtensionResolveHashData::new(),
+            lane_resolve_hash: None,
         }
     }
 }
@@ -2835,6 +2887,7 @@ impl SaturationIndividualNodeExtensionResolveHash {
         self.individual_resolve_hash.clear();
         self.role_resolve_hash.clear();
         self.neighbour_resolve_data = SaturationIndividualNodeExtensionResolveHashData::new();
+        self.lane_resolve_hash = None;
         self
     }
     /// Port of `getIndividualNodeExtensionResolveHash`.
@@ -3714,20 +3767,20 @@ impl SaturationIndividualNodeDatatypeData {
 #[derive(Clone, Copy)]
 pub struct ImplicationReapplyConceptSaturationDescriptor {
     /// `CLinkerBase` data (`getData()`): the implication concept.
-    pub implication_concept: ConceptId,
+    implication_concept: Id32<super::super::model::concept::Concept>,
     /// `mNextTriggerConcept`, encoded as an index into
-    /// `implication_concept.getOperandList()`; `None` is the C++ null pointer.
-    pub next_trigger_index: Option<usize>,
+    /// `implication_concept.getOperandList()`; `u32::MAX` is the C++ null pointer.
+    next_trigger_index: u32,
     /// `CLinkerBase` intrusive next link.
-    pub next: ImplicationReapplyConceptSaturationDescriptorId,
+    next: Id32<ImplicationReapplyConceptSaturationDescriptor>,
 }
 
 impl Default for ImplicationReapplyConceptSaturationDescriptor {
     fn default() -> Self {
         ImplicationReapplyConceptSaturationDescriptor {
-            implication_concept: ConceptId::NONE,
-            next_trigger_index: None,
-            next: ImplicationReapplyConceptSaturationDescriptorId::NONE,
+            implication_concept: Id32::NONE,
+            next_trigger_index: u32::MAX,
+            next: Id32::NONE,
         }
     }
 }
@@ -3744,30 +3797,33 @@ impl ImplicationReapplyConceptSaturationDescriptor {
         impl_concept: ConceptId,
         next_trigger_index: Option<usize>,
     ) -> &mut Self {
-        self.implication_concept = impl_concept;
-        self.next_trigger_index = next_trigger_index;
+        self.implication_concept = Id32::new(impl_concept);
+        self.next_trigger_index = next_trigger_index.map_or(u32::MAX, |index| {
+            assert!(index < u32::MAX as usize, "operand index beyond 32 bits");
+            index as u32
+        });
         self
     }
 
     /// Port of `getImplicationConcept`.
     pub fn get_implication_concept(&self) -> ConceptId {
-        self.implication_concept
+        self.implication_concept.get()
     }
 
     /// Port of `getNextTriggerConcept`, represented as an immutable operand
     /// cursor rather than a Rust reference with an arena lifetime.
     pub fn get_next_trigger_index(&self) -> Option<usize> {
-        self.next_trigger_index
+        (self.next_trigger_index != u32::MAX).then_some(self.next_trigger_index as usize)
     }
 
     /// Port of `getNext`.
     pub fn get_next(&self) -> ImplicationReapplyConceptSaturationDescriptorId {
-        self.next
+        self.next.get()
     }
 
     /// Port of `setNext`.
     pub fn set_next(&mut self, next: ImplicationReapplyConceptSaturationDescriptorId) -> &mut Self {
-        self.next = next;
+        self.next = Id32::new(next);
         self
     }
 }
@@ -3873,16 +3929,16 @@ impl SaturationModifiedProcessUpdateLinker {
 #[derive(Clone, Copy)]
 pub struct ConceptSaturationDescriptorReapplyData {
     /// `mConSatDes`.
-    pub con_sat_des: ConceptSaturationDescriptorId,
+    con_sat_des: Id32<ConceptSaturationDescriptor>,
     /// `mImpReapplyConSatDes`.
-    pub imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId,
+    imp_reapply_con_sat_des: Id32<ImplicationReapplyConceptSaturationDescriptor>,
 }
 
 impl Default for ConceptSaturationDescriptorReapplyData {
     fn default() -> Self {
         ConceptSaturationDescriptorReapplyData {
-            con_sat_des: ConceptSaturationDescriptorId::NONE,
-            imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
+            con_sat_des: Id32::NONE,
+            imp_reapply_con_sat_des: Id32::NONE,
         }
     }
 }
@@ -3891,6 +3947,35 @@ impl ConceptSaturationDescriptorReapplyData {
     /// Port of `CConceptSaturationDescriptorReapplyData::CConceptSaturationDescriptorReapplyData`.
     pub fn new() -> Self {
         Self::default()
+    }
+    #[inline]
+    pub fn of(
+        con_sat_des: ConceptSaturationDescriptorId,
+        imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId,
+    ) -> Self {
+        ConceptSaturationDescriptorReapplyData {
+            con_sat_des: Id32::new(con_sat_des),
+            imp_reapply_con_sat_des: Id32::new(imp_reapply_con_sat_des),
+        }
+    }
+    #[inline]
+    pub fn con_sat_des(&self) -> ConceptSaturationDescriptorId {
+        self.con_sat_des.get()
+    }
+    #[inline]
+    pub fn imp_reapply_con_sat_des(&self) -> ImplicationReapplyConceptSaturationDescriptorId {
+        self.imp_reapply_con_sat_des.get()
+    }
+    #[inline]
+    pub fn set_con_sat_des(&mut self, con_sat_des: ConceptSaturationDescriptorId) {
+        self.con_sat_des = Id32::new(con_sat_des);
+    }
+    #[inline]
+    pub fn set_imp_reapply_con_sat_des(
+        &mut self,
+        imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId,
+    ) {
+        self.imp_reapply_con_sat_des = Id32::new(imp_reapply_con_sat_des);
     }
 }
 
@@ -3969,11 +4054,11 @@ impl SaturationConceptTagLayers {
         // frequency.
         for (tag, data) in layer.iter_mut() {
             if let Some(inherited) = self.get(tag) {
-                if data.con_sat_des.is_none() {
-                    data.con_sat_des = inherited.con_sat_des;
+                if data.con_sat_des().is_none() {
+                    data.set_con_sat_des(inherited.con_sat_des());
                 }
-                if data.imp_reapply_con_sat_des.is_none() {
-                    data.imp_reapply_con_sat_des = inherited.imp_reapply_con_sat_des;
+                if data.imp_reapply_con_sat_des().is_none() {
+                    data.set_imp_reapply_con_sat_des(inherited.imp_reapply_con_sat_des());
                 }
             }
         }
@@ -4099,8 +4184,8 @@ impl ReapplyConceptSaturationLabelSetIterator {
     }
 
     fn is_iterator_valid_data(&self, data: &ConceptSaturationDescriptorReapplyData) -> bool {
-        (data.con_sat_des.is_some() && self.iterate_con_sat_des)
-            || (data.imp_reapply_con_sat_des.is_some() && self.iterate_reapplies)
+        (data.con_sat_des().is_some() && self.iterate_con_sat_des)
+            || (data.imp_reapply_con_sat_des().is_some() && self.iterate_reapplies)
     }
 
     fn skip_invalid(&mut self) {
@@ -4123,7 +4208,7 @@ impl ReapplyConceptSaturationLabelSetIterator {
     /// Port of `getConceptSaturationDescriptor`.
     pub fn get_concept_saturation_descriptor(&self) -> ConceptSaturationDescriptorId {
         if self.pos != self.entries.len() {
-            self.entries[self.pos].data.con_sat_des
+            self.entries[self.pos].data.con_sat_des()
         } else {
             ConceptSaturationDescriptorId::NONE
         }
@@ -4134,7 +4219,7 @@ impl ReapplyConceptSaturationLabelSetIterator {
         &self,
     ) -> ImplicationReapplyConceptSaturationDescriptorId {
         if self.pos != self.entries.len() {
-            self.entries[self.pos].data.imp_reapply_con_sat_des
+            self.entries[self.pos].data.imp_reapply_con_sat_des()
         } else {
             ImplicationReapplyConceptSaturationDescriptorId::NONE
         }
@@ -4195,6 +4280,15 @@ pub struct ReapplyConceptSaturationLabelSet {
     pub modified_update_linker: SaturationModifiedProcessUpdateLinkerId,
     /// `mProcessContext` (opaque per-test owner handle).
     pub process_context: Cint64,
+    /// w6: the positive role-chain automaton concepts of this label, as a
+    /// reference into `ProcessContext::sat_lane.sets` (0 = none). They have no
+    /// entry in the hashes and no descriptor in the chain; read the label
+    /// through the `ProcessContext::sat_label_*` functions.
+    pub lane_set: u32,
+    /// w6 (lane mode 3): the part of `lane_set` whose transitions have been
+    /// processed. `lane_set != lane_done` exactly while the node has the
+    /// lane marker in its concept queue.
+    pub lane_done: u32,
 }
 
 impl ReapplyConceptSaturationLabelSet {
@@ -4214,6 +4308,8 @@ impl ReapplyConceptSaturationLabelSet {
             totel_count: 0,
             modified_update_linker: SaturationModifiedProcessUpdateLinkerId::NONE,
             process_context,
+            lane_set: 0,
+            lane_done: 0,
         }
     }
     /// Port of `initReapplyConceptSaturationLabelSet` (reset the per-test state).
@@ -4227,6 +4323,8 @@ impl ReapplyConceptSaturationLabelSet {
         self.concept_count = 0;
         self.totel_count = 0;
         self.modified_update_linker = SaturationModifiedProcessUpdateLinkerId::NONE;
+        self.lane_set = 0;
+        self.lane_done = 0;
         self
     }
     /// Port of `getConceptCount` (`return mConceptCount`).
@@ -4279,14 +4377,30 @@ impl ReapplyConceptSaturationLabelSet {
     }
     /// Port of `containsConceptOrReapllyQueue(conTag)` — concept present in either
     /// hash (C++ spelling of "Reapply" preserved).
-    pub fn contains_concept_or_reaplly_queue(&self, con_tag: Cint64) -> bool {
+    /// Hash part only: callers use `ProcessContext::sat_label_contains_concept_or_reaplly_queue`.
+    pub fn contains_concept_or_reaplly_queue_in_hash(&self, con_tag: Cint64) -> bool {
         self.concept_des_dep_hash.contains_key(&con_tag)
             || (self.has_additional_concept_des_dep_hash
                 && self.additional_concept_des_dep_hash.contains_key(&con_tag))
     }
 
+    /// The implication re-apply chain waiting for `con_tag` (hash part).
+    pub fn implication_reapply_head_in_hash(
+        &self,
+        con_tag: Cint64,
+    ) -> ImplicationReapplyConceptSaturationDescriptorId {
+        let mut data = self.concept_des_dep_hash.get(&con_tag);
+        if data.is_none() && self.has_additional_concept_des_dep_hash {
+            data = self.additional_concept_des_dep_hash.get(&con_tag);
+        }
+        data.map(|data| data.imp_reapply_con_sat_des())
+            .unwrap_or(ImplicationReapplyConceptSaturationDescriptorId::NONE)
+    }
+
     /// Port of `getConceptSaturationDescriptor(cint64, ...)`.
-    pub fn get_concept_saturation_descriptor_by_tag(
+    /// Hash part only: callers use
+    /// `ProcessContext::sat_label_get_concept_saturation_descriptor_by_tag`.
+    pub fn get_concept_saturation_descriptor_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         con_sat_des: &mut ConceptSaturationDescriptorId,
@@ -4300,9 +4414,9 @@ impl ReapplyConceptSaturationLabelSet {
         }
         if contained {
             let data = data.unwrap();
-            *con_sat_des = data.con_sat_des;
+            *con_sat_des = data.con_sat_des();
             if con_sat_des.is_some() {
-                *imp_reapply_con_sat_des = data.imp_reapply_con_sat_des;
+                *imp_reapply_con_sat_des = data.imp_reapply_con_sat_des();
             } else {
                 *imp_reapply_con_sat_des = ImplicationReapplyConceptSaturationDescriptorId::NONE;
             }
@@ -4316,7 +4430,9 @@ impl ReapplyConceptSaturationLabelSet {
     /// Unlike `getConceptSaturationDescriptor`, this returns whether the concept
     /// tag has an entry at all, including an implication-reapply entry whose
     /// direct concept descriptor is null.
-    pub fn get_concept_descriptor_and_reapply_queue_by_tag(
+    /// Hash part only: callers use
+    /// `ProcessContext::sat_label_get_concept_descriptor_and_reapply_queue_by_tag`.
+    pub fn get_concept_descriptor_and_reapply_queue_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         con_sat_des: &mut ConceptSaturationDescriptorId,
@@ -4327,8 +4443,8 @@ impl ReapplyConceptSaturationLabelSet {
             data = self.additional_concept_des_dep_hash.get(&con_tag);
         }
         if let Some(data) = data {
-            *con_sat_des = data.con_sat_des;
-            *imp_reapply_con_sat_des = data.imp_reapply_con_sat_des;
+            *con_sat_des = data.con_sat_des();
+            *imp_reapply_con_sat_des = data.imp_reapply_con_sat_des();
             true
         } else {
             *con_sat_des = ConceptSaturationDescriptorId::NONE;
@@ -4338,7 +4454,8 @@ impl ReapplyConceptSaturationLabelSet {
     }
 
     /// Port of `hasConcept(cint64, bool)`.
-    pub fn has_concept_by_tag(
+    /// Hash part only: callers use `ProcessContext::sat_label_has_concept_by_tag`.
+    pub fn has_concept_by_tag_in_hash(
         &self,
         con_tag: Cint64,
         negated: bool,
@@ -4346,7 +4463,7 @@ impl ReapplyConceptSaturationLabelSet {
     ) -> bool {
         let mut con_sat_des = ConceptSaturationDescriptorId::NONE;
         let mut imp_reapply = ImplicationReapplyConceptSaturationDescriptorId::NONE;
-        if !self.get_concept_saturation_descriptor_by_tag(
+        if !self.get_concept_saturation_descriptor_by_tag_in_hash(
             con_tag,
             &mut con_sat_des,
             &mut imp_reapply,
@@ -4359,11 +4476,22 @@ impl ReapplyConceptSaturationLabelSet {
     }
 
     /// Port of `getIterator(bool iterateConSatDes, bool iterateReapplies)`.
-    pub fn get_iterator(
+    /// Hash part only: callers use `ProcessContext::sat_label_get_iterator`.
+    pub fn get_iterator_in_hash(
         &self,
         iterate_con_sat_des: bool,
         iterate_reapplies: bool,
     ) -> ReapplyConceptSaturationLabelSetIterator {
+        ReapplyConceptSaturationLabelSetIterator::new(
+            self.iterator_entries_in_hash(),
+            iterate_con_sat_des,
+            iterate_reapplies,
+        )
+    }
+
+    /// The logical hash entries (main entries shadow inherited ones), sorted
+    /// by tag.
+    pub fn iterator_entries_in_hash(&self) -> Vec<ReapplyConceptSaturationLabelSetIteratorEntry> {
         let mut entries: Vec<_> = self
             .concept_des_dep_hash
             .iter()
@@ -4390,11 +4518,7 @@ impl ReapplyConceptSaturationLabelSet {
             ));
         }
         entries.sort_by_key(|entry| entry.key);
-        ReapplyConceptSaturationLabelSetIterator::new(
-            entries,
-            iterate_con_sat_des,
-            iterate_reapplies,
-        )
+        entries
     }
 
     // W4.5-DEFER[api]: the remaining polarity-sensitive iterator/flag lookups
@@ -4418,10 +4542,7 @@ mod layered_label_tests {
     use super::*;
 
     fn data(raw: Cint64) -> ConceptSaturationDescriptorReapplyData {
-        ConceptSaturationDescriptorReapplyData {
-            con_sat_des: ConceptSaturationDescriptorId::new(raw),
-            imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-        }
+        ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(raw), ImplicationReapplyConceptSaturationDescriptorId::NONE)
     }
 
     #[test]
@@ -4437,13 +4558,13 @@ mod layered_label_tests {
         assert_eq!(layers.checkpoint.len(), checkpoint_layers);
         assert!(layers.layers.is_empty());
         for tag in 0..checkpoint_layers as Cint64 {
-            assert_eq!(layers.get(&tag).unwrap().con_sat_des.raw, tag + 10);
+            assert_eq!(layers.get(&tag).unwrap().con_sat_des().raw, tag + 10);
         }
 
         let mut newest = SaturationConceptTagMap::default();
         newest.insert(3, data(99));
         layers.push_layer(newest);
-        assert_eq!(layers.get(&3).unwrap().con_sat_des.raw, 99);
+        assert_eq!(layers.get(&3).unwrap().con_sat_des().raw, 99);
 
         // Force another checkpoint and verify that a newer layer still wins
         // over the existing sorted checkpoint after the direct delta merge.
@@ -4454,9 +4575,9 @@ mod layered_label_tests {
             layers.push_layer(layer);
         }
         assert!(layers.layers.is_empty());
-        assert_eq!(layers.get(&3).unwrap().con_sat_des.raw, 99);
+        assert_eq!(layers.get(&3).unwrap().con_sat_des().raw, 99);
         for tag in refill_start..refill_start + checkpoint_layers as Cint64 - 1 {
-            assert_eq!(layers.get(&tag).unwrap().con_sat_des.raw, tag + 100);
+            assert_eq!(layers.get(&tag).unwrap().con_sat_des().raw, tag + 100);
         }
 
         let mut copied = layers.clone();
@@ -4467,8 +4588,8 @@ mod layered_label_tests {
         copied.push_layer(copied_delta);
         assert!(!copied.ptr_eq(&layers));
         assert!(layers.get(&copied_tag).is_none());
-        assert_eq!(copied.get(&copied_tag).unwrap().con_sat_des.raw, 120);
-        assert_eq!(copied.get(&3).unwrap().con_sat_des.raw, 99);
+        assert_eq!(copied.get(&copied_tag).unwrap().con_sat_des().raw, 120);
+        assert_eq!(copied.get(&3).unwrap().con_sat_des().raw, 99);
     }
 
     #[test]
@@ -4484,16 +4605,13 @@ mod layered_label_tests {
         let mut implication_layer = SaturationConceptTagMap::default();
         implication_layer.insert(
             tag,
-            ConceptSaturationDescriptorReapplyData {
-                con_sat_des: ConceptSaturationDescriptorId::NONE,
-                imp_reapply_con_sat_des: implication,
-            },
+            ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::NONE, implication),
         );
         layers.push_layer(implication_layer);
 
         let merged = layers.get(&tag).unwrap();
-        assert_eq!(merged.con_sat_des.raw, 41);
-        assert_eq!(merged.imp_reapply_con_sat_des.raw, 73);
+        assert_eq!(merged.con_sat_des().raw, 41);
+        assert_eq!(merged.imp_reapply_con_sat_des().raw, 73);
     }
 
     #[test]
@@ -4538,5 +4656,47 @@ mod concept_extension_map_tests {
         assert!(map.polarity_conflict);
         let kept: Vec<_> = map.iter().map(|(tag, pair)| (*tag, pair.negation)).collect();
         assert_eq!(kept, [(11, false)]);
+    }
+}
+
+#[cfg(test)]
+mod packed_record_tests {
+    use super::*;
+
+    #[test]
+    fn packed_records_keep_null_ids_large_ids_and_negation() {
+        let largest = (u32::MAX - 1) as Cint64;
+        assert!(Id32::<ConceptSaturationDescriptor>::new(Id::NONE).get().is_none());
+        assert_eq!(Id32::<ConceptSaturationDescriptor>::new(Id::new(largest)).get().raw, largest);
+        assert_eq!(Id32::<ConceptSaturationDescriptor>::new(Id::new(0)).get().raw, 0);
+
+        let mut descriptor = ConceptSaturationDescriptor::new();
+        assert!(descriptor.get_concept().is_none() && !descriptor.get_negation());
+        for raw in [0, 1, (1 << 31) - 2] {
+            for negated in [false, true] {
+                descriptor.init_concept_saturation_descriptor(ConceptId::new(raw), negated);
+                assert_eq!(descriptor.get_concept().raw, raw);
+                assert_eq!(descriptor.get_negation(), negated);
+            }
+        }
+        descriptor.init_concept_saturation_descriptor(ConceptId::NONE, true);
+        assert!(descriptor.get_concept().is_none() && descriptor.get_negation());
+
+        let mut implication = ImplicationReapplyConceptSaturationDescriptor::new();
+        assert_eq!(implication.get_next_trigger_index(), None);
+        implication.init_implication_reaplly_concept_saturation_descriptor(ConceptId::new(7), Some(0));
+        assert_eq!(implication.get_next_trigger_index(), Some(0));
+
+        assert_eq!(std::mem::size_of::<ConceptSaturationDescriptor>(), 8);
+        assert_eq!(std::mem::size_of::<BackwardSaturationPropagationLink>(), 12);
+        assert_eq!(std::mem::size_of::<ImplicationReapplyConceptSaturationDescriptor>(), 12);
+        assert_eq!(std::mem::size_of::<(Cint64, ConceptSaturationDescriptorReapplyData)>(), 16);
+        assert_eq!(std::mem::size_of::<SaturationSuccessorData>(), 40);
+    }
+
+    #[test]
+    #[should_panic(expected = "id beyond 32 bits")]
+    fn an_id_beyond_32_bits_is_refused_not_cut_off() {
+        let _ = Id32::<ConceptSaturationDescriptor>::new(Id::new(1 << 32));
     }
 }

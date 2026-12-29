@@ -221,6 +221,14 @@ impl SuccessorRoleHash {
         self
     }
 
+    /// The links per successor id, in table order, when the table has a
+    /// single layer; `None` when a previous layer has to be consulted.
+    pub fn single_layer(&self) -> Option<impl Iterator<Item = (Cint64, &[EdgeId])>> {
+        self.prev_successor_link_hash
+            .is_none()
+            .then(|| self.successor_link_hash.iter().map(|(&indi, links)| (indi, links.as_slice())))
+    }
+
     /// Port of `getSuccessorIterator()`.
     /// KONCLUDE-PORT-NOTE[ownership]: the C++ `iterate` advances the cursor past
     /// repeated keys (`mLastSucc == beginIt.key()`), so the iterator yields one entry

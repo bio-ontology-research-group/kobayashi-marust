@@ -675,6 +675,21 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
         }
 
+        // w6 (lane mode 3): the automaton part of the extension is one more
+        // key, after the other concepts.
+        let extension_lane_set = calc_alg_context
+            .process_context()
+            .sat_successor_concept_extension_map(succ_con_ext_map)
+            .lane_set;
+        if extension_lane_set != 0 {
+            resolve_data = self.lane_resolve_extension(
+                resolve_data,
+                extension_lane_set,
+                &mut copy_indi_proc_sat_node,
+                calc_alg_context,
+            );
+        }
+
         if !calc_alg_context
             .process_context()
             .sat_indi_node_ext_resolve_data(resolve_data)
@@ -691,6 +706,15 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .process_context_mut()
                 .sat_node_reapply_concept_saturation_label_set(resolved_node, true);
 
+            if extension_lane_set != 0 {
+                self.lane_add_set(
+                    extension_lane_set,
+                    resolved_node,
+                    con_set,
+                    true,
+                    calc_alg_context,
+                );
+            }
             // add all concepts to individual
             for (_, con_ext_dat) in &extension_data {
                 let concept = con_ext_dat.concept;
@@ -751,6 +775,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut resolved_node = calc_alg_context
             .process_context_mut()
             .alloc_sat_node(IndividualSaturationProcessNode::new(INVALID));
+        if self.w4_census {
+            self.w4_copies.insert(resolved_node.raw);
+        }
         let processing_individual_node_id = calc_alg_context
             .process_context()
             .sat_indi_node_ext_resolve_data(resolve_data)
@@ -881,18 +908,18 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if ext_con_set.is_none() {
             return false;
         }
-        let mut con_it = calc_alg_context
+        // w6: the chain (newest first), then the automaton members of the
+        // label, which are not in the chain (none when the lane is off).
+        let ext_con_descriptors = calc_alg_context
             .process_context()
-            .reapply_con_sat_label_set(ext_con_set)
-            .get_concept_saturation_description_linker();
-        while con_it.is_some() {
-            let (concept, negation, con_tag, next_con_it) = {
+            .sat_label_descriptors_until(ext_con_set, ConceptSaturationDescriptorId::NONE);
+        for con_it in ext_con_descriptors {
+            let (concept, negation, con_tag) = {
                 let con_ref = calc_alg_context.process_context().con_sat_desc(con_it);
                 (
                     con_ref.get_concept(),
                     con_ref.get_negation(),
                     con_ref.get_concept_tag(calc_alg_context.ontology_arenas()),
-                    con_ref.get_next_concept_desciptor(),
                 )
             };
             let mut insertion_required = false;
@@ -905,9 +932,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     ImplicationReapplyConceptSaturationDescriptorId::NONE;
                 if calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(base_con_set)
-                    .get_concept_saturation_descriptor_by_tag(
-                        con_tag,
+                    .sat_label_get_concept_saturation_descriptor_by_tag(base_con_set, con_tag,
                         &mut contained_con_des,
                         &mut contained_imp_rea_des,
                     )
@@ -940,7 +965,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_concept_extension_map_mut(*con_ext_map)
                     .insert(con_tag, ConceptNegationPair::new(concept, negation));
             }
-            con_it = next_con_it;
         }
         extension_required
     }
@@ -1270,9 +1294,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut contained_imp_rea_des = ImplicationReapplyConceptSaturationDescriptorId::NONE;
             if calc_alg_context
                 .process_context()
-                .reapply_con_sat_label_set(con_set)
-                .get_concept_saturation_descriptor_by_tag(
-                    con_tag,
+                .sat_label_get_concept_saturation_descriptor_by_tag(con_set, con_tag,
                     &mut contained_con_des,
                     &mut contained_imp_rea_des,
                 )
@@ -1781,8 +1803,8 @@ mod tests {
             .sat_node(resolved_node)
             .reapply_con_sat_label_set;
         let label_set = ctx.process_context().reapply_con_sat_label_set(label_set);
-        assert!(label_set.contains_concept_or_reaplly_queue(9501));
-        assert!(label_set.contains_concept_or_reaplly_queue(9503));
+        assert!(label_set.contains_concept_or_reaplly_queue_in_hash(9501));
+        assert!(label_set.contains_concept_or_reaplly_queue_in_hash(9503));
     }
 
     #[test]

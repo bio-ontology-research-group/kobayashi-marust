@@ -73,6 +73,9 @@ pub struct OntologyArenas {
     saturation_concept_reference_linkings: Arena<SaturationConceptReferenceLinking>,
     /// `CRole` pool (the static role / RBox terminology).
     roles: Arena<Role>,
+    /// Signed super-role table for `signed_role_matches`, built at the first
+    /// lookup and dropped by every mutable access to a role.
+    signed_super_roles: std::sync::OnceLock<Vec<u64>>,
     /// `CRoleChain` pool (`CRBox::mRoleChainVector`; role-automata port).
     role_chains: Arena<RoleChain>,
     /// `CIndividual` pool (the static individuals).
@@ -282,6 +285,7 @@ impl OntologyArenas {
             concept_saturation_reference_linking_datas: Arena::new(),
             saturation_concept_reference_linkings: Arena::new(),
             roles: Arena::new(),
+            signed_super_roles: std::sync::OnceLock::new(),
             role_chains: Arena::new(),
             individuals: Arena::new(),
             active_individual_set: None,
@@ -370,7 +374,68 @@ impl OntologyArenas {
     pub fn concept_count(&self) -> Cint64 {
         self.concepts.len() as Cint64
     }
-    onto_accessors!(roles, Role, RoleId, role, role_mut, alloc_role);
+    /// Resolve an id to a shared borrow (the read path; the common case).
+    #[inline]
+    pub fn role(&self, id: RoleId) -> &Role {
+        self.roles.get(id)
+    }
+    /// Mutable borrow — used only while building the terminology.
+    #[inline]
+    pub fn role_mut(&mut self, id: RoleId) -> &mut Role {
+        self.signed_super_roles.take();
+        self.roles.get_mut(id)
+    }
+    /// Allocate a terminology object (construction time only).
+    #[inline]
+    pub fn alloc_role(&mut self, v: Role) -> RoleId {
+        self.signed_super_roles.take();
+        self.roles.push(v)
+    }
+    /// Whether an edge of role `edge_role`, read forwards (`inverse` false) or
+    /// backwards, is a `requested` edge: the roles are equal (forwards),
+    /// `requested` is in the signed indirect super-role list with that sign,
+    /// or it is the inverse role (backwards; hand-built fixtures can wire only
+    /// that). Both ids must be valid. A bit table answers it for up to 4,096
+    /// roles; the lists can be long and this is asked for every neighbour of
+    /// every propagation.
+    #[inline]
+    pub fn signed_role_matches(&self, edge_role: RoleId, requested: RoleId, inverse: bool) -> bool {
+        const TABLE_ROLES: usize = 4096;
+        let n = self.roles.len();
+        if n > TABLE_ROLES {
+            return self.signed_role_matches_by_list(edge_role, requested, inverse);
+        }
+        let table = self.signed_super_roles.get_or_init(|| {
+            let mut table = vec![0u64; (n * n * 2).div_ceil(64)];
+            for edge in 0..n {
+                let id = RoleId::new(edge as Cint64);
+                let mut set = |role: RoleId, inverse: bool| {
+                    if role.is_some() && role.index() < n {
+                        let bit = (edge * n + role.index()) * 2 + usize::from(inverse);
+                        table[bit / 64] |= 1 << (bit % 64);
+                    }
+                };
+                set(id, false);
+                for link in self.role(id).get_indirect_super_role_list() {
+                    set(link.target, link.negated);
+                }
+                set(self.role(id).get_inverse_role(), true);
+            }
+            table
+        });
+        let bit = (edge_role.index() * n + requested.index()) * 2 + usize::from(inverse);
+        table[bit / 64] >> (bit % 64) & 1 == 1
+    }
+    /// `signed_role_matches` read from the role objects.
+    pub fn signed_role_matches_by_list(&self, edge_role: RoleId, requested: RoleId, inverse: bool) -> bool {
+        (!inverse && edge_role == requested)
+            || self
+                .role(edge_role)
+                .get_indirect_super_role_list()
+                .iter()
+                .any(|link| link.target == requested && link.negated == inverse)
+            || (inverse && self.role(edge_role).get_inverse_role() == requested)
+    }
     /// Port-facing borrow of the role vector.
     #[inline]
     pub fn roles(&self) -> &Arena<Role> {
@@ -557,6 +622,45 @@ impl Default for OntologyArenas {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bit table answers as the role objects do, for every pair of roles
+    /// and both directions, also after a later change of a role.
+    #[test]
+    fn signed_role_table_agrees_with_the_lists() {
+        let mut arenas = OntologyArenas::new();
+        let n = 70i64;
+        for _ in 0..n {
+            arenas.alloc_role(Role::new());
+        }
+        let mut seed = 7u64;
+        for round in 0..20 {
+            for _ in 0..40 {
+                let mut next = |m: i64| {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    ((seed >> 33) as i64) % m
+                };
+                let (edge, target, kind) = (RoleId::new(next(n)), RoleId::new(next(n)), next(5));
+                if kind == 0 {
+                    arenas.role_mut(edge).set_inverse_role(target);
+                } else {
+                    let link = crate::konclude_ht::model::substrate::NegLink { target, negated: kind < 3 };
+                    arenas.role_mut(edge).indirect_super_roles.push(link);
+                }
+            }
+            for edge in 0..n {
+                for target in 0..n {
+                    for inverse in [false, true] {
+                        let (edge, target) = (RoleId::new(edge), RoleId::new(target));
+                        assert_eq!(
+                            arenas.signed_role_matches(edge, target, inverse),
+                            arenas.signed_role_matches_by_list(edge, target, inverse),
+                            "round {round} edge {edge:?} target {target:?} inverse {inverse}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn ontology_individual_count_tracks_abox_individual_arena_size() {

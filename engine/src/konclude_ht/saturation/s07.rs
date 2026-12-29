@@ -1098,6 +1098,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         let mut initialized = false;
 
         self.collect_linked_successor_nodes(indi_proc_sat_node, calc_alg_context, -1);
+        let w4_started = self.w4_census.then(std::time::Instant::now);
+        let w4_label_count_before = if self.w4_bounce {
+            Self::w4_label_count(*indi_proc_sat_node, calc_alg_context)
+        } else {
+            0
+        };
 
         if !calc_alg_context
             .process_context()
@@ -1161,10 +1167,42 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .sat_indi_node_all_concept_ext_data_mut(all_concepts_extension)
                 .set_extension_processing_queued(false);
         }
+        if let Some(started) = w4_started {
+            self.w4_ns_role_update += started.elapsed().as_nanos() as u64;
+        }
+        if self.w4_bounce
+            && Self::w4_label_count(*indi_proc_sat_node, calc_alg_context) > w4_label_count_before
+        {
+            // The node's own label grew while its universal restrictions were
+            // collected for the successors. Let the rule loop saturate the label
+            // first: the node stays the current item of the extension queue and
+            // is visited again, so its successors are resolved once, against
+            // the larger set. The label is finite, so this ends.
+            self.w4_bounce_defers += 1;
+            return true;
+        }
         let updated =
             self.update_successor_all_concepts_extensions(indi_proc_sat_node, calc_alg_context);
         let _ = initialized;
         updated
+    }
+
+    fn w4_label_count(
+        node: SatNodeId,
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Cint64 {
+        let label = calc_alg_context
+            .process_context()
+            .sat_node(node)
+            .reapply_con_sat_label_set;
+        if label.is_some() {
+            calc_alg_context
+                .process_context()
+                .reapply_con_sat_label_set(label)
+                .get_concept_count()
+        } else {
+            0
+        }
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addSuccessorExtensionToProcessingQueue`.
@@ -1574,6 +1612,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .reapply_con_sat_label_set(con_set)
             .get_concept_saturation_description_linker();
+        let con_lane_set = calc_alg_context
+            .process_context()
+            .reapply_con_sat_label_set(con_set)
+            .lane_set;
 
         let mut con_des_it = con_des_linker;
         while con_des_it.is_some() && con_des_it != last_examined_con_des {
@@ -1671,7 +1713,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context_mut()
             .linked_role_sat_succ_hash_mut(linked_role_succ_hash)
             .set_last_examined_role_assertion_linker(sat_succ_role_ass_linker.raw)
-            .set_last_examined_concept_descriptor(con_des_linker);
+            .set_last_examined_concept_descriptor(con_des_linker)
+            .last_examined_lane_set = con_lane_set;
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addLinkedSuccessorNodeForRoleAssertion`.
@@ -2119,7 +2162,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .get_role_backward_propagation_data_hash()
                         .get(&role)
                     {
-                        if backward_prop_data.reapply_linker.is_some() {
+                        if backward_prop_data.has_reapply() {
                             all_queueing_required = true;
                             calc_alg_context
                                 .process_context_mut()
@@ -4019,7 +4062,7 @@ mod tests {
         let succ = ctx.process_context().sat_succ_data(succ_data);
         assert!(succ.value_nominal_connection);
         assert_eq!(succ.value_nominal_id, 90210);
-        assert_eq!(succ.succ_indi_node, SatNodeId::NONE);
+        assert_eq!(succ.get_successor_individual_node(), SatNodeId::NONE);
         assert_eq!(succ.succ_count, 1);
         assert_eq!(succ.active_count, 1);
         assert_eq!(

@@ -434,9 +434,7 @@ impl SaturationTaskHandleAlgorithm {
                     super::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
                 contained = calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(block_con_set)
-                    .get_concept_descriptor_and_reapply_queue_by_tag(
-                        init_con_tag,
+                    .sat_label_get_concept_descriptor_and_reapply_queue_by_tag(block_con_set, init_con_tag,
                         &mut con_sat_des,
                         &mut imp_reapply,
                     );
@@ -782,9 +780,7 @@ impl SaturationTaskHandleAlgorithm {
                                 super::satellites::ImplicationReapplyConceptSaturationDescriptorId::NONE;
                             let found = calc_alg_context
                                 .process_context()
-                                .reapply_con_sat_label_set(spec_con_set)
-                                .get_concept_saturation_descriptor_by_tag(
-                                    init_con_tag,
+                                .sat_label_get_concept_saturation_descriptor_by_tag(spec_con_set, init_con_tag,
                                     &mut init_con_sat_des,
                                     &mut init_con_imp_des,
                                 );
@@ -1824,6 +1820,12 @@ impl SaturationTaskHandleAlgorithm {
                                     calc_alg_context,
                                 ); // 7075
                             }
+                            self.apply_backward_propagation_set(
+                                *process_indi,
+                                back_prop_hash,
+                                super_role,
+                                calc_alg_context,
+                            );
                         }
                         let critical_pred_role_card_hash = calc_alg_context
                             .process_context_mut()
@@ -1949,6 +1951,34 @@ impl SaturationTaskHandleAlgorithm {
                 copy_from_indi_proc_sat_node,
                 try_flat_label_copy,
             ); // 2024
+        if self.w6_effective_mode() >= 3 {
+            // A disjunction may already watch the label of this node (common
+            // disjunct concepts). The copy fills the label without the insert
+            // that reports a change. The ordinary rules usually add something
+            // afterwards that does; a whole automaton set comes with the copy.
+            let label = calc_alg_context
+                .process_context()
+                .sat_node(indi_proc_sat_node)
+                .reapply_con_sat_label_set;
+            if label.is_some()
+                && calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(label)
+                    .has_modified_update_linkers()
+            {
+                let linker = calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(label)
+                    .get_modified_update_linker();
+                let mut node = indi_proc_sat_node;
+                self.process_modification_update_linkers(
+                    &mut node,
+                    label,
+                    linker,
+                    calc_alg_context,
+                );
+            }
+        }
         if let Some(watched_tag) = super::sat_add_trace_tag() {
             let source_label = calc_alg_context
                 .process_context()
@@ -1960,9 +1990,7 @@ impl SaturationTaskHandleAlgorithm {
             let source_contains = source_label.is_some()
                 && calc_alg_context
                     .process_context()
-                    .reapply_con_sat_label_set(source_label)
-                    .get_concept_descriptor_and_reapply_queue_by_tag(
-                        watched_tag,
+                    .sat_label_get_concept_descriptor_and_reapply_queue_by_tag(source_label, watched_tag,
                         &mut descriptor,
                         &mut reapply,
                     )

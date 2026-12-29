@@ -384,8 +384,43 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             );
 
         if op_code == op::CCAQAND || op_code == op::CCIMPLAQAND || op_code == op::CCBRANCHAQAND {
+            super::branch_census::note_role(super::branch_census::ROLE_STATE, 1);
+            // A state re-fired for one link: a transition whose role the link
+            // does not match has no target and, being a re-fire, registers
+            // nothing in the reapply queue, so it is passed over here. The
+            // link's role and direction are read once and again after every
+            // transition that was applied.
+            let rest_link = if reapplied
+                && super::automat_rest_link_enabled()
+                && !super::automat_rest_link_audit_enabled()
+                && !super::automat_rest_link_drop_enabled()
+            {
+                self.get_link_processing_restriction(*con_pro_des, calc_alg_context)
+            } else {
+                EdgeId::NONE
+            };
+            let mut link_role: Option<(RoleId, bool)> = None;
             for op_link in &op_concepts {
                 self.applied_all_rule_count += 1;
+                if rest_link.is_some() {
+                    let onto = calc_alg_context.ontology_arenas();
+                    let state = onto.concept(op_link.target);
+                    let code = state.get_operator_code();
+                    if code == op::CCAQALL || code == op::CCIMPLAQALL || code == op::CCBRANCHAQALL {
+                        if link_role.is_none() {
+                            link_role = self.ht_link_role_at(*process_indi, rest_link, calc_alg_context);
+                        }
+                        let matches = link_role.is_some_and(|(edge_role, inverse)| {
+                            self.ht_signed_role_matches(edge_role, state.get_role(), inverse, calc_alg_context)
+                        });
+                        if !matches {
+                            super::branch_census::note_role(super::branch_census::ROLE_PASSED_OVER, 1);
+                            super::automat_rest_link_refire();
+                            continue;
+                        }
+                    }
+                }
+                link_role = None;
                 // W3-DEFER[macro]: STATINC(AUTOMATESTATECOUNT, calcAlgContext)
                 self.apply_automat_transactions(
                     process_indi,
@@ -435,6 +470,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             } else {
                 self.ht_all_rule_target_links(*process_indi, role, calc_alg_context)
             };
+            super::branch_census::note_role(super::branch_census::ROLE_TRANSITION, 1);
+            super::branch_census::note_role(super::branch_census::ROLE_TARGET, role_targets.len() as u64);
+            super::branch_census::note_role(super::branch_census::ROLE_NO_TARGET, u64::from(role_targets.is_empty()));
+            super::branch_census::note_role(super::branch_census::ROLE_ONE_LINK, u64::from(rest_link.is_some()));
             if rest_link.is_some() {
                 super::automat_rest_link_refire();
             }
@@ -576,6 +615,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             op_con_neg,
                             calc_alg_context,
                         );
+                    super::branch_census::note_role(if has_concept { super::branch_census::ROLE_PRESENT } else { super::branch_census::ROLE_ADDED }, 1);
                     if !has_concept {
                         if !all_dep_node_created {
                             all_dep_node_created = true;

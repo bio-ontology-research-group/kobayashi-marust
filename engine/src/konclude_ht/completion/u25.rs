@@ -755,6 +755,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return false;
         }
         calc_alg_context.push_branch_epoch();
+        super::branch_census::note(super::branch_census::KIND_REUSE, None, calc_alg_context.databox_epoch_stack.len());
         self.record_or_branch_open(*indi_proc_node, calc_alg_context);
         self.or_branch_stack.push(OrBranchPoint {
             node: *indi_proc_node,

@@ -972,3 +972,129 @@ fn struct_unfold_order_resolves_inverse_before_already_unfolded_check() {
         "emitted recursive transition must use r_inv, not skip due to r being unfolded"
     );
 }
+
+// ===========================================================================
+// redundant domain/range propagations (`chain_propagation_is_redundant`)
+// ===========================================================================
+
+fn automaton_concepts(list: &[NegLink<ConceptId>], arenas: &OntologyArenas) -> usize {
+    list.iter()
+        .filter(|l| !l.negated && op_code(arenas, l.target) == op::CCAQCHOOCE)
+        .count()
+}
+
+fn run_preprocess_full(arenas: &mut OntologyArenas) -> RoleChainAutomataTransformationPreProcess {
+    let mut pre = RoleChainAutomataTransformationPreProcess::new();
+    pre.reduce_chain_domain_range_propagations = false;
+    pre.preprocess(arenas);
+    pre
+}
+
+/// `r o s -> r` and `s o r -> r` with a range on `r`: the first chain needs the
+/// propagation on `r`'s domain (its last role `s` has no range). Konclude
+/// then also puts it on the domain of `s`, the first role of the second chain.
+/// That one is redundant: a path `s . r . s*` ends where its suffix `r . s*`
+/// ends.
+fn range_fixture() -> (OntologyArenas, RoleId, RoleId, ConceptId) {
+    let mut arenas = OntologyArenas::new();
+    seed_arenas(&mut arenas);
+    let r = mk_role(&mut arenas);
+    let s = mk_role(&mut arenas);
+    add_chain(&mut arenas, &[r, s], r);
+    add_chain(&mut arenas, &[s, r], r);
+    let rg = atom(&mut arenas);
+    arenas.role_mut(r).add_range_concept_linker(NegLink {
+        target: rg,
+        negated: false,
+    });
+    (arenas, r, s, rg)
+}
+
+#[test]
+fn range_propagation_skips_chain_whose_last_role_is_below_its_head() {
+    let _test_env = crate::test_env::read();
+    let (mut arenas, r, s, _) = range_fixture();
+    let pre = run_preprocess(&mut arenas);
+    assert!(pre.reduce_chain_domain_range_propagations);
+    assert_eq!(automaton_concepts(arenas.role(r).get_domain_concept_list(), &arenas), 1);
+    assert_eq!(
+        automaton_concepts(arenas.role(s).get_domain_concept_list(), &arenas),
+        0,
+        "s o r -> r: every word through it has a proper suffix that is a word of r"
+    );
+    assert!(pre.stat_redundant_chain_propagation_count >= 1);
+
+    let (mut arenas, r, s, _) = range_fixture();
+    let pre = run_preprocess_full(&mut arenas);
+    assert_eq!(automaton_concepts(arenas.role(r).get_domain_concept_list(), &arenas), 1);
+    assert_eq!(automaton_concepts(arenas.role(s).get_domain_concept_list(), &arenas), 1);
+    assert_eq!(pre.stat_redundant_chain_propagation_count, 0);
+}
+
+/// Mirror image: a domain on `r`; `s o r -> r` needs the propagation on the
+/// range of `r`, and Konclude repeats it on the range of `s` for `r o s -> r`.
+fn domain_fixture() -> (OntologyArenas, RoleId, RoleId, ConceptId) {
+    let mut arenas = OntologyArenas::new();
+    seed_arenas(&mut arenas);
+    let r = mk_role(&mut arenas);
+    let s = mk_role(&mut arenas);
+    add_chain(&mut arenas, &[s, r], r);
+    add_chain(&mut arenas, &[r, s], r);
+    let dom = atom(&mut arenas);
+    arenas.role_mut(r).add_domain_concept_linker(NegLink {
+        target: dom,
+        negated: false,
+    });
+    (arenas, r, s, dom)
+}
+
+#[test]
+fn domain_propagation_skips_chain_whose_first_role_is_below_its_head() {
+    let _test_env = crate::test_env::read();
+    let (mut arenas, r, s, _) = domain_fixture();
+    let pre = run_preprocess(&mut arenas);
+    assert_eq!(automaton_concepts(arenas.role(r).get_range_concept_list(), &arenas), 1);
+    assert_eq!(automaton_concepts(arenas.role(s).get_range_concept_list(), &arenas), 0);
+    assert!(pre.stat_redundant_chain_propagation_count >= 1);
+
+    let (mut arenas, r, s, _) = domain_fixture();
+    run_preprocess_full(&mut arenas);
+    assert_eq!(automaton_concepts(arenas.role(r).get_range_concept_list(), &arenas), 1);
+    assert_eq!(automaton_concepts(arenas.role(s).get_range_concept_list(), &arenas), 1);
+}
+
+/// A chain is NOT skipped on the strength of a super role of its head: with
+/// `a o s -> r`, `b o t -> r`, `t <= s` and `g1 o g2 -> t` where `g1 <= s` but
+/// not `g1 <= t`, the word `b g1 g2` has no proper prefix that is a word of
+/// `r`, so the range of `g2` must carry the propagation.
+#[test]
+fn domain_propagation_kept_when_first_role_is_only_below_a_super_role_of_the_head() {
+    let _test_env = crate::test_env::read();
+    let mut arenas = OntologyArenas::new();
+    seed_arenas(&mut arenas);
+    let r = mk_role(&mut arenas);
+    let s = mk_role(&mut arenas);
+    let t = mk_role(&mut arenas);
+    let a = mk_role(&mut arenas);
+    let b = mk_role(&mut arenas);
+    let g1 = mk_role(&mut arenas);
+    let g2 = mk_role(&mut arenas);
+    add_super_role(&mut arenas, t, s);
+    add_super_role(&mut arenas, g1, s);
+    add_chain(&mut arenas, &[a, s], r);
+    add_chain(&mut arenas, &[b, t], r);
+    add_chain(&mut arenas, &[g1, g2], t);
+    let dom = atom(&mut arenas);
+    arenas.role_mut(r).add_domain_concept_linker(NegLink {
+        target: dom,
+        negated: false,
+    });
+    let pre = run_preprocess(&mut arenas);
+    assert_eq!(pre.stat_redundant_chain_propagation_count, 0);
+    assert_eq!(automaton_concepts(arenas.role(s).get_range_concept_list(), &arenas), 1);
+    assert_eq!(
+        automaton_concepts(arenas.role(g2).get_range_concept_list(), &arenas),
+        1,
+        "g1 o g2 -> t stays: g1 is below s, not below the chain's own head t"
+    );
+}

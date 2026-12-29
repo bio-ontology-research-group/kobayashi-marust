@@ -31,7 +31,7 @@
 
 use crate::fxhash::FxHashMap as HashMap;
 
-use super::super::model::substrate::{Arena, Cint64, Id, INVALID};
+use super::super::model::substrate::{Arena, ChunkedArena, Cint64, Id, INVALID};
 use super::super::model::IndividualId;
 use super::super::process::context::ProcessContext;
 use super::{
@@ -113,7 +113,9 @@ pub struct CacheContext {
     pub sig_expander_redirection_items:
         Arena<sigexpand::SignatureSatisfiableExpanderCacheRedirectionItem>,
     pub sig_expander_cache_readers: Arena<sigexpand::SignatureSatisfiableExpanderCacheReader>,
-    pub expander_cache_value_linkers: Arena<sigexpand::ExpanderCacheValueLinker>,
+    /// In chunks: the largest table of a long classification, never moved when
+    /// it grows.
+    pub expander_cache_value_linkers: ChunkedArena<sigexpand::ExpanderCacheValueLinker>,
     pub expander_branched_linkers: Arena<sigexpand::ExpanderBranchedLinker>,
     pub sig_expander_cache_value_lists:
         Arena<sigexpand::SignatureSatisfiableExpanderCacheValueList>,
@@ -176,6 +178,66 @@ pub struct CacheContext {
 }
 
 impl CacheContext {
+    /// Entries and bytes of the records that live as long as the
+    /// classification: `(name, records, list items, bytes)` with the heap
+    /// allocations of the records (hash tables at one byte of control data per
+    /// slot). For `KM_BRIDGE_MEM` only.
+    pub fn long_lived_storage(&self) -> Vec<(&'static str, usize, usize, usize)> {
+        use std::mem::size_of;
+        let mut rows = Vec::new();
+        let (mut items, mut bytes) = (0, self.associated_concept_expansions.reserved_item_bytes());
+        for expansion in self.associated_concept_expansions.iter() {
+            items += expansion.concept_expansion_linker.len();
+            bytes += expansion.concept_expansion_linker.capacity()
+                * size_of::<satnode::AssociatedConceptLinkerId>()
+                + expansion.concept_expansion_hash.capacity()
+                    * (size_of::<(value::CacheValue, satnode::AssociatedConceptLinkerId)>() + 1);
+        }
+        rows.push(("node-expansions", self.associated_concept_expansions.len(), items, bytes));
+        rows.push((
+            "node-expansion-values",
+            self.associated_concept_linkers.len(),
+            0,
+            self.associated_concept_linkers.reserved_item_bytes(),
+        ));
+        let (mut items, mut bytes) = (0, self.sat_expansion_cache_entries.reserved_item_bytes());
+        for entry in self.sat_expansion_cache_entries.iter() {
+            items += entry.nondet_expansion_linker.len();
+            bytes += entry.nondet_expansion_linker.capacity() * size_of::<satnode::AssociatedConceptExpansionId>();
+        }
+        rows.push(("node-expansion-entries", self.sat_expansion_cache_entries.len(), items, bytes));
+        let (mut items, mut bytes) = (0, self.sig_expander_cache_entries.reserved_item_bytes());
+        for entry in self.sig_expander_cache_entries.iter() {
+            items += entry.tag_expander_cache_value_hash.len();
+            bytes += entry.tag_expander_cache_value_hash.storage_bytes();
+        }
+        rows.push(("signature-entries", self.sig_expander_cache_entries.len(), items, bytes));
+        let (mut items, mut bytes) = (0, self.expander_cache_value_linkers.reserved_item_bytes());
+        for linker in self.expander_cache_value_linkers.iter() {
+            let dependencies = linker.get_expander_dependency_list().len();
+            items += dependencies;
+            if dependencies > 0 {
+                bytes += size_of::<Vec<sigexpand::ExpanderCacheValueLinkerId>>()
+                    + dependencies * size_of::<sigexpand::ExpanderCacheValueLinkerId>();
+            }
+        }
+        rows.push(("signature-values", self.expander_cache_value_linkers.len(), items, bytes));
+        let (mut items, mut bytes) = (0, self.expander_branched_linkers.reserved_item_bytes());
+        for linker in self.expander_branched_linkers.iter() {
+            items += linker.non_det_cache_values.len();
+            bytes += linker.non_det_cache_values.capacity() * size_of::<value::CacheValue>();
+        }
+        rows.push(("signature-branched", self.expander_branched_linkers.len(), items, bytes));
+        let (mut items, mut bytes) = (0, self.unsat_cache_entries_hashes.reserved_item_bytes());
+        for hash in self.unsat_cache_entries_hashes.iter() {
+            items += hash.entries.len();
+            bytes += hash.entries.capacity() * 33;
+        }
+        bytes += self.unsat_cache_entries.reserved_item_bytes();
+        rows.push(("unsat", self.unsat_cache_entries.len(), items, bytes));
+        rows
+    }
+
     /// Construct an empty cache context (all arenas empty).
     pub fn new() -> Self {
         Self::default()

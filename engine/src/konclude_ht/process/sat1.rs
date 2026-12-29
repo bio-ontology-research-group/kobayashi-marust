@@ -1413,12 +1413,9 @@ mod tests {
             label_set.last_nominal_indep_con_sat_des = ConceptSaturationDescriptorId::new(13);
             label_set.concept_des_dep_hash.insert(
                 17,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::new(19),
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::new(
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(19), ImplicationReapplyConceptSaturationDescriptorId::new(
                         23,
-                    ),
-                },
+                    )),
             );
         }
 
@@ -1440,7 +1437,7 @@ mod tests {
             ConceptSaturationDescriptorId::new(13)
         );
         assert_eq!(
-            copied.concept_des_dep_hash.get(&17).unwrap().con_sat_des,
+            copied.concept_des_dep_hash.get(&17).unwrap().con_sat_des(),
             ConceptSaturationDescriptorId::new(19)
         );
         assert!(!copied.has_additional_concept_des_dep_hash);
@@ -1460,10 +1457,7 @@ mod tests {
             label_set.totel_count = 2;
             label_set.concept_des_dep_hash.insert(
                 31,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::new(37),
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(37), ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         }
 
@@ -1477,7 +1471,7 @@ mod tests {
                 .additional_concept_des_dep_hash
                 .get(&31)
                 .unwrap()
-                .con_sat_des,
+                .con_sat_des(),
             ConceptSaturationDescriptorId::new(37)
         );
 
@@ -1493,7 +1487,7 @@ mod tests {
                 .additional_concept_des_dep_hash
                 .get(&31)
                 .unwrap()
-                .con_sat_des,
+                .con_sat_des(),
             ConceptSaturationDescriptorId::new(37)
         );
     }
@@ -1511,10 +1505,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 41,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::new(43),
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(43), ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.sat_node_init_coping_individual_saturation_process_node(first_copy, source, true);
 
@@ -1522,19 +1513,13 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 41,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::new(47),
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(47), ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.reapply_con_sat_label_set_mut(source_label_set)
             .concept_des_dep_hash
             .insert(
                 53,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::new(59),
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::new(59), ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         ctx.sat_node_init_coping_individual_saturation_process_node(second_copy, source, true);
 
@@ -1544,7 +1529,7 @@ mod tests {
                 .additional_concept_des_dep_hash
                 .get(&41)
                 .unwrap()
-                .con_sat_des,
+                .con_sat_des(),
             ConceptSaturationDescriptorId::new(47)
         );
         assert_eq!(
@@ -1552,11 +1537,11 @@ mod tests {
                 .additional_concept_des_dep_hash
                 .get(&53)
                 .unwrap()
-                .con_sat_des,
+                .con_sat_des(),
             ConceptSaturationDescriptorId::new(59)
         );
 
-        let mut iterator = source_after.get_iterator(true, true);
+        let mut iterator = source_after.get_iterator_in_hash(true, true);
         let mut tags = Vec::new();
         while iterator.has_next() {
             tags.push(iterator.get_data_tag());
@@ -1570,7 +1555,7 @@ mod tests {
                 .additional_concept_des_dep_hash
                 .get(&41)
                 .unwrap()
-                .con_sat_des,
+                .con_sat_des(),
             ConceptSaturationDescriptorId::new(43)
         );
     }

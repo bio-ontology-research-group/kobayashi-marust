@@ -3829,16 +3829,13 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                         let role_back_prop_hash =
                             process_context.sat_node(succ_indi_node).role_back_prop_hash;
                         if role_back_prop_hash.is_some() {
-                            let reapply_linker = process_context
+                            let reapply_con_descriptors = process_context
                                 .role_backward_sat_prop_hash(role_back_prop_hash)
-                                .get_backward_propagation_backward_propagation_concept_descriptor(
-                                    super_role,
-                                );
-                            let mut reapply_linker_it = reapply_linker;
-                            while reapply_linker_it.is_some() {
-                                let reapply_con_des = process_context
-                                    .backward_sat_prop_reapply_desc(reapply_linker_it)
-                                    .get_reapply_concept_saturation_descriptor();
+                                .get_role_backward_propagation_data_hash()
+                                .get(&super_role)
+                                .into_iter()
+                                .flat_map(|data| process_context.sat_reapply_descriptors(data));
+                            for reapply_con_des in reapply_con_descriptors {
                                 if reapply_con_des.is_none() {
                                     return false;
                                 }
@@ -3900,10 +3897,6 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                                 } else {
                                     return false;
                                 }
-
-                                reapply_linker_it = process_context
-                                    .backward_sat_prop_reapply_desc(reapply_linker_it)
-                                    .get_next();
                             }
                         }
                     }
@@ -3958,7 +3951,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                         if role_backward_prop_data_hash
                             .get(&backward_role)
                             .is_some_and(|data| {
-                                data.reapply_linker.is_some() || data.link_linker.is_some()
+                                data.has_reapply() || data.link_linker.is_some()
                             })
                         {
                             return None;
@@ -4082,8 +4075,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                 && sat_con_set.index() < process_context.reapply_con_sat_label_set_count()
             {
                 let mut sat_con_set_it = process_context
-                    .reapply_con_sat_label_set(sat_con_set)
-                    .get_iterator(true, true);
+                    .sat_label_get_iterator(sat_con_set, true, true);
                 while sat_con_set_it.has_next() {
                     let data_tag = sat_con_set_it.get_data_tag();
                     let con_sat_des = sat_con_set_it.get_concept_saturation_descriptor();
@@ -4523,7 +4515,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                     None
                 }
             })
-            .map(|data| (data.con_sat_des, data.imp_reapply_con_sat_des))
+            .map(|data| (data.con_sat_des(), data.imp_reapply_con_sat_des()))
     }
 
     /// Port of the opening trivial-concept/substitute-resolution block in
@@ -5783,8 +5775,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
         }
 
         let mut sat_con_set_it = process_context
-            .reapply_con_sat_label_set(saturated_con_set)
-            .get_iterator(true, true);
+            .sat_label_get_iterator(saturated_con_set, true, true);
         while sat_con_set_it.has_next() && !merged_concepts_clashed {
             let data_tag = sat_con_set_it.get_data_tag();
             let sat_con_des = sat_con_set_it.get_concept_saturation_descriptor();
@@ -5900,13 +5891,9 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                 .role_backward_sat_prop_hash(role_back_prop_hash)
                 .get_role_backward_propagation_data_hash()
             {
-                let mut reapply_linker = back_prop_data.reapply_linker;
-                if reapply_linker.is_some() {
+                if back_prop_data.has_reapply() {
                     if !node_complete {
-                        while reapply_linker.is_some() {
-                            let con_sat_des = process_context
-                                .backward_sat_prop_reapply_desc(reapply_linker)
-                                .get_reapply_concept_saturation_descriptor();
+                        for con_sat_des in process_context.sat_reapply_descriptors(back_prop_data) {
                             if con_sat_des.is_none() {
                                 return false;
                             }
@@ -5924,9 +5911,6 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                             {
                                 return false;
                             }
-                            reapply_linker = process_context
-                                .backward_sat_prop_reapply_desc(reapply_linker)
-                                .get_next();
                         }
                         continue;
                     }
@@ -5940,10 +5924,7 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                             None,
                         );
                     if role_succ_it.has_next() {
-                        while reapply_linker.is_some() {
-                            let con_sat_des = process_context
-                                .backward_sat_prop_reapply_desc(reapply_linker)
-                                .get_reapply_concept_saturation_descriptor();
+                        for con_sat_des in process_context.sat_reapply_descriptors(back_prop_data) {
                             if con_sat_des.is_none() {
                                 return false;
                             }
@@ -6008,9 +5989,6 @@ impl SatisfiableTaskClassificationMessageAnalyser {
                                     }
                                 }
                             }
-                            reapply_linker = process_context
-                                .backward_sat_prop_reapply_desc(reapply_linker)
-                                .get_next();
                         }
                     }
                 }
@@ -9132,10 +9110,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 con_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(imp_reapply),
-                },
+                ConceptSaturationDescriptorReapplyData::of(con_sat_des, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(imp_reapply)),
             );
         con_sat_des
     }
@@ -12833,10 +12808,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(concept).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
         let mut trigger_hash = crate::fxhash::FxHashMap::default();
 
@@ -13661,10 +13633,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(sub).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
         assert!(analyser
             .prepare_single_saturated_successor_merge_state(
@@ -15882,10 +15851,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concepts.get(concept).get_concept_tag(),
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77),
-                },
+                ConceptSaturationDescriptorReapplyData::of(super::super::super::saturation::satellites::ConceptSaturationDescriptorId::NONE, super::super::super::saturation::satellites::ImplicationReapplyConceptSaturationDescriptorId::new(77)),
             );
 
         assert_eq!(

@@ -165,7 +165,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .get(&role)
                     .cloned();
                 if let Some(back_prop_data) = back_prop_data {
-                    if back_prop_data.reapply_linker.is_some() {
+                    if back_prop_data.has_reapply() {
                         if let Some(data) = calc_alg_context
                             .process_context_mut()
                             .role_backward_sat_prop_hash_mut(backward_prop_hash)
@@ -205,7 +205,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         backward_prop_data: RoleBackwardSaturationPropagationHashData,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if succ_data.is_none() || backward_prop_data.reapply_linker.is_none() {
+        if succ_data.is_none() || !backward_prop_data.has_reapply() {
             return;
         }
         let succ_ext = calc_alg_context
@@ -228,8 +228,27 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .linked_role_sat_succ_data(succ_data)
             .get_last_successor_link_data();
+        // w6: the transitions in the shared set, all of them (for links not
+        // examined before) and those added since the last examination.
+        let last_examined_reapply_set = calc_alg_context
+            .process_context()
+            .sat_succ_ext_data(sat_succ_ext_data)
+            .last_examined_reapply_set;
+        let reapply_set = backward_prop_data.reapply_set;
+        let reapply_set_updated = reapply_set != last_examined_reapply_set;
+        let mut set_all_descriptors: Option<Vec<super::satellites::ConceptSaturationDescriptorId>> = None;
+        let set_new_descriptors: Vec<super::satellites::ConceptSaturationDescriptorId> = if reapply_set_updated
+            && calc_alg_context.process_context().sat_lane.mode < 3
+        {
+            calc_alg_context
+                .process_context_mut()
+                .sat_lane_new_descriptors(reapply_set, last_examined_reapply_set)
+        } else {
+            Vec::new()
+        };
 
-        let all_con_updated = last_examined_all_con_rea_des != backward_prop_data.reapply_linker;
+        let chain_updated = last_examined_all_con_rea_des != backward_prop_data.reapply_linker;
+        let all_con_updated = chain_updated || reapply_set_updated;
         let mut continue_iterate_links = all_con_updated;
         let mut iterate_full_all_con_rea_des = false;
         if last_examined_link_linker != last_link {
@@ -250,11 +269,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     .sat_succ_data(link_linker_it);
                 (
                     link_ref.value_nominal_connection,
-                    link_ref.succ_indi_node,
+                    link_ref.get_successor_individual_node(),
                     calc_alg_context
                         .process_context()
                         .creation_roles_with_counts(link_ref.creation_role_linker),
-                    link_ref.next_link,
+                    link_ref.get_next(),
                 )
             };
             if !value_nominal_connection {
@@ -305,7 +324,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .sat_successor_all_concept_ext_data_mut(all_con_succ_ext_data)
                         .add_required_successor_cardinality(role_succ_count);
 
-                    let mut continue_iterate_all_reap_con_des = true;
+                    // (an unchanged chain has nothing new for a link
+                    // examined before)
+                    let mut continue_iterate_all_reap_con_des =
+                        iterate_full_all_con_rea_des || chain_updated;
                     let mut back_reapply_it = backward_prop_data.reapply_linker;
                     while back_reapply_it.is_some() && continue_iterate_all_reap_con_des {
                         let reapply_con_des = calc_alg_context
@@ -326,6 +348,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                 all_con_succ_ext_data,
                                 calc_alg_context,
                             );
+                        if self.w4_bounce && role_succ_count >= 1 {
+                            self.w4_collect_bounce(
+                                concept,
+                                concept_negation,
+                                creation_role,
+                                calc_alg_context,
+                            );
+                        }
 
                         back_reapply_it = calc_alg_context
                             .process_context()
@@ -335,6 +365,54 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             && !iterate_full_all_con_rea_des
                         {
                             continue_iterate_all_reap_con_des = false;
+                        }
+                    }
+                    if reapply_set != 0
+                        && calc_alg_context.process_context().sat_lane.mode >= 3
+                    {
+                        let part = if iterate_full_all_con_rea_des {
+                            reapply_set
+                        } else {
+                            calc_alg_context
+                                .process_context_mut()
+                                .sat_lane
+                                .sets
+                                .difference(reapply_set, last_examined_reapply_set)
+                        };
+                        concepts_for_succ_indi_node_modified |=
+                            self.lane_extend_successor(part, all_con_succ_ext_data, calc_alg_context);
+                    } else if reapply_set != 0 {
+                        let descriptors: &[super::satellites::ConceptSaturationDescriptorId] = if iterate_full_all_con_rea_des
+                        {
+                            &*set_all_descriptors.get_or_insert_with(|| {
+                                calc_alg_context
+                                    .process_context()
+                                    .sat_lane_set_descriptors(reapply_set)
+                            })
+                        } else {
+                            &set_new_descriptors
+                        };
+                        for &con_des in descriptors {
+                            let concept = calc_alg_context
+                                .process_context()
+                                .con_sat_desc(con_des)
+                                .get_concept();
+                            concepts_for_succ_indi_node_modified |= self
+                                .add_successor_extensions_all_concept(
+                                    indi_proc_sat_node,
+                                    concept,
+                                    false,
+                                    all_con_succ_ext_data,
+                                    calc_alg_context,
+                                );
+                            if self.w4_bounce && role_succ_count >= 1 {
+                                self.w4_collect_bounce(
+                                    concept,
+                                    false,
+                                    creation_role,
+                                    calc_alg_context,
+                                );
+                            }
                         }
                     }
 
@@ -377,8 +455,113 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context_mut()
             .sat_succ_ext_data_mut(sat_succ_ext_data)
             .set_last_examined_link_linker(last_link)
-            .set_last_examined_all_concept_reapply_descriptor(backward_prop_data.reapply_linker);
+            .set_last_examined_all_concept_reapply_descriptor(backward_prop_data.reapply_linker)
+            .last_examined_reapply_set = reapply_set;
         let _ = role;
+        if !self.w4_bounce_pending.is_empty() {
+            let pending = std::mem::take(&mut self.w4_bounce_pending);
+            for &(concept, negated) in &pending {
+                self.w4_bounce_offered += 1;
+                self.add_concept_filtered_to_individual_update_copy(
+                    concept,
+                    negated,
+                    indi_proc_sat_node,
+                    true,
+                    calc_alg_context,
+                );
+            }
+            let mut pending = pending;
+            pending.clear();
+            self.w4_bounce_pending = pending;
+        }
+    }
+
+    /// w4 (`KM_SAT_W4_BOUNCE`). `concept` is a universal restriction of the
+    /// processed node `x` over a super-role of `creation_role`, about to be
+    /// pushed to a successor `y` that exists with cardinality >= 1. Whatever
+    /// its operands contain as a universal restriction over a super-role of the
+    /// inverse of `creation_role` holds for `x` itself, because `x` is such a
+    /// neighbour of `y`. The engine derives exactly these concepts later: the
+    /// operands are inserted into the copied successor with the same filtered
+    /// unfolding (s11 `add_concept_filtered_to_individual_label_set`), the ALL
+    /// rule there (s04 `apply_all_rule`) sends the operands of each such
+    /// restriction along the backward link that s06 installs for every negated
+    /// super-role of the creation role. Adding them here, before the successor
+    /// is resolved, only changes when they arrive.
+    fn w4_collect_bounce(
+        &mut self,
+        concept: ConceptId,
+        concept_negation: bool,
+        creation_role: RoleId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        use super::super::model::op::{
+            CCALL, CCAND, CCAQALL, CCAQAND, CCBRANCHALL, CCBRANCHAQALL, CCBRANCHAQAND, CCIMPLALL,
+            CCIMPLAQALL, CCIMPLAQAND,
+        };
+        if concept_negation {
+            return;
+        }
+        let onto = calc_alg_context.ontology_arenas();
+        let code = onto.concept(concept).get_operator_code();
+        if !matches!(
+            code,
+            CCALL | CCAQALL | CCIMPLALL | CCBRANCHALL | CCBRANCHAQALL | CCIMPLAQALL
+        ) {
+            return;
+        }
+        let operands: smallvec::SmallVec<[super::super::model::substrate::NegLink<ConceptId>; 4]> =
+            onto.concept(concept).get_operand_list().iter().copied().collect();
+        for operand in operands {
+            let key = (operand.target.raw, operand.negated, creation_role.raw);
+            let targets = if let Some(found) = self.w4_bounce_memo.get(&key) {
+                std::sync::Arc::clone(found)
+            } else {
+                let inverse_supers: smallvec::SmallVec<[RoleId; 8]> =
+                    Self::saturation_indirect_super_roles(creation_role, calc_alg_context)
+                        .into_iter()
+                        .filter(|link| link.negated)
+                        .map(|link| link.target)
+                        .collect();
+                let onto = calc_alg_context.ontology_arenas();
+                let mut out: Vec<(ConceptId, bool)> = Vec::new();
+                let mut seen: crate::fxhash::FxHashSet<(Cint64, bool)> = Default::default();
+                let mut stack: Vec<(ConceptId, bool)> = vec![(operand.target, operand.negated)];
+                while let Some((current, negated)) = stack.pop() {
+                    if current.is_none()
+                        || current.index() >= onto.concept_count() as usize
+                        || !seen.insert((current.raw, negated))
+                    {
+                        continue;
+                    }
+                    if negated {
+                        continue;
+                    }
+                    let current_code = onto.concept(current).get_operator_code();
+                    if matches!(current_code, CCAND | CCAQAND | CCIMPLAQAND | CCBRANCHAQAND) {
+                        for link in onto.concept(current).get_operand_list() {
+                            stack.push((link.target, link.negated));
+                        }
+                    } else if matches!(
+                        current_code,
+                        CCALL | CCAQALL | CCIMPLALL | CCBRANCHALL | CCBRANCHAQALL | CCIMPLAQALL
+                    ) && inverse_supers.contains(&onto.concept(current).get_role())
+                    {
+                        for link in onto.concept(current).get_operand_list() {
+                            if !out.contains(&(link.target, link.negated)) {
+                                out.push((link.target, link.negated));
+                            }
+                        }
+                    }
+                }
+                let targets: std::sync::Arc<[(ConceptId, bool)]> = out.into();
+                self.w4_bounce_memo.insert(key, std::sync::Arc::clone(&targets));
+                targets
+            };
+            for &target in targets.iter() {
+                self.w4_bounce_pending.push(target);
+            }
+        }
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::updateSuccessorRoleALLConceptsExtensions`
@@ -417,7 +600,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .get(&role)
                         .cloned();
                     if let Some(back_prop_data) = back_prop_data {
-                        if back_prop_data.reapply_linker.is_some() {
+                        if back_prop_data.has_reapply() {
                             if let Some(data) = calc_alg_context
                                 .process_context_mut()
                                 .role_backward_sat_prop_hash_mut(backward_prop_hash)
@@ -528,6 +711,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             let mut only_successor_cardinality_updated = true;
             let mut resolved_indi_node = last_resolved_indi_node;
             if concepts_updated {
+                let w4_started = self.w4_census.then(std::time::Instant::now);
                 resolved_indi_node = self.get_resolved_individual_node_extension_successor(
                     indi_node,
                     sat_suc_con_ext_map,
@@ -535,6 +719,23 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
                 if last_resolved_indi_node != resolved_indi_node {
                     only_successor_cardinality_updated = false;
+                }
+                if let Some(started) = w4_started {
+                    self.w4_ns_resolve += started.elapsed().as_nanos() as u64;
+                    self.w4_resolve_calls += 1;
+                    self.w4_resolve_map_entries += calc_alg_context
+                        .process_context()
+                        .sat_successor_concept_extension_map(sat_suc_con_ext_map)
+                        .concept_extension_map
+                        .len() as u64;
+                    if last_resolved_indi_node != resolved_indi_node {
+                        self.w4_resolve_changed += 1;
+                        if last_resolved_indi_node != indi_node {
+                            self.w4_resolve_superseded += 1;
+                        }
+                    }
+                    self.w4_ext_owner
+                        .insert(sat_suc_all_con_ext_data.raw, *indi_proc_sat_node);
                 }
             }
 
@@ -881,8 +1082,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             linked_succ_data.active_count,
                             linked_succ_data.value_nominal_connection,
                             linked_succ_data.succ_count,
-                            linked_succ_data.succ_indi_node,
-                            linked_succ_data.next_link,
+                            linked_succ_data.get_successor_individual_node(),
+                            linked_succ_data.get_next(),
                         )
                     };
                     if active_count >= 1 && !value_nominal_connection {
@@ -931,7 +1132,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             (
                                 linked_succ_data_ref.active_count,
                                 linked_succ_data_ref.value_nominal_connection,
-                                linked_succ_data_ref.succ_indi_node,
+                                linked_succ_data_ref.get_successor_individual_node(),
                             )
                         };
                         if active_count >= 1 && !value_nominal_connection {
@@ -976,7 +1177,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         calc_alg_context
                             .process_context()
                             .sat_succ_data(resolve_linked_succ_data)
-                            .succ_indi_node
+                            .get_successor_individual_node()
                     } else {
                         SatNodeId::NONE
                     };
@@ -997,7 +1198,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             let succ_node = calc_alg_context
                                 .process_context()
                                 .sat_succ_data(linked_succ_data)
-                                .succ_indi_node;
+                                .get_successor_individual_node();
                             merge_walked_sources.push(succ_node);
                             self.collect_resolve_individual_extendable_concept_map(
                                 copy_indi_proc_sat_node,
@@ -1169,7 +1370,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     linked_succ_data_ref.active_count,
                                     linked_succ_data_ref.value_nominal_connection,
                                     linked_succ_data_ref.succ_count,
-                                    linked_succ_data_ref.succ_indi_node,
+                                    linked_succ_data_ref.get_successor_individual_node(),
                                     calc_alg_context.process_context().creation_roles(linked_succ_data_ref.creation_role_linker),
                                 )
                             };
@@ -1570,9 +1771,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 let next = linked_succ_ref.get_next();
                 if linked_succ_ref.get_active_count() >= 1
                     && !linked_succ_ref.value_nominal_connection
-                    && linked_succ_ref.succ_indi_node.is_some()
+                    && linked_succ_ref.get_successor_individual_node().is_some()
                 {
-                    let succ_indi_node = linked_succ_ref.succ_indi_node;
+                    let succ_indi_node = linked_succ_ref.get_successor_individual_node();
                     let creation_roles = calc_alg_context
                         .process_context()
                         .creation_roles(linked_succ_ref.creation_role_linker);
@@ -1780,6 +1981,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 self.apply_backward_propagation_concepts(
                     source_indi_proc_sat_node,
                     reapply_linker,
+                    calc_alg_context,
+                );
+            }
+            if apply_back_prop_des {
+                self.apply_backward_propagation_set(
+                    source_indi_proc_sat_node,
+                    resolved_indi_back_prop_hash,
+                    role,
                     calc_alg_context,
                 );
             }
@@ -2034,6 +2243,58 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
             }
             back_prop_reapply_des_it = next_reapply;
+        }
+    }
+
+    /// w6 (lane mode 2): the counterpart of `apply_backward_propagation_concepts`
+    /// for the transitions in the shared set of the (node, role) entry: adds
+    /// their operands to the source node. The set is read before the first
+    /// addition; a transition that arrives during the additions finds the new
+    /// link in its own rule application, as with the chain. Does nothing
+    /// when the set is empty.
+    pub fn apply_backward_propagation_set(
+        &mut self,
+        mut source_indi_node: SatNodeId,
+        back_prop_hash: super::satellites::RoleBackwardSaturationPropagationHashId,
+        role: RoleId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        let set = calc_alg_context
+            .process_context()
+            .role_backward_sat_prop_hash(back_prop_hash)
+            .get_role_backward_propagation_data_hash()
+            .get(&role)
+            .map_or(0, |data| data.reapply_set);
+        if set == 0 {
+            return;
+        }
+        if calc_alg_context.process_context().sat_lane.mode >= 3 {
+            self.lane_add_image(set, source_indi_node, calc_alg_context);
+            return;
+        }
+        let descriptors = calc_alg_context
+            .process_context()
+            .sat_lane_set_descriptors(set);
+        for con_des in descriptors {
+            let concept = calc_alg_context
+                .process_context()
+                .con_sat_desc(con_des)
+                .get_concept();
+            let operands: smallvec::SmallVec<[super::super::model::substrate::NegLink<ConceptId>; 8]> = calc_alg_context
+                .ontology_arenas()
+                .concept(concept)
+                .get_operand_list()
+                .iter()
+                .copied()
+                .collect();
+            for operand in operands {
+                self.add_concept_filtered_to_individual(
+                    operand.target,
+                    operand.negated,
+                    &mut source_indi_node,
+                    calc_alg_context,
+                );
+            }
         }
     }
 
@@ -2424,7 +2685,7 @@ mod tests {
         let succ = active_successor(&mut ctx, 3);
         {
             let succ_ref = ctx.process_context_mut().sat_succ_data_mut(succ);
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ, super::super::super::model::substrate::NegLink {
@@ -2525,7 +2786,7 @@ mod tests {
         let succ = active_successor(&mut ctx, 1);
         {
             let succ_ref = ctx.process_context_mut().sat_succ_data_mut(succ);
-            succ_ref.succ_indi_node = succ_node;
+            succ_ref.set_successor_individual_node(succ_node);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ, super::super::super::model::substrate::NegLink {
@@ -2998,9 +3259,7 @@ mod tests {
         let operand_tag = ctx.ontology_arenas().concept(operand).get_concept_tag();
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(source_label)
-            .get_concept_saturation_descriptor_by_tag(
-                operand_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(source_label, operand_tag,
                 &mut added_descriptor,
                 &mut imp_reapply,
             ));
@@ -3053,7 +3312,7 @@ mod tests {
         let active_succ = active_successor(&mut ctx, 1);
         ctx.process_context_mut()
             .sat_succ_data_mut(active_succ)
-            .succ_indi_node = succ_node;
+            .set_successor_individual_node(succ_node);
         {
             let succ_data_ref = ctx
                 .process_context_mut()
@@ -3114,7 +3373,7 @@ mod tests {
         {
             let succ_a_ref = ctx.process_context_mut().sat_succ_data_mut(succ_a);
             succ_a_ref.set_next(succ_b);
-            succ_a_ref.succ_indi_node = succ_node_a;
+            succ_a_ref.set_successor_individual_node(succ_node_a);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_a, super::super::super::model::substrate::NegLink {
@@ -3123,7 +3382,7 @@ mod tests {
             });
         {
             let succ_b_ref = ctx.process_context_mut().sat_succ_data_mut(succ_b);
-            succ_b_ref.succ_indi_node = succ_node_b;
+            succ_b_ref.set_successor_individual_node(succ_node_b);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_b, super::super::super::model::substrate::NegLink {
@@ -3235,7 +3494,7 @@ mod tests {
         {
             let succ_a_ref = ctx.process_context_mut().sat_succ_data_mut(succ_a);
             succ_a_ref.set_next(succ_b);
-            succ_a_ref.succ_indi_node = succ_node_a;
+            succ_a_ref.set_successor_individual_node(succ_node_a);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_a, super::super::super::model::substrate::NegLink {
@@ -3244,7 +3503,7 @@ mod tests {
             });
         {
             let succ_b_ref = ctx.process_context_mut().sat_succ_data_mut(succ_b);
-            succ_b_ref.succ_indi_node = succ_node_b;
+            succ_b_ref.set_successor_individual_node(succ_node_b);
         }
         ctx.process_context_mut()
             .sat_succ_push_creation_role(succ_b, super::super::super::model::substrate::NegLink {

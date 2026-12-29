@@ -639,6 +639,17 @@ impl ConnectionSuccessorSet {
         }
     }
 
+    /// The ids of `get_connection_successor_iterator`, in the same order,
+    /// without copying the sets.
+    pub fn connection_successors(&self) -> impl Iterator<Item = Cint64> + '_ {
+        let single = (self.conn_set.is_none() && self.prev_conn_set.is_none() && self.anc_conn_id != ANC_CONN_NONE)
+            .then_some(self.anc_conn_id);
+        single
+            .into_iter()
+            .chain(self.conn_set.iter().flatten().copied())
+            .chain(self.prev_conn_set.iter().flatten().copied())
+    }
+
     /// Port of `CConnectionSuccessorSet::getConnectionSuccessorCount`.
     pub fn get_connection_successor_count(&self) -> Cint64 {
         match self.conn_set.as_ref() {

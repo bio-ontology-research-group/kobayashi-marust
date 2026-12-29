@@ -109,6 +109,7 @@ use super::super::process::stubs::{
     IndividualSaturationSuccessorLinkDataLinker, IndividualSaturationSuccessorLinkDataLinkerId,
     ReapplyConceptSaturationLabelSetId, RoleSaturationProcess, SaturationNominalConnectionType,
 };
+use super::super::process::context::SatLaneInsert;
 use super::super::process::SatNodeId;
 
 fn trace_saturation_status_update(
@@ -476,10 +477,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: direct_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(direct_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let first = ctx
@@ -522,7 +520,7 @@ mod tests {
             .concept_des_dep_hash
             .get(&trigger_tag)
             .unwrap()
-            .imp_reapply_con_sat_des;
+            .imp_reapply_con_sat_des();
         assert_eq!(head, second);
         assert_eq!(
             ctx.process_context()
@@ -585,10 +583,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 second_trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: second_trigger_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(second_trigger_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let initial_reapply = {
@@ -615,7 +610,7 @@ mod tests {
             .concept_des_dep_hash
             .get(&second_trigger_tag)
             .unwrap()
-            .imp_reapply_con_sat_des;
+            .imp_reapply_con_sat_des();
         assert!(queued.is_some());
         let cursor = ctx
             .process_context()
@@ -677,10 +672,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 trigger_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: ConceptSaturationDescriptorId::NONE,
-                    imp_reapply_con_sat_des: queued_reapply,
-                },
+                ConceptSaturationDescriptorReapplyData::of(ConceptSaturationDescriptorId::NONE, queued_reapply),
             );
         let trigger_descriptor = {
             let mut descriptor = ConceptSaturationDescriptor::new();
@@ -701,9 +693,7 @@ mod tests {
         let mut imp_reapply = ImplicationReapplyConceptSaturationDescriptorId::NONE;
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                conclusion_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, conclusion_tag,
                 &mut conclusion_descriptor,
                 &mut imp_reapply,
             ));
@@ -738,10 +728,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concept_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: positive_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(positive_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
         let negative_descriptor = {
             let mut descriptor = ConceptSaturationDescriptor::new();
@@ -798,10 +785,7 @@ mod tests {
             .concept_des_dep_hash
             .insert(
                 concept_tag,
-                ConceptSaturationDescriptorReapplyData {
-                    con_sat_des: positive_descriptor,
-                    imp_reapply_con_sat_des: ImplicationReapplyConceptSaturationDescriptorId::NONE,
-                },
+                ConceptSaturationDescriptorReapplyData::of(positive_descriptor, ImplicationReapplyConceptSaturationDescriptorId::NONE),
             );
 
         let before = ctx.process_context().con_sat_desc_count();
@@ -1747,29 +1731,97 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // callback because `newInsertion == false` has no side effects. An
         // opposite-polarity entry deliberately falls through so the ordinary
         // clash path still records its descriptor.
-        if self.conf_force_all_concept_insertion
-            && Self::sat_label_set_contains_concept_get_negation(
-                label_set,
-                adding_concept,
-                calc_alg_context,
-            ) == Some(negate)
-        {
-            return;
+        // w6: a positive role-chain automaton concept goes to the shared set
+        // of the label. `Inserted` is the counterpart of a new insertion by
+        // `insert_concept_to_individual_concept_set` for these operators: no
+        // implication waits for the tag (else the result is `Ordinary`), so
+        // only the modified-update hook remains of its side effects.
+        let mut lane_descriptor: Id<ConceptSaturationDescriptor> = Id::NONE;
+        if !negate && calc_alg_context.process_context().sat_lane.mode != 0 {
+            let lane_tag = calc_alg_context
+                .ontology_arenas()
+                .concept(adding_concept)
+                .get_concept_tag();
+            if calc_alg_context.process_context().sat_lane.mode >= 3 {
+                let pc = calc_alg_context.process_context();
+                let interned = pc.sat_lane.family_desc(lane_tag);
+                if interned.is_some()
+                    && pc.con_sat_desc(interned).get_concept() == adding_concept
+                    && !(pc.sat_lane.hash_seen[lane_tag as usize]
+                        && pc
+                            .reapply_con_sat_label_set(label_set)
+                            .contains_concept_or_reaplly_queue_in_hash(lane_tag))
+                {
+                    if !pc.sat_label_lane_contains(label_set, lane_tag) {
+                        let closed = pc.sat_lane.closed[lane_tag as usize];
+                        self.lane_add_set(
+                            closed,
+                            *root_process_indi,
+                            label_set,
+                            update_copy_depended_individual,
+                            calc_alg_context,
+                        );
+                    }
+                    return;
+                }
+            } else {
+            match calc_alg_context
+                .process_context_mut()
+                .sat_label_lane_insert(label_set, lane_tag, adding_concept)
+            {
+                SatLaneInsert::Present => return,
+                SatLaneInsert::Inserted(descriptor) => lane_descriptor = descriptor,
+                SatLaneInsert::Ordinary => {}
+            }
+            }
         }
+        let (concept_saturation_descriptor, contained) = if lane_descriptor.is_some() {
+            if !self.conf_force_all_concept_insertion {
+                self.added_else_concepts += 1;
+            }
+            if calc_alg_context
+                .process_context()
+                .reapply_con_sat_label_set(label_set)
+                .has_modified_update_linkers()
+            {
+                let mod_proc_update_linker = calc_alg_context
+                    .process_context()
+                    .reapply_con_sat_label_set(label_set)
+                    .get_modified_update_linker();
+                self.process_modification_update_linkers(
+                    root_process_indi,
+                    label_set,
+                    mod_proc_update_linker,
+                    calc_alg_context,
+                );
+            }
+            (lane_descriptor, false)
+        } else {
+            if self.conf_force_all_concept_insertion
+                && Self::sat_label_set_contains_concept_get_negation(
+                    label_set,
+                    adding_concept,
+                    calc_alg_context,
+                ) == Some(negate)
+            {
+                return;
+            }
 
-        let concept_saturation_descriptor =
-            self.create_concept_saturation_descriptor(calc_alg_context);
-        calc_alg_context
-            .process_context_mut()
-            .con_sat_desc_mut(concept_saturation_descriptor)
-            .init_concept_saturation_descriptor(adding_concept, negate);
+            let concept_saturation_descriptor =
+                self.create_concept_saturation_descriptor(calc_alg_context);
+            calc_alg_context
+                .process_context_mut()
+                .con_sat_desc_mut(concept_saturation_descriptor)
+                .init_concept_saturation_descriptor(adding_concept, negate);
 
-        let contained = self.insert_concept_to_individual_concept_set(
-            concept_saturation_descriptor,
-            root_process_indi,
-            label_set,
-            calc_alg_context,
-        );
+            let contained = self.insert_concept_to_individual_concept_set(
+                concept_saturation_descriptor,
+                root_process_indi,
+                label_set,
+                calc_alg_context,
+            );
+            (concept_saturation_descriptor, contained)
+        };
         if !contained {
             // STATINC(CONCEPTSADDEDINDINODEPROCESSINGQUEUECOUNT) + g_ksat_* — debug stats, elided.
             if self.diagnostic_counters_enabled {

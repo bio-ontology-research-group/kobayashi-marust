@@ -36,7 +36,7 @@
 
 #![allow(dead_code)]
 
-use super::super::model::substrate::{Cint64, Id, INVALID};
+use super::super::model::substrate::{Cint64, Id, Id32, INVALID};
 use super::context::CacheContext;
 use super::events::{
     CacheEvent, EVENT_WRITE_CACHED_DATA_ENTRY, EVENT_WRITE_EXPAND_CACHED_ENTRY,
@@ -84,7 +84,40 @@ pub type SigExpanderHasherItemHash = Vec<(
     SigExpanderRedirectionItemId,
 )>;
 /// `CCACHINGHASH<cint64,CExpanderCacheValueLinker*>`.
-pub type SigExpanderTagHash = HashMap<Cint64, ExpanderCacheValueLinkerId>;
+///
+/// Tags are concept tags; both sides are stored in four bytes, since a large
+/// classification holds hundreds of millions of these pairs.
+#[derive(Clone, Default)]
+pub struct SigExpanderTagHash(HashMap<i32, Id32<ExpanderCacheValueLinker>>);
+
+impl SigExpanderTagHash {
+    /// A tag outside 32 bits is never stored (`insert`), so it is not found.
+    #[inline]
+    pub fn get(&self, tag: Cint64) -> Option<ExpanderCacheValueLinkerId> {
+        self.0.get(&i32::try_from(tag).ok()?).map(|linker| linker.get())
+    }
+    #[inline]
+    pub fn contains_key(&self, tag: Cint64) -> bool {
+        self.get(tag).is_some()
+    }
+    pub fn insert(&mut self, tag: Cint64, linker: ExpanderCacheValueLinkerId) {
+        self.0.insert(narrow(tag), Id32::new(linker));
+    }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Reserved bytes, one byte of control data per slot included.
+    pub fn storage_bytes(&self) -> usize {
+        self.0.capacity() * (std::mem::size_of::<(i32, Id32<ExpanderCacheValueLinker>)>() + 1)
+    }
+}
+
+/// A number of the cache in four bytes. One that does not fit stops the
+/// program (hence no answer) instead of being cut off.
+#[inline]
+fn narrow(value: Cint64) -> i32 {
+    i32::try_from(value).expect("cache value beyond 32 bits")
+}
 
 // ===========================================================================
 // Shared satisfiable-cache bases (`CSatisfiableCache{,Reader,Writer}`).
@@ -220,28 +253,26 @@ impl SignatureSatisfiableExpanderCacheContext {
 /// A cached single cache value with its expander-dependency list; intrusively
 /// chained.
 pub struct ExpanderCacheValueLinker {
-    // KONCLUDE-PORT-NOTE[ownership]: `CLinkerBase` intrusive self-chain → `next`.
+    // KONCLUDE-PORT-NOTE[ownership]: `CLinkerBase` intrusive self-chain → `next`;
+    // the back-pointer `mContext` is not kept, the port threads `&mut ctx`.
     /// `CLinkerBase` next link (`getNext`/`setNext`).
-    pub next: ExpanderCacheValueLinkerId,
-    // KONCLUDE-PORT-NOTE[ownership]: back-pointer to the owning cache's context;
-    // the port threads `&mut ctx` instead of storing it.
-    /// `CExpanderCacheValueLinker::mContext`.
-    pub context: Cint64,
-    /// `CExpanderCacheValueLinker::mCacheValue` (`CCacheValue`, F0).
-    pub cache_value: CCacheValue,
+    next: Id32<ExpanderCacheValueLinker>,
+    /// `CExpanderCacheValueLinker::mCacheValue` (`CCacheValue`, F0): concept
+    /// tag, concept id and identifier, four bytes each.
+    cache_value: [i32; 3],
     // KONCLUDE-PORT-NOTE[ownership]: `CCACHINGLIST<CExpanderCacheValueLinker*> mDepList`
     // (owned by-value caching list) → owned `Vec` of same-family ids.
-    /// `CExpanderCacheValueLinker::mDepList`.
-    pub dep_list: Vec<ExpanderCacheValueLinkerId>,
+    /// `CExpanderCacheValueLinker::mDepList`; `None` is the empty list, which
+    /// nearly all records have.
+    dep_list: Option<Box<Vec<ExpanderCacheValueLinkerId>>>,
 }
 
 impl Default for ExpanderCacheValueLinker {
     fn default() -> Self {
         ExpanderCacheValueLinker {
-            next: ExpanderCacheValueLinkerId::NONE,
-            context: 0,
-            cache_value: CacheValue::new(),
-            dep_list: Vec::new(),
+            next: Id32::NONE,
+            cache_value: [0; 3],
+            dep_list: None,
         }
     }
 }
@@ -254,12 +285,12 @@ impl ExpanderCacheValueLinker {
 
     /// `CLinkerBase::getNext`.
     pub fn get_next(&self) -> ExpanderCacheValueLinkerId {
-        self.next
+        self.next.get()
     }
 
     /// `CLinkerBase::setNext`.
     pub fn set_next(&mut self, next: ExpanderCacheValueLinkerId) -> &mut Self {
-        self.next = next;
+        self.next = Id32::new(next);
         self
     }
 
@@ -274,23 +305,27 @@ impl ExpanderCacheValueLinker {
         dep_exp_cache_value: ExpanderCacheValueLinkerId,
     ) -> &mut Self {
         // `mDepList.append(...)` on a CCACHINGLIST (QList-like) = push to the back.
-        self.dep_list.push(dep_exp_cache_value);
+        self.dep_list
+            .get_or_insert_with(Default::default)
+            .push(dep_exp_cache_value);
         self
     }
 
     /// Port of `getExpanderDependencyList`.
-    pub fn get_expander_dependency_list(&self) -> &Vec<ExpanderCacheValueLinkerId> {
-        &self.dep_list
+    pub fn get_expander_dependency_list(&self) -> &[ExpanderCacheValueLinkerId] {
+        self.dep_list.as_ref().map_or(&[], |list| list.as_slice())
     }
 
     /// Port of `getCacheValue` (returns `&mCacheValue`).
     pub fn get_cache_value(&self) -> CCacheValue {
-        self.cache_value
+        let [tag, identification, identifier] = self.cache_value;
+        CacheValue::new_raw(tag as Cint64, identification as Cint64, identifier as Cint64)
     }
 
     /// Port of `setCacheValue`.
     pub fn set_cache_value(&mut self, cache_value: CCacheValue) -> &mut Self {
-        self.cache_value = cache_value;
+        self.cache_value =
+            [narrow(cache_value.first), narrow(cache_value.second), narrow(cache_value.third)];
         self
     }
 }
@@ -402,7 +437,7 @@ impl Default for SignatureSatisfiableExpanderCacheEntry {
     fn default() -> Self {
         SignatureSatisfiableExpanderCacheEntry {
             context: 0,
-            tag_expander_cache_value_hash: HashMap::default(),
+            tag_expander_cache_value_hash: SigExpanderTagHash::default(),
             det_expand_value_linker: ExpanderCacheValueLinkerId::NONE,
             expand_branched_linker: ExpanderBranchedLinkerId::NONE,
             det_expand_count: 0,
@@ -1846,8 +1881,7 @@ impl SignatureSatisfiableExpanderCache {
                 let cont_cache_value = cache_context
                     .sig_expander_cache_entry(entry)
                     .get_tag_expander_cache_value_hash()
-                    .get(&tag)
-                    .copied()
+                    .get(tag)
                     .unwrap_or(ExpanderCacheValueLinkerId::NONE);
                 if cont_cache_value.is_none()
                     || cache_context
@@ -1901,10 +1935,10 @@ impl SignatureSatisfiableExpanderCache {
             .iter()
             .filter(|value| {
                 tag_hash
-                    .get(&Self::cache_value_tag(**value))
+                    .get(Self::cache_value_tag(**value))
                     .is_some_and(|linker| {
                         cache_context
-                            .expander_cache_value_linker(*linker)
+                            .expander_cache_value_linker(linker)
                             .get_cache_value()
                             == **value
                     })
@@ -2051,7 +2085,7 @@ impl SignatureSatisfiableExpanderCache {
 
         for (index, cache_value) in values.iter().copied().enumerate() {
             let tag = Self::cache_value_tag(cache_value);
-            if !new_tag_hash.contains_key(&tag) {
+            if !new_tag_hash.contains_key(tag) {
                 let mut exp_cache_value = ExpanderCacheValueLinker::new();
                 exp_cache_value.set_cache_value(cache_value);
                 let exp_cache_value =
@@ -2064,8 +2098,7 @@ impl SignatureSatisfiableExpanderCache {
                         .collect();
                     for dep_tag in dep_tags {
                         let mut dep_exp_cache_value_linker = new_tag_hash
-                            .get(&dep_tag)
-                            .copied()
+                            .get(dep_tag)
                             .unwrap_or(ExpanderCacheValueLinkerId::NONE);
                         if dep_exp_cache_value_linker.is_none() {
                             if tag_cache_value_hash.is_empty() {
@@ -2089,8 +2122,7 @@ impl SignatureSatisfiableExpanderCache {
                                 cache_context,
                             );
                             dep_exp_cache_value_linker = new_tag_hash
-                                .get(&dep_tag)
-                                .copied()
+                                .get(dep_tag)
                                 .unwrap_or(ExpanderCacheValueLinkerId::NONE);
                         }
                         cache_context
@@ -2126,7 +2158,7 @@ impl SignatureSatisfiableExpanderCache {
         cache_context: &mut CacheContext,
     ) {
         let tag = Self::cache_value_tag(cache_value);
-        if !new_tag_hash.contains_key(&tag) {
+        if !new_tag_hash.contains_key(tag) {
             let mut exp_cache_value = ExpanderCacheValueLinker::new();
             exp_cache_value.set_cache_value(cache_value);
             let exp_cache_value = cache_context.alloc_expander_cache_value_linker(exp_cache_value);
@@ -2138,8 +2170,7 @@ impl SignatureSatisfiableExpanderCache {
                     .collect();
                 for dep_tag in dep_tags {
                     let mut dep_exp_cache_value_linker = new_tag_hash
-                        .get(&dep_tag)
-                        .copied()
+                        .get(dep_tag)
                         .unwrap_or(ExpanderCacheValueLinkerId::NONE);
                     if dep_exp_cache_value_linker.is_none() {
                         let dep_cache_value = tag_cache_value_hash
@@ -2155,8 +2186,7 @@ impl SignatureSatisfiableExpanderCache {
                             cache_context,
                         );
                         dep_exp_cache_value_linker = new_tag_hash
-                            .get(&dep_tag)
-                            .copied()
+                            .get(dep_tag)
                             .unwrap_or(ExpanderCacheValueLinkerId::NONE);
                     }
                     cache_context
@@ -2902,6 +2932,33 @@ mod tests {
     }
 
     #[test]
+    fn packed_value_linkers_keep_values_and_dependencies() {
+        let mut linker = ExpanderCacheValueLinker::new();
+        assert!(linker.get_next().is_none() && linker.get_expander_dependency_list().is_empty());
+        for value in [
+            CacheValue::new_raw(-1, 0, 5),
+            CacheValue::new_raw(i32::MAX as Cint64, i32::MAX as Cint64, 24),
+        ] {
+            linker.set_cache_value(value);
+            assert_eq!(linker.get_cache_value(), value);
+        }
+        linker.add_expander_dependency(Id::new(3)).add_expander_dependency(Id::new(1));
+        assert_eq!(linker.get_expander_dependency_list(), [Id::new(3), Id::new(1)].as_slice());
+        assert_eq!(std::mem::size_of::<ExpanderCacheValueLinker>(), 24);
+
+        let mut hash = SigExpanderTagHash::default();
+        hash.insert(7, Id::new(9));
+        assert_eq!(hash.get(7), Some(Id::new(9)));
+        assert_eq!(hash.get(7 + (1 << 32)), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "cache value beyond 32 bits")]
+    fn a_cache_value_beyond_32_bits_is_refused_not_cut_off() {
+        ExpanderCacheValueLinker::new().set_cache_value(CacheValue::new_raw(1 << 31, 0, 0));
+    }
+
+    #[test]
     fn sig_expander_entry_appends_cache_value_linker_chain_with_context() {
         let _test_env = crate::test_env::read();
         let mut ctx = CacheContext::new();
@@ -3307,12 +3364,12 @@ mod tests {
             ExpanderCacheValueLinkerId::NONE
         );
         assert_eq!(
-            entry_ref.get_tag_expander_cache_value_hash().get(&10),
-            Some(&first)
+            entry_ref.get_tag_expander_cache_value_hash().get(10),
+            Some(first)
         );
         assert_eq!(
-            entry_ref.get_tag_expander_cache_value_hash().get(&20),
-            Some(&second)
+            entry_ref.get_tag_expander_cache_value_hash().get(20),
+            Some(second)
         );
     }
 
@@ -3332,8 +3389,8 @@ mod tests {
         let tag_hash = ctx
             .sig_expander_cache_entry(entry)
             .get_tag_expander_cache_value_hash();
-        let ten = *tag_hash.get(&10).unwrap();
-        let twenty = *tag_hash.get(&20).unwrap();
+        let ten = tag_hash.get(10).unwrap();
+        let twenty = tag_hash.get(20).unwrap();
         let dep = ctx
             .expander_cache_value_linker(ten)
             .get_expander_dependency_list()[0];

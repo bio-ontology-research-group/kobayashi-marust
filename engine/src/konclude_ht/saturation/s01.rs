@@ -313,6 +313,10 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             self.predecessor_merged_extension_dependents.clear();
             self.predecessor_merged_extension_dep_verified_src_count.clear();
             self.resolved_copy_base_snapshot.clear();
+            self.w4_bounce_memo.clear();
+            self.w4_bounce_pending.clear();
+            self.w4_copies.clear();
+            self.w4_ext_owner.clear();
 
             self.cached_completion_graph_loaded = false; // 284
             self.representative_data_loaded = false; // 285
@@ -590,7 +594,22 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // `complete_saturated_individual_nodes` (see the bail at the bottom): a
         // tripped valve can leave CRITICAL concepts queued but never tested, so no
         // per-node flag is trustworthy — the caller must discard the whole pass.
+        // Not on a state whose work tables were freed after an earlier run: its
+        // records refer to entries that are gone.
+        if calc_alg_context.process_context().saturation_worktables_released() {
+            return false;
+        }
         let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
+        if self.w6_mode != 0 && calc_alg_context.process_context().sat_lane.mode == 0 {
+            if let Some(family) = super::super::process::context::ProcessContext::sat_lane_family(
+                calc_alg_context.ontology_arenas(),
+            ) {
+                calc_alg_context
+                    .process_context_mut()
+                    .sat_lane_init(&family, self.w6_effective_mode());
+                self.w6_init_steps(&family, calc_alg_context);
+            }
+        }
         let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());
         self.track_critical_concepts = self.or_lookahead
             || super::s03::OR_CHOICE.with(|choice| choice.get()).is_some()
@@ -686,6 +705,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         };
         let report_timeout = |stage: &str, this: &Self, ctx: &CalculationAlgorithmContextBase| {
             if progress {
+                super::super::bridge::automaton_label_census(ctx);
                 let pc = ctx.process_context();
                 let (main_label_entries, additional_label_entries) =
                     pc.reapply_con_sat_label_entry_counts();
@@ -710,6 +730,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     this.added_sub_concepts,
                     this.added_else_concepts,
                 );
+                this.w4_report(stage, ctx);
+                this.w6_report(stage, ctx);
                 if this.diagnostic_counters_enabled {
                     eprintln!(
                         "BRIDGE-SATURATION-COUNTERS: concept-adds={} concept-new={} all-rule={} all-back-prop={} successor-create={} direct-status={} indirect-status={} successor-nominal={} max-cardinality={} max-label={}",
@@ -789,6 +811,120 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             root_tag,
                             root_op,
                         );
+                    }
+                    // KM_SAT_CONCEPT_CENSUS=N (diagnostic, read-only): how many labels
+                    // contain each concept; totals per operator and the N most
+                    // frequent concepts with role, operands and tags.
+                    if let Some(top_n) = std::env::var("KM_SAT_CONCEPT_CENSUS")
+                        .ok()
+                        .and_then(|value| value.parse::<usize>().ok())
+                    {
+                        let arenas = ctx.ontology_arenas();
+                        let mut per_concept: crate::fxhash::FxHashMap<(Cint64, bool), u64> =
+                            crate::fxhash::FxHashMap::default();
+                        let mut per_op: std::collections::BTreeMap<(Cint64, bool), (u64, u64)> =
+                            std::collections::BTreeMap::new();
+                        let mut per_range_role: std::collections::BTreeMap<Cint64, (u64, u64)> =
+                            std::collections::BTreeMap::new();
+                        let mut walked_total = 0u64;
+                        let mut labels = 0u64;
+                        for raw in 0..pc.sat_node_count() {
+                            let node_id = SatNodeId::new(raw as Cint64);
+                            let node = pc.sat_node(node_id);
+                            let label_id = node.reapply_con_sat_label_set;
+                            if label_id.is_none() {
+                                continue;
+                            }
+                            labels += 1;
+                            let reference = node.get_saturation_concept_reference_linking();
+                            let range_role_tag = if reference.is_some() {
+                                let range_role = pc
+                                    .extended_con_ref_linking_data(reference)
+                                    .get_saturation_role_ranges();
+                                if range_role.is_some() {
+                                    arenas.role(range_role).get_role_tag()
+                                } else {
+                                    -1
+                                }
+                            } else {
+                                -2
+                            };
+                            let mut descriptor = pc
+                                .reapply_con_sat_label_set(label_id)
+                                .get_concept_saturation_description_linker();
+                            let mut walked = 0u64;
+                            while descriptor.is_some() && walked <= pc.con_sat_desc_count() as u64 {
+                                let data = pc.con_sat_desc(descriptor);
+                                *per_concept
+                                    .entry((data.get_concept().raw as Cint64, data.get_negation()))
+                                    .or_insert(0) += 1;
+                                descriptor = data.get_next_concept_desciptor();
+                                walked += 1;
+                            }
+                            walked_total += walked;
+                            let slot = per_range_role.entry(range_role_tag).or_insert((0, 0));
+                            slot.0 += 1;
+                            slot.1 += walked;
+                        }
+                        for (&(concept_raw, negated), &count) in &per_concept {
+                            let concept = arenas.concept(ConceptId::new(concept_raw));
+                            let slot = per_op
+                                .entry((concept.get_operator_code(), negated))
+                                .or_insert((0, 0));
+                            slot.0 += 1;
+                            slot.1 += count;
+                        }
+                        eprintln!(
+                            "BRIDGE-SATURATION-CENSUS: labels={} entries={} distinct-concepts={}",
+                            labels,
+                            walked_total,
+                            per_concept.len(),
+                        );
+                        for (&(op, negated), &(distinct, entries)) in &per_op {
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-OP: op={} negated={} distinct={} entries={}",
+                                op, negated, distinct, entries,
+                            );
+                        }
+                        for (&role_tag, &(nodes, entries)) in &per_range_role {
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-NODEKIND: range-role-tag={} nodes={} entries={}",
+                                role_tag, nodes, entries,
+                            );
+                        }
+                        let mut ranked: Vec<((Cint64, bool), u64)> =
+                            per_concept.iter().map(|(&key, &count)| (key, count)).collect();
+                        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                        for &((concept_raw, negated), count) in ranked.iter().take(top_n) {
+                            let concept = arenas.concept(ConceptId::new(concept_raw));
+                            let role = concept.get_role();
+                            let role_tag = if role.is_some() {
+                                arenas.role(role).get_role_tag()
+                            } else {
+                                -1
+                            };
+                            let operands: Vec<(Cint64, Cint64, bool)> = concept
+                                .get_operand_list()
+                                .iter()
+                                .take(4)
+                                .map(|operand| {
+                                    let target = arenas.concept(operand.target);
+                                    (target.get_concept_tag(), target.get_operator_code(), operand.negated)
+                                })
+                                .collect();
+                            eprintln!(
+                                "BRIDGE-SATURATION-CENSUS-CONCEPT: labels={} concept={} tag={} op={} negated={} role-tag={} parameter={} operands={} first={:?}",
+                                count,
+                                concept_raw,
+                                concept.get_concept_tag(),
+                                concept.get_operator_code(),
+                                negated,
+                                role_tag,
+                                concept.get_parameter(),
+                                concept.get_operand_count(),
+                                operands,
+                            );
+                        }
                     }
                     if let Some(target_tag) = std::env::var("KM_SAT_COUNTER_LABEL_TAG")
                         .ok()
@@ -917,6 +1053,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     // concept queue; checking only between nodes lets
                                     // one item overrun the whole saturation budget.
                                     rss_check_applications += 1;
+                                    if (rss_check_applications & 65_535) == 0 {
+                                        self.w6_between_rules(calc_alg_context);
+                                    }
                                     if (rss_check_applications & 255) == 0
                                         && !in_budget!()
                                     {
@@ -1142,6 +1281,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     }
 
                     watch_phase(5);
+                    if self.w4_census && self.w4_census_interval > 0 {
+                        let now = std::time::Instant::now();
+                        let due = match self.w4_last_census {
+                            Some(last) => {
+                                now.duration_since(last).as_secs() >= self.w4_census_interval
+                            }
+                            None => true,
+                        };
+                        if due {
+                            self.w4_report("interval", calc_alg_context);
+                            self.w4_last_census = Some(std::time::Instant::now());
+                        }
+                    }
+                    let w4_ext_started = self.w4_census.then(std::time::Instant::now);
                     rss_check_extensions += 1;
                     if (rss_check_extensions & 255) == 0
                         && check_rss_exceeded("successor-extension", self, calc_alg_context)
@@ -1169,6 +1322,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         }
                         return false;
                     } // 396
+                    if let Some(started) = w4_ext_started {
+                        self.w4_ns_ext_step += started.elapsed().as_nanos() as u64;
+                    }
                 }
 
                 if self.conf_check_critical_concepts
@@ -1276,6 +1432,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             return false;
         }
 
+        self.w4_report("fixpoint", calc_alg_context);
+        self.w6_report("fixpoint", calc_alg_context);
         self.complete_saturated_individual_nodes(calc_alg_context); // 438
         // Diagnostic only (`KM_SAT_COUNTERS` with `KM_BRIDGE_PROGRESS`): the
         // same counter lines as an aborted pass, labelled `stage=completed`,
@@ -1337,6 +1495,95 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             );
         }
         !concept_nodes.is_empty() || !successor_nodes.is_empty()
+    }
+
+    /// w6: housekeeping between two rule applications. Releases unreferenced
+    /// automaton sets once they outnumber the referenced ones, and prints
+    /// the fingerprint checkpoints (`KM_SAT_W6_FP`).
+    pub(super) fn w6_between_rules(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if self.w6_fp_interval > 0 && self.w6_rules >= self.w6_fp_next {
+            while self.w6_fp_next <= self.w6_rules {
+                self.w6_fp_next += self.w6_fp_interval;
+            }
+            self.w6_report("checkpoint", calc_alg_context);
+        }
+        let lane = &calc_alg_context.process_context().sat_lane;
+        if lane.mode != 0
+            && lane.sets.live_nodes() > 2 * lane.live_after_collection + (1 << 22)
+        {
+            calc_alg_context
+                .process_context_mut()
+                .sat_lane_collect_garbage();
+        }
+    }
+
+    /// Diagnostic only (`KM_SAT_W6_FP`).
+    pub(super) fn w6_report(&self, stage: &str, calc_alg_context: &CalculationAlgorithmContextBase) {
+        if self.w6_fp_interval == 0 {
+            return;
+        }
+        let pc = calc_alg_context.process_context();
+        if stage != "checkpoint" {
+            eprintln!(
+                "BRIDGE-SATURATION-W6-BACKPROP: stage={} {}",
+                stage,
+                pc.w6_backprop_census()
+            );
+        }
+        eprintln!(
+            "BRIDGE-SATURATION-W6: stage={} rules={} {} {} descriptors={} reapply-descriptors={} rss-kib={}",
+            stage,
+            self.w6_rules,
+            pc.w6_label_fingerprint(calc_alg_context.ontology_arenas()),
+            pc.w6_lane_report(),
+            pc.con_sat_desc_count(),
+            pc.backward_sat_prop_reapply_desc_count(),
+            crate::mem::current_rss_kib().unwrap_or(0),
+        );
+    }
+
+    /// Diagnostic only (`KM_SAT_W4_CENSUS`).
+    pub(super) fn w4_report(&self, stage: &str, calc_alg_context: &CalculationAlgorithmContextBase) {
+        if !self.w4_census {
+            return;
+        }
+        let census = calc_alg_context.process_context().w4_saturation_census(
+            calc_alg_context.ontology_arenas(),
+            &self.w4_copies,
+            &self.w4_ext_owner,
+        );
+        eprintln!(
+            "BRIDGE-SATURATION-W4: stage={} rules={} rules-automaton={} rules-other={} bounce={} bounce-offered={} bounce-defers={} bounce-memo={} resolve-calls={} resolve-changed={} resolve-superseded={} resolve-map-entries={} s-ext-step={:.2} s-role-update={:.2} s-resolve={:.2} {}",
+            stage,
+            self.applied_total_rule_count,
+            self.w4_rule_automaton,
+            self.w4_rule_other,
+            self.w4_bounce,
+            self.w4_bounce_offered,
+            self.w4_bounce_defers,
+            self.w4_bounce_memo.len(),
+            self.w4_resolve_calls,
+            self.w4_resolve_changed,
+            self.w4_resolve_superseded,
+            self.w4_resolve_map_entries,
+            self.w4_ns_ext_step as f64 / 1e9,
+            self.w4_ns_role_update as f64 / 1e9,
+            self.w4_ns_resolve as f64 / 1e9,
+            census,
+        );
+        if stage != "interval" {
+            eprintln!(
+                "BRIDGE-SATURATION-W4-SIM: stage={} {}",
+                stage,
+                calc_alg_context.process_context().w4_factored_simulation(
+                    calc_alg_context.ontology_arenas(),
+                    &self.w4_ext_owner,
+                ),
+            );
+        }
     }
 
     /// Port of `hasRemainingExtensionProcessingNodes` (.cpp 689-698).

@@ -1184,6 +1184,10 @@ pub struct CompletionTaskHandleAlgorithm {
     /// no intervals are recorded (indices are reused — an interval would be
     /// wrong). Never cleared within a drive: a phantom stays a phantom.
     pub phantom_node_intervals: Vec<(usize, usize)>,
+    /// KM extension (`has_two_free_disjuncts`, u03): flippable class names
+    /// (bridge `flippable_disjuncts`) and the names of their told axioms.
+    /// Empty: every open disjunction is branched on, as in Konclude.
+    pub free_disjuncts: std::sync::Arc<crate::fxhash::FxHashMap<ConceptId, Vec<ConceptId>>>,
     /// Compiled DL-safe rules executed lazily over named-individual nodes
     /// (`completion::native_rules`). Empty on ontologies without native rules.
     pub native_dl_safe_rules: std::sync::Arc<Vec<super::native_rules::CompiledNativeRule>>,
@@ -1865,6 +1869,7 @@ impl CompletionTaskHandleAlgorithm {
             pruned_neighbours: Vec::new(),
             singleton_base_prepared: false,
             phantom_node_intervals: Vec::new(),
+            free_disjuncts: Default::default(),
             native_dl_safe_rules: std::sync::Arc::new(Vec::new()),
             native_rule_bindable_tags: std::sync::Arc::new(Vec::new()),
             native_rule_nominal_concept_by_tag: std::sync::Arc::new(HashMap::default()),

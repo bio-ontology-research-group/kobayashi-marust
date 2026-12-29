@@ -1074,6 +1074,10 @@ impl CalculationAlgorithmContextBase {
     pub fn process_context_mut(&mut self) -> &mut ProcessContext {
         &mut self.base.used_process_context
     }
+    /// The process context together with the terminology it reads.
+    pub fn process_context_mut_and_ontology(&mut self) -> (&mut ProcessContext, &OntologyArenas) {
+        (&mut self.base.used_process_context, &self.base.ontology_arenas)
+    }
 
     /// Context-threaded port of
     /// `CProcessingDataBox::getNextSaturationResolvedSuccessorExtensionIndividualNodeID`.

@@ -129,6 +129,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .process_context()
             .con_sat_proc_linker(con_sat_pro_linker)
             .get_concept_saturation_descriptor();
+        if Some(con_des) == calc_alg_context.process_context().sat_lane.marker {
+            self.w6_rules += 1;
+            self.lane_step(*process_indi, calc_alg_context);
+            return;
+        }
         let con_negation = calc_alg_context
             .process_context()
             .con_sat_desc(con_des)
@@ -142,6 +147,17 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             .concept(concept)
             .get_operator_code();
 
+        self.w6_rules += 1;
+        if self.w4_census {
+            if matches!(
+                con_op_code,
+                10 | 11 | -11 | 12 | 19 | 20 | 24 | 25 | 32 | 33 | 41 | 42 | 47 | 48
+            ) {
+                self.w4_rule_automaton += 1;
+            } else {
+                self.w4_rule_other += 1;
+            }
+        }
         if !con_negation && self.value_singletons.contains(&concept) {
             // KM-BRIDGE: a value singleton merges every node that carries it
             // (u02 `ht_apply_singleton_merges`); saturation has no such merge.
@@ -875,6 +891,42 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     );
                                     descriptor = next;
                                 }
+                                // w6: the automaton members of the probe label are not in
+                                // the chain walked above. Copy those the target does not
+                                // hold yet (a member the target holds was inserted there
+                                // and takes its own rule application; the chain walk skips
+                                // the shared base part on the same ground). Empty when the
+                                // lane is off.
+                                let lane_descriptors = calc_alg_context
+                                    .process_context()
+                                    .sat_label_lane_descriptors(disjunction_label);
+                                for lane_descriptor in lane_descriptors {
+                                    let adding_concept = calc_alg_context
+                                        .process_context()
+                                        .con_sat_desc(lane_descriptor)
+                                        .get_concept();
+                                    let adding_tag = calc_alg_context
+                                        .ontology_arenas()
+                                        .concept(adding_concept)
+                                        .get_concept_tag();
+                                    let target_label = calc_alg_context
+                                        .process_context()
+                                        .sat_node(*process_indi)
+                                        .reapply_con_sat_label_set;
+                                    if target_label.is_some()
+                                        && calc_alg_context
+                                            .process_context()
+                                            .sat_label_lane_contains(target_label, adding_tag)
+                                    {
+                                        continue;
+                                    }
+                                    self.add_concept_filtered_to_individual(
+                                        adding_concept,
+                                        false,
+                                        process_indi,
+                                        calc_alg_context,
+                                    );
+                                }
                             }
                         }
                     }
@@ -1105,9 +1157,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let contained = label_set.is_some()
                         && calc_alg_context
                             .process_context()
-                            .reapply_con_sat_label_set(label_set)
-                            .get_concept_saturation_descriptor_by_tag(
-                                operand_tag,
+                            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, operand_tag,
                                 &mut con_sat_des,
                                 &mut imp_reapply_con_sat_des,
                             )
@@ -1249,6 +1299,20 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 self.apply_backward_propagation_concepts(
                     *process_indi,
                     back_prop_reapply_des,
+                    calc_alg_context,
+                );
+            }
+            // w6: nothing when no transition waits in a shared set. (When the
+            // self link was there before, its operands are in the label.)
+            let back_prop_hash = calc_alg_context
+                .process_context()
+                .sat_node(node)
+                .role_back_prop_hash;
+            if back_prop_hash.is_some() {
+                self.apply_backward_propagation_set(
+                    *process_indi,
+                    back_prop_hash,
+                    super_role,
                     calc_alg_context,
                 );
             }
@@ -1414,9 +1478,7 @@ mod tests {
         let mut imp_reapply = Id::NONE;
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                conclusion_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, conclusion_tag,
                 &mut conclusion_descriptor,
                 &mut imp_reapply,
             ));
@@ -1467,8 +1529,8 @@ mod tests {
             .get(&trigger_tag)
             .copied()
             .expect("trigger tag should receive an implication reapply entry");
-        assert!(trigger_data.con_sat_des.is_none());
-        assert!(trigger_data.imp_reapply_con_sat_des.is_some());
+        assert!(trigger_data.con_sat_des().is_none());
+        assert!(trigger_data.imp_reapply_con_sat_des().is_some());
     }
 
     #[test]
@@ -1557,9 +1619,7 @@ mod tests {
         let mut imp_reapply = Id::NONE;
         assert!(ctx
             .process_context()
-            .reapply_con_sat_label_set(label_set)
-            .get_concept_saturation_descriptor_by_tag(
-                conclusion_tag,
+            .sat_label_get_concept_saturation_descriptor_by_tag(label_set, conclusion_tag,
                 &mut conclusion_descriptor,
                 &mut imp_reapply,
             ));

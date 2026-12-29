@@ -1331,6 +1331,12 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // next unexplored alternative is index 1.
         let first: NegLink<ConceptId> = operands[first_alt];
         let first_alt_tp = alt_track_points.get(first_alt).copied().unwrap_or(Id::NONE);
+        let census_tag = calc_alg_context.ontology_arenas().concept(concept).get_concept_tag();
+        super::branch_census::note(
+            super::branch_census::KIND_DISJUNCTION,
+            Some(census_tag),
+            calc_alg_context.databox_epoch_stack.len(),
+        );
         self.record_or_branch_open(process_indi, calc_alg_context);
         self.or_branch_stack.push(OrBranchPoint {
             node: process_indi,
@@ -1680,6 +1686,19 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return true;
         }
 
+        if !self.free_disjuncts.is_empty()
+            && self.leave_disjunction_with_two_free_disjuncts(
+                process_indi,
+                con_des,
+                concept,
+                negate,
+                dep_track_point,
+                calc_alg_context,
+            )
+        {
+            return true;
+        }
+
         // A delayed OR with no remaining concept-role trigger executes from
         // the stored restriction specification.  This is Konclude's
         // `procRest` re-entry arm (cpp 16680-16696).
@@ -1853,6 +1872,104 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             priority_offset,
             calc_alg_context,
         );
+        true
+    }
+
+    /// KM extension, the completion counterpart of saturation's
+    /// `has_two_flip_disjuncts` (s09, with the model argument): an open
+    /// disjunction is left as it is, without a branch, when two of its
+    /// disjuncts are free on this node. A disjunct `d` is free when it is
+    /// positive and a flippable class name (bridge `flippable_disjuncts`),
+    /// every name `S` with a told axiom `d ⊑ S` is in the label, and neither
+    /// `d` nor `¬d` is.
+    ///
+    /// * Satisfiability: a complete and clash-free graph gives a model of
+    ///   everything except such disjunctions; adding each of their elements
+    ///   to a free disjunct repairs them and falsifies nothing, because the
+    ///   ontology uses `d` negatively only in the told axioms.
+    /// * Non-subsumption: for every class name one of the two free disjuncts
+    ///   is a different name, so an element whose label lacks the name is
+    ///   outside it in some model.
+    /// * Labels only grow on a branch, so the told names stay. `¬d` can
+    ///   still arrive (the query, semantic branching, a merge): the
+    ///   disjunction is then processed again, through the reapply queue.
+    ///
+    /// Individuals and nominal nodes keep the ordinary treatment.
+    fn leave_disjunction_with_two_free_disjuncts(
+        &mut self,
+        process_indi: NodeId,
+        con_des: ConDescId,
+        concept: ConceptId,
+        negate: bool,
+        dep_track_point: TrackPointId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        let free_disjuncts = std::sync::Arc::clone(&self.free_disjuncts);
+        let label_set = {
+            let node = calc_alg_context.process_context().node(process_indi);
+            if node.is_nominal_individual_node()
+                || node.has_partial_processing_restriction_flags(
+                    IndividualProcessNode::PRF_CONCRETEDATAINDINODE,
+                )
+            {
+                return false;
+            }
+            node.use_reapply_con_label_set
+        };
+        if label_set.is_none() {
+            return false;
+        }
+        let candidates: Vec<ConceptId> = calc_alg_context
+            .ontology_arenas()
+            .concept(concept)
+            .get_operand_list()
+            .iter()
+            .filter(|operand| !(operand.negated ^ negate) && free_disjuncts.contains_key(&operand.target))
+            .map(|operand| operand.target)
+            .collect();
+        if candidates.len() < 2 {
+            return false;
+        }
+        let mut free: Vec<ConceptId> = Vec::with_capacity(2);
+        for disjunct in candidates {
+            if free.contains(&disjunct)
+                || self.label_set_contains_concept_get_negated_resolved(label_set, disjunct, None, calc_alg_context)
+            {
+                continue;
+            }
+            let told_present = free_disjuncts[&disjunct].iter().all(|&told| {
+                let mut negated = false;
+                self.label_set_contains_concept_get_negated_resolved(
+                    label_set,
+                    told,
+                    Some(&mut negated),
+                    calc_alg_context,
+                ) && !negated
+            });
+            if told_present {
+                free.push(disjunct);
+                if free.len() == 2 {
+                    break;
+                }
+            }
+        }
+        if free.len() < 2 {
+            return false;
+        }
+        for disjunct in free {
+            if !self.is_concept_in_reapply_queue_concept(con_des, disjunct, true, process_indi, calc_alg_context) {
+                self.add_concept_to_reapply_queue_concept(
+                    con_des,
+                    disjunct,
+                    true,
+                    process_indi,
+                    false,
+                    dep_track_point,
+                    calc_alg_context,
+                );
+            }
+        }
+        super::branch_census::note_left_disjunction();
         true
     }
 
