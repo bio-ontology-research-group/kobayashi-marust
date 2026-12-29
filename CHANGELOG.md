@@ -2,6 +2,43 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`km classify` classifies Uberon.** The plain command, with no option,
+  now gives the answer for Uberon with all imports merged (release
+  2026-11-05, 26,739 classes): consistent, 327,750 direct subsumptions, 495
+  unsatisfiable classes. One thread: 2 h 46 min in a job with 200 GB (peak
+  155 GB), 6 h 48 min in a job with 64 GB (peak 50 GB). KM 2.1.4 gave no
+  answer. When the usual settings will not do (the first phase stops at its
+  memory ceiling, or a class test of the first round runs out of its budget),
+  KM says so in one line on standard error and starts again, once, with the
+  settings for large ontologies. The memory ceiling is taken from the machine
+  or from the limit of the job or container; with too little memory KM names
+  the amount needed and goes on without the first phase. `--large` (or
+  `KM_LARGE=1`) uses these settings from the start, `KM_LARGE=0` never
+  switches, and each of the three settings can still be set by hand. Time,
+  memory, messages and checks: [docs/LARGE-ONTOLOGIES.md](docs/LARGE-ONTOLOGIES.md).
+- Further ontologies of the Uberon family that 2.1.4 does not classify are
+  now classified by the plain command: XXXNEW.
+
+### Changed
+
+- Large ontologies with property chains are classified faster. On the 43
+  larger ontologies of the regression set the total time went from XXXOLD to
+  XXXNEW43 s with the same answers (XXXEX).
+
+### Fixed
+
+- **An inconsistent ontology could be reported consistent when the caller
+  keeps the assertions.** Example: an individual `b` asserted to be in
+  `∃r.E`, `E` unsatisfiable, beside an axiom with the domain of an inverse
+  property. Plain `km classify` was right. The wrong answer came when the
+  assertions are kept instead of being replaced by their fillers: retained
+  sessions, model export on a selected route, realization, or a forced
+  route. The frontend then still marked the input as "assertions replaced",
+  and consistency was decided from an empty record. The mark is now set only
+  when the replacement really runs.
+
 ## [2.1.4] - 2026-12-28
 
 Three defects of 2.1.3 are repaired; no new features. On the 158 and 43

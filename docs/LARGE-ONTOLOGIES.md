@@ -1,15 +1,22 @@
-# Classifying very large ontologies (`km classify --large`)
+# Classifying very large ontologies such as Uberon
 
-Some ontologies are too large for KM's default settings: KM runs until the
-time limit of the caller or stops with exit code 3, and gives no answer. For
-these there is one option, `--large`. It does not change any answer. It lets
-KM use more memory and switches on two techniques that pay off only on such
-inputs. This page says when to use it, what it costs, and what was checked.
+Since 2.1.5 `km classify` classifies Uberon with no option:
+
+```sh
+km classify uberon.owl > answer.json
+```
+
+KM starts with its usual settings. When it sees that they will not do on this
+input, it says so in one line on standard error and starts again with
+settings made for such inputs. No answer changes by this: on every ontology
+of our regression sets that earlier versions classify, the answer is byte for
+byte the same as before. This page says what "large" means here, how much
+time and memory to plan for, what KM prints, and what was checked.
 
 ## What "large" means here
 
 Size in megabytes is not the point. KM classifies SNOMED-sized ontologies
-without `--large`. The ontologies meant here combine four things:
+with its usual settings. The ontologies meant here combine four things:
 
 - several tens of thousands of classes,
 - property chains and transitive properties (`part of`, `has part`) that are
@@ -22,57 +29,116 @@ merged (`uberon.owl`, release 2026-11-05):
 
 | | Uberon 2026-11-05 |
 |---|---|
-| File in functional syntax | XXXSIZE |
+| File in functional syntax | 75 MB |
 | Classes | 26,739 |
+| Object properties | 292, of them 46 transitive, 50 pairs of inverses |
 | Logical axioms | 98,186, among them 3 DL-safe rules |
-| Property chains | XXXCHAINS |
-| Disjointness axioms | XXXDISJ |
+| Property chains | 79 |
+| Disjointness axioms | 5,027 |
 
 For such an input KM first computes everything that follows without case
-distinctions (the "saturation"), and then tests the classes that are left one
-by one. On Uberon the saturation alone holds 1.8 million nodes, and 21,947
-classes are left to test.
+distinctions (the "first phase"), and then tests the classes that are left
+one by one.
 
-## What the default settings do on such an input
+## What happened before 2.1.5
 
-XXXDEFAULT
-
-## The command
-
-```sh
-km classify --large ontology.owl > answer.json
-```
-
-or, the same thing, `KM_LARGE=1 km classify ontology.owl`. All other options
-of `km classify` can be added (`--lines`, `--lenient`, `--iris full`, ...).
-
-`--large` is one name for three settings. Each can still be set by hand, and
-a value set by hand wins:
-
-| Setting | Default | With `--large` | What it does |
-|---|---|---|---|
-| `KM_HT_SATURATION_RSS_GB` | 56 % of the memory, at most 38 GiB | 56 % of the memory, no ceiling | memory the saturation may use before KM gives it up |
-| `KM_HT_FREE_DISJUNCT` | off | `1` | a class test leaves a union undecided when two of its members are constrained by nothing else on that element |
-| `KM_SAT_W6` | off | `3` | the saturation stores the property-chain part of its tables once per distinct set instead of once per node |
-
-"The memory" is the memory KM may use: the memory of the machine, or the
-limit of its control group (a Slurm job, a container) when that is less.
-
-Nothing changes without the option. With the option, every answer on our
-regression sets is byte for byte the answer without it (see "What was
-checked").
+KM 2.1.4 gave no answer for Uberon. The first phase stopped at its memory
+ceiling of 38 GiB, twice, and its result was thrown away. KM then tested the
+classes one by one without it: after 92 minutes 641 of 26,730 were done, and
+167 of those had run into their time budget. There was no error message; the
+run simply did not end.
 
 ## Time and memory
 
-XXXMEASURED
+Measured on Uberon 2026-11-05, one thread, Intel Xeon Gold 6248, as Slurm
+jobs with the memory limit in the first column. "Peak" is the most memory the
+whole job held at one moment.
 
-### How much memory to give
+| Memory of the job | Time | Peak | What KM does |
+|---|---|---|---|
+| 200 GB | 2 h 46 min (9,931 s) | 155 GB | first phase with a ceiling of 112 GiB, then the class tests |
+| 128 GB | XXX128 | XXX128P | XXX128W |
+| 64 GB | 6 h 48 min (24,504 s) | 50 GB | first phase does not fit; class tests without its result |
 
-XXXMEMORY
+The answer is the same in all rows, byte for byte.
 
-### If the memory is too small
+So: **give KM about 160 GB or more if you can**, and it needs under three
+hours. With less it still classifies Uberon, but takes more than twice as
+long.
 
-XXXTOOSMALL
+KM reads the memory it may use from the machine, or from the limit of its
+control group (a Slurm job, a container) when that is less. Nothing has to be
+configured. The time depends on the machine: the same build needed between
+5,600 and 10,300 s on nodes of the same processor type.
+
+## What KM prints
+
+All lines go to standard error and begin with `km:`. The answer on standard
+output is not affected.
+
+With enough memory (about 102 GiB or more):
+
+```
+km: the default settings reached their memory ceiling (38.0 GiB); starting again with the settings for large ontologies (memory ceiling of the first phase 112.0 GiB; docs/LARGE-ONTOLOGIES.md)
+```
+
+With less memory the first phase cannot be made larger. KM says how much
+memory would be needed and goes on:
+
+```
+km: this ontology is too large for the first phase of the classification on this machine: it stopped at its memory ceiling of 35.8 GiB. With about 102 GiB of memory or more KM classifies such an ontology much faster; this machine or job has 64 GiB. Continuing without the result of that phase, which may take many times longer or not finish (docs/LARGE-ONTOLOGIES.md)
+```
+
+If then a class test runs into its time budget, KM starts again with the
+other large settings:
+
+```
+km: the default settings gave up on a class test; starting again with the settings for large ontologies (memory ceiling of the first phase 35.8 GiB; docs/LARGE-ONTOLOGIES.md)
+```
+
+If even the large settings run out of memory in the first phase, KM names the
+memory that would be needed (`km: not enough memory: ... the first phase
+needs more than ... GiB, that is a machine or job with more than ... GiB`)
+and goes on without that phase.
+
+A line can appear more than once, because KM runs several worker processes.
+
+## When exactly KM switches
+
+KM starts again with the large settings, once, in two situations:
+
+1. The first phase stopped at its memory ceiling, **and** the large settings
+   would raise that ceiling to at least one and a half times its value. With
+   the usual ceiling of 38 GiB this needs a machine or job of about 102 GiB.
+2. A class test of the first round ended without a result under the usual
+   settings (as a rule: its 30 s budget ran out).
+
+Neither happens on an ontology that the usual settings classify without
+trouble: on the 201 ontologies of our two regression sets no first phase
+reached the ceiling and no class test ran into its budget. In the OBO and
+BioPortal benchmarks (213 and 1,239 ontologies) a `km:` line appeared on 7
+and 12 ontologies. All but one of them are ontologies that KM 2.1.4 does not
+classify within the 30 minutes of the benchmark; the one that it does
+classify only got the "too large" line, with the same answer as before.
+
+## The settings, and how to set them by hand
+
+"The large settings" are three settings. Each can be set by hand, and a value
+set by hand always wins:
+
+| Setting | Usual | Large | What it does |
+|---|---|---|---|
+| `KM_HT_SATURATION_RSS_GB` | 56 % of the memory, at most 38 GiB | 56 % of the memory, no upper bound | memory the first phase may use before KM gives it up |
+| `KM_HT_FREE_DISJUNCT` | off | `1` | a class test leaves a union undecided when two of its members are constrained by nothing else on that element |
+| `KM_SAT_W6` | off | `3` | the first phase stores the property-chain part of its tables once per distinct set instead of once per node |
+
+To choose yourself instead of letting KM decide:
+
+- `km classify --large ontology.owl` (or `KM_LARGE=1`) uses the large
+  settings from the start. This saves the first attempt: a few minutes on
+  Uberon.
+- `KM_LARGE=0 km classify ontology.owl` never switches. KM then behaves as
+  2.1.4 did.
 
 ## What to expect in the answer for Uberon
 
@@ -111,19 +177,20 @@ What was done instead:
   `UBERON_0018544`. The search for a small set of axioms that proves it ended
   without a result. KM's answer contains it; nothing contradicts it.
 - **Repeated runs.** XXXRUNS
-- **The option itself.** XXXREGRESSION
+- **Other ontologies.** XXXREGRESSION
 
 ## Other large ontologies
 
-Three more ontologies of the same family (they import large parts of Uberon)
-were measured with `--large`, one thread:
+Ontologies of the same family (they import large parts of Uberon) that
+KM 2.1.4 does not classify within three hours. Plain `km classify`, one
+thread, a job with 64 GB:
 
 XXXOTHERS
 
 ## Limits
 
 - One thread. The class tests are not yet run in parallel.
-- The measured time depends strongly on the machine: the same build needed
-  between 5,600 and 10,300 s for Uberon on nodes of the same processor type.
+- With less than about 102 GiB the time for Uberon more than doubles, and
+  some other ontologies of this kind are not classified (see above).
 - Model export (`--export-model`) ignores `KM_HT_FREE_DISJUNCT`: a model must
   decide every union.
