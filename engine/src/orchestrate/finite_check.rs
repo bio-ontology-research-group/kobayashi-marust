@@ -1065,6 +1065,30 @@ impl<'a> Checker<'a> {
             _ => false,
         }
     }
+    /// Is `a = b` a definition `A = G and ..` of a class name `A` (either side)
+    /// with a class name `G` of few elements ([`Self::few`]) among the conjuncts
+    /// and at least one conjunct `some r.F` with `r` not simple? Then: `A`, `G`,
+    /// those (oriented role, `F`), and the other conjuncts without `G`.
+    #[allow(clippy::type_complexity)]
+    fn definition<'c>(
+        &self,
+        a: &'c Concept,
+        b: &'c Concept,
+    ) -> Option<(&'c Concept, &'c Concept, Vec<(u32, &'c Concept)>, Vec<&'c Concept>)> {
+        for (name, other) in [(a, b), (b, a)] {
+            if !matches!(name, Concept::Name(_)) || !matches!(other, Concept::And(_)) {
+                continue;
+            }
+            let (paths, mut rest) = right_side(&self.p.roles, &self.p.source.reg, other);
+            let Some(at) = rest.iter().position(|part| self.few(part)) else { continue };
+            if paths.is_empty() {
+                continue;
+            }
+            let genus = rest.remove(at);
+            return Some((name, genus, paths.into_iter().map(|p| (p.0, p.2)).collect(), rest));
+        }
+        None
+    }
     /// Has `x` an `o`-path into `filler`? For a role that is not simple. The
     /// search goes from `x` and ends at the first element of `filler`: `x` has
     /// an `o`-path to `y` exactly if `y` has a path of the inverse of `o` to `x`
@@ -1134,6 +1158,12 @@ impl<'a> Checker<'a> {
                     let (paths, rest) = right_side(&self.p.roles, &self.p.source.reg, b);
                     let few = self.few(a);
                     for part in paths.iter().map(|p| if few { p.2 } else { p.1 }).chain(rest) {
+                        walk(self, part, &mut found, &mut seen);
+                    }
+                }
+                Axiom::EquivalentClasses(a, b) if self.definition(a, b).is_some() => {
+                    let (_, _, paths, rest) = self.definition(a, b).expect("just seen");
+                    for part in paths.iter().map(|p| p.1).chain(rest) {
                         walk(self, part, &mut found, &mut seen);
                     }
                 }
@@ -1310,8 +1340,33 @@ impl<'a> Checker<'a> {
                 failed
             }
             Axiom::EquivalentClasses(c, d) => {
-                let (c, d) = (self.ext(c)?, self.ext(d)?);
-                union(&and(&c, &d.not()).members(n), &and(&d, &c.not()).members(n))
+                if let Some((name, genus, paths, rest)) = self.definition(c, d) {
+                    // `A = G and R.. and some r.F..` with few elements in G: `A` has
+                    // to be the elements of G with the rest, and nothing outside G.
+                    let (a, g) = (self.ext(name)?, self.ext(genus)?);
+                    let mut failed = and(&a, &g.not()).members(n);
+                    let mut rests = Vec::with_capacity(rest.len());
+                    for part in rest {
+                        rests.push(self.ext(part)?);
+                    }
+                    let mut fillers = Vec::with_capacity(paths.len());
+                    for (o, filler) in paths {
+                        fillers.push((o, self.ext(filler)?));
+                    }
+                    for x in g.set.iter() {
+                        let mut holds = rests.iter().all(|e| e.has(*x));
+                        for (o, filler) in &fillers {
+                            holds = holds && self.reaches(*o, *x, filler)?;
+                        }
+                        if holds != a.has(*x) {
+                            failed.push(*x);
+                        }
+                    }
+                    failed
+                } else {
+                    let (c, d) = (self.ext(c)?, self.ext(d)?);
+                    union(&and(&c, &d.not()).members(n), &and(&d, &c.not()).members(n))
+                }
             }
             Axiom::DisjointClasses(c, d) => {
                 let (c, d) = (self.ext(c)?, self.ext(d)?);
@@ -1629,6 +1684,38 @@ mod tests {
             }
             assert_eq!(both(&ont, &wrong), Some(false));
         }
+    }
+
+    #[test]
+    fn definitions_checked_from_the_genus() {
+        // A = G and some r.C (r transitive): G at 0..=3, C at 2, edges 0 -> 1 -> 2 and 4 -> 2.
+        let ont = "TransitiveObjectProperty(<urn:r>)\n\
+            EquivalentClasses(<urn:A> ObjectIntersectionOf(<urn:G> ObjectSomeValuesFrom(<urn:r> <urn:C>)))";
+        let edges = [("r", 0, 1), ("r", 1, 2), ("r", 4, 2)];
+        let with = |a: &[u32]| {
+            let mut labels = vec![(0, "G"), (1, "G"), (2, "G"), (3, "G"), (2, "C")];
+            labels.extend(a.iter().map(|x| (*x, "A")));
+            structure(5, &labels, &edges)
+        };
+        assert_eq!(both(ont, &with(&[0, 1])), Some(true));
+        assert_eq!(both(ont, &with(&[0])), Some(false));
+        assert_eq!(both(ont, &with(&[0, 1, 2])), Some(false));
+        assert_eq!(both(ont, &with(&[0, 1, 3])), Some(false));
+        // 4 reaches C but is not in G.
+        assert_eq!(both(ont, &with(&[0, 1, 4])), Some(false));
+        assert_eq!(both(ont, &with(&[])), Some(false));
+        // The name on the right, and a third conjunct: only 0 is in D.
+        let three = "TransitiveObjectProperty(<urn:r>)\n\
+            EquivalentClasses(ObjectIntersectionOf(ObjectSomeValuesFrom(<urn:r> <urn:C>) <urn:D> <urn:G>) <urn:A>)";
+        let with = |a: &[u32]| {
+            let mut labels = vec![(0, "G"), (1, "G"), (2, "G"), (3, "G"), (2, "C"), (0, "D"), (3, "D")];
+            labels.extend(a.iter().map(|x| (*x, "A")));
+            structure(5, &labels, &edges)
+        };
+        assert_eq!(both(three, &with(&[0])), Some(true));
+        assert_eq!(both(three, &with(&[0, 1])), Some(false));
+        assert_eq!(both(three, &with(&[])), Some(false));
+        assert_eq!(both(three, &with(&[0, 3])), Some(false));
     }
 
     #[test]
