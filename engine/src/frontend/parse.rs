@@ -398,7 +398,7 @@ pub(super) fn serialize_node(n: &Node) -> String {
 /// Like [`serialize_node`], resolving every IRI atom and literal datatype
 /// token via `prefixes` into `<abs_iri>` so complex data ranges are invariant
 /// under prefix spelling.
-pub(super) fn serialize_node_resolved(
+pub(crate) fn serialize_node_resolved(
     n: &Node,
     prefixes: &BTreeMap<String, String>,
 ) -> String {
@@ -430,6 +430,110 @@ pub(super) fn serialize_node_resolved(
             out
         }
     }
+}
+
+/// A text that is the same for two class expressions (or data ranges) of the
+/// source exactly when they are the same expression: structurally equivalent
+/// in the sense of the OWL 2 structural specification, section 2.1. Names are
+/// resolved to full IRIs; the operands of `ObjectIntersectionOf`,
+/// `ObjectUnionOf`, `ObjectOneOf`, `DataIntersectionOf`, `DataUnionOf`,
+/// `DataOneOf` and the facets of a `DatatypeRestriction` form sets, so their
+/// order and repeats do not count; a number is compared by value; a
+/// cardinality restriction without a filler is the one with `owl:Thing`
+/// (`rdfs:Literal`), which is how the OWL API stores it. Everything else is
+/// compared as written. NO logical simplification is done: `A` and
+/// `ObjectIntersectionOf(A owl:Thing)` are different expressions.
+///
+/// This decides which operands of `DisjointClasses` and `DisjointUnion` are
+/// one operand. Two expressions wrongly given the same text lose a
+/// disjointness; two wrongly given different texts invent an empty class.
+pub(crate) fn structural_key(n: &Node, prefixes: &BTreeMap<String, String>) -> String {
+    match n {
+        Node::Atom(s) => match super::iri::resolve_token(s, prefixes) {
+            Some(abs) => format!("<{abs}>"),
+            None if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
+                let digits = s.trim_start_matches('0');
+                if digits.is_empty() { "0".to_string() } else { digits.to_string() }
+            }
+            None => (*s).to_string(),
+        },
+        Node::List(h, args) => {
+            let refs: Vec<&Node> = args.iter().collect();
+            let mut items = Vec::with_capacity(refs.len());
+            let mut i = 0;
+            while i < refs.len() {
+                if let Some((literal, used)) = glue_literal_resolved(&refs, i, prefixes) {
+                    items.push(literal);
+                    i += used.max(1);
+                } else {
+                    items.push(structural_key(refs[i], prefixes));
+                    i += 1;
+                }
+            }
+            match *h {
+                "ObjectIntersectionOf" | "ObjectUnionOf" | "ObjectOneOf" | "DataIntersectionOf" | "DataUnionOf"
+                | "DataOneOf" => {
+                    items.sort();
+                    items.dedup();
+                }
+                "DatatypeRestriction" if items.len() % 2 == 1 => {
+                    let mut facets: Vec<String> = items[1..].chunks(2).map(|pair| pair.join(" ")).collect();
+                    facets.sort();
+                    facets.dedup();
+                    items.truncate(1);
+                    items.extend(facets);
+                }
+                "ObjectMinCardinality" | "ObjectMaxCardinality" | "ObjectExactCardinality" if items.len() == 2 => {
+                    items.push("<http://www.w3.org/2002/07/owl#Thing>".to_string());
+                }
+                "DataMinCardinality" | "DataMaxCardinality" | "DataExactCardinality" if items.len() == 2 => {
+                    items.push("<http://www.w3.org/2000/01/rdf-schema#Literal>".to_string());
+                }
+                _ => {}
+            }
+            format!("{h}({})", items.join(" "))
+        }
+    }
+}
+
+/// The operands of a `DisjointClasses` axiom or of the disjoint part of a
+/// `DisjointUnion`, as the pairwise different classes among them and the
+/// classes that the axiom makes empty.
+///
+/// The operands form a set (OWL 2 structural specification; the OWL API
+/// stores a set), so an expression written twice is one operand:
+/// `DisjointClasses(B D D)` is `DisjointClasses(B D)`. "Twice" is decided on
+/// the SOURCE expressions ([`structural_key`]), before [`cls`] simplifies
+/// them. Two different source expressions that `cls` turns into the same
+/// class `C` (`A` and `ObjectIntersectionOf(A owl:Thing)`, `A` and
+/// `ObjectUnionOf(A owl:Nothing)`, `A` and `ObjectIntersectionOf(A A)`) are
+/// two operands with the same members; they are disjoint, so `C` is empty.
+/// Up to 2.1.4 the repeats were removed after the simplification, and that
+/// disjointness was lost on every route and in the check of written
+/// structures (reviewer finding F1 of the 2.1.5 work).
+fn disjoint_operands(reg: &mut IriRegistry, operands: &[&Node]) -> Result<(Vec<Concept>, Vec<Concept>), OutOfFragment> {
+    let mut classes = Vec::with_capacity(operands.len());
+    let mut empty = Vec::new();
+    let mut written = crate::fxhash::FxHashSet::default();
+    let mut seen = crate::fxhash::FxHashSet::default();
+    for operand in operands {
+        if !written.insert(structural_key(operand, reg.prefixes())) {
+            continue;
+        }
+        let c = cls(reg, operand)?;
+        if seen.insert(c.clone()) {
+            classes.push(c);
+        } else if !empty.contains(&c) {
+            empty.push(c);
+        }
+    }
+    Ok((classes, empty))
+}
+
+/// The class expression of a source node, for the readers of the source
+/// outside this module that take operands as written (`model_check`).
+pub(crate) fn class_expression(reg: &mut IriRegistry, node: &Node) -> Result<Concept, OutOfFragment> {
+    cls(reg, node)
 }
 
 /// Port of `_dt_concept`.  Complex ranges are keyed by their canonical text:
@@ -791,29 +895,22 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             }
         }
         "DisjointClasses" => {
-            // The operands form a set (OWL 2 structural specification; the
-            // OWL API stores a set): `DisjointClasses(B D D)` is
-            // `DisjointClasses(B D)`, not `D ⊓ D ⊑ ⊥`, which made D
-            // unsatisfiable on every route. A set with one member left
-            // (`DisjointClasses(A A)`) follows the OWL API, whose
+            // The operands form a set ([`disjoint_operands`]). A set with one
+            // member left (`DisjointClasses(A A)`) follows the OWL API, whose
             // `OWLDataFactoryImpl.getOWLDisjointClassesAxiom` (4.5.29) adds
             // `owl:Thing` to it, so `A` is unsatisfiable, as in Protégé
             // and HermiT (docs/V1.7.0-LENIENT-INPUT.md, section 2.7).
-            let mut cs = Vec::with_capacity(args.len());
-            let mut seen = crate::fxhash::FxHashSet::default();
-            for a in &args {
-                let c = cls(reg, a)?;
-                if seen.insert(c.clone()) {
-                    cs.push(c);
-                }
-            }
-            if cs.len() == 1 {
+            let (mut cs, empty) = disjoint_operands(reg, &args)?;
+            if cs.len() == 1 && empty.is_empty() {
                 cs.push(Concept::Top);
             }
             for k in 0..cs.len() {
                 for l in (k + 1)..cs.len() {
                     o.add(Axiom::DisjointClasses(cs[k].clone(), cs[l].clone()));
                 }
+            }
+            for c in empty {
+                o.add(Axiom::DisjointClasses(c, Concept::Top));
             }
         }
         "DisjointUnion" if args.len() >= 2 => {
@@ -826,19 +923,15 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             // clausifier already handles.
             let a = cls(reg, op(&args, 0)?)?;
             // The disjoint operands form a set, as in DisjointClasses.
-            let mut cs = Vec::with_capacity(args.len().saturating_sub(1));
-            let mut seen = crate::fxhash::FxHashSet::default();
-            for arg in &args[1..] {
-                let c = cls(reg, arg)?;
-                if seen.insert(c.clone()) {
-                    cs.push(c);
-                }
-            }
+            let (cs, empty) = disjoint_operands(reg, &args[1..])?;
             o.add(Axiom::EquivalentClasses(a, mk_or(cs.iter().cloned())));
             for k in 0..cs.len() {
                 for l in (k + 1)..cs.len() {
                     o.add(Axiom::DisjointClasses(cs[k].clone(), cs[l].clone()));
                 }
+            }
+            for c in empty {
+                o.add(Axiom::DisjointClasses(c, Concept::Top));
             }
         }
         "SubObjectPropertyOf" => {
@@ -1707,6 +1800,75 @@ mod axiom_drop_regression_tests {
         let mut registry = IriRegistry::new();
         let ontology = parse_axioms(&mut registry, "Ontology(SubClassOf(<A> DataMinCardinality(1 <p>)))").unwrap();
         assert_eq!(ontology.tbox().count(), 1);
+    }
+
+    /// Reviewer finding F1 (2.1.5): repeats among the operands of a disjointness
+    /// are decided on the source expressions, not on what they simplify to.
+    #[test]
+    fn disjoint_operands_are_compared_as_written() {
+        let _test_env = crate::test_env::read();
+        let axioms = |body: &str| {
+            let mut registry = IriRegistry::new();
+            let text = format!("Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\nPrefix(:=<urn:t:>)\nOntology({body})");
+            let ontology = parse_axioms(&mut registry, &text).unwrap();
+            let name = |n: &str| Concept::Name(registry.assigned(n).map(str::to_string).unwrap_or_else(|| n.to_string()));
+            let (a, b, d) = (name("<urn:t:A>"), name("<urn:t:B>"), name("<urn:t:D>"));
+            let all: Vec<Axiom> = ontology.tbox().cloned().collect();
+            (all, a, b, d)
+        };
+        let empty = |all: &[Axiom], c: &Concept| {
+            all.iter().any(|ax| matches!(ax, Axiom::DisjointClasses(x, y) if (x == c && *y == Concept::Top) || (y == c && *x == Concept::Top)))
+        };
+        let disjoint = |all: &[Axiom], c: &Concept, d: &Concept| {
+            all.iter().any(|ax| matches!(ax, Axiom::DisjointClasses(x, y) if (x == c && y == d) || (x == d && y == c)))
+        };
+        // Different expressions with the same members: the class is empty.
+        for other in [
+            "ObjectIntersectionOf(:A owl:Thing)",
+            "ObjectUnionOf(:A owl:Nothing)",
+            "ObjectIntersectionOf(:A :A)",
+            "ObjectUnionOf(:A :A)",
+            "ObjectIntersectionOf(:A ObjectUnionOf(:A owl:Nothing))",
+        ] {
+            for body in [
+                format!("DisjointClasses(:A {other} :B)"),
+                format!("DisjointClasses({other} :B :A)"),
+                format!("DisjointClasses(:A {other})"),
+                format!("DisjointUnion(:D :A {other})"),
+                format!("DisjointUnion(:D :B {other} :A)"),
+            ] {
+                let (all, a, b, _) = axioms(&body);
+                assert!(empty(&all, &a), "{body}: {all:?}");
+                assert!(!empty(&all, &b), "{body}: {all:?}");
+                if body.contains(":B") {
+                    assert!(disjoint(&all, &a, &b), "{body}: {all:?}");
+                }
+            }
+        }
+        // The same expression again: one operand, as before.
+        for body in [
+            "DisjointClasses(:B :A :A)",
+            "DisjointClasses(:B :A <urn:t:A>)",
+            "DisjointClasses(:B ObjectIntersectionOf(:A :D) ObjectIntersectionOf(:D :A))",
+            "DisjointClasses(:B ObjectIntersectionOf(:A :D) ObjectIntersectionOf(:D :A :D))",
+            "DisjointClasses(:B ObjectUnionOf(:A :D) ObjectUnionOf(:D :A))",
+            "DisjointClasses(:B ObjectMinCardinality(1 :r) ObjectMinCardinality(01 :r owl:Thing))",
+            "DisjointClasses(:B ObjectSomeValuesFrom(:r ObjectIntersectionOf(:A :D)) ObjectSomeValuesFrom(:r ObjectIntersectionOf(:D :A)))",
+            "DisjointUnion(:D :B :A :A)",
+        ] {
+            let (all, ..) = axioms(body);
+            assert!(
+                !all.iter().any(|ax| matches!(ax, Axiom::DisjointClasses(x, y) if x == y || *x == Concept::Top || *y == Concept::Top)),
+                "{body}: {all:?}"
+            );
+            assert_eq!(all.iter().filter(|ax| matches!(ax, Axiom::DisjointClasses(..))).count(), 1, "{body}: {all:?}");
+        }
+        // One operand left: owl:Thing is added (OWL API), unchanged.
+        let (all, a, ..) = axioms("DisjointClasses(:A :A)");
+        assert!(empty(&all, &a));
+        // Not the same expression although the order is the only difference: a chain is a list.
+        let (all, ..) = axioms("DisjointClasses(ObjectSomeValuesFrom(:r :A) ObjectSomeValuesFrom(:s :A))");
+        assert_eq!(all.len(), 1);
     }
 
     #[test]

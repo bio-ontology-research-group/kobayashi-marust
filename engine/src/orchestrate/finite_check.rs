@@ -2034,6 +2034,31 @@ mod tests {
         }
     }
 
+    /// Reviewer finding F1 of 2.1.5: these structures passed the check.
+    #[test]
+    fn a_member_of_a_class_disjoint_from_itself_is_refused() {
+        const THING: &str = "<http://www.w3.org/2002/07/owl#Thing>";
+        let with = |members: Vec<u32>| Structure {
+            n: 2,
+            classes: vec!["urn:A".into(), "urn:B".into()],
+            members: vec![members, vec![1]],
+            ..Structure::default()
+        };
+        for ont in [
+            format!("DisjointClasses(<urn:A> ObjectIntersectionOf(<urn:A> {THING}) <urn:B>)"),
+            "DisjointClasses(<urn:A> ObjectUnionOf(<urn:A> <http://www.w3.org/2002/07/owl#Nothing>))".to_string(),
+            "DisjointClasses(<urn:A> ObjectIntersectionOf(<urn:A> <urn:A>))".to_string(),
+            format!("DisjointUnion(<urn:B> <urn:A> ObjectIntersectionOf(<urn:A> {THING}))\nSubClassOf(<urn:A> <urn:B>)"),
+        ] {
+            assert_eq!(both(&ont, &with(vec![0])), Some(false), "{ont}");
+            if !ont.contains("DisjointUnion") {
+                assert_eq!(both(&ont, &with(vec![])), Some(true), "{ont}");
+            }
+        }
+        // A repeated operand is one operand: this is a model.
+        assert_eq!(both("DisjointClasses(<urn:A> <urn:A> <urn:B>)", &with(vec![0])), Some(true));
+    }
+
     #[test]
     fn asked_elements_only_still_refuses_every_violation() {
         // A path 0 -> 1 -> .. -> 99 of e-edges, e below the transitive r. For 200 classes Ci at one

@@ -23,6 +23,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::frontend::iri::IriRegistry;
 use crate::frontend::parse;
+use crate::frontend::sexpr::Node;
 use crate::frontend::syntax::{Axiom, Concept, Role};
 
 /// The outcome of checking one export.
@@ -176,13 +177,68 @@ pub(crate) fn parse_source(text: &str) -> Result<Source, String> {
     if !ontology.dropped_source_axioms().is_empty() {
         return Err("the parser drops some source axioms".into());
     }
-    let axioms: Vec<Axiom> = ontology.axioms_iter().cloned().collect();
+    let mut axioms: Vec<Axiom> = ontology.axioms_iter().cloned().collect();
     for ax in &axioms {
         if matches!(ax, Axiom::Rule(..) | Axiom::DataRule(..)) {
             return Err("rules".into());
         }
     }
+    disjointness_as_written(&mut reg, &canonical, &mut axioms)?;
     Ok(Source { reg, axioms })
+}
+
+/// The check's own reading of `DisjointClasses` and `DisjointUnion`: every two
+/// operands that are not the same text (names resolved) have to be disjoint.
+///
+/// The parser decides which operands are one operand; when it decided that
+/// after simplifying them (up to 2.1.4), `DisjointClasses(A
+/// ObjectIntersectionOf(A owl:Thing))` gave no axiom, here as on every route,
+/// and a structure with a member of `A` passed the check. This reading takes
+/// the operands as they are written and nothing from the parser's decision.
+/// It asks for more than the specification where two operands are the same
+/// expression written differently (`ObjectIntersectionOf(A B)` and
+/// `ObjectIntersectionOf(B A)`): then a model can be refused, which costs an
+/// answer of the method and never a wrong one.
+fn disjointness_as_written(reg: &mut IriRegistry, text: &str, axioms: &mut Vec<Axiom>) -> Result<(), String> {
+    if !text.contains("DisjointClasses") && !text.contains("DisjointUnion") {
+        return Ok(());
+    }
+    let mut have: std::collections::HashSet<(Concept, Concept)> = std::collections::HashSet::new();
+    for ax in axioms.iter() {
+        if let Axiom::DisjointClasses(a, b) = ax {
+            have.insert((a.clone(), b.clone()));
+        }
+    }
+    let mut more = Vec::new();
+    parse::for_each_ontology_child(text, |node| {
+        let (skip, args) = match node {
+            Node::List("DisjointClasses", args) => (0, args),
+            Node::List("DisjointUnion", args) => (1, args),
+            _ => return Ok(()),
+        };
+        let operands: Vec<&Node> = parse::strip_annotations(args).into_iter().skip(skip).collect();
+        let texts: Vec<String> = operands.iter().map(|n| parse::serialize_node_resolved(n, reg.prefixes())).collect();
+        let mut classes = Vec::with_capacity(operands.len());
+        for operand in &operands {
+            classes.push(parse::class_expression(reg, operand)?);
+        }
+        for i in 0..operands.len() {
+            for j in i + 1..operands.len() {
+                if texts[i] == texts[j] {
+                    continue;
+                }
+                let (a, b) = (&classes[i], &classes[j]);
+                if !have.contains(&(a.clone(), b.clone())) && !have.contains(&(b.clone(), a.clone())) {
+                    have.insert((a.clone(), b.clone()));
+                    more.push(Axiom::DisjointClasses(a.clone(), b.clone()));
+                }
+            }
+        }
+        Ok(())
+    })
+    .map_err(|e| format!("parse: {}", e.0))?;
+    axioms.extend(more);
+    Ok(())
 }
 
 /// The source classes (full IRIs) named in the axioms of a parsed source.
@@ -695,6 +751,34 @@ mod tests {
         DisjointClasses(<urn:B> <urn:C>)\n\
         SubClassOf(<urn:C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) <urn:A>) ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) <urn:B>)))\n\
         ClassAssertion(<urn:A> <urn:x>)\n)";
+
+    /// The check's own reading of disjointness (reviewer finding F1 of 2.1.5).
+    #[test]
+    fn disjoint_operands_are_read_as_written() {
+        let disjoint = |body: &str| -> Vec<(Concept, Concept)> {
+            let source = parse_source(&format!("Ontology(<urn:t>\n{body}\n)")).unwrap();
+            let all = source.axioms.iter();
+            all.filter_map(|ax| if let Axiom::DisjointClasses(a, b) = ax { Some((a.clone(), b.clone())) } else { None })
+                .collect()
+        };
+        let whole = |pairs: &[(Concept, Concept)]| {
+            pairs.iter().any(|(a, b)| a == b || *a == Concept::Top || *b == Concept::Top)
+        };
+        const THING: &str = "<http://www.w3.org/2002/07/owl#Thing>";
+        for body in [
+            format!("DisjointClasses(<urn:A> ObjectIntersectionOf(<urn:A> {THING}) <urn:B>)"),
+            "DisjointClasses(<urn:A> ObjectIntersectionOf(<urn:A> <urn:A>))".to_string(),
+            format!("DisjointUnion(<urn:D> <urn:A> ObjectIntersectionOf(<urn:A> {THING}))"),
+            // Stricter than the specification: the same expression in another order.
+            "DisjointClasses(<urn:B> ObjectIntersectionOf(<urn:A> <urn:D>) ObjectIntersectionOf(<urn:D> <urn:A>))".to_string(),
+        ] {
+            assert!(whole(&disjoint(&body)), "{body}: {:?}", disjoint(&body));
+        }
+        for body in ["DisjointClasses(<urn:B> <urn:A> <urn:A>)", "DisjointUnion(<urn:D> <urn:B> <urn:A> <urn:A>)"] {
+            let pairs = disjoint(body);
+            assert!(!whole(&pairs) && pairs.len() == 1, "{body}: {pairs:?}");
+        }
+    }
 
     #[test]
     fn accepts_the_hand_model_and_rejects_the_old_export() {

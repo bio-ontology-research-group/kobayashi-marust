@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A class could be reported satisfiable, or an ontology consistent, when a
+  disjointness axiom lists the same class in two different ways.** The
+  operands of `DisjointClasses` and `DisjointUnion` form a set, so an operand
+  written twice counts once. KM decided "twice" after simplifying the operands,
+  so `A` and `ObjectIntersectionOf(A owl:Thing)` (or `ObjectUnionOf(A
+  owl:Nothing)`, or `ObjectIntersectionOf(A A)`) counted as one operand and
+  their disjointness was lost. They are different expressions with the same
+  members; being disjoint, they have none. Example: `DisjointClasses(A
+  ObjectIntersectionOf(A owl:Thing) B)` makes `A` unsatisfiable and KM said
+  satisfiable; with `ClassAssertion(A i)` the ontology is inconsistent and KM
+  said consistent. Now only operands that are the same expression in the
+  source count once (same names in any spelling; the operands of an
+  intersection, a union or an enumeration in any order). All routes and every
+  release up to 2.1.4 had the defect, and the check of written structures
+  (`--export-model`, the method for very large ontologies) could not see it
+  because it read the source through the same parser; it now reads these
+  operands itself, as written. Found by review; no ontology of the benchmark
+  sets is known to contain the pattern.
+
 ## [2.1.4] - 2026-12-28
 
 Three defects of 2.1.3 are repaired; no new features. On the 158 and 43
