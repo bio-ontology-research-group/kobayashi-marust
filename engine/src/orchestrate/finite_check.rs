@@ -87,7 +87,71 @@ struct Nfa {
     end: u32,
     into: Vec<Vec<(u32, u32)>>,
     starts: Vec<bool>,
+    /// Per state and letter where the moves with that letter begin in `into`
+    /// (`letters + 1` entries per state); empty if that table would be too large.
+    first: Vec<u32>,
+    letters: usize,
 }
+impl Nfa {
+    /// The moves into `q` with this letter.
+    #[inline]
+    fn moves(&self, q: u32, letter: u32) -> &[(u32, u32)] {
+        let into = &self.into[q as usize];
+        if self.first.is_empty() {
+            let a = into.partition_point(|m| m.0 < letter);
+            let b = a + into[a..].partition_point(|m| m.0 == letter);
+            &into[a..b]
+        } else {
+            let at = q as usize * (self.letters + 1) + letter as usize;
+            &into[self.first[at] as usize..self.first[at + 1] as usize]
+        }
+    }
+}
+
+/// Makes one state of the states that cannot be told apart: the coarsest
+/// partition in which the states of a block agree on `starts` and, for every
+/// letter, on the blocks their moves come from. By induction on the length of
+/// a word, the moves of `into` lead from two states of one block backwards over
+/// the same words to a state of `starts`; so the automaton of the blocks
+/// accepts the same words. (A role above many others gets a copy of the
+/// automaton of each; with a transitive role on top they are all alike.)
+#[allow(clippy::type_complexity)]
+fn merge_states(end: u32, into: Vec<Vec<(u32, u32)>>, starts: Vec<bool>) -> (u32, Vec<Vec<(u32, u32)>>, Vec<bool>) {
+    let mut block: Vec<u32> = starts.iter().map(|s| *s as u32).collect();
+    let mut blocks = 0;
+    loop {
+        let mut ids: HashMap<(u32, Vec<(u32, u32)>), u32> = HashMap::new();
+        let mut next = Vec::with_capacity(block.len());
+        for (q, moves) in into.iter().enumerate() {
+            let mut key: Vec<(u32, u32)> = moves.iter().map(|(letter, from)| (*letter, block[*from as usize])).collect();
+            key.sort_unstable();
+            key.dedup();
+            let id = ids.len() as u32;
+            next.push(*ids.entry((block[q], key)).or_insert(id));
+        }
+        let now = ids.len();
+        block = next;
+        if now == blocks {
+            break;
+        }
+        blocks = now;
+    }
+    let (mut merged, mut accepting) = (vec![Vec::new(); blocks], vec![false; blocks]);
+    let mut done = vec![false; blocks];
+    for (q, moves) in into.iter().enumerate() {
+        let b = block[q] as usize;
+        accepting[b] |= starts[q];
+        if !std::mem::replace(&mut done[b], true) {
+            merged[b] = moves.iter().map(|(letter, from)| (*letter, block[*from as usize])).collect();
+            merged[b].sort_unstable();
+            merged[b].dedup();
+        }
+    }
+    (block[end as usize], merged, accepting)
+}
+
+/// Most entries of the table `Nfa::first`.
+const MOST_TABLE: usize = 50_000_000;
 
 /// Most moves of an automaton once the empty ones are resolved.
 const MOST_MOVES: usize = 20_000_000;
@@ -347,7 +411,23 @@ impl Roles {
                     return Err("the role axioms give an automaton too large for this check".to_string());
                 }
             }
-            Ok(Rc::new(Nfa { end, into, starts }))
+            let (end, into, starts) = merge_states(end, into, starts);
+            let states = into.len();
+            let letters = self.names.len() * 2;
+            let mut first = Vec::new();
+            if states * (letters + 1) <= MOST_TABLE {
+                first.reserve(states * (letters + 1));
+                for moves in &into {
+                    let mut at = 0;
+                    for letter in 0..=letters as u32 {
+                        while at < moves.len() && moves[at].0 < letter {
+                            at += 1;
+                        }
+                        first.push(at as u32);
+                    }
+                }
+            }
+            Ok(Rc::new(Nfa { end, into, starts, first, letters }))
         });
         self.automata.borrow_mut().insert(class, built.clone());
         built
@@ -452,6 +532,7 @@ pub(crate) struct Prepared<'s> {
     /// How often the value of a quantified expression is asked for.
     uses: HashMap<Concept, u32>,
     /// The oriented roles of at-most restrictions and functional roles (for [`Prepared::counted`]).
+    /// Under a negation an at-least restriction is one too: taken with the same direction.
     counted: Vec<u32>,
 }
 
@@ -537,8 +618,10 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
     }
     let mut counted = Vec::new();
     for ax in &source.axioms {
-        if let Axiom::FunctionalRole(r) | Axiom::InverseFunctionalRole(r) = ax {
-            counted.extend(roles.oriented(&source.reg, r, false).ok());
+        match ax {
+            Axiom::FunctionalRole(r) => counted.extend(roles.oriented(&source.reg, r, false).ok()),
+            Axiom::InverseFunctionalRole(r) => counted.extend(roles.oriented(&source.reg, r, true).ok()),
+            _ => {}
         }
     }
     for c in uses.keys() {
@@ -550,7 +633,8 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
         };
         if let Some(role) = role {
             match role {
-                Role::Name(r) | Role::Inverse(r) => counted.extend(roles.oriented(&source.reg, r, false).ok()),
+                Role::Name(r) => counted.extend(roles.oriented(&source.reg, r, false).ok()),
+                Role::Inverse(r) => counted.extend(roles.oriented(&source.reg, r, true).ok()),
                 Role::Universal => {}
             }
         }
@@ -565,15 +649,15 @@ impl Prepared<'_> {
     pub(crate) fn names_role(&self, full: &str) -> bool {
         self.roles.id.contains_key(full)
     }
-    /// Is this role (full IRI), in either direction, below a role of an at-most
-    /// restriction or a functional role? A hint for whoever writes structures:
-    /// nothing in the check depends on it.
-    pub(crate) fn counted(&self, full: &str) -> bool {
+    /// Does an edge with this role (full IRI; `inverse`: read against its
+    /// direction) make its source one of the counted neighbours of its target:
+    /// is the edge, read backwards, below a role of an at-most restriction or a
+    /// functional role? A hint for whoever writes structures: nothing in the
+    /// check depends on it.
+    pub(crate) fn counted(&self, full: &str, inverse: bool) -> bool {
         let Some(id) = self.roles.id.get(full) else { return false };
-        self.counted.iter().any(|o| {
-            let below = &self.roles.below[*o as usize];
-            below.binary_search(&(id * 2)).is_ok() || below.binary_search(&(id * 2 + 1)).is_ok()
-        })
+        let back = id * 2 + !inverse as u32;
+        self.counted.iter().any(|o| self.roles.below[*o as usize].binary_search(&back).is_ok())
     }
 }
 
@@ -876,15 +960,12 @@ impl<'a> Checker<'a> {
         while let Some((q, x)) = queue.pop_front() {
             self.work[1] += 1;
             let bits = self.masks[q as usize].take_up(x);
-            let into = &nfa.into[q as usize];
             let (lo, hi) = (self.offsets[x as usize] as usize, self.offsets[x as usize + 1] as usize);
             for i in lo..hi {
                 // `x -s-> w` listed at `x` is `w -(s inverted)-> x`.
                 let (letter, w) = (self.adj[i].0 ^ 1, self.adj[i].1);
-                let mut j = into.partition_point(|m| m.0 < letter);
-                while j < into.len() && into[j].0 == letter {
-                    add!(into[j].1, w, bits);
-                    j += 1;
+                for m in nfa.moves(q, letter) {
+                    add!(m.1, w, bits);
                 }
             }
         }
@@ -925,15 +1006,11 @@ impl<'a> Checker<'a> {
             if nfa.starts[q as usize] && filler.has(y) {
                 return Ok(true);
             }
-            let into = &nfa.into[q as usize];
             for &(s, w) in self.edges(y) {
-                let letter = s ^ 1;
-                let mut j = into.partition_point(|m| m.0 < letter);
-                while j < into.len() && into[j].0 == letter {
-                    if seen.insert((into[j].1, w)) {
-                        queue.push_back((into[j].1, w));
+                for m in nfa.moves(q, s ^ 1) {
+                    if seen.insert((m.1, w)) {
+                        queue.push_back((m.1, w));
                     }
-                    j += 1;
                 }
             }
         }

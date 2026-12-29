@@ -199,17 +199,23 @@ as satisfiable, and its element's classes as the upper bound of its superclasses
     frontend) and evaluates every axiom on the structure. Its interpretation: classes as labelled; roles = the least relations that contain the written edges and
     satisfy the Horn role axioms (sub-roles, inverses, symmetry, transitivity, chains, reflexivity). Non-simple roles are read through automata the check builds
     itself from the role axioms. Number restrictions, Self, and disjoint / irreflexive / asymmetric / functional roles are evaluated on simple roles; elsewhere the check declines.
- 3. If an axiom fails at some elements, every candidate that reaches such an element is dropped and the rest is written and checked again. (First the structure is
-    written again in three layers, successors of layer k in layer k+1 mod 3: the folded structure has loops and 2-cycles the tree model does not have.)
+ 3. The structure is written in up to four shapes, and the first one the check accepts is used: (a) folded, one element per context and slot; (b) folded, but the
+    successor over an edge that makes its predecessor a counted neighbour (the edge, read backwards, is below the role of an at-most restriction or of a functional
+    role) is an element of its own for that predecessor, to a depth of six such edges in a row (a folded successor has all its predecessors as neighbours, the tree
+    model has one); (c) three layers, successors of layer k in layer k+1 mod 3 (the folded structure has loops and 2-cycles the tree model does not have: Self on the
+    left, irreflexive, asymmetric); (d) both. If an axiom still fails at some elements, every candidate that reaches such an element is dropped and the rest is
+    written and checked again. The shapes are guesses of the writer; which shape is right is decided by the check alone.
+ 3b. A run asks the check only for classes whose upper bound it would lower. The shape accepted last is tried first in the next run.
  4. Reported for a class C: the named classes at its element e in the accepted structure, and only if C itself is among them.
 Claim: what is reported is true if the check is right. The accepted structure I is a model of the source, e is in C^I, so C is satisfiable; a named D not at e has
 e in C^I \ D^I, so C is not below D. No property of the construction is used: a wrong label, edge, closure, witness or automaton can make the check fail (the class
 goes to the ordinary route) but cannot make a wrong structure pass.
-Individuals: the worker's clauses have fresh classes for individuals (section 6), the source it checks against has the assertions. If the candidates of one run
-contain the classes of all individuals, the individuals are placed (root individuals at the element of their class, others at the successor made for the asserted
-edge) and the check includes every assertion. Otherwise the assertions are left out, and the final answer is given only if SOME run verified a structure with all
-individuals placed: the disjoint union of a model M1 of the whole source and a model M2 of the source without assertions is a model of the whole source (no
-nominals, no universal role, no rules: every class expression and role axiom is evaluated inside one part; the individuals stay in M1), and it keeps e of M2 outside D.
+Individuals: the worker's clauses have fresh classes for individuals (section 6), the source it checks against has the assertions. The individuals get a
+structure of their own: the contexts below the classes of the root individuals, the individuals placed in it (root individuals at the element of their class, others
+at the successor made for the asserted edge), checked against the whole source WITH every assertion. Every other structure is checked against the source without the
+assertions, and the final answer is given only if some run verified the structure of the individuals: the disjoint union of a model M1 of the whole source and a
+model M2 of the source without assertions is a model of the whole source (no nominals, no universal role, no rules: every class expression and role axiom is
+evaluated inside one part; the individuals stay in M1), and it keeps e of M2 outside D.
 What is still trusted for a NEGATIVE answer (C satisfiable, C not below D):
  (t1) the parser of the source (shared with every route of KM) and `finite_check` (about 900 lines; cross-checked against `model_check` on written-out relations by
       unit tests and, with `KM_HC_CHECK=both`, on every structure of up to 3,000 elements in the test families);

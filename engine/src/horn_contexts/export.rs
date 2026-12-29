@@ -26,9 +26,10 @@
 //! Own copies. An element of the structure has every element with an edge to
 //! its context as a neighbour, where in the tree it has one predecessor; an
 //! at-most restriction or a functional property that counts predecessors can
-//! then fail. As a third attempt, the successor over an edge whose role is
-//! below a counted one is an element of its own for that predecessor (to a
-//! depth of [`OWN`] such edges in a row; a cycle of them has no finite tree).
+//! then fail. As a third attempt, the successor over an edge that, read
+//! backwards, is below a counted role is an element of its own for that
+//! predecessor (to a depth of [`OWN`] such edges in a row; a cycle of them
+//! has no finite tree).
 //!
 //! Individuals. The source handed to the worker has no assertions: each
 //! individual was made a class (`crate::orchestrate::horn_contexts`). The check
@@ -76,8 +77,9 @@ pub struct Check<'a> {
     roles: Vec<String>,
     /// Per role of the program: the base edges to write (index into `roles`, turned).
     edges_of: Vec<Vec<(u32, bool)>>,
-    /// Per role of the program: one of its base edges is counted by the source.
-    counted: Vec<bool>,
+    /// Per role of the program, as written and inverted: with one of its base
+    /// edges the source counts the predecessor at the successor.
+    counted: Vec<[bool; 2]>,
     pub individuals: Vec<Individual>,
     /// Also run the plain check on small structures and compare (`KM_HC_CHECK=both`).
     both: bool,
@@ -164,8 +166,10 @@ impl<'a> Check<'a> {
             list.push(Individual { name, class, parent });
         }
         let both = std::env::var("KM_HC_CHECK").is_ok_and(|v| v == "both");
-        let counted: Vec<bool> =
-            edges_of.iter().map(|es| es.iter().any(|(r, _)| prepared.counted(&roles[*r as usize]))).collect();
+        let counted: Vec<[bool; 2]> = edges_of
+            .iter()
+            .map(|es| [false, true].map(|inv| es.iter().any(|(r, turned)| prepared.counted(&roles[*r as usize], *turned != inv))))
+            .collect();
         Ok(Check { source, prepared, classes, class_of, roles, edges_of, counted, individuals: list, both })
     }
 }
@@ -245,7 +249,7 @@ impl Engine<'_, '_> {
                     return None;
                 }
                 let e = &p.exist[z.ks[i] as usize];
-                let own = shape.own && c.counted[e.role as usize] && depth < OWN;
+                let own = shape.own && c.counted[e.role as usize][e.inv as usize] && depth < OWN;
                 let (owner, depth) = if own { (me, depth + 1) } else { (NONE, 0) };
                 for slot in slots[i].0..slots[i].0 + slots[i].1 {
                     let next = order.len() as u32;
@@ -385,7 +389,7 @@ impl Engine<'_, '_> {
     ) -> (Vec<(u32, Vec<u32>)>, bool) {
         let mut roots = candidates.to_vec();
         // Folded; with own copies where predecessors are counted; in layers; both. Then classes are left out.
-        let counted = c.counted.iter().any(|x| *x);
+        let counted = c.counted.iter().any(|x| x[0] || x[1]);
         let mut shapes = vec![Shape { layers: 1, own: false }];
         shapes.extend(counted.then_some(Shape { layers: 1, own: true }));
         shapes.push(Shape { layers: 3, own: false });
@@ -437,7 +441,35 @@ impl Engine<'_, '_> {
                     let names: Vec<&str> =
                         self.names(n).iter().take(4).map(|a| self.t.p.names[*a as usize].as_str()).collect();
                     let root = self.t.p.names[self.base.ctx[self.z[n].base as usize].root as usize].as_str();
-                    text += &format!(" [element {x}, context of {root}, {parents} predecessors, own depth {depth}, classes {names:?}]");
+                    text += &format!(" [element {x}, context of {root}, {parents} predecessors, own depth {depth}, classes {names:?}");
+                    // Its own edges, or if it has none those of one predecessor.
+                    let mut n = n;
+                    if self.z[n].ks.is_empty() {
+                        let above = (0..origin.len()).find(|p| {
+                            children[child_off[*p] as usize..child_off[*p + 1] as usize].contains(x)
+                        });
+                        if let Some(p) = above {
+                            n = origin[p].0;
+                            text += &format!("; a predecessor: element {p}, own depth {}", origin[p].1);
+                        }
+                    }
+                    let z = &self.z[n];
+                    for i in 0..z.ks.len().min(12) {
+                        let e = &self.t.p.exist[z.ks[i] as usize];
+                        let written: Vec<String> = c.edges_of[e.role as usize]
+                            .iter()
+                            .map(|(r, turned)| format!("{}{}", if *turned != e.inv { "inverse " } else { "" }, c.roles[*r as usize]))
+                            .collect();
+                        text += &format!(
+                            "; edge {}{} x{} counted {} written {written:?} to context {}",
+                            if e.inv { "inverse " } else { "" },
+                            self.t.p.role_names[e.role as usize],
+                            self.share(n, i),
+                            c.counted[e.role as usize][e.inv as usize],
+                            z.tg[i]
+                        );
+                    }
+                    text += "]";
                 }
                 text
             }));
