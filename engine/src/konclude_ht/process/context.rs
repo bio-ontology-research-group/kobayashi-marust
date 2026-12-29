@@ -1207,9 +1207,14 @@ impl ProcessContext {
     /// records with their creation roles, the backward-propagation tables per
     /// role and the extension-resolve tables; these stay. What goes is the
     /// work list and the bookkeeping of rule applications still to be
-    /// repeated: implications waiting for a second operand, the links along
-    /// which a universal is propagated back, the universal operands per
-    /// successor, the successor extensions and the process linkers.
+    /// repeated: implications waiting for a second operand, the universal
+    /// operands per successor, the successor extensions and the process
+    /// linkers.
+    ///
+    /// The links along which a universal is propagated back and the list of
+    /// universals to repeat per role stay as well: the class tests follow
+    /// both when they compare a tableau node with a saturated node
+    /// (`sat_reapply_descriptors`, `sat_node_role_backward_source_individuals`).
     ///
     /// Ids into the freed tables stay behind in the kept records. They are
     /// never followed: only saturation follows them, and
@@ -1230,8 +1235,6 @@ impl ProcessContext {
         }
         release!(
             imp_reapply_con_sat_descs,
-            backward_sat_prop_links,
-            backward_sat_prop_reapply_descs,
             sat_indi_node_all_concept_ext_datas,
             sat_linked_succ_indi_all_concept_ext_datas,
             sat_successor_all_concept_ext_datas,
@@ -11345,6 +11348,22 @@ impl Default for ProcessContext {
 
 #[cfg(test)]
 mod tests {
+    /// The class tests read the backward links and the universals to repeat
+    /// per role of a finished saturation; freeing them stopped the worker on
+    /// the first such read (index into an empty table).
+    #[test]
+    fn released_worktables_keep_what_class_tests_read() {
+        let mut ctx = ProcessContext::new();
+        let link = ctx.alloc_backward_sat_prop_link(Default::default());
+        let desc = ctx.alloc_backward_sat_prop_reapply_desc(Default::default());
+        ctx.release_saturation_worktables();
+        assert!(ctx.saturation_worktables_released());
+        assert_eq!(ctx.backward_sat_prop_link_count(), 1);
+        assert_eq!(ctx.backward_sat_prop_reapply_desc_count(), 1);
+        let _ = ctx.backward_sat_prop_link(link);
+        let _ = ctx.backward_sat_prop_reapply_desc(desc);
+    }
+
     use super::super::databox::ProcessingDataBox;
     use super::super::grounding_hash::{
         ConceptNominalSchemaGroundingData, ConceptNominalSchemaGroundingHash,
