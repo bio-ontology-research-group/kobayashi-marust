@@ -426,3 +426,42 @@ fn assertions_whose_value_matters_stay() {
         assert!(!run.stderr.contains("value-blind data properties"), "{axioms}: {}", run.stderr);
     }
 }
+
+/// The two rewrites happen before a route is chosen, so a forced route sees
+/// the same ontology as the automatic schedule: the hypertableau route is not
+/// stopped by the datatype as an opaque symbol, and whatever it answers is
+/// the answer of the automatic schedule.
+#[test]
+fn a_forced_route_sees_the_rewritten_source() {
+    let (_, body, expected, _) = cases().pop().unwrap();
+    for route in ["ht_bridge", "certified_nominals", "production_all"] {
+        for &(datatype, v1, v2) in TYPES {
+            let text = document(datatype, body, v1, v2);
+            let run = run_km(
+                &text,
+                &["--unknown-datatypes=free", "--route", route],
+                &[],
+                Duration::from_secs(60),
+            );
+            assert!(
+                !run.stderr.contains("is not in the exact atomic map"),
+                "{route} {datatype}: the datatype reached the gate as a symbol: {}",
+                run.stderr
+            );
+            match run.code {
+                Some(0) => assert_eq!(run.answer, Some(expected.clone()), "{route} {datatype}"),
+                Some(3) => {}
+                other => panic!("{route} {datatype}: exit {other:?}: {}", run.stderr),
+            }
+            // Without the flag the forced route rejects the input as well.
+            let strict = run_km(&text, &["--route", route], &[], Duration::from_secs(60));
+            assert_eq!(strict.code, Some(2), "{route} {datatype}: {}", strict.stderr);
+        }
+        let run = run_km(METADATA, &["--route", route], &[], Duration::from_secs(60));
+        match run.code {
+            Some(0) => assert_eq!(run.answer, Some(consistent(&[], &[("A", "C")])), "{route}: {}", run.stderr),
+            Some(3) => {}
+            other => panic!("{route}: exit {other:?}: {}", run.stderr),
+        }
+    }
+}

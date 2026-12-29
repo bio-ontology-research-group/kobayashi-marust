@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`km classify` without `--lenient` declined or did not end on ontologies
+  that `--lenient` answers in seconds** (issue #14). Two exact rewrites of the
+  input ran only under `--lenient`; `km classify` and `km explain` now apply
+  them in every mode. Neither changes an answer.
+  - A data property assertion whose value no axiom can see (for example
+    `skos:definition` texts stated on the IRIs of properties, as SULO has
+    them) is read as "has some value". Before, a few hundred such assertions
+    sent the ontology to the schedule for individuals, where the hypertableau
+    declined and the consequence-based engine ran alone: the SPHN slice with
+    500 probe classes declined after 70 s at 12 GB and now answers in about
+    5 s below 0.3 GB.
+  - With `--unknown-datatypes=free`, a datatype outside the OWL 2 map
+    (`xsd:gDay`, `xsd:date`, `xsd:duration`, a custom IRI, ...) in a position
+    where widening it only weakens the axiom is read as `rdfs:Literal`.
+    Before, the flag only stopped the rejection and the datatype stayed an
+    opaque name that the hypertableau does not take: SPHN with one
+    `DataPropertyRange(hasDay xsd:gDay)` gave no answer in 600 s and now
+    answers in under a second. Without the flag such a datatype is rejected
+    as not OWL 2 DL, as before.
+
 ## [2.1.4] - 2026-12-28
 
 Three defects of 2.1.3 are repaired; no new features. On the 158 and 43
