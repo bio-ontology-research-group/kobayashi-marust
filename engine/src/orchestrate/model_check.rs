@@ -576,8 +576,20 @@ pub(crate) fn check_interpretation(source: &Source, m: &Interpretation) -> Verdi
     if m.n == 0 {
         return Verdict::NotModel("the export has no elements (a model has a nonempty domain)".into());
     }
-    let mut ck = Checker::new(m, &source.reg);
-    for ax in &source.axioms {
+    check_axioms(&source.reg, source.axioms.iter(), m)
+}
+
+/// Check one interpretation against some axioms of a parsed source.
+pub(crate) fn check_axioms<'a>(
+    reg: &IriRegistry,
+    axioms: impl Iterator<Item = &'a Axiom>,
+    m: &Interpretation,
+) -> Verdict {
+    if m.n == 0 {
+        return Verdict::NotModel("the export has no elements (a model has a nonempty domain)".into());
+    }
+    let mut ck = Checker::new(m, reg);
+    for ax in axioms {
         match ck.axiom(ax) {
             Ok(None) => {}
             Ok(Some(at)) => {

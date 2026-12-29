@@ -32,6 +32,7 @@ pub mod input;
 pub mod mirror;
 pub mod model_export;
 pub mod model_check;
+pub(crate) mod finite_check;
 mod abox_quotient;
 mod positive_abox_quotient;
 mod symbolic_source;
