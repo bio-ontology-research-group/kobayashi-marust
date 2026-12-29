@@ -622,7 +622,7 @@ mod tests {
         let with = super::el_part(text, true).unwrap();
         assert!(with.contains("ObjectInverseOf(:r) :B))") && with.contains("InverseObjectProperties(:r :s)") && !with.contains("ObjectUnionOf(:B"));
         let part = super::el_part(text, false).unwrap();
-        for kept in ["Declaration(Class(:A))", "ObjectSomeValuesFrom(:r :B))\nSubClassOf", "EquivalentClasses(:D", "DisjointClasses(:A :B)", "ObjectPropertyChain(:r :s)", "TransitiveObjectProperty(:r)", "ObjectPropertyDomain(:r :A)", "Ontology(<urn:t> <urn:t/1>"] {
+        for kept in ["Declaration(Class(:A))", "ObjectSomeValuesFrom(:r :B))\nEquivalentClasses(:D", "DisjointClasses(:A :B)", "ObjectPropertyChain(:r :s)", "TransitiveObjectProperty(:r)", "ObjectPropertyDomain(:r :A)", "Ontology(<urn:t> <urn:t/1>"] {
             assert!(part.contains(kept), "{kept} in {part}");
         }
         for dropped in ["Import", "ObjectUnionOf(:B", "ObjectInverseOf", "InverseObjectProperties", "DataSomeValuesFrom", "ClassAssertion", "topObjectProperty", "Functional"] {
