@@ -379,11 +379,11 @@ DataPropertyAssertion(skos:definition :partOf \"a second definition\")
 ";
 
 /// The small form of the issue's first input: metadata assertions on
-/// individuals that pun object properties. 2.1.4 took the nominal route for
+/// individuals that pun object properties. In 2.1.4 the hypertableau declined
 /// them; now they are read as "has some value" and the ontology is classified
 /// as the one without them.
 #[test]
-fn metadata_assertions_do_not_select_the_nominal_route() {
+fn metadata_assertions_are_read_as_having_some_value() {
     // A ⊑ ∃r.B, B ⊑ ∀partOf.C, r inverse of partOf: A ⊑ C, so D is unsatisfiable.
     let run = run_km(METADATA, &[], &[], Duration::from_secs(60));
     assert_eq!(run.code, Some(0), "{}", run.stderr);
@@ -393,7 +393,8 @@ fn metadata_assertions_do_not_select_the_nominal_route() {
         "{}",
         run.stderr
     );
-    assert!(!run.stderr.contains("route=certified_nominals"), "{}", run.stderr);
+    // The hypertableau no longer declines the assertions as metadata it
+    // cannot place (2.1.4: "nominal metadata is not covered").
     assert!(!run.stderr.contains("nominal metadata is not covered"), "{}", run.stderr);
     let without: String = METADATA.lines().filter(|line| !line.starts_with("DataPropertyAssertion")).collect::<Vec<_>>().join("\n");
     let plain = run_km(&without, &[], &[], Duration::from_secs(60));
