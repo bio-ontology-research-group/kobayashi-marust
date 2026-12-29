@@ -187,3 +187,45 @@ Claim: a model M of the output gives a model M' of the input with the same unfli
   Flipped body, head false: contrapositive and (2). D clauses: by definition (b). Existential with a flipped filler: (1). Clauses without flipped atoms: unchanged.
   Number restrictions, disjunctions and Self clauses with a flipped atom make the converter leave the seed alone (one head, one existential, concept heads only).
 
+
+## 8. The independent check of every model (`export.rs`, `orchestrate/finite_check.rs`); replaces the trust of 6.2
+Review r2 found that the test of 6.2 trusted the run it tested (labels only grow, closure from the work queue, role axioms enforced when an edge is made, unchanged
+contexts skipped, the witness cache, reuse of contexts), and defect D3 was of that kind. Since release 2.1.5 the test of 6.2 only selects CANDIDATES. A class is reported
+as satisfiable, and its element's classes as the upper bound of its superclasses, only after this:
+ 1. `export.rs` writes a finite structure: elements (one per context reached from the candidate classes and per successor slot), for each element the NAMED classes of
+    its label, for each successor edge the role of its existential (a role the source does not name, such as the one made for an asserted edge, is written as the
+    source roles directly above it), a loop for each Self atom, and the element of each individual.
+ 2. `finite_check::check` reads the SOURCE (the ontology text the method was handed, parsed again by the worker; not the clauses, not the role automata of the
+    frontend) and evaluates every axiom on the structure. Its interpretation: classes as labelled; roles = the least relations that contain the written edges and
+    satisfy the Horn role axioms (sub-roles, inverses, symmetry, transitivity, chains, reflexivity). Non-simple roles are read through automata the check builds
+    itself from the role axioms. Number restrictions, Self, and disjoint / irreflexive / asymmetric / functional roles are evaluated on simple roles; elsewhere the check declines.
+ 3. If an axiom fails at some elements, every candidate that reaches such an element is dropped and the rest is written and checked again. (First the structure is
+    written again in three layers, successors of layer k in layer k+1 mod 3: the folded structure has loops and 2-cycles the tree model does not have.)
+ 4. Reported for a class C: the named classes at its element e in the accepted structure, and only if C itself is among them.
+Claim: what is reported is true if the check is right. The accepted structure I is a model of the source, e is in C^I, so C is satisfiable; a named D not at e has
+e in C^I \ D^I, so C is not below D. No property of the construction is used: a wrong label, edge, closure, witness or automaton can make the check fail (the class
+goes to the ordinary route) but cannot make a wrong structure pass.
+Individuals: the worker's clauses have fresh classes for individuals (section 6), the source it checks against has the assertions. If the candidates of one run
+contain the classes of all individuals, the individuals are placed (root individuals at the element of their class, others at the successor made for the asserted
+edge) and the check includes every assertion. Otherwise the assertions are left out, and the final answer is given only if SOME run verified a structure with all
+individuals placed: the disjoint union of a model M1 of the whole source and a model M2 of the source without assertions is a model of the whole source (no
+nominals, no universal role, no rules: every class expression and role axiom is evaluated inside one part; the individuals stay in M1), and it keeps e of M2 outside D.
+What is still trusted for a NEGATIVE answer (C satisfiable, C not below D):
+ (t1) the parser of the source (shared with every route of KM) and `finite_check` (about 900 lines; cross-checked against `model_check` on written-out relations by
+      unit tests and, with `KM_HC_CHECK=both`, on every structure of up to 3,000 elements in the test families);
+ (t2) the rewrites KM applies to the user's file before any route sees it (lenient rewrites when asked for, removal of idle DL-safe rules, closed enumerations as
+      assertions): the structure is a model of the rewritten source;
+ (t3) for sources with individuals, the disjoint-union argument above.
+Not trusted any more: clausification, the role automata of the frontend, sections 1, 3-5 and 7 as far as they are used for models, and all of 6.2/6.3c-e and 3b.
+
+## 9. Positive answers (C below D, C unsatisfiable)
+A reported subsumption is a fact of the lower bound: D is in the label of the context (C, {}) at the Horn fixpoint, or was added by a case distinction (6.3) or by
+counting (6.3b); C unsatisfiable is the atom false there. Each step is sound by an argument in this file: clauses are consequences of the source (frontend, shared with
+the ordinary route); simplification keeps consequences on named classes (1); context labels are consequences (2, soundness); skipping a witness only removes rule
+applications (3); one automaton per consumer (4); Self instances (5); case distinctions and counting (6.3, 6.3b); renaming adds only consequences (7, "Sound").
+These are NOT replayed by an independent checker: a positive answer has no small certificate here. What limits a mistake on this side: the answer is given only if
+the lower bound equals the upper bound, and the upper bound is now verified (section 8). A fact wrongly proved for C (D in the label although C is not below D)
+therefore needs every verified model's element of C to carry D as well, and a class wrongly proved unsatisfiable never gets a model; both are possible in
+principle, so positives rest on the written arguments plus tests: the comparison of whole answers with the ordinary route, the hypertableau route and Konclude on
+the generated families, and for large ontologies a random sample of reported subsumptions and all reported unsatisfiable classes re-decided by another reasoner
+(`REPORT` of branch agent-x3b: script `sample_check.py`).
