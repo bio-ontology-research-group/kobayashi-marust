@@ -2035,6 +2035,53 @@ mod tests {
     }
 
     #[test]
+    fn asked_elements_only_still_refuses_every_violation() {
+        // A path 0 -> 1 -> .. -> 99 of e-edges, e below the transitive r. For 200 classes Ci at one
+        // element each: Ai below `some r Ci`, and Di = G and `some r Ci` and `some r T` (T at 99, G at the even elements).
+        // The structure is a model; each single change below is one violation of one axiom at one element.
+        let mut ont = String::from("TransitiveObjectProperty(<urn:r>)\nSubObjectPropertyOf(<urn:e> <urn:r>)\n");
+        let mut s = Structure { n: 100, roles: vec!["urn:e".into()], ..Structure::default() };
+        s.edges = (0..99).map(|x| (0, x, x + 1)).collect();
+        s.classes.extend(["urn:G".to_string(), "urn:T".to_string()]);
+        s.members.extend([(0..100).filter(|x| x % 2 == 0).collect::<Vec<u32>>(), vec![99]]);
+        for i in 0..200u32 {
+            ont += &format!("SubClassOf(<urn:A{i}> ObjectSomeValuesFrom(<urn:r> <urn:C{i}>))\n");
+            ont += &format!(
+                "EquivalentClasses(<urn:D{i}> ObjectIntersectionOf(<urn:G> ObjectSomeValuesFrom(<urn:r> <urn:C{i}>) ObjectSomeValuesFrom(<urn:r> <urn:T>)))\n"
+            );
+            let at = 1 + (i * 37) % 99;
+            s.classes.extend([format!("urn:C{i}"), format!("urn:A{i}"), format!("urn:D{i}")]);
+            s.members.extend([vec![at], (0..at).filter(|x| x % 3 == 0).collect(), (0..at).filter(|x| x % 2 == 0).collect()]);
+        }
+        assert_eq!(both(&ont, &s), Some(true));
+        let class = |i: usize, kind: usize| 2 + 3 * i + kind;
+        let at = |i: usize| 1 + (i as u32 * 37) % 99;
+        for i in [0usize, 5, 63, 64, 70, 128, 199] {
+            let (a, d) = (class(i, 1), class(i, 2));
+            // An element of Ai at or behind Ci; an element of Di outside G; one behind Ci; an element of G before Ci that is not in Di.
+            let mut changes: Vec<(usize, u32, bool)> = vec![(a, at(i), true), (d, at(i) | 1, true)];
+            if at(i) + 2 < 100 {
+                changes.push((d, (at(i) + 2) & !1, true));
+            }
+            changes.extend(s.members[d].first().map(|x| (d, *x, false)));
+            for (class, x, add) in changes {
+                let mut wrong = s.clone();
+                let members = &mut wrong.members[class];
+                match (members.iter().position(|y| *y == x), add) {
+                    (None, true) => members.push(x),
+                    (Some(p), false) => drop(members.remove(p)),
+                    _ => continue,
+                }
+                assert_eq!(both(&ont, &wrong), Some(false), "class {} element {x} add {add}", wrong.classes[class]);
+            }
+        }
+        // T taken away: every Di with an element fails.
+        let mut wrong = s.clone();
+        wrong.members[1].clear();
+        assert_eq!(both(&ont, &wrong), Some(false));
+    }
+
+    #[test]
     fn definitions_checked_from_the_genus() {
         // A = G and some r.C (r transitive): G at 0..=3, C at 2, edges 0 -> 1 -> 2 and 4 -> 2.
         let ont = "TransitiveObjectProperty(<urn:r>)\n\
