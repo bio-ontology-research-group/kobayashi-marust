@@ -101,6 +101,7 @@ pub(super) fn handoff_precheck() -> Result<(), String> {
 
 fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> {
     let text = |e: &dyn std::fmt::Display| e.to_string();
+    let started = std::time::Instant::now();
     let source = std::fs::read_to_string(ont).map_err(|e| text(&e))?;
     let (rewritten, fresh, individuals) = individuals_to_classes(&source)?;
     drop(source);
@@ -172,11 +173,181 @@ fn classify(cfg: &Config, ont: &Path) -> Result<ClassificationEvidence, String> 
     if count != fresh.len() || bad > 0 {
         return Err(format!("{bad} of {count} individuals without a model ({} expected)", fresh.len()));
     }
+    confirm_by_part(cfg, ont, &subsumptions, &iri, started)?;
     let out = EngineOut { subsumptions, ..EngineOut::default() };
     let mut evidence =
         super::map_engine_out_to_evidence(out, &meta, false, true, false).map_err(|e| text(&e))?;
     super::strip_fresh_classes(&mut evidence.classification, |n| fresh.contains(n));
     Ok(evidence)
+}
+
+/// A second derivation of most positive answers (docs/HORN-CONTEXTS.md section 9).
+///
+/// The EL part of the source ([`el_part`]) is classified by the ordinary route
+/// of KM, in a process of its own that knows nothing of the method. What
+/// follows from a part of the axioms follows from all of them, so every row of
+/// that answer is true for the source. `Err` (no answer from the method) if
+/// the answer of the method lacks one of them, or if the part is inconsistent.
+/// The rows of the method that the part also gives are counted for the timing
+/// line: these rest on two derivations that share only the parser.
+///
+/// The second run may take a twentieth of the time the method took, and at
+/// least 30 s; if that is not enough the answer of the method stands as it is.
+/// `KM_HC_CONFIRM=0` leaves the step out.
+fn confirm_by_part(
+    cfg: &Config,
+    ont: &Path,
+    rows: &BTreeMap<String, Vec<String>>,
+    iri: &dyn Fn(&String) -> String,
+    started: std::time::Instant,
+) -> Result<(), String> {
+    if std::env::var("KM_HC_CONFIRM").is_ok_and(|v| v == "0") {
+        return Ok(());
+    }
+    let text = |e: &dyn std::fmt::Display| e.to_string();
+    let begin = std::time::Instant::now();
+    let allowed = (started.elapsed() / 20).max(std::time::Duration::from_secs(30));
+    let source = std::fs::read_to_string(ont).map_err(|e| text(&e))?;
+    let Ok(part) = el_part(&source) else {
+        timing_mark("horn contexts: no second derivation (the source could not be cut)");
+        return Ok(());
+    };
+    drop(source);
+    let (file, answer) = (TempPath::new("-horn-contexts.part.ofn"), TempPath::new("-horn-contexts.part.lines"));
+    std::fs::write(file.path(), part).map_err(|e| text(&e))?;
+    let mut command = Command::new(cfg.horn_contexts_cmd().0);
+    command.args(["classify", "--lines", "--iris", "full"]).arg(file.path());
+    command.env("KM_HORN_CONTEXTS", "0");
+    for key in ["KM_JSON_GRAPH_EDGES", "KM_TIMING", "KM_LARGE", super::handoff::REQUEST_ENV, super::handoff::STAGE_ENV] {
+        command.env_remove(key);
+    }
+    command.stdin(Stdio::null()).stderr(Stdio::null());
+    command.stdout(std::fs::File::create(answer.path()).map_err(|e| text(&e))?);
+    let Ok(mut child) = command.spawn() else {
+        timing_mark("horn contexts: no second derivation (not started)");
+        return Ok(());
+    };
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if begin.elapsed() < allowed => std::thread::sleep(std::time::Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    if !status.is_some_and(|s| s.success()) {
+        timing_mark(&format!(
+            "horn contexts: no second derivation (the EL part was not classified within {:.0} s)",
+            allowed.as_secs_f64()
+        ));
+        return Ok(());
+    }
+    let said = std::fs::read_to_string(answer.path()).map_err(|e| text(&e))?;
+    // The rows of the method by full IRI.
+    let mut ids: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    fn id(name: String, ids: &mut std::collections::HashMap<String, u32>) -> u32 {
+        let next = ids.len() as u32;
+        *ids.entry(name).or_insert(next)
+    }
+    let mut pairs: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
+    let mut nothing: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let mut known: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    for (class, supers) in rows {
+        let c = id(iri(class), &mut ids);
+        known.insert(c);
+        if supers.iter().any(|x| x == NOTHING) {
+            nothing.insert(c);
+            continue;
+        }
+        for sup in supers {
+            let d = id(iri(sup), &mut ids);
+            pairs.insert((c, d));
+        }
+    }
+    let total = pairs.iter().filter(|(c, d)| c != d).count();
+    let (mut confirmed, mut seen) = (0usize, 0usize);
+    const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    for line in said.lines() {
+        let mut fields = line.split('\t');
+        match (fields.next(), fields.next(), fields.next()) {
+            (Some("CONSISTENT 0"), ..) => return Err("the EL part of the source is inconsistent".into()),
+            (Some("SUB"), Some(a), Some(b)) if a != b && b != THING => {
+                seen += 1;
+                let (c, d) = (id(a.to_string(), &mut ids), id(b.to_string(), &mut ids));
+                if !known.contains(&c) || nothing.contains(&c) {
+                    continue;
+                }
+                if !pairs.contains(&(c, d)) {
+                    return Err(format!("the EL part of the source entails {a} below {b}; the answer lacks it"));
+                }
+                confirmed += 1;
+            }
+            (Some("UNSAT"), Some(a), _) => {
+                let c = id(a.to_string(), &mut ids);
+                if known.contains(&c) && !nothing.contains(&c) {
+                    return Err(format!("the EL part of the source makes {a} unsatisfiable; the answer does not"));
+                }
+            }
+            _ => {}
+        }
+    }
+    timing_mark(&format!(
+        "horn contexts: second derivation from the EL part: {confirmed} of {total} subsumptions of the answer follow from it \
+         ({seen} rows of the part, none missing in the answer), {} unsatisfiable classes not covered, {:.1} s",
+        nothing.len(),
+        begin.elapsed().as_secs_f64()
+    ));
+    Ok(())
+}
+
+/// The axioms of `text` built only from class names, intersections and
+/// existential restrictions, in `SubClassOf`, `EquivalentClasses` and
+/// `DisjointClasses`; sub-properties (with chains), equivalent and transitive
+/// properties, domains and ranges; and every declaration. Any subset of the
+/// axioms would do for [`confirm_by_part`]; this one KM classifies fast.
+fn el_part(text: &str) -> Result<String, String> {
+    let mut p = Parser::new(text);
+    let at = |t: Option<&str>| t.map_or(text.len(), |t| t.as_ptr() as usize - text.as_ptr() as usize);
+    while p.peek() == Some("Prefix") {
+        p.skip_node()?;
+    }
+    if (p.next_tok(), p.next_tok()) != (Some("Ontology"), Some("(")) {
+        return Err("not a functional-syntax ontology".into());
+    }
+    let mut out = String::with_capacity(text.len() / 4);
+    // An ontology IRI and a version IRI may come first.
+    let mut copied = 0;
+    while p.peek().is_some_and(|t| t.starts_with('<')) {
+        p.next_tok();
+    }
+    out.push_str(&text[copied..at(p.peek())]);
+    while let Some(head) = p.peek().filter(|t| *t != ")") {
+        let start = at(Some(head));
+        p.skip_node()?;
+        copied = at(p.peek());
+        let axiom = &text[start..copied];
+        let keep = matches!(
+            head,
+            "Declaration" | "SubClassOf" | "EquivalentClasses" | "DisjointClasses" | "SubObjectPropertyOf"
+                | "EquivalentObjectProperties" | "TransitiveObjectProperty" | "ObjectPropertyDomain" | "ObjectPropertyRange"
+        ) && !tokens(axiom).any(|t| {
+            let t = t.trim_start_matches('<').trim_end_matches('>');
+            ["topObjectProperty", "bottomObjectProperty"].iter().any(|p| t.ends_with(p))
+                || (t.starts_with("Object") && !matches!(t, "ObjectIntersectionOf" | "ObjectSomeValuesFrom" | "ObjectPropertyChain" | "ObjectProperty" | "ObjectPropertyDomain" | "ObjectPropertyRange"))
+                || (t.starts_with("Data") && t.bytes().all(|b| b.is_ascii_alphabetic()) && !matches!(t, "DataProperty" | "Datatype"))
+        });
+        if keep {
+            out.push_str(axiom);
+        }
+    }
+    if p.next_tok() != Some(")") || p.peek().is_some() {
+        return Err("text after the ontology".into());
+    }
+    out.push_str("\n)\n");
+    Ok(out)
 }
 
 /// A worker with none of the caller's `KM_*` settings.
@@ -424,6 +595,28 @@ mod tests {
         assert!(out.contains("SubClassOf(<urn:km:horn-contexts:individual:0> ObjectSomeValuesFrom(:r :A))"));
         assert!(out.contains("SubClassOf(<urn:km:horn-contexts:individual:0> :B)"));
         assert!(out.contains("SubClassOf(<urn:km:horn-contexts:individual:1> :A)"));
+    }
+
+    #[test]
+    fn the_el_part_keeps_only_what_it_names() {
+        let text = "Prefix(:=<urn:t:>)\nOntology(<urn:t> <urn:t/1>\nImport(<urn:x>)\nDeclaration(Class(:A))\n\
+            SubClassOf(Annotation(:n \"ObjectUnionOf( x\") :A ObjectSomeValuesFrom(:r :B))\n\
+            SubClassOf(:A ObjectUnionOf(:B :C))\nSubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))\n\
+            EquivalentClasses(:D ObjectIntersectionOf(:A ObjectSomeValuesFrom(:r :B)))\nDisjointClasses(:A :B)\n\
+            SubObjectPropertyOf(ObjectPropertyChain(:r :s) :r)\nTransitiveObjectProperty(:r)\nInverseObjectProperties(:r :s)\n\
+            SubClassOf(:A DataSomeValuesFrom(:d xsd:int))\nClassAssertion(:A :a)\nObjectPropertyDomain(:r :A)\n\
+            SubObjectPropertyOf(:r owl:topObjectProperty)\nFunctionalObjectProperty(:r)\n)";
+        let part = super::el_part(text).unwrap();
+        for kept in ["Declaration(Class(:A))", "ObjectSomeValuesFrom(:r :B))\nSubClassOf", "EquivalentClasses(:D", "DisjointClasses(:A :B)", "ObjectPropertyChain(:r :s)", "TransitiveObjectProperty(:r)", "ObjectPropertyDomain(:r :A)", "Ontology(<urn:t> <urn:t/1>"] {
+            assert!(part.contains(kept), "{kept} in {part}");
+        }
+        for dropped in ["Import", "ObjectUnionOf(:B", "ObjectInverseOf", "InverseObjectProperties", "DataSomeValuesFrom", "ClassAssertion", "topObjectProperty", "Functional"] {
+            assert!(!part.contains(dropped), "{dropped} in {part}");
+        }
+        let mut p = crate::frontend::sexpr::Parser::new(&part);
+        p.skip_node().unwrap();
+        p.skip_node().unwrap();
+        assert!(p.peek().is_none());
     }
 
     #[test]
