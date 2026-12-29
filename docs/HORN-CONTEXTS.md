@@ -1,6 +1,7 @@
 # Horn contexts: soundness and completeness
 
-This is the argument for `engine/src/horn_contexts` (opt-in, `KM_HORN_CONTEXTS=1`). It is a written proof, not a Lean one. Nothing is published unless the
+This is the argument for `engine/src/horn_contexts`. Since release 2.1.5 the default route starts it by itself for an input its default settings cannot do
+(`orchestrate/handoff.rs`, docs/LARGE-ONTOLOGIES.md); `KM_HORN_CONTEXTS=1` tries it first on every input, `KM_HORN_CONTEXTS=0` never uses it. It is a written proof, not a Lean one. Nothing is published unless the
 proved rows (lower bound) and the rows in the checked models (upper bound) are the same for every class; otherwise KM takes its ordinary route.
 Steps that only choose what to try next (order of alternatives, look-ahead, names to avoid, sharing order) are not argued: their result is checked.
 
@@ -225,12 +226,32 @@ What is still trusted for a NEGATIVE answer (C satisfiable, C not below D):
  (t3) for sources with individuals, the disjoint-union argument above.
 Not trusted any more: clausification, the role automata of the frontend, sections 1, 3-5 and 7 as far as they are used for models, and all of 6.2/6.3c-e and 3b.
 
+### 8a. Two ways the check saves work, and why they change no verdict (`finite_check.rs::targeted`, `region`)
+Both concern conjuncts `some r.F` with r not simple (a transitive role, a chain), which the check decides by a search through structure x automaton.
+ 1. Asked elements only. For `A < .. and some r.F and ..` (A a class name) the axiom fails for that conjunct exactly at the elements of A that are not in
+    `some r.F`; for `A = N1 and .. and some r1.F1 and ..` (Ni class names) exactly at the elements of A outside some Ni or some `some rj.Fj`, and at the elements of
+    all Ni outside A that are in every `some rj.Fj`. This is the definition of the two axioms written out, so only those elements are ASKED whether they are in
+    `some r.F`; the list of all elements of `some r.F` is no longer written. The search that answers is the one used before, with the same automaton.
+ 2. Region. Before a search the pairs (state, element) are marked that a run of the automaton can be in when it starts at an asked element; the search, which
+    runs backwards from the elements of F, ignores unmarked pairs. A bit that the full search gives to (start state, asked element) is passed along a chain of
+    pairs each of which is reachable forwards from that asked element, so all of them are marked and the bit still arrives; no new bit can arise from taking
+    fewer steps.
+Tests: `KM_HC_CHECK_MODE=plain` is the check as it was (no shortcut), `noregion` only the first. The unit tests of `finite_check.rs` run every structure (among
+them 4,000 random ones, and hand-made ones that violate a single axiom at a single element) in all five combinations and require the SAME set of failing
+elements, and the same verdict as the plain check with written-out relations. `km finite-check` runs the check alone on a written structure.
+
 ## 9. Positive answers (C below D, C unsatisfiable)
 A reported subsumption is a fact of the lower bound: D is in the label of the context (C, {}) at the Horn fixpoint, or was added by a case distinction (6.3) or by
 counting (6.3b); C unsatisfiable is the atom false there. Each step is sound by an argument in this file: clauses are consequences of the source (frontend, shared with
 the ordinary route); simplification keeps consequences on named classes (1); context labels are consequences (2, soundness); skipping a witness only removes rule
 applications (3); one automaton per consumer (4); Self instances (5); case distinctions and counting (6.3, 6.3b); renaming adds only consequences (7, "Sound").
-These are NOT replayed by an independent checker: a positive answer has no small certificate here. What limits a mistake on this side: the answer is given only if
+These are NOT replayed by an independent checker: a positive answer has no small certificate here.
+What is done instead since 2.1.5 (`orchestrate/horn_contexts.rs::confirm_by_part`): when the method has its answer, the ordinary route of KM classifies the EL
+part of the source (axioms built from class names, intersections and existential restrictions; sub-properties with chains, transitivity, domains, ranges) in a
+process of its own. What follows from part of the axioms follows from all, so (i) a row of that answer missing in the method's answer REJECTS the method's
+answer (the input goes to the ordinary route), and (ii) every subsumption of the method that the part also gives rests on two derivations that share the parser
+only. Measured on Uberon: the part is classified in 13 s, and 326,381 of the 327,750 direct subsumptions (99.58 %) follow from it; none of the 495 unsatisfiable
+classes does (they need inverse properties), and 1,369 subsumptions do not. For those nothing is replayed. What limits a mistake on this side: the answer is given only if
 the lower bound equals the upper bound, and the upper bound is now verified (section 8). A fact wrongly proved for C (D in the label although C is not below D)
 therefore needs every verified model's element of C to carry D as well, and a class wrongly proved unsatisfiable never gets a model; both are possible in
 principle, so positives rest on the written arguments plus tests: the comparison of whole answers with the ordinary route, the hypertableau route and Konclude on
