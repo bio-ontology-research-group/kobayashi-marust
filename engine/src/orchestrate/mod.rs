@@ -3685,6 +3685,44 @@ fn classify_with_evidence_inner(
             && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
             && !skip_idle_rewrites
         {
+            // The `classify` and `explain` commands without `--lenient`
+            // (issue #14). Two exact rewrites of the class taxonomy that the
+            // tolerant mode applies in its step 6b ran only there, so the same
+            // ontology took another route, or none, without the flag:
+            // * data property assertions whose value cannot matter
+            //   (`idle_data_properties::value_blind`) kept an ontology whose
+            //   only assertions are such metadata on the nominal routes;
+            // * under `--unknown-datatypes=free`, a datatype outside the
+            //   OWL 2 datatype map in positions where a larger datatype
+            //   weakens the axiom is `rdfs:Literal` (`free_datatypes`), and
+            //   was left as a symbol no tableau gate admits.
+            // Both keep consistency, unsatisfiable classes and subsumptions
+            // (proofs at the two functions). The extended modes (`--realize`,
+            // `--values`, ...) do not ask for the full repair and keep every
+            // assertion. `KM_NO_STRICT_SOURCE_REWRITES` restores 2.1.4.
+            if crate::frontend::conformance::tolerate::full_repair()
+                && !crate::frontend::lenient::enabled()
+                && std::env::var_os("KM_NO_STRICT_SOURCE_REWRITES").is_none()
+            {
+                if let Some(rewritten_src) =
+                    crate::frontend::idle_data_properties::value_blind(&source)
+                {
+                    source = rewritten_src;
+                    source_rewritten = true;
+                    timing_mark("value-blind data property assertions read as having some value");
+                }
+                if crate::frontend::conformance::unknown_datatypes_free() {
+                    let mut free_notes = Vec::new();
+                    if let Some(rewritten_src) =
+                        crate::frontend::free_datatypes::encode(&source, &mut free_notes)
+                    {
+                        source = rewritten_src;
+                        source_rewritten = true;
+                        crate::frontend::lenient::record_published_notes(free_notes);
+                        timing_mark("datatypes outside OWL 2 read as free");
+                    }
+                }
+            }
             if let Some(rewritten_src) =
                 crate::frontend::idle_data_properties::encode_vacuous(&source)
             {

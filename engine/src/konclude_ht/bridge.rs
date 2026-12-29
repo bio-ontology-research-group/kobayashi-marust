@@ -23215,6 +23215,16 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         note_bridge_defer("input: nominal metadata is not covered by the native source path");
         if std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
             eprintln!("BRIDGE-INPUT-DEFER: nominal metadata is not covered by the native source path");
+            let meta = &tin.nominal_abox;
+            eprintln!(
+                "BRIDGE-INPUT-DEFER: source_mode={source_mode} (trigger_absorb={trigger_absorb} complete_source_axioms={}) \
+                 certificate complete={} individuals={} legacy nominals={} unsupported={:?}",
+                tin.has_complete_source_axioms(),
+                meta.complete,
+                meta.individuals.len(),
+                tin.nominals.len(),
+                meta.unsupported.iter().take(6).collect::<Vec<_>>(),
+            );
         }
         return None;
     }
