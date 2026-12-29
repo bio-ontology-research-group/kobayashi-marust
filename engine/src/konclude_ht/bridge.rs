@@ -25442,6 +25442,10 @@ fn bridged_classify_opts_with_trigger_absorption_inner_once(
             } else {
                 disjunct_choice_prepass = bounds;
             }
+        } else if super::saturation::large_restart_after_main_saturation(true) {
+            // This pass is a main saturation too: it stopped at the memory
+            // ceiling, and the pass below would stop there again.
+            return None;
         }
     }
     if (use_saturation || precomputed_saturation_outcome.is_some()) && !saturation_aborted {

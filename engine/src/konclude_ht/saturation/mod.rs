@@ -142,7 +142,9 @@ pub(crate) fn compute_large_decision(
         return LargeDecision::Restart;
     }
     // Smallest usable memory whose 56 % share is `num/den` times the ceiling.
-    let need_kib = (u128::from(limit_kib) * u128::from(num) * 100).div_ceil(u128::from(den) * 56);
+    // On a machine of that size the default ceiling is the full 38 GiB.
+    let ceiling_kib = limit_kib.max(DEFAULT_SATURATION_RSS_CAP_KIB);
+    let need_kib = (u128::from(ceiling_kib) * u128::from(num) * 100).div_ceil(u128::from(den) * 56);
     LargeDecision::NoRoom { need_gib: need_kib.div_ceil(1 << 20) as u64, have_gib }
 }
 
@@ -222,7 +224,10 @@ pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
             static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
             if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 tell_user(&format!(
-                    "this ontology needs the settings for large ontologies, and they need about {need_gib} GiB of memory;                      this machine or job has {have_gib} GiB. The first phase stopped at its memory ceiling of {:.1} GiB.                      Continuing with the default settings, which may not finish (docs/LARGE-ONTOLOGIES.md)",
+                    "this ontology is too large for the first phase of the classification on this machine: it stopped at its \
+                     memory ceiling of {:.1} GiB. With about {need_gib} GiB of memory or more KM classifies such an ontology much \
+                     faster; this machine or job has {have_gib} GiB. Continuing without the result of that phase, which may \
+                     take many times longer or not finish (docs/LARGE-ONTOLOGIES.md)",
                     gib(limit_kib)
                 ));
             }
@@ -232,7 +237,7 @@ pub(crate) fn large_restart_after_main_saturation(stopped: bool) -> bool {
             static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
             if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 tell_user(&format!(
-                    "not enough memory: with the settings for large ontologies the first phase needs more than {:.1} GiB,                      that is a machine or job with more than {:.0} GiB; this one has {have_gib} GiB.                      Continuing without the result of that phase, which may take many times longer or not finish                      (docs/LARGE-ONTOLOGIES.md)",
+                    "not enough memory: with the settings for large ontologies the first phase needs more than {:.1} GiB, that is a machine or job with more than {:.0} GiB; this one has {have_gib} GiB. Continuing without the result of that phase, which may take many times longer or not finish (docs/LARGE-ONTOLOGIES.md)",
                     gib(limit_kib),
                     (gib(limit_kib) / 0.56).ceil()
                 ));
@@ -375,8 +380,8 @@ mod rss_limit_tests {
         let cap = DEFAULT_SATURATION_RSS_CAP_KIB;
         let default_limit = |usable: u64| compute_saturation_rss_limit_kib(None, Some(usable)).unwrap();
         // The benchmark sizes: nothing changes.
-        assert_eq!(decide(default_limit(20 * gib), Some(20 * gib), None, false, false), NoRoom { need_gib: 30, have_gib: 20 });
-        assert_eq!(decide(default_limit(64 * gib), Some(64 * gib), None, false, false), NoRoom { need_gib: 96, have_gib: 64 });
+        assert_eq!(decide(default_limit(20 * gib), Some(20 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 20 });
+        assert_eq!(decide(default_limit(64 * gib), Some(64 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 64 });
         assert_eq!(decide(cap, Some(70 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 70 });
         assert_eq!(decide(cap, Some(96 * gib), None, false, false), NoRoom { need_gib: 102, have_gib: 96 });
         // Enough memory: a new start.
