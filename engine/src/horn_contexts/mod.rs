@@ -66,7 +66,7 @@ fn classify(
     classes: &[String],
     limits: Limits,
 ) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
-    classify_with(clauses, classes, &[], limits, None)
+    classify_with(clauses, classes, limits, None)
 }
 
 /// The source the answer is checked against: every structure from which a
@@ -79,15 +79,14 @@ pub(crate) struct Checked<'a> {
     pub individuals: &'a export::IndividualSpec,
 }
 
-/// Superclasses of every class; with the frontend's role records (see `clauses::prepare_with`).
+/// Superclasses of every class.
 fn classify_with(
     clauses: &[JClause],
     classes: &[String],
-    rbox: &[Vec<String>],
     limits: Limits,
     checked: Option<Checked>,
 ) -> Result<BTreeMap<String, Vec<String>>, Refusal> {
-    let program = clauses::prepare_with(clauses, classes, rbox)?;
+    let program = clauses::prepare(clauses, classes)?;
     timing(|| format!("{} clauses prepared, {} atoms", clauses.len(), program.atoms));
     let check = match &checked {
         None => None,
@@ -105,8 +104,6 @@ fn classify_with(
 #[derive(serde::Deserialize)]
 struct Input {
     clauses: Vec<JClause>,
-    #[serde(default)]
-    rbox: Vec<Vec<String>>,
 }
 
 /// What the caller says about the source besides its clauses.
@@ -140,7 +137,7 @@ pub fn worker(args: &[String]) -> Result<(), Refusal> {
             .map_err(|why| format!("no check of models: {why}"))?;
         timing(|| format!("source read for the check: {} axioms", source.axioms.len()));
         let checked = Checked { source: &source, iri: &about.iri, individuals: &about.individuals };
-        classify_with(&input.clauses, &classes, &input.rbox, limits, Some(checked))
+        classify_with(&input.clauses, &classes, limits, Some(checked))
     })??;
     let out = std::io::BufWriter::new(std::io::stdout().lock());
     serde_json::to_writer(out, &rows).map_err(|e| text(&e))
