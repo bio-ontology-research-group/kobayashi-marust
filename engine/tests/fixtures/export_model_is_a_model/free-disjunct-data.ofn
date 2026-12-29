@@ -1,0 +1,12 @@
+Prefix(:=<http://x.org/f#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://x.org/f>
+Declaration(Class(:A))
+Declaration(Class(:D))
+Declaration(Class(:E))
+Declaration(ObjectProperty(:r))
+SubClassOf(:A ObjectUnionOf(:D :E))
+Declaration(DataProperty(:p))
+SubClassOf(:A DataSomeValuesFrom(:p xsd:integer))
+)
