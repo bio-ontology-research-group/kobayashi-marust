@@ -223,10 +223,13 @@ fn confirm_by_part(
     std::fs::write(file.path(), part).map_err(|e| text(&e))?;
     let mut command = Command::new(cfg.horn_contexts_cmd().0);
     command.args(["classify", "--lines", "--iris", "full"]).arg(file.path());
-    command.env("KM_HORN_CONTEXTS", "0");
-    for key in ["KM_JSON_GRAPH_EDGES", "KM_TIMING", "KM_LARGE", super::handoff::REQUEST_ENV, super::handoff::STAGE_ENV] {
-        command.env_remove(key);
+    // None of this process's settings: the second run is the ordinary route as released.
+    for (key, _) in std::env::vars_os() {
+        if key.to_str().is_some_and(|k| k.starts_with("KM_") && k != "KM_THREADS") {
+            command.env_remove(key);
+        }
     }
+    command.env("KM_HORN_CONTEXTS", "0");
     command.stdin(Stdio::null()).stderr(Stdio::null());
     command.stdout(std::fs::File::create(answer.path()).map_err(|e| text(&e))?);
     let Ok(mut child) = command.spawn() else {
@@ -255,6 +258,7 @@ fn confirm_by_part(
     // The rows of the method by full IRI.
     let mut ids: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     fn id(name: String, ids: &mut std::collections::HashMap<String, u32>) -> u32 {
+        let name = name.strip_prefix('<').and_then(|n| n.strip_suffix('>')).map_or(name.clone(), str::to_string);
         let next = ids.len() as u32;
         *ids.entry(name).or_insert(next)
     }
@@ -273,14 +277,15 @@ fn confirm_by_part(
             pairs.insert((c, d));
         }
     }
-    let total = pairs.iter().filter(|(c, d)| c != d).count();
-    let (mut confirmed, mut seen, mut empty) = (0usize, 0usize, 0usize);
     const THING: &str = "http://www.w3.org/2002/07/owl#Thing";
+    let thing = id(THING.to_string(), &mut ids);
+    let total = pairs.iter().filter(|(c, d)| c != d && *d != thing).count();
+    let (mut confirmed, mut seen, mut empty) = (0usize, 0usize, 0usize);
     for line in said.lines() {
         let mut fields = line.split('\t');
         match (fields.next(), fields.next(), fields.next()) {
             (Some("CONSISTENT 0"), ..) => return Err("the EL part of the source is inconsistent".into()),
-            (Some("SUB"), Some(a), Some(b)) if a != b && b != THING => {
+            (Some("SUB"), Some(a), Some(b)) if a != b && b.trim_matches(|c| c == '<' || c == '>') != THING => {
                 seen += 1;
                 let (c, d) = (id(a.to_string(), &mut ids), id(b.to_string(), &mut ids));
                 if !known.contains(&c) || nothing.contains(&c) {
@@ -302,7 +307,7 @@ fn confirm_by_part(
         }
     }
     timing_mark(&format!(
-        "horn contexts: second derivation from the EL part: {confirmed} of {total} subsumptions of the answer follow from it \
+        "horn contexts: second derivation from the EL part: {confirmed} of {total} subsumptions of the answer (all, not only direct ones) follow from it \
          ({seen} rows of the part, none missing in the answer), and {empty} of {} unsatisfiable classes, {:.1} s",
         nothing.len(),
         begin.elapsed().as_secs_f64()
