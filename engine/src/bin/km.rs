@@ -50,6 +50,12 @@ fn main() {
                 exit(3);
             }
         }
+        Some("finite-check") => {
+            if let Err(reason) = kobayashi_marust::horn_contexts::finite_check_command(&args[2..]) {
+                eprintln!("{reason}");
+                exit(3);
+            }
+        }
         Some("elc") => cli::run_elc(),
         Some("engine") => cli::run_engine(),
         Some("tableau") => cli::run_tableau(),

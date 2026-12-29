@@ -14,6 +14,8 @@ mod choose;
 mod clauses;
 mod export;
 mod nodes;
+mod replay;
+pub use replay::finite_check_command;
 mod search;
 mod simplify;
 mod store;

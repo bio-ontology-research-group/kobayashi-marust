@@ -60,7 +60,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 /// A finite structure over full IRIs.
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Structure {
     /// Elements are `0..n`.
     pub n: u32,
@@ -808,6 +808,22 @@ impl Masks {
         self.waiting[w] |= bit;
         push
     }
+    /// The mask of an element (no bits if it has none).
+    #[inline]
+    fn get(&self, x: u32) -> Mask {
+        if self.all.is_empty() {
+            self.few.get(&x).map_or(NO_BITS, |entry| entry.0)
+        } else {
+            self.all[x as usize]
+        }
+    }
+    /// Forgets every mask. Nothing waits when a search has ended.
+    fn clear(&mut self) {
+        self.few.clear();
+        for x in self.set.drain(..) {
+            self.all[x as usize] = NO_BITS;
+        }
+    }
     /// Hands every mask to `f`, in the order of the elements, and forgets it.
     fn take(&mut self, mut f: impl FnMut(u32, &Mask)) {
         let mut few: Vec<(u32, Mask)> = self.few.drain().map(|(x, (mask, _))| (x, mask)).collect();
@@ -819,6 +835,33 @@ impl Masks {
         for x in self.set.drain(..) {
             f(x, &std::mem::replace(&mut self.all[x as usize], NO_BITS));
         }
+    }
+}
+
+/// Collects the quantified expressions over roles that are not simple in `c`
+/// that have no value yet: (depth of nesting, expression), each once, and how
+/// often each is met. Returns the depth of `c`.
+fn walk<'c>(ck: &Checker, c: &'c Concept, found: &mut Vec<(u32, &'c Concept)>, seen: &mut HashMap<&'c Concept, u32>) -> u32 {
+    match c {
+        Concept::Exists(role, x) | Concept::Forall(role, x) => {
+            let inside = walk(ck, x, found, seen);
+            match ck.role(role) {
+                Ok(o) if !ck.p.roles.simple[o as usize] => {
+                    if !ck.memo.contains_key(c) {
+                        let met = seen.entry(c).or_insert(0);
+                        *met += 1;
+                        if *met == 1 {
+                            found.push((inside, c));
+                        }
+                    }
+                    inside + 1
+                }
+                _ => inside,
+            }
+        }
+        Concept::AtLeast(_, _, x) | Concept::AtMost(_, _, x) | Concept::Not(x) => walk(ck, x, found, seen),
+        Concept::And(xs) | Concept::Or(xs) => xs.iter().map(|x| walk(ck, x, found, seen)).max().unwrap_or(0),
+        _ => 0,
     }
 }
 
@@ -836,12 +879,54 @@ struct Checker<'a> {
     /// Bytes of the states that have their masks as an array.
     dense: usize,
     /// Work done, for the timing line: searches, pairs taken up in them, searches from one
-    /// element, pairs seen in those, pairs of simple roles looked at.
-    work: [u64; 6],
+    /// element, pairs seen in those, pairs of simple roles looked at, members found;
+    /// searches for the elements of targets only, pairs in their regions, elements asked about.
+    work: [u64; 9],
+    mode: Mode,
+    /// Per axiom: what [`Self::targeted`] has done of it.
+    plan: Vec<Plan>,
+    /// Per axiom: the elements at which [`Self::targeted`] found it to fail.
+    pre: HashMap<usize, Vec<u32>>,
+    /// Per oriented role: the moves of its automaton by the state they leave
+    /// (`forward[p]`: (letter, state it leads to), sorted), for [`Self::region`].
+    forward: HashMap<u32, Rc<Vec<Vec<(u32, u32)>>>>,
+    /// Buffers of [`Self::region`]: one bit per (state, element).
+    region: Vec<Vec<u64>>,
+}
+
+/// How the check goes about its work. Every setting gives the same answer
+/// (tested in this file); the settings other than the default are for
+/// measurements and for these tests (`KM_HC_CHECK_MODE`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Mode {
+    /// `∃r.F` on the right of `A ⊑ ..` and in `A ≡ G ⊓ ..` is evaluated only at the
+    /// elements the axiom asks about ([`Checker::targeted`]).
+    pub targeted: bool,
+    /// Such a search stays inside what the asked elements can reach ([`Checker::region`]).
+    pub region: bool,
+    /// Up to so many elements on the left of `C ⊑ ∃r.F` are looked at one by one.
+    pub small: usize,
+}
+impl Mode {
+    pub(crate) fn from_env() -> Mode {
+        let said = std::env::var("KM_HC_CHECK_MODE").unwrap_or_default();
+        Mode { targeted: said != "plain", region: said != "plain" && said != "noregion", small: SMALL }
+    }
+}
+
+/// What [`Checker::targeted`] has done of an axiom.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Plan {
+    /// Nothing: [`Checker::axiom`] evaluates all of it.
+    Generic,
+    /// `A ⊑ D`: the conjuncts `∃r.F` of `D` with `r` not simple.
+    Paths,
+    /// All of it.
+    Whole,
 }
 
 impl<'a> Checker<'a> {
-    fn new(p: &'a Prepared<'a>, s: Structure) -> Result<Self, String> {
+    fn new(p: &'a Prepared<'a>, s: Structure, mode: Mode) -> Result<Self, String> {
         let n = s.n;
         if s.members.len() != s.classes.len() {
             return Err("classes and their members do not match".into());
@@ -885,7 +970,23 @@ impl<'a> Checker<'a> {
             offsets[i + 1] += offsets[i];
         }
         let adj = adj.into_iter().map(|(_, o, y)| (o, y)).collect();
-        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0, work: [0; 6] })
+        Ok(Checker {
+            p,
+            n,
+            by_class,
+            individuals,
+            offsets,
+            adj,
+            memo: HashMap::new(),
+            masks: Vec::new(),
+            dense: 0,
+            work: [0; 9],
+            mode,
+            plan: Vec::new(),
+            pre: HashMap::new(),
+            forward: HashMap::new(),
+            region: Vec::new(),
+        })
     }
     #[inline]
     fn edges(&self, x: u32) -> &[(u32, u32)] {
@@ -958,9 +1059,30 @@ impl<'a> Checker<'a> {
     /// element in this state of the automaton of `o` an accepting run reaches
     /// filler `b`. Masks only grow; a pair is taken up again when its mask grew.
     fn exists_many(&mut self, o: u32, fillers: &[Ext]) -> Result<Vec<Ext>, String> {
-        assert!(fillers.len() <= BATCH);
         let nfa = self.p.roles.automaton(o)?;
+        self.search(&nfa, fillers, false);
+        let mut out: Vec<Vec<u32>> = vec![Vec::new(); fillers.len()];
+        for (q, masks) in self.masks.iter_mut().enumerate().take(nfa.into.len()) {
+            let accepts = nfa.starts[q];
+            masks.take(|x, mask| {
+                for (word, bits) in mask.iter().enumerate() {
+                    let mut bits = if accepts { *bits } else { 0 };
+                    while bits != 0 {
+                        out[word * 64 + bits.trailing_zeros() as usize].push(x);
+                        bits &= bits - 1;
+                    }
+                }
+            });
+        }
+        self.work[5] += out.iter().map(|v| v.len() as u64).sum::<u64>();
+        Ok(out.into_iter().map(Ext::pos).collect())
+    }
+    /// The search of [`Self::exists_many`]; the masks are left in `self.masks`.
+    /// `inside`: only pairs (state, element) of `self.region` get a mask.
+    fn search(&mut self, nfa: &Nfa, fillers: &[Ext], inside: bool) {
+        assert!(fillers.len() <= BATCH);
         let n = self.n as usize;
+        let region = std::mem::take(&mut self.region);
         if self.masks.len() < nfa.into.len() {
             self.masks.resize_with(nfa.into.len(), Masks::default);
         }
@@ -971,10 +1093,12 @@ impl<'a> Checker<'a> {
         macro_rules! add {
             ($q:expr, $x:expr, $bits:expr) => {{
                 let (q, x, bits): (u32, u32, &Mask) = ($q, $x, $bits);
-                let masks = &mut self.masks[q as usize];
-                let table = masks.all.is_empty();
-                if masks.add(x, bits, n, &mut self.dense) && table {
-                    queue.push_back((q, x));
+                if !inside || region[q as usize][x as usize / 64] & (1u64 << (x % 64)) != 0 {
+                    let masks = &mut self.masks[q as usize];
+                    let table = masks.all.is_empty();
+                    if masks.add(x, bits, n, &mut self.dense) && table {
+                        queue.push_back((q, x));
+                    }
                 }
             }};
         }
@@ -1040,27 +1164,243 @@ impl<'a> Checker<'a> {
                 break;
             }
         }
-        let mut out: Vec<Vec<u32>> = vec![Vec::new(); fillers.len()];
-        for (q, masks) in self.masks.iter_mut().enumerate().take(nfa.into.len()) {
-            let accepts = nfa.starts[q];
-            masks.take(|x, mask| {
-                for (word, bits) in mask.iter().enumerate() {
-                    let mut bits = if accepts { *bits } else { 0 };
-                    while bits != 0 {
-                        out[word * 64 + bits.trailing_zeros() as usize].push(x);
-                        bits &= bits - 1;
+        self.region = region;
+    }
+    /// Marks in `self.region` every pair (state, element) that a run of the
+    /// automaton of `o` can be in after it began at an element of `targets`:
+    /// begun in a state of `starts` (where the search of [`Self::search`], which
+    /// goes backwards, accepts), it follows the moves and the edges forwards.
+    ///
+    /// Why a search may stay inside: the search gives bit `b` to (q0, x0) with
+    /// q0 in `starts` exactly if there are pairs (q0, x0), .., (qk, xk) = (end, y),
+    /// y in filler `b`, each got from the next by one step of the search. Read
+    /// from the left these are the steps taken here, so if x0 is a target all
+    /// of the pairs are marked, and a search that ignores unmarked pairs still
+    /// gives every bit to every pair (q0, target). It gives no bit that the
+    /// full search does not give, because it takes a subset of its steps.
+    fn region(&mut self, o: u32, nfa: &Nfa, targets: &[&[u32]]) {
+        let forward = match self.forward.get(&o) {
+            Some(f) => f.clone(),
+            None => {
+                let mut f: Vec<Vec<(u32, u32)>> = vec![Vec::new(); nfa.into.len()];
+                for (q, into) in nfa.into.iter().enumerate() {
+                    for (letter, from) in into {
+                        f[*from as usize].push((*letter, q as u32));
                     }
                 }
-            });
+                f.iter_mut().for_each(|v| v.sort_unstable());
+                let f = Rc::new(f);
+                self.forward.insert(o, f.clone());
+                f
+            }
+        };
+        let words = (self.n as usize).div_ceil(64);
+        if self.region.len() < nfa.into.len() {
+            self.region.resize_with(nfa.into.len(), Vec::new);
         }
-        self.work[5] += out.iter().map(|v| v.len() as u64).sum::<u64>();
-        Ok(out.into_iter().map(Ext::pos).collect())
+        for bits in self.region.iter_mut().take(nfa.into.len()) {
+            bits.clear();
+            bits.resize(words, 0);
+        }
+        let mut stack: Vec<(u32, u32)> = Vec::new();
+        let starts: Vec<u32> = (0..nfa.into.len() as u32).filter(|q| nfa.starts[*q as usize]).collect();
+        for x in targets.iter().flat_map(|t| t.iter()) {
+            for q in &starts {
+                let word = &mut self.region[*q as usize][*x as usize / 64];
+                if *word & (1u64 << (x % 64)) == 0 {
+                    *word |= 1u64 << (x % 64);
+                    stack.push((*q, *x));
+                }
+            }
+        }
+        while let Some((p, w)) = stack.pop() {
+            self.work[7] += 1;
+            let moves = &forward[p as usize];
+            if moves.is_empty() {
+                continue;
+            }
+            let (lo, hi) = (self.offsets[w as usize] as usize, self.offsets[w as usize + 1] as usize);
+            for i in lo..hi {
+                // `w -s-> x`: the letter of that step is `s`.
+                let (s, x) = self.adj[i];
+                let a = moves.partition_point(|m| m.0 < s);
+                for m in moves[a..].iter().take_while(|m| m.0 == s) {
+                    let word = &mut self.region[m.1 as usize][x as usize / 64];
+                    if *word & (1u64 << (x % 64)) == 0 {
+                        *word |= 1u64 << (x % 64);
+                        stack.push((m.1, x));
+                    }
+                }
+            }
+        }
+    }
+    /// `A = N1 and .. and some r.F ..` (either side the class name `A`) with
+    /// class names `N..` (at least one) and conjuncts `some r.F` with `r` not
+    /// simple (at least one): `A`, those (oriented role, `F`), and the names.
+    #[allow(clippy::type_complexity)]
+    fn conjunction<'c>(
+        &self,
+        a: &'c Concept,
+        b: &'c Concept,
+    ) -> Option<(&'c Concept, Vec<(u32, &'c Concept)>, Vec<&'c Concept>)> {
+        for (name, other) in [(a, b), (b, a)] {
+            if !matches!(name, Concept::Name(_)) || !matches!(other, Concept::And(_)) {
+                continue;
+            }
+            let (paths, rest) = right_side(&self.p.roles, &self.p.source.reg, other);
+            if paths.is_empty() || rest.is_empty() || !rest.iter().all(|part| matches!(part, Concept::Name(_))) {
+                continue;
+            }
+            return Some((name, paths.into_iter().map(|p| (p.0, p.2)).collect(), rest));
+        }
+        None
+    }
+    /// Evaluates, before anything else, the conjuncts `∃r.F` (`r` not simple)
+    /// of two kinds of axioms only at the elements the axiom asks about, and
+    /// keeps the elements at which the axiom fails for [`Self::axiom`]:
+    ///
+    /// * `A ⊑ .. ⊓ ∃r.F ⊓ ..` with a class name `A` (not one of few elements,
+    ///   see [`Self::few`]): the axiom fails for this conjunct exactly at the
+    ///   elements of `A` that are not in `∃r.F`. Only the elements of `A` are asked about.
+    /// * `A ≡ N1 ⊓ .. ⊓ ∃r1.F1 ⊓ ..` ([`Self::conjunction`]): it fails exactly at
+    ///   the elements of `A` outside some `Ni` or some `∃rj.Fj`, and at the
+    ///   elements of all `Ni` outside `A` that are in every `∃rj.Fj`. Asked
+    ///   about: the elements of `A`, and those of all `Ni` outside `A`.
+    ///
+    /// Nothing else changes: whether an asked element is in `∃r.F` is decided by
+    /// the search of [`Self::exists_many`] with the same automaton, [`BATCH`]
+    /// expressions of one role at a time; only the list of ALL elements of
+    /// `∃r.F` is not written out, and with [`Mode::region`] the search leaves
+    /// out pairs that no asked element can reach ([`Self::region`]).
+    fn targeted(&mut self, axioms: &[Axiom]) -> Result<(), String> {
+        self.plan = vec![Plan::Generic; axioms.len()];
+        if !self.mode.targeted {
+            return Ok(());
+        }
+        struct Job {
+            axiom: usize,
+            /// The elements asked about; for `narrow` those still in `alive`.
+            target: Rc<Vec<u32>>,
+            /// The elements of `alive[axiom]` outside the expression are dropped;
+            /// otherwise the elements of `target` outside it fail.
+            narrow: bool,
+        }
+        let n = self.n;
+        let mut index: HashMap<(u32, &Concept), usize> = HashMap::new();
+        let mut groups: Vec<(u32, &Concept, Vec<Job>)> = Vec::new();
+        let mut alive: HashMap<usize, Vec<u32>> = HashMap::new();
+        for (i, ax) in axioms.iter().enumerate() {
+            let mut jobs: Vec<(u32, &Concept, Job)> = Vec::new();
+            match ax {
+                Axiom::SubClassOf(a, b) if matches!(a, Concept::Name(_)) && !self.few(a) => {
+                    let (paths, _) = right_side(&self.p.roles, &self.p.source.reg, b);
+                    if paths.is_empty() {
+                        continue;
+                    }
+                    let target = self.ext(a)?;
+                    if target.neg {
+                        continue;
+                    }
+                    self.plan[i] = Plan::Paths;
+                    for (o, _, filler) in paths {
+                        jobs.push((o, filler, Job { axiom: i, target: target.set.clone(), narrow: false }));
+                    }
+                }
+                Axiom::EquivalentClasses(a, b) if self.definition(a, b).is_none() => {
+                    let Some((name, paths, rest)) = self.conjunction(a, b) else { continue };
+                    let class = self.ext(name)?;
+                    let mut all = Ext::all();
+                    for part in rest {
+                        all = and(&all, &self.ext(part)?);
+                    }
+                    if class.neg || all.neg {
+                        continue;
+                    }
+                    self.plan[i] = Plan::Whole;
+                    self.pre.insert(i, and(&class, &all.not()).members(n));
+                    alive.insert(i, and(&all, &class.not()).members(n));
+                    for (o, filler) in paths {
+                        jobs.push((o, filler, Job { axiom: i, target: class.set.clone(), narrow: false }));
+                        jobs.push((o, filler, Job { axiom: i, target: Rc::new(Vec::new()), narrow: true }));
+                    }
+                }
+                _ => {}
+            }
+            for (o, filler, job) in jobs {
+                let at = *index.entry((o, filler)).or_insert_with(|| {
+                    groups.push((o, filler, Vec::new()));
+                    groups.len() - 1
+                });
+                groups[at].2.push(job);
+            }
+        }
+        drop(index);
+        // By role; within a role in the order of the axioms.
+        groups.sort_by_key(|g| g.0);
+        let mut i = 0;
+        while i < groups.len() {
+            let mut j = i;
+            while j < groups.len() && j - i < BATCH && groups[j].0 == groups[i].0 {
+                j += 1;
+            }
+            let o = groups[i].0;
+            // Expressions inside the fillers first, as in `ahead`.
+            let mut found: Vec<(u32, &Concept)> = Vec::new();
+            let mut seen: HashMap<&Concept, u32> = HashMap::new();
+            for g in &groups[i..j] {
+                walk(self, g.1, &mut found, &mut seen);
+            }
+            self.evaluate(found, &seen)?;
+            let mut fillers = Vec::with_capacity(j - i);
+            for g in &groups[i..j] {
+                fillers.push(self.ext(g.1)?);
+            }
+            let nfa = self.p.roles.automaton(o)?;
+            if self.masks.len() < nfa.into.len() {
+                self.masks.resize_with(nfa.into.len(), Masks::default);
+            }
+            if self.mode.region {
+                let mut targets: Vec<&[u32]> = Vec::new();
+                for job in groups[i..j].iter().flat_map(|g| g.2.iter()) {
+                    targets.push(if job.narrow { &alive[&job.axiom][..] } else { &job.target[..] });
+                }
+                self.region(o, &nfa, &targets);
+            }
+            self.search(&nfa, &fillers, self.mode.region);
+            self.work[6] += 1;
+            let starts: Vec<usize> = (0..nfa.into.len()).filter(|q| nfa.starts[*q]).collect();
+            for (b, g) in groups[i..j].iter().enumerate() {
+                let (word, bit) = (b / 64, 1u64 << (b % 64));
+                let masks = &self.masks;
+                let has = |x: u32| starts.iter().any(|q| masks[*q].get(x)[word] & bit != 0);
+                for job in &g.2 {
+                    if job.narrow {
+                        let left = alive.get_mut(&job.axiom).expect("made with the job");
+                        self.work[8] += left.len() as u64;
+                        left.retain(|x| has(*x));
+                    } else {
+                        self.work[8] += job.target.len() as u64;
+                        let failed = self.pre.entry(job.axiom).or_default();
+                        failed.extend(job.target.iter().copied().filter(|x| !has(*x)));
+                    }
+                }
+            }
+            for masks in self.masks.iter_mut().take(nfa.into.len()) {
+                masks.clear();
+            }
+            i = j;
+        }
+        // In every name and in every `∃r.F`, but not in the class.
+        for (axiom, left) in alive {
+            self.pre.entry(axiom).or_default().extend(left);
+        }
+        Ok(())
     }
     /// Is `c` a class name with at most [`SMALL`] elements?
     fn few(&self, c: &Concept) -> bool {
         match c {
             Concept::Name(name) if !name.starts_with("__") => {
-                self.by_class.get(&self.p.source.reg.full_iri(name)).map_or(0, |set| set.len()) <= SMALL
+                self.by_class.get(&self.p.source.reg.full_iri(name)).map_or(0, |set| set.len()) <= self.mode.small
             }
             _ => false,
         }
@@ -1116,47 +1456,24 @@ impl<'a> Checker<'a> {
         Ok(false)
     }
     /// Evaluates the quantified expressions over roles that are not simple in
-    /// the axioms that come next, [`BATCH`] with the same role at a time, and keeps the
+    /// the axioms that come next (`axioms`, the first of them number `first`),
+    /// [`BATCH`] with the same role at a time, and keeps the
     /// values where [`Self::ext`] looks for them. Only saves time: an expression
     /// not found there is evaluated on its own.
-    fn ahead(&mut self, axioms: &[Axiom], assertions: bool) -> Result<(), String> {
+    fn ahead(&mut self, first: usize, axioms: &[Axiom], assertions: bool) -> Result<(), String> {
         // (depth of nesting, expression), each once; and how often each is met here.
         let mut found: Vec<(u32, &Concept)> = Vec::new();
         let mut seen: HashMap<&Concept, u32> = HashMap::new();
-        fn walk<'c>(
-            ck: &Checker,
-            c: &'c Concept,
-            found: &mut Vec<(u32, &'c Concept)>,
-            seen: &mut HashMap<&'c Concept, u32>,
-        ) -> u32 {
-            match c {
-                Concept::Exists(role, x) | Concept::Forall(role, x) => {
-                    let inside = walk(ck, x, found, seen);
-                    match ck.role(role) {
-                        Ok(o) if !ck.p.roles.simple[o as usize] => {
-                            if !ck.memo.contains_key(c) {
-                                let met = seen.entry(c).or_insert(0);
-                                *met += 1;
-                                if *met == 1 {
-                                    found.push((inside, c));
-                                }
-                            }
-                            inside + 1
-                        }
-                        _ => inside,
-                    }
-                }
-                Concept::AtLeast(_, _, x) | Concept::AtMost(_, _, x) | Concept::Not(x) => walk(ck, x, found, seen),
-                Concept::And(xs) | Concept::Or(xs) => xs.iter().map(|x| walk(ck, x, found, seen)).max().unwrap_or(0),
-                _ => 0,
-            }
-        }
-        for ax in axioms {
+        for (i, ax) in axioms.iter().enumerate() {
+            let plan = self.plan[first + i];
             match ax {
+                _ if plan == Plan::Whole => {}
                 Axiom::SubClassOf(a, b) => {
                     walk(self, a, &mut found, &mut seen);
                     let (paths, rest) = right_side(&self.p.roles, &self.p.source.reg, b);
                     let few = self.few(a);
+                    // Done by `targeted`: nothing of them is asked for any more.
+                    let paths = if plan == Plan::Paths { Vec::new() } else { paths };
                     for part in paths.iter().map(|p| if few { p.2 } else { p.1 }).chain(rest) {
                         walk(self, part, &mut found, &mut seen);
                     }
@@ -1177,6 +1494,10 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        self.evaluate(found, &seen)
+    }
+    /// The second half of [`Self::ahead`]: evaluates what [`walk`] found.
+    fn evaluate(&mut self, found: Vec<(u32, &Concept)>, seen: &HashMap<&Concept, u32>) -> Result<(), String> {
         // Inner expressions first; then by role.
         let mut keyed: Vec<(u32, u32, &Concept)> = Vec::with_capacity(found.len());
         for (depth, c) in found {
@@ -1308,8 +1629,12 @@ impl<'a> Checker<'a> {
         self.individuals.get(&full).copied().ok_or_else(|| format!("individual {full} has no element"))
     }
     /// The elements at which the axiom fails.
-    fn axiom(&mut self, ax: &Axiom, assertions: bool) -> Result<Vec<u32>, String> {
+    fn axiom(&mut self, at: usize, ax: &Axiom, assertions: bool) -> Result<Vec<u32>, String> {
         let n = self.n;
+        let plan = self.plan[at];
+        if plan == Plan::Whole {
+            return Ok(self.pre.remove(&at).unwrap_or_default());
+        }
         let p = self.p;
         let reg = &p.source.reg;
         let named = |this: &Self, name: &str| this.p.roles.oriented(reg, name, false);
@@ -1324,7 +1649,13 @@ impl<'a> Checker<'a> {
                     let part = self.ext(part)?;
                     failed.extend(and(&c, &part.not()).members(n));
                 }
+                if plan == Plan::Paths {
+                    failed.extend(self.pre.remove(&at).unwrap_or_default());
+                }
                 for (o, part, filler) in paths {
+                    if plan == Plan::Paths {
+                        continue;
+                    }
                     if !few {
                         let part = self.ext(part)?;
                         failed.extend(and(&c, &part.not()).members(n));
@@ -1448,23 +1779,30 @@ pub(crate) struct Found {
 /// structure is a model of the source. Without `assertions` the axioms about
 /// individuals are left out. `Err`: the check cannot decide.
 pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Found, String> {
+    check_with(p, s, assertions, Mode::from_env())
+}
+/// [`check`] with the way to go about it given.
+pub(crate) fn check_with(p: &Prepared, s: Structure, assertions: bool, mode: Mode) -> Result<Found, String> {
     let n = s.n;
     if n == 0 {
         return Err("no elements: a model has a domain that is not empty".into());
     }
-    let mut ck = Checker::new(p, s)?;
+    let mut ck = Checker::new(p, s, mode)?;
     let mut found = Found { failed: Vec::new(), first: None, work: String::new() };
-    // Seconds: looking ahead, subclass axioms, equivalences, the other axioms.
-    let mut seconds = [0f64; 4];
+    // Seconds: looking ahead, subclass axioms, equivalences, the other axioms, asked elements only.
+    let mut seconds = [0f64; 5];
+    let start = std::time::Instant::now();
+    ck.targeted(&p.source.axioms)?;
+    seconds[4] = start.elapsed().as_secs_f64();
     for (i, ax) in p.source.axioms.iter().enumerate() {
         let start = std::time::Instant::now();
         if i % AHEAD == 0 {
             let next = &p.source.axioms[i..(i + AHEAD).min(p.source.axioms.len())];
-            ck.ahead(next, assertions)?;
+            ck.ahead(i, next, assertions)?;
             seconds[0] += start.elapsed().as_secs_f64();
         }
         let start = std::time::Instant::now();
-        let at = ck.axiom(ax, assertions)?;
+        let at = ck.axiom(i, ax, assertions)?;
         let kind = match ax {
             Axiom::SubClassOf(..) => 1,
             Axiom::EquivalentClasses(..) => 2,
@@ -1488,8 +1826,8 @@ pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Foun
     found.failed.sort_unstable();
     found.failed.dedup();
     found.work = format!(
-        "ahead {:.1} s, subclass {:.1} s, equivalent {:.1} s, other {:.1} s; {} searches took up {} pairs and found {} members; {} searches from one element saw {} pairs; {} pairs of simple roles",
-        seconds[0], seconds[1], seconds[2], seconds[3], ck.work[0], ck.work[1], ck.work[5], ck.work[2], ck.work[3], ck.work[4]
+        "asked elements {:.1} s, ahead {:.1} s, subclass {:.1} s, equivalent {:.1} s, other {:.1} s; {} searches took up {} pairs and found {} members; of them {} for {} asked elements, {} pairs in their regions; {} searches from one element saw {} pairs; {} pairs of simple roles",
+        seconds[4], seconds[0], seconds[1], seconds[2], seconds[3], ck.work[0], ck.work[1], ck.work[5], ck.work[6], ck.work[8], ck.work[7], ck.work[2], ck.work[3], ck.work[4]
     );
     Ok(found)
 }
@@ -1636,7 +1974,17 @@ mod tests {
     /// Both checks; they must agree. `None`: both decline.
     fn both(ontology: &str, s: &Structure) -> Option<bool> {
         let source = model_check::parse_source(&format!("Ontology(<urn:t>\n{ontology}\n)")).unwrap();
-        let fast = prepare(&source).and_then(|p| check(&p, s.clone(), true)).map(|v| v.failed.is_empty());
+        // Every way of going about it: the same elements fail.
+        let modes = [(true, true, 0), (true, true, 2000), (true, false, 0), (false, false, 0), (false, false, 2000)]
+            .map(|(targeted, region, small)| Mode { targeted, region, small });
+        let run = |mode: Mode| prepare(&source).and_then(|p| check_with(&p, s.clone(), true, mode)).map(|v| v.failed);
+        let first = run(modes[0]);
+        for mode in &modes[1..] {
+            if let (Ok(a), Ok(b)) = (&first, run(*mode)) {
+                assert_eq!(*a, b, "{mode:?} on {ontology}");
+            }
+        }
+        let fast = first.map(|failed| failed.is_empty());
         let plain = check_explicit(&source, s, true);
         match (fast, plain) {
             (Ok(a), Ok(b)) => {
@@ -1829,7 +2177,16 @@ mod tests {
             for _ in 0..1 + next(3) {
                 let (a, b) = (class(next(3)), class(next(3)));
                 let r = any(&mut next);
-                match next(5) {
+                match next(8) {
+                    5 => ont += &format!("EquivalentClasses({a} ObjectIntersectionOf({b} ObjectSomeValuesFrom({r} {})))\n", class(next(3))),
+                    6 => ont += &format!(
+                        "EquivalentClasses(ObjectIntersectionOf({b} ObjectSomeValuesFrom({r} {}) ObjectSomeValuesFrom({} {a})) {})\n",
+                        class(next(3)), any(&mut next), class(next(3))
+                    ),
+                    7 => ont += &format!(
+                        "SubClassOf({a} ObjectIntersectionOf(ObjectSomeValuesFrom({r} {b}) ObjectSomeValuesFrom({} ObjectSomeValuesFrom({r} {b}))))\n",
+                        any(&mut next)
+                    ),
                     0 => ont += &format!("SubClassOf(ObjectSomeValuesFrom({r} {a}) {b})\n"),
                     1 => ont += &format!("SubClassOf({a} ObjectAllValuesFrom({r} {b}))\n"),
                     2 => ont += &format!("SubClassOf({a} ObjectSomeValuesFrom({r} {b}))\n"),

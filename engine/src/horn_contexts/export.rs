@@ -434,6 +434,7 @@ impl Engine<'_, '_> {
             if root_of.is_some() && !with_individuals {
                 break;
             }
+            dump(&structure, with_individuals);
             let (n, edges, start) = (structure.n, structure.edges.len(), Instant::now());
             let plain = (c.both && n <= 3000)
                 .then(|| finite_check::check_explicit(c.source, &structure, with_individuals));
@@ -536,4 +537,19 @@ impl Engine<'_, '_> {
         }
         (Vec::new(), false)
     }
+}
+
+/// `KM_HC_DUMP=DIR` (measurements): every structure of at least
+/// `KM_HC_DUMP_MIN` elements (default 100,000) is also written to a file in
+/// `DIR`, for `km finite-check` ([`super::replay`]).
+fn dump(structure: &Structure, assertions: bool) {
+    let Some(dir) = std::env::var_os("KM_HC_DUMP") else { return };
+    let least = std::env::var("KM_HC_DUMP_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
+    if structure.n < least {
+        return;
+    }
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let name = format!("s-{}-{}-{}.json", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed), structure.n);
+    let Ok(file) = std::fs::File::create(std::path::Path::new(&dir).join(name)) else { return };
+    let _ = serde_json::to_writer(std::io::BufWriter::new(file), &(assertions, structure));
 }
