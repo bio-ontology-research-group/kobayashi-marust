@@ -55,7 +55,8 @@ use super::model_check::{self, Source};
 use crate::frontend::iri::IriRegistry;
 use crate::frontend::syntax::{Axiom, Concept, Role};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use crate::fxhash::{FxHashMap, FxHashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 /// A finite structure over full IRIs.
@@ -77,13 +78,19 @@ const EPS: u32 = u32::MAX;
 /// Most automaton states for one role.
 const MOST_STATES: usize = 50_000;
 
-/// An automaton for the language of a role. `into[q]`: (letter or `EPS`, state
-/// it comes from), sorted.
+/// An automaton for the language of a role, without empty moves. `into[q]`:
+/// (letter, state it comes from), sorted: the moves into `q` and into every
+/// state from which empty moves lead to `q`. `starts[q]`: empty moves lead
+/// from the start state to `q`. A word is accepted if moves of `into` lead
+/// from `end` backwards over it to a state of `starts`.
 struct Nfa {
-    start: u32,
     end: u32,
     into: Vec<Vec<(u32, u32)>>,
+    starts: Vec<bool>,
 }
+
+/// Most moves of an automaton once the empty ones are resolved.
+const MOST_MOVES: usize = 20_000_000;
 
 /// The role axioms, as far as they define the interpretation.
 struct Roles {
@@ -311,16 +318,36 @@ impl Roles {
         }
         let mut b = Builder { roles: self, moves: Vec::new(), states: 0, stack: Vec::new() };
         let (start, end) = (b.state(), b.state());
-        let built = b.fragment(class, start, end).map(|()| {
-            let mut into = vec![Vec::new(); b.states as usize];
+        let built = b.fragment(class, start, end).and_then(|()| {
+            let states = b.states as usize;
+            let mut with_empty = vec![Vec::new(); states];
             for (from, letter, to) in &b.moves {
-                into[*to as usize].push((*letter, *from));
+                with_empty[*to as usize].push((*letter, *from));
             }
-            for v in &mut into {
-                v.sort_unstable();
-                v.dedup();
+            // Resolve the empty moves: from `q` backwards over empty moves to `t`, then a letter into `t`.
+            let (mut into, mut starts) = (vec![Vec::new(); states], vec![false; states]);
+            let (mut seen, mut total) = (vec![u32::MAX; states], 0);
+            for q in 0..states {
+                let mut stack = vec![q as u32];
+                seen[q] = q as u32;
+                while let Some(t) = stack.pop() {
+                    starts[q] |= t == start;
+                    for (letter, from) in &with_empty[t as usize] {
+                        if *letter != EPS {
+                            into[q].push((*letter, *from));
+                        } else if std::mem::replace(&mut seen[*from as usize], q as u32) != q as u32 {
+                            stack.push(*from);
+                        }
+                    }
+                }
+                into[q].sort_unstable();
+                into[q].dedup();
+                total += into[q].len();
+                if total > MOST_MOVES {
+                    return Err("the role axioms give an automaton too large for this check".to_string());
+                }
             }
-            Rc::new(Nfa { start, end, into })
+            Ok(Rc::new(Nfa { end, into, starts }))
         });
         self.automata.borrow_mut().insert(class, built.clone());
         built
@@ -424,6 +451,35 @@ pub(crate) struct Prepared<'s> {
     roles: Roles,
     /// How often the value of a quantified expression is asked for.
     uses: HashMap<Concept, u32>,
+    /// The oriented roles of at-most restrictions and functional roles (for [`Prepared::counted`]).
+    counted: Vec<u32>,
+}
+
+/// The conjuncts of the right side of `C ⊑ D`: those of the form `∃r.F` with
+/// `r` not simple, as (oriented role, `F`), and the others. The first kind is
+/// checked element by element of `C` ([`Checker::reaches`]) when `C` is small.
+fn right_side<'c>(roles: &Roles, reg: &IriRegistry, d: &'c Concept) -> (Vec<(u32, &'c Concept)>, Vec<&'c Concept>) {
+    fn flat<'c>(d: &'c Concept, out: &mut Vec<&'c Concept>) {
+        match d {
+            Concept::And(xs) => xs.iter().for_each(|x| flat(x, out)),
+            _ => out.push(d),
+        }
+    }
+    let mut parts = Vec::new();
+    flat(d, &mut parts);
+    let (mut paths, mut rest) = (Vec::new(), Vec::new());
+    for part in parts {
+        let o = match part {
+            Concept::Exists(Role::Name(r), _) => roles.oriented(reg, r, false).ok(),
+            Concept::Exists(Role::Inverse(r), _) => roles.oriented(reg, r, true).ok(),
+            _ => None,
+        };
+        match (o, part) {
+            (Some(o), Concept::Exists(_, filler)) if !roles.simple[o as usize] => paths.push((o, &**filler)),
+            _ => rest.push(part),
+        }
+    }
+    (paths, rest)
 }
 
 fn quantified(c: &Concept) -> bool {
@@ -459,7 +515,13 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
     let mut uses = HashMap::new();
     for ax in &source.axioms {
         match ax {
-            Axiom::SubClassOf(a, b) | Axiom::EquivalentClasses(a, b) | Axiom::DisjointClasses(a, b) => {
+            Axiom::SubClassOf(a, b) => {
+                count(a, &mut uses);
+                let (paths, rest) = right_side(&roles, &source.reg, b);
+                paths.iter().for_each(|(_, filler)| count(filler, &mut uses));
+                rest.iter().for_each(|part| count(part, &mut uses));
+            }
+            Axiom::EquivalentClasses(a, b) | Axiom::DisjointClasses(a, b) => {
                 count(a, &mut uses);
                 count(b, &mut uses);
             }
@@ -467,13 +529,39 @@ pub(crate) fn prepare(source: &Source) -> Result<Prepared<'_>, String> {
             _ => {}
         }
     }
-    Ok(Prepared { source, roles, uses })
+    let mut counted = Vec::new();
+    for ax in &source.axioms {
+        if let Axiom::FunctionalRole(r) | Axiom::InverseFunctionalRole(r) = ax {
+            counted.extend(roles.oriented(&source.reg, r, false).ok());
+        }
+    }
+    for c in uses.keys() {
+        if let Concept::AtMost(_, role, _) = c {
+            match role {
+                Role::Name(r) | Role::Inverse(r) => counted.extend(roles.oriented(&source.reg, r, false).ok()),
+                Role::Universal => {}
+            }
+        }
+    }
+    counted.sort_unstable();
+    counted.dedup();
+    Ok(Prepared { source, roles, uses, counted })
 }
 
 impl Prepared<'_> {
     /// Does a role axiom or a class expression of the source name this role (full IRI)?
     pub(crate) fn names_role(&self, full: &str) -> bool {
         self.roles.id.contains_key(full)
+    }
+    /// Is this role (full IRI), in either direction, below a role of an at-most
+    /// restriction or a functional role? A hint for whoever writes structures:
+    /// nothing in the check depends on it.
+    pub(crate) fn counted(&self, full: &str) -> bool {
+        let Some(id) = self.roles.id.get(full) else { return false };
+        self.counted.iter().any(|o| {
+            let below = &self.roles.below[*o as usize];
+            below.binary_search(&(id * 2)).is_ok() || below.binary_search(&(id * 2 + 1)).is_ok()
+        })
     }
 }
 
@@ -539,6 +627,75 @@ fn and(a: &Ext, b: &Ext) -> Ext {
     }
 }
 
+/// The masks of the elements at one state of an automaton during a search: a
+/// table while few elements have one, an array (kept between searches) once
+/// more than one in sixteen do, for at most [`MOST_DENSE`] states. With each
+/// mask: is the element waiting to be taken up?
+#[derive(Default)]
+struct Masks {
+    few: FxHashMap<u32, (u64, bool)>,
+    all: Vec<u64>,
+    waiting: Vec<u64>,
+    /// The elements with a mask in `all`.
+    set: Vec<u32>,
+}
+const MOST_DENSE: usize = 64;
+impl Masks {
+    /// The mask of an element that is taken up now.
+    fn take_up(&mut self, x: u32) -> u64 {
+        if self.all.is_empty() {
+            let entry = self.few.get_mut(&x).expect("a waiting element has a mask");
+            entry.1 = false;
+            entry.0
+        } else {
+            self.waiting[x as usize / 64] &= !(1u64 << (x % 64));
+            self.all[x as usize]
+        }
+    }
+    /// Adds bits. `true`: the mask grew and the element was not waiting; it is now.
+    fn add(&mut self, x: u32, bits: u64, n: usize, dense: &mut usize) -> bool {
+        if self.all.is_empty() {
+            let entry = self.few.entry(x).or_insert((0, false));
+            let grew = bits & !entry.0 != 0;
+            entry.0 |= bits;
+            let push = grew && !entry.1;
+            entry.1 |= grew;
+            if self.few.len() > n / 16 && *dense < MOST_DENSE {
+                *dense += 1;
+                self.all = vec![0; n];
+                self.waiting = vec![0; n.div_ceil(64)];
+                for (x, (mask, waiting)) in self.few.drain() {
+                    self.all[x as usize] = mask;
+                    self.waiting[x as usize / 64] |= (waiting as u64) << (x % 64);
+                    self.set.push(x);
+                }
+            }
+            return push;
+        }
+        let mask = &mut self.all[x as usize];
+        if *mask == 0 {
+            self.set.push(x);
+        }
+        if bits & !*mask == 0 {
+            return false;
+        }
+        *mask |= bits;
+        let (w, bit) = (x as usize / 64, 1u64 << (x % 64));
+        let push = self.waiting[w] & bit == 0;
+        self.waiting[w] |= bit;
+        push
+    }
+    /// Hands every mask to `f` and forgets it.
+    fn take(&mut self, mut f: impl FnMut(u32, u64)) {
+        for (x, (mask, _)) in self.few.drain() {
+            f(x, mask);
+        }
+        for x in self.set.drain(..) {
+            f(x, std::mem::take(&mut self.all[x as usize]));
+        }
+    }
+}
+
 struct Checker<'a> {
     p: &'a Prepared<'a>,
     n: u32,
@@ -548,8 +705,10 @@ struct Checker<'a> {
     offsets: Vec<u64>,
     adj: Vec<(u32, u32)>,
     memo: HashMap<Concept, (Ext, u32)>,
-    /// Reached (state, element) pairs of the search in progress, per state.
-    seen: Vec<Vec<u64>>,
+    /// The search in progress: per state of the automaton the masks of the elements.
+    masks: Vec<Masks>,
+    /// How many states have their masks as an array.
+    dense: usize,
 }
 
 impl<'a> Checker<'a> {
@@ -597,7 +756,7 @@ impl<'a> Checker<'a> {
             offsets[i + 1] += offsets[i];
         }
         let adj = adj.into_iter().map(|(_, o, y)| (o, y)).collect();
-        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), seen: Vec::new() })
+        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0 })
     }
     #[inline]
     fn edges(&self, x: u32) -> &[(u32, u32)] {
@@ -662,63 +821,176 @@ impl<'a> Checker<'a> {
             v.dedup();
             return Ok(Ext { neg: false, set: Rc::new(v) });
         }
+        Ok(self.exists_many(o, std::slice::from_ref(filler))?.pop().expect("one filler, one result"))
+    }
+    /// [`Self::exists`] for up to 64 fillers and one role that is not simple, in
+    /// one search: bit `b` of the mask of (state, element) says that from this
+    /// element in this state of the automaton of `o` an accepting run reaches
+    /// filler `b`. Masks only grow; a pair is taken up again when its mask grew.
+    fn exists_many(&mut self, o: u32, fillers: &[Ext]) -> Result<Vec<Ext>, String> {
+        assert!(fillers.len() <= 64);
         let nfa = self.p.roles.automaton(o)?;
-        let words = (self.n as usize + 63) / 64;
-        while self.seen.len() < nfa.into.len() {
-            self.seen.push(Vec::new());
+        let n = self.n as usize;
+        if self.masks.len() < nfa.into.len() {
+            self.masks.resize_with(nfa.into.len(), Masks::default);
         }
-        let mut reached: Vec<(u32, u32)> = Vec::new();
-        let mut stack: Vec<(u32, u32)> = Vec::new();
-        macro_rules! mark {
-            ($q:expr, $x:expr) => {{
-                let (q, x): (u32, u32) = ($q, $x);
-                let bits = &mut self.seen[q as usize];
-                if bits.is_empty() {
-                    bits.resize(words, 0);
-                }
-                let (w, bit) = (x as usize / 64, 1u64 << (x % 64));
-                if bits[w] & bit == 0 {
-                    bits[w] |= bit;
-                    reached.push((q, x));
-                    stack.push((q, x));
+        // Pairs to take up: (state, element), each at most once at a time, first come first served.
+        let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
+        macro_rules! add {
+            ($q:expr, $x:expr, $bits:expr) => {{
+                let (q, x, bits): (u32, u32, u64) = ($q, $x, $bits);
+                if self.masks[q as usize].add(x, bits, n, &mut self.dense) {
+                    queue.push_back((q, x));
                 }
             }};
         }
-        if filler.neg {
-            for y in (0..self.n).filter(|y| filler.has(*y)) {
-                mark!(nfa.end, y);
-            }
-        } else {
-            for y in filler.set.iter() {
-                mark!(nfa.end, *y);
+        for (b, filler) in fillers.iter().enumerate() {
+            if filler.neg {
+                for y in (0..self.n).filter(|y| filler.has(*y)) {
+                    add!(nfa.end, y, 1u64 << b);
+                }
+            } else {
+                for y in filler.set.iter() {
+                    add!(nfa.end, *y, 1u64 << b);
+                }
             }
         }
-        while let Some((q, x)) = stack.pop() {
+        while let Some((q, x)) = queue.pop_front() {
+            let bits = self.masks[q as usize].take_up(x);
+            let into = &nfa.into[q as usize];
             let (lo, hi) = (self.offsets[x as usize] as usize, self.offsets[x as usize + 1] as usize);
-            for &(letter, from) in &nfa.into[q as usize] {
-                if letter == EPS {
-                    mark!(from, x);
-                    continue;
-                }
-                // `w -letter-> x` is listed at `x` as `x -(letter inverted)-> w`.
-                let turned = letter ^ 1;
-                let first = lo + self.adj[lo..hi].partition_point(|e| e.0 < turned);
-                let mut i = first;
-                while i < hi && self.adj[i].0 == turned {
-                    let w = self.adj[i].1;
-                    mark!(from, w);
-                    i += 1;
+            for i in lo..hi {
+                // `x -s-> w` listed at `x` is `w -(s inverted)-> x`.
+                let (letter, w) = (self.adj[i].0 ^ 1, self.adj[i].1);
+                let mut j = into.partition_point(|m| m.0 < letter);
+                while j < into.len() && into[j].0 == letter {
+                    add!(into[j].1, w, bits);
+                    j += 1;
                 }
             }
         }
-        let mut out: Vec<u32> = Vec::new();
-        for (q, x) in &reached {
-            if *q == nfa.start {
-                out.push(*x);
-            }
-            self.seen[*q as usize][*x as usize / 64] = 0;
+        let mut out: Vec<Vec<u32>> = vec![Vec::new(); fillers.len()];
+        for (q, masks) in self.masks.iter_mut().enumerate().take(nfa.into.len()) {
+            let accepts = nfa.starts[q];
+            masks.take(|x, mut bits| {
+                while accepts && bits != 0 {
+                    out[bits.trailing_zeros() as usize].push(x);
+                    bits &= bits - 1;
+                }
+            });
         }
-        Ok(Ext::pos(out))
+        Ok(out.into_iter().map(Ext::pos).collect())
+    }
+    /// Has `x` an `o`-path into `filler`? For a role that is not simple. The
+    /// search goes from `x` and ends at the first element of `filler`: `x` has
+    /// an `o`-path to `y` exactly if `y` has a path of the inverse of `o` to `x`
+    /// (the productions of a role and of its inverse are mirror images).
+    fn reaches(&mut self, o: u32, x: u32, filler: &Ext) -> Result<bool, String> {
+        let nfa = self.p.roles.automaton(o ^ 1)?;
+        let mut seen: FxHashSet<(u32, u32)> = FxHashSet::default();
+        let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
+        seen.insert((nfa.end, x));
+        queue.push_back((nfa.end, x));
+        while let Some((q, y)) = queue.pop_front() {
+            if nfa.starts[q as usize] && filler.has(y) {
+                return Ok(true);
+            }
+            let into = &nfa.into[q as usize];
+            for &(s, w) in self.edges(y) {
+                let letter = s ^ 1;
+                let mut j = into.partition_point(|m| m.0 < letter);
+                while j < into.len() && into[j].0 == letter {
+                    if seen.insert((into[j].1, w)) {
+                        queue.push_back((into[j].1, w));
+                    }
+                    j += 1;
+                }
+            }
+        }
+        Ok(false)
+    }
+    /// Evaluates the quantified expressions over roles that are not simple in
+    /// the axioms that come next, 64 with the same role at a time, and keeps the
+    /// values where [`Self::ext`] looks for them. Only saves time: an expression
+    /// not found there is evaluated on its own.
+    fn ahead(&mut self, axioms: &[Axiom], assertions: bool) -> Result<(), String> {
+        // (depth of nesting, expression), each once.
+        let mut found: Vec<(u32, &Concept)> = Vec::new();
+        let mut seen: HashSet<&Concept> = HashSet::new();
+        fn walk<'c>(
+            ck: &Checker,
+            c: &'c Concept,
+            found: &mut Vec<(u32, &'c Concept)>,
+            seen: &mut HashSet<&'c Concept>,
+        ) -> u32 {
+            match c {
+                Concept::Exists(role, x) | Concept::Forall(role, x) => {
+                    let inside = walk(ck, x, found, seen);
+                    match ck.role(role) {
+                        Ok(o) if !ck.p.roles.simple[o as usize] => {
+                            if !ck.memo.contains_key(c) && seen.insert(c) {
+                                found.push((inside, c));
+                            }
+                            inside + 1
+                        }
+                        _ => inside,
+                    }
+                }
+                Concept::AtLeast(_, _, x) | Concept::AtMost(_, _, x) | Concept::Not(x) => walk(ck, x, found, seen),
+                Concept::And(xs) | Concept::Or(xs) => xs.iter().map(|x| walk(ck, x, found, seen)).max().unwrap_or(0),
+                _ => 0,
+            }
+        }
+        for ax in axioms {
+            match ax {
+                Axiom::SubClassOf(a, b) => {
+                    walk(self, a, &mut found, &mut seen);
+                    let (paths, rest) = right_side(&self.p.roles, &self.p.source.reg, b);
+                    for part in paths.iter().map(|p| p.1).chain(rest) {
+                        walk(self, part, &mut found, &mut seen);
+                    }
+                }
+                Axiom::EquivalentClasses(a, b) | Axiom::DisjointClasses(a, b) => {
+                    walk(self, a, &mut found, &mut seen);
+                    walk(self, b, &mut found, &mut seen);
+                }
+                Axiom::ConceptAssertion(a, _) if assertions => {
+                    walk(self, a, &mut found, &mut seen);
+                }
+                _ => {}
+            }
+        }
+        drop(seen);
+        // Inner expressions first; then by role.
+        let mut keyed: Vec<(u32, u32, &Concept)> = Vec::with_capacity(found.len());
+        for (depth, c) in found {
+            let (Concept::Exists(role, _) | Concept::Forall(role, _)) = c else { unreachable!() };
+            keyed.push((depth, self.role(role)?, c));
+        }
+        keyed.sort_by_key(|k| (k.0, k.1));
+        let mut i = 0;
+        while i < keyed.len() {
+            let mut j = i;
+            while j < keyed.len() && j - i < 64 && (keyed[j].0, keyed[j].1) == (keyed[i].0, keyed[i].1) {
+                j += 1;
+            }
+            let mut fillers = Vec::with_capacity(j - i);
+            for (_, _, c) in &keyed[i..j] {
+                fillers.push(match c {
+                    Concept::Exists(_, x) => self.ext(x)?,
+                    Concept::Forall(_, x) => self.ext(x)?.not(),
+                    _ => unreachable!(),
+                });
+            }
+            let values = self.exists_many(keyed[i].1, &fillers)?;
+            for ((_, _, c), value) in keyed[i..j].iter().zip(values) {
+                let value = if matches!(c, Concept::Forall(..)) { value.not() } else { value };
+                let uses = self.p.uses.get(*c).copied().unwrap_or(1);
+                self.memo.insert((*c).clone(), (value, uses));
+            }
+            i = j;
+        }
+        Ok(())
     }
     /// The elements with at least `k` different `o`-neighbours in `filler`.
     fn at_least(&mut self, k: i64, role: &Role, c: &Concept) -> Result<Ext, String> {
@@ -828,8 +1100,27 @@ impl<'a> Checker<'a> {
         let sources = |pairs: Vec<(u32, u32)>| pairs.into_iter().map(|(x, _)| x).collect::<Vec<u32>>();
         Ok(match ax {
             Axiom::SubClassOf(c, d) => {
-                let (c, d) = (self.ext(c)?, self.ext(d)?);
-                and(&c, &d.not()).members(n)
+                let c = self.ext(c)?;
+                let (paths, rest) = right_side(&p.roles, reg, d);
+                let mut failed = Vec::new();
+                for part in rest {
+                    let part = self.ext(part)?;
+                    failed.extend(and(&c, &part.not()).members(n));
+                }
+                for (o, filler) in paths {
+                    let filler = self.ext(filler)?;
+                    if c.neg || c.set.len() > SMALL {
+                        let all = self.exists(o, &filler)?;
+                        failed.extend(and(&c, &all.not()).members(n));
+                    } else {
+                        for x in c.set.iter() {
+                            if !self.reaches(o, *x, &filler)? {
+                                failed.push(*x);
+                            }
+                        }
+                    }
+                }
+                failed
             }
             Axiom::EquivalentClasses(c, d) => {
                 let (c, d) = (self.ext(c)?, self.ext(d)?);
@@ -873,6 +1164,7 @@ impl<'a> Checker<'a> {
                 let pairs = self.pairs(o);
                 pairs.windows(2).filter(|w| w[0].0 == w[1].0).map(|w| w[0].0).collect()
             }
+            Axiom::Rule(..) | Axiom::DataRule(..) => return Err("rules".into()),
             _ if !assertions => Vec::new(),
             Axiom::ConceptAssertion(c, a) => {
                 let x = self.element(a)?;
@@ -890,10 +1182,15 @@ impl<'a> Checker<'a> {
                 let (x, y) = (self.element(a)?, self.element(b)?);
                 if (x == y) == same { Vec::new() } else { vec![x] }
             }
-            Axiom::Rule(..) | Axiom::DataRule(..) => return Err("rules".into()),
         })
     }
 }
+
+/// Up to so many elements on the left of `C ⊑ ∃r.F` are looked at one by one.
+const SMALL: usize = 2000;
+
+/// So many axioms are looked at together for expressions to evaluate in one search.
+const AHEAD: usize = 2048;
 
 /// The result of [`check`].
 pub(crate) struct Found {
@@ -913,7 +1210,11 @@ pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Foun
     }
     let mut ck = Checker::new(p, s)?;
     let mut found = Found { failed: Vec::new(), first: None };
-    for ax in &p.source.axioms {
+    for (i, ax) in p.source.axioms.iter().enumerate() {
+        if i % AHEAD == 0 {
+            let next = &p.source.axioms[i..(i + AHEAD).min(p.source.axioms.len())];
+            ck.ahead(next, assertions)?;
+        }
         let at = ck.axiom(ax, assertions)?;
         if !at.is_empty() && found.first.is_none() {
             let mut text = format!("{ax:?}");
@@ -1099,6 +1400,31 @@ mod tests {
         // Without B at the first two elements this is the structure the defect accepted.
         assert_eq!(both(ont, &structure(3, &[(0, "A"), (2, "C")], &edges)), Some(false));
         assert_eq!(both(ont, &structure(3, &[(0, "A"), (0, "B"), (1, "B"), (2, "C")], &edges)), Some(true));
+    }
+
+    #[test]
+    fn many_expressions_over_one_role_in_one_search() {
+        // A path of 150 elements, r transitive, 100 classes each at one element: the expressions
+        // `some r Ci` are evaluated 64 at a time. Di is put exactly where it has to be.
+        let mut ont = String::from("TransitiveObjectProperty(<urn:r>)\nSubObjectPropertyOf(<urn:e> <urn:r>)\n");
+        let mut s = Structure { n: 150, roles: vec!["urn:e".into()], ..Structure::default() };
+        s.edges = (0..149).map(|x| (0, x, x + 1)).collect();
+        for i in 0..100u32 {
+            ont += &format!("EquivalentClasses(<urn:D{i}> ObjectSomeValuesFrom(<urn:r> <urn:C{i}>))\n");
+            let at = (i * 37) % 150;
+            s.classes.extend([format!("urn:C{i}"), format!("urn:D{i}")]);
+            s.members.extend([vec![at], (0..at).collect()]);
+        }
+        assert_eq!(both(&ont, &s), Some(true));
+        for (class, x) in [(2 * 70 + 1, 3), (2 * 5 + 1, 0), (2 * 99 + 1, 60)] {
+            let mut wrong = s.clone();
+            let members = &mut wrong.members[class];
+            match members.iter().position(|y| *y == x) {
+                Some(i) => drop(members.remove(i)),
+                None => members.push(x),
+            }
+            assert_eq!(both(&ont, &wrong), Some(false));
+        }
     }
 
     #[test]

@@ -14,17 +14,34 @@
 //! of the role of the existential to each successor, and a loop for each
 //! `Self` clause whose atom it has.
 //!
+//! Layers. Written like this, a context that is its own successor gets an edge
+//! to itself, and two contexts that are each other's successors a cycle of two
+//! edges, which the model the run stands for (a tree) does not have; a source
+//! with `Self` on the left, or an irreflexive or asymmetric property, is then
+//! not satisfied. When the check of the plain structure fails, the structure is
+//! written in three layers: an element is (context, slot, layer), the classes
+//! to report are in layer 0, and the successors of an element of layer k are in
+//! layer k+1 modulo 3. Its cycles of successor edges have length three or more.
+//!
+//! Own copies. An element of the structure has every element with an edge to
+//! its context as a neighbour, where in the tree it has one predecessor; an
+//! at-most restriction or a functional property that counts predecessors can
+//! then fail. As a third attempt, the successor over an edge whose role is
+//! below a counted one is an element of its own for that predecessor (to a
+//! depth of [`OWN`] such edges in a row; a cycle of them has no finite tree).
+//!
 //! Individuals. The source handed to the worker has no assertions: each
 //! individual was made a class (`crate::orchestrate::horn_contexts`). The check
-//! is against the source WITH its assertions when the classes of all
-//! individuals are among those to report: the element of a root individual is
-//! that of its class, the element of another is the successor made for the
-//! asserted edge. Otherwise the check leaves the assertions out, and its result
-//! is used only if a structure with the individuals was verified in some run
-//! (`Check::individuals_verified`): the disjoint union of a model of all axioms
-//! and a model of the axioms without assertions is a model of all axioms,
-//! because without nominals and the universal role no axiom relates the two
-//! parts (the worker's caller refuses sources with either).
+//! is against the source WITH its assertions for one structure: the one below
+//! the classes of the individuals at the roots of the asserted trees, in which
+//! a root individual is the element of its class and another one the successor
+//! made for the asserted edge. Every other structure is checked without the
+//! assertions, and an answer is given only if the structure with the
+//! individuals was accepted in some run (`search::classify`): the disjoint
+//! union of a model of all axioms and a model of the axioms without assertions
+//! is a model of all axioms, because without nominals, the universal role and
+//! rules no axiom relates the two parts (the worker's caller refuses sources
+//! with any of them).
 
 use super::clauses::{Program, NONE};
 use super::nodes::Engine;
@@ -59,9 +76,21 @@ pub struct Check<'a> {
     roles: Vec<String>,
     /// Per role of the program: the base edges to write (index into `roles`, turned).
     edges_of: Vec<Vec<(u32, bool)>>,
+    /// Per role of the program: one of its base edges is counted by the source.
+    counted: Vec<bool>,
     pub individuals: Vec<Individual>,
     /// Also run the plain check on small structures and compare (`KM_HC_CHECK=both`).
     both: bool,
+}
+
+/// How many edges with a counted role in a row lead to elements of their own.
+const OWN: u8 = 6;
+
+/// How a structure is written: see the head of this file.
+#[derive(Clone, Copy)]
+struct Shape {
+    layers: u32,
+    own: bool,
 }
 
 /// Names of the classes and properties that stand for individuals.
@@ -135,7 +164,9 @@ impl<'a> Check<'a> {
             list.push(Individual { name, class, parent });
         }
         let both = std::env::var("KM_HC_CHECK").is_ok_and(|v| v == "both");
-        Ok(Check { source, prepared, classes, class_of, roles, edges_of, individuals: list, both })
+        let counted: Vec<bool> =
+            edges_of.iter().map(|es| es.iter().any(|(r, _)| prepared.counted(&roles[*r as usize]))).collect();
+        Ok(Check { source, prepared, classes, class_of, roles, edges_of, counted, individuals: list, both })
     }
 }
 
@@ -175,15 +206,24 @@ impl Engine<'_, '_> {
 
     /// The structure below `roots` (contexts of classes). With `root_of` (class
     /// atom to its context) the individuals are placed as well, if all can be.
-    pub fn export(&self, c: &Check, roots: &[u32], root_of: Option<&FxHashMap<u32, u32>>) -> Option<Exported> {
+    pub fn export(
+        &self,
+        c: &Check,
+        roots: &[u32],
+        shape: Shape,
+        root_of: Option<&FxHashMap<u32, u32>>,
+    ) -> Option<Exported> {
+        let layers = shape.layers;
         let p = self.t.p;
         let mut s = Structure { classes: c.classes.clone(), roles: c.roles.clone(), ..Structure::default() };
         s.members = vec![Vec::new(); s.classes.len()];
-        let mut element: FxHashMap<(u32, u32), u32> = FxHashMap::default();
-        let mut order: Vec<u32> = Vec::new();
+        // (context, slot, layer, the predecessor it is the own copy of or NONE) to element.
+        let mut element: FxHashMap<(u32, u32, u32, u32), u32> = FxHashMap::default();
+        // Per element: context, layer, and how many own copies in a row end here.
+        let mut order: Vec<(u32, u32, u8)> = Vec::new();
         for n in roots {
-            element.insert((*n, 0), order.len() as u32);
-            order.push(*n);
+            element.insert((*n, 0, 0, NONE), order.len() as u32);
+            order.push((*n, 0, 0));
         }
         let mut root_names = vec![Vec::new(); roots.len()];
         let (mut child_off, mut children) = (Vec::new(), Vec::new());
@@ -191,7 +231,8 @@ impl Engine<'_, '_> {
         let mut base_classes: FxHashMap<u32, Rc<Vec<u32>>> = FxHashMap::default();
         let mut x = 0;
         while x < order.len() {
-            let n = order[x];
+            let (n, layer, depth) = order[x];
+            let below = (layer + 1) % layers;
             let z = &self.z[n];
             let me = x as u32;
             child_off.push(children.len() as u32);
@@ -202,10 +243,15 @@ impl Engine<'_, '_> {
                     return None;
                 }
                 let e = &p.exist[z.ks[i] as usize];
+                let own = shape.own && c.counted[e.role as usize] && depth < OWN;
+                let (owner, depth) = if own { (me, depth + 1) } else { (NONE, 0) };
                 for slot in slots[i].0..slots[i].0 + slots[i].1 {
                     let next = order.len() as u32;
-                    let y = *element.entry((target, slot)).or_insert_with(|| {
-                        order.push(target);
+                    if next == u32::MAX - 1 {
+                        return None;
+                    }
+                    let y = *element.entry((target, slot, below, owner)).or_insert_with(|| {
+                        order.push((target, below, depth));
                         next
                     });
                     children.push(y);
@@ -237,20 +283,25 @@ impl Engine<'_, '_> {
             v.sort_unstable();
             v.dedup();
         });
-        let with_individuals = root_of.is_some_and(|root_of| self.place_individuals(c, root_of, &element, &mut s));
+        let with_individuals = root_of
+            .is_some_and(|root_of| self.place_individuals(c, root_of, roots, &order, &child_off, &children, &mut s));
         Some(Exported { structure: s, root_names, child_off, children, with_individuals })
     }
 
     /// Gives every individual its element; `false` (and none placed) if one has none.
+    #[allow(clippy::too_many_arguments)]
     fn place_individuals(
         &self,
         c: &Check,
         root_of: &FxHashMap<u32, u32>,
-        element: &FxHashMap<(u32, u32), u32>,
+        roots: &[u32],
+        order: &[(u32, u32, u8)],
+        child_off: &[u32],
+        children: &[u32],
         s: &mut Structure,
     ) -> bool {
-        // (context, slot) of each individual; those above come first or are found by repetition.
-        let mut at: Vec<Option<(u32, u32)>> = vec![None; c.individuals.len()];
+        // The element of each individual; those above come first or are found by repetition.
+        let mut at: Vec<Option<u32>> = vec![None; c.individuals.len()];
         for _ in 0..=c.individuals.len() {
             let mut changed = false;
             for (i, individual) in c.individuals.iter().enumerate() {
@@ -258,12 +309,20 @@ impl Engine<'_, '_> {
                     continue;
                 }
                 at[i] = match individual.parent {
-                    None => root_of.get(&individual.class).map(|n| (*n, 0)),
-                    Some((above, role)) => at[above].and_then(|(n, _)| {
+                    // The roots are the first elements, in their order.
+                    None => root_of
+                        .get(&individual.class)
+                        .and_then(|n| roots.iter().position(|r| r == n))
+                        .map(|x| x as u32),
+                    Some((above, role)) => at[above].and_then(|x| {
+                        let n = order[x as usize].0;
                         let z = &self.z[n];
                         let slots = self.slots(n);
                         let made = |i: &usize| self.t.p.exist[z.ks[*i] as usize].role == role && slots[*i].1 > 0;
-                        (0..z.ks.len()).find(made).map(|i| (z.tg[i], slots[i].0))
+                        // The successors of an element are listed edge by edge, slot by slot.
+                        let i = (0..z.ks.len()).find(made)?;
+                        let before: u32 = slots[..i].iter().map(|s| s.1).sum();
+                        Some(children[(child_off[x as usize] + before) as usize])
                     }),
                 };
                 changed |= at[i].is_some();
@@ -274,7 +333,7 @@ impl Engine<'_, '_> {
         }
         let mut placed = Vec::new();
         for (individual, at) in c.individuals.iter().zip(&at) {
-            match (*at).and_then(|k| element.get(&k)) {
+            match at {
                 Some(x) => placed.push((individual.name.clone(), *x)),
                 None => return false,
             }
@@ -285,18 +344,61 @@ impl Engine<'_, '_> {
 
     /// The classes among `candidates` (contexts) that the independent check
     /// accepts, each with the atoms of the named classes of its element; and
-    /// whether the structure was checked with the individuals.
-    pub fn verified(&self, c: &Check, candidates: &[u32], root_of: &FxHashMap<u32, u32>) -> (Vec<(u32, Vec<u32>)>, bool) {
+    /// whether a structure with all individuals was accepted (looked for if
+    /// `individuals`; their classes must be among `all`, the contexts the run's own test passed).
+    pub fn verified(
+        &self,
+        c: &Check,
+        all: &[u32],
+        candidates: &[u32],
+        root_of: &FxHashMap<u32, u32>,
+        individuals: bool,
+        stage: &mut usize,
+    ) -> (Vec<(u32, Vec<u32>)>, bool) {
+        // The individuals: a structure of their own, below the classes of those that are roots of
+        // the asserted trees, checked with every assertion.
+        let mut with = false;
+        if individuals && !c.individuals.is_empty() {
+            let tops = c.individuals.iter().filter(|i| i.parent.is_none());
+            let own: Option<Vec<u32>> = tops.map(|i| root_of.get(&i.class).copied()).collect();
+            if let Some(mut own) = own.filter(|own| own.iter().all(|n| all.contains(n))) {
+                own.sort_unstable();
+                own.dedup();
+                let (found, placed) = self.verify_roots(c, &own, Some(root_of), &mut 0);
+                with = placed && found.len() == own.len();
+            }
+        }
+        (self.verify_roots(c, candidates, None, stage).0, with)
+    }
+
+    /// As [`Self::verified`], for one structure: without the assertions, or (`root_of`) with all
+    /// individuals placed. `stage`: the shape to begin with, and on return the one that was accepted.
+    fn verify_roots(
+        &self,
+        c: &Check,
+        candidates: &[u32],
+        root_of: Option<&FxHashMap<u32, u32>>,
+        stage: &mut usize,
+    ) -> (Vec<(u32, Vec<u32>)>, bool) {
         let mut roots = candidates.to_vec();
-        for _ in 0..8 {
+        // Folded; with own copies where predecessors are counted; in layers; both. Then classes are left out.
+        let counted = c.counted.iter().any(|x| *x);
+        let mut shapes = vec![Shape { layers: 1, own: false }];
+        shapes.extend(counted.then_some(Shape { layers: 1, own: true }));
+        shapes.push(Shape { layers: 3, own: false });
+        shapes.extend(counted.then_some(Shape { layers: 3, own: true }));
+        let mut at = (*stage).min(shapes.len() - 1);
+        for _ in 0..12 {
+            let shape = shapes[at];
+            let layers = format!("{} layers{}", shape.layers, if shape.own { ", own copies" } else { "" });
             if roots.is_empty() {
                 break;
             }
-            let in_roots: FxHashSet<u32> = roots.iter().copied().collect();
-            let all = !c.individuals.is_empty()
-                && c.individuals.iter().all(|i| root_of.get(&i.class).is_some_and(|n| in_roots.contains(n)));
-            let Some(ex) = self.export(c, &roots, all.then_some(root_of)) else { break };
+            let Some(ex) = self.export(c, &roots, shape, root_of) else { break };
             let Exported { structure, root_names, child_off, children, with_individuals } = ex;
+            if root_of.is_some() && !with_individuals {
+                break;
+            }
             let (n, edges, start) = (structure.n, structure.edges.len(), Instant::now());
             let plain = (c.both && n <= 3000)
                 .then(|| finite_check::check_explicit(c.source, &structure, with_individuals));
@@ -316,14 +418,19 @@ impl Engine<'_, '_> {
             timing(|| {
                 let first = found.first.as_ref().map_or(String::new(), |a| format!("; first: {a}"));
                 format!(
-                    "  check of {} classes: {n} elements, {edges} edges, {:.1} s, {} elements fail{first}",
+                    "  check of {} classes: {layers}, {n} elements, {edges} edges, {:.1} s, {} elements fail{first}",
                     roots.len(),
                     start.elapsed().as_secs_f64(),
                     found.failed.len()
                 )
             });
             if found.failed.is_empty() {
+                *stage = at;
                 return (roots.into_iter().zip(root_names).collect(), with_individuals);
+            }
+            if at + 1 < shapes.len() {
+                at += 1;
+                continue;
             }
             // Leave out every class that reaches an element at which an axiom fails.
             let mut parents: Vec<Vec<u32>> = vec![Vec::new(); n as usize];

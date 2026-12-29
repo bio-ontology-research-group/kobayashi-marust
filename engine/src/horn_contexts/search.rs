@@ -31,6 +31,8 @@ struct State {
     unsat: BTreeSet<u32>,
     /// A model run verified a structure with all individuals.
     individuals: bool,
+    /// The shape of structure the check accepted last (`export::verified`): tried first next time.
+    stage: usize,
 }
 
 /// Classifies every class of `p`, or says why it did not.
@@ -127,6 +129,8 @@ struct Report {
     blamed: Vec<(u64, (u32, u32, u32))>,
     /// The classes were verified in a structure with all individuals.
     individuals: bool,
+    /// The shape of the structure that was accepted (`export::verified`).
+    stage: usize,
 }
 const COMPLETE: u64 = 0x4b4d_5f4d_4f44_454c;
 impl Report {
@@ -140,7 +144,7 @@ impl Report {
         for (place, (a, b, c)) in &self.blamed {
             v.extend([*place, *a as u64, *b as u64, *c as u64]);
         }
-        v.extend([self.individuals as u64, COMPLETE]);
+        v.extend([self.individuals as u64, self.stage as u64, COMPLETE]);
         v.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
     fn read(bytes: &[u8]) -> Option<Report> {
@@ -159,6 +163,7 @@ impl Report {
             r.blamed.push((place, (it.next()? as u32, it.next()? as u32, it.next()? as u32)));
         }
         r.individuals = it.next()? == 1;
+        r.stage = it.next()? as usize;
         (it.next()? == COMPLETE && it.next().is_none()).then_some(r)
     }
 }
@@ -429,6 +434,7 @@ impl Engine<'_, '_> {
             let bytes = in_copy(|| self.model_run(s, &start, phase > 0 && run > 0).write())?;
             let report = Report::read(&bytes).ok_or("a model run ended early")?;
             s.individuals |= report.individuals;
+            s.stage = s.stage.max(report.stage);
             let mut gain = 0;
             for (n, names) in report.classes {
                 if !s.open.contains(&n) {
@@ -679,26 +685,46 @@ impl Engine<'_, '_> {
         // The engine's own test of the run chooses the candidates; what is reported for a class is read
         // from the structure the independent check accepted.
         let candidates: Vec<u32> = s.open.iter().copied().filter(|n| !self.z[*n].dead && !bad[*n as usize]).collect();
-        let accepted: Vec<(u32, Vec<u32>)> = match self.check {
-            None => candidates.iter().map(|n| (*n, self.names(*n))).collect(),
-            Some(check) => {
-                let root_of: FxHashMap<u32, u32> =
-                    s.open.iter().map(|n| (self.base.ctx[self.z[*n].base as usize].root, *n)).collect();
-                let (found, individuals) = self.verified(check, &candidates, &root_of);
-                r.individuals = individuals;
-                found
-            }
-        };
         for n in s.open.iter().filter(|n| self.z[**n].dead) {
             blamed.insert(self.trace.of(*n, self.t.bot));
         }
-        for (n, mut names) in accepted {
-            let root = self.base.ctx[self.z[n].base as usize].root;
-            names.retain(|a| *a != root);
-            let more = names.iter().filter(|a| s.low[&n].binary_search(a).is_err());
-            blamed.extend(more.map(|a| self.trace.of(n, *a)));
-            r.classes.push((n, names));
+        // Which choices to avoid is a heuristic: read from the run as it is.
+        for n in &candidates {
+            let names = self.names(*n);
+            let more = names.iter().filter(|a| s.low[n].binary_search(a).is_err());
+            blamed.extend(more.map(|a| self.trace.of(*n, *a)));
         }
+        r.classes = match self.check {
+            None => candidates.iter().map(|n| (*n, self.names(*n))).collect(),
+            Some(check) => {
+                // Only a class whose upper bound this run would lower needs a verified model.
+                let lowers = |n: &u32| match s.high.get(n) {
+                    None => true,
+                    Some(old) => {
+                        let names = self.names(*n);
+                        old.iter().any(|a| names.binary_search(a).is_err())
+                    }
+                };
+                let useful: Vec<u32> = candidates.iter().copied().filter(lowers).collect();
+                let root_of: FxHashMap<u32, u32> =
+                    s.open.iter().map(|n| (self.base.ctx[self.z[*n].base as usize].root, *n)).collect();
+                r.stage = s.stage;
+                let (found, individuals) =
+                    self.verified(check, &candidates, &useful, &root_of, !s.individuals, &mut r.stage);
+                r.individuals = individuals;
+                let mut out = Vec::with_capacity(found.len());
+                for (n, mut names) in found {
+                    // The element must be in the class itself: only then does the structure show the
+                    // class satisfiable and not below the classes the element lacks.
+                    let root = self.base.ctx[self.z[n].base as usize].root;
+                    if names.contains(&root) {
+                        names.retain(|a| *a != root);
+                        out.push((n, names));
+                    }
+                }
+                out
+            }
+        };
         let made = &self.choice.made;
         let blamed: BTreeSet<u32> = blamed.into_iter().filter(|b| *b != 0).collect();
         r.blamed = blamed.iter().map(|b| made[*b as usize - 1]).filter(|m| m.place != 0).map(|m| (m.place, m.kind)).collect();
