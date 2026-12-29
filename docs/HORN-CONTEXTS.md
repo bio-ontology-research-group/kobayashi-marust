@@ -201,7 +201,8 @@ as satisfiable, and its element's classes as the upper bound of its superclasses
     itself from the role axioms. Number restrictions, Self, and disjoint / irreflexive / asymmetric / functional roles are evaluated on simple roles; elsewhere the check declines.
  3. The structure is written in up to four shapes, and the first one the check accepts is used: (a) folded, one element per context and slot; (b) folded, but the
     successor over an edge that makes its predecessor a counted neighbour (the edge, read backwards, is below the role of an at-most restriction or of a functional
-    role) is an element of its own for that predecessor, to a depth of six such edges in a row (a folded successor has all its predecessors as neighbours, the tree
+    role, and a counting clause of the engine applies at the successor) is an element of its own for that predecessor, as long as the chain of such edges does not
+    come back to a context it passed (a folded successor has all its predecessors as neighbours, the tree
     model has one); (c) three layers, successors of layer k in layer k+1 mod 3 (the folded structure has loops and 2-cycles the tree model does not have: Self on the
     left, irreflexive, asymmetric); (d) both. If an axiom still fails at some elements, every candidate that reaches such an element is dropped and the rest is
     written and checked again. The shapes are guesses of the writer; which shape is right is decided by the check alone.

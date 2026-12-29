@@ -28,8 +28,9 @@
 //! at-most restriction or a functional property that counts predecessors can
 //! then fail. As a third attempt, the successor over an edge that, read
 //! backwards, is below a counted role is an element of its own for that
-//! predecessor (to a depth of [`OWN`] such edges in a row; a cycle of them
-//! has no finite tree).
+//! predecessor, if a counting clause of the engine applies at the successor
+//! (to a depth of [`OWN`] such edges in a row, and not into a context the
+//! element is already an own copy below; a cycle of them has no finite tree).
 //!
 //! Individuals. The source handed to the worker has no assertions: each
 //! individual was made a class (`crate::orchestrate::horn_contexts`). The check
@@ -86,7 +87,11 @@ pub struct Check<'a> {
 }
 
 /// How many edges with a counted role in a row lead to elements of their own.
-const OWN: u8 = 6;
+const OWN: u8 = 32;
+/// From so many elements on a structure is not written again in layers.
+const LARGE: usize = 200_000;
+/// Own copies a structure may always have; beyond that, 30 for each other element.
+const MOST_COPIES: usize = 1_000_000;
 
 /// How a structure is written: see the head of this file.
 #[derive(Clone, Copy)]
@@ -227,9 +232,13 @@ impl Engine<'_, '_> {
         let mut element: FxHashMap<(u32, u32, u32, u32), u32> = FxHashMap::default();
         // Per element: context, layer, and how many own copies in a row end here.
         let mut order: Vec<(u32, u32, u8)> = Vec::new();
+        // How many of them are own copies, and for each the element it is the own copy of (or NONE).
+        let mut copies = 0usize;
+        let mut owners: Vec<u32> = Vec::new();
         for n in roots {
             element.insert((*n, 0, 0, NONE), order.len() as u32);
             order.push((*n, 0, 0));
+            owners.push(NONE);
         }
         let mut root_names = vec![Vec::new(); roots.len()];
         let (mut child_off, mut children) = (Vec::new(), Vec::new());
@@ -249,15 +258,34 @@ impl Engine<'_, '_> {
                     return None;
                 }
                 let e = &p.exist[z.ks[i] as usize];
-                let own = shape.own && c.counted[e.role as usize][e.inv as usize] && depth < OWN;
+                // An element of its own for this predecessor: where the source counts the
+                // predecessor at the successor, and a counting clause applies there.
+                // Not where the context of the successor is already one of those this
+                // element is an own copy below: a cycle of such edges has no finite tree.
+                let own = shape.own && depth < OWN && c.counted[e.role as usize][e.inv as usize] && {
+                    let edge = self.t.edge_of(z.ks[i]);
+                    let counts = |role: u32, inv: bool, d: u32| edge.to_parent(role, inv) && (d == NONE || self.has(n, d));
+                    p.at_most.iter().any(|l| counts(l.role, l.inv, l.d) && (l.trig == NONE || self.has(target, l.trig)))
+                        || p.pairs.iter().any(|g| counts(g.role, g.inv, g.d))
+                } && {
+                    let (mut above, mut cycle) = (me, false);
+                    while above != NONE && !cycle {
+                        cycle = order[above as usize].0 == target;
+                        above = owners[above as usize];
+                    }
+                    !cycle
+                };
                 let (owner, depth) = if own { (me, depth + 1) } else { (NONE, 0) };
                 for slot in slots[i].0..slots[i].0 + slots[i].1 {
                     let next = order.len() as u32;
-                    if next == u32::MAX - 1 {
+                    // Own copies of own copies can multiply at every step: no structure then.
+                    if next == u32::MAX - 1 || copies > MOST_COPIES + 30 * (order.len() - copies) {
                         return None;
                     }
                     let y = *element.entry((target, slot, below, owner)).or_insert_with(|| {
                         order.push((target, below, depth));
+                        owners.push(owner);
+                        copies += own as usize;
                         next
                     });
                     children.push(y);
@@ -477,7 +505,9 @@ impl Engine<'_, '_> {
                 *stage = at;
                 return (roots.into_iter().zip(root_names).collect(), with_individuals);
             }
-            if at + 1 < shapes.len() {
+            // The next shape; for a large structure not the one in layers (three times the
+            // size, and it helps with loops and 2-cycles only): classes are left out at once.
+            if at + 1 < shapes.len() && (shapes[at + 1].layers == shape.layers || n as usize <= LARGE) {
                 at += 1;
                 continue;
             }

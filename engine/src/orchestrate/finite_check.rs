@@ -729,17 +729,37 @@ fn and(a: &Ext, b: &Ext) -> Ext {
 /// bytes. With each mask: is the element waiting to be taken up?
 #[derive(Default)]
 struct Masks {
-    few: FxHashMap<u32, (u64, bool)>,
-    all: Vec<u64>,
+    few: FxHashMap<u32, (Mask, bool)>,
+    all: Vec<Mask>,
     waiting: Vec<u64>,
     /// The elements with a mask in `all`.
     set: Vec<u32>,
 }
-const FEW: usize = 256;
+/// One bit per expression of a search.
+type Mask = [u64; WORDS];
+// (Eight words were tried: fewer searches, but what a search costs is the number of members it finds.)
+const WORDS: usize = 1;
+/// So many expressions with the same role are evaluated in one search.
+const BATCH: usize = 64 * WORDS;
+const NO_BITS: Mask = [0; WORDS];
+/// Adds bits; did the mask grow?
+#[inline]
+fn grow(mask: &mut Mask, bits: &Mask) -> bool {
+    let mut grew = 0;
+    for (m, b) in mask.iter_mut().zip(bits) {
+        grew |= b & !*m;
+        *m |= b;
+    }
+    grew != 0
+}
+// (In the unit tests nearly every search changes from the table to the array.)
+const FEW: usize = if cfg!(test) { 2 } else { 256 };
 const MOST_DENSE: usize = 3 << 30;
+/// Bytes of one element in the arrays of a state.
+const DENSE_BYTES: usize = std::mem::size_of::<Mask>() + 1;
 impl Masks {
     /// The mask of an element that is taken up now.
-    fn take_up(&mut self, x: u32) -> u64 {
+    fn take_up(&mut self, x: u32) -> Mask {
         if self.all.is_empty() {
             let entry = self.few.get_mut(&x).expect("a waiting element has a mask");
             entry.1 = false;
@@ -749,17 +769,24 @@ impl Masks {
             self.all[x as usize]
         }
     }
-    /// Adds bits. `true`: the mask grew and the element was not waiting; it is now.
-    fn add(&mut self, x: u32, bits: u64, n: usize, dense: &mut usize) -> bool {
+    /// Is the element waiting to be taken up?
+    fn waits(&self, x: u32) -> bool {
         if self.all.is_empty() {
-            let entry = self.few.entry(x).or_insert((0, false));
-            let grew = bits & !entry.0 != 0;
-            entry.0 |= bits;
+            self.few.get(&x).is_some_and(|entry| entry.1)
+        } else {
+            self.waiting[x as usize / 64] & (1u64 << (x % 64)) != 0
+        }
+    }
+    /// Adds bits. `true`: the mask grew and the element was not waiting; it is now.
+    fn add(&mut self, x: u32, bits: &Mask, n: usize, dense: &mut usize) -> bool {
+        if self.all.is_empty() {
+            let entry = self.few.entry(x).or_insert((NO_BITS, false));
+            let grew = grow(&mut entry.0, bits);
             let push = grew && !entry.1;
             entry.1 |= grew;
-            if self.few.len() > FEW && *dense + n * 9 <= MOST_DENSE {
-                *dense += n * 9;
-                self.all = vec![0; n];
+            if self.few.len() > FEW && *dense + n * DENSE_BYTES <= MOST_DENSE {
+                *dense += n * DENSE_BYTES;
+                self.all = vec![NO_BITS; n];
                 self.waiting = vec![0; n.div_ceil(64)];
                 for (x, (mask, waiting)) in self.few.drain() {
                     self.all[x as usize] = mask;
@@ -770,25 +797,27 @@ impl Masks {
             return push;
         }
         let mask = &mut self.all[x as usize];
-        if *mask == 0 {
+        if *mask == NO_BITS {
             self.set.push(x);
         }
-        if bits & !*mask == 0 {
+        if !grow(mask, bits) {
             return false;
         }
-        *mask |= bits;
         let (w, bit) = (x as usize / 64, 1u64 << (x % 64));
         let push = self.waiting[w] & bit == 0;
         self.waiting[w] |= bit;
         push
     }
-    /// Hands every mask to `f` and forgets it.
-    fn take(&mut self, mut f: impl FnMut(u32, u64)) {
-        for (x, (mask, _)) in self.few.drain() {
-            f(x, mask);
+    /// Hands every mask to `f`, in the order of the elements, and forgets it.
+    fn take(&mut self, mut f: impl FnMut(u32, &Mask)) {
+        let mut few: Vec<(u32, Mask)> = self.few.drain().map(|(x, (mask, _))| (x, mask)).collect();
+        few.sort_unstable_by_key(|e| e.0);
+        for (x, mask) in &few {
+            f(*x, mask);
         }
+        self.set.sort_unstable();
         for x in self.set.drain(..) {
-            f(x, std::mem::take(&mut self.all[x as usize]));
+            f(x, &std::mem::replace(&mut self.all[x as usize], NO_BITS));
         }
     }
 }
@@ -808,7 +837,7 @@ struct Checker<'a> {
     dense: usize,
     /// Work done, for the timing line: searches, pairs taken up in them, searches from one
     /// element, pairs seen in those, pairs of simple roles looked at.
-    work: [u64; 5],
+    work: [u64; 6],
 }
 
 impl<'a> Checker<'a> {
@@ -856,7 +885,7 @@ impl<'a> Checker<'a> {
             offsets[i + 1] += offsets[i];
         }
         let adj = adj.into_iter().map(|(_, o, y)| (o, y)).collect();
-        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0, work: [0; 5] })
+        Ok(Checker { p, n, by_class, individuals, offsets, adj, memo: HashMap::new(), masks: Vec::new(), dense: 0, work: [0; 6] })
     }
     #[inline]
     fn edges(&self, x: u32) -> &[(u32, u32)] {
@@ -924,61 +953,107 @@ impl<'a> Checker<'a> {
         }
         Ok(self.exists_many(o, std::slice::from_ref(filler))?.pop().expect("one filler, one result"))
     }
-    /// [`Self::exists`] for up to 64 fillers and one role that is not simple, in
+    /// [`Self::exists`] for up to [`BATCH`] fillers and one role that is not simple, in
     /// one search: bit `b` of the mask of (state, element) says that from this
     /// element in this state of the automaton of `o` an accepting run reaches
     /// filler `b`. Masks only grow; a pair is taken up again when its mask grew.
     fn exists_many(&mut self, o: u32, fillers: &[Ext]) -> Result<Vec<Ext>, String> {
-        assert!(fillers.len() <= 64);
+        assert!(fillers.len() <= BATCH);
         let nfa = self.p.roles.automaton(o)?;
         let n = self.n as usize;
         if self.masks.len() < nfa.into.len() {
             self.masks.resize_with(nfa.into.len(), Masks::default);
         }
-        // Pairs to take up: (state, element), each at most once at a time, first come first served.
+        // Pairs to take up: (state, element), each at most once at a time. Those of
+        // a state with a table wait in `queue`, first come first served; those of
+        // a state with an array are marked there and found by the sweeps below.
         let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
         macro_rules! add {
             ($q:expr, $x:expr, $bits:expr) => {{
-                let (q, x, bits): (u32, u32, u64) = ($q, $x, $bits);
-                if self.masks[q as usize].add(x, bits, n, &mut self.dense) {
+                let (q, x, bits): (u32, u32, &Mask) = ($q, $x, $bits);
+                let masks = &mut self.masks[q as usize];
+                let table = masks.all.is_empty();
+                if masks.add(x, bits, n, &mut self.dense) && table {
                     queue.push_back((q, x));
                 }
             }};
         }
+        macro_rules! take_up {
+            ($q:expr, $x:expr) => {{
+                let (q, x): (u32, u32) = ($q, $x);
+                self.work[1] += 1;
+                let bits = self.masks[q as usize].take_up(x);
+                let (lo, hi) = (self.offsets[x as usize] as usize, self.offsets[x as usize + 1] as usize);
+                for i in lo..hi {
+                    // `x -s-> w` listed at `x` is `w -(s inverted)-> x`.
+                    let (letter, w) = (self.adj[i].0 ^ 1, self.adj[i].1);
+                    for m in nfa.moves(q, letter) {
+                        add!(m.1, w, &bits);
+                    }
+                }
+            }};
+        }
         for (b, filler) in fillers.iter().enumerate() {
+            let mut bit = NO_BITS;
+            bit[b / 64] = 1u64 << (b % 64);
             if filler.neg {
                 for y in (0..self.n).filter(|y| filler.has(*y)) {
-                    add!(nfa.end, y, 1u64 << b);
+                    add!(nfa.end, y, &bit);
                 }
             } else {
                 for y in filler.set.iter() {
-                    add!(nfa.end, *y, 1u64 << b);
+                    add!(nfa.end, *y, &bit);
                 }
             }
         }
         self.work[0] += 1;
-        while let Some((q, x)) = queue.pop_front() {
-            self.work[1] += 1;
-            let bits = self.masks[q as usize].take_up(x);
-            let (lo, hi) = (self.offsets[x as usize] as usize, self.offsets[x as usize + 1] as usize);
-            for i in lo..hi {
-                // `x -s-> w` listed at `x` is `w -(s inverted)-> x`.
-                let (letter, w) = (self.adj[i].0 ^ 1, self.adj[i].1);
-                for m in nfa.moves(q, letter) {
-                    add!(m.1, w, bits);
+        // Until nothing waits. The order in which pairs are taken up does not
+        // matter for the result (masks only grow, and a pair whose mask grew
+        // waits again); the sweeps go down and up in turn because the elements
+        // are numbered from the roots on and most edges lead to a higher number,
+        // so that a pair has most of its bits when its turn comes.
+        let mut down = true;
+        loop {
+            while let Some((q, x)) = queue.pop_front() {
+                if self.masks[q as usize].waits(x) {
+                    take_up!(q, x);
                 }
+            }
+            let mut any = false;
+            for q in 0..nfa.into.len() {
+                let words = self.masks[q].waiting.len();
+                for step in 0..words {
+                    let at = if down { words - 1 - step } else { step };
+                    loop {
+                        let word = self.masks[q].waiting[at];
+                        if word == 0 {
+                            break;
+                        }
+                        let bit = if down { 63 - word.leading_zeros() } else { word.trailing_zeros() };
+                        any = true;
+                        take_up!(q as u32, at as u32 * 64 + bit);
+                    }
+                }
+            }
+            down = !down;
+            if !any && queue.is_empty() {
+                break;
             }
         }
         let mut out: Vec<Vec<u32>> = vec![Vec::new(); fillers.len()];
         for (q, masks) in self.masks.iter_mut().enumerate().take(nfa.into.len()) {
             let accepts = nfa.starts[q];
-            masks.take(|x, mut bits| {
-                while accepts && bits != 0 {
-                    out[bits.trailing_zeros() as usize].push(x);
-                    bits &= bits - 1;
+            masks.take(|x, mask| {
+                for (word, bits) in mask.iter().enumerate() {
+                    let mut bits = if accepts { *bits } else { 0 };
+                    while bits != 0 {
+                        out[word * 64 + bits.trailing_zeros() as usize].push(x);
+                        bits &= bits - 1;
+                    }
                 }
             });
         }
+        self.work[5] += out.iter().map(|v| v.len() as u64).sum::<u64>();
         Ok(out.into_iter().map(Ext::pos).collect())
     }
     /// Is `c` a class name with at most [`SMALL`] elements?
@@ -1017,7 +1092,7 @@ impl<'a> Checker<'a> {
         Ok(false)
     }
     /// Evaluates the quantified expressions over roles that are not simple in
-    /// the axioms that come next, 64 with the same role at a time, and keeps the
+    /// the axioms that come next, [`BATCH`] with the same role at a time, and keeps the
     /// values where [`Self::ext`] looks for them. Only saves time: an expression
     /// not found there is evaluated on its own.
     fn ahead(&mut self, axioms: &[Axiom], assertions: bool) -> Result<(), String> {
@@ -1082,7 +1157,7 @@ impl<'a> Checker<'a> {
         let mut i = 0;
         while i < keyed.len() {
             let mut j = i;
-            while j < keyed.len() && j - i < 64 && (keyed[j].0, keyed[j].1) == (keyed[i].0, keyed[i].1) {
+            while j < keyed.len() && j - i < BATCH && (keyed[j].0, keyed[j].1) == (keyed[i].0, keyed[i].1) {
                 j += 1;
             }
             let mut fillers = Vec::with_capacity(j - i);
@@ -1358,8 +1433,8 @@ pub(crate) fn check(p: &Prepared, s: Structure, assertions: bool) -> Result<Foun
     found.failed.sort_unstable();
     found.failed.dedup();
     found.work = format!(
-        "ahead {:.1} s, subclass {:.1} s, equivalent {:.1} s, other {:.1} s; {} searches took up {} pairs; {} searches from one element saw {} pairs; {} pairs of simple roles",
-        seconds[0], seconds[1], seconds[2], seconds[3], ck.work[0], ck.work[1], ck.work[2], ck.work[3], ck.work[4]
+        "ahead {:.1} s, subclass {:.1} s, equivalent {:.1} s, other {:.1} s; {} searches took up {} pairs and found {} members; {} searches from one element saw {} pairs; {} pairs of simple roles",
+        seconds[0], seconds[1], seconds[2], seconds[3], ck.work[0], ck.work[1], ck.work[5], ck.work[2], ck.work[3], ck.work[4]
     );
     Ok(found)
 }
@@ -1533,19 +1608,19 @@ mod tests {
 
     #[test]
     fn many_expressions_over_one_role_in_one_search() {
-        // A path of 150 elements, r transitive, 100 classes each at one element: the expressions
-        // `some r Ci` are evaluated 64 at a time. Di is put exactly where it has to be.
+        // A path of 150 elements, r transitive, 700 classes each at one element: the expressions
+        // `some r Ci` fill more than one search and every word of a mask. Di is put exactly where it has to be.
         let mut ont = String::from("TransitiveObjectProperty(<urn:r>)\nSubObjectPropertyOf(<urn:e> <urn:r>)\n");
         let mut s = Structure { n: 150, roles: vec!["urn:e".into()], ..Structure::default() };
         s.edges = (0..149).map(|x| (0, x, x + 1)).collect();
-        for i in 0..100u32 {
+        for i in 0..700u32 {
             ont += &format!("EquivalentClasses(<urn:D{i}> ObjectSomeValuesFrom(<urn:r> <urn:C{i}>))\n");
             let at = (i * 37) % 150;
             s.classes.extend([format!("urn:C{i}"), format!("urn:D{i}")]);
             s.members.extend([vec![at], (0..at).collect()]);
         }
         assert_eq!(both(&ont, &s), Some(true));
-        for (class, x) in [(2 * 70 + 1, 3), (2 * 5 + 1, 0), (2 * 99 + 1, 60)] {
+        for (class, x) in [(2 * 70 + 1, 3), (2 * 5 + 1, 0), (2 * 99 + 1, 60), (2 * 511 + 1, 7), (2 * 512 + 1, 0), (2 * 699 + 1, 20)] {
             let mut wrong = s.clone();
             let members = &mut wrong.members[class];
             match members.iter().position(|y| *y == x) {
