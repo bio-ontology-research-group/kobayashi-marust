@@ -3421,8 +3421,25 @@ fn strict_source_rewrites(source: &str) -> Option<(String, Vec<String>)> {
     }
     let mut text: Option<String> = None;
     let mut notes = Vec::new();
-    if let Some(rewritten) = crate::frontend::idle_data_properties::value_blind(source) {
-        text = Some(rewritten);
+    // The assertions are rewritten for the automatic schedule and for the
+    // named hypertableau routes, which otherwise decline them. Another named
+    // route keeps the assertions as written, as in 2.1.4: the consequence-based
+    // routes answer a class taxonomy with data property assertions but decline
+    // the class assertions the rewrite would put in their place.
+    let rewrite_assertions = match std::env::var("KM_ROUTE")
+        .ok()
+        .and_then(|name| name.parse::<crate::routing::Route>().ok())
+    {
+        None
+        | Some(crate::routing::Route::Auto)
+        | Some(crate::routing::Route::HtBridge)
+        | Some(crate::routing::Route::CertifiedNominals) => true,
+        Some(_) => false,
+    };
+    if rewrite_assertions {
+        if let Some(rewritten) = crate::frontend::idle_data_properties::value_blind(source) {
+            text = Some(rewritten);
+        }
     }
     if crate::frontend::conformance::unknown_datatypes_free() {
         let freed = crate::frontend::free_datatypes::encode(
@@ -3516,9 +3533,9 @@ fn classify_with_evidence_inner(
         //   was left as a symbol no tableau gate admits.
         // Both keep consistency, unsatisfiable classes and subsumptions
         // (proofs at the two functions). They run here, on the validated
-        // source and before any route is chosen, so a forced route sees
-        // the same ontology as the automatic schedule, as under
-        // `--lenient`. The extended modes (`--realize`, `--values`, ...)
+        // source and before any route is chosen, so the named hypertableau
+        // routes see the same ontology as the automatic schedule (see
+        // `strict_source_rewrites` for the other named routes). The extended modes (`--realize`, `--values`, ...)
         // do not ask for the full repair and keep every assertion; a model
         // export and a certificate request keep the exact source.
         // `KM_NO_STRICT_SOURCE_REWRITES` restores 2.1.4.
