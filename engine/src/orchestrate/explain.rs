@@ -1484,7 +1484,7 @@ pub fn explain(
     // the exact same validation + classification retry ladder as `km classify`
     // (including `KM_LENIENT_SKIP_OPT_REWRITES` and `DROP_BUILTIN_RULES_ENV`)
     // so `explain` and `classify` always share ONE code path and never disagree.
-    let prepared_input = super::input::prepare(ontology)?;
+    let prepared_input = super::input::prepare_as_written(ontology)?;
     let raw_ofn = std::fs::read_to_string(prepared_input.path())?;
     if raw_ofn.len() as u64 > options.max_source_bytes {
         return Err(ExplainError::Limit(format!(

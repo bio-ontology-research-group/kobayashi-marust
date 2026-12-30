@@ -938,7 +938,29 @@ fn ontology_keyword(text: &str) -> Option<usize> {
     None
 }
 
+/// The input as functional syntax for reasoning: [`prepare_as_written`], and
+/// every n-ary class disjointness with an operand that is not a class name
+/// written as binary axioms (`frontend::disjoint_apart`), before any other
+/// source rewrite can see it. Every command that reasons takes its input
+/// through here; `explain` reads the axioms as written and classifies its
+/// candidate documents through here.
 pub fn prepare(path: &Path) -> Result<PreparedInput<'_>, OrchestrateError> {
+    let mut prepared = prepare_as_written(path)?;
+    // A text that is not UTF-8 keeps the error of the reader that follows.
+    if let Ok(text) = std::fs::read_to_string(prepared.path()) {
+        if let Some(apart) = crate::frontend::disjoint_apart::encode(&text) {
+            drop(text);
+            let output = TempPath::new(".input.ofn");
+            std::fs::write(output.path(), apart)?;
+            prepared.converted = Some(output);
+        }
+    }
+    Ok(prepared)
+}
+
+/// The input as functional syntax with the axioms as the user wrote them
+/// (converted from OWL/XML, RDF/XML or Turtle, a byte-order mark removed).
+pub fn prepare_as_written(path: &Path) -> Result<PreparedInput<'_>, OrchestrateError> {
     prepare_with_format(path, sniff(path)?)
 }
 

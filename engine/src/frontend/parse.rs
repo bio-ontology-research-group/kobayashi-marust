@@ -463,7 +463,7 @@ pub(crate) fn structural_key(n: &Node, prefixes: &BTreeMap<String, String>) -> S
             let mut i = 0;
             while i < refs.len() {
                 if let Some((literal, used)) = glue_literal_resolved(&refs, i, prefixes) {
-                    items.push(literal);
+                    items.push(literal_key(literal));
                     i += used.max(1);
                 } else {
                     items.push(structural_key(refs[i], prefixes));
@@ -494,6 +494,39 @@ pub(crate) fn structural_key(n: &Node, prefixes: &BTreeMap<String, String>) -> S
             format!("{h}({})", items.join(" "))
         }
     }
+}
+
+/// The one spelling of a literal for [`structural_key`]. OWL 2 structural
+/// specification, section 5.7: `"abc"` is an abbreviation of
+/// `"abc"^^xsd:string` and `"abc"@tag` of `"abc@tag"^^rdf:PlainLiteral`
+/// (`"abc@"^^rdf:PlainLiteral` is `"abc"^^xsd:string`), and the abbreviations
+/// "are not reflected in the structural specification": the spellings are ONE
+/// literal, so two operands that differ only in them are one operand. Up to
+/// 2.1.4 they were two, and `DisjointClasses(B DataHasValue(p "a")
+/// DataHasValue(p "a"^^xsd:string))` made "p has value a" empty: an
+/// inconsistency KM invented (reviewer finding F2 of the 2.1.5 work).
+/// `glued` is a literal as [`glue_literal_resolved`] returns it. Nothing else
+/// is made equal: a language tag is kept as written, and two lexical forms
+/// of one value (`"1"` and `"01"` as integers) are two literals.
+fn literal_key(glued: String) -> String {
+    if let Some(quoted) = glued.strip_suffix("^^rdf:PlainLiteral") {
+        if let Some(inner) = quoted.strip_prefix('"').and_then(|q| q.strip_suffix('"')) {
+            if let Some(at) = inner.rfind('@') {
+                let (lexical, tag) = (&inner[..at], &inner[at + 1..]);
+                return if tag.is_empty() {
+                    format!("\"{lexical}\"^^xsd:string")
+                } else {
+                    format!("\"{lexical}\"@{tag}")
+                };
+            }
+        }
+        return glued;
+    }
+    // A quoted string with neither `^^datatype` nor `@tag` after it.
+    if glued.len() >= 2 && glued.ends_with('"') {
+        return format!("{glued}^^xsd:string");
+    }
+    glued
 }
 
 /// The operands of a `DisjointClasses` axiom or of the disjoint part of a
@@ -1800,6 +1833,43 @@ mod axiom_drop_regression_tests {
         let mut registry = IriRegistry::new();
         let ontology = parse_axioms(&mut registry, "Ontology(SubClassOf(<A> DataMinCardinality(1 <p>)))").unwrap();
         assert_eq!(ontology.tbox().count(), 1);
+    }
+
+    /// Reviewer finding F2 (2.1.5): the abbreviated and the full spelling of a
+    /// literal are one literal; nothing else about a literal is made equal.
+    #[test]
+    fn a_literal_in_two_spellings_is_one_expression() {
+        let _test_env = crate::test_env::read();
+        let prefixes = crate::frontend::iri::parse_prefixes("Prefix(:=<urn:t:>)\nOntology()").unwrap();
+        let key = |text: &str| {
+            let mut parser = crate::frontend::sexpr::Parser::new(text);
+            structural_key(&parser.parse().unwrap(), &prefixes)
+        };
+        for (first, second) in [
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"^^xsd:string)"),
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"^^<http://www.w3.org/2001/XMLSchema#string>)"),
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a@\"^^rdf:PlainLiteral)"),
+            ("DataHasValue(:p \"a\"@en)", "DataHasValue(:p \"a@en\"^^rdf:PlainLiteral)"),
+            ("DataHasValue(:p \"x@y\"@en)", "DataHasValue(:p \"x@y@en\"^^rdf:PlainLiteral)"),
+            ("DataHasValue(:p \"a \\\" b\")", "DataHasValue(:p \"a \\\" b\"^^xsd:string)"),
+            ("DataSomeValuesFrom(:p DataOneOf(\"a\" \"b\"))", "DataSomeValuesFrom(:p DataOneOf(\"b\"^^xsd:string \"a\"))"),
+            ("DataSomeValuesFrom(:p DataOneOf(\"a\"))", "DataSomeValuesFrom(:p DataOneOf(\"a\" \"a\"^^xsd:string))"),
+        ] {
+            assert_eq!(key(first), key(second), "{first} / {second}");
+        }
+        for (first, second) in [
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"@en)"),
+            ("DataHasValue(:p \"a\"@en)", "DataHasValue(:p \"a\"@EN)"),
+            ("DataHasValue(:p \"a\"@en)", "DataHasValue(:p \"a@en\")"),
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"^^xsd:token)"),
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"^^<urn:t:string>)"),
+            ("DataHasValue(:p \"1\"^^xsd:integer)", "DataHasValue(:p \"01\"^^xsd:integer)"),
+            ("DataHasValue(:p \"true\"^^xsd:boolean)", "DataHasValue(:p \"1\"^^xsd:boolean)"),
+            ("DataHasValue(:p \"1\"^^xsd:integer)", "DataHasValue(:p \"1\"^^xsd:int)"),
+            ("DataHasValue(:p \"a\")", "DataHasValue(:p \"a\"^^rdf:PlainLiteral)"),
+        ] {
+            assert_ne!(key(first), key(second), "{first} / {second}");
+        }
     }
 
     /// Reviewer finding F1 (2.1.5): repeats among the operands of a disjointness

@@ -1589,6 +1589,16 @@ fn classify_rows_at(path: &crate::orchestrate::tmpfile::TempPath, settings: &[(&
     -> Result<TaxonomyRows, String>
 {
     let started = Instant::now();
+    // A certified text enters the pipeline as a registered document, which is
+    // not prepared again: write its n-ary disjointness apart here
+    // (`frontend::disjoint_apart`; every other input gets that in
+    // `orchestrate::input::prepare`).
+    if certified {
+        let text = std::fs::read_to_string(path.path()).map_err(|e| e.to_string())?;
+        if let Some(apart) = crate::frontend::disjoint_apart::encode(&text) {
+            std::fs::write(path.path(), apart).map_err(|e| e.to_string())?;
+        }
+    }
     let _trusted = certified.then(|| crate::orchestrate::TrustedRewrite::register(path.path()));
     let _env = FullEnvironment::capture();
     for (key, value) in settings {

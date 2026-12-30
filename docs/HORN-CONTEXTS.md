@@ -224,6 +224,13 @@ What is still trusted for a NEGATIVE answer (C satisfiable, C not below D):
  (t2) the rewrites KM applies to the user's file before any route sees it (lenient rewrites when asked for, removal of idle DL-safe rules, closed enumerations as
       assertions): the structure is a model of the rewritten source;
  (t3) for sources with individuals, the disjoint-union argument above.
+What trusting the rewrites (t2) cost (review r5, finding F3, repaired in 2.1.5): a rewrite before the parser wrote two different operands of an n-ary
+`DisjointClasses` / `DisjointUnion` as one text (`DataSomeValuesFrom(p rdfs:Literal)` and `DataMinCardinality(1 p)`; a defined datatype and its definition; a
+restriction over a bottom property and `owl:Thing`), the parser then took one for a repeat, and the check, which reads the same rewritten text, accepted a
+structure in which the two are not disjoint. The input is now prepared before every rewrite (`frontend/disjoint_apart.rs`, called from
+`orchestrate/input.rs::prepare`): an operand that is not a class name gets a binary axiom with every other operand, and a binary axiom whose operands become one
+text `Z` is read as "`Z` is empty" by the parser and so by the check. The check still reads rewritten text; what it no longer depends on is any rewrite keeping
+two operands apart.
 What trusting the parser cost (review r4, finding F1, repaired in 2.1.5): the parser removed repeated operands of `DisjointClasses` / `DisjointUnion` AFTER
 simplifying them, so `DisjointClasses(A ObjectIntersectionOf(A owl:Thing))` gave no axiom on any route, and none for the check either: a structure with a member
 of A passed. The parser now compares the operands as source expressions (`parse.rs::structural_key`). The check no longer takes the parser's word for it:

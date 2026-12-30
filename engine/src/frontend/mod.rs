@@ -53,6 +53,7 @@ pub mod universal_role;
 pub(crate) mod has_key;
 pub(crate) mod closed_enumerations;
 pub(crate) mod data_rule_tables;
+pub(crate) mod disjoint_apart;
 pub(crate) mod free_datatypes;
 pub(crate) mod idle_data_properties;
 pub(crate) mod idle_object_properties;

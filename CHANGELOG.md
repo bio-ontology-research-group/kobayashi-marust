@@ -59,6 +59,35 @@
   because it read the source through the same parser; it now reads these
   operands itself, as written. Found by review; no ontology of the benchmark
   sets is known to contain the pattern.
+- **An inconsistent ontology could be reported consistent when a disjointness
+  axiom with three or more operands lists the same class in two ways that an
+  earlier step of KM writes as one.** Example: `DisjointClasses(B
+  DataSomeValuesFrom(p rdfs:Literal) DataMinCardinality(1 p))` says that
+  nothing has a `p` value (both operands are "has a `p` value", and they are
+  disjoint); with `DataPropertyAssertion(p i "x")` the ontology is
+  inconsistent and KM said consistent. The repair above compares the operands
+  on the text the parser gets, but several rewrites run before the parser and
+  can write two different operands as the same text: data properties used
+  only for existence, defined datatypes replaced by their definition,
+  restrictions over `owl:topObjectProperty` and the bottom properties, and
+  (with `--lenient` or `--unknown-datatypes=free`) unions of datatypes. Now
+  the input is prepared first: every operand of a `DisjointClasses` or
+  `DisjointUnion` that is not a class name gets a binary disjointness axiom
+  with each other operand (the definition of the n-ary axiom), and a binary
+  axiom keeps its meaning when its two operands become the same text. All
+  commands read their input through this step; `km explain` still reports the
+  axioms as written. Every release up to 2.1.4 had the defect. Found by
+  review (22 hand-written cases and 7 of 4,000 generated ones).
+- **A consistent ontology could be reported inconsistent when a disjointness
+  axiom lists one literal in its short and its full spelling.** `"a"` is an
+  abbreviation of `"a"^^xsd:string`, and `"a"@en` of
+  `"a@en"^^rdf:PlainLiteral`, so `DisjointClasses(B DataHasValue(p "a")
+  DataHasValue(p "a"^^xsd:string))` has two operands, not three. KM counted
+  three and made "`p` has value a" empty. The two spellings now count as one
+  operand. Literals that differ in any other way stay different operands
+  (`"a"@en` and `"a"@EN`, `"1"` and `"01"` as integers), as the structural
+  specification says. Every release up to 2.1.4 had the defect. Found by
+  review.
 - **`km classify` without `--lenient` declined or did not end on ontologies
   that `--lenient` answers in seconds** (issue #14). Two exact rewrites of the
   input ran only under `--lenient`; `km classify` and `km explain` now apply
