@@ -106,7 +106,7 @@ code 3. It never returns a partial answer as if it were complete.
 ### Very large ontologies
 
 KM classifies Uberon (26,739 classes with all imports merged) with the plain
-command, no option needed: about 2 h 45 min with 160 GB of memory or more,
+command, no option needed: about 2 h 30 min in a job with 128 GB of memory,
 about 7 h in 64 GB. When KM's usual settings will not do for an input, it
 says so in one line on standard error and starts again with settings for
 such inputs. How much memory to give, what KM prints, and what was checked:

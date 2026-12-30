@@ -57,14 +57,14 @@ whole job held at one moment.
 | Memory of the job | Time | Peak | What KM does |
 |---|---|---|---|
 | 200 GB | 2 h 46 min (9,931 s) | 155 GB | first phase with a ceiling of 112 GiB, then the class tests |
-| 128 GB | XXX128 | XXX128P | XXX128W |
+| 128 GB | 2 h 32 min (9,105 s) | 100 GB | first phase with a ceiling of 72 GiB, then the class tests |
 | 64 GB | 6 h 48 min (24,504 s) | 50 GB | first phase does not fit; class tests without its result |
 
 The answer is the same in all rows, byte for byte.
 
-So: **give KM about 160 GB or more if you can**, and it needs under three
-hours. With less it still classifies Uberon, but takes more than twice as
-long.
+So: **give KM a machine or job with 128 GB or more if you can**, and it
+needs under three hours. Below about 102 GiB it still classifies Uberon, but
+takes more than twice as long.
 
 KM reads the memory it may use from the machine, or from the limit of its
 control group (a Slurm job, a container) when that is less. Nothing has to be
@@ -176,8 +176,14 @@ What was done instead:
 - **One subsumption is not confirmed:** `UBERON_0008596` below
   `UBERON_0018544`. The search for a small set of axioms that proves it ended
   without a result. KM's answer contains it; nothing contradicts it.
-- **Repeated runs.** XXXRUNS
-- **Other ontologies.** XXXREGRESSION
+- **Repeated runs.** Five runs of the plain command, in jobs with 64, 128
+  and 200 GB and with three builds of this version, gave the same answer,
+  byte for byte.
+- **Other ontologies.** On the 158 and 43 ontologies of the regression sets
+  and on a test bed of 4,492 small ontologies with known answers, every
+  answer is the same as with KM 2.1.4. The same holds when the large
+  settings are forced from the start, and when KM is made to start again
+  after every first phase.
 
 ## Other large ontologies
 
@@ -185,7 +191,27 @@ Ontologies of the same family (they import large parts of Uberon) that
 KM 2.1.4 does not classify within three hours. Plain `km classify`, one
 thread, a job with 64 GB:
 
-XXXOTHERS
+| Ontology | Classes | Time | Peak | Answer |
+|---|---|---|---|---|
+| CL (Cell Ontology) | 21,322 | 4 min | 40 GB | inconsistent |
+| ECAO | 7,309 | 14 min | 16 GB | 80,938 subsumptions, 25 unsatisfiable |
+| PATO | 8,713 | 29 min | 19 GB | 69,855 subsumptions, 0 unsatisfiable |
+| FLOPO | 39,224 | 33 min | 27 GB | 381,439 subsumptions, 0 unsatisfiable |
+| AISM | 8,614 | 43 min | 45 GB | 103,881 subsumptions, 72 unsatisfiable |
+
+Checks of these answers: every subsumption that ELK or Whelk find is in KM's
+answer. The unsatisfiable classes of ECAO and all but one of AISM are
+confirmed by HermiT on small sets of axioms from the file, or by an EL
+reasoner. Of the subsumptions that ELK and Whelk do not have, a sample was
+checked the same way: PATO 140 of 143 and FLOPO 71 of 73 confirmed. The five
+others are three different subsumptions on which HermiT answers "not
+entailed" for the small set of axioms; two of them were derived by hand from
+that set (the third extends the first by one step), and KM 2.1.3 and 2.1.4
+give the same answer on these sets.
+
+Not classified in a 64 GB job: FOVT (runs out of memory), RBO and OVAE (no
+end within three hours), OBA, PREFER and ECOCORE (KM stops with exit code 3:
+these combine rules and nominals in a way KM does not support).
 
 ## Limits
 
