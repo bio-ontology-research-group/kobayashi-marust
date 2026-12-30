@@ -1500,6 +1500,7 @@ fn classify_cmd(rest: &[String]) {
     }
     orchestrate::request_full_repair();
     let classified = orchestrate::classify_json_with_abbrev(&cfg, Path::new(ontology));
+    orchestrate::handoff::finished();
     lean_gate(lean_run);
     el_front_gate(&el_front_log);
     cbalg_gate(&cbalg_log);

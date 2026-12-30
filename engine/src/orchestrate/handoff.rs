@@ -63,6 +63,13 @@ pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
             let _ = std::fs::write(verdict(&request, "declined"), why);
             return;
         }
+        // Held until the process is replaced: the main thread cannot start to
+        // answer in between ([`finished`]).
+        let closed = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        if *closed {
+            let _ = std::fs::write(verdict(&request, "declined"), "the classification has ended");
+            return;
+        }
         eprintln!(
             "km: the default settings {}; starting again with the method for very large ontologies \
              (docs/LARGE-ONTOLOGIES.md)",
@@ -73,10 +80,26 @@ pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
         // Not replaced: the worker goes on as if nobody had listened.
         let _ = std::fs::remove_file(verdict(&request, "accepted"));
         let _ = std::fs::write(verdict(&request, "declined"), "no new process");
+        drop(closed);
     });
     if spawned.is_err() {
         std::env::remove_var(REQUEST_ENV);
     }
+}
+
+/// Whether the classification of this process has ended (with an answer or
+/// with an error). Either the watcher replaces the process or the main thread
+/// reports, never both: a racing engine can end at the moment another asks for
+/// the hand-over, and the answer was then printed by this process and again by
+/// the one that replaced it (one of 4,492 test-bed inputs with the hand-over
+/// forced, 2.1.5 candidate b5).
+static GATE: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+
+/// Called by `km classify` when the classification has returned, before
+/// anything of its result is written: from here on the process is not replaced.
+/// Does not return while a replacement is under way.
+pub fn finished() {
+    *GATE.lock().unwrap_or_else(|e| e.into_inner()) = true;
 }
 
 fn verdict(request: &Path, word: &str) -> PathBuf {
