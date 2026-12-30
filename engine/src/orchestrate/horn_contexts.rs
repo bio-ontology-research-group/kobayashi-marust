@@ -34,7 +34,7 @@ const FRESH: &str = "urn:km:horn-contexts:individual:";
 /// (for tests) refuses instead of taking the ordinary route.
 pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationEvidence>, OrchestrateError> {
     // What a later hand-over would be about (`handoff_precheck`).
-    let _ = FIRST_SOURCE.set(ont.to_path_buf());
+    *SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some(ont.to_path_buf());
     // The process that took over from the default route (`handoff`) tries the method first.
     let stage = super::handoff::stage();
     let only = match std::env::var("KM_HORN_CONTEXTS").ok().as_deref() {
@@ -73,7 +73,7 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
 }
 
 /// The source of the first classification of this process.
-static FIRST_SOURCE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+static SOURCE: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
 /// Modes of KM in which the method is not used.
 fn other_mode() -> bool {
@@ -92,8 +92,14 @@ pub(super) fn handoff_precheck() -> Result<(), String> {
     if other_mode() {
         return Err("another mode of KM is in force".into());
     }
-    let Some(source) = FIRST_SOURCE.get().and_then(|path| std::fs::read_to_string(path).ok()) else {
-        return Ok(());
+    // The source of the classification that is running (a run can classify
+    // more than one rewritten form of the input, one after the other). One
+    // that cannot be read is not handed over: an input the method then
+    // refuses would have lost its first attempt for nothing (rbo did, 2.1.5
+    // candidate b5).
+    let path = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(source) = path.and_then(|path| std::fs::read_to_string(path).ok()) else {
+        return Err("the source of this run cannot be read again".into());
     };
     let (rewritten, _, _) = individuals_to_classes(&source)?;
     crate::frontend::conformance::check_declarations(&rewritten)
