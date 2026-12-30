@@ -88,6 +88,15 @@
   (`"a"@en` and `"a"@EN`, `"1"` and `"01"` as integers), as the structural
   specification says. Every release up to 2.1.4 had the defect. Found by
   review.
+- **An ontology given through a pipe was answered as an empty or cut-off
+  ontology, with exit code 0.** `cat x.ttl | km classify /dev/stdin` and `km
+  classify <(zcat x.ttl.gz)` printed "consistent, no subsumptions" for a
+  small Turtle file and a part of the answer for a large one, because KM
+  opens its input several times and a pipe gives its bytes only once. An
+  input that is not a regular file is now refused with a message and exit
+  code 2, in every syntax and for every command; a FIFO is refused at once
+  instead of blocking. `km classify /dev/stdin < x.ttl` reads the file and
+  works as before. Every release up to 2.1.4 had the defect. Found by review.
 - **`km classify` without `--lenient` declined or did not end on ontologies
   that `--lenient` answers in seconds** (issue #14). Two exact rewrites of the
   input ran only under `--lenient`; `km classify` and `km explain` now apply

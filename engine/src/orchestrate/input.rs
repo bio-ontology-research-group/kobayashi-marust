@@ -192,7 +192,30 @@ fn looks_like_turtle_iri_start(trimmed: &str) -> bool {
         && (inner.is_empty() || inner.contains([':', '/', '#']))
 }
 
+/// The input is opened several times: for the format guess, the XML root, the
+/// prefix declarations, by the reader, by later stages of a classification
+/// and by the process that replaces this one (`handoff`). A pipe, a FIFO or a
+/// terminal gives its bytes to the first opener only; the others saw an empty
+/// or cut-off document, and the answer was that of an EMPTY or SMALLER
+/// ontology with exit code 0 (reviewer finding F4 of the 2.1.5 work, in every
+/// release up to 2.1.4). Such an input is refused, before it is opened (so a
+/// FIFO without a writer does not block either). `/dev/stdin` redirected
+/// from a file is that file and passes.
+pub(crate) fn require_rereadable(path: &Path) -> Result<(), OrchestrateError> {
+    // A path that cannot be examined keeps the error of the open that follows.
+    match std::fs::metadata(path) {
+        Ok(metadata) if !metadata.file_type().is_file() && !metadata.is_dir() => {
+            Err(OrchestrateError::InvalidOntology(format!(
+                "{}: the input is not a regular file (a pipe, a process substitution or a terminal can be read only once, and the input is read several times); write it to a file and give that file",
+                path.display()
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn sniff(path: &Path) -> Result<InputFormat, OrchestrateError> {
+    require_rereadable(path)?;
     if let Ok(value) = std::env::var("KM_INPUT_FORMAT") {
         if !value.eq_ignore_ascii_case("auto") {
             return InputFormat::parse(&value);
@@ -807,6 +830,7 @@ fn prepare_with_format(
     path: &Path,
     format: InputFormat,
 ) -> Result<PreparedInput<'_>, OrchestrateError> {
+    require_rereadable(path)?;
     if format == InputFormat::Functional {
         let mut file = File::open(path)?;
         let mut bom = [0u8; 3];
