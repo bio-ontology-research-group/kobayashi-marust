@@ -970,13 +970,48 @@ fn ontology_keyword(text: &str) -> Option<usize> {
 /// candidate documents through here.
 pub fn prepare(path: &Path) -> Result<PreparedInput<'_>, OrchestrateError> {
     let mut prepared = prepare_as_written(path)?;
-    // A text that is not UTF-8 keeps the error of the reader that follows.
-    if let Ok(text) = std::fs::read_to_string(prepared.path()) {
-        if let Some(apart) = crate::frontend::disjoint_apart::encode(&text) {
-            drop(text);
+    // Most inputs have nothing to write apart, and an input is prepared
+    // several times in a run: a file without the two axiom words is not read
+    // into memory at all, and a file found unchanged is remembered by path,
+    // length and time of change. Only a file last changed two seconds ago or
+    // longer is remembered: whoever writes it again after that gives it a
+    // later time of change on any file system, so the remembered entry can
+    // never stand for other content (a temporary file written again and again
+    // within one tick of the clock is simply read each time).
+    static UNCHANGED: std::sync::Mutex<Vec<(std::path::PathBuf, u64, std::time::SystemTime)>> =
+        std::sync::Mutex::new(Vec::new());
+    let stamp = std::fs::metadata(prepared.path()).ok().and_then(|m| {
+        let changed = m.modified().ok()?;
+        let age = std::time::SystemTime::now().duration_since(changed).ok()?;
+        (age >= std::time::Duration::from_secs(2)).then(|| (prepared.path().to_path_buf(), m.len(), changed))
+    });
+    if let Some(stamp) = &stamp {
+        if UNCHANGED.lock().unwrap_or_else(|e| e.into_inner()).contains(stamp) {
+            return Ok(prepared);
+        }
+    }
+    let mut apart = None;
+    if crate::frontend::disjoint_apart::file_mentions_disjointness(prepared.path())? {
+        // A text that is not UTF-8 keeps the error of the reader that follows.
+        if let Ok(text) = std::fs::read_to_string(prepared.path()) {
+            apart = crate::frontend::disjoint_apart::encode(&text);
+        }
+    }
+    match apart {
+        Some(apart) => {
             let output = TempPath::new(".input.ofn");
             std::fs::write(output.path(), apart)?;
             prepared.converted = Some(output);
+        }
+        None => {
+            if let Some(stamp) = stamp {
+                let mut unchanged = UNCHANGED.lock().unwrap_or_else(|e| e.into_inner());
+                // Temporary conversions come and go; keep the list short.
+                if unchanged.len() >= 64 {
+                    unchanged.remove(0);
+                }
+                unchanged.push(stamp);
+            }
         }
     }
     Ok(prepared)

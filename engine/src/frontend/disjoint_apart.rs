@@ -41,17 +41,21 @@ use super::sexpr::{Node, Parser};
 const THING: &str = "<http://www.w3.org/2002/07/owl#Thing>";
 const NOTHING: &str = "<http://www.w3.org/2002/07/owl#Nothing>";
 
-fn push_axiom(out: &mut String, head: &str, notes: &str, operands: &[&str]) {
+/// One axiom. The annotations of the source axiom (`notes`) go to the first
+/// axiom written for it and are then used up: written on every piece they
+/// would be counted several times in the note about ignored annotations.
+fn push_axiom(out: &mut String, head: &str, notes: &mut String, operands: &[&str]) {
     out.push_str(head);
     out.push('(');
     out.push_str(notes);
+    notes.clear();
     out.push_str(&operands.join(" "));
     out.push_str(")\n");
 }
 
 /// The disjointness of `operands` (pairwise different expressions), written
 /// as described in the module text.
-fn push_disjointness(out: &mut String, notes: &str, operands: &[(String, bool)]) {
+fn push_disjointness(out: &mut String, notes: &mut String, operands: &[(String, bool)]) {
     let names: Vec<&str> = operands.iter().filter(|(_, name)| *name).map(|(text, _)| text.as_str()).collect();
     let others: Vec<&str> = operands.iter().filter(|(_, name)| !*name).map(|(text, _)| text.as_str()).collect();
     if names.len() >= 2 {
@@ -64,6 +68,39 @@ fn push_disjointness(out: &mut String, notes: &str, operands: &[(String, bool)])
         for second in &others[i + 1..] {
             push_axiom(out, "DisjointClasses", notes, &[other, second]);
         }
+    }
+}
+
+/// Whether the file can contain an axiom this pass rewrites: it has the word
+/// `DisjointClasses` or `DisjointUnion` somewhere. Reads the file once in
+/// pieces and keeps nothing, so a file of several gigabytes without such an
+/// axiom costs one pass and no memory.
+pub fn file_mentions_disjointness(path: &std::path::Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    const WORDS: [&[u8]; 2] = [b"DisjointClasses", b"DisjointUnion"];
+    const KEEP: usize = 16; // longer than either word
+    let mut file = std::fs::File::open(path)?;
+    let mut buffer = vec![0u8; 1 << 20];
+    let mut held = 0;
+    loop {
+        let read = file.read(&mut buffer[held..])?;
+        if read == 0 {
+            return Ok(false);
+        }
+        let bytes = &buffer[..held + read];
+        let mut i = 0;
+        while let Some(at) = bytes[i..].iter().position(|&b| b == b'D') {
+            let rest = &bytes[i + at..];
+            if WORDS.iter().any(|word| rest.starts_with(word)) {
+                return Ok(true);
+            }
+            i += at + 1;
+        }
+        // A word cut by the end of this piece is found with the next one.
+        let keep = bytes.len().min(KEEP);
+        let from = bytes.len() - keep;
+        buffer.copy_within(from..from + keep, 0);
+        held = keep;
     }
 }
 
@@ -126,19 +163,19 @@ pub fn encode(text: &str) -> Option<String> {
         if union {
             let defined = serialize_node(&args[0]);
             if let [(only, _)] = operands.as_slice() {
-                push_axiom(&mut out, "EquivalentClasses", &notes, &[&defined, only]);
+                push_axiom(&mut out, "EquivalentClasses", &mut notes, &[&defined, only]);
             } else {
                 let parts: Vec<&str> = operands.iter().map(|(text, _)| text.as_str()).collect();
                 let union_of = format!("ObjectUnionOf({})", parts.join(" "));
-                push_axiom(&mut out, "EquivalentClasses", &notes, &[&defined, &union_of]);
+                push_axiom(&mut out, "EquivalentClasses", &mut notes, &[&defined, &union_of]);
             }
-            push_disjointness(&mut out, &notes, &operands);
+            push_disjointness(&mut out, &mut notes, &operands);
         } else if let [(only, _)] = operands.as_slice() {
             // One expression written three times or more: the parser reads
             // the binary form the same way (one operand, made empty).
-            push_axiom(&mut out, "DisjointClasses", &notes, &[only, only]);
+            push_axiom(&mut out, "DisjointClasses", &mut notes, &[only, only]);
         } else {
-            push_disjointness(&mut out, &notes, &operands);
+            push_disjointness(&mut out, &mut notes, &operands);
         }
     }
     if copied == 0 {
@@ -211,12 +248,40 @@ mod tests {
     }
 
     #[test]
+    fn the_file_test_finds_the_words_across_pieces() {
+        let _test_env = crate::test_env::read();
+        let path = crate::orchestrate::tmpfile::TempPath::new("-disjoint-words.ofn");
+        for (text, expected) in [
+            (String::new(), false),
+            ("Declaration(Class(<urn:D>)) DisjointObjectProperties(<urn:p> <urn:q>) D".to_string(), false),
+            ("x DisjointUnion(".to_string(), true),
+            // The word starts 7 bytes before the end of the first piece of 1 MiB.
+            (format!("{}DisjointClasses(<urn:A> <urn:B>)", "D".repeat((1 << 20) - 7)), true),
+            (format!("{}DisjointClasse", "D ".repeat(1 << 20)), false),
+        ] {
+            std::fs::write(path.path(), &text).unwrap();
+            assert_eq!(super::file_mentions_disjointness(path.path()).unwrap(), expected, "{} bytes", text.len());
+        }
+    }
+
+    #[test]
+    fn annotations_are_written_once() {
+        let _test_env = crate::test_env::read();
+        assert_eq!(
+            body("DisjointClasses(Annotation(:n \"x\") :A :B ObjectComplementOf(:C))").unwrap(),
+            "DisjointClasses(Annotation(:n \"x\") :A :B)\n\
+             DisjointClasses(ObjectComplementOf(:C) :A)\n\
+             DisjointClasses(ObjectComplementOf(:C) :B)"
+        );
+    }
+
+    #[test]
     fn a_disjoint_union_is_its_definition() {
         let _test_env = crate::test_env::read();
         assert_eq!(
             body("DisjointUnion(Annotation(:n \"x\"@en) :D :A DataHasValue(:p \"1\"^^xsd:integer))").unwrap(),
             "EquivalentClasses(Annotation(:n \"x\"@en) :D ObjectUnionOf(:A DataHasValue(:p \"1\"^^xsd:integer)))\n\
-             DisjointClasses(Annotation(:n \"x\"@en) DataHasValue(:p \"1\"^^xsd:integer) :A)"
+             DisjointClasses(DataHasValue(:p \"1\"^^xsd:integer) :A)"
         );
         assert_eq!(
             body("DisjointUnion(:D ObjectComplementOf(:A) ObjectComplementOf(:A))").unwrap(),
