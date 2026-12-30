@@ -103,6 +103,15 @@ If the input is not valid OWL 2 DL, KM says what is wrong and exits with
 code 2. If KM cannot give a complete answer, it says so and exits with
 code 3. It never returns a partial answer as if it were complete.
 
+### Very large ontologies
+
+KM classifies Uberon (26,739 classes with all imports merged) with the plain
+command, no option needed: about 2 h 30 min in a job with 128 GB of memory,
+about 7 h in 64 GB. When KM's usual settings will not do for an input, it
+says so in one line on standard error and starts again with settings for
+such inputs. How much memory to give, what KM prints, and what was checked:
+[very large ontologies](docs/LARGE-ONTOLOGIES.md).
+
 More detail: [input formats](docs/INPUT-FORMATS.md),
 [individuals](docs/REALIZATION.md), [properties](docs/PROPERTIES.md),
 [explanations](docs/EXPLANATIONS.md),
