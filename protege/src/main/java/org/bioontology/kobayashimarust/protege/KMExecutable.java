@@ -31,6 +31,9 @@ import java.util.function.Function;
  *   <li>{@code km} on {@code PATH}.</li>
  * </ol>
  *
+ * <p>Whichever it is, it must be the plugin's own version
+ * ({@link #requireSameVersion}).
+ *
  * <p>The jar lists the SHA-256 sum of every bundled executable in
  * {@code native/SHA256SUMS}, one {@code <sum>  <os>-<arch>/<name>} line per
  * platform. On first use the plugin unpacks the matching executable into a
@@ -104,7 +107,134 @@ public final class KMExecutable {
      * @throws IllegalStateException when no executable fits this platform
      */
     public static String resolve() {
-        return forThisJvm().path();
+        KMExecutable resolver = forThisJvm();
+        String path = resolver.path();
+        if (!"true".equals(resolver.properties.apply(ANY_VERSION_PROPERTY))) {
+            requireSameVersion(path, resolver.pluginVersion);
+        }
+        return path;
+    }
+
+    /**
+     * Java property that switches the version check off
+     * ({@code -Dkm.bin.anyVersion=true}). For development only: the plugin
+     * decides part of each answer itself and relies on what its own version
+     * of {@code km} does with the rest, so with another version an answer can
+     * be wrong.
+     */
+    static final String ANY_VERSION_PROPERTY = "km.bin.anyVersion";
+
+    /** Executables whose version was found equal to the plugin's, by path, size and time. */
+    private static final ConcurrentHashMap<String, Boolean> SAME_VERSION = new ConcurrentHashMap<>();
+
+    /**
+     * Refuses a {@code km} executable whose version is not the plugin's.
+     *
+     * <p>The plugin and the executable are two halves of one reasoner: the
+     * plugin answers some queries from its own tables (which values lie in
+     * which datatype, which ranges are compatible) and passes the rest on.
+     * The halves agree only within one release. Version 2.1.5 of the plugin
+     * with the executable of 2.1.6 answered "not entailed" for a property
+     * range that is entailed (issue #15). The executable bundled in the jar
+     * is the plugin's own, so the check matters for {@code km.bin},
+     * {@code KM_BIN} and a {@code km} found on {@code PATH}; it runs for
+     * every executable, once per file.
+     *
+     * <p>{@code km --version} prints {@code km <version>} since 2.1.6. An
+     * older executable prints its usage text instead and is refused too. A
+     * plugin built without a version ("dev", an IDE build) checks nothing.
+     *
+     * @throws IllegalStateException when the versions differ or the
+     *     executable does not report one
+     */
+    static void requireSameVersion(String path, String pluginVersion) {
+        if (pluginVersion == null || pluginVersion.equals("dev")) {
+            return;
+        }
+        File file = new File(path);
+        String key = path + "|" + file.length() + "|" + file.lastModified() + "|" + pluginVersion;
+        if (SAME_VERSION.containsKey(key)) {
+            return;
+        }
+        String reported;
+        try {
+            reported = reportedVersion(path);
+        } catch (IOException | InterruptedException error) {
+            if (error instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException(
+                    "Kobayashi-MaRust could not ask the km executable " + path
+                    + " for its version (km --version): " + error.getMessage()
+                    + ". This plugin is version " + pluginVersion
+                    + " and runs only with km " + pluginVersion + "." + remedy(), error);
+        }
+        if (pluginVersion.equals(reported)) {
+            SAME_VERSION.put(key, Boolean.TRUE);
+            return;
+        }
+        throw new IllegalStateException(
+                "Kobayashi-MaRust: the km executable " + path + " "
+                + (reported == null
+                        ? "does not report a version (km --version exists since 2.1.6, so it is older)"
+                        : "is version " + reported)
+                + ", but this plugin is version " + pluginVersion
+                + ". Plugin and executable must be the same version: with different"
+                + " versions an answer can be wrong." + remedy());
+    }
+
+    private static String remedy() {
+        return " Remove the Java property km.bin and the environment variable KM_BIN to use"
+                + " the executable bundled with the plugin, or point them to a km of the"
+                + " plugin's version.";
+    }
+
+    /** The version {@code km --version} prints, or null when the output is not {@code km <version>}. */
+    static String reportedVersion(String path) throws IOException, InterruptedException {
+        ProcessBuilder builder = new ProcessBuilder(path, "--version");
+        builder.redirectErrorStream(true);
+        builder.redirectInput(ProcessBuilder.Redirect.from(
+                new File(System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")
+                        ? "NUL" : "/dev/null")));
+        Process process = builder.start();
+        byte[] head = new byte[4096];
+        int filled = 0;
+        try (InputStream in = process.getInputStream()) {
+            // A separate thread is not needed: the output is read to its end
+            // or to 4 KiB, and the process is destroyed afterwards if it is
+            // still there.
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+            while (filled < head.length && System.nanoTime() < deadline) {
+                if (in.available() > 0) {
+                    int read = in.read(head, filled, head.length - filled);
+                    if (read < 0) {
+                        break;
+                    }
+                    filled += read;
+                } else if (!process.isAlive()) {
+                    int read = in.read(head, filled, head.length - filled);
+                    if (read <= 0) {
+                        break;
+                    }
+                    filled += read;
+                } else {
+                    Thread.sleep(10);
+                }
+            }
+        } finally {
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+            }
+        }
+        String text = new String(head, 0, filled, StandardCharsets.UTF_8);
+        String[] lines = text.split("\\R", 2);
+        String first = lines.length == 0 ? "" : lines[0].trim();
+        if (lines.length == 1 || lines[1].trim().isEmpty()) {
+            if (first.matches("km [0-9A-Za-z][0-9A-Za-z.+_-]*")) {
+                return first.substring(3);
+            }
+        }
+        return null;
     }
 
     /** Resolves the executable for this resolver's settings. */

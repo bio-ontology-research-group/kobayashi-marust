@@ -83,6 +83,12 @@ fn main() {
         // hidden gate subcommand: verify that lenient mode never drops any
         // logical axiom of a strict-valid ontology (counts by axiom head type).
         Some("lenient-audit") => lenient_audit_cmd(&args[2..]),
+        // One line, `km <version>`, and nothing else: the Protégé plugin
+        // reads it and refuses an executable of another version
+        // (`KMExecutable.requireSameVersion`).
+        Some("--version" | "-V" | "version") if args.len() == 2 => {
+            println!("km {}", env!("CARGO_PKG_VERSION"));
+        }
         _ => {
             eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
@@ -95,6 +101,7 @@ fn main() {
             eprintln!("       km check-model <ontology> <export.jsonl>");
             eprintln!("       km profile [--format FORMAT] <ontology> ...");
             eprintln!("       km routes [--help]");
+            eprintln!("       km --version");
             eprintln!("       km incremental   (JSONL exact EL++/CB/direct-HT session)");
             eprintln!("       km incremental-source   (JSONL complete OWL source session)");
             eprintln!("       km ofn|elc|engine|tableau   (worker subcommands)");

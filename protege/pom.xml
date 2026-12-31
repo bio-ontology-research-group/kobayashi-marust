@@ -171,6 +171,14 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
+        <configuration>
+          <!-- Many tests put a small script in the place of km. The check that
+               plugin and executable have one version (KMExecutable.requireSameVersion)
+               is tested by VersionCheckTest and switched off for the others. -->
+          <systemPropertyVariables>
+            <km.bin.anyVersion>true</km.bin.anyVersion>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.felix</groupId>
