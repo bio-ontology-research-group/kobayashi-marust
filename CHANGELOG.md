@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [2.1.6] - 2027-01-01
+
+Ontologies that use `rdf:langString` are answered under `--lenient` and
+`--unknown-datatypes=free` (issue #15), with one reading of that datatype in
+the engine and in the Protégé plugin. One wrong answer of 2.1.5 and earlier
+is repaired: OWL/XML literals of `rdf:PlainLiteral` written as `text@tag`.
+A large ABox is answered whatever the order of the axioms in the file
+(issue #16: ITO from no answer within an hour to 4 s). In the plugin, a
+class-level query no longer ignores the assertions when the ontology uses a
+datatype outside the OWL 2 map (wrong answers, a few of them also in 2.1.5).
+A query that is not OWL 2 DL is declined by the plugin instead of being
+answered without the query, and so is a query on an ontology in which a
+name is used as two kinds of property, where answers contradicted each
+other (wrong answers, also in 2.1.5).
+The plugin now refuses a `km` of another version.
+On the regression sets (158 and 43 real ontologies, 4,492 small ones with
+known answers), on OBO (205 of 213), BioPortal (1,226 of 1,239) and the ORE
+pool (1,696 of 1,708) every answer that 2.1.5 gives is unchanged, and the
+same ontologies are solved; Uberon takes 40 minutes and 52 GB, as before.
+
 ### Fixed
 
 - **No answer for an ontology with `rdf:langString` under `--lenient` or
@@ -150,7 +170,10 @@
   which looked at one window in the middle, counts over the whole text too.
   Answers are unchanged. On an ontology that now takes this shortcut,
   `--json-edges` may list fewer edges than before; their transitive closure
-  is the same.
+  is the same (that option promises the closure, not a particular list: on
+  23 files of the ORE pool the list went from the whole closure to close to
+  the direct edges, no edge of the closure lost). The count reads the whole
+  file: about 3 s more on a file of 400 MB that has few assertions.
 
 ### Changed
 
