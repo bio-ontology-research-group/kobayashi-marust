@@ -150,6 +150,38 @@ public class LangStringFreeTest {
                 "a language-tagged value with the range rdf:langString");
     }
 
+    /**
+     * Two ranges, one of them {@code rdf:langString}: the set may contain
+     * integers, so the property is not known to be empty.
+     */
+    @Test
+    public void aPropertyWithASecondRangeIsNotEmpty() throws Exception {
+        Boolean bottom;
+        try {
+            OWLReasoner km = load("DataPropertyRange(:p rdf:langString) DataPropertyRange(:p xsd:integer) ClassAssertion(:A :a)");
+            bottom = km.getBottomDataPropertyNode().contains(p);
+        } catch (RuntimeException refused) {
+            System.err.println("LangStringFreeTest: refused the data property hierarchy: " + refused);
+            bottom = null;
+        }
+        never(Boolean.TRUE, bottom, "p is equivalent to owl:bottomDataProperty");
+    }
+
+    /** Nor are two properties disjoint because one has the range {@code rdf:langString}. */
+    @Test
+    public void propertiesAreNotDisjointByThisRange() throws Exception {
+        Boolean disjoint;
+        try {
+            OWLReasoner km = load("DataPropertyRange(:p rdf:langString) DataPropertyRange(:q xsd:integer) ClassAssertion(:A :a)");
+            OWLDataProperty q = df.getOWLDataProperty(IRI.create(NS + "q"));
+            disjoint = km.getDisjointDataProperties(p).containsEntity(q);
+        } catch (RuntimeException refused) {
+            System.err.println("LangStringFreeTest: refused disjoint data properties: " + refused);
+            disjoint = null;
+        }
+        never(Boolean.TRUE, disjoint, "p and q are disjoint");
+    }
+
     /** The ontology of the issue: classified, with the expected hierarchy. */
     @Test
     public void theIssueOntologyIsClassified() throws Exception {

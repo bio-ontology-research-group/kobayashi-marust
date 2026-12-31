@@ -784,11 +784,19 @@ final class DataPropertyModel {
             OWL2Datatype.XSD_NCNAME.getIRI(),
             OWL2Datatype.XSD_NMTOKEN.getIRI()));
 
+    /**
+     * {@code rdf:langString}: the OWL API lists it among its built-in datatypes, but it is not a datatype of
+     * the OWL 2 datatype map. The reasoner reads it as a free datatype (any set of data values), so it is
+     * not known to be disjoint from any other datatype (issue #15).
+     */
+    private static final IRI RDF_LANG_STRING = IRI.create("http://www.w3.org/1999/02/22-rdf-syntax-ns#langString");
+
     /** Whether a set of stated range datatypes shares a common value in the OWL 2 datatype map. */
     static boolean rangesCompatible(Set<IRI> dts) {
         Set<IRI> builtIn = new HashSet<>();
         for (IRI iri : dts) {
-            if (OWL2Datatype.isBuiltIn(iri) && !iri.equals(OWL2Datatype.RDFS_LITERAL.getIRI())) {
+            if (OWL2Datatype.isBuiltIn(iri) && !iri.equals(OWL2Datatype.RDFS_LITERAL.getIRI())
+                    && !iri.equals(RDF_LANG_STRING)) {
                 builtIn.add(iri);
             }
         }
