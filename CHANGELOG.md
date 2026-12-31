@@ -56,6 +56,28 @@
   `x@en` as a plain string, so HermiT and Protégé differ from KM on such a
   file; in Protégé the plugin sees what the OWL API has read. See
   `docs/DATATYPES.md`.
+- **Protégé plugin: a class-level query answered without the assertions
+  although a datatype outside the OWL 2 map made them matter.** Wrong
+  answer, in a narrower form also in 2.1.5 and earlier. For a query about
+  classes (subsumption, satisfiability or the sub- and superclasses of a
+  class expression, DL Query) the plugin leaves the assertions about
+  individuals out when they cannot change the answer. A datatype outside the
+  OWL 2 map (`rdf:langString`, `xsd:date`, a declared datatype without a
+  definition) is read as an arbitrary set of values, one for the whole
+  ontology, and an assertion can put a value into it: with
+  `DataPropertyRange(p D)` and `DataPropertyAssertion(p a "x"@en)` the value
+  `"x"@en` is in `D`, so `DataHasValue(q "x"@en) ⊑ DataSomeValuesFrom(q D)`
+  holds. The plugin answered "not entailed" (90 of 201 checks of the review
+  of this release; 15 in 2.1.5, where most of these ontologies were
+  declined). Now the assertions stay in whenever an axiom of the ontology
+  names such a datatype, as a data range or as the datatype of a literal (a
+  language-tagged literal names none). `km` then answers, or declines where
+  the statement is outside what it decides, and the plugin passes the refusal
+  on ("declined a complete answer"). In the 201 checks: 0 wrong, 177
+  declined. Class-level queries on such an ontology can take longer, because
+  the assertions are part of each run, and a query that was answered from
+  the axioms alone can now be declined (seen once: the disjoint data
+  properties of a property with the range `rdf:langString`).
 - **Protégé plugin and `km` of different versions gave old or wrong
   answers.** The plugin takes `km` from the Java property `km.bin`, the
   environment variable `KM_BIN`, the bundled executable, or `PATH`, in that

@@ -2731,6 +2731,19 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 aboxConservativeForTBox = false;
                 return false;
             }
+            // A datatype outside the OWL 2 datatype map is read as a free
+            // datatype: one symbol shared by the whole ontology. An
+            // assertion can put a value into it (range D, p(a, "x"@en)), and
+            // then a class-level statement that names D depends on the
+            // assertions: "has the q-value "x"@en" is below "has a q-value
+            // in D". Without the assertions that was answered "not
+            // entailed" (review r8, F1; in 2.1.5 for
+            // ClassAssertion(DataSomeValuesFrom(p DataIntersectionOf(D
+            // DataOneOf("x"@en))) a)).
+            if (DataPropertyModel.namesDatatypeOutsideOwl2Map(ax)) {
+                aboxConservativeForTBox = false;
+                return false;
+            }
             for (OWLObjectProperty op : ax.getObjectPropertiesInSignature()) {
                 if (op.isOWLTopObjectProperty()) {
                     aboxConservativeForTBox = false;

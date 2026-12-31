@@ -76,6 +76,11 @@ final class ForestABoxRollup {
                         || ax instanceof OWLNegativeDataPropertyAssertionAxiom) {
                     return null;
                 }
+                // A datatype outside the OWL 2 datatype map is a free set
+                // shared by the whole ontology. A proxy class does not say
+                // that its individual exists, so a value that the
+                // individual puts into such a datatype would be lost.
+                if (DataPropertyModel.namesDatatypeOutsideOwl2Map(ax)) return null;
                 if (ax instanceof OWLSameIndividualAxiom) {
                     for (OWLIndividual ind : ((OWLSameIndividualAxiom) ax).getIndividuals()) {
                         if (ind.isAnonymous()) return null;

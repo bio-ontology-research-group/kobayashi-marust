@@ -242,6 +242,18 @@ universal and empty object and data properties are decided from their fixed
 meaning (for example `FunctionalObjectProperty(owl:topObjectProperty)` holds
 iff every model has one element, decided as `UNSAT ¬{x}`).
 
+**Datatypes outside the OWL 2 map.** `rdf:langString`, `xsd:date`, a
+declared datatype without a definition and the like are read as arbitrary
+sets of data values, one set for the whole ontology, and the plugin reports
+what holds for every such set. Axioms and assertions together fix what is
+known about the set: with `DataPropertyRange(p D)` and
+`DataPropertyAssertion(p a "x"@en)` the value `"x"@en` is in `D`. So when an
+axiom names such a datatype, every query runs on the whole ontology with its
+assertions, also a query about classes only, and a query that itself names
+the datatype is often declined ("declined a complete answer") rather than
+answered. A language-tagged literal names no datatype; it is a value of
+`rdf:PlainLiteral`.
+
 **Data property values.** Infinitely many literals denote each value, so the
 answer is the set of candidate literals whose value is entailed: the literals
 occurring in the ontology, plus `true` and `false` when `xsd:boolean` is used
