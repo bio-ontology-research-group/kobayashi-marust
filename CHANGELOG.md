@@ -7,21 +7,28 @@
 - **`km classify` classifies Uberon.** The plain command, with no option,
   now gives the answer for Uberon with all imports merged (release
   2026-11-05, 26,739 classes): consistent, 327,750 direct subsumptions, 495
-  unsatisfiable classes. One thread: 2 h 32 min in a job with 128 GB (peak
-  100 GB), 6 h 48 min in a job with 64 GB (peak 50 GB). KM 2.1.4 gave no
-  answer. When the usual settings will not do (the first phase stops at its
-  memory ceiling, or a class test of the first round runs out of its budget),
-  KM says so in one line on standard error and starts again, once, with the
-  settings for large ontologies. The memory ceiling is taken from the machine
-  or from the limit of the job or container; with too little memory KM names
-  the amount needed and goes on without the first phase. `--large` (or
-  `KM_LARGE=1`) uses these settings from the start, `KM_LARGE=0` never
-  switches, and each of the three settings can still be set by hand. Time,
-  memory, messages and checks: [docs/LARGE-ONTOLOGIES.md](docs/LARGE-ONTOLOGIES.md).
+  unsatisfiable classes. One thread: 41 to 44 minutes in jobs with 64, 128
+  and 200 GB, peak 52 GB. KM 2.1.4 gave no answer. When the usual settings
+  will not do (the first phase stops at its memory ceiling, or a class test
+  of the first round ends without a result), KM says so in one line on
+  standard error and starts again, once, with a method for very large
+  ontologies: it computes what follows for each class in a compact form,
+  and for everything it reports as not following it writes down a structure
+  that a separate checker confirms against the ontology file. The part of
+  the ontology an EL reasoner would read is classified a second time by the
+  ordinary route, and the method's answer must contain that result. If the
+  method cannot take the ontology (nominals, `ObjectHasValue`, data property
+  axioms) or ends without a complete checked answer, KM goes on with the
+  settings for large ontologies: the same three settings as `--large` (or
+  `KM_LARGE=1`), which give the same answer for Uberon in 2 h 32 min and
+  100 GB. `KM_HORN_CONTEXTS=0` never uses the method, `KM_HORN_CONTEXTS=1`
+  tries it first on every input, `KM_LARGE=0` never switches to the large
+  settings. Time, memory, messages and checks:
+  [docs/LARGE-ONTOLOGIES.md](docs/LARGE-ONTOLOGIES.md).
 - Further ontologies of the Uberon family that 2.1.4 does not classify
   within three hours are now classified by the plain command in a 64 GB job:
-  CL (4 min, inconsistent), ECAO (14 min), PATO (29 min), FLOPO (33 min) and
-  AISM (43 min).
+  CL (4 min, inconsistent), ECAO (15 min), PATO (16 min), AISM (29 min) and
+  FLOPO (32 min). AISM and PATO are answered by the new method.
 
 ### Changed
 
