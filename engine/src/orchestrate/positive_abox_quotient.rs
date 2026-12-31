@@ -477,12 +477,33 @@ mod tests {
         let tbox = TempPath::new(".tbox.ofn");
         fs::write(dense.path(), "ClassAssertion(<A> <a>)\n".repeat(300)).unwrap();
         fs::write(tbox.path(), "SubClassOf(<A> <B>)\n".repeat(300)).unwrap();
-        assert!(
-            looks_like_dense_abox(dense.path(), dense.path().metadata().unwrap().len()).unwrap()
-        );
-        assert!(
-            !looks_like_dense_abox(tbox.path(), tbox.path().metadata().unwrap().len()).unwrap()
-        );
+        assert!(looks_like_dense_abox(dense.path()).unwrap());
+        assert!(!looks_like_dense_abox(tbox.path()).unwrap());
+    }
+
+    /// Issue #16: the gate must not depend on where the assertions stand. The
+    /// window of 2.1.5 sees them only in the middle of the file.
+    #[test]
+    fn dense_abox_gate_does_not_depend_on_axiom_order() {
+        let _test_env = crate::test_env::write();
+        let abox = "ClassAssertion(<A> <a>)\n".repeat(60_000);
+        let tbox = "SubClassOf(<A> <B>)\n".repeat(200_000);
+        assert!(tbox.len() > 3 * SAMPLE_BYTES);
+        let half = tbox.len() / 2;
+        for (name, text, window) in [
+            ("first", format!("{abox}{tbox}"), false),
+            ("middle", format!("{}{abox}{}", &tbox[..half], &tbox[half..]), true),
+            ("last", format!("{tbox}{abox}"), false),
+        ] {
+            let file = TempPath::new(".order.ofn");
+            fs::write(file.path(), &text).unwrap();
+            assert!(looks_like_dense_abox(file.path()).unwrap(), "{name}");
+            assert_eq!(
+                middle_window_looked_dense(file.path(), text.len() as u64).unwrap(),
+                window,
+                "{name}: the window of 2.1.5"
+            );
+        }
     }
 
     #[test]

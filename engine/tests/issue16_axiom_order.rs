@@ -160,6 +160,10 @@ fn run_km(name: &str, text: &str, cap: Duration) -> Run {
         stderr: std::fs::read_to_string(&err).unwrap_or_default(),
         elapsed,
     };
+    // `KM_ISSUE16_KEEP=DIR` keeps the generated ontologies for a look by hand.
+    if let Some(dir) = std::env::var_os("KM_ISSUE16_KEEP") {
+        let _ = std::fs::copy(&input, PathBuf::from(dir).join(format!("issue16_{name}.ofn")));
+    }
     for path in [&input, &out, &err] {
         let _ = std::fs::remove_file(path);
     }
@@ -186,8 +190,13 @@ fn same_answer_for_every_order(tag: &str, parts: &Parts, orders: &[(&str, Vec<&S
         );
         assert!(
             run.stderr.contains("ABox quotient built"),
-            "{tag} {name}: the ABox quotient was not built:\n{}",
-            run.stderr.lines().filter(|l| l.contains("quotient")).collect::<Vec<_>>().join("\n")
+            "{tag} {name}: the ABox quotient was not built (answer after {:.1} s):\n{}",
+            run.elapsed.as_secs_f64(),
+            run.stderr
+                .lines()
+                .filter(|l| l.contains("quotient") || l.contains("route=") || l.contains("rewritten"))
+                .collect::<Vec<_>>()
+                .join("\n")
         );
         let value: serde_json::Value = serde_json::from_slice(&run.stdout).expect("JSON answer");
         assert_ne!(value["consistent"].as_bool(), Some(false), "{tag} {name}");
