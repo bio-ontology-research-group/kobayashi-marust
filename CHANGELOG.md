@@ -155,6 +155,13 @@ GO-PLUS, NPHO, PATO).
   issue #14 with the `xsd:gDay` range still give no answer within two
   minutes, also with `--lenient --unknown-datatypes=free`. The repair of
   issue #14 covers plain classification and `km explain`.
+- Uberon and the other very large ontologies are classified on Linux only.
+  On macOS and Windows `km classify` does not start again with the method;
+  it goes on with its larger settings as before and stops without an answer
+  on such inputs. On Windows the method is not available at all (it runs its
+  trial models in copies of its own process, which needs `fork`):
+  `KM_HORN_CONTEXTS=1` prints one line saying so and the ordinary route
+  answers. Under WSL the Linux binary works as on Linux.
 - The method for very large ontologies does not take ontologies with
   nominals, `ObjectHasValue`, data property axioms or
   `DifferentIndividuals`, and it runs on one thread.

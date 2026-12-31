@@ -734,6 +734,7 @@ impl Engine<'_, '_> {
 
 /// Runs `f` in a forked copy of this process and returns what it wrote. Must be
 /// called while no other thread of the process runs (`super::worker`).
+#[cfg(unix)]
 fn in_copy(f: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
     use std::io::{Read, Write};
     use std::os::fd::FromRawFd;
@@ -765,4 +766,12 @@ fn in_copy(f: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
         return Err(format!("a model run failed (status {status})"));
     }
     Ok(out)
+}
+
+/// A system without `fork` has no copy of the process to run a model in: the
+/// method gives no answer there (`orchestrate::horn_contexts::attempt` does not
+/// start it), and the caller goes on with the ordinary route.
+#[cfg(not(unix))]
+fn in_copy(_: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
+    Err("a model run needs a copy of the process (fork), which this system does not have".into())
 }

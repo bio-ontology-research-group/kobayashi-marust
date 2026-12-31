@@ -247,6 +247,17 @@ way; these two had no answer before either.
 
 ## Limits
 
+- **Linux only.** Starting again with the method happens on Linux, where all
+  measurements on this page were made. On macOS and Windows `km classify`
+  does not start again: it goes on with its larger settings, as KM did before
+  the method existed, and Uberon is then not classified (KM stops with an
+  exit code that says so; it never prints a partial answer). On macOS the
+  method can be asked for by name (`KM_HORN_CONTEXTS=1`); this was not
+  measured. On Windows the method is not available at all, because it runs
+  its trial models in copies of its own process (`fork`), which Windows does
+  not have: with `KM_HORN_CONTEXTS=1` KM says so in one line and classifies
+  with the ordinary route. For Uberon on a Windows machine, run the Linux
+  `km` under WSL.
 - One thread. Neither the method nor the class tests of the ordinary route
   run in parallel yet.
 - The first attempt (about 3 minutes for Uberon) is lost time. KM does not

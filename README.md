@@ -109,7 +109,7 @@ KM classifies Uberon (26,739 classes with all imports merged) with the plain
 command, no option needed: about 45 minutes on one thread, in a job with
 64 GB of memory (peak 52 GB). When KM's usual settings will not do for an
 input, it says so in one line on standard error and starts again with a
-method made for such inputs. How much memory to give, what KM prints, and what was checked:
+method made for such inputs (on Linux; not on macOS and Windows). How much memory to give, what KM prints, and what was checked:
 [very large ontologies](docs/LARGE-ONTOLOGIES.md).
 
 More detail: [input formats](docs/INPUT-FORMATS.md),

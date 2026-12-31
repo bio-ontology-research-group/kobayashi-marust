@@ -44,6 +44,19 @@ pub(super) fn attempt(cfg: &Config, ont: &Path) -> Result<Option<ClassificationE
         _ if stage => false,
         _ => return Ok(None),
     };
+    // The model runs of the method are made in forked copies of the process
+    // (`horn_contexts::search`). Without `fork` (Windows) the method is not
+    // started: asked for by name it says so, and the ordinary route answers.
+    if !cfg!(unix) {
+        const WHY: &str = "the method for very large ontologies is not available on this system (it needs fork)";
+        if only {
+            return Err(OrchestrateError::OutOfFragment(format!("horn contexts: {WHY}")));
+        }
+        if !FAILED.swap(true, Ordering::Relaxed) {
+            eprintln!("km: {WHY}; going on with the ordinary route");
+        }
+        return Ok(None);
+    }
     if FAILED.load(Ordering::Relaxed) {
         if only {
             return Err(OrchestrateError::OutOfFragment("horn contexts: failed before".into()));
