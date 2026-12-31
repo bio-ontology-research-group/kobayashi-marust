@@ -13,8 +13,8 @@
   read it: the hypertableau declined, and the consequence-based engine,
   left alone, did not finish once the ontology also had an enumeration of
   seven or more individuals. Example: `Form ⊑ ≥1 writtenRep.rdf:langString`
-  (OntoLex-Lemon) beside `Modifier ⊑ {i1, ..., i7}`: no answer in 110 s, now
-  0.02 s. LexInfo 3.0 and the PreMOn NomBank, PropBank and VerbNet ontologies
+  (OntoLex-Lemon) beside `Modifier ⊑ {i1, ..., i7}`: 1,075 s, now 0.02 s; with
+  eleven individuals no answer, now 0.02 s. LexInfo 3.0 and the PreMOn NomBank, PropBank and VerbNet ontologies
   with their imports: no answer in 120 s, now under 0.3 s each. The list is
   now the validator's own, so the two cannot differ again.
 - **`rdf:langString` has one reading.** A third place, the check of data
@@ -30,6 +30,15 @@
   consistent, `A` satisfiable). The same holds for `rdf:HTML`, `rdf:JSON` and
   the XSD names OWL 2 does not have (`xsd:date`, `xsd:duration`,
   `xsd:dayTimeDuration`, `xsd:QName`, ...), which were already read this way.
+  To get the consequences of the RDF 1.1 value space, write it in OWL 2:
+  `DataIntersectionOf(rdf:PlainLiteral DataComplementOf(xsd:string))`.
+- **Protégé plugin: the same single reading of `rdf:langString`.** Two query
+  shortcuts of the plugin took every integer to lie outside
+  `rdf:langString`, and its check of stated ranges took it to be disjoint
+  from every other datatype. With `DataPropertyRange(p rdf:langString)` the
+  plugin reported `NegativeDataPropertyAssertion(p a "1"^^xsd:integer)` as
+  entailed, and it timed out after 600 s on the ontology of issue #15. Now
+  the plugin assumes nothing about the members of `rdf:langString`.
 
 ### Known limits
 
