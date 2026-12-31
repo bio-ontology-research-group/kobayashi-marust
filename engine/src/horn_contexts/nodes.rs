@@ -4,6 +4,7 @@
 
 use super::base::Base;
 use super::clauses::NONE;
+use super::snapshot::{In, Out, Snap};
 use super::store::{Arena, AtomSet, Bits};
 use super::tables::Tables;
 use super::{Limits, Refusal};
@@ -35,6 +36,30 @@ pub struct Node {
     pub init: bool,
 }
 type Key = Rc<[u32]>;
+impl Snap for Node {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Node { base, key, delta, todo, wait, ks, tg, outs, out_set, out_tag, preds, delivered, refs, queued, busy, dead, init } =
+            self;
+        (*base, *key, *delivered, *refs).put(w);
+        (*queued, *busy, *dead, *init).put(w);
+        delta.put(w);
+        out_set.put(w);
+        for list in [todo, wait, ks, tg, outs, out_tag] {
+            list.put(w);
+        }
+        preds.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (base, key, delivered, refs) = Snap::get(r)?;
+        let (queued, busy, dead, init) = Snap::get(r)?;
+        let (delta, out_set) = (Snap::get(r)?, Snap::get(r)?);
+        let (todo, wait, ks, tg, outs, out_tag) =
+            (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        let preds = Snap::get(r)?;
+        Some(Node { base, key, delta, todo, wait, ks, tg, outs, out_set, out_tag, preds, delivered, refs, queued, busy, dead, init })
+    }
+}
 
 /// A growing vector of flags.
 #[derive(Default, Clone)]
@@ -54,6 +79,16 @@ impl Flags {
     }
     pub fn clear(&mut self) {
         self.0.fill(false);
+    }
+}
+impl Snap for Flags {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Flags(flags) = self;
+        flags.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        Some(Flags(Snap::get(r)?))
     }
 }
 
@@ -89,6 +124,25 @@ impl Trace {
     }
     pub fn of(&self, n: u32, a: u32) -> u32 {
         if self.on { self.tag_of.get(&(n, a)).copied().unwrap_or(0) } else { 0 }
+    }
+}
+impl Snap for Trace {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Trace { on, tag, tag_of, blamed, touched, is_touched, changed, counted, quiet } = self;
+        (*on, *tag).put(w);
+        tag_of.put(w);
+        blamed.put(w);
+        touched.put(w);
+        for flags in [is_touched, changed, counted, quiet] {
+            flags.put(w);
+        }
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (on, tag) = Snap::get(r)?;
+        let (tag_of, blamed, touched) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        let (is_touched, changed, counted, quiet) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        Some(Trace { on, tag, tag_of, blamed, touched, is_touched, changed, counted, quiet })
     }
 }
 
@@ -177,6 +231,110 @@ impl<'t, 'p> Engine<'t, 'p> {
         };
         e.key(Vec::new());
         e
+    }
+
+    /// Writes the whole state to `file` (`snapshot`). What is not written is
+    /// what a model run cannot change: the tables, the limits and the check.
+    pub fn save(&self, file: &std::path::Path) -> Result<(), Refusal> {
+        let Engine {
+            t: _,
+            base,
+            z,
+            keys,
+            key_id,
+            node_of,
+            base_keys,
+            queue,
+            recent,
+            depth,
+            trace,
+            no_skip,
+            no_skip_base,
+            dirty,
+            shares,
+            limits: _,
+            ticks,
+            stop,
+            choice,
+            witness,
+            check: _,
+        } = self;
+        // `key_id` is the inverse of `keys` (`key`), and is made again from it.
+        if key_id.len() != keys.len() || keys.iter().enumerate().any(|(i, k)| key_id.get(k) != Some(&(i as u32))) {
+            return Err("the state of the engine cannot be written (its keys)".into());
+        }
+        let failed = |e: std::io::Error| format!("the state of the engine cannot be written to {}: {e}", file.display());
+        let mut w = Out::create(file).map_err(failed)?;
+        base.put(&mut w);
+        z.put(&mut w);
+        keys.put(&mut w);
+        node_of.put(&mut w);
+        base_keys.put(&mut w);
+        queue.put(&mut w);
+        recent.put(&mut w);
+        (*depth, *ticks).put(&mut w);
+        trace.put(&mut w);
+        no_skip.put(&mut w);
+        no_skip_base.put(&mut w);
+        dirty.put(&mut w);
+        shares.put(&mut w);
+        stop.put(&mut w);
+        choice.put(&mut w);
+        witness.put(&mut w);
+        w.finish().map_err(failed)
+    }
+
+    /// Replaces the state by the one [`Engine::save`] wrote to `file`. After
+    /// an `Err` the engine is not to be used.
+    pub fn restore(&mut self, file: &std::path::Path) -> Result<(), Refusal> {
+        let (t, limits, check) = (self.t, self.limits.clone(), self.check);
+        // The old state goes first: both do not fit into memory.
+        *self = Engine::new(t, Base::new(t), limits.clone());
+        let failed = || format!("the state of the engine cannot be read from {}", file.display());
+        let mut r = In::open(file).map_err(|e| format!("{}: {e}", failed()))?;
+        let mut read = || -> Option<Engine<'t, 'p>> {
+            let r = &mut r;
+            let base = Base::get(t, r)?;
+            let z = Snap::get(r)?;
+            let keys: Vec<Key> = Snap::get(r)?;
+            let mut key_id = FxHashMap::default();
+            key_id.reserve(keys.len());
+            for (i, k) in keys.iter().enumerate() {
+                key_id.insert(k.clone(), i as u32).is_none().then_some(())?;
+            }
+            let (node_of, base_keys, queue, recent) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+            let (depth, ticks) = Snap::get(r)?;
+            let (trace, no_skip, no_skip_base, dirty, shares) =
+                (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+            let (stop, choice, witness) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+            Some(Engine {
+                t,
+                base,
+                z,
+                keys,
+                key_id,
+                node_of,
+                base_keys,
+                queue,
+                recent,
+                depth,
+                trace,
+                no_skip,
+                no_skip_base,
+                dirty,
+                shares,
+                limits: limits.clone(),
+                ticks,
+                stop,
+                choice,
+                witness,
+                check,
+            })
+        };
+        let engine = read().ok_or_else(failed)?;
+        r.finish().ok_or_else(failed)?;
+        *self = engine;
+        Ok(())
     }
     #[inline]
     pub fn label(&self, n: u32) -> &Bits {

@@ -2,6 +2,7 @@
 //! made for it has when its predecessor sends nothing (docs section 2).
 
 use super::clauses::NONE;
+use super::snapshot::{In, Out, Snap};
 use super::store::Bits;
 use super::tables::Tables;
 use std::collections::VecDeque;
@@ -30,6 +31,38 @@ pub struct Base<'t, 'p> {
     pub of: Vec<u32>,
     queue: VecDeque<u32>,
     depth: usize,
+}
+impl Snap for Ctx {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Ctx { need, root, queued, label, todo, succ, preds, image, new_image, size } = self;
+        (*need, *root, *queued, *size).put(w);
+        label.put(w);
+        image.put(w);
+        for list in [todo, succ, preds, new_image] {
+            list.put(w);
+        }
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (need, root, queued, size) = Snap::get(r)?;
+        let (label, image) = (Snap::get(r)?, Snap::get(r)?);
+        let (todo, succ, preds, new_image) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        Some(Ctx { need, root, queued, label, todo, succ, preds, image, new_image, size })
+    }
+}
+impl<'t, 'p> Base<'t, 'p> {
+    /// Everything but the tables (`snapshot`).
+    pub fn put(&self, w: &mut Out) {
+        let Base { t: _, ctx, of, queue, depth } = self;
+        ctx.put(w);
+        of.put(w);
+        queue.put(w);
+        depth.put(w);
+    }
+    pub fn get(t: &'t Tables<'p>, r: &mut In) -> Option<Self> {
+        let (ctx, of, queue, depth) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        Some(Base { t, ctx, of, queue, depth })
+    }
 }
 const MAX_DEPTH: usize = 3000;
 

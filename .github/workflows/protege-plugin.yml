@@ -83,6 +83,18 @@ jobs:
             classify --lines --format functional examples/ontologies/disjunction.ofn)
           printf '%s\n' "$out"
           grep -q '^CONSISTENT ' <<<"$out"
+      - name: Test the method for very large ontologies on this system
+        # The hand-over to the method and its model runs differ between
+        # systems (docs/LARGE-ONTOLOGIES.md): these tests force both on small
+        # inputs and compare with the ordinary route.
+        working-directory: engine
+        shell: bash
+        timeout-minutes: 45
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          cargo test --release --locked --target "${{ matrix.target }}" \
+            --test large_method_everywhere --test handoff_option -- --test-threads=2
       - uses: actions/upload-artifact@v4
         with:
           name: km-${{ matrix.platform }}

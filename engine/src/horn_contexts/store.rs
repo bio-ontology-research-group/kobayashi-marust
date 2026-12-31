@@ -100,6 +100,18 @@ impl AtomSet {
     pub fn iter(&self) -> impl Iterator<Item = u32> + '_ {
         self.slots.iter().filter(|v| **v != 0).map(|v| v - 1)
     }
+    /// The slots as they are, and the number of atoms (`snapshot`).
+    pub(super) fn parts(&self) -> (&ThinVec<u32>, u32) {
+        let AtomSet { slots, len } = self;
+        (slots, *len)
+    }
+    /// A set with these slots, if they are the slots of a set: a power of
+    /// two of them, `len` in use and room left as `insert` keeps it.
+    pub(super) fn from_parts(slots: ThinVec<u32>, len: u32) -> Option<AtomSet> {
+        let used = slots.iter().filter(|v| **v != 0).count();
+        let sized = slots.is_empty() || (slots.len().is_power_of_two() && slots.len() >= 4);
+        (sized && used == len as usize && used * 4 <= slots.len() * 3).then_some(AtomSet { slots, len })
+    }
 }
 
 #[derive(Clone, Default)]

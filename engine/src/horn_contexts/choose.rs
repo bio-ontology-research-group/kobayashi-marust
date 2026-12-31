@@ -4,6 +4,7 @@
 
 use super::clauses::{AtMost, Disj, Pair, NONE};
 use super::nodes::{union, Engine};
+use super::snapshot::{In, Out, Snap};
 use crate::fxhash::{FxHashMap, FxHashSet};
 
 const MERGES: u32 = 12;
@@ -32,6 +33,36 @@ pub struct Choices {
     /// Contexts made to see if two successors of a context can be one element.
     pub common: FxHashMap<u32, FxHashSet<u32>>,
     pub cached: Option<(u32, u64)>,
+}
+impl Snap for Made {
+    const LEAST: u64 = 20;
+    fn put(&self, w: &mut Out) {
+        let Made { place, kind } = self;
+        (*place, *kind).put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (place, kind) = Snap::get(r)?;
+        Some(Made { place, kind })
+    }
+}
+impl Snap for Choices {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Choices { made, class_alternative, avoid, clashes, clashes_by_type, merged, common, cached } = self;
+        made.put(w);
+        class_alternative.put(w);
+        avoid.put(w);
+        clashes.put(w);
+        clashes_by_type.put(w);
+        merged.put(w);
+        common.put(w);
+        cached.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (made, class_alternative, avoid, clashes) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        let (clashes_by_type, merged, common, cached) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        Some(Choices { made, class_alternative, avoid, clashes, clashes_by_type, merged, common, cached })
+    }
 }
 
 fn mix(h: u64, x: u64) -> u64 {

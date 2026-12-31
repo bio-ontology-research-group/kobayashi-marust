@@ -116,9 +116,119 @@ pub fn release_code_pages() {
     }
 }
 
-/// Resident set size of this process in KiB, read from `/proc/self/statm`
-/// field 2 (resident pages × OS page size / 1024). Returns `None` outside
-/// Linux or if `/proc/self/statm` is unreadable.
+/// What Windows tells about memory (kernel32, declared by hand: there are no
+/// Windows bindings among the dependencies).
+#[cfg(windows)]
+#[allow(dead_code)]
+mod windows {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct MemoryStatus {
+        length: u32,
+        memory_load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page_file: u64,
+        avail_page_file: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended_virtual: u64,
+    }
+    #[repr(C)]
+    struct MemoryCounters {
+        cb: u32,
+        page_fault_count: u32,
+        peak_working_set_size: usize,
+        working_set_size: usize,
+        quota_peak_paged_pool_usage: usize,
+        quota_paged_pool_usage: usize,
+        quota_peak_non_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+    }
+    #[repr(C)]
+    struct BasicLimit {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+    #[repr(C)]
+    struct ExtendedLimit {
+        basic: BasicLimit,
+        io: [u64; 6],
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
+    const JOB_OBJECT_LIMIT_PROCESS_MEMORY: u32 = 0x100;
+    const JOB_OBJECT_LIMIT_JOB_MEMORY: u32 = 0x200;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32GetProcessMemoryInfo(process: *mut c_void, counters: *mut MemoryCounters, cb: u32) -> i32;
+        fn QueryInformationJobObject(job: *mut c_void, class: i32, info: *mut c_void, len: u32, returned: *mut u32) -> i32;
+    }
+
+    /// Physical memory of the machine, in bytes.
+    pub fn physical_bytes() -> Option<u64> {
+        // SAFETY: the structure is the one the call fills, with its size in the first field.
+        unsafe {
+            let mut status: MemoryStatus = std::mem::zeroed();
+            status.length = std::mem::size_of::<MemoryStatus>() as u32;
+            (GlobalMemoryStatusEx(&mut status) != 0 && status.total_phys > 0).then_some(status.total_phys)
+        }
+    }
+    /// Working set of this process, in bytes.
+    pub fn working_set_bytes() -> Option<u64> {
+        // SAFETY: as above; the pseudo handle of the own process needs no closing.
+        unsafe {
+            let mut counters: MemoryCounters = std::mem::zeroed();
+            counters.cb = std::mem::size_of::<MemoryCounters>() as u32;
+            (K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) != 0)
+                .then_some(counters.working_set_size as u64)
+        }
+    }
+    /// The memory limit of the job this process runs in, if it has one, in bytes.
+    pub fn job_limit_bytes() -> Option<u64> {
+        // SAFETY: a null job handle asks about the job of the calling process; the call
+        // fails when there is none.
+        unsafe {
+            let mut info: ExtendedLimit = std::mem::zeroed();
+            let size = std::mem::size_of::<ExtendedLimit>() as u32;
+            let asked = QueryInformationJobObject(
+                std::ptr::null_mut(),
+                JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                &mut info as *mut ExtendedLimit as *mut c_void,
+                size,
+                std::ptr::null_mut(),
+            );
+            if asked == 0 {
+                return None;
+            }
+            let flags = info.basic.limit_flags;
+            let process = (flags & JOB_OBJECT_LIMIT_PROCESS_MEMORY != 0).then_some(info.process_memory_limit as u64);
+            let job = (flags & JOB_OBJECT_LIMIT_JOB_MEMORY != 0).then_some(info.job_memory_limit as u64);
+            [process, job].into_iter().flatten().filter(|limit| *limit > 0).min()
+        }
+    }
+}
+
+/// Resident set size of this process in KiB: Linux reads `/proc/self/statm`
+/// field 2 (resident pages × OS page size / 1024), macOS asks `proc_pidinfo`
+/// (resident size of the task), Windows takes the working set. `None` on
+/// another system or if the system does not answer.
 pub(crate) fn current_rss_kib() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
@@ -135,7 +245,22 @@ pub(crate) fn current_rss_kib() -> Option<u64> {
         let resident_pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
         Some(resident_pages.saturating_mul(page_kib))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: the structure is the one this flavour fills; the call says how much it wrote.
+        unsafe {
+            let mut info: libc::proc_taskinfo = std::mem::zeroed();
+            let size = std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int;
+            let buffer = &mut info as *mut libc::proc_taskinfo as *mut libc::c_void;
+            let wrote = libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTASKINFO, 0, buffer, size);
+            (wrote == size).then_some(info.pti_resident_size / 1024)
+        }
+    }
+    #[cfg(windows)]
+    {
+        windows::working_set_bytes().map(|bytes| bytes / 1024)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         None
     }
@@ -170,7 +295,8 @@ pub struct MemoryLimit {
     pub source: MemoryLimitSource,
 }
 
-/// Host physical memory (`MemTotal`) in bytes, Linux only (read dynamically).
+/// Host physical memory in bytes: `MemTotal` on Linux (read dynamically),
+/// `hw.memsize` on macOS, `GlobalMemoryStatusEx` on Windows.
 pub(crate) fn host_memory_bytes() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
@@ -184,7 +310,21 @@ pub(crate) fn host_memory_bytes() -> Option<u64> {
             .ok()?;
         Some(total_kib.saturating_mul(1024))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut bytes: u64 = 0;
+        let mut size = std::mem::size_of::<u64>();
+        // SAFETY: `hw.memsize` is a 64-bit number, and `size` says that the buffer holds one.
+        let asked = unsafe {
+            libc::sysctlbyname(c"hw.memsize".as_ptr(), &mut bytes as *mut u64 as *mut libc::c_void, &mut size, std::ptr::null_mut(), 0)
+        };
+        (asked == 0 && size == std::mem::size_of::<u64>() && bytes > 0).then_some(bytes)
+    }
+    #[cfg(windows)]
+    {
+        windows::physical_bytes()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         None
     }
@@ -236,14 +376,25 @@ pub(crate) fn cgroup_memory_limit_bytes() -> Option<u64> {
 }
 
 /// The memory this process may use, in bytes: the physical memory, or the
-/// limit of its control group (v2 `memory.max`, v1 `memory.limit_in_bytes`,
-/// on the group or one above it) when that is less.
+/// limit of its control group (Linux: v2 `memory.max`, v1
+/// `memory.limit_in_bytes`, on the group or one above it) or of its job
+/// (Windows) when that is less.
 pub(crate) fn usable_memory_bytes() -> Option<u64> {
     let host = host_memory_bytes()?;
-    Some(match cgroup_memory_limit_bytes() {
-        Some(cg) => host.min(cg),
+    #[cfg(windows)]
+    let group = windows::job_limit_bytes();
+    #[cfg(not(windows))]
+    let group = cgroup_memory_limit_bytes();
+    Some(match group {
+        Some(limit) => host.min(limit),
         None => host,
     })
+}
+
+/// What the system tells about memory, for tests on every system: the
+/// resident size of this process and the memory it may use, in bytes.
+pub fn readings() -> (Option<u64>, Option<u64>) {
+    (current_rss_kib().map(|kib| kib * 1024), usable_memory_bytes())
 }
 
 /// Parse a GiB limit (`> 0` enables; `0` / `off` / `none` disables).

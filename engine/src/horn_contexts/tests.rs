@@ -30,13 +30,25 @@ fn clauses(text: &str) -> Vec<JClause> {
         })
         .collect()
 }
+/// Every test asks twice: with model runs in forked copies of the process
+/// (the copy only computes and writes to a pipe, which is safe next to other
+/// test threads), and with model runs in place and the proved state in a file,
+/// as on a system without `fork`. Both must say the same.
 fn answer(text: &str) -> Result<Vec<String>, String> {
-    let limits = Limits { until: Instant::now() + Duration::from_secs(60), bytes: u64::MAX };
-    let rows = classify(&clauses(text), &["Z".into()], limits)?;
-    Ok(rows.into_iter().map(|(c, s)| format!("{c}: {}", s.join(" "))).filter(|l| l != "Z: ").collect())
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = std::env::temp_dir().join(format!("km-horn-contexts-test-{}-{number}.state", std::process::id()));
+    let ask = |state: Option<std::path::PathBuf>| {
+        let limits = Limits { until: Instant::now() + Duration::from_secs(60), bytes: u64::MAX, state };
+        let rows = classify(&clauses(text), &["Z".into()], limits)?;
+        Ok(rows.into_iter().map(|(c, s)| format!("{c}: {}", s.join(" "))).filter(|l| l != "Z: ").collect())
+    };
+    let in_place: Result<Vec<String>, String> = ask(Some(file.clone()));
+    assert!(!file.exists(), "the state file is removed after the model runs");
+    #[cfg(unix)]
+    assert_eq!(ask(None), in_place, "model runs in forked copies and in place disagree");
+    in_place
 }
-/// The model runs fork this process: the copy only computes and writes to a pipe,
-/// which is safe next to other test threads.
 #[test]
 fn horn_part() {
     // A < ex r.B, B < C, ex r.C < D; E < ex r.top & all r.C, so E < D; F contradictory.

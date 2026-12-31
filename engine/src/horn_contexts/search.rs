@@ -133,6 +133,29 @@ struct Report {
     stage: usize,
 }
 const COMPLETE: u64 = 0x4b4d_5f4d_4f44_454c;
+
+/// For tests of what happens when a model run does not end well:
+/// `KM_HC_TEST_RUN=<n>:stop` ends the n-th model run of the process (from 1)
+/// at once, as a limit reached in the middle does; `<n>:panic` lets it fail.
+#[derive(Clone, Copy)]
+enum Fault {
+    Stop,
+    Panic,
+}
+impl Fault {
+    fn of_this_run() -> Option<Fault> {
+        static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let asked = std::env::var("KM_HC_TEST_RUN").ok()?;
+        let (number, kind) = asked.split_once(':')?;
+        let this = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        (number.parse() == Ok(this)).then_some(())?;
+        match kind {
+            "stop" => Some(Fault::Stop),
+            "panic" => Some(Fault::Panic),
+            _ => None,
+        }
+    }
+}
 impl Report {
     fn write(&self) -> Vec<u8> {
         let mut v: Vec<u64> = vec![self.classes.len() as u64];
@@ -423,6 +446,25 @@ impl Engine<'_, '_> {
             start[n as usize] =
                 self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
         }
+        // Is the proved state in its file (model runs in place only)?
+        let mut saved = false;
+        let result = self.model_runs_from(s, phase, runs, few, time, &start, &mut saved);
+        if let (true, Some(file)) = (saved, &self.limits.state) {
+            let _ = std::fs::remove_file(file);
+        }
+        result
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn model_runs_from(
+        &mut self,
+        s: &mut State,
+        phase: usize,
+        runs: usize,
+        few: usize,
+        time: Duration,
+        start: &[bool],
+        saved: &mut bool,
+    ) -> Result<(), Refusal> {
         let begin = Instant::now();
         let mut idle = 0;
         for run in 0..runs {
@@ -431,7 +473,7 @@ impl Engine<'_, '_> {
             }
             self.check_limits();
             self.stop.clone().map_or(Ok(()), Err)?;
-            let bytes = in_copy(|| self.model_run(s, &start, phase > 0 && run > 0).write())?;
+            let bytes = self.trial(s, start, phase > 0 && run > 0, saved)?;
             let report = Report::read(&bytes).ok_or("a model run ended early")?;
             s.individuals |= report.individuals;
             s.stage = s.stage.max(report.stage);
@@ -471,6 +513,58 @@ impl Engine<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// One model run on the proved state, which is the same afterwards: what
+    /// the run wrote ([`Report::write`]), or why there is nothing.
+    ///
+    /// In a forked copy of the process where [`Limits::state`] is `None`. Else
+    /// in place: the state is written to that file before the first run of a
+    /// series (`saved`), and read back after every run, also after one that
+    /// failed. Between two runs of a series the caller changes only the two
+    /// clash counts of the engine (and `s`, which is no part of it); those are
+    /// kept past the reading.
+    fn trial(&mut self, s: &State, start: &[bool], ahead: bool, saved: &mut bool) -> Result<Vec<u8>, Refusal> {
+        let fault = Fault::of_this_run();
+        let Some(file) = self.limits.state.clone() else {
+            return in_copy(|| self.faulty_model_run(fault, s, start, ahead).write());
+        };
+        if !*saved {
+            let begin = Instant::now();
+            self.save(&file)?;
+            *saved = true;
+            timing(|| {
+                let size = std::fs::metadata(&file).map_or(0, |m| m.len() >> 20);
+                format!("  proved state written for model runs in place: {size} MiB in {:.1} s", begin.elapsed().as_secs_f64())
+            });
+        }
+        let counts = (self.choice.clashes.clone(), self.choice.clashes_by_type.clone());
+        let run = || self.faulty_model_run(fault, s, start, ahead).write();
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        let begin = Instant::now();
+        self.restore(&file)?;
+        if cfg!(test) || std::env::var_os("KM_HC_TRIAL_CHECK").is_some() {
+            // What was read is written again: the two files must be the same, byte for byte.
+            let again = file.with_extension("again");
+            let same = self.save(&again).and_then(|()| super::snapshot::same_files(&file, &again).map_err(|e| e.to_string()));
+            let _ = std::fs::remove_file(&again);
+            if same != Ok(true) {
+                return Err(format!("the state read back is not the state written ({same:?})"));
+            }
+        }
+        (self.choice.clashes, self.choice.clashes_by_type) = counts;
+        timing(|| format!("  proved state read back in {:.1} s", begin.elapsed().as_secs_f64()));
+        done.map_err(|_| "a model run failed".into())
+    }
+
+    fn faulty_model_run(&mut self, fault: Option<Fault>, s: &State, start: &[bool], ahead: bool) -> Report {
+        match fault {
+            None => {}
+            // As when a limit is reached in the middle of the run.
+            Some(Fault::Stop) => self.stop = Some("stopped by the test switch".into()),
+            Some(Fault::Panic) => panic!("a model run failed by the test switch"),
+        }
+        self.model_run(s, start, ahead)
     }
 
     /// Has something at `n` changed since the proved state in which it had nothing to decide?
@@ -768,9 +862,8 @@ fn in_copy(f: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
     Ok(out)
 }
 
-/// A system without `fork` has no copy of the process to run a model in: the
-/// method gives no answer there (`orchestrate::horn_contexts::attempt` does not
-/// start it), and the caller goes on with the ordinary route.
+/// A system without `fork` makes its model runs in place (`Engine::trial`,
+/// [`Limits::state`] is never `None` there).
 #[cfg(not(unix))]
 fn in_copy(_: impl FnOnce() -> Vec<u8>) -> Result<Vec<u8>, Refusal> {
     Err("a model run needs a copy of the process (fork), which this system does not have".into())

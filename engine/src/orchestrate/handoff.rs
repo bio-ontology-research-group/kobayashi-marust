@@ -21,6 +21,15 @@
 //! fresh `KM_HORN_STAGE=1 km classify ...` gives. A new process, because the
 //! ordinary route holds tens of GiB at that point and changes the environment
 //! of its process as it goes; replacing the process gives both back.
+//!
+//! Linux and macOS replace the process. Windows cannot: there the
+//! classification is a child from the beginning ([`launch`]), and the process
+//! the caller started only waits. A child that hands over says so in a file
+//! and ends; the waiting process stops what the child left running and
+//! starts the second child. Input, output and the exit code pass through, and
+//! the waiting process prints nothing of its own.
+//! `KM_LARGE_HANDOFF_FORM=launcher` takes this form on the other systems too
+//! (tests).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -31,6 +40,19 @@ pub const REQUEST_ENV: &str = "KM_LARGE_HANDOFF";
 pub const STAGE_ENV: &str = "KM_HORN_STAGE";
 /// The run directory of the replaced process, for the new one to remove.
 const OLD_DIR_ENV: &str = "KM_HORN_STAGE_OLD_DIR";
+/// Set in the first child of a waiting process ([`launch`]): the file the
+/// child creates to say that it hands over.
+const LAUNCHED_ENV: &str = "KM_LARGE_HANDOFF_LAUNCHED";
+/// `launcher`: the form of a system that cannot replace a process (tests).
+const FORM_ENV: &str = "KM_LARGE_HANDOFF_FORM";
+/// Exit code of a first child that hands over. It counts only together with
+/// the file named by [`LAUNCHED_ENV`].
+const HANDED_OVER: i32 = 113;
+
+/// Does this process hand over through a waiting process ([`launch`])?
+fn by_launcher() -> bool {
+    !cfg!(unix) || std::env::var(FORM_ENV).is_ok_and(|form| form == "launcher")
+}
 
 pub fn stage() -> bool {
     std::env::var_os(STAGE_ENV).is_some()
@@ -42,12 +64,67 @@ pub fn stage() -> bool {
 pub fn allowed(environment: &[(OsString, OsString)]) -> bool {
     const CHOSEN: &[&str] =
         &["KM_HORN_CONTEXTS", "KM_LARGE", "KM_ROUTE", "KM_HT_SATURATION_RSS_GB", "KM_HT_FREE_DISJUNCT", REQUEST_ENV, STAGE_ENV];
-    cfg!(target_os = "linux") && !environment.iter().any(|(key, _)| key.to_str().is_some_and(|key| CHOSEN.contains(&key)))
+    let system = cfg!(any(target_os = "linux", target_os = "macos", windows));
+    system && !environment.iter().any(|(key, _)| key.to_str().is_some_and(|key| CHOSEN.contains(&key)))
+}
+
+/// The waiting process of a system that cannot replace a process: runs
+/// `km classify` with `arguments` and `environment` as a child and ends with
+/// the child's exit code; if that child hands over, the same once more with
+/// [`STAGE_ENV`]. Returns only if the first child could not be started, and
+/// then nothing has happened.
+fn launch(environment: &[(OsString, OsString)], arguments: &[OsString]) {
+    use super::anytime::child;
+    let Ok(program) = std::env::current_exe() else { return };
+    let said = super::tmpfile::run_dir().join("large-handoff-launched");
+    let start = |stage: bool| {
+        let mut command = std::process::Command::new(&program);
+        command.args(arguments.iter().skip(1)).env_clear().envs(environment.iter().cloned());
+        match stage {
+            true => command.env(STAGE_ENV, "1"),
+            false => command.env(LAUNCHED_ENV, &said),
+        };
+        child::prepare(&mut command);
+        let spawned = command.spawn()?;
+        let handle = child::adopt(&spawned);
+        Ok::<_, std::io::Error>((spawned, handle))
+    };
+    let code = |status: std::io::Result<std::process::ExitStatus>| match status {
+        Ok(status) => status.code().unwrap_or_else(|| 128 + child::signal_of(&status).unwrap_or(1)),
+        Err(_) => 1,
+    };
+    let Ok((mut first, handle)) = start(false) else { return };
+    let ended = code(first.wait());
+    // The child's own word that it hands over: its exit code and the file with its run directory.
+    // The file stays until this process ends: a worker of the first child that
+    // is still there reads it as its end (`offer`).
+    let old = std::fs::read(&said).ok().map(|name| PathBuf::from(String::from_utf8_lossy(&name).into_owned()));
+    let (HANDED_OVER, Some(old)) = (ended, old) else { std::process::exit(ended) };
+    // The workers of the first child, and what it could not remove itself.
+    child::stop(&handle, &mut first);
+    let prefix = format!("km-run-{}-", first.id());
+    if old.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)) {
+        let _ = std::fs::remove_dir_all(&old);
+    }
+    let ended = match start(true) {
+        Ok((mut second, _handle)) => code(second.wait()),
+        Err(error) => {
+            eprintln!("km: the classification could not be started again: {error}");
+            1
+        }
+    };
+    std::process::exit(ended)
 }
 
 /// Start listening for a worker that asks. `environment` and `arguments` are
 /// those this process was started with (before it changed anything).
 pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
+    let launched = std::env::var_os(LAUNCHED_ENV).map(PathBuf::from);
+    if by_launcher() && launched.is_none() {
+        launch(&environment, &arguments);
+        // No child: this process classifies, and does not hand over.
+        return;
+    }
     let request = super::tmpfile::run_dir().join("large-handoff");
     std::env::set_var(REQUEST_ENV, &request);
     let spawned = std::thread::Builder::new().name("km-handoff".into()).stack_size(256 << 20).spawn(move || {
@@ -76,7 +153,18 @@ pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
             reason.trim()
         );
         let _ = std::fs::write(verdict(&request, "accepted"), "");
-        replace_process(environment, arguments);
+        if let Some(said) = launched {
+            // The waiting process goes on from here ([`launch`]). This thread
+            // holds the gate, so nothing of an answer is written meanwhile.
+            if std::fs::write(&said, super::tmpfile::run_dir().to_string_lossy().as_bytes()).is_ok() {
+                if std::env::var_os("KM_TIMING").is_some() {
+                    eprintln!("KM_TIMING mark: horn contexts: handed to the waiting process");
+                }
+                std::process::exit(HANDED_OVER);
+            }
+        } else {
+            replace_process(environment, arguments);
+        }
         // Not replaced: the worker goes on as if nobody had listened.
         let _ = std::fs::remove_file(verdict(&request, "accepted"));
         let _ = std::fs::write(verdict(&request, "declined"), "no new process");
@@ -125,12 +213,9 @@ fn replace_process(environment: Vec<(OsString, OsString)>, arguments: Vec<OsStri
 #[cfg(not(unix))]
 fn replace_process(_: Vec<(OsString, OsString)>, _: Vec<OsString>) {}
 
-/// First thing in the process that replaced another: the workers of the
-/// replaced program are still its children, and its run directory is still
-/// there. Stops the first and removes the second.
-pub fn clean_up_after_replacement() {
-    let Some(old) = std::env::var_os(OLD_DIR_ENV).map(PathBuf::from) else { return };
-    std::env::remove_var(OLD_DIR_ENV);
+/// The process ids of the children of this process, as far as the system
+/// tells: Linux from `/proc`, macOS from `proc_listchildpids`; none elsewhere.
+pub fn children_of_this_process() -> Vec<i32> {
     #[cfg(target_os = "linux")]
     {
         let me = std::process::id();
@@ -144,6 +229,38 @@ pub fn clean_up_after_replacement() {
                 children.push(pid);
             }
         }
+        children
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // The call fills the buffer with process ids. What it returns has been
+        // a number of ids and a number of bytes in different releases, so the
+        // buffer starts as zeros and every other entry is an id.
+        let mut pids = vec![0 as libc::pid_t; 1 << 14];
+        let bytes = (pids.len() * std::mem::size_of::<libc::pid_t>()) as libc::c_int;
+        // SAFETY: the buffer is `bytes` long.
+        let filled = unsafe { libc::proc_listchildpids(libc::getpid(), pids.as_mut_ptr() as *mut libc::c_void, bytes) };
+        if filled <= 0 {
+            return Vec::new();
+        }
+        pids.into_iter().filter(|pid| *pid > 0).collect()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        Vec::new()
+    }
+}
+
+/// First thing in the process that replaced another: the workers of the
+/// replaced program are still its children, and its run directory is still
+/// there. Stops the first and removes the second.
+pub fn clean_up_after_replacement() {
+    let Some(old) = std::env::var_os(OLD_DIR_ENV).map(PathBuf::from) else { return };
+    std::env::remove_var(OLD_DIR_ENV);
+    // SAFETY: plain system calls on the ids of this process's own children.
+    #[cfg(unix)]
+    {
+        let children = children_of_this_process();
         for pid in &children {
             unsafe { libc::kill(*pid, libc::SIGKILL) };
         }
@@ -185,6 +302,15 @@ pub(crate) fn offer(reason: &str) {
                 std::thread::sleep(std::time::Duration::from_millis(200));
                 if declined.exists() {
                     return;
+                }
+                // Outside Linux the worker may not be stopped from outside
+                // (the new program does not see it, or it is in no job). The
+                // run directory is removed, or a waiting process has the
+                // word of the supervisor that it handed over: then the
+                // worker ends by itself, with the memory it holds.
+                let handed = std::env::var_os(LAUNCHED_ENV).is_some_and(|said| Path::new(&said).exists());
+                if !cfg!(target_os = "linux") && (handed || !request.parent().is_some_and(Path::is_dir)) {
+                    std::process::exit(1);
                 }
             }
         }

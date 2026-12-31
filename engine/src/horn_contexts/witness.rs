@@ -6,6 +6,7 @@
 
 use super::clauses::NONE;
 use super::nodes::Engine;
+use super::snapshot::{In, Out, Snap};
 use crate::fxhash::{FxHashMap, FxHashSet};
 use std::collections::BTreeSet;
 
@@ -21,6 +22,25 @@ pub struct Witnesses {
     budget: u32,
     /// Base context -> skippable atoms in its label.
     in_base: FxHashMap<u32, Vec<u32>>,
+}
+impl Snap for Witnesses {
+    const LEAST: u64 = 8;
+    fn put(&self, w: &mut Out) {
+        let Witnesses { found, facts, premises, was_used, was_shared, searching, budget, in_base } = self;
+        found.put(w);
+        facts.put(w);
+        premises.put(w);
+        was_used.put(w);
+        was_shared.put(w);
+        searching.put(w);
+        budget.put(w);
+        in_base.put(w);
+    }
+    fn get(r: &mut In) -> Option<Self> {
+        let (found, facts, premises, was_used) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        let (was_shared, searching, budget, in_base) = (Snap::get(r)?, Snap::get(r)?, Snap::get(r)?, Snap::get(r)?);
+        Some(Witnesses { found, facts, premises, was_used, was_shared, searching, budget, in_base })
+    }
 }
 /// Proof of a derivation: `Real` needs none, else the index of the fact.
 enum Found {

@@ -18,6 +18,7 @@ mod replay;
 pub use replay::finite_check_command;
 mod search;
 mod simplify;
+mod snapshot;
 mod store;
 mod tables;
 mod witness;
@@ -34,6 +35,10 @@ pub const NOTHING: &str = "owl:Nothing";
 pub struct Limits {
     pub until: Instant,
     pub bytes: u64,
+    /// `None`: a model run is made in a forked copy of the process. Else it is
+    /// made in place, and this file holds the proved state meanwhile
+    /// (`snapshot`): the only way on a system without `fork`.
+    pub state: Option<std::path::PathBuf>,
 }
 impl Limits {
     fn exceeded(&self) -> Option<Refusal> {
@@ -44,10 +49,23 @@ impl Limits {
     }
 }
 fn resident_bytes() -> u64 {
-    let pages = std::fs::read_to_string("/proc/self/statm")
-        .ok()
-        .and_then(|s| s.split_whitespace().nth(1)?.parse::<u64>().ok());
-    pages.unwrap_or(0) * 4096
+    crate::mem::current_rss_kib().unwrap_or(0) * 1024
+}
+
+/// Environment variable: `file` makes the model runs in place on a system
+/// that could fork (tests, and to measure what a system without `fork` gets).
+pub const TRIAL_ENV: &str = "KM_HC_TRIAL";
+/// Environment variable: the file for the proved state during such a run.
+pub const STATE_ENV: &str = "KM_HC_STATE";
+
+/// Where the proved state is kept during a model run, or `None` if model runs
+/// are made in forked copies.
+fn state_file() -> Option<std::path::PathBuf> {
+    if cfg!(unix) && !std::env::var(TRIAL_ENV).is_ok_and(|v| v == "file") {
+        return None;
+    }
+    let named = std::env::var_os(STATE_ENV).map(std::path::PathBuf::from);
+    Some(named.unwrap_or_else(|| std::env::temp_dir().join(format!("km-horn-contexts-{}.state", std::process::id()))))
 }
 fn timing(message: impl Fn() -> String) {
     if std::env::var_os("KM_TIMING").is_some() {
@@ -120,7 +138,9 @@ struct About {
 /// JSON on standard output, or exit code 3 and the reason on standard error.
 /// `SOURCE` is the ontology as the caller got it (with its assertions); every
 /// model is checked against it. A process of its own because the model runs are
-/// forked copies: this thread is the only one that runs while they are made.
+/// forked copies where the system can fork (this thread is the only one that
+/// runs while they are made), and because a model run made in place
+/// ([`Limits::state`]) that runs out of memory then takes only this process.
 pub fn worker(args: &[String]) -> Result<(), Refusal> {
     let [clauses, classes, seconds, bytes, source, about] = args else { return Err("arguments".into()) };
     let text = |e: &dyn std::fmt::Display| e.to_string();
@@ -130,6 +150,7 @@ pub fn worker(args: &[String]) -> Result<(), Refusal> {
     let limits = Limits {
         until: Instant::now() + if seconds == 0 { never } else { Duration::from_secs(seconds).min(never) },
         bytes: bytes.parse().map_err(|e| text(&e))?,
+        state: state_file(),
     };
     let input: Input =
         serde_json::from_slice(&std::fs::read(clauses).map_err(|e| text(&e))?).map_err(|e| text(&e))?;

@@ -1217,7 +1217,7 @@ mod tree {
 /// Starting and stopping the child on every platform. The child runs in a
 /// process group (unix) or job object (Windows) of its own, so that the
 /// supervisor can kill it with the workers it started.
-mod child {
+pub(crate) mod child {
     use std::process::{Child, Command};
 
     /// Whether `--memory-limit` can be enforced here: it reads the resident
