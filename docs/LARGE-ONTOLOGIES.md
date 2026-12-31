@@ -245,19 +245,68 @@ support). On OBA and FOVT KM starts again with the method, the method ends
 without a complete answer after one to two hours, and KM goes on the older
 way; these two had no answer before either.
 
+## Linux, macOS and Windows
+
+`km classify` does the same on all three: it starts with its usual settings
+and starts again with the method when they will not do. Two steps are done
+differently, because the systems offer different means.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Starting again | the process replaces itself | the process replaces itself | a waiting process starts a second one |
+| A trial model | in a copy of the process | in a copy of the process | in place, the proved state kept in a file |
+| Memory it may use | physical memory or control group | physical memory | physical memory or job limit |
+
+*Starting again.* Linux and macOS replace the running program by a new one
+in the same process. Windows cannot do that. There the `km classify` you
+start only starts a second `km` and waits for it; when that one says that
+it hands over, the waiting process stops it with its workers and starts a
+third. Input, output and exit code pass through, so a caller sees one
+program. This costs one more process start for every plain `km classify`
+on Windows.
+
+*A trial model.* The method tries models on what it has proved so far, and a
+trial changes that state beyond repair. On Linux and macOS a trial runs in a
+copy of the process that the system makes for free (`fork`), and the copy
+is thrown away. Windows has no such copy. There KM writes the proved state
+to a file in its temporary directory before a series of trials, runs each
+trial in place, and reads the state back afterwards, also after a trial that
+failed. What is read back is the state that was written, value for value.
+
+What this costs was measured on Linux, where `KM_HC_TRIAL=file` selects the
+Windows way (Uberon 2026-11-05, 64 GB job, one thread, both runs on the same
+machine at the same time):
+
+| | time | memory of the processes, peak | file |
+|---|---|---|---|
+| trials in copies (Linux, macOS) | 44 min (2,611 s) | 51 GB | none |
+| trials in place (Windows) | 48 min (2,862 s) | 39 GB | 16.6 GB in the temporary directory |
+
+The answer is the same, byte for byte. The Windows way is a tenth slower
+and holds less memory: a copy of the process shares its memory with the
+original only until one of them writes to it, and a trial writes to much of
+it, while a trial in place has the state once. The 39 GB are the peak of the
+first attempt with the usual settings; the method itself stayed below 35 GB.
+The file comes on top as disk space, and the system may also keep it in its
+file cache (the job counted 62 GB with that cache, which the system gives
+back when memory is needed). The state is written five times and
+read back twelve times (27 s and 40 s each for the largest). So plan for a
+temporary directory with 20 GB free on Windows, on a disk and not in memory.
+If the file cannot be written or read in full, the method gives no answer
+and KM goes on the older way, as after any other failure of the method.
+
+Not measured: Uberon on Windows or macOS hardware. The Windows figures above
+are from the Windows way run on Linux; a Windows machine has another memory
+allocator and another file system, so its times will differ. On macOS only
+the reading of the memory differs from Linux.
+
 ## Limits
 
-- **Linux only.** Starting again with the method happens on Linux, where all
-  measurements on this page were made. On macOS and Windows `km classify`
-  does not start again: it goes on with its larger settings, as KM did before
-  the method existed, and Uberon is then not classified (KM stops with an
-  exit code that says so; it never prints a partial answer). On macOS the
-  method can be asked for by name (`KM_HORN_CONTEXTS=1`); this was not
-  measured. On Windows the method is not available at all, because it runs
-  its trial models in copies of its own process (`fork`), which Windows does
-  not have: with `KM_HORN_CONTEXTS=1` KM says so in one line and classifies
-  with the ordinary route. For Uberon on a Windows machine, run the Linux
-  `km` under WSL.
+- **Measured on Linux only.** Since 2.1.6 the method runs on Linux, macOS
+  and Windows (next section), but every time and memory figure on this page
+  is from Linux. On macOS and Windows the tests of the method run on small
+  ontologies in our build workflow; Uberon itself was not run on real
+  hardware there.
 - One thread. Neither the method nor the class tests of the ordinary route
   run in parallel yet.
 - The first attempt (about 3 minutes for Uberon) is lost time. KM does not

@@ -163,6 +163,18 @@ The names a class should not get (`avoid`) and the clash counts only order the a
 6.4 Result. Rows of 6.1/6.3 are true, rows excluded by 6.2 are false. If for every class the two agree, the classification is complete and correct.
 Otherwise the method gives no answer.
 
+6.4 The proved state after a model run (`search.rs::trial`, `snapshot.rs`). A model run adds chosen facts to the engine, so it must not leave a trace in
+what counts as proved. Where the system can fork, the run is made in a copy of the process and only its report (classes with their names in a checked
+structure, clashes to avoid) comes back. Elsewhere (Windows; `KM_HC_TRIAL=file`) the run is made in place: before the first run of a series the engine is written
+to a file, and after every run, also one that stopped at a limit or failed, the engine is replaced by what is read from that file. Claim: the engine after
+reading equals the engine before writing in every value an algorithm reads. Every type writes all its fields and is built from all of them (a struct pattern
+and a struct literal without `..`, so the compiler refuses a forgotten field); vectors, queues, bit sets and the slots of the atom sets come back in the same
+order; hash tables come back with the same entries. Their inner order is not kept; it is not kept from one start of the program to the next either
+(every table has a seed of its own, drawn anew in each process), so no answer may rest on it, with or without this step. Not written: the tables of the program, the limits and the checker, which a run cannot change
+(shared references). Between two runs of a series the caller changes two clash counts, which are kept past the reading. A file that is cut, longer, or has a
+length that the file cannot hold is an error and ends the method without an answer. Tests: every unit test of the method asks both ways and compares; with
+`KM_HC_TRIAL_CHECK=1` the state read back is written again and the two files are compared byte for byte (tables are written in key order for that).
+
 ## 7. Renaming to complements (`clauses.rs::rename`, `admissible`)
 Seed: internal X with clauses -> A | X and A & X -> false, A not internal, so X is "not A". The flipped set F is the closure of X under heads: a clause with a flipped
 body atom has head false or another internal atom, which becomes flipped (at most one flipped body atom per clause, one head). For every flipped Y a new atom nY

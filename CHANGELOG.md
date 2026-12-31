@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The method for very large ontologies on macOS and Windows.** In 2.1.5
+  only Linux started again with the method when the usual settings of
+  `km classify` would not do; macOS went on the older way, and on Windows
+  the method was not available. Now all three do the same
+  (docs/LARGE-ONTOLOGIES.md, "Linux, macOS and Windows").
+  - macOS replaces its process as Linux does, and now knows how much memory
+    the machine has and how much the process holds, so the memory ceilings of
+    `km classify` work there as on Linux.
+  - Windows cannot replace a process: the `km classify` that is started
+    starts a second `km` and waits, and starts a third when the second hands
+    over. Input, output and exit code pass through.
+  - Windows cannot copy a process for a trial model: the proved state is
+    written to a file in the temporary directory, the trial runs in place,
+    and the state is read back afterwards. Measured on Linux with this way
+    switched on (`KM_HC_TRIAL=file`): Uberon in 48 minutes instead of 44,
+    the same answer, 39 GB of memory instead of 51 GB, and a file of
+    16.6 GB.
+  - Windows reads the memory of the machine, of the process and of its job.
+  - Not measured on macOS or Windows hardware: there the tests of the method
+    run on small ontologies in the build workflow only.
+
+### Changed
+
+- On macOS and Windows `km classify` now stops its first phase at a memory
+  ceiling as on Linux (56 % of the memory it may use). Before, these systems
+  reported no memory size, so the phase had no ceiling there.
+
+
 ## [2.1.5] - 2026-12-31
 
 `km classify` now classifies Uberon, with no option, in about 45 minutes
