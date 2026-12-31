@@ -31,7 +31,19 @@ const TYPES: &[(&str, &str, &str)] = &[
     ("http://www.w3.org/2001/XMLSchema#time", "12:00:00", "13:00:00"),
     ("http://www.w3.org/2001/XMLSchema#duration", "P1D", "P2D"),
     ("http://ex.org/dt#custom", "x", "y"),
+    // Issue #15: the names of RDF 1.1 and XSD 1.1 that the OWL 2 datatype map
+    // does not have. `rdf:langString` was treated as known by the rewrite.
+    ("http://www.w3.org/1999/02/22-rdf-syntax-ns#langString", "x", "y"),
+    ("http://www.w3.org/1999/02/22-rdf-syntax-ns#HTML", "<b>x</b>", "<i>y</i>"),
+    ("http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON", "{}", "[]"),
+    ("http://www.w3.org/2001/XMLSchema#dayTimeDuration", "P1D", "P2D"),
+    ("http://www.w3.org/2001/XMLSchema#yearMonthDuration", "P1Y", "P2Y"),
+    ("http://www.w3.org/2001/XMLSchema#QName", "a:b", "a:c"),
+    ("http://www.w3.org/2001/XMLSchema#NMTOKENS", "a b", "a c"),
+    ("http://www.w3.org/2001/XMLSchema#anySimpleType", "x", "y"),
 ];
+
+const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 enum Answer {
@@ -161,7 +173,7 @@ fn run_km(ofn: &str, args: &[&str], env: &[(&str, &str)], cap: Duration) -> Run 
 }
 
 fn document(datatype: &str, body: &str, v1: &str, v2: &str) -> String {
-    let declared = if datatype.starts_with(XSD) || datatype.ends_with("rdf-schema#Literal") {
+    let declared = if datatype.starts_with(XSD) || datatype.starts_with(RDF) || datatype.ends_with("rdf-schema#Literal") {
         String::new()
     } else {
         format!("Declaration(Datatype(<{datatype}>))\n")

@@ -1477,12 +1477,27 @@ requires. `km classify --unknown-datatypes=free` (environment
 - the datatype is a fresh datatype: an arbitrary set of data values, with
   no relation to any other datatype (no partition, no lexical space; this
   includes the XSD datatypes outside the map, `date`, `time`, `gYear`,
-  `gMonth`, `gDay`, `gYearMonth`, `gMonthDay` and `duration`), and it
+  `gMonth`, `gDay`, `gYearMonth`, `gMonthDay` and `duration`, the other XSD
+  1.1 names such as `dayTimeDuration`, `yearMonthDuration` and `QName`, and
+  the RDF 1.1 datatypes `rdf:langString`, `rdf:HTML` and `rdf:JSON`), and it
   needs no declaration;
 - a literal `"l"^^D` of such a datatype denotes one fixed data value (all
   occurrences of the same literal denote the same value), about which
   nothing else is known: it need not lie in `D`, and it may or may not be
   equal to any other literal or value.
+
+One list decides what is in the map: `frontend/conformance/datatypes.rs`
+(`builtin`), the list of OWL 2 Structural Specification section 4. The
+rewrite of unknown datatypes (`frontend/free_datatypes.rs`) and the check of
+data property assertions (`frontend/data_abox.rs`) follow it. Until 2.1.5
+they treated `rdf:langString` as known (the second with its RDF 1.1 value
+space, the language-tagged strings), which left ontologies that use it
+without an answer (issue #15). A language-tagged literal `"x"@en` is a value
+of `rdf:PlainLiteral` outside `xsd:string`, as in OWL 2; that it lies in
+`rdf:langString` is not assumed, because `rdf:langString` is free. HermiT
+1.4.5 reads `rdf:langString` in a third way that is not one consistent
+reading (`A ⊑ ∀p.D ⊓ ∃p.¬D` stays satisfiable with `D = rdf:langString`), so
+it is no reference for these inputs.
 
 In the clause stream such a literal is an opaque value concept: it keeps its
 singleton clause (value identity) and the oracle decides none of its

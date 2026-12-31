@@ -1799,6 +1799,27 @@ mod tests {
         da
     }
 
+    /// Issue #15: `rdf:langString` is outside the OWL 2 datatype map, so as a
+    /// range or as the datatype of a typed literal it is an unknown datatype
+    /// and proves no clash here. A language-tagged literal is still a value
+    /// outside `xsd:string`.
+    #[test]
+    fn rdf_langstring_is_not_a_family_that_clashes() {
+        let _test_env = crate::test_env::read();
+        for range in ["rdf:langString", "<http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>"] {
+            let range_axiom = format!("DataPropertyRange(<p> {range})");
+            for value in [r#""x""#, r#""x"@en"#, r#""1"^^xsd:integer"#] {
+                let assertion = format!("DataPropertyAssertion(<p> <a> {value})");
+                assert!(!build(&[range_axiom.as_str(), assertion.as_str()]).is_inconsistent(), "{range} {value}");
+            }
+            let typed = format!(r#"DataPropertyAssertion(<p> <a> "x"^^{range})"#);
+            assert!(!build(&["DataPropertyRange(<p> xsd:integer)", typed.as_str()]).is_inconsistent(), "{range}");
+        }
+        assert!(build(&["DataPropertyRange(<p> xsd:string)", r#"DataPropertyAssertion(<p> <a> "x"@en)"#]).is_inconsistent());
+        assert!(build(&["DataPropertyRange(<p> xsd:integer)", r#"DataPropertyAssertion(<p> <a> "x"@en)"#]).is_inconsistent());
+        assert!(!build(&["DataPropertyRange(<p> rdf:PlainLiteral)", r#"DataPropertyAssertion(<p> <a> "x"@en)"#]).is_inconsistent());
+    }
+
     #[test]
     fn finite_range_detects_empty_string_outside_enumeration() {
         let _test_env = crate::test_env::read();

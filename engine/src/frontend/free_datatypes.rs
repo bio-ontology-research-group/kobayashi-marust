@@ -1586,6 +1586,52 @@ mod tests {
         (out, notes)
     }
 
+    /// Issue #15: `rdf:langString` is not in the OWL 2 datatype map. It was
+    /// listed as known here, so the rewrite left it in place.
+    #[test]
+    fn rdf_langstring_in_a_weakening_position_becomes_the_top_range() {
+        let ls = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>";
+        let (out, _) = rewritten(&format!("SubClassOf(:Modifier ObjectOneOf(:i1 :i2 :i3 :i4 :i5 :i6 :i7)) \
+            SubClassOf(:Form DataMinCardinality(1 :writtenRep {ls}))"));
+        let out = out.expect("rewritten");
+        assert!(out.contains("DataMinCardinality(1 :writtenRep rdfs:Literal)"), "{out}");
+        // On both sides it is neither widened nor narrowed: left for the
+        // engines, which answer exactly or refuse.
+        let (out, _) = rewritten(&format!("SubClassOf(:Form DataMinCardinality(1 :p {ls})) \
+            SubClassOf(DataSomeValuesFrom(:p {ls}) :B)"));
+        assert!(out.is_none_or(|out| out.contains("langString")));
+    }
+
+    /// One list decides what is a datatype of the OWL 2 map: the names of
+    /// RDF 1.1 and XSD 1.1 that OWL 2 does not have are unknown, like a user
+    /// datatype, and every name of the map is known.
+    #[test]
+    fn names_outside_the_owl2_map_are_unknown() {
+        const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+        const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        for local in ["langString", "HTML", "JSON", "dirLangString", "List", "Property"] {
+            let iri = format!("{RDF}{local}");
+            assert!(!owl2_datatype(&iri), "{iri}");
+            assert!(owl2_partition(&iri).is_none(), "{iri}");
+        }
+        for local in ["date", "time", "gYear", "gMonth", "gDay", "gYearMonth", "gMonthDay", "duration",
+            "dayTimeDuration", "yearMonthDuration", "QName", "NOTATION", "ID", "IDREF", "IDREFS", "ENTITY",
+            "ENTITIES", "NMTOKENS", "anySimpleType", "anyAtomicType", "anyType", "precisionDecimal", "integers"] {
+            let iri = format!("{XSD}{local}");
+            assert!(!owl2_datatype(&iri), "{iri}");
+            assert!(owl2_partition(&iri).is_none(), "{iri}");
+            let (out, _) = rewritten(&format!("SubClassOf(:A DataMinCardinality(1 :p <{iri}>))"));
+            assert!(out.is_some_and(|out| out.contains("DataMinCardinality(1 :p rdfs:Literal)")), "{iri}");
+        }
+        for (iri, _) in CONTAINS {
+            assert!(owl2_datatype(iri), "{iri}");
+        }
+        for iri in ["http://www.w3.org/2001/XMLSchema#boolean", "http://www.w3.org/2001/XMLSchema#byte",
+            "http://www.w3.org/2001/XMLSchema#unsignedByte", "http://www.w3.org/2000/01/rdf-schema#Literal"] {
+            assert!(owl2_datatype(iri), "{iri}");
+        }
+    }
+
     #[test]
     fn a_datatype_in_weakening_positions_becomes_the_top_range() {
         let (out, _) = rewritten("DataPropertyRange(:p xsd:date) SubClassOf(:A DataSomeValuesFrom(:q xsd:date)) \

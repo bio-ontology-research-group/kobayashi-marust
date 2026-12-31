@@ -2,6 +2,44 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **No answer for an ontology with `rdf:langString` under `--lenient` or
+  `--unknown-datatypes=free` (issue #15).** `rdf:langString` is a datatype of
+  RDF 1.1 and not of the OWL 2 datatype map (OWL 2 has `rdf:PlainLiteral`).
+  The validator and the clause compiler treated it as unknown, but the step
+  that reads unknown datatypes as `rdfs:Literal` where that is exact had it
+  on its list of OWL 2 datatypes and left it in place. No engine could then
+  read it: the hypertableau declined, and the consequence-based engine,
+  left alone, did not finish once the ontology also had an enumeration of
+  seven or more individuals. Example: `Form ⊑ ≥1 writtenRep.rdf:langString`
+  (OntoLex-Lemon) beside `Modifier ⊑ {i1, ..., i7}`: no answer in 110 s, now
+  0.02 s. LexInfo 3.0 and the PreMOn NomBank, PropBank and VerbNet ontologies
+  with their imports: no answer in 120 s, now under 0.3 s each. The list is
+  now the validator's own, so the two cannot differ again.
+- **`rdf:langString` has one reading.** A third place, the check of data
+  property assertions, read `rdf:langString` with its RDF 1.1 value space
+  (the language-tagged strings) while the rest of KM read it as a free
+  datatype. So `DataPropertyRange(p rdf:langString)` with
+  `DataPropertyAssertion(p a "x")` was reported inconsistent under
+  `--lenient`, but `A ⊑ ∃p.rdf:langString ⊓ ∀p.xsd:string` left `A`
+  satisfiable. Now `rdf:langString` is in every place what any other datatype
+  outside the OWL 2 map is: rejected without a flag (exit 2), and under
+  `--lenient` or `--unknown-datatypes=free` an arbitrary set of data values,
+  so only what holds under every reading is reported (both examples:
+  consistent, `A` satisfiable). The same holds for `rdf:HTML`, `rdf:JSON` and
+  the XSD names OWL 2 does not have (`xsd:date`, `xsd:duration`,
+  `xsd:dayTimeDuration`, `xsd:QName`, ...), which were already read this way.
+
+### Known limits
+
+- A datatype outside the OWL 2 map that is used on both sides of the axioms
+  (for example in a range and in the definition of a class) is not widened,
+  because widening is not exact there. The hypertableau does not take such a
+  datatype, so the consequence-based engine answers alone or declines, and
+  with an enumeration of seven or more individuals it may not finish; use
+  `--time-limit`. Unchanged from 2.1.5.
+
 ## [2.1.5] - 2026-12-31
 
 `km classify` now classifies Uberon, with no option, in about 45 minutes
