@@ -6,6 +6,7 @@ use super::base::Base;
 use super::clauses::{Program, NONE};
 use super::choose::Choices;
 use super::nodes::{union, Engine, Node};
+use super::snapshot::Saved;
 use super::tables::Tables;
 use super::{timing, Limits, Refusal};
 use crate::fxhash::{FxHashMap, FxHashSet};
@@ -136,11 +137,14 @@ const COMPLETE: u64 = 0x4b4d_5f4d_4f44_454c;
 
 /// For tests of what happens when a model run does not end well:
 /// `KM_HC_TEST_RUN=<n>:stop` ends the n-th model run of the process (from 1)
-/// at once, as a limit reached in the middle does; `<n>:panic` lets it fail.
-#[derive(Clone, Copy)]
+/// at once, as a limit reached in the middle does; `<n>:panic` lets it fail;
+/// `<n>:damage` changes one bit of the state file while the run is made in
+/// place, as a fault of the disk would.
+#[derive(Clone, Copy, PartialEq)]
 enum Fault {
     Stop,
     Panic,
+    Damage,
 }
 impl Fault {
     fn of_this_run() -> Option<Fault> {
@@ -152,6 +156,7 @@ impl Fault {
         match kind {
             "stop" => Some(Fault::Stop),
             "panic" => Some(Fault::Panic),
+            "damage" => Some(Fault::Damage),
             _ => None,
         }
     }
@@ -446,13 +451,10 @@ impl Engine<'_, '_> {
             start[n as usize] =
                 self.unfinished(n) || self.undecided(n) || self.exceeded(n) || self.pairs_open(n);
         }
-        // Is the proved state in its file (model runs in place only)?
-        let mut saved = false;
-        let result = self.model_runs_from(s, phase, runs, few, time, &start, &mut saved);
-        if let (true, Some(file)) = (saved, &self.limits.state) {
-            let _ = std::fs::remove_file(file);
-        }
-        result
+        // The proved state in its file (model runs in place only), which is
+        // removed when this is dropped.
+        let mut saved = None;
+        self.model_runs_from(s, phase, runs, few, time, &start, &mut saved)
     }
     #[allow(clippy::too_many_arguments)]
     fn model_runs_from(
@@ -463,7 +465,7 @@ impl Engine<'_, '_> {
         few: usize,
         time: Duration,
         start: &[bool],
-        saved: &mut bool,
+        saved: &mut Option<Saved>,
     ) -> Result<(), Refusal> {
         let begin = Instant::now();
         let mut idle = 0;
@@ -519,42 +521,47 @@ impl Engine<'_, '_> {
     /// the run wrote ([`Report::write`]), or why there is nothing.
     ///
     /// In a forked copy of the process where [`Limits::state`] is `None`. Else
-    /// in place: the state is written to that file before the first run of a
-    /// series (`saved`), and read back after every run, also after one that
-    /// failed. Between two runs of a series the caller changes only the two
-    /// clash counts of the engine (and `s`, which is no part of it); those are
-    /// kept past the reading.
-    fn trial(&mut self, s: &State, start: &[bool], ahead: bool, saved: &mut bool) -> Result<Vec<u8>, Refusal> {
+    /// in place: the state is written to a file before the first run of a
+    /// series (`saved`) and read back after every run, whatever the run did
+    /// and also if a limit stopped it. A file that is not what was written
+    /// ends the method (`snapshot`). A run that panics ends the process, here
+    /// and in a forked copy alike (the program is built to abort); the
+    /// process that started this one then goes on without the method.
+    /// Between two runs of a series the caller changes only the two clash
+    /// counts of the engine (and `s`, which is no part of it); those are kept
+    /// past the reading.
+    fn trial(&mut self, s: &State, start: &[bool], ahead: bool, saved: &mut Option<Saved>) -> Result<Vec<u8>, Refusal> {
         let fault = Fault::of_this_run();
         let Some(file) = self.limits.state.clone() else {
             return in_copy(|| self.faulty_model_run(fault, s, start, ahead).write());
         };
-        if !*saved {
+        if saved.is_none() {
             let begin = Instant::now();
-            self.save(&file)?;
-            *saved = true;
+            let written = self.save(&file)?;
             timing(|| {
-                let size = std::fs::metadata(&file).map_or(0, |m| m.len() >> 20);
-                format!("  proved state written for model runs in place: {size} MiB in {:.1} s", begin.elapsed().as_secs_f64())
+                let (size, seconds) = (written.len() >> 20, begin.elapsed().as_secs_f64());
+                format!("  proved state written for model runs in place: {size} MiB in {seconds:.1} s")
             });
+            *saved = Some(written);
         }
+        let Some(written) = saved.as_ref() else { return Err("no state file".into()) };
         let counts = (self.choice.clashes.clone(), self.choice.clashes_by_type.clone());
-        let run = || self.faulty_model_run(fault, s, start, ahead).write();
-        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        let report = self.faulty_model_run(fault, s, start, ahead).write();
+        if fault == Some(Fault::Damage) {
+            written.flip(written.len() / 2, 0).map_err(|e| e.to_string())?;
+        }
         let begin = Instant::now();
-        self.restore(&file)?;
+        self.restore(written)?;
         if cfg!(test) || std::env::var_os("KM_HC_TRIAL_CHECK").is_some() {
             // What was read is written again: the two files must be the same, byte for byte.
-            let again = file.with_extension("again");
-            let same = self.save(&again).and_then(|()| super::snapshot::same_files(&file, &again).map_err(|e| e.to_string()));
-            let _ = std::fs::remove_file(&again);
+            let same = self.save(&file).and_then(|again| written.same(&again).map_err(|e| e.to_string()));
             if same != Ok(true) {
                 return Err(format!("the state read back is not the state written ({same:?})"));
             }
         }
         (self.choice.clashes, self.choice.clashes_by_type) = counts;
         timing(|| format!("  proved state read back in {:.1} s", begin.elapsed().as_secs_f64()));
-        done.map_err(|_| "a model run failed".into())
+        Ok(report)
     }
 
     fn faulty_model_run(&mut self, fault: Option<Fault>, s: &State, start: &[bool], ahead: bool) -> Report {
@@ -563,6 +570,8 @@ impl Engine<'_, '_> {
             // As when a limit is reached in the middle of the run.
             Some(Fault::Stop) => self.stop = Some("stopped by the test switch".into()),
             Some(Fault::Panic) => panic!("a model run failed by the test switch"),
+            // Made by the caller, which has the file.
+            Some(Fault::Damage) => {}
         }
         self.model_run(s, start, ahead)
     }

@@ -1268,6 +1268,15 @@ pub(crate) mod child {
 
     /// Kill the child and everything it started, then reap it.
     pub fn stop(handle: &Handle, child: &mut Child) {
+        stop_group(handle, child);
+        // Workers that left the group (Linux: this process is their
+        // subreaper and sees them).
+        super::tree::kill_all(std::process::id() as i32);
+    }
+
+    /// Kill the child with its process group (Unix) or job (Windows), and
+    /// nothing else that this process has started.
+    pub fn stop_group(handle: &Handle, child: &mut Child) {
         #[cfg(unix)]
         unsafe {
             libc::kill(-(child.id() as i32), libc::SIGKILL);
@@ -1280,9 +1289,6 @@ pub(crate) mod child {
         let _ = handle;
         // Always the direct child, whatever the group or job did.
         let _ = child.kill();
-        // Workers that left the group (Linux: this process is their
-        // subreaper and sees them).
-        super::tree::kill_all(std::process::id() as i32);
     }
 
     /// How the child ended, in words, when it did not exit with a code.

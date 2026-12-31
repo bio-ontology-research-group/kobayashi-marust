@@ -242,6 +242,181 @@ fn a_model_run_that_fails_costs_no_answer() {
     assert!(answered_after_a_stop >= 2, "the method went on after a stopped model run {answered_after_a_stop} times only");
 }
 
+/// Files of the proved state anywhere below `directory`.
+fn state_files(directory: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(directory).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(state_files(&path));
+        } else if entry.file_name().to_string_lossy().contains("horn-contexts.state") {
+            found.push(path);
+        }
+    }
+    found
+}
+
+/// Printed (with `KM_TIMING`) when the state file was not what was written.
+const CHANGED: &str = "its content is not what was written";
+
+/// One bit of the state file changes while a model run is made in place, as
+/// by a fault of the disk: the method notices and gives no answer, and the
+/// answer of the run is the ordinary one. No state file is left behind,
+/// neither then nor when the process of the method is killed in mid-run.
+#[test]
+fn a_damaged_state_file_costs_no_answer() {
+    let inputs = inputs("damage");
+    let temp = inputs.directory.join("temp");
+    std::fs::create_dir_all(&temp).unwrap();
+    let temp = temp.to_str().unwrap();
+    let here = [("TMPDIR", temp), ("TMP", temp), ("TEMP", temp), ("KM_NO_MEMORY_RUN_DIR", "1"), ("KM_TIMING", "1")];
+    let (mut noticed, mut refused_alone, mut after_a_hand_over) = (0, 0, 0);
+    let fixtures = inputs.files.len() - GENERATED.len();
+    for path in inputs.files.iter().enumerate().filter(|(i, _)| *i >= fixtures || i % 2 == 0).map(|(_, path)| path) {
+        let ordinary = answer(path, &[("KM_HORN_CONTEXTS", "0")]);
+        for fault in ["1:damage", "2:damage", "1:panic"] {
+            let env: Vec<_> = here.iter().copied().chain([("KM_HC_TRIAL", "file"), ("KM_HC_TEST_RUN", fault)]).collect();
+            // The method first, then the ordinary route.
+            let first: Vec<_> = env.iter().copied().chain([("KM_HORN_CONTEXTS", "1")]).collect();
+            let with_ordinary = answer(path, &first);
+            assert_eq!(ordinary.stdout, with_ordinary.stdout, "{path:?} {first:?}");
+            if said(&with_ordinary, CHANGED) > 0 {
+                noticed += 1;
+                assert_eq!(said(&with_ordinary, ANSWERED), 0, "{path:?} {first:?}: an answer from a damaged state");
+            }
+            // The method alone: no answer once the file was damaged.
+            let only: Vec<_> = env.iter().copied().chain([("KM_HORN_CONTEXTS", "only")]).collect();
+            let alone = km(path, &only);
+            if alone.status.success() {
+                assert_eq!(ordinary.stdout, alone.stdout, "{path:?} {only:?}");
+                assert_eq!(said(&alone, CHANGED), 0, "{path:?} {only:?}: an answer from a damaged state");
+            } else {
+                assert!(alone.stdout.is_empty(), "{path:?} {only:?}: an answer and a failure");
+                refused_alone += said(&alone, CHANGED).min(1);
+            }
+            // After a hand-over through a waiting process.
+            let handed: Vec<_> =
+                env.iter().copied().chain([("KM_LARGE_HANDOFF_TEST", "1"), ("KM_LARGE_HANDOFF_FORM", "launcher")]).collect();
+            let switched = answer(path, &handed);
+            assert_eq!(ordinary.stdout, switched.stdout, "{path:?} {handed:?}");
+            after_a_hand_over += said(&switched, CHANGED).min(1);
+            let left = state_files(Path::new(temp));
+            assert!(left.is_empty(), "{path:?} {fault}: state files left: {left:?}");
+        }
+    }
+    println!("damage noticed: {noticed} with the method first, {refused_alone} alone, {after_a_hand_over} after a hand-over");
+    assert!(noticed >= 6 && refused_alone >= 6, "noticed {noticed} and {refused_alone} times only");
+    assert!(after_a_hand_over >= 2, "noticed after a hand-over {after_a_hand_over} times only");
+}
+
+/// A model run that fails after a hand-over, in each form: the process of the
+/// method ends (the program is built to abort), and the answer is the
+/// ordinary one.
+#[test]
+fn a_model_run_that_fails_after_a_hand_over_costs_no_answer() {
+    let inputs = inputs("abort");
+    let (mut handed, mut answered) = ([0; 3], [0; 3]);
+    for path in &inputs.files {
+        let ordinary = answer(path, &[]);
+        let (test, fault) = (("KM_LARGE_HANDOFF_TEST", "1"), ("KM_HC_TEST_RUN", "1:panic"));
+        let (timing, waiting, file) = (("KM_TIMING", "1"), ("KM_LARGE_HANDOFF_FORM", "launcher"), ("KM_HC_TRIAL", "file"));
+        let forms: [&[(&str, &str)]; 3] = [&[test, fault, timing], &[test, fault, timing, waiting], &[test, fault, timing, waiting, file]];
+        for (form, env) in forms.into_iter().enumerate() {
+            let switched = answer(path, env);
+            assert_eq!(ordinary.stdout, switched.stdout, "{path:?} {env:?}");
+            handed[form] += said(&switched, HANDED);
+            answered[form] += said(&switched, ANSWERED);
+        }
+    }
+    println!("with a failing model run: handed over {handed:?}, answered by the method {answered:?}");
+    for form in 0..3 {
+        assert!(handed[form] >= 6, "form {form}: handed over on {} runs only", handed[form]);
+        // Where the method needs a model run it has no answer now.
+        assert!(answered[form] < handed[form], "form {form}: no run lost the method's answer");
+    }
+}
+
+/// The variable by which a waiting process tells its child what it is, set by
+/// a caller: it changes nothing, the run answers.
+#[test]
+fn a_callers_variable_does_not_take_the_answer() {
+    let inputs = inputs("variable");
+    let mark = inputs.directory.join("large-handoff-launched");
+    // As a waiting process leaves it, but not by the process that starts km.
+    std::fs::write(inputs.directory.join("large-handoff-waiting"), "1").unwrap();
+    let stray = inputs.directory.join("somewhere");
+    let mut handed = 0;
+    for path in inputs.files.iter().step_by(3) {
+        let ordinary = answer(path, &[]);
+        for variable in [&stray, &mark] {
+            // Windows cannot tell whose child a process is: there only a name that no waiting process made is tested.
+            if variable == &mark && !cfg!(unix) {
+                continue;
+            }
+            let variable = ("KM_LARGE_HANDOFF_LAUNCHED", variable.to_str().unwrap());
+            let test = ("KM_LARGE_HANDOFF_TEST", "1");
+            let forms: [&[(&str, &str)]; 3] = [&[variable], &[variable, test], &[variable, test, ("KM_LARGE_HANDOFF_FORM", "launcher")]];
+            for env in forms {
+                let with = answer(path, env);
+                assert_eq!(ordinary.stdout, with.stdout, "{path:?} {env:?}");
+                assert!(!mark.exists() && !stray.exists(), "{path:?} {env:?}: the caller's file was written");
+                handed += said(&with, HANDED);
+            }
+        }
+    }
+    println!("handed over with a caller's variable: {handed}");
+    // Where the process is replaced, the hand-over goes on as without the variable.
+    #[cfg(unix)]
+    assert!(handed >= 3, "handed over on {handed} runs only");
+}
+
+/// The waiting process cannot start the program a second time: the first
+/// child goes on and gives the answer.
+#[test]
+fn the_first_process_goes_on_if_no_second_can_be_started() {
+    const ITSELF: &str = "could not be started again";
+    let inputs = inputs("restart");
+    let mut itself = 0;
+    for path in &inputs.files {
+        let ordinary = answer(path, &[]);
+        let env = [("KM_LARGE_HANDOFF_TEST", "1"), ("KM_LARGE_HANDOFF_FORM", "launcher-no-restart"), ("KM_TIMING", "1")];
+        let alone = answer(path, &env);
+        assert_eq!(ordinary.stdout, alone.stdout, "{path:?} {env:?}");
+        assert_eq!(said(&alone, ITSELF), said(&alone, HANDED), "{path:?}");
+        assert_eq!(said(&alone, ANSWERED), 0, "{path:?}");
+        itself += said(&alone, ITSELF);
+    }
+    println!("no second start: the first process went on {itself} times");
+    assert!(itself >= 6, "the first process went on {itself} times only");
+}
+
+/// Windows: what a killed run left in the temp directory is removed by the
+/// next run; what belongs to a run that still lives is not.
+#[cfg(windows)]
+#[test]
+fn run_directories_of_dead_runs_are_removed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let inputs = inputs("sweep");
+    let temp = inputs.directory.join("temp");
+    let (dead, live, young) = (temp.join("km-run-4000000-1-0"), temp.join("km-run-4000001-1-0"), temp.join("km-run-4000002-1-0"));
+    for directory in [&dead, &live, &young] {
+        std::fs::create_dir_all(directory).unwrap();
+        std::fs::write(directory.join("km-1-0-horn-contexts.state.0123456789abcdef"), vec![7u8; 1 << 16]).unwrap();
+    }
+    // The owner of `dead` is gone: nobody holds its file. The owner of `live`
+    // is this test. `young` has no such file yet.
+    std::fs::write(dead.join(".km-lock"), "").unwrap();
+    let held = std::fs::OpenOptions::new().write(true).create_new(true).share_mode(0).open(live.join(".km-lock")).unwrap();
+    let temp_text = temp.to_str().unwrap();
+    let output = answer(&inputs.files[0], &[("TMP", temp_text), ("TEMP", temp_text)]);
+    assert!(!output.stdout.is_empty());
+    let left: Vec<_> = std::fs::read_dir(&temp).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+    println!("left in the temp directory: {left:?}");
+    assert!(!dead.exists(), "the directory of a dead run is still there: {left:?}");
+    assert!(live.join(".km-lock").exists() && young.exists(), "a directory in use was removed: {left:?}");
+    drop(held);
+}
+
 /// The waiting process adds nothing and takes nothing: exit code, standard
 /// output and standard error are those of a run without it, also for an input
 /// that is refused and for one that is inconsistent.

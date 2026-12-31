@@ -29,6 +29,15 @@
 //! host are judged by process id. An entry without that record is removed
 //! only when it is also older than [`UNMARKED_STALE_AGE`].
 //!
+//! Windows has neither the signals nor a way to ask whether a process of some
+//! id is this user's km. There the owner of a run directory keeps a file in
+//! it open ([`LOCK`]) in a way that lets nobody remove the file while the
+//! owner lives, whatever becomes of the owner; a supervisor removes, at
+//! start, every run directory whose file it can remove. The one large file
+//! km makes (the state of the method for very large ontologies,
+//! `horn_contexts::snapshot`) does not wait for that: the system deletes it
+//! with the process that made it.
+//!
 //! [`TempPath`] remains the RAII handle for one file: it is unlinked on drop
 //! as before, so long runs do not accumulate files.
 
@@ -48,6 +57,13 @@ static OWNED: AtomicPtr<libc::c_char> = AtomicPtr::new(std::ptr::null_mut());
 
 /// File in a run directory that names the host of the owning process.
 const HOST_MARKER: &str = ".km-host";
+
+/// Windows: file in a run directory that the owning process keeps open
+/// without sharing. While that process lives the file cannot be removed.
+#[cfg(windows)]
+const LOCK: &str = ".km-lock";
+#[cfg(windows)]
+static LOCKED: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
 
 /// Age after which an entry without a host record counts as abandoned.
 const UNMARKED_STALE_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
@@ -107,6 +123,12 @@ fn create_owned_run_dir_in(base: &Path) -> Option<PathBuf> {
         match std::fs::create_dir(&dir) {
             Ok(()) => {
                 let _ = std::fs::write(dir.join(HOST_MARKER), host_name());
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::OpenOptionsExt;
+                    let lock = std::fs::OpenOptions::new().write(true).create_new(true).share_mode(0).open(dir.join(LOCK));
+                    *LOCKED.lock().unwrap_or_else(|e| e.into_inner()) = lock.ok();
+                }
                 own(&dir);
                 return Some(dir);
             }
@@ -248,6 +270,11 @@ unsafe fn remove_tree_raw(path: *const libc::c_char, depth: u32) {
 
 #[cfg(not(target_os = "linux"))]
 unsafe fn remove_tree_raw(path: *const libc::c_char, _depth: u32) {
+    // The directory cannot go while a file in it is open.
+    #[cfg(windows)]
+    if let Ok(mut lock) = LOCKED.try_lock() {
+        *lock = None;
+    }
     let path = std::ffi::CStr::from_ptr(path);
     let _ = std::fs::remove_dir_all(std::path::Path::new(
         &*String::from_utf8_lossy(path.to_bytes()),
@@ -269,10 +296,40 @@ fn process_alive(pid: libc::pid_t) -> bool {
 /// no longer exist. Only entries owned by this user are considered, and a
 /// process id is trusted only for a directory this host created (see the
 /// module text).
-/// Unix only: other platforms keep stale entries (no portable liveness and
-/// ownership test), which costs disk space and nothing else.
-#[cfg(not(unix))]
+/// Neither Unix nor Windows: stale entries stay (no liveness and ownership
+/// test), which costs disk space and nothing else.
+#[cfg(not(any(unix, windows)))]
 fn sweep_stale(_base: &Path) {}
+
+/// Windows: a run directory goes if the file its owner kept open can be
+/// removed, which the system refuses for as long as the owner lives (also
+/// on a shared directory: the file server keeps the same rule). A directory
+/// without that file (the owner is between making the directory and the file,
+/// or it is of an older release) goes only when it is older than
+/// [`UNMARKED_STALE_AGE`]. Legacy `km-<pid>-...` files are not touched.
+#[cfg(windows)]
+fn sweep_stale(base: &Path) {
+    let Ok(entries) = std::fs::read_dir(base) else { return };
+    for entry in entries.flatten() {
+        if !entry.file_name().to_str().is_some_and(|name| name.starts_with("km-run-")) {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else { continue };
+        if !metadata.is_dir() {
+            continue;
+        }
+        let path = entry.path();
+        let lock = path.join(LOCK);
+        let abandoned = if lock.exists() {
+            std::fs::remove_file(&lock).is_ok()
+        } else {
+            metadata.modified().ok().and_then(|modified| modified.elapsed().ok()).is_some_and(|age| age >= UNMARKED_STALE_AGE)
+        };
+        if abandoned {
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+}
 
 /// See the non-Unix variant above for the contract.
 #[cfg(unix)]

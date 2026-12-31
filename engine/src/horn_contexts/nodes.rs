@@ -4,7 +4,7 @@
 
 use super::base::Base;
 use super::clauses::NONE;
-use super::snapshot::{In, Out, Snap};
+use super::snapshot::{In, Out, Saved, Snap, CHANGED};
 use super::store::{Arena, AtomSet, Bits};
 use super::tables::Tables;
 use super::{Limits, Refusal};
@@ -235,7 +235,7 @@ impl<'t, 'p> Engine<'t, 'p> {
 
     /// Writes the whole state to `file` (`snapshot`). What is not written is
     /// what a model run cannot change: the tables, the limits and the check.
-    pub fn save(&self, file: &std::path::Path) -> Result<(), Refusal> {
+    pub fn save(&self, file: &std::path::Path) -> Result<Saved, Refusal> {
         let Engine {
             t: _,
             base,
@@ -284,14 +284,16 @@ impl<'t, 'p> Engine<'t, 'p> {
         w.finish().map_err(failed)
     }
 
-    /// Replaces the state by the one [`Engine::save`] wrote to `file`. After
-    /// an `Err` the engine is not to be used.
-    pub fn restore(&mut self, file: &std::path::Path) -> Result<(), Refusal> {
+    /// Replaces the state by the one [`Engine::save`] wrote. After an `Err`
+    /// the engine is not to be used: the file was not what was written (every
+    /// block of it is compared with its check sum before it is used), or it
+    /// could not be read.
+    pub fn restore(&mut self, saved: &Saved) -> Result<(), Refusal> {
         let (t, limits, check) = (self.t, self.limits.clone(), self.check);
         // The old state goes first: both do not fit into memory.
         *self = Engine::new(t, Base::new(t), limits.clone());
-        let failed = || format!("the state of the engine cannot be read from {}", file.display());
-        let mut r = In::open(file).map_err(|e| format!("{}: {e}", failed()))?;
+        let failed = || "the state of the engine cannot be read back".to_string();
+        let mut r = In::open(saved).map_err(|e| format!("{}: {e}", failed()))?;
         let mut read = || -> Option<Engine<'t, 'p>> {
             let r = &mut r;
             let base = Base::get(t, r)?;
@@ -331,8 +333,10 @@ impl<'t, 'p> Engine<'t, 'p> {
                 check,
             })
         };
-        let engine = read().ok_or_else(failed)?;
-        r.finish().ok_or_else(failed)?;
+        let engine = read();
+        let Some(engine) = engine.filter(|_| r.finish().is_some()) else {
+            return Err(if r.changed() { format!("{}: {CHANGED}", failed()) } else { failed() });
+        };
         *self = engine;
         Ok(())
     }

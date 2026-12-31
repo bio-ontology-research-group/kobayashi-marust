@@ -25,11 +25,19 @@
 //! Linux and macOS replace the process. Windows cannot: there the
 //! classification is a child from the beginning ([`launch`]), and the process
 //! the caller started only waits. A child that hands over says so in a file
-//! and ends; the waiting process stops what the child left running and
-//! starts the second child. Input, output and the exit code pass through, and
-//! the waiting process prints nothing of its own.
+//! and holds still; the waiting process starts the second child and then
+//! stops the first with its workers. Input, output and the exit code pass
+//! through, and the waiting process prints nothing of its own. If the second
+//! child cannot be started (the program file was moved meanwhile), the
+//! waiting process says so and the first child goes on as if nobody had
+//! listened, as it does where a process cannot be replaced.
 //! `KM_LARGE_HANDOFF_FORM=launcher` takes this form on the other systems too
-//! (tests).
+//! (tests; `launcher-no-restart` lets the second start fail).
+//!
+//! A process is the first child of a waiting process only if that process
+//! says so in a way a caller's environment cannot ([`launched_child`]): a
+//! variable of that name set by anyone else changes nothing, and a plain
+//! `km classify` always answers.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -41,17 +49,40 @@ pub const STAGE_ENV: &str = "KM_HORN_STAGE";
 /// The run directory of the replaced process, for the new one to remove.
 const OLD_DIR_ENV: &str = "KM_HORN_STAGE_OLD_DIR";
 /// Set in the first child of a waiting process ([`launch`]): the file the
-/// child creates to say that it hands over.
+/// child creates to say that it hands over ([`SAID`] in the run directory of
+/// the waiting process).
 const LAUNCHED_ENV: &str = "KM_LARGE_HANDOFF_LAUNCHED";
+const SAID: &str = "large-handoff-launched";
+/// File next to [`SAID`], made by the waiting process before it starts its
+/// first child: its process id.
+const WAITING: &str = "large-handoff-waiting";
 /// `launcher`: the form of a system that cannot replace a process (tests).
 const FORM_ENV: &str = "KM_LARGE_HANDOFF_FORM";
-/// Exit code of a first child that hands over. It counts only together with
-/// the file named by [`LAUNCHED_ENV`].
-const HANDED_OVER: i32 = 113;
+/// The answers of the waiting process to [`SAID`], as endings of that file's
+/// name: the second child runs (the workers of the first end by themselves
+/// if nobody stops them), or it could not be started (the first goes on).
+const STARTED: &str = "started";
+const GO_ON: &str = "go-on";
 
 /// Does this process hand over through a waiting process ([`launch`])?
 fn by_launcher() -> bool {
-    !cfg!(unix) || std::env::var(FORM_ENV).is_ok_and(|form| form == "launcher")
+    !cfg!(unix) || std::env::var(FORM_ENV).is_ok_and(|form| form == "launcher" || form == "launcher-no-restart")
+}
+
+/// The file in which this process says that it hands over, if it is the first
+/// child of a waiting process. The variable alone does not count, since any
+/// caller can have it in its environment: the file must be the one a waiting
+/// process names, in a directory in which that process has left its mark,
+/// nothing may have been said yet, and where the system tells the parent of a
+/// process, the mark must name this process's parent.
+fn launched_child(value: &std::ffi::OsStr) -> Option<PathBuf> {
+    let said = PathBuf::from(value);
+    let waiting = std::fs::read_to_string(said.parent()?.join(WAITING)).ok()?;
+    #[cfg(unix)]
+    if waiting.trim().parse::<u32>().ok()? != std::os::unix::process::parent_id() {
+        return None;
+    }
+    (!waiting.is_empty() && said.file_name()? == SAID && !said.exists()).then_some(said)
 }
 
 pub fn stage() -> bool {
@@ -70,14 +101,22 @@ pub fn allowed(environment: &[(OsString, OsString)]) -> bool {
 
 /// The waiting process of a system that cannot replace a process: runs
 /// `km classify` with `arguments` and `environment` as a child and ends with
-/// the child's exit code; if that child hands over, the same once more with
-/// [`STAGE_ENV`]. Returns only if the first child could not be started, and
-/// then nothing has happened.
+/// the child's exit code. If that child hands over, the same once more with
+/// [`STAGE_ENV`], and the first child is stopped once the second runs; if the
+/// second cannot be started, the first is told to go on. Returns only if the
+/// first child could not be started, and then nothing has happened.
 fn launch(environment: &[(OsString, OsString)], arguments: &[OsString]) {
     use super::anytime::child;
     let Ok(program) = std::env::current_exe() else { return };
-    let said = super::tmpfile::run_dir().join("large-handoff-launched");
+    let said = super::tmpfile::run_dir().join(SAID);
+    if std::fs::write(said.with_file_name(WAITING), std::process::id().to_string()).is_err() {
+        return;
+    }
+    let no_restart = std::env::var(FORM_ENV).is_ok_and(|form| form == "launcher-no-restart");
     let start = |stage: bool| {
+        if stage && no_restart {
+            return Err(std::io::Error::other("switched off by the test switch"));
+        }
         let mut command = std::process::Command::new(&program);
         command.args(arguments.iter().skip(1)).env_clear().envs(environment.iter().cloned());
         match stage {
@@ -94,36 +133,71 @@ fn launch(environment: &[(OsString, OsString)], arguments: &[OsString]) {
         Err(_) => 1,
     };
     let Ok((mut first, handle)) = start(false) else { return };
-    let ended = code(first.wait());
-    // The child's own word that it hands over: its exit code and the file with its run directory.
-    // The file stays until this process ends: a worker of the first child that
-    // is still there reads it as its end (`offer`).
-    let old = std::fs::read(&said).ok().map(|name| PathBuf::from(String::from_utf8_lossy(&name).into_owned()));
-    let (HANDED_OVER, Some(old)) = (ended, old) else { std::process::exit(ended) };
-    // The workers of the first child, and what it could not remove itself.
-    child::stop(&handle, &mut first);
-    let prefix = format!("km-run-{}-", first.id());
-    if old.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)) {
-        let _ = std::fs::remove_dir_all(&old);
-    }
-    let ended = match start(true) {
-        Ok((mut second, _handle)) => code(second.wait()),
-        Err(error) => {
-            eprintln!("km: the classification could not be started again: {error}");
-            1
+    // Until the child ends, or says that it hands over (the file appears
+    // complete, by a rename). A child that has said so writes no answer and
+    // does not end by itself.
+    let begun = std::time::Instant::now();
+    loop {
+        if said.exists() {
+            break;
         }
-    };
-    std::process::exit(ended)
+        match first.try_wait() {
+            Ok(None) => {}
+            ended => std::process::exit(code(ended.map(|status| status.unwrap_or_default()))),
+        }
+        let long = begun.elapsed() > std::time::Duration::from_secs(2);
+        std::thread::sleep(std::time::Duration::from_millis(if long { 20 } else { 2 }));
+    }
+    let old = PathBuf::from(String::from_utf8_lossy(&std::fs::read(&said).unwrap_or_default()).into_owned());
+    match start(true) {
+        Ok((mut second, _handle)) => {
+            let _ = std::fs::write(verdict(&said, STARTED), "");
+            // The first child with its workers, and what it cannot remove
+            // now. Not everything this process started: the second child is
+            // among that. A worker outside the group or job ends by itself
+            // (`offer`, `cli::die_with_supervisor`).
+            child::stop_group(&handle, &mut first);
+            let _ = first.wait();
+            let prefix = format!("km-run-{}-", first.id());
+            if old.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)) {
+                let _ = std::fs::remove_dir_all(&old);
+            }
+            std::process::exit(code(second.wait()))
+        }
+        // The answer is still owed: the first child, which holds everything
+        // it has computed, gives it with the usual settings.
+        Err(error) => {
+            eprintln!("km: the classification could not be started again ({error}); going on with the usual settings");
+            let _ = std::fs::write(verdict(&said, GO_ON), "");
+            std::process::exit(code(first.wait()))
+        }
+    }
 }
 
 /// Start listening for a worker that asks. `environment` and `arguments` are
 /// those this process was started with (before it changed anything).
 pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
-    let launched = std::env::var_os(LAUNCHED_ENV).map(PathBuf::from);
-    if by_launcher() && launched.is_none() {
-        launch(&environment, &arguments);
-        // No child: this process classifies, and does not hand over.
-        return;
+    let launched = match (by_launcher(), std::env::var_os(LAUNCHED_ENV)) {
+        // A system that replaces the process: the variable means nothing.
+        (false, _) => None,
+        (true, None) => {
+            launch(&environment, &arguments);
+            // No child: this process classifies, and does not hand over.
+            return;
+        }
+        (true, Some(value)) => match launched_child(&value) {
+            Some(said) => Some(said),
+            // Not from a waiting process: a plain run, which does not hand
+            // over (a waiting process of its own could start another without end).
+            None => {
+                std::env::remove_var(LAUNCHED_ENV);
+                return;
+            }
+        },
+    };
+    if launched.is_none() {
+        // The workers of this process read it as the word of a waiting process (`offer`).
+        std::env::remove_var(LAUNCHED_ENV);
     }
     let request = super::tmpfile::run_dir().join("large-handoff");
     std::env::set_var(REQUEST_ENV, &request);
@@ -154,13 +228,26 @@ pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
         );
         let _ = std::fs::write(verdict(&request, "accepted"), "");
         if let Some(said) = launched {
-            // The waiting process goes on from here ([`launch`]). This thread
-            // holds the gate, so nothing of an answer is written meanwhile.
-            if std::fs::write(&said, super::tmpfile::run_dir().to_string_lossy().as_bytes()).is_ok() {
+            // The waiting process goes on from here ([`launch`]): it starts
+            // the second child and stops this process, or it says that this
+            // process is to go on. This thread holds the gate, so nothing of
+            // an answer is written meanwhile.
+            let unfinished = verdict(&said, "unfinished");
+            let written = std::fs::write(&unfinished, super::tmpfile::run_dir().to_string_lossy().as_bytes());
+            if written.and_then(|()| std::fs::rename(&unfinished, &said)).is_ok() {
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: horn contexts: handed to the waiting process");
                 }
-                std::process::exit(HANDED_OVER);
+                #[cfg(unix)]
+                let parent = std::os::unix::process::parent_id();
+                while !verdict(&said, GO_ON).exists() {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    // Without the waiting process nobody takes the answer.
+                    #[cfg(unix)]
+                    if std::os::unix::process::parent_id() != parent {
+                        std::process::exit(1);
+                    }
+                }
             }
         } else {
             replace_process(environment, arguments);
@@ -305,10 +392,10 @@ pub(crate) fn offer(reason: &str) {
                 }
                 // Outside Linux the worker may not be stopped from outside
                 // (the new program does not see it, or it is in no job). The
-                // run directory is removed, or a waiting process has the
-                // word of the supervisor that it handed over: then the
-                // worker ends by itself, with the memory it holds.
-                let handed = std::env::var_os(LAUNCHED_ENV).is_some_and(|said| Path::new(&said).exists());
+                // run directory is removed, or a waiting process has started
+                // the second child: then the worker ends by itself, with the
+                // memory it holds.
+                let handed = std::env::var_os(LAUNCHED_ENV).is_some_and(|said| verdict(Path::new(&said), STARTED).exists());
                 if !cfg!(target_os = "linux") && (handed || !request.parent().is_some_and(Path::is_dir)) {
                     std::process::exit(1);
                 }

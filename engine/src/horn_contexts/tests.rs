@@ -44,7 +44,10 @@ fn answer(text: &str) -> Result<Vec<String>, String> {
         Ok(rows.into_iter().map(|(c, s)| format!("{c}: {}", s.join(" "))).filter(|l| l != "Z: ").collect())
     };
     let in_place: Result<Vec<String>, String> = ask(Some(file.clone()));
-    assert!(!file.exists(), "the state file is removed after the model runs");
+    let name = file.file_name().unwrap().to_string_lossy().into_owned();
+    let left = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+    let left: Vec<_> = left.map(|e| e.file_name()).filter(|n| n.to_string_lossy().starts_with(&name)).collect();
+    assert!(left.is_empty(), "the state file is removed after the model runs: {left:?}");
     #[cfg(unix)]
     assert_eq!(ask(None), in_place, "model runs in forked copies and in place disagree");
     in_place
