@@ -2325,9 +2325,78 @@ fn render_value(abox: &Abox, value: Value) -> String {
     }
 }
 
-/// Cheap rejection of sources without a dense ABox: count assertion
-/// keywords in three samples.
-fn looks_like_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
+/// Occurrences of `tokens` in the whole file, and its number of line feeds.
+/// The file is read once in fixed chunks; an occurrence that straddles two
+/// chunks is counted once. With `enough = Some(n)` reading stops as soon as
+/// `n` occurrences are seen (the line count is then that of the part read).
+///
+/// The count is a property of the text as a multiset of axioms: it does not
+/// change when top-level axioms are reordered. The gates of both ABox
+/// quotients use it for that reason (issue #16: they used to look at fixed
+/// windows of the file, so the position of the assertions decided the route).
+pub(super) fn count_tokens(
+    path: &Path,
+    tokens: &[&[u8]],
+    enough: Option<usize>,
+) -> std::io::Result<(usize, usize)> {
+    count_tokens_chunked(path, tokens, enough, 1 << 20)
+}
+
+fn count_tokens_chunked(
+    path: &Path,
+    tokens: &[&[u8]],
+    enough: Option<usize>,
+    chunk: usize,
+) -> std::io::Result<(usize, usize)> {
+    let longest = tokens.iter().map(|token| token.len()).max().unwrap_or(1).max(1);
+    let overlap = longest - 1;
+    let mut file = std::fs::File::open(path)?;
+    let mut buffer = vec![0u8; chunk.max(1) + overlap];
+    let mut carried = 0usize;
+    let mut hits = 0usize;
+    let mut lines = 0usize;
+    loop {
+        let read = file.read(&mut buffer[carried..])?;
+        if read == 0 {
+            return Ok((hits, lines));
+        }
+        let available = carried + read;
+        let window = &buffer[..available];
+        lines += window[carried..].iter().filter(|&&byte| byte == b'\n').count();
+        for (start, &byte) in window.iter().enumerate() {
+            for token in tokens {
+                // Only occurrences that end in the bytes read this round:
+                // one that lies inside the carried bytes was counted before.
+                if byte == token[0]
+                    && start + token.len() > carried
+                    && window[start..].starts_with(token)
+                {
+                    hits += 1;
+                }
+            }
+        }
+        if enough.is_some_and(|enough| hits >= enough) {
+            return Ok((hits, lines));
+        }
+        carried = overlap.min(available);
+        buffer.copy_within(available - carried..available, 0);
+    }
+}
+
+const ABOX_GATE_TOKENS: &[&[u8]] = &[b"Assertion(", b"Individual"];
+const ABOX_GATE_HITS: usize = 1000;
+
+/// Cheap rejection of sources without an ABox worth a quotient: at least
+/// `ABOX_GATE_HITS` assertion or individual keywords anywhere in the source.
+/// Order-independent (see `count_tokens`); every source the earlier
+/// three-window test admitted is admitted.
+fn looks_like_abox(path: &Path) -> std::io::Result<bool> {
+    Ok(count_tokens(path, ABOX_GATE_TOKENS, Some(ABOX_GATE_HITS))?.0 >= ABOX_GATE_HITS)
+}
+
+/// The gate of 2.1.5 and earlier (three windows of the file), kept only to
+/// report under `KM_TIMING` where the whole-file gate decides differently.
+fn windows_looked_like_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
     let mut file = std::fs::File::open(path)?;
     let len = SAMPLE_BYTES.min(bytes as usize);
     let mut hits = 0usize;
@@ -2335,11 +2404,11 @@ fn looks_like_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
         file.seek(SeekFrom::Start(start))?;
         let mut sample = vec![0; len];
         file.read_exact(&mut sample)?;
-        for token in [&b"Assertion("[..], &b"Individual"[..]] {
-            hits += sample.windows(token.len()).filter(|w| *w == token).count();
+        for token in ABOX_GATE_TOKENS {
+            hits += sample.windows(token.len()).filter(|w| w == token).count();
         }
     }
-    Ok(hits >= 1000)
+    Ok(hits >= ABOX_GATE_HITS)
 }
 
 /// Build the quotient source or return `None` (unchanged semantics).
@@ -2351,7 +2420,17 @@ fn decline_trace(site: u32) {
 
 pub(super) fn try_build(path: &Path) -> Result<Option<Quotient>, OrchestrateError> {
     let bytes = path.metadata()?.len();
-    if bytes < MIN_SOURCE_BYTES || !looks_like_abox(path, bytes)? {
+    if bytes < MIN_SOURCE_BYTES {
+        return { decline_trace(1); Ok(None) };
+    }
+    let admitted = looks_like_abox(path)?;
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!(
+            "KM_TIMING ABox quotient gate: whole-file={admitted} windows-of-2.1.5={}",
+            windows_looked_like_abox(path, bytes)?
+        );
+    }
+    if !admitted {
         return { decline_trace(1); Ok(None) };
     }
     let text = match std::fs::read_to_string(path) {
@@ -2901,6 +2980,72 @@ mod tests {
 
     /// OWL API banner comments (the Protégé plugin's source) do not stop the
     /// quotient; `#` inside IRIs and literals stays text.
+    /// Issue #16: the gate counts over the whole file. The count must not
+    /// depend on the chunk size (occurrences across chunk borders, a short
+    /// token inside the carried bytes) nor on the order of the lines.
+    #[test]
+    fn token_count_is_exact_for_every_chunk_size_and_line_order() {
+        let lines: Vec<String> = (0..120)
+            .map(|i| match i % 4 {
+                0 => format!("ClassAssertion(:C{i} :a{i})"),
+                1 => format!("Declaration(NamedIndividual(:a{i}))"),
+                2 => format!("SubClassOf(:C{i} :D{i})"),
+                _ => format!("AnnotationAssertion(rdfs:label :C{i} \"Individual Individual\")"),
+            })
+            .collect();
+        let tokens: &[&[u8]] = &[b"Assertion(", b"Individual", b"al"];
+        let expected_lines = lines.len();
+        let mut expected = None;
+        for rotation in [0usize, 1, 7, 59] {
+            let mut order = lines.clone();
+            order.rotate_left(rotation);
+            if rotation == 7 {
+                order.reverse();
+            }
+            let text = order.join("\n") + "\n";
+            let naive: usize = tokens
+                .iter()
+                .map(|token| text.as_bytes().windows(token.len()).filter(|w| w == token).count())
+                .sum();
+            assert_eq!(*expected.get_or_insert(naive), naive, "the naive count depends on the order");
+            let file = TempPath::new(".count-tokens.ofn");
+            std::fs::write(file.path(), &text).unwrap();
+            for chunk in [1usize, 2, 3, 5, 9, 10, 11, 64, 1 << 20] {
+                assert_eq!(
+                    count_tokens_chunked(file.path(), tokens, None, chunk).unwrap(),
+                    (naive, expected_lines),
+                    "chunk {chunk} rotation {rotation}"
+                );
+                let (hits, _) = count_tokens_chunked(file.path(), tokens, Some(50), chunk).unwrap();
+                assert!((50..=naive).contains(&hits), "early stop, chunk {chunk}: {hits}");
+            }
+        }
+    }
+
+    /// Issue #16: assertions that none of the three windows of the earlier
+    /// gate touches (start, middle, end of the file) are still seen.
+    #[test]
+    fn gate_sees_assertions_wherever_they_stand() {
+        let filler = |n: usize| -> String {
+            (0..n).map(|i| format!("SubClassOf(:C{i} :D{i})\n")).collect()
+        };
+        let assertions: String = (0..ABOX_GATE_HITS).map(|i| format!("ClassAssertion(:C :a{i})\n")).collect();
+        let quarter = filler(40_000);
+        assert!(quarter.len() > 2 * SAMPLE_BYTES);
+        // Start window: filler. Middle window: filler. End window: filler.
+        let text = format!("{quarter}{assertions}{quarter}{quarter}{quarter}{quarter}");
+        let file = TempPath::new(".gate-order.ofn");
+        std::fs::write(file.path(), &text).unwrap();
+        assert!(!windows_looked_like_abox(file.path(), text.len() as u64).unwrap());
+        assert!(looks_like_abox(file.path()).unwrap());
+        // One assertion fewer than the bound: declined in every order.
+        let fewer: String = (0..ABOX_GATE_HITS - 1).map(|i| format!("ClassAssertion(:C :a{i})\n")).collect();
+        for text in [format!("{fewer}{quarter}"), format!("{quarter}{fewer}"), format!("{quarter}{fewer}{quarter}")] {
+            std::fs::write(file.path(), &text).unwrap();
+            assert!(!looks_like_abox(file.path()).unwrap());
+        }
+    }
+
     #[test]
     fn comments_are_skipped_like_the_main_parser() {
         let _test_env = crate::test_env::write();

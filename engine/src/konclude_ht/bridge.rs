@@ -9471,6 +9471,64 @@ fn independent_component_abox_profile(
             .all(|assertion| !coupled(assertion))
 }
 
+/// One line under `KM_BRIDGE_PROGRESS` saying which condition of the two
+/// ABox-elision profiles does not hold (diagnostic only).
+fn abox_profile_diagnostic(tin: &TInput, native_nominals: bool) -> String {
+    fn coupled(concept: &SourceConcept) -> bool {
+        match concept {
+            SourceConcept::Nominal(_) => true,
+            SourceConcept::Not(inner) => coupled(inner),
+            SourceConcept::And(operands) | SourceConcept::Or(operands) => {
+                operands.iter().any(coupled)
+            }
+            SourceConcept::Exists(role, filler)
+            | SourceConcept::Forall(role, filler)
+            | SourceConcept::AtLeast(_, role, filler)
+            | SourceConcept::AtMost(_, role, filler) => {
+                matches!(role, SourceRole::Universal) || coupled(filler)
+            }
+            SourceConcept::HasSelf(role) => matches!(role, SourceRole::Universal),
+            SourceConcept::Name(_) | SourceConcept::Top | SourceConcept::Bottom => false,
+        }
+    }
+    let coupled_axioms = tin
+        .source_axioms
+        .iter()
+        .filter(|axiom| coupled(&axiom.left) || coupled(&axiom.right))
+        .count();
+    let coupled_assertions = tin
+        .nominal_abox
+        .individuals
+        .iter()
+        .flat_map(|entry| entry.assertions.iter())
+        .filter(|assertion| coupled(assertion))
+        .count();
+    format!(
+        "BRIDGE-ABOX-PROFILE not elided: native_nominals={native_nominals} individuals={} role_assertions={} \
+         negative={} same={} different={} rules={} rule_source_abox={} rule_source_classes={} top_role={} \
+         nominal_domain_range={} coupled_axioms={coupled_axioms}/{} coupled_assertions={coupled_assertions} \
+         legacy_nominals={} complete={} unsupported={:?}",
+        tin.nominal_abox.individuals.len(),
+        tin.nominal_abox.role_assertions.len(),
+        tin.nominal_abox.negative_role_assertions.len(),
+        tin.nominal_abox.same.len(),
+        tin.nominal_abox.different.len(),
+        tin.native_abox.rules.len(),
+        tin.rule_source_abox.is_some(),
+        tin.rule_source_classes.is_some(),
+        has_builtin_top_role(tin),
+        tin.role_domains
+            .iter()
+            .chain(&tin.role_ranges)
+            .filter(|&&(_, concept)| tin.nominals.contains(&concept))
+            .count(),
+        tin.source_axioms.len(),
+        tin.nominals.len(),
+        tin.nominal_abox.complete,
+        tin.nominal_abox.unsupported.iter().take(4).collect::<Vec<_>>(),
+    )
+}
+
 /// Disjoint-union ABox elision profile for TBox classification.
 ///
 /// # Proof obligation
@@ -24102,6 +24160,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner_once(
         native_nominals,
         component_abox_enabled,
     ) || disjoint_union_abox_profile(tin, native_nominals);
+    if !independent_abox_elided && std::env::var_os("KM_BRIDGE_PROGRESS").is_some() {
+        eprintln!("{}", abox_profile_diagnostic(tin, native_nominals));
+    }
     // A universal role used in a class expression couples every disjoint-union
     // component and remains unsupported. A top-role name occurring only as the
     // target of the tautology R <= top is semantically inert for the certified
