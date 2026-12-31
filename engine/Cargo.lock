@@ -176,6 +176,7 @@ dependencies = [
  "indexmap 1.9.3",
  "lazy_static",
  "log",
+ "oxilangtag",
  "oxiri",
  "oxrdf",
  "oxrdfio",
