@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [2.1.5] - 2026-12-31
+
+`km classify` now classifies Uberon, with no option, in about 45 minutes
+and 52 GB, and four more large ontologies that 2.1.4 does not finish. Four
+kinds of wrong answers found by review are repaired (three about
+disjointness axioms, one about input through a pipe), and `km classify`
+without `--lenient` now answers the ontologies of issue #14. On the
+regression sets (158 and 43 real ontologies, 4,492 small ones with known
+answers), on OBO (201 of 213), BioPortal (1,221 of 1,239) and the ORE pool
+(1,696 of 1,708) every answer that 2.1.4 gives is unchanged. OBO: 205 of 213
+solved within 30 minutes (2.1.4: 201; new AISM, CL, ECAO, PATO), in 46 % of
+the time on the 201; BioPortal: 1,226 of 1,239 (2.1.4: 1,221; new CL, ECAO,
+GO-PLUS, NPHO, PATO).
+
 ### Added
 
 - **`km classify` classifies Uberon.** The plain command, with no option,
@@ -123,6 +137,27 @@
     `DataPropertyRange(hasDay xsd:gDay)` gave no answer in 600 s and now
     answers in under a second. Without the flag such a datatype is rejected
     as not OWL 2 DL, as before.
+
+### Known limits
+
+- OBA and FOVT are still not classified in a 64 GB job. KM starts again with
+  the method for very large ontologies, the method ends without a complete
+  answer after one to two hours, and the older way then stops (OBA: exit
+  code 3, rules and nominals; FOVT: out of memory). RBO and OVAE do not end
+  within three hours; PREFER and ECOCORE stop with exit code 3.
+- A benchmark harness that adds up the resident memory of all processes of a
+  run reports Uberon above 64 GiB ("memout" after 18 minutes in our
+  30-minute benchmark). The method runs part of its work in a second
+  process that shares most of its memory with the first, and such a sum
+  counts the shared part twice. The memory the job really holds peaks at
+  52 GB, and the run needs about 45 minutes.
+- `--realize`, `--values` and `--export-model` on the full ontology of
+  issue #14 with the `xsd:gDay` range still give no answer within two
+  minutes, also with `--lenient --unknown-datatypes=free`. The repair of
+  issue #14 covers plain classification and `km explain`.
+- The method for very large ontologies does not take ontologies with
+  nominals, `ObjectHasValue`, data property axioms or
+  `DifferentIndividuals`, and it runs on one thread.
 
 ## [2.1.4] - 2026-12-28
 
