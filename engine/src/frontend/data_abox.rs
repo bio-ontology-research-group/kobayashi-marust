@@ -69,7 +69,6 @@ fn dtype_family(tok: &str) -> Option<Family> {
             rest
         } else if let Some(rest) = inner.strip_prefix(RDF_IRI) {
             return match rest {
-                "langString" => Some(Family::LangString),
                 "XMLLiteral" => Some(Family::XmlLiteral),
                 _ => None,
             };
@@ -82,9 +81,12 @@ fn dtype_family(tok: &str) -> Option<Family> {
         rest
     } else if let Some(rest) = raw.strip_prefix("rdf:") {
         return match rest {
-            "langString" => Some(Family::LangString),
             "XMLLiteral" => Some(Family::XmlLiteral),
-            _ => None, // incl. rdf:PlainLiteral (contains string AND langString)
+            // `rdf:PlainLiteral` contains the strings and the language-tagged
+            // strings. `rdf:langString` is not in the OWL 2 datatype map: as a
+            // range or as the datatype of a typed literal it is an unknown
+            // datatype (free), never a family that can clash (issue #15).
+            _ => None,
         };
     } else if raw.starts_with("rdfs:") {
         return None;

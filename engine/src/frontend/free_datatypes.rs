@@ -100,19 +100,18 @@ const TOP_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const BOTTOM_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
 const RDFS_LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
 
+/// The datatypes of the OWL 2 datatype map (OWL 2 Structural Specification,
+/// section 4), as listed by `conformance::datatypes::builtin`. Every other
+/// datatype IRI is unknown: rejected without a flag, free under
+/// `--unknown-datatypes=free`. That includes the RDF 1.1 and XSD 1.1 names
+/// the OWL 2 map does not have (`rdf:langString`, `rdf:HTML`, `rdf:JSON`,
+/// `xsd:date`, `xsd:duration`, ...). `rdf:langString` was listed here until
+/// 2.1.5 while the validator and the clause compiler treated it as unknown, so
+/// no rewrite touched it and no engine could read it (issue #15).
 pub(crate) fn owl2_datatype(iri: &str) -> bool {
-    if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
-        return matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN"
-            | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger" | "positiveInteger"
-            | "negativeInteger" | "long" | "int" | "short" | "byte" | "unsignedLong" | "unsignedInt" | "unsignedShort"
-            | "unsignedByte" | "double" | "float" | "hexBinary" | "base64Binary" | "anyURI" | "dateTime"
-            | "dateTimeStamp");
-    }
-    matches!(iri, "http://www.w3.org/2002/07/owl#real" | "http://www.w3.org/2002/07/owl#rational"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
-        | "http://www.w3.org/2000/01/rdf-schema#Literal")
+    // One list for the validator and the rewrites: a name the validator
+    // reports as unknown must be unknown here too.
+    super::conformance::datatypes::builtin(iri)
 }
 
 pub(super) struct Names {
@@ -322,10 +321,7 @@ fn owl2_partition(iri: &str) -> Option<ValuePartition> {
         "http://www.w3.org/2002/07/owl#real" | "http://www.w3.org/2002/07/owl#rational" => {
             Some(ValuePartition::Numeric)
         }
-        "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString" => {
-            Some(ValuePartition::String)
-        }
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" => Some(ValuePartition::String),
         "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral" => {
             Some(ValuePartition::XmlLiteral)
         }
