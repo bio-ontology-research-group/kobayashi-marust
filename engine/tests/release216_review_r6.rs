@@ -487,6 +487,85 @@ fn the_lenient_session_classifies_a_free_range_with_a_value() {
     }
 }
 
+/// Seven cases of the review with a disjointness whose operands differ only
+/// in an unknown datatype, so that reading the datatype as `rdfs:Literal`
+/// makes two operands the same expression (`j_dj_some`:
+/// `DisjointClasses(B, not (some p rdf:langString), not (some p rdfs:Literal))`
+/// with an individual without a `p` value is inconsistent under every
+/// reading). A file is written apart into binary axioms before any rewrite;
+/// a session hands over its document as written, and the first version of
+/// the rewrite for sessions read the widened axiom as a set of two operands:
+/// consistent, a wrong answer. The session must give what `classify` gives,
+/// and that is what the reviewer worked out by hand.
+#[test]
+fn the_lenient_session_agrees_with_classify_on_a_disjointness_over_free_datatypes() {
+    let expected: [(&str, bool, &[&str]); 7] = [
+        ("j_dj_all", true, &["A"]),
+        ("j_dj_min", false, &[]),
+        ("j_dj_some", false, &[]),
+        ("j_dj_some_cls", true, &["A"]),
+        ("j_dj_two_free", true, &["A"]),
+        ("j_dj_union", true, &["A"]),
+        ("j_du", true, &["A", "C"]),
+    ];
+    let flags = ["--lenient", "--unknown-datatypes=free"];
+    for (name, consistent, unsatisfiable) in expected {
+        let path = fixture(&format!("{name}.ofn"));
+        let (code, value, stderr) = classify(&path, &flags);
+        let value = value.unwrap_or_else(|| panic!("{name}: classify gave no answer ({code:?}): {stderr}"));
+        let answer = core(&value);
+        assert_eq!(answer.0, consistent, "{name}: classify {value}");
+        if consistent {
+            let names: BTreeSet<String> =
+                answer.1.iter().map(|iri| iri.rsplit(['#', ':']).next().unwrap().to_string()).collect();
+            let wanted: BTreeSet<String> = unsatisfiable.iter().map(|s| s.to_string()).collect();
+            assert_eq!(names, wanted, "{name}: classify {value}");
+        }
+        for extra in [&["--realize"][..], &["--values"], &["--different"], &["--data-properties"], &["--properties"]] {
+            let mut args = flags.to_vec();
+            args.extend_from_slice(extra);
+            let (code, value, stderr) = classify(&path, &args);
+            // A mode may decline (exit 3); an answer must be the one of `classify`.
+            let Some(value) = value else {
+                assert_eq!(code, Some(3), "{name} {extra:?}: {stderr}");
+                continue;
+            };
+            assert_eq!(core(&value), answer, "{name} {extra:?}: {value}");
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let replies = session(
+            &[
+                serde_json::json!({"op": "init", "lenient": true, "unknown_datatypes": "free", "functional_syntax": text}),
+                serde_json::json!({"op": "classify"}),
+            ],
+            &flags,
+        );
+        assert_eq!(replies.len(), 2, "{name}: {replies:?}");
+        for reply in &replies {
+            // A session may decline; an answer must be the one of `classify`.
+            if reply["status"] != "ok" {
+                continue;
+            }
+            let result = &reply["result"];
+            assert_eq!(result["consistent"], consistent, "{name}: session {reply}");
+            if consistent {
+                let names: BTreeSet<String> = result["unsatisfiable"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|iri| iri.as_str().unwrap().rsplit(['#', ':']).next().unwrap().to_string())
+                    .collect();
+                let wanted: BTreeSet<String> = unsatisfiable.iter().map(|s| s.to_string()).collect();
+                assert_eq!(names, wanted, "{name}: session {reply}");
+            }
+        }
+        // And the session does answer the two cases it got wrong.
+        if matches!(name, "j_dj_min" | "j_dj_some") {
+            assert!(replies.iter().all(|reply| reply["status"] == "ok"), "{name}: {replies:?}");
+        }
+    }
+}
+
 /// `km --version` prints one line, `km <version>`, and exits 0.
 #[test]
 fn the_version_is_one_line() {
