@@ -78,7 +78,8 @@
   (exit 3). They now read `D` as `rdfs:Literal` where every occurrence is in
   a position in which that is exact, as the classification does. Under
   `--unknown-datatypes=free` without `--lenient` the same holds for the
-  `classify` command, not for a session.
+  `classify` command, but not for `--export-model` and not for a session:
+  these two still decline.
 - **Answers that differ from 2.1.5 because `rdf:langString` is now a free
   datatype** (beyond the cases under Fixed):
   - `DatatypeDefinition(rdf:langString ...)` is dropped under `--lenient`

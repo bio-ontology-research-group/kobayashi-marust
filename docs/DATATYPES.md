@@ -1507,7 +1507,7 @@ every answer under `--lenient`: the classification, `--realize`, `--values`,
 `--different`, `--data-properties`, `--properties`, and the sessions (which
 the Protégé plugin uses). Under `--unknown-datatypes=free` without
 `--lenient` it is done for the `classify` command in all those modes, not
-for a session. Before, only the plain classification did it, and the other
+for `--export-model` and not for a session. Before, only the plain classification did it, and the other
 modes declined a property range of such a datatype next to an asserted
 value. What stays declined outside the plain classification: a literal of
 such a datatype in an assertion (`"x"^^rdf:langString`,
