@@ -88,6 +88,28 @@
   the first use and refuses another one with a message that names both.
   `km --version` is new for this. `-Dkm.bin.anyVersion=true` switches the
   check off, for development.
+- **Neither the order of the axioms nor the spelling of the IRIs decides
+  any more whether a large ABox is answered (issue #16).** An ontology with
+  many assertions is answered through a much smaller ontology in which
+  individuals of the same kind are merged. Whether that was tried depended on
+  the text: it had to be 4 MB long, and three windows of it (start, middle,
+  end) had to contain 1,000 assertion keywords. With the assertions written
+  elsewhere in the file, or with prefix names that make the file short, the
+  shortcut was skipped; where the ontology also describes a class by a named
+  individual (`ObjectHasValue`), every class test then set up all individuals
+  again. In 2.1.5 the Intelligence Task Ontology (ITO 1.12, 37,269 class
+  assertions) with the `SubClassOf` axioms first and the `ClassAssertion`
+  axioms last got no answer within an hour, and 5 s with the assertions
+  first; 2.1.3 and 2.1.4 had the same
+  weakness on a subset of the file and on the file written with prefix names.
+  The test in front of the shortcut is now the shortcut's own requirement,
+  10,000 assertion axioms, counted over the whole text: the same decision
+  for every order and every spelling of the same axioms. The corresponding
+  test of the shortcut for positive EL ABoxes (sources of 30 MB and more),
+  which looked at one window in the middle, counts over the whole text too.
+  Answers are unchanged. On an ontology that now takes this shortcut,
+  `--json-edges` may list fewer edges than before; their transitive closure
+  is the same.
 
 ### Changed
 
