@@ -1499,6 +1499,52 @@ of `rdf:PlainLiteral` outside `xsd:string`, as in OWL 2; that it lies in
 reading (`A ⊑ ∀p.D ⊓ ∃p.¬D` stays satisfiable with `D = rdf:langString`), so
 it is no reference for these inputs.
 
+Where every occurrence of such a datatype as a data range is in a position
+in which a larger set makes the axiom weaker (a property range, a filler on
+the superclass side), it is read as `rdfs:Literal`, which is exact for every
+statement that does not name the datatype. Since 2.1.6 this is done for
+every answer under `--lenient`: the classification, `--realize`, `--values`,
+`--different`, `--data-properties`, `--properties`, and the sessions (which
+the Protégé plugin uses). Under `--unknown-datatypes=free` without
+`--lenient` it is done for the `classify` command in all those modes, not
+for a session. Before, only the plain classification did it, and the other
+modes declined a property range of such a datatype next to an asserted
+value. What stays declined outside the plain classification: a literal of
+such a datatype in an assertion (`"x"^^rdf:langString`,
+`"2020-01-01"^^xsd:date`), and a datatype that also occurs where widening
+is not exact.
+
+## A literal of `rdf:PlainLiteral`, in every syntax
+
+The lexical forms of `rdf:PlainLiteral` are `string@tag` and `string@`: the
+text up to the last `@` is the string, what follows is the language tag,
+empty for no tag (OWL 2 Structural Specification, section 5.7). So
+`"x@en"^^rdf:PlainLiteral` is the literal `"x"@en`, and
+`"x@"^^rdf:PlainLiteral` is `"x"`, that is `"x"^^xsd:string`. KM reads it so
+in functional syntax, Turtle, RDF/XML and OWL/XML:
+
+| written | read as |
+|---|---|
+| `"x@en"^^rdf:PlainLiteral` (functional, Turtle), `rdf:datatype="...#PlainLiteral"` with text `x@en` (RDF/XML) | `"x"@en` |
+| OWL/XML `<Literal datatypeIRI="...#PlainLiteral">x@en</Literal>` | `"x"@en` |
+| OWL/XML `<Literal xml:lang="en" datatypeIRI="...#PlainLiteral">x</Literal>`, `<Literal xml:lang="en">x</Literal>` | `"x"@en` |
+| OWL/XML `<Literal datatypeIRI="...#PlainLiteral">x@</Literal>` | `"x"` |
+| OWL/XML `<Literal datatypeIRI="...#PlainLiteral">x</Literal>` (no `@`, or no well-formed tag after the last `@`) | `"x"` |
+| `"x"^^rdf:PlainLiteral` in functional syntax, Turtle or RDF/XML | rejected: not a lexical form |
+
+Until 2.1.5 the OWL/XML reader took the second row as the plain string
+`x@en` (and `x@` as the string `x@`), so the same ontology could be
+consistent in OWL/XML and inconsistent in functional syntax. The OWL API
+reads that row as the plain string too, so HermiT and Protégé differ from KM
+on such a file; inside Protégé the plugin sees what the OWL API has read.
+
+The fifth row is not a lexical form of `rdf:PlainLiteral`. Version 3 of the
+OWL API wrote every plain string without a language that way, and many
+published OWL/XML files have it (53 of the BioPortal ontologies of the
+benchmark as downloaded, 59,117 literals). KM reads it as
+the plain string, which is the only value such a file can mean, and only in
+OWL/XML. A text with `xml:lang` is the string itself, whatever it contains.
+
 In the clause stream such a literal is an opaque value concept: it keeps its
 singleton clause (value identity) and the oracle decides none of its
 relations, which is the encoding km already used for literals it cannot

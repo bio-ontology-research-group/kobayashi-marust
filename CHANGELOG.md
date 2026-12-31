@@ -40,6 +40,63 @@
   entailed, and it timed out after 600 s on the ontology of issue #15. Now
   the plugin assumes nothing about the members of `rdf:langString`.
 
+- **OWL/XML: a literal of `rdf:PlainLiteral` written as `text@tag` was read
+  as the string `text@tag`.** Wrong answer, also in 2.1.5 and earlier. The
+  lexical form of `rdf:PlainLiteral` is the string, `@`, and a language tag
+  that may be empty, so `<Literal datatypeIRI="...#PlainLiteral">x@en</Literal>`
+  is `"x"@en` and `...>x@</Literal>` is `"x"`. The OWL/XML reader kept the
+  whole text as a plain string, so an ontology could be consistent in
+  OWL/XML and inconsistent in functional syntax, or the reverse (four of
+  eight small pairs in the review of this release). Now all syntaxes agree;
+  functional syntax, Turtle and RDF/XML already followed the rule. Two
+  spellings keep their reading: a text with `xml:lang` is the string itself,
+  and a text without `@`, or without a well-formed language tag after the
+  last `@`, is the plain string: version 3 of the OWL API wrote plain
+  strings that way and many published files have it. The OWL API reads
+  `x@en` as a plain string, so HermiT and Protégé differ from KM on such a
+  file; in Protégé the plugin sees what the OWL API has read. See
+  `docs/DATATYPES.md`.
+- **Protégé plugin and `km` of different versions gave old or wrong
+  answers.** The plugin takes `km` from the Java property `km.bin`, the
+  environment variable `KM_BIN`, the bundled executable, or `PATH`, in that
+  order, and did not look at its version. The plugin of 2.1.5 with the
+  executable of this release reported an entailed property range as not
+  entailed; the plugin of this release with the executable of 2.1.5 gave
+  2.1.5's answers. Now the plugin asks the executable for its version before
+  the first use and refuses another one with a message that names both.
+  `km --version` is new for this. `-Dkm.bin.anyVersion=true` switches the
+  check off, for development.
+
+### Changed
+
+- **A range of an unknown datatype beside an asserted value is answered in
+  every mode under `--lenient`.** `DataPropertyRange(p D)` with
+  `DataPropertyAssertion(p a "x")`, `D` outside the OWL 2 map (`xsd:date`,
+  `rdf:langString`, ...): `classify` and `explain` answered, but
+  `--realize`, `--values`, `--different`, `--data-properties`,
+  `--properties`, the sessions and with them the Protégé plugin declined
+  (exit 3). They now read `D` as `rdfs:Literal` where every occurrence is in
+  a position in which that is exact, as the classification does. Under
+  `--unknown-datatypes=free` without `--lenient` the same holds for the
+  `classify` command, not for a session.
+- **Answers that differ from 2.1.5 because `rdf:langString` is now a free
+  datatype** (beyond the cases under Fixed):
+  - `DatatypeDefinition(rdf:langString ...)` is dropped under `--lenient`
+    with a warning, as a definition of any name the ontology may not define.
+    With `DataPropertyRange(p rdf:langString)` and
+    `DataPropertyAssertion(p a "x")` 2.1.5 said inconsistent, now consistent.
+    Without `--lenient` it is rejected, as before.
+  - A facet on `rdf:langString`
+    (`DatatypeRestriction(rdf:langString xsd:length ...)`) is read as some
+    subset of the free datatype. 2.1.5 declined one such input; now answered.
+  - Declined now, answered by 2.1.5 with its old reading: outside the plain
+    classification, a literal typed `rdf:langString` in an assertion
+    (`"x"^^rdf:langString`), and `rdf:langString` on both sides of the
+    axioms (a range and a class definition, or a range and a negated
+    filler) beside asserted values. In a random family of 6,000 small
+    ontologies the fix answers about 500 that 2.1.5 declined and declines
+    about 170 that 2.1.5 answered.
+
 ### Known limits
 
 - A datatype outside the OWL 2 map that is used on both sides of the axioms

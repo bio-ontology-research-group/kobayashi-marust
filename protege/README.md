@@ -381,6 +381,16 @@ variables. Add the following JVM option to Protégé's launcher configuration:
 The same JVM property works in the Linux and Windows launcher configuration.
 Use an absolute path. On Windows, point it to `km.exe`.
 
+The executable must be of the plugin's own version. The plugin asks it
+(`km --version`, which exists since 2.1.6) before the first use and refuses
+to run another version, with a message that names both versions: plugin and
+executable are two halves of one reasoner, and with different versions an
+answer can be wrong (the plugin of 2.1.5 with the executable of 2.1.6
+answered "not entailed" for an entailed property range). The bundled
+executable always fits. For development only, `-Dkm.bin.anyVersion=true`
+switches the check off; the Maven tests set it, because many of them put a
+script in the place of `km`.
+
 Classification defaults to a 600 second subprocess timeout. Override it with
 `KM_TIMEOUT_SECONDS` or the JVM property `km.timeout.seconds`.
 
