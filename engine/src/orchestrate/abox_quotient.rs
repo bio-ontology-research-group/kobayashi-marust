@@ -63,9 +63,6 @@ use std::path::Path;
 use super::tmpfile::TempPath;
 use super::OrchestrateError;
 
-/// Smallest source considered. Smaller ABoxes are already handled by the
-/// established exact routes; the quotient is a large-ABox scaling device.
-const MIN_SOURCE_BYTES: u64 = 4_000_000;
 /// Minimum number of ABox assertions before the quotient is attempted.
 const MIN_ABOX_ASSERTIONS: usize = 10_000;
 /// Required reduction of the assertion count. The quotient attempt is a
@@ -2325,78 +2322,99 @@ fn render_value(abox: &Abox, value: Value) -> String {
     }
 }
 
-/// Occurrences of `tokens` in the whole file, and its number of line feeds.
-/// The file is read once in fixed chunks; an occurrence that straddles two
-/// chunks is counted once. With `enough = Some(n)` reading stops as soon as
-/// `n` occurrences are seen (the line count is then that of the part read).
+/// Occurrences of each of `tokens` in the whole file. The file is read once
+/// in fixed chunks; an occurrence that straddles two chunks is counted once.
+/// Reading stops as soon as `enough` holds for the counts so far.
 ///
-/// The count is a property of the text as a multiset of axioms: it does not
+/// The counts are a property of the text as a multiset of axioms: they do not
 /// change when top-level axioms are reordered. The gates of both ABox
-/// quotients use it for that reason (issue #16: they used to look at fixed
+/// quotients use them for that reason (issue #16: they used to look at fixed
 /// windows of the file, so the position of the assertions decided the route).
 pub(super) fn count_tokens(
     path: &Path,
     tokens: &[&[u8]],
-    enough: Option<usize>,
-) -> std::io::Result<(usize, usize)> {
+    enough: &dyn Fn(&[usize]) -> bool,
+) -> std::io::Result<Vec<usize>> {
     count_tokens_chunked(path, tokens, enough, 1 << 20)
 }
 
 fn count_tokens_chunked(
     path: &Path,
     tokens: &[&[u8]],
-    enough: Option<usize>,
+    enough: &dyn Fn(&[usize]) -> bool,
     chunk: usize,
-) -> std::io::Result<(usize, usize)> {
+) -> std::io::Result<Vec<usize>> {
     let longest = tokens.iter().map(|token| token.len()).max().unwrap_or(1).max(1);
     let overlap = longest - 1;
     let mut file = std::fs::File::open(path)?;
     let mut buffer = vec![0u8; chunk.max(1) + overlap];
     let mut carried = 0usize;
-    let mut hits = 0usize;
-    let mut lines = 0usize;
+    let mut hits = vec![0usize; tokens.len()];
     loop {
         let read = file.read(&mut buffer[carried..])?;
         if read == 0 {
-            return Ok((hits, lines));
+            return Ok(hits);
         }
         let available = carried + read;
         let window = &buffer[..available];
-        lines += window[carried..].iter().filter(|&&byte| byte == b'\n').count();
         for (start, &byte) in window.iter().enumerate() {
-            for token in tokens {
+            for (index, token) in tokens.iter().enumerate() {
                 // Only occurrences that end in the bytes read this round:
                 // one that lies inside the carried bytes was counted before.
                 if byte == token[0]
                     && start + token.len() > carried
                     && window[start..].starts_with(token)
                 {
-                    hits += 1;
+                    hits[index] += 1;
                 }
             }
         }
-        if enough.is_some_and(|enough| hits >= enough) {
-            return Ok((hits, lines));
+        if enough(&hits) {
+            return Ok(hits);
         }
         carried = overlap.min(available);
         buffer.copy_within(available - carried..available, 0);
     }
 }
 
-const ABOX_GATE_TOKENS: &[&[u8]] = &[b"Assertion(", b"Individual"];
-const ABOX_GATE_HITS: usize = 1000;
+/// `Assertion` and `Individual`, and the two keywords that end in them
+/// without being ABox axioms. Every ABox axiom the builder reads
+/// (`ClassAssertion`, `ObjectPropertyAssertion`, `DataPropertyAssertion`,
+/// `SameIndividual`, `DifferentIndividuals`) is one occurrence of the first
+/// two that is not an occurrence of the last two.
+const ABOX_GATE_TOKENS: &[&[u8]] =
+    &[b"Assertion", b"Individual", b"AnnotationAssertion", b"NamedIndividual"];
 
-/// Cheap rejection of sources without an ABox worth a quotient: at least
-/// `ABOX_GATE_HITS` assertion or individual keywords anywhere in the source.
-/// Order-independent (see `count_tokens`); every source the earlier
-/// three-window test admitted is admitted.
-fn looks_like_abox(path: &Path) -> std::io::Result<bool> {
-    Ok(count_tokens(path, ABOX_GATE_TOKENS, Some(ABOX_GATE_HITS))?.0 >= ABOX_GATE_HITS)
+/// Occurrences of `Assertion` or `Individual` that are not the end of
+/// `AnnotationAssertion` or `NamedIndividual`. A longer keyword ends at the
+/// same byte as the shorter one inside it, so both are counted in the same
+/// round and the difference never decreases while reading.
+fn abox_keywords(hits: &[usize]) -> usize {
+    (hits[0] + hits[1]).saturating_sub(hits[2] + hits[3])
 }
 
-/// The gate of 2.1.5 and earlier (three windows of the file), kept only to
-/// report under `KM_TIMING` where the whole-file gate decides differently.
-fn windows_looked_like_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
+/// Cheap rejection of sources whose ABox is too small for the quotient: the
+/// builder declines below `MIN_ABOX_ASSERTIONS` ABox axioms, and each of them
+/// is counted by `abox_keywords`, so a source with a smaller count cannot be
+/// built. The gate therefore never turns away a source the builder would
+/// take, and it is a count over the text: the same for every order of the
+/// axioms and for every spelling of the IRIs (see `count_tokens`).
+///
+/// Until 2.1.5 the gate was "4 MB of text and 1,000 occurrences in three
+/// windows of it" (issue #16): the Intelligence Task Ontology was answered in
+/// 5 s or not within the hour depending on where its 37,269 class assertions
+/// stood in the file, and not at all when written with prefix names (3.6 MB).
+fn looks_like_abox(path: &Path) -> std::io::Result<bool> {
+    let enough = |hits: &[usize]| abox_keywords(hits) >= MIN_ABOX_ASSERTIONS;
+    Ok(enough(&count_tokens(path, ABOX_GATE_TOKENS, &enough)?))
+}
+
+/// The gate of 2.1.5 and earlier, kept only to report under `KM_TIMING`
+/// where the present gate decides differently.
+fn gate_of_2_1_5(path: &Path, bytes: u64) -> std::io::Result<bool> {
+    if bytes < 4_000_000 {
+        return Ok(false);
+    }
     let mut file = std::fs::File::open(path)?;
     let len = SAMPLE_BYTES.min(bytes as usize);
     let mut hits = 0usize;
@@ -2404,11 +2422,11 @@ fn windows_looked_like_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
         file.seek(SeekFrom::Start(start))?;
         let mut sample = vec![0; len];
         file.read_exact(&mut sample)?;
-        for token in ABOX_GATE_TOKENS {
-            hits += sample.windows(token.len()).filter(|w| w == token).count();
+        for token in [&b"Assertion("[..], &b"Individual"[..]] {
+            hits += sample.windows(token.len()).filter(|w| *w == token).count();
         }
     }
-    Ok(hits >= ABOX_GATE_HITS)
+    Ok(hits >= 1000)
 }
 
 /// Build the quotient source or return `None` (unchanged semantics).
@@ -2419,15 +2437,11 @@ fn decline_trace(site: u32) {
 }
 
 pub(super) fn try_build(path: &Path) -> Result<Option<Quotient>, OrchestrateError> {
-    let bytes = path.metadata()?.len();
-    if bytes < MIN_SOURCE_BYTES {
-        return { decline_trace(1); Ok(None) };
-    }
     let admitted = looks_like_abox(path)?;
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!(
-            "KM_TIMING ABox quotient gate: whole-file={admitted} windows-of-2.1.5={}",
-            windows_looked_like_abox(path, bytes)?
+            "KM_TIMING ABox quotient gate: admitted={admitted} gate-of-2.1.5={}",
+            gate_of_2_1_5(path, path.metadata()?.len())?
         );
     }
     if !admitted {
@@ -2978,24 +2992,23 @@ mod tests {
         (0..n).map(|i| body.replace("{i}", &i.to_string())).collect::<Vec<_>>().join("\n")
     }
 
-    /// OWL API banner comments (the Protégé plugin's source) do not stop the
-    /// quotient; `#` inside IRIs and literals stays text.
-    /// Issue #16: the gate counts over the whole file. The count must not
+    /// Issue #16: the gate counts over the whole file. The counts must not
     /// depend on the chunk size (occurrences across chunk borders, a short
     /// token inside the carried bytes) nor on the order of the lines.
     #[test]
-    fn token_count_is_exact_for_every_chunk_size_and_line_order() {
+    fn token_counts_are_exact_for_every_chunk_size_and_line_order() {
+        let _test_env = crate::test_env::read();
         let lines: Vec<String> = (0..120)
             .map(|i| match i % 4 {
                 0 => format!("ClassAssertion(:C{i} :a{i})"),
                 1 => format!("Declaration(NamedIndividual(:a{i}))"),
-                2 => format!("SubClassOf(:C{i} :D{i})"),
+                2 => format!("SameIndividual(:a{i} :b{i})"),
                 _ => format!("AnnotationAssertion(rdfs:label :C{i} \"Individual Individual\")"),
             })
             .collect();
-        let tokens: &[&[u8]] = &[b"Assertion(", b"Individual", b"al"];
-        let expected_lines = lines.len();
-        let mut expected = None;
+        let tokens: &[&[u8]] = &[b"Assertion", b"Individual", b"AnnotationAssertion", b"NamedIndividual", b"al"];
+        let never = |_: &[usize]| false;
+        let mut expected: Option<Vec<usize>> = None;
         for rotation in [0usize, 1, 7, 59] {
             let mut order = lines.clone();
             order.rotate_left(rotation);
@@ -3003,49 +3016,87 @@ mod tests {
                 order.reverse();
             }
             let text = order.join("\n") + "\n";
-            let naive: usize = tokens
+            let naive: Vec<usize> = tokens
                 .iter()
                 .map(|token| text.as_bytes().windows(token.len()).filter(|w| w == token).count())
-                .sum();
-            assert_eq!(*expected.get_or_insert(naive), naive, "the naive count depends on the order");
+                .collect();
+            assert_eq!(expected.get_or_insert_with(|| naive.clone()), &naive, "the naive count depends on the order");
+            // 30 class assertions and 30 identity axioms; 60 further
+            // occurrences of Individual in the annotation values.
+            assert_eq!(abox_keywords(&naive), 30 + 30 + 60);
             let file = TempPath::new(".count-tokens.ofn");
             std::fs::write(file.path(), &text).unwrap();
-            for chunk in [1usize, 2, 3, 5, 9, 10, 11, 64, 1 << 20] {
+            for chunk in [1usize, 2, 3, 5, 9, 10, 11, 19, 20, 64, 1 << 20] {
                 assert_eq!(
-                    count_tokens_chunked(file.path(), tokens, None, chunk).unwrap(),
-                    (naive, expected_lines),
+                    count_tokens_chunked(file.path(), tokens, &never, chunk).unwrap(),
+                    naive,
                     "chunk {chunk} rotation {rotation}"
                 );
-                let (hits, _) = count_tokens_chunked(file.path(), tokens, Some(50), chunk).unwrap();
-                assert!((50..=naive).contains(&hits), "early stop, chunk {chunk}: {hits}");
+                // Early stop: the difference never passes the bound unseen
+                // and is never above the final value.
+                let stop = |hits: &[usize]| abox_keywords(hits) >= 50;
+                let hits = count_tokens_chunked(file.path(), tokens, &stop, chunk).unwrap();
+                assert!((50..=120).contains(&abox_keywords(&hits)), "early stop, chunk {chunk}: {hits:?}");
             }
         }
     }
 
     /// Issue #16: assertions that none of the three windows of the earlier
-    /// gate touches (start, middle, end of the file) are still seen.
+    /// gate touches (start, middle, end of the file) are still seen, and so
+    /// are those of a source below the earlier size bound.
     #[test]
     fn gate_sees_assertions_wherever_they_stand() {
+        let _test_env = crate::test_env::read();
         let filler = |n: usize| -> String {
             (0..n).map(|i| format!("SubClassOf(:C{i} :D{i})\n")).collect()
         };
-        let assertions: String = (0..ABOX_GATE_HITS).map(|i| format!("ClassAssertion(:C :a{i})\n")).collect();
+        let assertions = |n: usize| -> String {
+            (0..n).map(|i| format!("ClassAssertion(:C :a{i})\n")).collect()
+        };
         let quarter = filler(40_000);
         assert!(quarter.len() > 2 * SAMPLE_BYTES);
-        // Start window: filler. Middle window: filler. End window: filler.
-        let text = format!("{quarter}{assertions}{quarter}{quarter}{quarter}{quarter}");
+        let enough = assertions(MIN_ABOX_ASSERTIONS);
         let file = TempPath::new(".gate-order.ofn");
+        // Start window: filler. Middle window: filler. End window: filler.
+        let text = format!("{quarter}{enough}{quarter}{quarter}{quarter}{quarter}");
         std::fs::write(file.path(), &text).unwrap();
-        assert!(!windows_looked_like_abox(file.path(), text.len() as u64).unwrap());
+        assert!(!gate_of_2_1_5(file.path(), text.len() as u64).unwrap());
         assert!(looks_like_abox(file.path()).unwrap());
-        // One assertion fewer than the bound: declined in every order.
-        let fewer: String = (0..ABOX_GATE_HITS - 1).map(|i| format!("ClassAssertion(:C :a{i})\n")).collect();
+        // The same assertions in a short text.
+        assert!(enough.len() < 4_000_000);
+        std::fs::write(file.path(), &enough).unwrap();
+        assert!(!gate_of_2_1_5(file.path(), enough.len() as u64).unwrap());
+        assert!(looks_like_abox(file.path()).unwrap());
+        // One assertion fewer than the builder's bound: declined in every order.
+        let fewer = assertions(MIN_ABOX_ASSERTIONS - 1);
         for text in [format!("{fewer}{quarter}"), format!("{quarter}{fewer}"), format!("{quarter}{fewer}{quarter}")] {
             std::fs::write(file.path(), &text).unwrap();
             assert!(!looks_like_abox(file.path()).unwrap());
         }
     }
 
+    /// The gate may only turn away what the builder declines: a text the
+    /// builder takes has at least `MIN_ABOX_ASSERTIONS` gate tokens.
+    #[test]
+    fn gate_admits_every_source_the_builder_takes() {
+        let _test_env = crate::test_env::read();
+        let mut body = String::from("Prefix(:=<http://e/>)\nOntology(<http://e/o>\nSubClassOf(:C :D)\n");
+        for i in 0..MIN_ABOX_ASSERTIONS {
+            body.push_str(&format!("ClassAssertion(:C :a{i})\n"));
+        }
+        body.push_str(")\n");
+        assert!(build_from_text(&body, MIN_ABOX_ASSERTIONS, MIN_REDUCTION).unwrap().is_some());
+        let file = TempPath::new(".gate-builder.ofn");
+        std::fs::write(file.path(), &body).unwrap();
+        assert!(looks_like_abox(file.path()).unwrap());
+        let fewer = body.replacen("ClassAssertion(:C :a0)\n", "", 1);
+        assert!(build_from_text(&fewer, MIN_ABOX_ASSERTIONS, MIN_REDUCTION).unwrap().is_none());
+        std::fs::write(file.path(), &fewer).unwrap();
+        assert!(!looks_like_abox(file.path()).unwrap());
+    }
+
+    /// OWL API banner comments (the Protégé plugin's source) do not stop the
+    /// quotient; `#` inside IRIs and literals stays text.
     #[test]
     fn comments_are_skipped_like_the_main_parser() {
         let _test_env = crate::test_env::write();

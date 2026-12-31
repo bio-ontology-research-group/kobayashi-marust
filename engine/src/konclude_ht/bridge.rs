@@ -9507,7 +9507,7 @@ fn abox_profile_diagnostic(tin: &TInput, native_nominals: bool) -> String {
         "BRIDGE-ABOX-PROFILE not elided: native_nominals={native_nominals} individuals={} role_assertions={} \
          negative={} same={} different={} rules={} rule_source_abox={} rule_source_classes={} top_role={} \
          nominal_domain_range={} coupled_axioms={coupled_axioms}/{} coupled_assertions={coupled_assertions} \
-         legacy_nominals={} complete={} unsupported={:?}",
+         legacy_nominals={} complete={} unsupported={:?} first_coupled={:?}",
         tin.nominal_abox.individuals.len(),
         tin.nominal_abox.role_assertions.len(),
         tin.nominal_abox.negative_role_assertions.len(),
@@ -9526,6 +9526,16 @@ fn abox_profile_diagnostic(tin: &TInput, native_nominals: bool) -> String {
         tin.nominals.len(),
         tin.nominal_abox.complete,
         tin.nominal_abox.unsupported.iter().take(4).collect::<Vec<_>>(),
+        tin.source_axioms
+            .iter()
+            .filter(|axiom| coupled(&axiom.left) || coupled(&axiom.right))
+            .take(8)
+            .map(|axiom| {
+                let mut text = format!("{:?} => {:?}", axiom.left, axiom.right);
+                text.truncate(240);
+                text
+            })
+            .collect::<Vec<_>>(),
     )
 }
 

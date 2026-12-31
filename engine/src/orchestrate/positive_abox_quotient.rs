@@ -72,9 +72,8 @@ const DENSE_ABOX_TOKENS: usize = 256;
 /// the earlier middle-window test admitted is admitted. A rejection merely
 /// keeps the established complete path.
 fn looks_like_dense_abox(path: &Path) -> std::io::Result<bool> {
-    let (abox, _) =
-        super::abox_quotient::count_tokens(path, ABOX_TOKENS, Some(DENSE_ABOX_TOKENS))?;
-    Ok(abox >= DENSE_ABOX_TOKENS)
+    let enough = |hits: &[usize]| hits.iter().sum::<usize>() >= DENSE_ABOX_TOKENS;
+    Ok(enough(&super::abox_quotient::count_tokens(path, ABOX_TOKENS, &enough)?))
 }
 
 /// The gate of 2.1.5 and earlier (one window in the middle of the file), kept

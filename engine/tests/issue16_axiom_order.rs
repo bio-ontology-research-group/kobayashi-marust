@@ -11,8 +11,11 @@
 //!
 //! The test writes one ontology of that shape (a class tree, a data property
 //! tree that the front end rewrites and appends to the text, 11,000 typed
-//! individuals, a few data values) in six orders and asks for the same bytes
-//! from every order, the quotient in every order, and an answer in time.
+//! individuals, a few data values, two classes described by an individual)
+//! in six orders and asks for the same bytes from every order, the quotient
+//! in every order, and an answer in time. A second test writes the same
+//! axioms with short names: 2.1.5 did not try the quotient below 4 MB of
+//! text, whatever the number of assertions.
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -28,9 +31,11 @@ struct Parts {
     abox: Vec<String>,
 }
 
-fn parts() -> Parts {
-    // Long names: the quotient is only tried on sources of 4 MB and more.
-    let pad = "x".repeat(300);
+/// `pad`: length of the filler in class and property names. 2.1.5 tried the
+/// quotient only on sources of 4 MB and more, so the long spelling reaches
+/// that size and the short one stays far below it.
+fn parts(pad: usize) -> Parts {
+    let pad = "x".repeat(pad);
     let class = |i: usize| format!(":Class_{i}_{pad}");
     let prop = |i: usize| format!(":prop_{i}_{pad}");
     let head = "Prefix(:=<http://ex.org/i16#>)\n\
@@ -68,6 +73,11 @@ fn parts() -> Parts {
         class(11),
         class(15)
     ));
+    // As in ITO, a few classes are described by a named individual. Such a
+    // nominal in the TBox is what keeps the tableau from leaving the ABox
+    // out of its class tests when the quotient is not tried.
+    tbox.push(format!("SubClassOf({} ObjectHasValue(:r :i0))", class(21)));
+    tbox.push(format!("SubClassOf({} ObjectHasValue(:r :i1))", class(22)));
     tbox.push(format!("DisjointClasses({} {})", class(1), class(2)));
     tbox.push(format!("SubClassOf(:Empty ObjectIntersectionOf({} {}))", class(3), class(6)));
     let mut abox = Vec::new();
@@ -156,9 +166,49 @@ fn run_km(name: &str, text: &str, cap: Duration) -> Run {
     run
 }
 
+/// Every order must answer, build the quotient and give the same bytes.
+fn same_answer_for_every_order(tag: &str, parts: &Parts, orders: &[(&str, Vec<&String>)], long: bool) {
+    let cap = Duration::from_secs(120);
+    let mut first: Option<(&str, Vec<u8>)> = None;
+    for (name, lines) in orders {
+        let text = document(&parts.head, lines);
+        if long {
+            assert!(text.len() > 4_000_000, "{tag} {name}: {} bytes", text.len());
+        } else {
+            assert!(text.len() < 2_000_000, "{tag} {name}: {} bytes", text.len());
+        }
+        let run = run_km(&format!("{tag}_{name}"), &text, cap);
+        let tail: String = run.stderr.lines().rev().take(12).collect::<Vec<_>>().join("\n");
+        assert!(
+            run.ok,
+            "{tag} {name}: no answer after {:.1} s; last lines of stderr (newest first):\n{tail}",
+            run.elapsed.as_secs_f64()
+        );
+        assert!(
+            run.stderr.contains("ABox quotient built"),
+            "{tag} {name}: the ABox quotient was not built:\n{}",
+            run.stderr.lines().filter(|l| l.contains("quotient")).collect::<Vec<_>>().join("\n")
+        );
+        let value: serde_json::Value = serde_json::from_slice(&run.stdout).expect("JSON answer");
+        assert_ne!(value["consistent"].as_bool(), Some(false), "{tag} {name}");
+        let text_out = String::from_utf8_lossy(&run.stdout);
+        assert!(text_out.contains("i16#Empty"), "{tag} {name}: the unsatisfiable class is missing");
+        assert!(text_out.contains("i16#Below"), "{tag} {name}");
+        match &first {
+            None => first = Some((name, run.stdout)),
+            Some((first_name, bytes)) => assert!(
+                *bytes == run.stdout,
+                "{tag}: {name} and {first_name} give different output ({} and {} bytes)",
+                run.stdout.len(),
+                bytes.len()
+            ),
+        }
+    }
+}
+
 #[test]
 fn the_same_axioms_in_any_order_give_the_same_answer_in_time() {
-    let parts = parts();
+    let parts = parts(300);
     let tbox: Vec<&String> = parts.tbox.iter().collect();
     let abox: Vec<&String> = parts.abox.iter().collect();
     let all: Vec<&String> = tbox.iter().chain(&abox).copied().collect();
@@ -175,36 +225,21 @@ fn the_same_axioms_in_any_order_give_the_same_answer_in_time() {
         ("shuffle_2", shuffled(&all, 2)),
         ("shuffle_3", shuffled(&all, 3)),
     ];
-    let cap = Duration::from_secs(120);
-    let mut first: Option<(&str, Vec<u8>)> = None;
-    for (name, lines) in &orders {
-        let text = document(&parts.head, lines);
-        assert!(text.len() > 4_000_000, "{name}: the source must reach the quotient's size bound");
-        let run = run_km(name, &text, cap);
-        let tail: String = run.stderr.lines().rev().take(12).collect::<Vec<_>>().join("\n");
-        assert!(
-            run.ok,
-            "{name}: no answer after {:.1} s; last lines of stderr (newest first):\n{tail}",
-            run.elapsed.as_secs_f64()
-        );
-        assert!(
-            run.stderr.contains("ABox quotient built"),
-            "{name}: the ABox quotient was not built:\n{}",
-            run.stderr.lines().filter(|l| l.contains("quotient")).collect::<Vec<_>>().join("\n")
-        );
-        let value: serde_json::Value = serde_json::from_slice(&run.stdout).expect("JSON answer");
-        assert_ne!(value["consistent"].as_bool(), Some(false), "{name}");
-        let text_out = String::from_utf8_lossy(&run.stdout);
-        assert!(text_out.contains("i16#Empty"), "{name}: the unsatisfiable class is missing");
-        assert!(text_out.contains("i16#Below"), "{name}");
-        match &first {
-            None => first = Some((name, run.stdout)),
-            Some((first_name, bytes)) => assert!(
-                *bytes == run.stdout,
-                "{name} and {first_name} give different output ({} and {} bytes)",
-                run.stdout.len(),
-                bytes.len()
-            ),
-        }
-    }
+    same_answer_for_every_order("long", &parts, &orders, true);
+}
+
+/// The same ontology with short names is a text of about 1 MB. The size of
+/// the text, like the order of its axioms, is not a property of the ontology.
+#[test]
+fn a_short_spelling_of_the_same_axioms_is_answered_the_same_way() {
+    let parts = parts(0);
+    let tbox: Vec<&String> = parts.tbox.iter().collect();
+    let abox: Vec<&String> = parts.abox.iter().collect();
+    let all: Vec<&String> = tbox.iter().chain(&abox).copied().collect();
+    let orders: Vec<(&str, Vec<&String>)> = vec![
+        ("assertions_last", all.clone()),
+        ("assertions_first", abox.iter().chain(&tbox).copied().collect()),
+        ("shuffle_1", shuffled(&all, 1)),
+    ];
+    same_answer_for_every_order("short", &parts, &orders, false);
 }
