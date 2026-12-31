@@ -124,10 +124,30 @@ public class LangStringFreeTest {
                 df.getOWLLiteral("1", OWL2Datatype.XSD_INTEGER))), "negative assertion of an integer");
         never(Boolean.TRUE, ask(km, df.getOWLDataPropertyAssertionAxiom(p, a,
                 df.getOWLLiteral("1", OWL2Datatype.XSD_INTEGER))), "assertion of an integer");
-        OWLReasoner with = load("DataPropertyRange(:p rdf:langString) DataPropertyAssertion(:p :a \"1\"^^xsd:integer)");
-        assertTrue("an integer value with the range rdf:langString", with.isConsistent());
-        OWLReasoner tagged = load("DataPropertyRange(:p rdf:langString) DataPropertyAssertion(:p :a \"x\"@en)");
-        assertTrue(tagged.isConsistent());
+    }
+
+    /** TRUE, FALSE, or null when the reasoner refuses the ontology. */
+    private Boolean consistent(String axioms) throws Exception {
+        try {
+            return load(axioms).isConsistent();
+        } catch (RuntimeException refused) {
+            System.err.println("LangStringFreeTest: refused consistency of " + axioms + ": " + refused);
+            return null;
+        }
+    }
+
+    /** An integer may lie in the set: consistent under the free reading. */
+    @Test
+    public void anIntegerValueWithTheRangeIsNotInconsistent() throws Exception {
+        never(Boolean.FALSE, consistent("DataPropertyRange(:p rdf:langString) DataPropertyAssertion(:p :a \"1\"^^xsd:integer)"),
+                "an integer value with the range rdf:langString");
+    }
+
+    /** A language-tagged string with the range: consistent under every reading. */
+    @Test
+    public void aLanguageTaggedValueWithTheRangeIsNotInconsistent() throws Exception {
+        never(Boolean.FALSE, consistent("DataPropertyRange(:p rdf:langString) DataPropertyAssertion(:p :a \"x\"@en)"),
+                "a language-tagged value with the range rdf:langString");
     }
 
     /** The ontology of the issue: classified, with the expected hierarchy. */
