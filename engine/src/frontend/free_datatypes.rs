@@ -788,6 +788,30 @@ impl<'t> Walk<'t> {
 /// The rewritten source, or `None` when nothing changes. Notes are added for
 /// the changes that a user should know of.
 pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    encode_scope(text, notes, false)
+}
+
+/// Only the first rewrite of the module ("Ranges"): a datatype outside the
+/// OWL 2 datatype map whose every occurrence as a data range is in a
+/// weakening position becomes `rdfs:Literal`. No assertion is touched, no
+/// range of an OWL 2 datatype is relaxed and no union is reduced.
+///
+/// The argument at "Ranges" is about the models of the ontology: the
+/// ontology with `D` read as all data values is the weakest over all
+/// readings of `D` and is one of them, so a statement that does not name `D`
+/// follows from it exactly when it follows under every reading. That holds
+/// for every such statement, not only for subsumptions between classes: the
+/// types of an individual, its data values, equal and different
+/// individuals, the property hierarchies. The modes of `classify` that
+/// print those (`--realize`, `--values`, `--different`,
+/// `--data-properties`, `--properties`) and the sessions therefore use this
+/// rewrite; the other rewrites of the module keep the class taxonomy only
+/// and stay with the plain classification.
+pub fn encode_ranges(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    encode_scope(text, notes, true)
+}
+
+fn encode_scope(text: &str, notes: &mut Vec<String>, ranges_only: bool) -> Option<String> {
     if std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_some() || text.len() > 1024 * 1024 * 1024 {
         return None;
     }
@@ -1180,7 +1204,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     // Evaluate the conservative AST gate (Rules A, B, C, D) on candidate
     // unknown-datatype assertions before rewriting or relaxing ranges.
-    if !candidates.is_empty() {
+    if !ranges_only && !candidates.is_empty() {
         fn upward_closure<'a>(
             starts: impl IntoIterator<Item = &'a str>,
             above: &BTreeMap<String, Vec<String>>,
@@ -1441,7 +1465,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     // Ranges that cannot matter, per linked set of data properties.
     let mut relaxed = 0usize;
-    if !reads_values && walk.demand < 30_000 {
+    if !ranges_only && !reads_values && walk.demand < 30_000 {
         let mut group: BTreeMap<String, String> = BTreeMap::new();
         fn find(group: &mut BTreeMap<String, String>, name: &str) -> String {
             let parent = group.entry(name.to_string()).or_insert_with(|| name.to_string()).clone();
@@ -1527,6 +1551,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             }
         }
     }
+    if ranges_only {
+        walk.unions.clear();
+    }
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
     if edits.is_empty() { return None; }
@@ -1600,6 +1627,26 @@ mod tests {
         let (out, _) = rewritten(&format!("SubClassOf(:Form DataMinCardinality(1 :p {ls})) \
             SubClassOf(DataSomeValuesFrom(:p {ls}) :B)"));
         assert!(out.is_none_or(|out| out.contains("langString")));
+    }
+
+    /// The rewrite for the modes that print more than the class taxonomy:
+    /// only the unknown datatype in weakening positions changes.
+    #[test]
+    fn ranges_only_widens_the_unknown_datatype_and_nothing_else() {
+        let body = "DataPropertyRange(:p xsd:date) DataPropertyRange(:r xsd:integer) \
+            SubClassOf(:A DataAllValuesFrom(:q DataUnionOf(xsd:integer xsd:int))) \
+            DataPropertyAssertion(:p :a \"x\") DataPropertyAssertion(:s :a \"2020-01-01\"^^xsd:date)";
+        let text = format!("Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+            Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Ontology(<urn:t> {body})");
+        let out = encode_ranges(&text, &mut Vec::new()).expect("rewritten");
+        assert_eq!(out, text.replace("DataPropertyRange(:p xsd:date)", "DataPropertyRange(:p rdfs:Literal)"));
+        // The full rewrite also reads the value of the unknown datatype as an
+        // unknown value; this one keeps every assertion.
+        let full = encode(&text, &mut Vec::new()).expect("rewritten");
+        assert!(full.contains("ClassAssertion(DataSomeValuesFrom(:s rdfs:Literal) :a)"), "{full}");
+        // An occurrence that does not weaken: nothing changes.
+        let both = text.replace("DataPropertyRange(:r xsd:integer)", "SubClassOf(DataSomeValuesFrom(:r xsd:date) :A)");
+        assert!(encode_ranges(&both, &mut Vec::new()).is_none());
     }
 
     /// One list decides what is a datatype of the OWL 2 map: the names of

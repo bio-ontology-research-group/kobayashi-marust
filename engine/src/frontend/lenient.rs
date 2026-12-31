@@ -875,6 +875,17 @@ fn rewrite_source_uncached(
                 opt_rewrites_applied = true;
             }
         }
+    } else if super::conformance::unknown_datatypes_free() {
+        // The modes that print more than the class taxonomy and the sessions
+        // do not ask for the full repair. The one rewrite of unknown
+        // datatypes that keeps every model-level answer still applies
+        // (`free_datatypes::encode_ranges`): without it a property range of
+        // such a datatype next to an asserted value reached no engine, and
+        // `--realize`, `--values` and the sessions declined what `classify`
+        // answered.
+        if let Some(plain) = super::free_datatypes::encode_ranges(&working, &mut notes) {
+            working = Cow::Owned(plain);
+        }
     }
 
     crate::orchestrate::timing_mark("lenient: before step 7");
