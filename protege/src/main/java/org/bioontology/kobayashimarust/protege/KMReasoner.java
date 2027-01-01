@@ -2726,6 +2726,13 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             aboxConservativeForTBox = false;
             return false;
         }
+        // A name used as two kinds of entity that exclude each other: km
+        // keeps the kind with more axioms, and without the assertions that
+        // can be the other kind (review r8, F4).
+        if (DataPropertyModel.hasNameOfTwoExclusiveKinds(snap)) {
+            aboxConservativeForTBox = false;
+            return false;
+        }
         for (OWLAxiom ax : snap.getLogicalAxioms()) {
             if (ax instanceof OWLHasKeyAxiom || ax instanceof SWRLRule) {
                 aboxConservativeForTBox = false;

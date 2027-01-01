@@ -43,6 +43,11 @@ final class ForestABoxRollup {
      */
     static ForestABoxRollup tryBuild(OWLOntology rootOntology, OWLDataFactory df, String candidateSource) {
         Set<OWLOntology> closure = rootOntology.getImportsClosure();
+        // The rolled text has no assertions: km could read a name of two
+        // exclusive kinds with another kind than in the whole ontology.
+        for (OWLOntology o : closure) {
+            if (DataPropertyModel.hasNameOfTwoExclusiveKinds(o)) return null;
+        }
         boolean hasReflexive = false;
         boolean hasIndividuals = false;
         for (OWLOntology o : closure) {

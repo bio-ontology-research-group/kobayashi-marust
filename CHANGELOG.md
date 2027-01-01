@@ -94,6 +94,22 @@
   The check also stops the entailment test of `HasKey` with data
   properties, whose probe `km` reads without the shared value it relies on:
   declined now, where "not entailed" was not safe.
+- **Protégé plugin: answers that contradicted each other on an ontology
+  with a name used as two kinds of property.** Wrong answer, also in 2.1.5
+  and earlier. A name used both as object and as data property (or as
+  class and datatype) is not OWL 2 DL; the lenient mode keeps the kind that
+  more axioms use and leaves the axioms of the other kind out. That choice
+  was made again in every run of `km`, on the text of that run: the axioms of
+  a query could turn it, and so could the text without the assertions that
+  the plugin uses for class-level queries. The note of `km` and its count
+  stayed the same, so nothing showed it. The plugin then said "`A` is
+  satisfiable" and "`A ⊓ (≥0 p)` is unsatisfiable" in one session. Now the
+  plugin declines every query that needs a run with query axioms when `km`
+  reports this repair, or the one repair that works the same way (an
+  irregular hierarchy of property chains, where chains are tried in the
+  order of the text), and it keeps the assertions in the text when the
+  ontology has a name of two such kinds. The classification of the ontology
+  itself, with its warning, and the answers read from it are unchanged.
 - **Protégé plugin, Protégé 5: a literal `"x"^^rdf:langString` without a
   language tag was not seen as using a datatype outside the OWL 2 map.** Wrong
   answer, also in 2.1.5. The check that keeps the assertions in the query

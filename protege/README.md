@@ -261,6 +261,14 @@ that the ontology alone does not explain, the plugin declines the query
 ("km did not use the whole query") instead of reading the rows as its
 answer. Examples: `owl:topDataProperty` in a class expression, a cardinality
 on a transitive property, the entailment of `HasKey` with data properties.
+Two repairs of `km` choose among the axioms by looking at all of them: a
+name used as two kinds of entity of which OWL 2 DL allows one (object, data
+and annotation property; class and datatype), where the kind with more
+axioms stays, and an irregular hierarchy of property chains. On an ontology
+with such a repair the plugin answers what the classification of the
+ontology gives (hierarchy, unsatisfiable classes, types, values) and
+declines every query that needs its own run with added axioms, because the
+added axioms could change the choice.
 
 **Data property values.** Infinitely many literals denote each value, so the
 answer is the set of candidate literals whose value is entailed: the literals

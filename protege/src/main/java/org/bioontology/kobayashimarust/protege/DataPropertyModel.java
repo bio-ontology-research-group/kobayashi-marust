@@ -802,6 +802,31 @@ final class DataPropertyModel {
     }
 
     /**
+     * Whether a name of {@code ontology} is used as two kinds of entity of which OWL 2 DL allows one: object,
+     * data and annotation property; class and datatype. km keeps the kind with more axioms and leaves the
+     * axioms of the other kind out, so a text with fewer axioms (the ontology without its assertions) can be
+     * read with the other kind than the whole ontology (review r8, F4).
+     */
+    static boolean hasNameOfTwoExclusiveKinds(OWLOntology ontology) {
+        Map<IRI, Integer> kinds = new HashMap<>();
+        for (OWLEntity entity : ontology.getSignature()) {
+            int bit;
+            if (entity.isOWLObjectProperty()) bit = 1;
+            else if (entity.isOWLDataProperty()) bit = 2;
+            else if (entity.isOWLAnnotationProperty()) bit = 4;
+            else if (entity.isOWLClass()) bit = 8;
+            else if (entity.isOWLDatatype()) bit = 16;
+            else continue;
+            Integer seen = kinds.put(entity.getIRI(), bit);
+            if (seen == null) continue;
+            int all = seen | bit;
+            kinds.put(entity.getIRI(), all);
+            if (Integer.bitCount(all & 7) > 1 || Integer.bitCount(all & 24) > 1) return true;
+        }
+        return false;
+    }
+
+    /**
      * Whether {@code axiom} names a datatype outside the OWL 2 datatype map: as a data range, or as the
      * datatype of a literal. A language-tagged literal names none: the OWL API gives it the datatype
      * {@code rdf:langString}, but it is a value of {@code rdf:PlainLiteral}. So {@code rdf:langString}

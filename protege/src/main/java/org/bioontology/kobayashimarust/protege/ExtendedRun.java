@@ -155,6 +155,12 @@ final class ExtendedRun {
             if (!note.startsWith("accepted ")) changed.add(note);
         }
         if (changed.isEmpty()) return answer;
+        for (String note : changed) {
+            if (choiceAmongAxioms(note)) {
+                throw new RuntimeException("Kobayashi-MaRust declined a complete answer to the " + label
+                        + ": which axioms km reads depends on the query (" + note + ")");
+            }
+        }
         List<String> ofBase = notesOf(base, onStart);
         for (String note : changed) {
             if (!ofBase.contains(note)) {
@@ -163,6 +169,22 @@ final class ExtendedRun {
             }
         }
         return answer;
+    }
+
+    /**
+     * Whether {@code note} reports one of the two repairs of km in which the
+     * axioms that are left out are chosen by looking at all axioms together:
+     * a name used as two kinds of entity that exclude each other (the kind
+     * with more axioms stays), and an irregular hierarchy of property chains
+     * (chains are tried in the order of the text). Every other repair tests
+     * each axiom alone, or leaves out more when axioms are added and never
+     * others. With these two, added query axioms can change which axioms of
+     * the ontology are left out while the note and its count stay the same
+     * (review r8, F4): the run then answers another ontology than the one
+     * the reasoner has classified. Such a run is never read as an answer.
+     */
+    static boolean choiceAmongAxioms(String note) {
+        return note.contains("incompatible entity types") || note.contains("irregular object-property chain");
     }
 
     /** The notes of km on a committed source alone; weak keys, so no source is kept alive. */
