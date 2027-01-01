@@ -370,6 +370,36 @@ fn a_callers_variable_does_not_take_the_answer() {
     assert!(handed >= 3, "handed over on {handed} runs only");
 }
 
+/// A mark made to look like that of a waiting process, by the very process
+/// that starts km, where no waiting process exists: km takes itself for a
+/// first child and says that it hands over. Nobody takes that; it must not
+/// wait for ever, and gives the ordinary answer.
+#[test]
+fn a_forged_mark_of_a_waiting_process_does_not_stop_the_answer() {
+    let inputs = inputs("forged");
+    std::fs::write(inputs.directory.join("large-handoff-waiting"), std::process::id().to_string()).unwrap();
+    let mark = inputs.directory.join("large-handoff-launched");
+    let mut went_on = 0;
+    for path in &inputs.files {
+        let ordinary = answer(path, &[]);
+        let env = [
+            ("KM_LARGE_HANDOFF_LAUNCHED", mark.to_str().unwrap()),
+            ("KM_LARGE_HANDOFF_TEST", "1"),
+            ("KM_LARGE_HANDOFF_FORM", "launcher"),
+        ];
+        let begin = std::time::Instant::now();
+        let forged = answer(path, &env);
+        assert_eq!(ordinary.stdout, forged.stdout, "{path:?} {env:?}");
+        assert!(begin.elapsed() < std::time::Duration::from_secs(120), "{path:?}: waited {:?}", begin.elapsed());
+        went_on += said(&forged, "nobody took the classification over");
+        // One input that waits is enough: each costs the whole waiting time.
+        if went_on >= 1 {
+            break;
+        }
+    }
+    assert!(went_on >= 1, "no run took itself for the child of a waiting process");
+}
+
 /// The waiting process cannot start the program a second time: the first
 /// child goes on and gives the answer.
 #[test]

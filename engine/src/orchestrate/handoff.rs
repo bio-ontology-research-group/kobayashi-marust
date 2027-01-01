@@ -63,6 +63,17 @@ const FORM_ENV: &str = "KM_LARGE_HANDOFF_FORM";
 /// if nobody stops them), or it could not be started (the first goes on).
 const STARTED: &str = "started";
 const GO_ON: &str = "go-on";
+/// [`SAID`] under the name the waiting process gives it when it takes the
+/// hand-over, and under the name the child gives it when it takes its word
+/// back because nobody took it. Both are renames of the one file, so exactly
+/// one of the two happens.
+const TAKEN: &str = "taken";
+const WITHDRAWN: &str = "withdrawn";
+/// How long a child that said it hands over waits to be taken before it goes
+/// on by itself, and how long after that for a waiting process that took the
+/// hand-over to act. A waiting process looks every few milliseconds.
+const TAKE_WITHIN: std::time::Duration = std::time::Duration::from_secs(20);
+const ACT_WITHIN: std::time::Duration = std::time::Duration::from_secs(600);
 
 /// Does this process hand over through a waiting process ([`launch`])?
 fn by_launcher() -> bool {
@@ -137,8 +148,11 @@ fn launch(environment: &[(OsString, OsString)], arguments: &[OsString]) {
     // complete, by a rename). A child that has said so writes no answer and
     // does not end by itself.
     let begun = std::time::Instant::now();
+    let taken = verdict(&said, TAKEN);
     loop {
-        if said.exists() {
+        // Taken by a rename: a child that has waited too long withdraws by a
+        // rename of the same file, and only one of the two can happen.
+        if said.exists() && std::fs::rename(&said, &taken).is_ok() {
             break;
         }
         match first.try_wait() {
@@ -148,7 +162,7 @@ fn launch(environment: &[(OsString, OsString)], arguments: &[OsString]) {
         let long = begun.elapsed() > std::time::Duration::from_secs(2);
         std::thread::sleep(std::time::Duration::from_millis(if long { 20 } else { 2 }));
     }
-    let old = PathBuf::from(String::from_utf8_lossy(&std::fs::read(&said).unwrap_or_default()).into_owned());
+    let old = PathBuf::from(String::from_utf8_lossy(&std::fs::read(&taken).unwrap_or_default()).into_owned());
     match start(true) {
         Ok((mut second, _handle)) => {
             let _ = std::fs::write(verdict(&said, STARTED), "");
@@ -240,11 +254,30 @@ pub fn arm(environment: Vec<(OsString, OsString)>, arguments: Vec<OsString>) {
                 }
                 #[cfg(unix)]
                 let parent = std::os::unix::process::parent_id();
+                let (taken, begun) = (verdict(&said, TAKEN), std::time::Instant::now());
                 while !verdict(&said, GO_ON).exists() {
                     std::thread::sleep(std::time::Duration::from_millis(20));
                     // Without the waiting process nobody takes the answer.
                     #[cfg(unix)]
                     if std::os::unix::process::parent_id() != parent {
+                        std::process::exit(1);
+                    }
+                    // This process never waits without end, whoever made its
+                    // environment. Not taken in time: it takes its word back
+                    // and goes on (if that rename works, no waiting process
+                    // can take the hand-over any more). Taken, but then
+                    // neither stopped nor told to go on: a second child may
+                    // be answering, so this one ends without an answer.
+                    let waited = begun.elapsed();
+                    if waited > TAKE_WITHIN && !taken.exists() {
+                        let withdrawn = std::fs::rename(&said, verdict(&said, WITHDRAWN)).is_ok();
+                        if withdrawn || (!said.exists() && !taken.exists()) {
+                            eprintln!("km: nobody took the classification over; going on with the usual settings");
+                            break;
+                        }
+                    }
+                    if waited > TAKE_WITHIN + ACT_WITHIN {
+                        eprintln!("km: the waiting process did not go on with the classification");
                         std::process::exit(1);
                     }
                 }

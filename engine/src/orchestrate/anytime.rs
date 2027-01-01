@@ -1382,6 +1382,7 @@ pub(crate) mod child {
 
         const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
         const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x2000;
+        const JOB_OBJECT_LIMIT_JOB_MEMORY: u32 = 0x200;
 
         #[link(name = "kernel32")]
         extern "system" {
@@ -1413,6 +1414,21 @@ pub(crate) mod child {
                         &mut info as *mut ExtendedLimit as *mut c_void,
                         std::mem::size_of::<ExtendedLimit>() as u32,
                     );
+                    // A process sees the memory limit of its innermost job only
+                    // (`mem`): a limit on the job this process is in would be
+                    // hidden from the child by the new job, so the new job
+                    // gets the same limit. A second call: if the system
+                    // refuses it, the first setting stays.
+                    if let Some(limit) = crate::mem::job_limit_bytes().and_then(|limit| usize::try_from(limit).ok()) {
+                        info.basic.limit_flags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
+                        info.job_memory_limit = limit;
+                        SetInformationJobObject(
+                            job,
+                            JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                            &mut info as *mut ExtendedLimit as *mut c_void,
+                            std::mem::size_of::<ExtendedLimit>() as u32,
+                        );
+                    }
                     if AssignProcessToJobObject(job, child.as_raw_handle() as Handle) == 0 {
                         return None;
                     }

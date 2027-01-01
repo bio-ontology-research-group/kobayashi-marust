@@ -29,6 +29,8 @@
   - A run that was killed on Windows leaves its small temporary files; the
     next `km classify` removes them.
   - Windows reads the memory of the machine, of the process and of its job.
+    A memory limit on an outer job (a container, a build runner) is passed
+    on to the jobs KM makes for its own child processes, so they see it too.
   - Not measured on macOS or Windows hardware: there the tests of the method
     run on small ontologies in the build workflow only.
 

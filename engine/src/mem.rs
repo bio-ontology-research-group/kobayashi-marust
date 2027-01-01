@@ -225,6 +225,15 @@ mod windows {
     }
 }
 
+/// Windows: the memory limit of the job this process is in directly, in bytes.
+/// A process that puts a child into a job of its own gives that job the same
+/// limit (`orchestrate::anytime::child`), because a process sees only the
+/// limit of its innermost job.
+#[cfg(windows)]
+pub(crate) fn job_limit_bytes() -> Option<u64> {
+    windows::job_limit_bytes()
+}
+
 /// Resident set size of this process in KiB: Linux reads `/proc/self/statm`
 /// field 2 (resident pages × OS page size / 1024), macOS asks `proc_pidinfo`
 /// (resident size of the task), Windows takes the working set. `None` on
