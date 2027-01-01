@@ -443,8 +443,8 @@ The tests need a `km` executable: pass `-Dkm.bin`, or build `km` under the
 checkout-local `.work/target`. The jars are:
 
 ```text
-protege/target/protege5/kobayashi-marust-protege5-2.1.6.jar
-protege/target/protege6/kobayashi-marust-protege6-2.1.6.jar
+protege/target/protege5/kobayashi-marust-protege5-2.1.7.jar
+protege/target/protege6/kobayashi-marust-protege6-2.1.7.jar
 ```
 
 A developer build bundles no `km`. To bundle executables, lay them out as
@@ -620,11 +620,11 @@ Protégé 6 distribution before releasing:
 ```sh
 protege/run-installation-smoke.sh \
   /absolute/path/to/Protege-5.6.9 \
-  "$PWD/protege/target/protege5/kobayashi-marust-protege5-2.1.6.jar"
+  "$PWD/protege/target/protege5/kobayashi-marust-protege5-2.1.7.jar"
 
 protege/run-installation-smoke.sh \
   /absolute/path/to/Protege-6.0.0-alpha-1 \
-  "$PWD/protege/target/protege6/kobayashi-marust-protege6-2.1.6.jar"
+  "$PWD/protege/target/protege6/kobayashi-marust-protege6-2.1.7.jar"
 ```
 
 Without a third argument the jar must bundle `km` for the running platform:

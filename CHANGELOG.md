@@ -1,6 +1,22 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.7] - 2027-01-02
+
+The method for very large ontologies, which 2.1.5 brought to Linux, now
+also runs on macOS and Windows: on all three systems the plain
+`km classify` starts again with the method when its usual settings will not
+do. macOS does it the Linux way. Windows, which can neither replace a
+process nor copy one, uses a waiting process and keeps the proved state in
+a checked file during trial models. Uberon was timed on Linux only: the
+Linux way in 45 minutes with 51 GB of memory, and with the Windows ways
+switched on in 49 minutes with 40 GB of memory and a file of 16.6 GB; both
+give the answer of 2.1.6, byte for byte. On macOS and Windows themselves the
+method was run on small and medium ontologies in the build workflow, not on
+Uberon. No answer changes against 2.1.6: on the regression sets (158 and 43
+real ontologies, 4,492 small ones with known answers, also with the Windows
+ways switched on), on OBO (205 of 213), BioPortal (1,226 of 1,239) and the
+ORE pool (1,696 of 1,708) the same ontologies are solved with the same
+answers.
 
 ### Added
 
@@ -39,6 +55,28 @@
 - On macOS and Windows `km classify` now stops its first phase at a memory
   ceiling as on Linux (56 % of the memory it may use). Before, these systems
   reported no memory size, so the phase had no ceiling there.
+
+### Known limits
+
+- **Not timed on macOS or Windows hardware.** Every time and memory figure
+  is from Linux. A Windows machine has another memory allocator and another
+  file system, so its times will differ.
+- **Windows: the state file.** It is as large as what KM has proved
+  (16.6 GB for Uberon) and lies in the temporary directory (`%TMP%`, then
+  `%TEMP%`). Set `%TMP%` to a local disk with that much room. If the file
+  cannot be written or read back in full, the method gives no answer and KM
+  goes on the older way.
+- **Windows: memory limit of an outer job.** The code that passes the limit
+  of an outer job on to KM's own jobs is compiled and type-checked for
+  Windows but was not run inside such a job.
+- **Windows: a hand-over that nobody takes costs 20 seconds.** The second
+  process waits that long for the waiting process before it goes on with
+  the usual settings. This happens when the waiting process was killed, or
+  when a caller sets KM's internal hand-over variable by hand.
+- **Windows: one case ends without an answer.** If the waiting process took
+  the hand-over and then does nothing for ten minutes (it was suspended at
+  that moment), the second process ends with exit code 1 and no answer,
+  never with a partial one. Run the command again.
 
 ## [2.1.6] - 2027-01-01
 

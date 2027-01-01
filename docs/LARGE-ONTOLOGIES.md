@@ -267,6 +267,19 @@ on Windows. If the third cannot be started (the program file was moved or
 replaced during the run), the second goes on with the usual settings, as
 2.1.5 did.
 
+The second process never waits without end for the first. If nobody takes
+its hand-over within 20 seconds, it takes the hand-over back and goes on
+with the usual settings (`km: nobody took the classification over; going on
+with the usual settings`). That happens when the waiting process was killed,
+or when a caller set KM's internal hand-over variable by hand; the cost is
+those 20 seconds, the answer is the usual one. One case ends without an
+answer: the waiting process took the hand-over and then neither started the
+third process nor said that it could not, for ten more minutes (it was
+stopped or suspended at that moment). Then the second ends with exit code 1
+and no answer (`km: the waiting process did not go on with the
+classification`), because by then a third process may be answering and two
+answers must not be printed.
+
 *A trial model.* The method tries models on what it has proved so far, and a
 trial changes that state beyond repair. On Linux and macOS a trial runs in a
 copy of the process that the system makes for free (`fork`), and the copy
@@ -329,11 +342,26 @@ the reading of the memory differs from Linux.
 
 ## Limits
 
-- **Measured on Linux only.** Since 2.1.6 the method runs on Linux, macOS
-  and Windows (next section), but every time and memory figure on this page
-  is from Linux. On macOS and Windows the tests of the method run on small
-  ontologies in our build workflow; Uberon itself was not run on real
-  hardware there.
+- **Measured on Linux only.** Since 2.1.7 the method runs on Linux, macOS
+  and Windows (section above), but every time and memory figure on this page
+  is from Linux: Uberon was timed on Linux, once the Linux way and once with
+  the Windows ways switched on. On macOS and Windows the tests of the method
+  run on small and medium ontologies in our build workflow; Uberon itself was
+  not run on real hardware there.
+- **Windows: room in the temporary directory.** The state file is as large
+  as what KM has proved (16.6 GB for Uberon) and lies in `%TMP%`. Point
+  `%TMP%` at a local disk with that much room; on a disk that is full, or on
+  a network share that loses the file, the method gives no answer and KM
+  goes on the older way.
+- **Windows: memory limit of an outer job.** KM passes a memory limit of
+  the job it runs in (a container, a build runner) on to the jobs it makes
+  for its child processes. This code is compiled and type-checked for
+  Windows but was not run inside such a job.
+- **Windows: 20 seconds and one case without an answer.** A hand-over that
+  nobody takes costs 20 seconds before KM goes on with the usual settings.
+  If the waiting process is stopped just after it took the hand-over and
+  does nothing for ten minutes, KM ends with exit code 1 and no answer
+  (never with a partial one); run the command again.
 - One thread. Neither the method nor the class tests of the ordinary route
   run in parallel yet.
 - The first attempt (about 3 minutes for Uberon) is lost time. KM does not
