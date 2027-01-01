@@ -784,11 +784,134 @@ final class DataPropertyModel {
             OWL2Datatype.XSD_NCNAME.getIRI(),
             OWL2Datatype.XSD_NMTOKEN.getIRI()));
 
+    /**
+     * {@code rdf:langString}: the OWL API lists it among its built-in datatypes, but it is not a datatype of
+     * the OWL 2 datatype map. The reasoner reads it as a free datatype (any set of data values), so it is
+     * not known to be disjoint from any other datatype (issue #15).
+     */
+    private static final IRI RDF_LANG_STRING = IRI.create("http://www.w3.org/1999/02/22-rdf-syntax-ns#langString");
+
+    /**
+     * Whether the reasoner reads {@code datatype} as a free datatype unless the ontology defines it: every
+     * datatype outside the OWL 2 datatype map ({@code xsd:date}, {@code rdf:langString}, a declared user
+     * datatype, ...). Such a datatype is one symbol of the whole ontology whose members the axioms and the
+     * assertions fix together, unlike a datatype of the map, whose members are given.
+     */
+    static boolean outsideOwl2Map(IRI datatype) {
+        return !OWL2Datatype.isBuiltIn(datatype) || datatype.equals(RDF_LANG_STRING);
+    }
+
+    /**
+     * Whether a name of {@code ontology} is used as two kinds of entity of which OWL 2 DL allows one: object,
+     * data and annotation property; class and datatype. km keeps the kind with more axioms and leaves the
+     * axioms of the other kind out, so a text with fewer axioms (the ontology without its assertions) can be
+     * read with the other kind than the whole ontology (review r8, F4).
+     */
+    static boolean hasNameOfTwoExclusiveKinds(OWLOntology ontology) {
+        Map<IRI, Integer> kinds = new HashMap<>();
+        for (OWLEntity entity : ontology.getSignature()) {
+            int bit;
+            if (entity.isOWLObjectProperty()) bit = 1;
+            else if (entity.isOWLDataProperty()) bit = 2;
+            else if (entity.isOWLAnnotationProperty()) bit = 4;
+            else if (entity.isOWLClass()) bit = 8;
+            else if (entity.isOWLDatatype()) bit = 16;
+            else continue;
+            Integer seen = kinds.put(entity.getIRI(), bit);
+            if (seen == null) continue;
+            int all = seen | bit;
+            kinds.put(entity.getIRI(), all);
+            if (Integer.bitCount(all & 7) > 1 || Integer.bitCount(all & 24) > 1) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether {@code axiom} names a datatype outside the OWL 2 datatype map: as a data range, or as the
+     * datatype of a literal. A language-tagged literal names none: the OWL API gives it the datatype
+     * {@code rdf:langString}, but it is a value of {@code rdf:PlainLiteral}. So {@code rdf:langString}
+     * counts where it is written as a data range and where a literal has it without a language tag
+     * ({@code "x"^^rdf:langString}: one unknown value for the reasoner; version 4 of the OWL API keeps
+     * such a literal, version 5 reads it as a string).
+     */
+    static boolean namesDatatypeOutsideOwl2Map(OWLAxiom axiom) {
+        boolean langString = false;
+        for (OWLDatatype dt : axiom.getDatatypesInSignature()) {
+            if (dt.getIRI().equals(RDF_LANG_STRING)) {
+                langString = true;
+            } else if (outsideOwl2Map(dt.getIRI())) {
+                return true;
+            }
+        }
+        if (!langString) return false;
+        if (axiom instanceof OWLDataPropertyRangeAxiom) {
+            if (rangeNamesLangString(((OWLDataPropertyRangeAxiom) axiom).getRange())) return true;
+        } else if (axiom instanceof OWLDatatypeDefinitionAxiom) {
+            OWLDatatypeDefinitionAxiom definition = (OWLDatatypeDefinitionAxiom) axiom;
+            if (rangeNamesLangString(definition.getDatatype()) || rangeNamesLangString(definition.getDataRange())) {
+                return true;
+            }
+        } else if (axiom instanceof OWLDataPropertyAssertionAxiom) {
+            if (untaggedLangString(((OWLDataPropertyAssertionAxiom) axiom).getObject())) return true;
+        } else if (axiom instanceof OWLNegativeDataPropertyAssertionAxiom) {
+            if (untaggedLangString(((OWLNegativeDataPropertyAssertionAxiom) axiom).getObject())) return true;
+        } else if (!(axiom instanceof OWLClassAxiom || axiom instanceof OWLClassAssertionAxiom
+                || axiom instanceof OWLObjectPropertyDomainAxiom || axiom instanceof OWLObjectPropertyRangeAxiom
+                || axiom instanceof OWLDataPropertyDomainAxiom || axiom instanceof OWLHasKeyAxiom)) {
+            // rdf:langString is in the signature of an axiom that is none of
+            // the kinds looked into here (a rule, for example).
+            return true;
+        }
+        for (OWLClassExpression ce : axiom.getNestedClassExpressions()) {
+            OWLDataRange filler = null;
+            if (ce instanceof OWLDataSomeValuesFrom) filler = ((OWLDataSomeValuesFrom) ce).getFiller();
+            else if (ce instanceof OWLDataAllValuesFrom) filler = ((OWLDataAllValuesFrom) ce).getFiller();
+            else if (ce instanceof OWLDataMinCardinality) filler = ((OWLDataMinCardinality) ce).getFiller();
+            else if (ce instanceof OWLDataMaxCardinality) filler = ((OWLDataMaxCardinality) ce).getFiller();
+            else if (ce instanceof OWLDataExactCardinality) filler = ((OWLDataExactCardinality) ce).getFiller();
+            else if (ce instanceof OWLDataHasValue && untaggedLangString(((OWLDataHasValue) ce).getFiller())) return true;
+            if (filler != null && rangeNamesLangString(filler)) return true;
+        }
+        return false;
+    }
+
+    /** {@code "x"^^rdf:langString}: the datatype without a language tag. */
+    private static boolean untaggedLangString(OWLLiteral literal) {
+        return literal.getDatatype().getIRI().equals(RDF_LANG_STRING)
+                && (literal.getLang() == null || literal.getLang().isEmpty());
+    }
+
+    private static boolean rangeNamesLangString(OWLDataRange range) {
+        if (range instanceof OWLDatatype) {
+            return ((OWLDatatype) range).getIRI().equals(RDF_LANG_STRING);
+        } else if (range instanceof OWLDataOneOf) {
+            for (OWLLiteral value : ((OWLDataOneOf) range).getValues()) if (untaggedLangString(value)) return true;
+            return false;
+        } else if (range instanceof OWLDataIntersectionOf) {
+            for (OWLDataRange r : ((OWLDataIntersectionOf) range).getOperands()) if (rangeNamesLangString(r)) return true;
+            return false;
+        } else if (range instanceof OWLDataUnionOf) {
+            for (OWLDataRange r : ((OWLDataUnionOf) range).getOperands()) if (rangeNamesLangString(r)) return true;
+            return false;
+        } else if (range instanceof OWLDataComplementOf) {
+            return rangeNamesLangString(((OWLDataComplementOf) range).getDataRange());
+        } else if (range instanceof OWLDatatypeRestriction) {
+            OWLDatatypeRestriction restriction = (OWLDatatypeRestriction) range;
+            if (restriction.getDatatype().getIRI().equals(RDF_LANG_STRING)) return true;
+            for (OWLFacetRestriction facet : restriction.getFacetRestrictions()) {
+                if (untaggedLangString(facet.getFacetValue())) return true;
+            }
+            return false;
+        }
+        return true; // a kind of data range this does not know
+    }
+
     /** Whether a set of stated range datatypes shares a common value in the OWL 2 datatype map. */
     static boolean rangesCompatible(Set<IRI> dts) {
         Set<IRI> builtIn = new HashSet<>();
         for (IRI iri : dts) {
-            if (OWL2Datatype.isBuiltIn(iri) && !iri.equals(OWL2Datatype.RDFS_LITERAL.getIRI())) {
+            if (OWL2Datatype.isBuiltIn(iri) && !iri.equals(OWL2Datatype.RDFS_LITERAL.getIRI())
+                    && !iri.equals(RDF_LANG_STRING)) {
                 builtIn.add(iri);
             }
         }

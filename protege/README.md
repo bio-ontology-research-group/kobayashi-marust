@@ -242,6 +242,34 @@ universal and empty object and data properties are decided from their fixed
 meaning (for example `FunctionalObjectProperty(owl:topObjectProperty)` holds
 iff every model has one element, decided as `UNSAT ¬{x}`).
 
+**Datatypes outside the OWL 2 map.** `rdf:langString`, `xsd:date`, a
+declared datatype without a definition and the like are read as arbitrary
+sets of data values, one set for the whole ontology, and the plugin reports
+what holds for every such set. Axioms and assertions together fix what is
+known about the set: with `DataPropertyRange(p D)` and
+`DataPropertyAssertion(p a "x"@en)` the value `"x"@en` is in `D`. So when an
+axiom names such a datatype, every query runs on the whole ontology with its
+assertions, also a query about classes only, and a query that itself names
+the datatype is often declined ("declined a complete answer") rather than
+answered. A language-tagged literal names no datatype; it is a value of
+`rdf:PlainLiteral`.
+
+**Queries outside OWL 2 DL.** `km` runs in its lenient mode for the plugin:
+it leaves out what is not OWL 2 DL in the ontology and says so. A query is
+not treated that way. When `km` reports that it left out or changed anything
+that the ontology alone does not explain, the plugin declines the query
+("km did not use the whole query") instead of reading the rows as its
+answer. Examples: `owl:topDataProperty` in a class expression, a cardinality
+on a transitive property, the entailment of `HasKey` with data properties.
+Two repairs of `km` choose among the axioms by looking at all of them: a
+name used as two kinds of entity of which OWL 2 DL allows one (object, data
+and annotation property; class and datatype), where the kind with more
+axioms stays, and an irregular hierarchy of property chains. On an ontology
+with such a repair the plugin answers what the classification of the
+ontology gives (hierarchy, unsatisfiable classes, types, values) and
+declines every query that needs its own run with added axioms, because the
+added axioms could change the choice.
+
 **Data property values.** Infinitely many literals denote each value, so the
 answer is the set of candidate literals whose value is entailed: the literals
 occurring in the ontology, plus `true` and `false` when `xsd:boolean` is used
@@ -381,6 +409,16 @@ variables. Add the following JVM option to Protégé's launcher configuration:
 The same JVM property works in the Linux and Windows launcher configuration.
 Use an absolute path. On Windows, point it to `km.exe`.
 
+The executable must be of the plugin's own version. The plugin asks it
+(`km --version`, which exists since 2.1.6) before the first use and refuses
+to run another version, with a message that names both versions: plugin and
+executable are two halves of one reasoner, and with different versions an
+answer can be wrong (the plugin of 2.1.5 with the executable of 2.1.6
+answered "not entailed" for an entailed property range). The bundled
+executable always fits. For development only, `-Dkm.bin.anyVersion=true`
+switches the check off; the Maven tests set it, because many of them put a
+script in the place of `km`.
+
 Classification defaults to a 600 second subprocess timeout. Override it with
 `KM_TIMEOUT_SECONDS` or the JVM property `km.timeout.seconds`.
 
@@ -405,8 +443,8 @@ The tests need a `km` executable: pass `-Dkm.bin`, or build `km` under the
 checkout-local `.work/target`. The jars are:
 
 ```text
-protege/target/protege5/kobayashi-marust-protege5-2.1.5.jar
-protege/target/protege6/kobayashi-marust-protege6-2.1.5.jar
+protege/target/protege5/kobayashi-marust-protege5-2.1.6.jar
+protege/target/protege6/kobayashi-marust-protege6-2.1.6.jar
 ```
 
 A developer build bundles no `km`. To bundle executables, lay them out as
@@ -582,11 +620,11 @@ Protégé 6 distribution before releasing:
 ```sh
 protege/run-installation-smoke.sh \
   /absolute/path/to/Protege-5.6.9 \
-  "$PWD/protege/target/protege5/kobayashi-marust-protege5-2.1.5.jar"
+  "$PWD/protege/target/protege5/kobayashi-marust-protege5-2.1.6.jar"
 
 protege/run-installation-smoke.sh \
   /absolute/path/to/Protege-6.0.0-alpha-1 \
-  "$PWD/protege/target/protege6/kobayashi-marust-protege6-2.1.5.jar"
+  "$PWD/protege/target/protege6/kobayashi-marust-protege6-2.1.6.jar"
 ```
 
 Without a third argument the jar must bundle `km` for the running platform:

@@ -43,6 +43,11 @@ final class ForestABoxRollup {
      */
     static ForestABoxRollup tryBuild(OWLOntology rootOntology, OWLDataFactory df, String candidateSource) {
         Set<OWLOntology> closure = rootOntology.getImportsClosure();
+        // The rolled text has no assertions: km could read a name of two
+        // exclusive kinds with another kind than in the whole ontology.
+        for (OWLOntology o : closure) {
+            if (DataPropertyModel.hasNameOfTwoExclusiveKinds(o)) return null;
+        }
         boolean hasReflexive = false;
         boolean hasIndividuals = false;
         for (OWLOntology o : closure) {
@@ -76,6 +81,11 @@ final class ForestABoxRollup {
                         || ax instanceof OWLNegativeDataPropertyAssertionAxiom) {
                     return null;
                 }
+                // A datatype outside the OWL 2 datatype map is a free set
+                // shared by the whole ontology. A proxy class does not say
+                // that its individual exists, so a value that the
+                // individual puts into such a datatype would be lost.
+                if (DataPropertyModel.namesDatatypeOutsideOwl2Map(ax)) return null;
                 if (ax instanceof OWLSameIndividualAxiom) {
                     for (OWLIndividual ind : ((OWLSameIndividualAxiom) ax).getIndividuals()) {
                         if (ind.isAnonymous()) return null;

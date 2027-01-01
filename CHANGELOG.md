@@ -38,6 +38,218 @@
   ceiling as on Linux (56 % of the memory it may use). Before, these systems
   reported no memory size, so the phase had no ceiling there.
 
+## [2.1.6] - 2027-01-01
+
+Ontologies that use `rdf:langString` are answered under `--lenient` and
+`--unknown-datatypes=free` (issue #15), with one reading of that datatype in
+the engine and in the Protégé plugin. One wrong answer of 2.1.5 and earlier
+is repaired: OWL/XML literals of `rdf:PlainLiteral` written as `text@tag`.
+A large ABox is answered whatever the order of the axioms in the file
+(issue #16: ITO from no answer within an hour to 4 s). In the plugin, a
+class-level query no longer ignores the assertions when the ontology uses a
+datatype outside the OWL 2 map (wrong answers, a few of them also in 2.1.5).
+A query that is not OWL 2 DL is declined by the plugin instead of being
+answered without the query, and so is a query on an ontology in which a
+name is used as two kinds of property, where answers contradicted each
+other (wrong answers, also in 2.1.5).
+The plugin now refuses a `km` of another version.
+On the regression sets (158 and 43 real ontologies, 4,492 small ones with
+known answers), on OBO (205 of 213), BioPortal (1,226 of 1,239) and the ORE
+pool (1,696 of 1,708) every answer that 2.1.5 gives is unchanged, and the
+same ontologies are solved; Uberon takes 40 minutes and 52 GB, as before.
+
+### Fixed
+
+- **No answer for an ontology with `rdf:langString` under `--lenient` or
+  `--unknown-datatypes=free` (issue #15).** `rdf:langString` is a datatype of
+  RDF 1.1 and not of the OWL 2 datatype map (OWL 2 has `rdf:PlainLiteral`).
+  The validator and the clause compiler treated it as unknown, but the step
+  that reads unknown datatypes as `rdfs:Literal` where that is exact had it
+  on its list of OWL 2 datatypes and left it in place. No engine could then
+  read it: the hypertableau declined, and the consequence-based engine,
+  left alone, did not finish once the ontology also had an enumeration of
+  seven or more individuals. Example: `Form ⊑ ≥1 writtenRep.rdf:langString`
+  (OntoLex-Lemon) beside `Modifier ⊑ {i1, ..., i7}`: 1,075 s, now 0.02 s; with
+  eleven individuals no answer, now 0.02 s. LexInfo 3.0 and the PreMOn NomBank, PropBank and VerbNet ontologies
+  with their imports: no answer in 120 s, now under 0.3 s each. The list is
+  now the validator's own, so the two cannot differ again.
+- **`rdf:langString` has one reading.** A third place, the check of data
+  property assertions, read `rdf:langString` with its RDF 1.1 value space
+  (the language-tagged strings) while the rest of KM read it as a free
+  datatype. So `DataPropertyRange(p rdf:langString)` with
+  `DataPropertyAssertion(p a "x")` was reported inconsistent under
+  `--lenient`, but `A ⊑ ∃p.rdf:langString ⊓ ∀p.xsd:string` left `A`
+  satisfiable. Now `rdf:langString` is in every place what any other datatype
+  outside the OWL 2 map is: rejected without a flag (exit 2), and under
+  `--lenient` or `--unknown-datatypes=free` an arbitrary set of data values,
+  so only what holds under every reading is reported (both examples:
+  consistent, `A` satisfiable). The same holds for `rdf:HTML`, `rdf:JSON` and
+  the XSD names OWL 2 does not have (`xsd:date`, `xsd:duration`,
+  `xsd:dayTimeDuration`, `xsd:QName`, ...), which were already read this way.
+  To get the consequences of the RDF 1.1 value space, write it in OWL 2:
+  `DataIntersectionOf(rdf:PlainLiteral DataComplementOf(xsd:string))`.
+- **Protégé plugin: the same single reading of `rdf:langString`.** Two query
+  shortcuts of the plugin took every integer to lie outside
+  `rdf:langString`, and its check of stated ranges took it to be disjoint
+  from every other datatype. With `DataPropertyRange(p rdf:langString)` the
+  plugin reported `NegativeDataPropertyAssertion(p a "1"^^xsd:integer)` as
+  entailed, and it timed out after 600 s on the ontology of issue #15. Now
+  the plugin assumes nothing about the members of `rdf:langString`.
+
+- **OWL/XML: a literal of `rdf:PlainLiteral` written as `text@tag` was read
+  as the string `text@tag`.** Wrong answer, also in 2.1.5 and earlier. The
+  lexical form of `rdf:PlainLiteral` is the string, `@`, and a language tag
+  that may be empty, so `<Literal datatypeIRI="...#PlainLiteral">x@en</Literal>`
+  is `"x"@en` and `...>x@</Literal>` is `"x"`. The OWL/XML reader kept the
+  whole text as a plain string, so an ontology could be consistent in
+  OWL/XML and inconsistent in functional syntax, or the reverse (four of
+  eight small pairs in the review of this release). Now all syntaxes agree;
+  functional syntax, Turtle and RDF/XML already followed the rule. Two
+  spellings keep their reading: a text with `xml:lang` is the string itself,
+  and a text without `@`, or without a well-formed language tag after the
+  last `@`, is the plain string: version 3 of the OWL API wrote plain
+  strings that way and many published files have it. The OWL API reads
+  `x@en` as a plain string, so HermiT and Protégé differ from KM on such a
+  file; in Protégé the plugin sees what the OWL API has read. See
+  `docs/DATATYPES.md`.
+- **Protégé plugin: a class-level query answered without the assertions
+  although a datatype outside the OWL 2 map made them matter.** Wrong
+  answer, in a narrower form also in 2.1.5 and earlier. For a query about
+  classes (subsumption, satisfiability or the sub- and superclasses of a
+  class expression, DL Query) the plugin leaves the assertions about
+  individuals out when they cannot change the answer. A datatype outside the
+  OWL 2 map (`rdf:langString`, `xsd:date`, a declared datatype without a
+  definition) is read as an arbitrary set of values, one for the whole
+  ontology, and an assertion can put a value into it: with
+  `DataPropertyRange(p D)` and `DataPropertyAssertion(p a "x"@en)` the value
+  `"x"@en` is in `D`, so `DataHasValue(q "x"@en) ⊑ DataSomeValuesFrom(q D)`
+  holds. The plugin answered "not entailed" (90 of 201 checks of the review
+  of this release; 15 in 2.1.5, where most of these ontologies were
+  declined). Now the assertions stay in whenever an axiom of the ontology
+  names such a datatype, as a data range or as the datatype of a literal (a
+  language-tagged literal names none). `km` then answers, or declines where
+  the statement is outside what it decides, and the plugin passes the refusal
+  on ("declined a complete answer"). In the 201 checks: 0 wrong, 177
+  declined. Class-level queries on such an ontology can take longer, because
+  the assertions are part of each run, and a query that was answered from
+  the axioms alone can now be declined (seen once: the disjoint data
+  properties of a property with the range `rdf:langString`).
+- **Protégé plugin: a query that is not OWL 2 DL was answered without the
+  query.** Wrong answer, also in 2.1.5 and earlier. The plugin runs `km` in
+  its lenient mode, which leaves out axioms that are not OWL 2 DL and says so
+  in a note. That is meant for the ontology; when it happened to an axiom the
+  plugin had added for a query, the plugin read the answer of the ontology
+  alone. With `DataPropertyAssertion(p a "x"@en)`, the entailed
+  `SubClassOf(ObjectOneOf(a) DataSomeValuesFrom(owl:topDataProperty
+  DataOneOf("x"@en)))` was reported as not entailed; the same for a
+  cardinality on a transitive property in a query. Now every run that
+  carries query axioms is checked: each note of `km` must be one it also
+  writes for the ontology alone, or one that only says that something was
+  accepted; otherwise the query is declined ("km did not use the whole
+  query"). An ontology that itself has such axioms is answered as before.
+  The check also stops the entailment test of `HasKey` with data
+  properties, whose probe `km` reads without the shared value it relies on:
+  declined now, where "not entailed" was not safe.
+- **Protégé plugin: answers that contradicted each other on an ontology
+  with a name used as two kinds of property.** Wrong answer, also in 2.1.5
+  and earlier. A name used both as object and as data property (or as
+  class and datatype) is not OWL 2 DL; the lenient mode keeps the kind that
+  more axioms use and leaves the axioms of the other kind out. That choice
+  was made again in every run of `km`, on the text of that run: the axioms of
+  a query could turn it, and so could the text without the assertions that
+  the plugin uses for class-level queries. The note of `km` and its count
+  stayed the same, so nothing showed it. The plugin then said "`A` is
+  satisfiable" and "`A ⊓ (≥0 p)` is unsatisfiable" in one session. Now the
+  plugin declines every query that needs a run with query axioms when `km`
+  reports this repair, or the one repair that works the same way (an
+  irregular hierarchy of property chains, where chains are tried in the
+  order of the text), and it keeps the assertions in the text when the
+  ontology has a name of two such kinds. The classification of the ontology
+  itself, with its warning, and the answers read from it are unchanged.
+- **Protégé plugin, Protégé 5: a literal `"x"^^rdf:langString` without a
+  language tag was not seen as using a datatype outside the OWL 2 map.** Wrong
+  answer, also in 2.1.5. The check that keeps the assertions in the query
+  (entry above on class-level queries) looked at `rdf:langString` only as a
+  data range, because a literal with a language tag has that datatype in the
+  OWL API without naming it. A literal without a tag does name it (one
+  unknown value for `km`); it is now counted wherever a literal can stand.
+  The OWL API of Protégé 6 reads such a literal as a string, so only
+  Protégé 5 was affected.
+- **Protégé plugin and `km` of different versions gave old or wrong
+  answers.** The plugin takes `km` from the Java property `km.bin`, the
+  environment variable `KM_BIN`, the bundled executable, or `PATH`, in that
+  order, and did not look at its version. The plugin of 2.1.5 with the
+  executable of this release reported an entailed property range as not
+  entailed; the plugin of this release with the executable of 2.1.5 gave
+  2.1.5's answers. Now the plugin asks the executable for its version before
+  the first use and refuses another one with a message that names both.
+  `km --version` is new for this. `-Dkm.bin.anyVersion=true` switches the
+  check off, for development.
+- **Neither the order of the axioms nor the spelling of the IRIs decides
+  any more whether a large ABox is answered (issue #16).** An ontology with
+  many assertions is answered through a much smaller ontology in which
+  individuals of the same kind are merged. Whether that was tried depended on
+  the text: it had to be 4 MB long, and three windows of it (start, middle,
+  end) had to contain 1,000 assertion keywords. With the assertions written
+  elsewhere in the file, or with prefix names that make the file short, the
+  shortcut was skipped; where the ontology also describes a class by a named
+  individual (`ObjectHasValue`), every class test then set up all individuals
+  again. In 2.1.5 the Intelligence Task Ontology (ITO 1.12, 37,269 class
+  assertions) with the `SubClassOf` axioms first and the `ClassAssertion`
+  axioms last got no answer within an hour, and 5 s with the assertions
+  first; 2.1.3 and 2.1.4 had the same
+  weakness on a subset of the file and on the file written with prefix names.
+  The test in front of the shortcut is now the shortcut's own requirement,
+  10,000 assertion axioms, counted over the whole text: the same decision
+  for every order and every spelling of the same axioms. The corresponding
+  test of the shortcut for positive EL ABoxes (sources of 30 MB and more),
+  which looked at one window in the middle, counts over the whole text too.
+  Answers are unchanged. On an ontology that now takes this shortcut,
+  `--json-edges` may list fewer edges than before; their transitive closure
+  is the same (that option promises the closure, not a particular list: on
+  23 files of the ORE pool the list went from the whole closure to close to
+  the direct edges, no edge of the closure lost). The count reads the whole
+  file: about 3 s more on a file of 400 MB that has few assertions.
+
+### Changed
+
+- **A range of an unknown datatype beside an asserted value is answered in
+  every mode under `--lenient`.** `DataPropertyRange(p D)` with
+  `DataPropertyAssertion(p a "x")`, `D` outside the OWL 2 map (`xsd:date`,
+  `rdf:langString`, ...): `classify` and `explain` answered, but
+  `--realize`, `--values`, `--different`, `--data-properties`,
+  `--properties`, the sessions and with them the Protégé plugin declined
+  (exit 3). They now read `D` as `rdfs:Literal` where every occurrence is in
+  a position in which that is exact, as the classification does. Under
+  `--unknown-datatypes=free` without `--lenient` the same holds for the
+  `classify` command, but not for `--export-model` and not for a session:
+  these two still decline.
+- **Answers that differ from 2.1.5 because `rdf:langString` is now a free
+  datatype** (beyond the cases under Fixed):
+  - `DatatypeDefinition(rdf:langString ...)` is dropped under `--lenient`
+    with a warning, as a definition of any name the ontology may not define.
+    With `DataPropertyRange(p rdf:langString)` and
+    `DataPropertyAssertion(p a "x")` 2.1.5 said inconsistent, now consistent.
+    Without `--lenient` it is rejected, as before.
+  - A facet on `rdf:langString`
+    (`DatatypeRestriction(rdf:langString xsd:length ...)`) is read as some
+    subset of the free datatype. 2.1.5 declined one such input; now answered.
+  - Declined now, answered by 2.1.5 with its old reading: outside the plain
+    classification, a literal typed `rdf:langString` in an assertion
+    (`"x"^^rdf:langString`), and `rdf:langString` on both sides of the
+    axioms (a range and a class definition, or a range and a negated
+    filler) beside asserted values. In a random family of 6,000 small
+    ontologies the fix answers about 500 that 2.1.5 declined and declines
+    about 170 that 2.1.5 answered.
+
+### Known limits
+
+- A datatype outside the OWL 2 map that is used on both sides of the axioms
+  (for example in a range and in the definition of a class) is not widened,
+  because widening is not exact there. The hypertableau does not take such a
+  datatype, so the consequence-based engine answers alone or declines, and
+  with an enumeration of seven or more individuals it may not finish; use
+  `--time-limit`. Unchanged from 2.1.5.
 
 ## [2.1.5] - 2026-12-31
 

@@ -64,11 +64,22 @@ const UNSAFE_SOURCE_KEYWORDS: &[&str] = &[
     "owl#Nothing",
 ];
 
-/// Cheap source-feature gate.  Reading and rewriting every large ontology
-/// would penalize unrelated routes, so require a dense ABox in a fixed middle
-/// sample before the strict whole-source pass.  A false rejection merely keeps
-/// the established complete path.
-fn looks_like_dense_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
+const DENSE_ABOX_TOKENS: usize = 256;
+
+/// Cheap source-feature gate: at least `DENSE_ABOX_TOKENS` positive ABox
+/// axioms anywhere in the source. The count is taken over the whole file, so
+/// it does not depend on where the assertions stand (issue #16); every source
+/// the earlier middle-window test admitted is admitted. A rejection merely
+/// keeps the established complete path.
+fn looks_like_dense_abox(path: &Path) -> std::io::Result<bool> {
+    let enough = |hits: &[usize]| hits.iter().sum::<usize>() >= DENSE_ABOX_TOKENS;
+    Ok(enough(&super::abox_quotient::count_tokens(path, ABOX_TOKENS, &enough)?))
+}
+
+/// The gate of 2.1.5 and earlier (one window in the middle of the file), kept
+/// only to report under `KM_TIMING` where the whole-file gate decides
+/// differently.
+fn middle_window_looked_dense(path: &Path, bytes: u64) -> std::io::Result<bool> {
     let mut file = File::open(path)?;
     let sample_len = SAMPLE_BYTES.min(bytes as usize);
     let start = bytes.saturating_sub(sample_len as u64) / 2;
@@ -85,7 +96,7 @@ fn looks_like_dense_abox(path: &Path, bytes: u64) -> std::io::Result<bool> {
                 .count()
         })
         .sum::<usize>();
-    Ok(abox >= 256 && abox * 2 >= lines.max(1))
+    Ok(abox >= DENSE_ABOX_TOKENS && abox * 2 >= lines.max(1))
 }
 
 /// First pass that rejects constructors outside the deliberately narrow
@@ -283,12 +294,20 @@ fn leaves_string_open(text: &str) -> bool {
 /// line; this is deliberately stricter than the OWL functional-syntax parser.
 pub(super) fn try_build(path: &Path) -> Result<Option<TempPath>, OrchestrateError> {
     let source_bytes = path.metadata()?.len();
-    if !cfg!(test)
-        && (source_bytes < MIN_SOURCE_BYTES
-            || !looks_like_dense_abox(path, source_bytes)?
-            || !source_could_be_positive_el(path)?)
-    {
-        return Ok(None);
+    if !cfg!(test) {
+        if source_bytes < MIN_SOURCE_BYTES {
+            return Ok(None);
+        }
+        let admitted = looks_like_dense_abox(path)?;
+        if std::env::var_os("KM_TIMING").is_some() {
+            eprintln!(
+                "KM_TIMING positive ABox quotient gate: whole-file={admitted} window-of-2.1.5={}",
+                middle_window_looked_dense(path, source_bytes)?
+            );
+        }
+        if !admitted || !source_could_be_positive_el(path)? {
+            return Ok(None);
+        }
     }
     let input = BufReader::with_capacity(1 << 20, File::open(path)?);
     let output_path = TempPath::new(".positive-abox-quotient.ofn");
@@ -458,12 +477,33 @@ mod tests {
         let tbox = TempPath::new(".tbox.ofn");
         fs::write(dense.path(), "ClassAssertion(<A> <a>)\n".repeat(300)).unwrap();
         fs::write(tbox.path(), "SubClassOf(<A> <B>)\n".repeat(300)).unwrap();
-        assert!(
-            looks_like_dense_abox(dense.path(), dense.path().metadata().unwrap().len()).unwrap()
-        );
-        assert!(
-            !looks_like_dense_abox(tbox.path(), tbox.path().metadata().unwrap().len()).unwrap()
-        );
+        assert!(looks_like_dense_abox(dense.path()).unwrap());
+        assert!(!looks_like_dense_abox(tbox.path()).unwrap());
+    }
+
+    /// Issue #16: the gate must not depend on where the assertions stand. The
+    /// window of 2.1.5 sees them only in the middle of the file.
+    #[test]
+    fn dense_abox_gate_does_not_depend_on_axiom_order() {
+        let _test_env = crate::test_env::write();
+        let abox = "ClassAssertion(<A> <a>)\n".repeat(60_000);
+        let tbox = "SubClassOf(<A> <B>)\n".repeat(200_000);
+        assert!(tbox.len() > 3 * SAMPLE_BYTES);
+        let half = tbox.len() / 2;
+        for (name, text, window) in [
+            ("first", format!("{abox}{tbox}"), false),
+            ("middle", format!("{}{abox}{}", &tbox[..half], &tbox[half..]), true),
+            ("last", format!("{tbox}{abox}"), false),
+        ] {
+            let file = TempPath::new(".order.ofn");
+            fs::write(file.path(), &text).unwrap();
+            assert!(looks_like_dense_abox(file.path()).unwrap(), "{name}");
+            assert_eq!(
+                middle_window_looked_dense(file.path(), text.len() as u64).unwrap(),
+                window,
+                "{name}: the window of 2.1.5"
+            );
+        }
     }
 
     #[test]

@@ -100,19 +100,18 @@ const TOP_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
 const BOTTOM_DATA_PROPERTY: &str = "http://www.w3.org/2002/07/owl#bottomDataProperty";
 const RDFS_LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
 
+/// The datatypes of the OWL 2 datatype map (OWL 2 Structural Specification,
+/// section 4), as listed by `conformance::datatypes::builtin`. Every other
+/// datatype IRI is unknown: rejected without a flag, free under
+/// `--unknown-datatypes=free`. That includes the RDF 1.1 and XSD 1.1 names
+/// the OWL 2 map does not have (`rdf:langString`, `rdf:HTML`, `rdf:JSON`,
+/// `xsd:date`, `xsd:duration`, ...). `rdf:langString` was listed here until
+/// 2.1.5 while the validator and the clause compiler treated it as unknown, so
+/// no rewrite touched it and no engine could read it (issue #15).
 pub(crate) fn owl2_datatype(iri: &str) -> bool {
-    if let Some(local) = iri.strip_prefix("http://www.w3.org/2001/XMLSchema#") {
-        return matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName" | "NMTOKEN"
-            | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger" | "positiveInteger"
-            | "negativeInteger" | "long" | "int" | "short" | "byte" | "unsignedLong" | "unsignedInt" | "unsignedShort"
-            | "unsignedByte" | "double" | "float" | "hexBinary" | "base64Binary" | "anyURI" | "dateTime"
-            | "dateTimeStamp");
-    }
-    matches!(iri, "http://www.w3.org/2002/07/owl#real" | "http://www.w3.org/2002/07/owl#rational"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
-        | "http://www.w3.org/2000/01/rdf-schema#Literal")
+    // One list for the validator and the rewrites: a name the validator
+    // reports as unknown must be unknown here too.
+    super::conformance::datatypes::builtin(iri)
 }
 
 pub(super) struct Names {
@@ -322,10 +321,7 @@ fn owl2_partition(iri: &str) -> Option<ValuePartition> {
         "http://www.w3.org/2002/07/owl#real" | "http://www.w3.org/2002/07/owl#rational" => {
             Some(ValuePartition::Numeric)
         }
-        "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral"
-        | "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString" => {
-            Some(ValuePartition::String)
-        }
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" => Some(ValuePartition::String),
         "http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral" => {
             Some(ValuePartition::XmlLiteral)
         }
@@ -792,6 +788,30 @@ impl<'t> Walk<'t> {
 /// The rewritten source, or `None` when nothing changes. Notes are added for
 /// the changes that a user should know of.
 pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    encode_scope(text, notes, false)
+}
+
+/// Only the first rewrite of the module ("Ranges"): a datatype outside the
+/// OWL 2 datatype map whose every occurrence as a data range is in a
+/// weakening position becomes `rdfs:Literal`. No assertion is touched, no
+/// range of an OWL 2 datatype is relaxed and no union is reduced.
+///
+/// The argument at "Ranges" is about the models of the ontology: the
+/// ontology with `D` read as all data values is the weakest over all
+/// readings of `D` and is one of them, so a statement that does not name `D`
+/// follows from it exactly when it follows under every reading. That holds
+/// for every such statement, not only for subsumptions between classes: the
+/// types of an individual, its data values, equal and different
+/// individuals, the property hierarchies. The modes of `classify` that
+/// print those (`--realize`, `--values`, `--different`,
+/// `--data-properties`, `--properties`) and the sessions therefore use this
+/// rewrite; the other rewrites of the module keep the class taxonomy only
+/// and stay with the plain classification.
+pub fn encode_ranges(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    encode_scope(text, notes, true)
+}
+
+fn encode_scope(text: &str, notes: &mut Vec<String>, ranges_only: bool) -> Option<String> {
     if std::env::var_os("KM_NO_FREE_DATATYPE_REWRITE").is_some() || text.len() > 1024 * 1024 * 1024 {
         return None;
     }
@@ -1184,7 +1204,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     // Evaluate the conservative AST gate (Rules A, B, C, D) on candidate
     // unknown-datatype assertions before rewriting or relaxing ranges.
-    if !candidates.is_empty() {
+    if !ranges_only && !candidates.is_empty() {
         fn upward_closure<'a>(
             starts: impl IntoIterator<Item = &'a str>,
             above: &BTreeMap<String, Vec<String>>,
@@ -1445,7 +1465,7 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     // Ranges that cannot matter, per linked set of data properties.
     let mut relaxed = 0usize;
-    if !reads_values && walk.demand < 30_000 {
+    if !ranges_only && !reads_values && walk.demand < 30_000 {
         let mut group: BTreeMap<String, String> = BTreeMap::new();
         fn find(group: &mut BTreeMap<String, String>, name: &str) -> String {
             let parent = group.entry(name.to_string()).or_insert_with(|| name.to_string()).clone();
@@ -1531,6 +1551,9 @@ pub fn encode(text: &str, notes: &mut Vec<String>) -> Option<String> {
             }
         }
     }
+    if ranges_only {
+        walk.unions.clear();
+    }
     let unions = walk.unions.len();
     edits.extend(walk.unions.drain(..));
     if edits.is_empty() { return None; }
@@ -1588,6 +1611,72 @@ mod tests {
         let out = encode(&format!("Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
             Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Ontology(<urn:t> {body})"), &mut notes);
         (out, notes)
+    }
+
+    /// Issue #15: `rdf:langString` is not in the OWL 2 datatype map. It was
+    /// listed as known here, so the rewrite left it in place.
+    #[test]
+    fn rdf_langstring_in_a_weakening_position_becomes_the_top_range() {
+        let ls = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#langString>";
+        let (out, _) = rewritten(&format!("SubClassOf(:Modifier ObjectOneOf(:i1 :i2 :i3 :i4 :i5 :i6 :i7)) \
+            SubClassOf(:Form DataMinCardinality(1 :writtenRep {ls}))"));
+        let out = out.expect("rewritten");
+        assert!(out.contains("DataMinCardinality(1 :writtenRep rdfs:Literal)"), "{out}");
+        // On both sides it is neither widened nor narrowed: left for the
+        // engines, which answer exactly or refuse.
+        let (out, _) = rewritten(&format!("SubClassOf(:Form DataMinCardinality(1 :p {ls})) \
+            SubClassOf(DataSomeValuesFrom(:p {ls}) :B)"));
+        assert!(out.is_none_or(|out| out.contains("langString")));
+    }
+
+    /// The rewrite for the modes that print more than the class taxonomy:
+    /// only the unknown datatype in weakening positions changes.
+    #[test]
+    fn ranges_only_widens_the_unknown_datatype_and_nothing_else() {
+        let body = "DataPropertyRange(:p xsd:date) DataPropertyRange(:r xsd:integer) \
+            SubClassOf(:A DataAllValuesFrom(:q DataUnionOf(xsd:integer xsd:int))) \
+            DataPropertyAssertion(:p :a \"x\") DataPropertyAssertion(:s :a \"2020-01-01\"^^xsd:date)";
+        let text = format!("Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) \
+            Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>) Ontology(<urn:t> {body})");
+        let out = encode_ranges(&text, &mut Vec::new()).expect("rewritten");
+        assert_eq!(out, text.replace("DataPropertyRange(:p xsd:date)", "DataPropertyRange(:p rdfs:Literal)"));
+        // The full rewrite also reads the value of the unknown datatype as an
+        // unknown value; this one keeps every assertion.
+        let full = encode(&text, &mut Vec::new()).expect("rewritten");
+        assert!(full.contains("ClassAssertion(DataSomeValuesFrom(:s rdfs:Literal) :a)"), "{full}");
+        // An occurrence that does not weaken: nothing changes.
+        let both = text.replace("DataPropertyRange(:r xsd:integer)", "SubClassOf(DataSomeValuesFrom(:r xsd:date) :A)");
+        assert!(encode_ranges(&both, &mut Vec::new()).is_none());
+    }
+
+    /// One list decides what is a datatype of the OWL 2 map: the names of
+    /// RDF 1.1 and XSD 1.1 that OWL 2 does not have are unknown, like a user
+    /// datatype, and every name of the map is known.
+    #[test]
+    fn names_outside_the_owl2_map_are_unknown() {
+        const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+        const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        for local in ["langString", "HTML", "JSON", "dirLangString", "List", "Property"] {
+            let iri = format!("{RDF}{local}");
+            assert!(!owl2_datatype(&iri), "{iri}");
+            assert!(owl2_partition(&iri).is_none(), "{iri}");
+        }
+        for local in ["date", "time", "gYear", "gMonth", "gDay", "gYearMonth", "gMonthDay", "duration",
+            "dayTimeDuration", "yearMonthDuration", "QName", "NOTATION", "ID", "IDREF", "IDREFS", "ENTITY",
+            "ENTITIES", "NMTOKENS", "anySimpleType", "anyAtomicType", "anyType", "precisionDecimal", "integers"] {
+            let iri = format!("{XSD}{local}");
+            assert!(!owl2_datatype(&iri), "{iri}");
+            assert!(owl2_partition(&iri).is_none(), "{iri}");
+            let (out, _) = rewritten(&format!("SubClassOf(:A DataMinCardinality(1 :p <{iri}>))"));
+            assert!(out.is_some_and(|out| out.contains("DataMinCardinality(1 :p rdfs:Literal)")), "{iri}");
+        }
+        for (iri, _) in CONTAINS {
+            assert!(owl2_datatype(iri), "{iri}");
+        }
+        for iri in ["http://www.w3.org/2001/XMLSchema#boolean", "http://www.w3.org/2001/XMLSchema#byte",
+            "http://www.w3.org/2001/XMLSchema#unsignedByte", "http://www.w3.org/2000/01/rdf-schema#Literal"] {
+            assert!(owl2_datatype(iri), "{iri}");
+        }
     }
 
     #[test]

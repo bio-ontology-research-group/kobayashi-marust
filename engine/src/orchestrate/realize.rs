@@ -1478,11 +1478,30 @@ pub fn classify_extended_with_abbrev(
     let _env_guard = crate::routing::EnvironmentGuard::capture();
     let (source_abbrev, prepared) = super::validate_user_input_and_prepare(ont)?;
     let text = std::fs::read_to_string(prepared.path())?;
+    let mut free_ranges_rewritten = false;
     let text = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&text)
             .map_err(OrchestrateError::from_conformance)?;
         crate::frontend::lenient::record_published_notes(notes);
         rewritten.into_owned()
+    } else if crate::frontend::conformance::unknown_datatypes_free()
+        && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+        && std::env::var_os("KM_NO_STRICT_SOURCE_REWRITES").is_none()
+    {
+        // `--unknown-datatypes=free` without `--lenient`: a datatype outside
+        // the OWL 2 datatype map in weakening positions only is
+        // `rdfs:Literal`, for every answer of these modes
+        // (`free_datatypes::encode_ranges`). A model export keeps the exact
+        // source, as in `classify`.
+        let mut notes = Vec::new();
+        match crate::frontend::free_datatypes::encode_ranges(&text, &mut notes) {
+            Some(rewritten) => {
+                crate::frontend::lenient::record_published_notes(notes);
+                free_ranges_rewritten = true;
+                rewritten
+            }
+            None => text,
+        }
     } else {
         text
     };
@@ -1647,7 +1666,12 @@ pub fn classify_extended_with_abbrev(
             main_synth.add_data_probe_datatype(dp.free_datatype_iri());
         }
     }
-    let main_res = if extension.is_empty() {
+    // Without probes the source file itself is classified, unless this
+    // function has read an unknown datatype as `rdfs:Literal` above: the
+    // run below may be a model export (for `--values` and `--different`),
+    // which keeps its source as it is, so it must be given the rewritten
+    // text.
+    let main_res = if extension.is_empty() && !free_ranges_rewritten {
         super::classify_with_evidence(cfg, ont).map(|ev| ev.classification)
     } else {
         let _main_probe_synth = crate::frontend::synthetic::enter(&main_synth);

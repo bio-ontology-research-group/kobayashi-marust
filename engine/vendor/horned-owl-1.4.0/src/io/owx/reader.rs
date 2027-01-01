@@ -819,6 +819,16 @@ fn from_start<A: ForIRI, R: BufRead, T: FromStart<A>>(
     T::from_start(r, e)
 }
 
+/// Whether `text` is a lexical form of `rdf:PlainLiteral`: it ends with `@`
+/// followed by nothing or by a well-formed language tag. The same test as
+/// the functional-syntax validator of the engine
+/// (`frontend::conformance::lexical`), so that a literal is in the lexical
+/// space in one syntax exactly when it is in the other.
+pub fn plain_literal_lexical_form(text: &str) -> bool {
+    text.rsplit_once('@')
+        .is_some_and(|(_, tag)| tag.is_empty() || oxilangtag::LanguageTag::parse(tag).is_ok())
+}
+
 from_start! {
     Literal, r, e,
     {
@@ -867,9 +877,31 @@ from_start! {
                 (None, None, literal) =>
                     Literal::Simple{literal},
                 (Some(ref datatype_iri), None, literal)
-                    if **datatype_iri == *"http://www.w3.org/2001/XMLSchema#string"
-                        || **datatype_iri == *"http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" =>
+                    if **datatype_iri == *"http://www.w3.org/2001/XMLSchema#string" =>
                     Literal::Simple{literal},
+                // KM (2.1.6): the text of a `Literal` element is the lexical
+                // form of the literal (OWL 2 XML Serialization, the schema of
+                // `Literal`), and a lexical form of `rdf:PlainLiteral` is
+                // `string@tag` or `string@` (rdf:PlainLiteral, section 3.1;
+                // OWL 2 Structural Specification, section 5.7). So `x@en` is
+                // the string `x` with the tag `en` and `x@` is the string
+                // `x`: kept as the typed literal, which the functional-syntax
+                // side reads by that rule. Until 2.1.5 both were read as the
+                // plain strings `x@en` and `x@`.
+                //
+                // A text without such an ending is not a lexical form of
+                // `rdf:PlainLiteral`. Version 3 of the OWL API wrote every
+                // plain string without a language that way
+                // (`<Literal datatypeIRI="&rdf;PlainLiteral">a comment</Literal>`),
+                // and many published OWL/XML files have it; it is read as the
+                // plain string, the only value anyone meant by it.
+                (Some(datatype_iri), None, literal)
+                    if *datatype_iri == *"http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral" =>
+                    if plain_literal_lexical_form(&literal) {
+                        Literal::Datatype{literal, datatype_iri}
+                    } else {
+                        Literal::Simple{literal}
+                    },
                 (None, Some(lang), literal) =>
                     Literal::Language{literal, lang},
                 (Some(ref datatype_iri), Some(ref lang), ref literal)

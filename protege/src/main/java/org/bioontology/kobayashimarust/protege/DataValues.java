@@ -59,6 +59,13 @@ import java.util.*;
  * preserves every admitted datatype and fixes every candidate, so it gives a
  * model of the ontology in which {@code v} is no value of {@code a}: a
  * contradiction. Outside the fragment the query throws.
+ *
+ * <p>{@code rdf:langString} is not a datatype of the OWL 2 datatype map; the
+ * reasoner reads it as a free datatype, an arbitrary set of data values, and
+ * reports what holds under every reading. It stays admitted here: one of the
+ * readings is the set of language-tagged strings, for which the argument
+ * above gives a model without the value {@code v}, so {@code v} is not
+ * entailed under every reading.
  */
 final class DataValues {
 
@@ -523,10 +530,12 @@ final class DataValues {
         }
     }
 
+    // rdf:langString is not here: it is not a datatype of the OWL 2 datatype
+    // map, so the reasoner reads it as a free datatype (any set of data
+    // values) or rejects it. No value is known to lie outside it (issue #15).
     private static final Set<IRI> STRING_DATATYPES = new HashSet<>(Arrays.asList(
             OWL2Datatype.XSD_STRING.getIRI(),
             OWL2Datatype.RDF_PLAIN_LITERAL.getIRI(),
-            IRI.create("http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"),
             OWL2Datatype.XSD_NORMALIZED_STRING.getIRI(),
             OWL2Datatype.XSD_TOKEN.getIRI(),
             OWL2Datatype.XSD_LANGUAGE.getIRI(),

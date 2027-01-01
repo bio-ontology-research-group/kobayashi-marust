@@ -3411,7 +3411,15 @@ impl Drop for StrictRewritesDone {
 /// `--unknown-datatypes=free`, datatypes outside the OWL 2 datatype map.
 /// `None` when nothing applies or the rewrites are not requested.
 fn strict_source_rewrites(source: &str) -> Option<(String, Vec<String>)> {
-    if !crate::frontend::conformance::tolerate::full_repair()
+    // `classify` and `explain` ask for the full repair and get both
+    // rewrites. The modes that print more than the class taxonomy
+    // (`--realize`, `--values`, ...) ask for missing declarations only: they
+    // keep every assertion and every OWL 2 range, and get the one rewrite
+    // that keeps every model-level answer, an unknown datatype in weakening
+    // positions read as `rdfs:Literal` (`free_datatypes::encode_ranges`).
+    // Sessions ask for neither and get none.
+    let full = crate::frontend::conformance::tolerate::full_repair();
+    if !(full || crate::frontend::conformance::tolerate::declare_missing())
         || crate::frontend::lenient::enabled()
         || std::env::var_os("KM_NO_STRICT_SOURCE_REWRITES").is_some()
         || std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some()
@@ -3439,16 +3447,17 @@ fn strict_source_rewrites(source: &str) -> Option<(String, Vec<String>)> {
         | Some(crate::routing::Route::CertifiedNominals) => true,
         Some(_) => false,
     };
-    if rewrite_assertions {
+    if full && rewrite_assertions {
         if let Some(rewritten) = crate::frontend::idle_data_properties::value_blind(source) {
             text = Some(rewritten);
         }
     }
     if crate::frontend::conformance::unknown_datatypes_free() {
-        let freed = crate::frontend::free_datatypes::encode(
-            text.as_deref().unwrap_or(source),
-            &mut notes,
-        );
+        let freed = if full {
+            crate::frontend::free_datatypes::encode(text.as_deref().unwrap_or(source), &mut notes)
+        } else {
+            crate::frontend::free_datatypes::encode_ranges(source, &mut notes)
+        };
         if freed.is_some() {
             text = freed;
         }

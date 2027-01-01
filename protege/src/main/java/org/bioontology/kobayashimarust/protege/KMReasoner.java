@@ -2726,8 +2726,28 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             aboxConservativeForTBox = false;
             return false;
         }
+        // A name used as two kinds of entity that exclude each other: km
+        // keeps the kind with more axioms, and without the assertions that
+        // can be the other kind (review r8, F4).
+        if (DataPropertyModel.hasNameOfTwoExclusiveKinds(snap)) {
+            aboxConservativeForTBox = false;
+            return false;
+        }
         for (OWLAxiom ax : snap.getLogicalAxioms()) {
             if (ax instanceof OWLHasKeyAxiom || ax instanceof SWRLRule) {
+                aboxConservativeForTBox = false;
+                return false;
+            }
+            // A datatype outside the OWL 2 datatype map is read as a free
+            // datatype: one symbol shared by the whole ontology. An
+            // assertion can put a value into it (range D, p(a, "x"@en)), and
+            // then a class-level statement that names D depends on the
+            // assertions: "has the q-value "x"@en" is below "has a q-value
+            // in D". Without the assertions that was answered "not
+            // entailed" (review r8, F1; in 2.1.5 for
+            // ClassAssertion(DataSomeValuesFrom(p DataIntersectionOf(D
+            // DataOneOf("x"@en))) a)).
+            if (DataPropertyModel.namesDatatypeOutsideOwl2Map(ax)) {
                 aboxConservativeForTBox = false;
                 return false;
             }
@@ -3089,7 +3109,8 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 throw new ReasonerInternalException(error);
             }
             int count = extra.size();
-            NativeWork work = onStart -> ExtendedRun.runSource(source, count, realize, top, false, label, onStart);
+            NativeWork work = onStart -> ExtendedRun.runQuery(baseSource, source, count, realize, top, false,
+                    label, onStart);
             return new Object[]{dc[1], work};
         });
     }

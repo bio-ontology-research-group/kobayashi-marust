@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/r6#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Ontology(<http://ex.org/r6>
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(DataProperty(:p))
+Declaration(NamedIndividual(:a))
+SubClassOf(:C :B)
+DataPropertyRange(:p xsd:string)
+DataPropertyAssertion(:p :a "x@"^^rdf:PlainLiteral)
+)

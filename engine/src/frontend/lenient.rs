@@ -875,6 +875,27 @@ fn rewrite_source_uncached(
                 opt_rewrites_applied = true;
             }
         }
+    } else if super::conformance::unknown_datatypes_free() {
+        // The modes that print more than the class taxonomy and the sessions
+        // do not ask for the full repair. The one rewrite of unknown
+        // datatypes that keeps every model-level answer still applies
+        // (`free_datatypes::encode_ranges`): without it a property range of
+        // such a datatype next to an asserted value reached no engine, and
+        // `--realize`, `--values` and the sessions declined what `classify`
+        // answered.
+        //
+        // A session hands over its document as written, so an n-ary
+        // disjointness may still be in one piece here. Widening can make two
+        // of its operands the same expression, and the operands of a
+        // disjointness are a set: write it apart first, as
+        // `orchestrate::input::prepare` does for a file before any rewrite
+        // (a file arrives here written apart, and then this changes
+        // nothing).
+        let apart = super::disjoint_apart::encode(&working);
+        let source = apart.as_deref().unwrap_or(&working);
+        if let Some(plain) = super::free_datatypes::encode_ranges(source, &mut notes) {
+            working = Cow::Owned(plain);
+        }
     }
 
     crate::orchestrate::timing_mark("lenient: before step 7");

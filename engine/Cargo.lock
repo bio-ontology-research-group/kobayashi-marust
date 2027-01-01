@@ -176,6 +176,7 @@ dependencies = [
  "indexmap 1.9.3",
  "lazy_static",
  "log",
+ "oxilangtag",
  "oxiri",
  "oxrdf",
  "oxrdfio",
@@ -228,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "kobayashi-marust"
-version = "2.1.5"
+version = "2.1.6"
 dependencies = [
  "dhat",
  "horned-owl",
