@@ -32,6 +32,8 @@ final class ExtendedRun {
         /** Individual IRI to its entailed named types (TYPE rows). */
         final Map<String, Set<String>> types = new HashMap<>();
         final List<String[]> same = new ArrayList<>();
+        /** What km says it changed in the input before reasoning (LENIENT rows). */
+        final List<String> notes = new ArrayList<>();
 
         Set<String> supersOf(String iri) {
             Set<String> s = supers.get(iri);
@@ -125,7 +127,55 @@ final class ExtendedRun {
     static Answer run(String base, OWLDataFactory df, Collection<? extends OWLAxiom> extra, boolean realize,
                       boolean top, boolean freeUnknownDatatypes, String label,
                       java.util.function.Consumer<Process> onStart) throws Exception {
-        return runSource(extend(base, df, extra), extra.size(), realize, top, freeUnknownDatatypes, label, onStart);
+        return runQuery(base, extend(base, df, extra), extra.size(), realize, top, freeUnknownDatatypes, label,
+                onStart);
+    }
+
+    /**
+     * Run km on {@code source}, which is {@code base} with the axioms of a
+     * query added, and refuse the answer unless km used all of them.
+     *
+     * <p>The plugin runs km in its lenient mode, which leaves out what is not
+     * OWL 2 DL and says so in a note. That is meant for the ontology. If it
+     * happens to an axiom of the query (for example one with
+     * {@code owl:topDataProperty} in a class expression), the rows that come
+     * back answer the ontology without the query, and reading them as the
+     * answer gives "not entailed" for an entailed axiom (review r8, F2). So
+     * every note of the run must be one that km also writes for {@code base}
+     * alone, word for word (the notes carry counts), or one that only says
+     * that something was accepted. Otherwise the query is declined.
+     */
+    static Answer runQuery(String base, String source, int extraCount, boolean realize, boolean top,
+                           boolean freeUnknownDatatypes, String label,
+                           java.util.function.Consumer<Process> onStart) throws Exception {
+        Answer answer = runSource(source, extraCount, realize, top, freeUnknownDatatypes, label, onStart);
+        if (extraCount == 0) return answer;
+        List<String> changed = new ArrayList<>();
+        for (String note : answer.notes) {
+            if (!note.startsWith("accepted ")) changed.add(note);
+        }
+        if (changed.isEmpty()) return answer;
+        List<String> ofBase = notesOf(base, onStart);
+        for (String note : changed) {
+            if (!ofBase.contains(note)) {
+                throw new RuntimeException("Kobayashi-MaRust declined a complete answer to the " + label
+                        + ": km did not use the whole query (" + note + ")");
+            }
+        }
+        return answer;
+    }
+
+    /** The notes of km on a committed source alone; weak keys, so no source is kept alive. */
+    private static final Map<String, List<String>> BASE_NOTES =
+            Collections.synchronizedMap(new java.util.WeakHashMap<String, List<String>>());
+
+    private static List<String> notesOf(String base, java.util.function.Consumer<Process> onStart) throws Exception {
+        List<String> known = BASE_NOTES.get(base);
+        if (known != null) return known;
+        List<String> notes = Collections.unmodifiableList(
+                new ArrayList<>(runSource(base, 0, false, false, false, "query check", onStart).notes));
+        BASE_NOTES.put(base, notes);
+        return notes;
     }
 
     /**
@@ -177,6 +227,8 @@ final class ExtendedRun {
                 a.top.add(strip(f[1]));
             } else if (f.length == 3 && f[0].equals("TYPE")) {
                 a.types.computeIfAbsent(strip(f[1]), k -> new HashSet<>()).add(strip(f[2]));
+            } else if (f.length == 2 && f[0].equals("LENIENT")) {
+                a.notes.add(f[1]);
             } else if (f.length == 3 && f[0].equals("SAME")) {
                 a.same.add(new String[]{strip(f[1]), strip(f[2])});
             }

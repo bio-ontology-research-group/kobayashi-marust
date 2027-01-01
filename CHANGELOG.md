@@ -78,6 +78,31 @@
   the assertions are part of each run, and a query that was answered from
   the axioms alone can now be declined (seen once: the disjoint data
   properties of a property with the range `rdf:langString`).
+- **Protégé plugin: a query that is not OWL 2 DL was answered without the
+  query.** Wrong answer, also in 2.1.5 and earlier. The plugin runs `km` in
+  its lenient mode, which leaves out axioms that are not OWL 2 DL and says so
+  in a note. That is meant for the ontology; when it happened to an axiom the
+  plugin had added for a query, the plugin read the answer of the ontology
+  alone. With `DataPropertyAssertion(p a "x"@en)`, the entailed
+  `SubClassOf(ObjectOneOf(a) DataSomeValuesFrom(owl:topDataProperty
+  DataOneOf("x"@en)))` was reported as not entailed; the same for a
+  cardinality on a transitive property in a query. Now every run that
+  carries query axioms is checked: each note of `km` must be one it also
+  writes for the ontology alone, or one that only says that something was
+  accepted; otherwise the query is declined ("km did not use the whole
+  query"). An ontology that itself has such axioms is answered as before.
+  The check also stops the entailment test of `HasKey` with data
+  properties, whose probe `km` reads without the shared value it relies on:
+  declined now, where "not entailed" was not safe.
+- **Protégé plugin, Protégé 5: a literal `"x"^^rdf:langString` without a
+  language tag was not seen as using a datatype outside the OWL 2 map.** Wrong
+  answer, also in 2.1.5. The check that keeps the assertions in the query
+  (entry above on class-level queries) looked at `rdf:langString` only as a
+  data range, because a literal with a language tag has that datatype in the
+  OWL API without naming it. A literal without a tag does name it (one
+  unknown value for `km`); it is now counted wherever a literal can stand.
+  The OWL API of Protégé 6 reads such a literal as a string, so only
+  Protégé 5 was affected.
 - **Protégé plugin and `km` of different versions gave old or wrong
   answers.** The plugin takes `km` from the Java property `km.bin`, the
   environment variable `KM_BIN`, the bundled executable, or `PATH`, in that

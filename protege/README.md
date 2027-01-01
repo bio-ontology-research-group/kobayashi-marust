@@ -254,6 +254,14 @@ the datatype is often declined ("declined a complete answer") rather than
 answered. A language-tagged literal names no datatype; it is a value of
 `rdf:PlainLiteral`.
 
+**Queries outside OWL 2 DL.** `km` runs in its lenient mode for the plugin:
+it leaves out what is not OWL 2 DL in the ontology and says so. A query is
+not treated that way. When `km` reports that it left out or changed anything
+that the ontology alone does not explain, the plugin declines the query
+("km did not use the whole query") instead of reading the rows as its
+answer. Examples: `owl:topDataProperty` in a class expression, a cardinality
+on a transitive property, the entailment of `HasKey` with data properties.
+
 **Data property values.** Infinitely many literals denote each value, so the
 answer is the set of candidate literals whose value is entailed: the literals
 occurring in the ontology, plus `true` and `false` when `xsd:boolean` is used

@@ -804,8 +804,10 @@ final class DataPropertyModel {
     /**
      * Whether {@code axiom} names a datatype outside the OWL 2 datatype map: as a data range, or as the
      * datatype of a literal. A language-tagged literal names none: the OWL API gives it the datatype
-     * {@code rdf:langString}, but it is a value of {@code rdf:PlainLiteral}, so {@code rdf:langString}
-     * counts only where it is written as a data range.
+     * {@code rdf:langString}, but it is a value of {@code rdf:PlainLiteral}. So {@code rdf:langString}
+     * counts where it is written as a data range and where a literal has it without a language tag
+     * ({@code "x"^^rdf:langString}: one unknown value for the reasoner; version 4 of the OWL API keeps
+     * such a literal, version 5 reads it as a string).
      */
     static boolean namesDatatypeOutsideOwl2Map(OWLAxiom axiom) {
         boolean langString = false;
@@ -824,8 +826,16 @@ final class DataPropertyModel {
             if (rangeNamesLangString(definition.getDatatype()) || rangeNamesLangString(definition.getDataRange())) {
                 return true;
             }
-        } else if (axiom instanceof SWRLRule) {
-            return true; // not looked into
+        } else if (axiom instanceof OWLDataPropertyAssertionAxiom) {
+            if (untaggedLangString(((OWLDataPropertyAssertionAxiom) axiom).getObject())) return true;
+        } else if (axiom instanceof OWLNegativeDataPropertyAssertionAxiom) {
+            if (untaggedLangString(((OWLNegativeDataPropertyAssertionAxiom) axiom).getObject())) return true;
+        } else if (!(axiom instanceof OWLClassAxiom || axiom instanceof OWLClassAssertionAxiom
+                || axiom instanceof OWLObjectPropertyDomainAxiom || axiom instanceof OWLObjectPropertyRangeAxiom
+                || axiom instanceof OWLDataPropertyDomainAxiom || axiom instanceof OWLHasKeyAxiom)) {
+            // rdf:langString is in the signature of an axiom that is none of
+            // the kinds looked into here (a rule, for example).
+            return true;
         }
         for (OWLClassExpression ce : axiom.getNestedClassExpressions()) {
             OWLDataRange filler = null;
@@ -834,16 +844,24 @@ final class DataPropertyModel {
             else if (ce instanceof OWLDataMinCardinality) filler = ((OWLDataMinCardinality) ce).getFiller();
             else if (ce instanceof OWLDataMaxCardinality) filler = ((OWLDataMaxCardinality) ce).getFiller();
             else if (ce instanceof OWLDataExactCardinality) filler = ((OWLDataExactCardinality) ce).getFiller();
+            else if (ce instanceof OWLDataHasValue && untaggedLangString(((OWLDataHasValue) ce).getFiller())) return true;
             if (filler != null && rangeNamesLangString(filler)) return true;
         }
         return false;
+    }
+
+    /** {@code "x"^^rdf:langString}: the datatype without a language tag. */
+    private static boolean untaggedLangString(OWLLiteral literal) {
+        return literal.getDatatype().getIRI().equals(RDF_LANG_STRING)
+                && (literal.getLang() == null || literal.getLang().isEmpty());
     }
 
     private static boolean rangeNamesLangString(OWLDataRange range) {
         if (range instanceof OWLDatatype) {
             return ((OWLDatatype) range).getIRI().equals(RDF_LANG_STRING);
         } else if (range instanceof OWLDataOneOf) {
-            return false; // literals only
+            for (OWLLiteral value : ((OWLDataOneOf) range).getValues()) if (untaggedLangString(value)) return true;
+            return false;
         } else if (range instanceof OWLDataIntersectionOf) {
             for (OWLDataRange r : ((OWLDataIntersectionOf) range).getOperands()) if (rangeNamesLangString(r)) return true;
             return false;
@@ -853,7 +871,12 @@ final class DataPropertyModel {
         } else if (range instanceof OWLDataComplementOf) {
             return rangeNamesLangString(((OWLDataComplementOf) range).getDataRange());
         } else if (range instanceof OWLDatatypeRestriction) {
-            return ((OWLDatatypeRestriction) range).getDatatype().getIRI().equals(RDF_LANG_STRING);
+            OWLDatatypeRestriction restriction = (OWLDatatypeRestriction) range;
+            if (restriction.getDatatype().getIRI().equals(RDF_LANG_STRING)) return true;
+            for (OWLFacetRestriction facet : restriction.getFacetRestrictions()) {
+                if (untaggedLangString(facet.getFacetValue())) return true;
+            }
+            return false;
         }
         return true; // a kind of data range this does not know
     }

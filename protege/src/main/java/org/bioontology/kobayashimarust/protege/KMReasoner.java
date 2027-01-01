@@ -3102,7 +3102,8 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 throw new ReasonerInternalException(error);
             }
             int count = extra.size();
-            NativeWork work = onStart -> ExtendedRun.runSource(source, count, realize, top, false, label, onStart);
+            NativeWork work = onStart -> ExtendedRun.runQuery(baseSource, source, count, realize, top, false,
+                    label, onStart);
             return new Object[]{dc[1], work};
         });
     }
