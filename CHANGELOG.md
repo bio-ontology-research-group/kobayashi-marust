@@ -21,6 +21,13 @@
     switched on (`KM_HC_TRIAL=file`): Uberon in 48 minutes instead of 44,
     the same answer, 39 GB of memory instead of 51 GB, and a file of
     16.6 GB.
+  - That file is not taken on trust: every megabyte of it is compared with
+    a keyed check sum that KM keeps in memory, before it is used. A file
+    that changed on the disk ends the method without an answer, and the
+    older way gives it. The file is private, and Windows deletes it when the
+    process ends, however it ends.
+  - A run that was killed on Windows leaves its small temporary files; the
+    next `km classify` removes them.
   - Windows reads the memory of the machine, of the process and of its job.
   - Not measured on macOS or Windows hardware: there the tests of the method
     run on small ontologies in the build workflow only.

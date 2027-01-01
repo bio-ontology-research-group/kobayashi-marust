@@ -170,7 +170,7 @@ impl<'a> Check<'a> {
             };
             list.push(Individual { name, class, parent });
         }
-        let both = std::env::var("KM_HC_CHECK").is_ok_and(|v| v == "both");
+        let both = super::settings().check_both;
         let counted: Vec<[bool; 2]> = edges_of
             .iter()
             .map(|es| [false, true].map(|inv| es.iter().any(|(r, turned)| prepared.counted(&roles[*r as usize], *turned != inv))))
@@ -543,8 +543,8 @@ impl Engine<'_, '_> {
 /// `KM_HC_DUMP_MIN` elements (default 100,000) is also written to a file in
 /// `DIR`, for `km finite-check` ([`super::replay`]).
 fn dump(structure: &Structure, assertions: bool) {
-    let Some(dir) = std::env::var_os("KM_HC_DUMP") else { return };
-    let least = std::env::var("KM_HC_DUMP_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
+    let Some(dir) = &super::settings().dump else { return };
+    let least = super::settings().dump_min;
     if structure.n < least {
         return;
     }

@@ -67,8 +67,29 @@ fn state_file() -> Option<std::path::PathBuf> {
     let named = std::env::var_os(STATE_ENV).map(std::path::PathBuf::from);
     Some(named.unwrap_or_else(|| std::env::temp_dir().join(format!("km-horn-contexts-{}.state", std::process::id()))))
 }
+/// What the code that runs inside a model run reads from the environment,
+/// read once. A model run in a forked copy of the process must not read the
+/// environment itself: the standard library guards it with a lock, and if
+/// another thread held that lock at the moment of the fork, nobody releases
+/// it in the copy, which then waits for ever (seen in the unit tests, where
+/// other test threads set variables: 5 of 24 runs of the whole set).
+pub(crate) struct Settings {
+    timing: bool,
+    pub check_both: bool,
+    pub dump: Option<std::ffi::OsString>,
+    pub dump_min: u32,
+}
+pub(crate) fn settings() -> &'static Settings {
+    static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
+    SETTINGS.get_or_init(|| Settings {
+        timing: std::env::var_os("KM_TIMING").is_some(),
+        check_both: std::env::var("KM_HC_CHECK").is_ok_and(|v| v == "both"),
+        dump: std::env::var_os("KM_HC_DUMP"),
+        dump_min: std::env::var("KM_HC_DUMP_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000),
+    })
+}
 fn timing(message: impl Fn() -> String) {
-    if std::env::var_os("KM_TIMING").is_some() {
+    if settings().timing {
         crate::orchestrate::timing_mark(&format!("horn contexts: {} ({} MiB)", message(), resident_bytes() >> 20));
     }
 }

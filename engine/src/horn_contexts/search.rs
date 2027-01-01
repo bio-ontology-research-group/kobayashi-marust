@@ -532,6 +532,8 @@ impl Engine<'_, '_> {
     /// past the reading.
     fn trial(&mut self, s: &State, start: &[bool], ahead: bool, saved: &mut Option<Saved>) -> Result<Vec<u8>, Refusal> {
         let fault = Fault::of_this_run();
+        // Read before a copy of the process is made, which must not read the environment.
+        super::settings();
         let Some(file) = self.limits.state.clone() else {
             return in_copy(|| self.faulty_model_run(fault, s, start, ahead).write());
         };

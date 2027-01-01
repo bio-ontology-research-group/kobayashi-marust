@@ -260,10 +260,12 @@ differently, because the systems offer different means.
 *Starting again.* Linux and macOS replace the running program by a new one
 in the same process. Windows cannot do that. There the `km classify` you
 start only starts a second `km` and waits for it; when that one says that
-it hands over, the waiting process stops it with its workers and starts a
-third. Input, output and exit code pass through, so a caller sees one
+it hands over, the waiting process starts a third and stops the second
+with its workers. Input, output and exit code pass through, so a caller sees one
 program. This costs one more process start for every plain `km classify`
-on Windows.
+on Windows. If the third cannot be started (the program file was moved or
+replaced during the run), the second goes on with the usual settings, as
+2.1.5 did.
 
 *A trial model.* The method tries models on what it has proved so far, and a
 trial changes that state beyond repair. On Linux and macOS a trial runs in a
@@ -271,7 +273,31 @@ copy of the process that the system makes for free (`fork`), and the copy
 is thrown away. Windows has no such copy. There KM writes the proved state
 to a file in its temporary directory before a series of trials, runs each
 trial in place, and reads the state back afterwards, also after a trial that
-failed. What is read back is the state that was written, value for value.
+a limit stopped. What is read back is the state that was written, value for
+value.
+
+*The state file.* While a trial runs, that file is the only copy of what KM
+has proved, so KM does not take its content on trust. When it writes the
+file, it keeps in memory the length and a keyed check sum of every megabyte,
+with a random key made for that one file; neither is written anywhere. When
+it reads the file back, every megabyte is compared with its sum before
+anything in it is used. If a single bit differs, or the file is shorter,
+longer or another file, the method ends without an answer and KM goes on
+the older way; the chance that a changed megabyte passes is 1 in 2^64. The
+file is made new each time under a name with a random part, for this user
+only. On Windows no other program can open it while KM uses it, and Windows
+deletes it when the KM process ends, also when that process is killed. (On
+Linux and macOS, where the file exists only with `KM_HC_TRIAL=file`, it has
+no name at all after it is made.)
+
+The file is in a directory `km-run-...` that every run makes for itself in
+the temporary directory of the system: `%TMP%` (then `%TEMP%`) on Windows,
+`$TMPDIR` (then `/tmp`) on Linux and macOS. To put it elsewhere, set that
+variable for the `km` command to a directory on a local disk with enough
+room. A run removes its directory when it ends. A run that is killed cannot;
+the next `km classify` removes what killed runs left there. On Windows it
+can tell a dead run from a living one because a living run keeps a file in
+its directory open so that nobody can remove it.
 
 What this costs was measured on Linux, where `KM_HC_TRIAL=file` selects the
 Windows way (Uberon 2026-11-05, 64 GB job, one thread, both runs on the same
@@ -280,7 +306,7 @@ machine at the same time):
 | | time | memory of the processes, peak | file |
 |---|---|---|---|
 | trials in copies (Linux, macOS) | 44 min (2,611 s) | 51 GB | none |
-| trials in place (Windows) | 48 min (2,862 s) | 39 GB | 16.6 GB in the temporary directory |
+| trials in place (Windows) | 48 min (2,852 s) | 39 GB | 16.6 GB in the temporary directory |
 
 The answer is the same, byte for byte. The Windows way is a tenth slower
 and holds less memory: a copy of the process shares its memory with the
@@ -289,8 +315,9 @@ it, while a trial in place has the state once. The 39 GB are the peak of the
 first attempt with the usual settings; the method itself stayed below 35 GB.
 The file comes on top as disk space, and the system may also keep it in its
 file cache (the job counted 62 GB with that cache, which the system gives
-back when memory is needed). The state is written five times and
-read back twelve times (27 s and 40 s each for the largest). So plan for a
+back when memory is needed). The state is written six times and
+read back twelve times (42 s and 37 s each for the largest; the check sums
+are about 40 s of the run). So plan for a
 temporary directory with 20 GB free on Windows, on a disk and not in memory.
 If the file cannot be written or read in full, the method gives no answer
 and KM goes on the older way, as after any other failure of the method.
